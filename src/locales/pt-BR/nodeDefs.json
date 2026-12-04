@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "Gere fala, diálogos com vários locutores e músicas com letras, com ambiente, efeitos sonoros e música ao redor, a partir de um único prompt com o ByteDance Seed Audio 1.5. Clone até 6 vozes de clipes, use uma voz predefinida ou deixe uma imagem de personagem escolher a voz. Áudio de até 6 minutos.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "pitch_rate": {
+        "name": "taxa_de_tom",
+        "tooltip": "Deslocamento de tom em semitons."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Escreva entre aspas as palavras exatas a serem faladas ou cantadas; o modelo recusa prompts sem palavras faladas, portanto prompts apenas com efeitos sonoros ou música falham. Descreva vozes, emoção e sons fora das aspas. Consulte os clipes de voz como @Audio1, @Audio2, ... na ordem dos soquetes. Para uma duração definida, use marcas de tempo como [0.0s:5.0s] ou diga o que preenche o restante (por exemplo, 'a música continua até o fim'); caso contrário, o modelo pode divagar. Até 6 minutos."
+      },
+      "reference_mode": {
+        "name": "modo_de_referência"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "speech_rate": {
+        "name": "taxa_de_fala",
+        "tooltip": "Acelera (positivo) ou desacelera (negativo) a fala finalizada."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "legendas",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "Separa áudio (2 s a 6 min) em vocais, efeitos sonoros e música com o ByteDance Seed Audio 1.5. Funciona melhor com diálogos, filmes e vídeos; músicas são frequentemente recusadas pelo filtro de conteúdo da ByteDance.",
+    "display_name": "Separação de Faixas do ByteDance Seed Audio 1.5",
+    "inputs": {
+      "audio": {
+        "name": "áudio"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "vocais",
+        "tooltip": null
+      },
+      "1": {
+        "name": "efeitos",
+        "tooltip": null
+      },
+      "2": {
+        "name": "música",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "Adicione voz a um vídeo com o ByteDance Seed Audio 1.5: fala sincronizada à imagem, com ambiente, efeitos sonoros e música correspondentes. Clone até 6 vozes de clipes ou use uma voz predefinida. Retorna o vídeo com sua nova trilha sonora, apenas a trilha sonora e legendas.",
+    "display_name": "ByteDance Seed Audio 1.5 de Vídeo para Áudio",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "pitch_rate": {
+        "name": "taxa_de_tom",
+        "tooltip": "Deslocamento de tom em semitons."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Escreva entre aspas as palavras exatas a serem faladas ou cantadas; o modelo recusa prompts sem palavras faladas, portanto prompts apenas com efeitos sonoros ou música falham. Descreva vozes, emoção e sons fora das aspas. Consulte os clipes de voz como @Audio1, @Audio2, ... na ordem dos soquetes. Em um vídeo em que alguém fala, escreva o que essa pessoa diz; ela mantém a própria voz. O áudio tem a mesma duração do vídeo."
+      },
+      "reference_mode": {
+        "name": "modo_de_referência"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "De 4 segundos a 6 minutos. Vídeos maiores que 1920x1080 são reduzidos, e o vídeo de saída mantém esse tamanho."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "legendas",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "Traduza a fala de um vídeo para outro idioma com o ByteDance Seed Audio 1.5, mantendo as vozes dos falantes, a música de fundo e os efeitos sonoros. Retorna o vídeo dublado, sua nova trilha sonora e legendas nos idiomas de destino e original.",
+    "display_name": "Tradução de Vídeo do ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "dialogue_enhancement": {
+        "name": "aprimoramento de diálogo",
+        "tooltip": "Eleva a voz dublada acima da música de fundo."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      },
+      "target_language": {
+        "name": "idioma_de_destino"
+      },
+      "translation": {
+        "name": "tradução"
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "De 4 segundos a 6 minutos, com fala audível. Vídeos maiores que 1920x1080 são reduzidos, e o vídeo de saída mantém esse tamanho."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "legendas",
+        "tooltip": null
+      },
+      "3": {
+        "name": "legendas de origem",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "Gere respostas de texto com os modelos Seed 2.0 da ByteDance. Forneça um prompt de texto e, opcionalmente, uma ou mais imagens ou vídeos para contexto multimodal.",
     "display_name": "ByteDance Seed",
@@ -20192,11 +20342,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "Usado apenas quando `size` é 'Custom'. Deve ser um múltiplo de 16 (apenas para GPT Image 2)."
+        "tooltip": "Usado somente quando `size` é 'Personalizado'. Deve ser um múltiplo de 16."
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "Usado apenas quando `size` é 'Custom'. Deve ser um múltiplo de 16 (apenas para GPT Image 2)."
+        "tooltip": "Usado somente quando `size` é 'Personalizado'. Deve ser um múltiplo de 16."
       },
       "image": {
         "name": "imagem",
@@ -20227,7 +20377,7 @@
       },
       "size": {
         "name": "tamanho",
-        "tooltip": "Tamanho da imagem"
+        "tooltip": "Tamanho da imagem. Selecione 'Personalizado' para usar a largura e a altura personalizadas."
       }
     },
     "outputs": {
@@ -27795,6 +27945,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: Imagem(ns) para modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "face_count": {
+        "name": "contagem de faces",
+        "tooltip": "Meta aproximada; o resultado pode ser diferente."
+      },
+      "generate_type": {
+        "name": "tipo de geração",
+        "tooltip": "Geometria retorna uma malha sem textura somente como GLB."
+      },
+      "generate_type_bake_lighting": {
+        "name": "iluminação pré-calculada"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "resolução da textura"
+      },
+      "image": {
+        "name": "imagem",
+        "tooltip": "Vista frontal."
+      },
+      "image_back": {
+        "name": "imagem traseira"
+      },
+      "image_left": {
+        "name": "imagem esquerda"
+      },
+      "image_right": {
+        "name": "imagem direita"
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos independentemente da semente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "imagem de textura",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metálico",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "rugosidade",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: Texto para modelo",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controlar após gerar"
+      },
+      "face_count": {
+        "name": "contagem de faces",
+        "tooltip": "Meta aproximada; o resultado pode ser diferente."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometria retorna uma malha sem textura somente como GLB."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Até 1024 caracteres."
+      },
+      "seed": {
+        "name": "semente",
+        "tooltip": "A semente controla se o nó deve ser executado novamente; os resultados não são determinísticos, independentemente da semente."
+      },
+      "style": {
+        "name": "estilo",
+        "tooltip": "qinghuaci é porcelana azul e branca."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metálico",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "rugosidade",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "Gere respostas de texto com o modelo Hy4 da Tencent. Forneça um prompt de texto e, opcionalmente, uma ou mais imagens como contexto.",
     "display_name": "Tencent HY",
@@ -29416,7 +29697,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -29463,6 +29744,10 @@
       },
       "texture_seed": {
         "name": "semente_da_textura"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29493,7 +29778,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29536,6 +29821,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29636,7 +29925,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -29688,6 +29977,10 @@
       },
       "texture_seed": {
         "name": "semente_da_textura"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30408,7 +30701,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -30455,6 +30748,10 @@
       },
       "texture_seed": {
         "name": "semente_da_textura"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30485,7 +30782,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4M de faces no v3.1, 1,9M no v3.5; com geometria detalhada, 2M e 4,7M). O Tripo limita silenciosamente malhas quad a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30528,6 +30825,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "aumentar resolução",
+        "tooltip": "Aumenta a resolução da imagem de entrada antes da geração (em Texto para Modelo, a imagem de conceito gerada). Grande ganho para imagens com menos de cerca de 256 px, pouco ganho acima disso. Somente com model_version v3.5-20261108."
       }
     },
     "outputs": {

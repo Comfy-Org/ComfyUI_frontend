@@ -1167,6 +1167,7 @@ describe('workspaceApi', () => {
           can_view_pending_invites: false,
           can_view_team_usage: false,
           can_view_workspace_usage: false,
+          can_view_unallocated_usage: false,
           can_downgrade_to_personal: false
         }
       }
@@ -1536,6 +1537,23 @@ describe('workspaceApi', () => {
         },
         { headers: AUTH_HEADER, timeout: 30_000 }
       )
+    })
+
+    it('preserves an above-limit refusal from the legacy top-up transport', async () => {
+      mockAxiosInstance.post.mockRejectedValue(
+        axiosRejection(400, {
+          code: 'INVALID_AMOUNT',
+          message: "Amount is above this workspace's top-up limit.",
+          details: { reason: 'above_max' }
+        })
+      )
+
+      await expect(billingApi.createTopup(500_100)).rejects.toMatchObject({
+        name: 'WorkspaceApiError',
+        status: 400,
+        code: 'INVALID_AMOUNT',
+        details: { reason: 'above_max' }
+      })
     })
 
     it('createTopup() sends POST with amount_cents and idempotency_key', async () => {
