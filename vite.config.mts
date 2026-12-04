@@ -433,7 +433,9 @@ export default defineConfig({
   base: DISTRIBUTION === 'cloud' ? '/' : '',
   server: {
     host: devAgentConfig.host,
-    allowedHosts: process.env.AMP_ORB ? true : undefined,
+    allowedHosts: process.env.AMP_ORB
+      ? true
+      : process.env.PREVIEW_ALLOWED_HOSTS?.split(','),
     warmup: {
       clientFiles: ['./src/main.ts', './src/views/GraphView.vue']
     },
