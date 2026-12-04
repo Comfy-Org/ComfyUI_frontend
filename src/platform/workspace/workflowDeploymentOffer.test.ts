@@ -162,7 +162,7 @@ describe(workflowDeploymentOffer, () => {
         Object.keys(marks).map(deployment),
         (id) => (id === null ? cloud : (marks[id] ?? null)),
         workflow,
-        couldNotCheck
+        { couldNotCheck }
       )
 
       expect({

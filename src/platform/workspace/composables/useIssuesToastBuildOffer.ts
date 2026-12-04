@@ -2,6 +2,7 @@ import type { CustomDeploymentOfferBasis } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
@@ -23,10 +24,9 @@ export function useIssuesToastBuildOffer() {
   const missingNodesErrorStore = useMissingNodesErrorStore()
   const { markFor, isChecking, couldNotCheck } = useDeploymentCompatibility()
 
-  const offer = computed<IssuesToastBuildOffer | null>(() => {
-    if (!needsDeployment.value) return null
-    const deployments = pickStore.deployments
-    if (deployments.length === 0) return { kind: 'create', basis: 'no_builds' }
+  function offerFromCheck(
+    deployments: readonly WorkspaceDeployment[]
+  ): IssuesToastBuildOffer | null {
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
@@ -35,7 +35,7 @@ export function useIssuesToastBuildOffer() {
           missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
         )
       ),
-      couldNotCheck.value
+      { couldNotCheck: couldNotCheck.value }
     )
     if (workflowOffer.kind === 'switch') {
       return {
@@ -43,12 +43,19 @@ export function useIssuesToastBuildOffer() {
         buildName: fullDeploymentLabel(workflowOffer.choices[0].deployment)
       }
     }
-    if (workflowOffer.kind === 'noneRunIt') {
-      return {
-        kind: 'create',
-        basis: couldNotCheck.value ? 'editor_missing_list' : 'check'
-      }
+    if (workflowOffer.kind !== 'noneRunIt') return null
+    return {
+      kind: 'create',
+      basis: couldNotCheck.value ? 'editor_missing_list' : 'check'
     }
+  }
+
+  const offer = computed<IssuesToastBuildOffer | null>(() => {
+    if (!needsDeployment.value) return null
+    const deployments = pickStore.deployments
+    if (deployments.length === 0) return { kind: 'create', basis: 'no_builds' }
+    const fromCheck = offerFromCheck(deployments)
+    if (fromCheck) return fromCheck
     return isChecking.value && !answeredWithoutOffer(deployments)
       ? { kind: 'checking' }
       : null

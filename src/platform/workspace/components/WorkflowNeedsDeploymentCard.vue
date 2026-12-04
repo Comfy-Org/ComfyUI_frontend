@@ -85,7 +85,7 @@ const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
     deploymentPickStore.deployments,
     markFor,
     checkedWorkflow,
-    couldNotCheck.value
+    { couldNotCheck: couldNotCheck.value }
   )
   if (!shownOffer) return current
   const keepShown =

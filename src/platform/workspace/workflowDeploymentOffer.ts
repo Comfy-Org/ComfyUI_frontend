@@ -13,6 +13,11 @@ export interface CompatibilityCheck {
   couldNotCheck: () => boolean
 }
 
+/** Whether the compatibility check could not answer for the open workflow. */
+export interface CheckOutcome {
+  couldNotCheck: boolean
+}
+
 /** The open workflow's node types, and the ones the editor found missing, as the check names them. */
 export interface CheckedWorkflow {
   nodeTypes: readonly string[]
@@ -69,7 +74,7 @@ export function canSwitchTo(choice: DeploymentChoice): boolean {
 export function offersFromEditorList(
   markFor: MarkFor,
   workflow: CheckedWorkflow,
-  couldNotCheck: boolean
+  { couldNotCheck }: CheckOutcome
 ): boolean {
   return (
     couldNotCheck &&
@@ -83,9 +88,9 @@ export function workflowDeploymentOffer(
   deployments: readonly WorkspaceDeployment[],
   markFor: MarkFor,
   workflow: CheckedWorkflow,
-  couldNotCheck = false
+  outcome: CheckOutcome = { couldNotCheck: false }
 ): WorkflowDeploymentOffer {
-  if (offersFromEditorList(markFor, workflow, couldNotCheck)) {
+  if (offersFromEditorList(markFor, workflow, outcome)) {
     return { kind: 'noneRunIt' }
   }
   if (

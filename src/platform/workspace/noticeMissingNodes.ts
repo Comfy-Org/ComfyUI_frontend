@@ -38,7 +38,11 @@ function offerSettled(
   check: CompatibilityCheck,
   workflow: CheckedWorkflow
 ): boolean {
-  if (offersFromEditorList(check.markFor, workflow, check.couldNotCheck())) {
+  if (
+    offersFromEditorList(check.markFor, workflow, {
+      couldNotCheck: check.couldNotCheck()
+    })
+  ) {
     return true
   }
   return (
@@ -66,7 +70,7 @@ function offerFor(check: CompatibilityCheck, workflow: CheckedWorkflow) {
     useDeploymentPickStore().deployments,
     check.markFor,
     workflow,
-    check.couldNotCheck()
+    { couldNotCheck: check.couldNotCheck() }
   )
 }
 
