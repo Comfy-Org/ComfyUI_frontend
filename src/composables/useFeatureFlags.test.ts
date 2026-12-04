@@ -983,6 +983,20 @@ describe('useFeatureFlags', () => {
       )
     })
 
+    it('is on when the server sends true and nothing overrides it', () => {
+      vi.mocked(api.getServerFeature).mockReturnValue(true)
+
+      const { flags } = useFeatureFlags()
+      expect(flags.projectsEnabled).toBe(true)
+    })
+
+    it.for(['true', 1])('stays off for a non-boolean server value %j', (v) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(v)
+
+      const { flags } = useFeatureFlags()
+      expect(flags.projectsEnabled).toBe(false)
+    })
+
     it('lets a dev override turn it on', () => {
       vi.mocked(api.getServerFeature).mockReturnValue(false)
       localStorage.setItem(`ff:${ServerFeatureFlag.PROJECTS_ENABLED}`, 'true')

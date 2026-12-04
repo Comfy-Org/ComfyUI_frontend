@@ -417,7 +417,10 @@ export function useFeatureFlags() {
       )
     },
     get projectsEnabled() {
-      return resolveFlag(ServerFeatureFlag.PROJECTS_ENABLED, undefined, false)
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.PROJECTS_ENABLED,
+        undefined
+      )
     },
     get assetsEnabled() {
       return isCloud || resolveFlag('assets', undefined, false)

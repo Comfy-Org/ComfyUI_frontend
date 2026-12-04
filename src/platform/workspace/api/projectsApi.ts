@@ -17,7 +17,15 @@ import {
   ingestApiClient,
   requestAuth
 } from '@/platform/remote/ingest/ingestApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+
+function pathId(id: string): string {
+  if (id === '' || id === '.' || id === '..') {
+    throw new WorkspaceApiError('Invalid id for a projects request path')
+  }
+  return encodeURIComponent(id)
+}
 
 export const projectsApi = {
   async list(): Promise<ListProjectsResponse> {
@@ -36,7 +44,7 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.get<Project>(
-        ingestApiUrl(`/projects/${projectId}`),
+        ingestApiUrl(`/projects/${pathId(projectId)}`),
         auth
       )
       return response.data
@@ -64,7 +72,7 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.patch<Project>(
-        ingestApiUrl(`/projects/${projectId}`),
+        ingestApiUrl(`/projects/${pathId(projectId)}`),
         payload,
         auth
       )
@@ -77,7 +85,7 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.get<ListProjectMembersResponse>(
-        ingestApiUrl(`/projects/${projectId}/members`),
+        ingestApiUrl(`/projects/${pathId(projectId)}/members`),
         auth
       )
       return response.data
@@ -92,7 +100,7 @@ export const projectsApi = {
     try {
       const response =
         await ingestApiClient.get<ListProjectMemberCandidatesResponse>(
-          ingestApiUrl(`/projects/${projectId}/member-candidates`),
+          ingestApiUrl(`/projects/${pathId(projectId)}/member-candidates`),
           auth
         )
       return response.data
@@ -108,7 +116,9 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.put<ProjectMember>(
-        ingestApiUrl(`/projects/${projectId}/members/${userId}`),
+        ingestApiUrl(
+          `/projects/${pathId(projectId)}/members/${pathId(userId)}`
+        ),
         payload,
         auth
       )
@@ -121,7 +131,9 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       await ingestApiClient.delete(
-        ingestApiUrl(`/projects/${projectId}/members/${userId}`),
+        ingestApiUrl(
+          `/projects/${pathId(projectId)}/members/${pathId(userId)}`
+        ),
         auth
       )
     } catch (err) {
@@ -146,7 +158,7 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.put<Member>(
-        ingestApiUrl(`/workspace/members/${userId}/admin`),
+        ingestApiUrl(`/workspace/members/${pathId(userId)}/admin`),
         null,
         auth
       )
@@ -159,7 +171,7 @@ export const projectsApi = {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.delete<Member>(
-        ingestApiUrl(`/workspace/members/${userId}/admin`),
+        ingestApiUrl(`/workspace/members/${pathId(userId)}/admin`),
         auth
       )
       return response.data

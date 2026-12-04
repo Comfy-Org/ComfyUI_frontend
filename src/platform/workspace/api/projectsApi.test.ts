@@ -175,6 +175,54 @@ describe('projectsApi', () => {
     )
   })
 
+  it('listAccessEvents with no params sends an empty query', async () => {
+    mockAxiosInstance.get.mockResolvedValue({ data: {} })
+
+    await projectsApi.listAccessEvents()
+
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+      '/api/workspace/access-events',
+      { headers: AUTH_HEADER, params: {} }
+    )
+  })
+
+  it('listAccessEvents passes the page cursor as after', async () => {
+    mockAxiosInstance.get.mockResolvedValue({ data: {} })
+
+    await projectsApi.listAccessEvents({ after: 'cursor-1' })
+
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+      '/api/workspace/access-events',
+      { headers: AUTH_HEADER, params: { after: 'cursor-1' } }
+    )
+  })
+
+  it('encodes ids placed in the request path', async () => {
+    mockAxiosInstance.get.mockResolvedValue({ data: projectAsOwner })
+
+    await projectsApi.get('a/b?c')
+
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+      '/api/projects/a%2Fb%3Fc',
+      { headers: AUTH_HEADER }
+    )
+  })
+
+  it.for(['', '.', '..'])(
+    'refuses id %j before sending a request',
+    async (id) => {
+      await expect(projectsApi.get(id)).rejects.toThrow(
+        'Invalid id for a projects request path'
+      )
+      await expect(
+        projectsApi.removeMember('proj-studio', id)
+      ).rejects.toThrow()
+
+      expect(mockAxiosInstance.get).not.toHaveBeenCalled()
+      expect(mockAxiosInstance.delete).not.toHaveBeenCalled()
+    }
+  )
+
   it('removeMember sends DELETE and returns nothing', async () => {
     mockAxiosInstance.delete.mockResolvedValue({ data: undefined })
 
@@ -191,32 +239,37 @@ describe('projectsApi', () => {
   it.for([
     {
       code: 'projects_not_available',
+      method: 'get' as const,
       status: 403,
       call: () => projectsApi.list()
     },
     {
       code: 'project_name_taken',
+      method: 'post' as const,
       status: 409,
       call: () => projectsApi.create({ name: 'Studio' })
     },
     {
       code: 'project_limit_reached',
+      method: 'post' as const,
       status: 409,
       call: () => projectsApi.create({ name: 'Studio' })
     },
     {
       code: 'project_frozen',
+      method: 'patch' as const,
       status: 403,
       call: () => projectsApi.update(frozenProject.id, { name: 'Nope' })
     },
     {
       code: 'target_is_owner',
+      method: 'put' as const,
       status: 409,
       call: () => projectsApi.grantWorkspaceAdmin('user-owner')
     }
   ])(
     'surfaces $code from the ingest error body',
-    async ({ code, status, call }) => {
+    async ({ code, status, method, call }) => {
       const axiosErr = {
         isAxiosError: true,
         response: {
@@ -236,6 +289,7 @@ describe('projectsApi', () => {
         status,
         code
       })
+      expect(mockAxiosInstance[method]).toHaveBeenCalledTimes(1)
     }
   )
 })
