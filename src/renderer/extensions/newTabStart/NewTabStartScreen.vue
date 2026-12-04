@@ -103,6 +103,7 @@ import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 import type { NewTabAction } from '@comfyorg/telemetry/types'
+import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
@@ -421,8 +422,12 @@ useEventListener(
   { capture: true }
 )
 
-useEventListener(window, 'dblclick', (event: MouseEvent) => {
-  if (visible.value && event.target instanceof HTMLCanvasElement)
-    track('dismiss_double_click', dismiss)
-})
+useEventListener(
+  document,
+  'litegraph:canvas',
+  (event: LiteGraphCanvasEvent) => {
+    if (visible.value && event.detail.subType === 'empty-double-click')
+      track('dismiss_double_click', dismiss)
+  }
+)
 </script>
