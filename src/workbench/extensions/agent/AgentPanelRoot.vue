@@ -21,7 +21,6 @@ import {
   onMounted,
   provide,
   ref,
-  shallowReactive,
   shallowRef,
   toRaw,
   watch
@@ -269,7 +268,6 @@ const errorReportToAttach = shallowRef<{
   chipId: string
   isCurrent: () => boolean
 } | null>(null)
-const chipsMissingReport = shallowReactive(new Set<string>())
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -3677,7 +3675,8 @@ watch(
     if (!pending) return
     errorReportToAttach.value = null
     const markUnavailable = () => {
-      if (pending.isCurrent()) chipsMissingReport.add(pending.chipId)
+      if (pending.isCurrent())
+        composerStore.markErrorReportMissing(pending.chipId)
     }
     try {
       const outcome = await produceErrorReport(pending.produce)
@@ -3718,11 +3717,6 @@ watch(
   },
   { immediate: true }
 )
-
-const showErrorReportUnavailable = computed(() => {
-  const chipId = composerStore.errorChipId
-  return chipId !== undefined && chipsMissingReport.has(chipId)
-})
 
 watch(
   () => workspaceStore.activeWorkspaceId,
@@ -4073,7 +4067,7 @@ watch(
       </template>
       <template #composerNotice>
         <AgentErrorReportUnavailableNotice
-          :visible="showErrorReportUnavailable"
+          :visible="composerStore.errorReportMissing"
         />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"

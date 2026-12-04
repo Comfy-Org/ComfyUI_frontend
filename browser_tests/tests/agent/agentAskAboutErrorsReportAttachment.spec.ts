@@ -97,42 +97,47 @@ test.describe(
       })
     })
 
-    test('a runtime error whose report upload is refused says so and keeps the summary', async ({
-      comfyPage,
-      agentPanel,
-      failKSampler,
-      askAgentFromErrorsTab,
-      postedMessages
-    }) => {
-      const page = comfyPage.page
-      await page.route('**/api/upload/image', (route) =>
-        route.fulfill({ status: 500, body: '' })
-      )
-
-      await test.step('fail the sampler', async () => {
-        await failKSampler()
+    test.describe('with the report upload refused', () => {
+      test.beforeEach(async ({ page }) => {
+        await page.route('**/api/upload/image', (route) =>
+          route.fulfill({ status: 500, body: '' })
+        )
       })
 
-      await test.step('ask the agent and see the report refused', async () => {
-        const upload = page.waitForResponse('**/api/upload/image')
-        await askAgentFromErrorsTab()
-        expect((await upload).status()).toBe(500)
+      test('a runtime error whose report upload is refused says so and keeps the summary', async ({
+        comfyPage,
+        agentPanel,
+        failKSampler,
+        askAgentFromErrorsTab,
+        postedMessages
+      }) => {
+        const page = comfyPage.page
 
-        await expect(
-          page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
-        ).toBeVisible()
-        await expect(agentPanel.reportAttachmentChips).toHaveCount(0)
-        await expect(page.getByTestId('error-reference-chip')).toBeVisible()
-      })
+        await test.step('fail the sampler', async () => {
+          await failKSampler()
+        })
 
-      await test.step('send the summary', async () => {
-        await page.keyboard.type('why did this fail?')
-        await agentPanel.sendButton.click()
-        await expect.poll(() => postedMessages.length).toBe(1)
-        const turn = sentTurn(postedMessages)
-        expect(turn.attachments ?? []).toEqual([])
-        expect(turn.content).toContain('Ref: ')
-        await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+        await test.step('ask the agent and see the report refused', async () => {
+          const upload = page.waitForResponse('**/api/upload/image')
+          await askAgentFromErrorsTab()
+          expect((await upload).status()).toBe(500)
+
+          await expect(
+            page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
+          ).toBeVisible()
+          await expect(agentPanel.reportAttachmentChips).toHaveCount(0)
+          await expect(page.getByTestId('error-reference-chip')).toBeVisible()
+        })
+
+        await test.step('send the summary', async () => {
+          await page.keyboard.type('why did this fail?')
+          await agentPanel.sendButton.click()
+          await expect.poll(() => postedMessages.length).toBe(1)
+          const turn = sentTurn(postedMessages)
+          expect(turn.attachments ?? []).toEqual([])
+          expect(turn.content).toContain('Ref: ')
+          await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+        })
       })
     })
 

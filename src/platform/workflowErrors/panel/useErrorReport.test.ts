@@ -362,7 +362,7 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.systemStats = null
     store.isLoading = true
-    vi.mocked(api.getLogs).mockClear().mockResolvedValue('logs')
+    vi.mocked(api.getLogs).mockResolvedValue('logs')
     const runtimeCard = (id: string) =>
       makeCard({
         id,

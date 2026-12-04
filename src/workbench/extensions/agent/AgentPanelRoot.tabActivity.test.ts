@@ -238,7 +238,9 @@ async function send(text: string): Promise<void> {
 
 async function openChat(title: string, threadId: string): Promise<void> {
   await userEvent.click(
-    screen.getByRole('button', { name: i18n.global.t('agent.showChatHistory') })
+    screen.getByRole('button', {
+      name: i18n.global.t('agent.showChatHistory')
+    })
   )
   await userEvent.click(await screen.findByRole('button', { name: title }))
   await vi.waitFor(() =>
@@ -557,6 +559,21 @@ describe('AgentPanelRoot Ask agent about errors', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     await vi.waitFor(() => expect(unavailableNotice()).not.toBeInTheDocument())
+  })
+
+  it('keeps the missing-report notice across a panel remount', async () => {
+    respondWithChats([])
+    const { unmount } = renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'unavailable'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+
+    unmount()
+    renderPanel()
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
   })
 
   it('says nothing when the summary is all the agent needs', async () => {

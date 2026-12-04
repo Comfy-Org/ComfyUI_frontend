@@ -337,6 +337,15 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
     return reference?.kind === 'error' ? reference.context : null
   })
+  const chipsMissingReport = shallowReactive(new Set<string>())
+  const errorReportMissing = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      chipsMissingReport.has(errorChipId.value)
+  )
+  function markErrorReportMissing(chipId: string): void {
+    chipsMissingReport.add(chipId)
+  }
   // Set by the affordance that supplied the text; read once at submission and
   // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
@@ -1643,6 +1652,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt,
     errorChipId,
     errorContext,
+    errorReportMissing,
+    markErrorReportMissing,
     insertionPoint,
     gateHold,
     draftRevision: computed(() => revision.value),
