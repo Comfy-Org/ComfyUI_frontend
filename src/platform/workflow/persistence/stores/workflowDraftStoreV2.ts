@@ -18,16 +18,17 @@ import type {
   DraftPayloadV2
 } from '@/platform/workflow/persistence/base/draftTypes'
 import {
+  adoptContendedSlot,
   createEmptyIndex,
   getEntryByPath,
   getMostRecentKey,
   moveEntry,
   removeEntry,
   removeOrphanedEntries,
+  resolveDraftKey,
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
-import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   deleteOrphanPayloads,
@@ -56,6 +57,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   // Key is workspaceId, value is the cached index
   const indexCacheByWorkspace = ref<Record<string, DraftIndexV2>>({})
   const lineageByDraft = new Map<string, DraftLineage>()
+  const pendingLineageByPath = new Map<string, DraftLineage>()
   const reportedQuotaByDraft = new Set<string>()
   const authSubject = ref<string | null | undefined>(undefined)
 
@@ -81,11 +83,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   function payloadFor(
     workspaceId: string,
     draftKey: string,
+    path: string,
     data: string,
     updatedAt: number
   ): DraftPayloadV2 {
     const lineage =
       lineageByDraft.get(lineageKey(workspaceId, draftKey)) ??
+      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
       readPayload(workspaceId, draftKey)?.lineage
     return { data, updatedAt, ...(lineage && { lineage }) }
   }
@@ -122,6 +126,22 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return indexCacheByWorkspace.value[workspaceId]
   }
 
+  function ownedIndex(workspaceId: string, path: string): DraftIndexV2 {
+    return adoptContendedSlot(loadIndex(), readIndex(workspaceId), path)
+  }
+
+  function rekeyLineage(
+    workspaceId: string,
+    fromKey: string,
+    toKey: string
+  ): void {
+    if (fromKey === toKey) return
+    const lineage = lineageByDraft.get(lineageKey(workspaceId, fromKey))
+    if (!lineage) return
+    lineageByDraft.delete(lineageKey(workspaceId, fromKey))
+    lineageByDraft.set(lineageKey(workspaceId, toKey), lineage)
+  }
+
   /**
    * Persists the current index to localStorage.
    */
@@ -141,17 +161,20 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (!isStorageAvailable()) return false
 
     const workspaceId = currentWorkspaceId()
-    const draftKey = hashPath(path)
-    const draftId = lineageKey(workspaceId, draftKey)
     const now = Date.now()
 
-    const index = loadIndex()
+    const cached = loadIndex()
+    const index = adoptContendedSlot(cached, readIndex(workspaceId), path)
+    const draftKey = resolveDraftKey(index, path)
+    const draftId = lineageKey(workspaceId, path)
+    if (index !== cached)
+      rekeyLineage(workspaceId, resolveDraftKey(cached, path), draftKey)
     const previousPayload = readPayload(workspaceId, draftKey)
 
     const payloadWritten = writePayload(
       workspaceId,
       draftKey,
-      payloadFor(workspaceId, draftKey, data, now)
+      payloadFor(workspaceId, draftKey, path, data, now)
     )
 
     if (!payloadWritten) {
@@ -163,7 +186,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       index,
       path,
       { ...meta, updatedAt: now },
-      Number.POSITIVE_INFINITY
+      Number.POSITIVE_INFINITY,
+      draftKey
     )
 
     if (!persistIndex(newIndex)) {
@@ -174,6 +198,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       return false
     }
 
+    pendingLineageByPath.delete(lineageKey(workspaceId, path))
     reportedQuotaByDraft.delete(draftId)
     return true
   }
@@ -227,10 +252,10 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
    */
   function removeDraft(path: string): void {
     const workspaceId = currentWorkspaceId()
-    const index = loadIndex()
+    const index = ownedIndex(workspaceId, path)
     const { index: newIndex, removedKey } = removeEntry(index, path)
 
-    reportedQuotaByDraft.delete(lineageKey(workspaceId, hashPath(path)))
+    reportedQuotaByDraft.delete(lineageKey(workspaceId, path))
 
     if (removedKey) {
       deletePayload(workspaceId, removedKey)
@@ -244,37 +269,30 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
    */
   function moveDraft(oldPath: string, newPath: string, name: string): void {
     const workspaceId = currentWorkspaceId()
-    const index = loadIndex()
+    const index = ownedIndex(workspaceId, oldPath)
+    movePendingLineage(workspaceId, index, oldPath, newPath)
     const result = moveEntry(index, oldPath, newPath, name)
 
     if (result) {
-      const isRenameOntoSelf = result.oldKey === result.newKey
-      if (isRenameOntoSelf) {
-        persistIndex(result.index)
-        reportedQuotaByDraft.delete(lineageKey(workspaceId, result.oldKey))
-        return
-      }
-      const oldPayload = readPayload(workspaceId, result.oldKey)
-      if (oldPayload) {
-        const written = writePayload(workspaceId, result.newKey, oldPayload)
-        if (!written) return
-
-        if (!persistIndex(result.index)) {
-          deletePayload(workspaceId, result.newKey)
-          return
-        }
-        reportedQuotaByDraft.delete(lineageKey(workspaceId, result.oldKey))
-        reportedQuotaByDraft.delete(lineageKey(workspaceId, result.newKey))
-        deletePayload(workspaceId, result.oldKey)
-        const lineage = lineageByDraft.get(
-          lineageKey(workspaceId, result.oldKey)
-        )
-        if (lineage) {
-          lineageByDraft.set(lineageKey(workspaceId, result.newKey), lineage)
-          lineageByDraft.delete(lineageKey(workspaceId, result.oldKey))
-        }
-      }
+      persistIndex(result.index)
+      reportedQuotaByDraft.delete(lineageKey(workspaceId, oldPath))
+      reportedQuotaByDraft.delete(lineageKey(workspaceId, newPath))
     }
+  }
+
+  function movePendingLineage(
+    workspaceId: string,
+    index: DraftIndexV2,
+    oldPath: string,
+    newPath: string
+  ): void {
+    const parkedKey = lineageKey(workspaceId, oldPath)
+    const parked = pendingLineageByPath.get(parkedKey)
+    if (!parked) return
+
+    pendingLineageByPath.delete(parkedKey)
+    if (!getEntryByPath(index, newPath))
+      pendingLineageByPath.set(lineageKey(workspaceId, newPath), parked)
   }
 
   /**
@@ -288,11 +306,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     lineage?: DraftLineage
   } | null {
     const workspaceId = currentWorkspaceId()
-    const index = loadIndex()
+    const index = ownedIndex(workspaceId, path)
     const entry = getEntryByPath(index, path)
     if (!entry) return null
 
-    const draftKey = hashPath(path)
+    const draftKey = resolveDraftKey(index, path)
+    if (!index.order.includes(draftKey)) return null
     const payload = readPayload(workspaceId, draftKey)
     if (!payload) {
       removeDraft(path)
@@ -312,7 +331,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   function setLineage(path: string, lineage: DraftLineage): void {
     const workspaceId = currentWorkspaceId()
-    const draftKey = hashPath(path)
+    const index = ownedIndex(workspaceId, path)
+    if (!getEntryByPath(index, path)) {
+      pendingLineageByPath.set(lineageKey(workspaceId, path), lineage)
+      return
+    }
+
+    const draftKey = resolveDraftKey(index, path)
     lineageByDraft.set(lineageKey(workspaceId, draftKey), lineage)
     const payload = readPayload(workspaceId, draftKey)
     if (
@@ -331,7 +356,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const entry = getEntryByPath(index, path)
     if (!entry) return
 
-    const draftKey = hashPath(path)
+    const draftKey = resolveDraftKey(index, path)
     persistIndex({
       ...index,
       updatedAt: Date.now(),
@@ -413,6 +438,9 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     delete indexCacheByWorkspace.value[workspaceId]
     for (const key of lineageByDraft.keys()) {
       if (key.startsWith(`${workspaceId}:`)) lineageByDraft.delete(key)
+    }
+    for (const key of pendingLineageByPath.keys()) {
+      if (key.startsWith(`${workspaceId}:`)) pendingLineageByPath.delete(key)
     }
     for (const key of reportedQuotaByDraft) {
       if (key.startsWith(`${workspaceId}:`)) reportedQuotaByDraft.delete(key)
