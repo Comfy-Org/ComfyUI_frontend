@@ -308,12 +308,85 @@ function resolvePointsWidgetName(doc: DocumentReader, nodeId: NodeId): string {
   return match?.name ?? 'points_store'
 }
 
-/** Simulacrum of SAM / SAM2 interactive point-prompt canvas built on `@comfyorg/ext`. */
+/** Simulacrum of SAM / SAM2 interactive point-prompt canvas built on Proposal H (`@comfyorg/ext`). */
 export const activateSamPointsSimulacrum: ExtensionActivate = (ctx) => {
   ctx.widgets.defineType('SAM_POINT_EDITOR', {
     sizing: { minHeight: 176, grow: true },
+    interaction: { captureDrag: true, captureWheel: true },
     defaultValue: serializePointsState(DEFAULT_STATE),
     render: renderSamPointsWidget
+  })
+
+  ctx.present.forAllNodes((node) => {
+    const ptsWidget = node.widgets.find((w) => w.type === 'SAM_POINT_EDITOR')
+    if (!ptsWidget) return undefined
+    const state = parsePointsState(ptsWidget.value)
+    return {
+      badges: [
+        {
+          id: 'sam-counts',
+          text: `+${state.positive.length} / -${state.negative.length}`,
+          tone: 'info',
+          slot: 'header'
+        }
+      ]
+    }
+  })
+
+  const openExpandedEditor = (doc: DocumentReader, targetNodeId: NodeId) => {
+    const widgetName = resolvePointsWidgetName(doc, targetNodeId)
+    const dialogHandle = ctx.ui.openDialog({
+      key: `sam-point-editor:${doc.info.uid}:${targetNodeId}`,
+      title: 'Expanded SAM Point Editor',
+      render(el, dialogSignal) {
+        const hint = document.createElement('div')
+        hint.textContent =
+          'Left-click: positive (green) · Right-click or Shift+click: negative (red)'
+        hint.style.fontSize = '12px'
+        hint.style.color = FALLBACK_THEME.textMuted
+        hint.style.marginBottom = '8px'
+        el.append(hint)
+
+        const view = mountPointCanvas(
+          el,
+          {
+            heightPx: 320,
+            theme: FALLBACK_THEME,
+            getState: () =>
+              parsePointsState(doc.getWidgetValue(targetNodeId, widgetName)),
+            commitState: (next) => {
+              doc.edit((tx) => {
+                tx.node(targetNodeId).widgets({
+                  [widgetName]: serializePointsState(next)
+                })
+              })
+              ctx.nodes.setStatus(doc.info.uid, targetNodeId, {
+                level: 'info',
+                text: `SAM points: +${next.positive.length} / -${next.negative.length}`
+              })
+            },
+            onClose: () => dialogHandle.close()
+          },
+          dialogSignal
+        )
+
+        const stopCommit = doc.onCommit(() => view.redraw())
+        dialogSignal.addEventListener(
+          'abort',
+          () => {
+            stopCommit()
+            hint.remove()
+          },
+          { once: true }
+        )
+      }
+    })
+  }
+
+  ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
+    const node = doc.getNode(nodeId)
+    if (!node?.widgets.some((w) => w.type === 'SAM_POINT_EDITOR')) return
+    openExpandedEditor(doc, nodeId)
   })
 
   ctx.menus.addAction({
@@ -325,55 +398,7 @@ export const activateSamPointsSimulacrum: ExtensionActivate = (ctx) => {
     when: (menuCtx) => menuCtx.nodeId !== undefined,
     run(menuCtx) {
       if (!menuCtx.nodeId) return
-      const targetNodeId = menuCtx.nodeId
-      const doc = menuCtx.doc
-      const widgetName = resolvePointsWidgetName(doc, targetNodeId)
-      const dialogHandle = ctx.ui.openDialog({
-        key: `sam-point-editor:${doc.info.uid}:${targetNodeId}`,
-        title: 'Expanded SAM Point Editor',
-        render(el, dialogSignal) {
-          const hint = document.createElement('div')
-          hint.textContent =
-            'Left-click: positive (green) · Right-click or Shift+click: negative (red)'
-          hint.style.fontSize = '12px'
-          hint.style.color = FALLBACK_THEME.textMuted
-          hint.style.marginBottom = '8px'
-          el.append(hint)
-
-          const view = mountPointCanvas(
-            el,
-            {
-              heightPx: 320,
-              theme: FALLBACK_THEME,
-              getState: () =>
-                parsePointsState(doc.getWidgetValue(targetNodeId, widgetName)),
-              commitState: (next) => {
-                doc.edit((tx) => {
-                  tx.node(targetNodeId).widgets({
-                    [widgetName]: serializePointsState(next)
-                  })
-                })
-                ctx.nodes.setStatus(doc.info.uid, targetNodeId, {
-                  level: 'info',
-                  text: `SAM points: +${next.positive.length} / -${next.negative.length}`
-                })
-              },
-              onClose: () => dialogHandle.close()
-            },
-            dialogSignal
-          )
-
-          const stopCommit = doc.onCommit(() => view.redraw())
-          dialogSignal.addEventListener(
-            'abort',
-            () => {
-              stopCommit()
-              hint.remove()
-            },
-            { once: true }
-          )
-        }
-      })
+      openExpandedEditor(menuCtx.doc, menuCtx.nodeId)
     }
   })
 }

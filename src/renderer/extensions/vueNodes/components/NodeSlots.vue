@@ -28,6 +28,7 @@
         :has-error="inputHasError(input)"
         :index="getActualInputIndex(input, index)"
         :connected="isInputConnected(getActualInputIndex(input, index))"
+        :decoration="slotDecorations[input.name]"
       />
     </div>
 
@@ -44,6 +45,7 @@
         :node-id="nodeData.id"
         :index="index"
         :connected="isOutputConnected(index)"
+        :decoration="slotDecorations[output.name]"
       />
     </div>
   </div>
@@ -57,6 +59,7 @@ import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import { st } from '@/i18n'
 import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { evaluateExtNodePresentationForNode } from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -144,6 +147,13 @@ const filteredInputs = computed(() => {
       ? nodeData.inputs
       : nodeData.inputs.filter((input, i) => isListedInput(node, input, i))
   return [...nonWidgetedInputs(inputs), ...linkedWidgetInputs.value]
+})
+
+const slotDecorations = computed(() => {
+  const rootGraph = useApp().rootGraphOrUndefined
+  const node = rootGraph ? getNodeByState(rootGraph, nodeData) : null
+  if (!node?.graph) return {}
+  return evaluateExtNodePresentationForNode(node.graph, node)?.slots ?? {}
 })
 
 const body =

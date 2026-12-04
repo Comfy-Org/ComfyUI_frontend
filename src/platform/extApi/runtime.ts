@@ -23,9 +23,11 @@ import type {
   AuditedEditRequest,
   ComfyExtensionContext,
   DocumentReader,
+  DocumentUid,
   EditBuilder,
   ExtensionActivate,
-  PackId
+  PackId,
+  PromptTransformContext
 } from './types'
 
 export type PackActivationResult =
@@ -41,6 +43,11 @@ export interface ExtensionRuntime {
   readonly promptPipeline: PromptPipelineRegistry
   readonly auditedEdits: readonly AuditedEditRequest[]
   getActiveDocumentReader(): DocumentReader | undefined
+  createPromptTransformContext(
+    packId: PackId,
+    docUid: DocumentUid,
+    signal: AbortSignal
+  ): PromptTransformContext
   activatePack(
     packId: string,
     activate: ExtensionActivate,
@@ -186,6 +193,42 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     }
   }
 
+  function createPromptTransformContext(
+    packId: PackId,
+    docUid: DocumentUid,
+    signal: AbortSignal
+  ): PromptTransformContext {
+    const packOverlays = registries.createOverlayService(packId, signal)
+    const present = presentation.createEphemeralWriter(packId, docUid, {
+      setStatus: (nodeId, status) =>
+        packOverlays.setStatus(docUid, nodeId, status),
+      setProgress: (nodeId, fraction) =>
+        packOverlays.setProgress(docUid, nodeId, fraction),
+      setEphemeralComponent: (nodeId, token, value) => {
+        const backend = host.documents.get(docUid)
+        if (!backend) return false
+        const validation = components.validateWrite(token.key, value)
+        if (!validation.ok || validation.persist) return false
+        return components.writeComponent(
+          backend,
+          token.key,
+          nodeId,
+          validation.parsed,
+          false,
+          validation.target
+        )
+      },
+      onAuditedEdit: handleAuditedEdit
+    })
+    return {
+      assets: host.assets ?? {
+        upload: async () => undefined
+      },
+      present,
+      signal
+    }
+  }
+
   return {
     stable: STABLE,
     apiVersion: API_VERSION,
@@ -195,6 +238,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     promptPipeline,
     auditedEdits,
     getActiveDocumentReader: () => hostDocuments.active(),
+    createPromptTransformContext,
     activatePack,
     deactivatePack,
     activePacks: () => [...activeControllers.keys()],

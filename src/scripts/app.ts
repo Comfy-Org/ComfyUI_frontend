@@ -55,6 +55,10 @@ import {
   graphsAwaitingNodeTypes,
   markOpenGraphsAwaitingNodeTypes
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import {
+  handleExtNodeDrop,
+  tryExtImportWorkflow
+} from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
@@ -677,6 +681,23 @@ export class ComfyApp implements IComfyApp {
         if (await n?.onDragDrop?.(event)) return
 
         const files = await extractFilesFromDragEvent(event)
+        if (n && files.length > 0) {
+          const dropNode = this.canvas.graph?.getNodeById(n.id)
+          if (dropNode?.graph) {
+            let claimedAll = true
+            let claimedAny = false
+            for (const droppedFile of files) {
+              if (
+                await handleExtNodeDrop(dropNode.graph, dropNode, droppedFile)
+              ) {
+                claimedAny = true
+              } else {
+                claimedAll = false
+              }
+            }
+            if (claimedAny && claimedAll) return
+          }
+        }
         if (files.length === 0) {
           if (event.dataTransfer?.types.includes(MIME_ASSET_INFO)) {
             reportError(new Error('Dropped asset card yielded no file'), {
@@ -1918,7 +1939,16 @@ export class ComfyApp implements IComfyApp {
     fromGraphLoadHook: boolean
   ) {
     const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
-    const { workflow, prompt, parameters, templates } = workflowData ?? {}
+    let { workflow, prompt } = workflowData ?? {}
+    const { parameters, templates } = workflowData ?? {}
+
+    if (!(workflow || prompt || parameters || templates)) {
+      const imported = await tryExtImportWorkflow(file)
+      if (imported) {
+        if ('workflow' in imported) workflow = imported.workflow
+        else if ('prompt' in imported) prompt = imported.prompt
+      }
+    }
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false

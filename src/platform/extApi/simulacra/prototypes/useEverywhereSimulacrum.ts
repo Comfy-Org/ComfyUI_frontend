@@ -1,15 +1,15 @@
+import { t } from '@/platform/extApi/schema'
+import { defineComponent } from '@/platform/extApi/tokens'
 import type {
   ComponentRef,
   DefinitionsService,
   DocumentReader,
-  DocumentUid,
   ExtensionActivate,
   GroupRecord,
   NodeId,
   NodeOverlayService,
   NodeRecord,
-  SlotRef,
-  Unsubscribe
+  SlotRef
 } from '@/platform/extApi/types'
 
 type UeBroadcastRule = {
@@ -59,18 +59,6 @@ function readOptionalBoolean(
 ): boolean {
   const value = record[key]
   return typeof value === 'boolean' ? value : fallback
-}
-
-function parseBroadcastRule(raw: unknown): UeBroadcastRule | undefined {
-  if (!isRecord(raw)) return undefined
-  if (typeof raw.enabled !== 'boolean') return undefined
-  return {
-    enabled: raw.enabled,
-    titlePattern: readOptionalString(raw, 'titlePattern', '.*'),
-    inputPattern: readOptionalString(raw, 'inputPattern', '.*'),
-    groupRestricted: readOptionalBoolean(raw, 'groupRestricted', false),
-    colorRestricted: readOptionalBoolean(raw, 'colorRestricted', false)
-  }
 }
 
 function migrateLegacyUeProperties(
@@ -216,53 +204,59 @@ function refreshDocumentOverlays(
   }
 }
 
+const UE_BROADCAST_RULE = defineComponent('ue.broadcastRule', {
+  target: 'node',
+  persist: true,
+  schema: t.object({
+    enabled: t.boolean(),
+    titlePattern: t.string(),
+    inputPattern: t.string(),
+    groupRestricted: t.boolean(),
+    colorRestricted: t.boolean()
+  }),
+  migrateLegacy: migrateLegacyUeProperties
+})
+
 /**
- * Declarative, non-egregious simulacrum of cg-use-everywhere built strictly on
- * `@comfyorg/ext`. Persists validated routing rules and materializes real
+ * Declarative, non-egregious simulacrum of cg-use-everywhere built on Proposal H
+ * (`@comfyorg/ext`). Persists schema-validated routing rules and materializes real
  * serialized links via `doc.edit()` instead of mutating `graphToPrompt`.
  */
 export const activateUseEverywhereSimulacrum: ExtensionActivate = (ctx) => {
-  const broadcastRule = ctx.components.define<UeBroadcastRule>({
-    key: 'ue.broadcastRule',
-    target: 'node',
-    parse: parseBroadcastRule,
-    migrateLegacy: migrateLegacyUeProperties,
-    persist: true
-  })
-
-  const commitUnsubs = new Map<DocumentUid, Unsubscribe>()
-
-  const watchDocument = (doc: DocumentReader) => {
-    if (commitUnsubs.has(doc.info.uid)) return
-    refreshDocumentOverlays(doc, broadcastRule, ctx.defs, ctx.nodes)
-    const unsub = doc.onCommit(() => {
-      refreshDocumentOverlays(doc, broadcastRule, ctx.defs, ctx.nodes)
-    })
-    commitUnsubs.set(doc.info.uid, unsub)
-  }
+  ctx.components.register(UE_BROADCAST_RULE)
+  const broadcastRule = UE_BROADCAST_RULE
 
   const activeDoc = ctx.documents.active()
-  if (activeDoc) watchDocument(activeDoc)
+  if (activeDoc) {
+    refreshDocumentOverlays(activeDoc, broadcastRule, ctx.defs, ctx.nodes)
+  }
+
+  ctx.documents.onLocalCommit(({ doc }) => {
+    refreshDocumentOverlays(doc, broadcastRule, ctx.defs, ctx.nodes)
+  })
 
   ctx.documents.onLifecycle((event) => {
     if (event.phase === 'open' || event.phase === 'activate') {
       const doc = ctx.documents.get(event.doc.uid)
-      if (doc) watchDocument(doc)
-    }
-    if (event.phase === 'close') {
-      commitUnsubs.get(event.doc.uid)?.()
-      commitUnsubs.delete(event.doc.uid)
+      if (doc) refreshDocumentOverlays(doc, broadcastRule, ctx.defs, ctx.nodes)
     }
   })
 
-  ctx.signal.addEventListener(
-    'abort',
-    () => {
-      for (const unsub of commitUnsubs.values()) unsub()
-      commitUnsubs.clear()
-    },
-    { once: true }
-  )
+  ctx.present.forAllNodes((node) => {
+    const doc = ctx.documents.active()
+    const rule = doc?.getComponent(broadcastRule, node.id)
+    if (!rule?.enabled) return undefined
+    return {
+      badges: [
+        {
+          id: 'ue-scope',
+          text: `UE: ${rule.titlePattern}`,
+          tone: 'info',
+          slot: 'header'
+        }
+      ]
+    }
+  })
 
   ctx.menus.addAction({
     id: 'ue-materialize-links',

@@ -1,3 +1,5 @@
+import { t } from '@/platform/extApi/schema'
+import { defineComponent } from '@/platform/extApi/tokens'
 import type { ExtensionActivate } from '@/platform/extApi/types'
 
 type RgthreeNodeMeta = Readonly<Record<string, string | boolean>>
@@ -20,14 +22,29 @@ function migrateLegacyRgthreeMeta(
   return { note: legacy.rgthree_note }
 }
 
-/** Simulacrum of rgthree-comfy built strictly on `@comfyorg/ext`. */
+const RGTHREE_NODE_META = defineComponent('rgthree.nodeMeta', {
+  target: 'node',
+  persist: true,
+  schema: t.custom<RgthreeNodeMeta>(parseRgthreeMeta),
+  migrateLegacy: migrateLegacyRgthreeMeta
+})
+
+/** Simulacrum of rgthree-comfy built on Proposal H (`@comfyorg/ext`). */
 export const activateRgthreeSimulacrum: ExtensionActivate = (ctx) => {
-  const nodeMeta = ctx.components.define({
-    key: 'rgthree.nodeMeta',
-    target: 'node',
-    parse: parseRgthreeMeta,
-    migrateLegacy: migrateLegacyRgthreeMeta,
-    persist: true
+  ctx.components.register(RGTHREE_NODE_META)
+
+  ctx.present.forAllNodes((node) => {
+    if (node.mode !== 'bypass') return undefined
+    return {
+      badges: [
+        {
+          id: 'fast-bypass',
+          text: 'RG3 Bypass',
+          tone: 'warn',
+          slot: 'header'
+        }
+      ]
+    }
   })
 
   ctx.menus.addAction({
@@ -63,16 +80,29 @@ export const activateRgthreeSimulacrum: ExtensionActivate = (ctx) => {
       const node = menuCtx.doc.getNode(targetNodeId)
       if (!node) return
       const nextBypass = node.mode !== 'bypass'
-      const currentMeta = menuCtx.doc.getComponent(nodeMeta, targetNodeId)
+      const currentMeta = menuCtx.doc.getComponent(
+        RGTHREE_NODE_META,
+        targetNodeId
+      )
       menuCtx.doc.edit((tx) => {
         tx.node(targetNodeId)
           .mode(nextBypass ? 'bypass' : 'always')
-          .set(nodeMeta, {
+          .set(RGTHREE_NODE_META, {
             ...(currentMeta?.note ? { note: currentMeta.note } : {}),
             fastMuted: nextBypass
           })
       })
     }
+  })
+
+  ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
+    const meta = doc.getComponent(RGTHREE_NODE_META, nodeId)
+    if (!meta?.note) return
+    ctx.ui.notify({
+      severity: 'info',
+      summary: 'rgthree Note',
+      detail: String(meta.note)
+    })
   })
 
   ctx.rules.registerConnectionRule(
@@ -86,7 +116,7 @@ export const activateRgthreeSimulacrum: ExtensionActivate = (ctx) => {
       Boolean(file.name?.toLowerCase().endsWith('.json')),
     async onDrop(doc, nodeId, file) {
       const result = doc.edit((tx) => {
-        tx.node(nodeId).set(nodeMeta, { note: `preset:${file.name}` })
+        tx.node(nodeId).set(RGTHREE_NODE_META, { note: `preset:${file.name}` })
       })
       return result.ok
     }

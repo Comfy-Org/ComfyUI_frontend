@@ -1,3 +1,5 @@
+import { t } from '@/platform/extApi/schema'
+import { defineNodeSpec } from '@/platform/extApi/tokens'
 import type {
   DocumentReader,
   ExtensionActivate,
@@ -391,13 +393,29 @@ function extractReadoutText(
   return undefined
 }
 
-/** Simulacrum of efficiency-nodes-comfyui built strictly on `@comfyorg/ext`. */
+const EFFICIENT_SAMPLER_SPEC = defineNodeSpec('KSampler (Efficient)', {
+  widgets: {
+    preview_method: t.enum(['auto', 'latent2rgb', 'taesd', 'none'], {
+      default: 'auto'
+    })
+  }
+})
+
+/** Simulacrum of efficiency-nodes-comfyui built on Proposal H (`@comfyorg/ext`). */
 export const activateEfficiencyNodesSimulacrum: ExtensionActivate = (ctx) => {
+  ctx.defs.setTypeColor('XY', '#eab308')
+
   ctx.widgets.defineType('EFF_XY_PLOT_MATRIX', {
     sizing: { minHeight: 168, grow: true },
     defaultValue: serializePlotSpec(DEFAULT_SPEC),
     render: renderXyPlotMatrixWidget
   })
+
+  ctx.present.forNode(EFFICIENT_SAMPLER_SPEC, (node) => ({
+    node: {
+      hideOutputImages: node.widgets.preview_method === 'none'
+    }
+  }))
 
   ctx.menus.addAction({
     id: 'eff-quick-spawn-pipeline-canvas',
@@ -440,12 +458,17 @@ export const activateEfficiencyNodesSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
-  ctx.queue.onNodeExecuted((event) => {
+  ctx.queue.onNodeExecuted((event, present) => {
     const readout = extractReadoutText(event.output)
     if (!readout) return
-    ctx.nodes.setStatus(event.docUid, event.nodeId, {
+    present.setStatus(event.nodeId, {
       level: 'info',
       text: readout
+    })
+    present.setBadge(event.nodeId, 'xy-readout', {
+      text: readout.slice(0, 24),
+      tone: 'info',
+      slot: 'header'
     })
   })
 }

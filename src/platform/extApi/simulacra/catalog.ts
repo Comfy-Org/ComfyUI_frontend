@@ -4,6 +4,19 @@ import type {
 } from '@/platform/extApi/runtime'
 import type { ExtensionActivate } from '@/platform/extApi/types'
 
+import { activateBenCorpusHardeningHybrid } from './hybrid/benCorpusHardeningHybrid'
+import {
+  activateCloudChromeHybrid,
+  activateDynamicPromptsHybrid,
+  activateEditAttentionHybrid,
+  activateGroupOptionsHybrid,
+  activateImageCompositorHybrid,
+  activatePreviewAnyHybrid,
+  activateSaveImageTemplatesHybrid
+} from './hybrid/coreExtensionsHybrid'
+import { activateSmartSwitchHybrid } from './hybrid/smartSwitchHybrid'
+import { activateTimingBadgesHybrid } from './hybrid/timingAndBadgesHybrid'
+import { activateVideoExportHybrid } from './hybrid/videoExportHybrid'
 import { activateKjNodesSimulacrum } from './kjNodesSimulacrum'
 import { activateLoraManagerSimulacrum } from './loraManagerSimulacrum'
 import { activateAudioRegionSimulacrum } from './prototypes/audioRegionSimulacrum'
@@ -21,6 +34,7 @@ import { activateVhsSimulacrum } from './vhsSimulacrum'
 
 export type SimulacrumCategory =
   | 'flagship'
+  | 'hybrid'
   | 'prompt'
   | 'workspace'
   | 'topology'
@@ -45,13 +59,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-Lora-Manager',
     category: 'flagship',
     summary:
-      'LORA_STACK custom DOM widget, <lora: prompt autocomplete, asset metadata cards, sidebar tab, and topbar badge.',
+      'LORA_STACK custom DOM widget, <lora: autocomplete, Ctrl+Shift+L text command, asset metadata cards, custom slot color, declarative badge, and sidebar tab.',
     capabilities: [
       'widgets.defineType',
-      'editors.registerCompletionProvider',
-      'assets.registerMetadataProvider',
-      'ui.addSidebarTab',
-      'ui.addTopBarBadge'
+      'present.forAllNodes',
+      'editors.registerTextCommand',
+      'defs.setTypeColor',
+      'assets.registerMetadataProvider'
     ],
     widgetTypes: ['LORA_STACK'],
     activate: activateLoraManagerSimulacrum
@@ -62,12 +76,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-KJNodes',
     category: 'flagship',
     summary:
-      'Interactive SVG SPLINE_COORDS widget, horizontal alignment via doc.edit(), and node tint + status overlay.',
+      'Interactive SVG SPLINE_COORDS widget with point-count badge, defineComponent + defineCommand alignment via doc.edit(), and node tint overlay.',
     capabilities: [
       'widgets.defineType',
-      'menus.addAction',
-      'doc.edit',
-      'nodes.setStatus'
+      'defineComponent',
+      'defineCommand',
+      'present.forAllNodes',
+      'defs.setTypeColor'
     ],
     widgetTypes: ['SPLINE_COORDS'],
     activate: activateKjNodesSimulacrum
@@ -78,11 +93,11 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'rgthree-comfy',
     category: 'flagship',
     summary:
-      'Target-node queue action, bypass toggle with persisted component, self-loop connection veto, and JSON drop handler.',
+      'Target-node queue action, bypass toggle with defineComponent + declarative badge, double-click note inspector, self-loop veto, and JSON drop handler.',
     capabilities: [
-      'components.define',
-      'menus.addAction',
-      'queue.run',
+      'defineComponent',
+      'present.forAllNodes',
+      'rules.onNodeDoubleClick',
       'rules.registerConnectionRule',
       'rules.registerNodeDropHandler'
     ],
@@ -95,12 +110,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-VideoHelperSuite',
     category: 'flagship',
     summary:
-      'VHS_VIDEO_INFO telemetry widget, legacy useKVState migration component, .vhs.json importer, and frame progress overlay.',
+      'VHS_VIDEO_INFO widget, VHS_VideoCombine NodeSpec codec visibility rule, legacy kvState component, .vhs.json importer, and ephemeral clip badges.',
     capabilities: [
       'widgets.defineType',
-      'components.define',
-      'documents.registerImporter',
-      'nodes.setProgress'
+      'defineNodeSpec',
+      'present.forNode',
+      'defineComponent',
+      'documents.registerImporter'
     ],
     widgetTypes: ['VHS_VIDEO_INFO'],
     activate: activateVhsSimulacrum
@@ -111,12 +127,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-Custom-Scripts',
     category: 'prompt',
     summary:
-      'Danbooru & embedding: autocomplete, PYSSSSS_PRESET_TEXT widget, live bottom-panel Image Feed, and Snap Selected to Grid.',
+      'Danbooru & embedding: autocomplete, typed defineSetting + defineStorage presets, PYSSSSS_PRESET_TEXT widget, ephemeral image-feed badges, and Snap to Grid.',
     capabilities: [
+      'defineSetting',
+      'defineStorage',
       'editors.registerCompletionProvider',
-      'widgets.defineType',
-      'ui.addBottomPanel',
-      'doc.edit'
+      'present.setBadge',
+      'ui.addBottomPanel'
     ],
     widgetTypes: ['PYSSSSS_PRESET_TEXT'],
     activate: activateCustomScriptsSimulacrum
@@ -127,12 +144,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-Impact-Pack',
     category: 'prompt',
     summary:
-      '__wildcard__ autocomplete, non-serialized IMPACT_WILDCARD_PICKER widget, defs.refresh() command, and SEGS detector overlays.',
+      '__wildcard__ autocomplete + staged prompt expansion transform, IMPACT_WILDCARD_PICKER widget, SEGS slot color, defs.refresh(), and ephemeral SEGS badges.',
     capabilities: [
+      'queue.registerPromptTransform',
       'editors.registerCompletionProvider',
-      'widgets.defineType',
-      'defs.refresh',
-      'nodes.setProgress'
+      'present.setBadge',
+      'defs.setTypeColor',
+      'defs.refresh'
     ],
     widgetTypes: ['IMPACT_WILDCARD_PICKER'],
     activate: activateImpactPackSimulacrum
@@ -143,12 +161,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-Crystools',
     category: 'workspace',
     summary:
-      'Live top-bar telemetry badge via backend.on(), CRYSTOOLS_IMAGE_COMPARE split-slider widget, and node execution timing overlays.',
+      'Live top-bar telemetry badge with defineSetting, CRYSTOOLS_IMAGE_COMPARE split-slider, and pack-keyed onNodeExecuting/onNodeExecuted timing badges.',
     capabilities: [
-      'ui.addTopBarBadge',
+      'defineSetting',
+      'queue.onNodeExecuting',
+      'present.setBadge',
       'backend.on',
-      'widgets.defineType',
-      'queue.onNodeExecuted'
+      'widgets.defineType'
     ],
     widgetTypes: ['CRYSTOOLS_IMAGE_COMPARE'],
     activate: activateCrystoolsSimulacrum
@@ -159,11 +178,12 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-Easy-Use',
     category: 'workspace',
     summary:
-      'Nodes & Groups Map sidebar tab with centerOn(), Free VRAM action bar button, and atomic group bypass toggle.',
+      'Nodes & Groups Map sidebar tab with centerOn(), PIPE_LINE slot color, defineCommand Free VRAM action, and atomic group bypass toggle.',
     capabilities: [
+      'defineCommand',
+      'defs.setTypeColor',
       'ui.addSidebarTab',
       'ui.addActionBarButton',
-      'menus.addAction',
       'doc.edit'
     ],
     widgetTypes: [],
@@ -175,12 +195,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'efficiency-nodes-comfyui',
     category: 'topology',
     summary:
-      'Interactive EFF_XY_PLOT_MATRIX sweep grid widget and atomic Quick-Spawn Loader + KSampler via tx.addNode() + tx.connect().',
+      'EFF_XY_PLOT_MATRIX sweep grid, KSampler (Efficient) NodeSpec preview toggle, XY slot color, Quick-Spawn atomic edit, and ephemeral readout badges.',
     capabilities: [
+      'defineNodeSpec',
+      'present.forNode',
+      'defs.setTypeColor',
       'widgets.defineType',
-      'doc.edit',
-      'menus.addAction',
-      'queue.onNodeExecuted'
+      'present.setBadge'
     ],
     widgetTypes: ['EFF_XY_PLOT_MATRIX'],
     activate: activateEfficiencyNodesSimulacrum
@@ -191,12 +212,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'cg-use-everywhere',
     category: 'topology',
     summary:
-      'Non-egregious declarative slice: persisted ue.broadcastRule with V1 migration, live match-count overlay, and explicit link materialization.',
+      'Non-egregious declarative slice: schema-backed defineComponent ue.broadcastRule, onLocalCommit refresh, scope badge tray, and explicit link materialization.',
     capabilities: [
-      'components.define',
+      'defineComponent',
+      'documents.onLocalCommit',
+      'present.forAllNodes',
       'doc.edit',
-      'defs.isTypeCompatible',
-      'nodes.setStatus'
+      'defs.isTypeCompatible'
     ],
     widgetTypes: [],
     activate: activateUseEverywhereSimulacrum
@@ -207,12 +229,13 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI-SAM2',
     category: 'media',
     summary:
-      'SAM_POINT_EDITOR interactive positive/negative click canvas widget plus expanded modal point editor via ui.openDialog().',
+      'SAM_POINT_EDITOR interactive click canvas with pointer/wheel isolation, live point-count badge, double-click expanded dialog, and atomic edits.',
     capabilities: [
       'widgets.defineType',
+      'present.forAllNodes',
+      'rules.onNodeDoubleClick',
       'ui.openDialog',
-      'doc.edit',
-      'nodes.setStatus'
+      'doc.edit'
     ],
     widgetTypes: ['SAM_POINT_EDITOR'],
     activate: activateSamPointsSimulacrum
@@ -223,12 +246,12 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI_FizzNodes',
     category: 'media',
     summary:
-      'FIZZ_PROMPT_SCHEDULE frame-keyframe schedule table widget with Step Keyframes status & progress overlays.',
+      'FIZZ_PROMPT_SCHEDULE table widget with keyframe-count badge, template prompt transform, double-click keyframe stepping, and progress overlays.',
     capabilities: [
       'widgets.defineType',
-      'menus.addAction',
-      'nodes.setStatus',
-      'nodes.setProgress'
+      'queue.registerPromptTransform',
+      'present.forAllNodes',
+      'rules.onNodeDoubleClick'
     ],
     widgetTypes: ['FIZZ_PROMPT_SCHEDULE'],
     activate: activatePromptTravelSimulacrum
@@ -239,12 +262,12 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'TTS-Audio-Suite',
     category: 'audio-color',
     summary:
-      'AUDIO_REGION_TRIM interactive SVG waveform & start/end trim widget plus audio file drop handler.',
+      'AUDIO_REGION_TRIM waveform & trim widget with span badge, schema-backed defineComponent source metadata, and audio file drop handler.',
     capabilities: [
       'widgets.defineType',
-      'rules.registerNodeDropHandler',
-      'components.define',
-      'nodes.setStatus'
+      'defineComponent',
+      'present.forAllNodes',
+      'rules.registerNodeDropHandler'
     ],
     widgetTypes: ['AUDIO_REGION_TRIM'],
     activate: activateAudioRegionSimulacrum
@@ -255,10 +278,101 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     sourcePack: 'ComfyUI_LayerStyle',
     category: 'audio-color',
     summary:
-      'LAYERSTYLE_COLOR_GRADE live exposure/contrast/saturation/tint widget plus .a1111.txt generation-params workflow importer.',
-    capabilities: ['widgets.defineType', 'documents.registerImporter'],
+      'LAYERSTYLE_COLOR_GRADE widget with pre-commit widget normalizer, EV badge, custom slot color, and .a1111.txt generation-params workflow importer.',
+    capabilities: [
+      'widgets.defineType',
+      'rules.registerWidgetNormalizer',
+      'present.forAllNodes',
+      'documents.registerImporter'
+    ],
     widgetTypes: ['LAYERSTYLE_COLOR_GRADE'],
     activate: activateLayerStyleSimulacrum
+  },
+  {
+    id: 'simulacra/hybrid-smart-switch',
+    label: 'SmartSwitch (Hybrid H)',
+    sourcePack: 'Proposal H · Op 1',
+    category: 'hybrid',
+    summary:
+      'Dynamic input_N slot growth/pruning via onLocalCommit (ignores undo/redo/remote/load with 4-pass cap).',
+    capabilities: [
+      'documents.onLocalCommit',
+      'tx.node.addInput',
+      'tx.node.removeInput'
+    ],
+    widgetTypes: [],
+    activate: activateSmartSwitchHybrid
+  },
+  {
+    id: 'simulacra/hybrid-video-export',
+    label: 'VideoExport NodeSpec (Hybrid H)',
+    sourcePack: 'Proposal H · Ops 2 & 8',
+    category: 'hybrid',
+    summary:
+      'Typed Python V3 NodeSpec presentation rule with monotone visibility lattice, typed setting/component tokens, and custom slot color.',
+    capabilities: [
+      'present.forNode',
+      'defineNodeSpec',
+      'defineSetting',
+      'defs.setTypeColor'
+    ],
+    widgetTypes: [],
+    activate: activateVideoExportHybrid
+  },
+  {
+    id: 'simulacra/hybrid-timing-badges',
+    label: 'Timing Badge Tray (Hybrid H)',
+    sourcePack: 'Proposal H · Op 5',
+    category: 'hybrid',
+    summary:
+      'Live per-node execution timing badges written into the pack-keyed multi-badge tray via ephemeral present writer.',
+    capabilities: [
+      'queue.onNodeExecuting',
+      'queue.onNodeExecuted',
+      'present.setBadge'
+    ],
+    widgetTypes: [],
+    activate: activateTimingBadgesHybrid
+  },
+  {
+    id: 'simulacra/hybrid-core-bundle',
+    label: 'Core Extensions Bundle (Hybrid H)',
+    sourcePack: 'Proposal H · Ops 9-17',
+    category: 'hybrid',
+    summary:
+      'Internal core archetypes on Proposal H: dynamicPrompts, groupOptions, editAttention (Ctrl+ArrowUp), saveTemplates, imageCompositor, previewAny, cloudChrome.',
+    capabilities: [
+      'queue.registerPromptTransform',
+      'editors.registerTextCommand',
+      'widgets.attachToNodeTypes',
+      'present.appChrome'
+    ],
+    widgetTypes: [],
+    async activate(ctx) {
+      await activateDynamicPromptsHybrid(ctx)
+      await activateGroupOptionsHybrid(ctx)
+      await activateEditAttentionHybrid(ctx)
+      await activateSaveImageTemplatesHybrid(ctx)
+      await activateImageCompositorHybrid(ctx)
+      await activatePreviewAnyHybrid(ctx)
+      await activateCloudChromeHybrid(ctx)
+    }
+  },
+  {
+    id: 'simulacra/hybrid-ben-hardening',
+    label: 'Corpus Hardening (Hybrid H)',
+    sourcePack: 'Proposal H · Ben Audit',
+    category: 'hybrid',
+    summary:
+      'Single-undo pre-commit widget normalizer, node double-click, Q9 wildcard presentation, protected custom type color, and @deprecated virtual bridge.',
+    capabilities: [
+      'rules.registerWidgetNormalizer',
+      'rules.onNodeDoubleClick',
+      'present.forAllNodes',
+      'queue.registerLegacyVirtualResolver'
+    ],
+    widgetTypes: [],
+    activate: activateBenCorpusHardeningHybrid
   }
 ]
 

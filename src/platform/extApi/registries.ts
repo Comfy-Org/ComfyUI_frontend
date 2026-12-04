@@ -181,6 +181,14 @@ export interface ExtensionRegistries {
     signal: AbortSignal
   ): Unsubscribe
   getCustomTypeColor(slotType: string): string | undefined
+  listCustomTypeColors(): Readonly<Record<string, string>>
+  hasConnectionRules(): boolean
+  hasWidgetNormalizers(): boolean
+  hasImporters(): boolean
+  canDropOnNode(
+    nodeType: string,
+    file: { readonly name?: string; readonly type: string }
+  ): boolean
 
   getWidgetType(type: string): RegisteredWidgetType | undefined
   listWidgetTypes(): readonly RegisteredWidgetType[]
@@ -740,6 +748,23 @@ export function createExtensionRegistries(
     return true
   }
 
+  function canDropOnNode(
+    nodeType: string,
+    file: { readonly name?: string; readonly type: string }
+  ): boolean {
+    for (const { packId, value } of dropHandlers) {
+      if (value.nodeTypes.length > 0 && !value.nodeTypes.includes(nodeType)) {
+        continue
+      }
+      try {
+        if (value.canDrop(file)) return true
+      } catch (error) {
+        reportFailure(packId, 'rules.canDrop', error)
+      }
+    }
+    return false
+  }
+
   async function dispatchNodeDrop(
     doc: DocumentReader,
     nodeId: NodeId,
@@ -916,6 +941,17 @@ export function createExtensionRegistries(
     setCustomTypeColor,
     getCustomTypeColor: (slotType) =>
       customTypeColors.get(slotType.trim())?.color,
+    listCustomTypeColors() {
+      const out: Record<string, string> = {}
+      for (const [slotType, entry] of customTypeColors) {
+        out[slotType] = entry.color
+      }
+      return out
+    },
+    hasConnectionRules: () => connectionRules.length > 0,
+    hasWidgetNormalizers: () => widgetNormalizers.length > 0,
+    hasImporters: () => importers.length > 0,
+    canDropOnNode,
     getWidgetType: (type) => widgetTypes.get(type),
     listWidgetTypes: () => [...widgetTypes.values()],
     listAttachedWidgets: (nodeType) =>
