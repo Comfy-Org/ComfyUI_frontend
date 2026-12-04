@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { startScreenExitClasses } from './startScreenExit'
+import { releaseLeavingScreen, startScreenExitClasses } from './startScreenExit'
 
 describe('startScreenExitClasses', () => {
   it('fades, lifts and shrinks slightly over 200ms when animated', () => {
@@ -23,5 +23,15 @@ describe('startScreenExitClasses', () => {
       leaveActiveClass: '',
       leaveToClass: ''
     })
+  })
+})
+
+describe('releaseLeavingScreen', () => {
+  it('makes the leaving screen inert, so clicks during the fade reach the canvas', () => {
+    const screen = document.createElement('div')
+
+    releaseLeavingScreen(screen)
+
+    expect(screen.inert).toBe(true)
   })
 })

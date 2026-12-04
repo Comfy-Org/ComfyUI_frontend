@@ -12,3 +12,8 @@ export function startScreenExitClasses(exit: StartScreenExit): {
     leaveToClass: '-translate-y-2 scale-98 opacity-0'
   }
 }
+
+/** A leaving screen stops taking clicks, focus and screen-reader reading at once, so a click during the fade reaches the canvas beneath. */
+export function releaseLeavingScreen(el: Element): void {
+  if (el instanceof HTMLElement) el.inert = true
+}

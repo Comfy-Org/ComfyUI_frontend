@@ -1,4 +1,4 @@
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import {
@@ -31,18 +31,25 @@ export function useStartScreenSearch(
   query: Readonly<Ref<string>>,
   {
     recentRows,
-    canAskAgent
+    canAskAgent,
+    active
   }: {
     recentRows: Readonly<Ref<readonly RecentRow[]>>
     canAskAgent: Readonly<Ref<boolean>>
+    active: Readonly<Ref<boolean>>
   }
 ) {
   const templatesStore = useWorkflowTemplatesStore()
   const systemStatsStore = useSystemStatsStore()
 
-  onMounted(() => {
-    if (!templatesStore.isLoaded) void templatesStore.loadWorkflowTemplates()
-  })
+  watch(
+    active,
+    (isActive) => {
+      if (isActive && !templatesStore.isLoaded)
+        void templatesStore.loadWorkflowTemplates()
+    },
+    { immediate: true }
+  )
 
   const trimmed = computed(() => query.value.trim())
   const isCatalogLoading = computed(() => !templatesStore.isLoaded)

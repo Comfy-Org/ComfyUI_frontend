@@ -7,6 +7,7 @@
       <h2 :class="SECTION_LABEL">{{ t('newTabStart.startFromScratch') }}</h2>
     </div>
     <StartScreenResultRow
+      class="pointer-events-auto"
       :show-enter="false"
       leading-class="border border-dashed border-border"
       data-testid="new-tab-start-empty-workflow"

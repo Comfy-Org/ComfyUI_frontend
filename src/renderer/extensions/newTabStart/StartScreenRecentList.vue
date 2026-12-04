@@ -15,7 +15,7 @@
         v-if="rows.length"
         variant="muted-textonly"
         size="md"
-        class="-my-1.5 -mr-2 gap-1"
+        class="pointer-events-auto -my-1.5 -mr-2 gap-1"
         @click="emit('seeAllWorkflows')"
       >
         {{ t('newTabStart.seeAll') }}
@@ -26,7 +26,7 @@
       ref="scrollerRef"
       :class="
         cn(
-          'flex scrollbar-custom min-h-0 flex-col',
+          'pointer-events-auto flex scrollbar-custom min-h-0 flex-col',
           !arrivedState.top && 'mask-t-from-90%',
           !arrivedState.bottom && 'mask-b-from-90%'
         )

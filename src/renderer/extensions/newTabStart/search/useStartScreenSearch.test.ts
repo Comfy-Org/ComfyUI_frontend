@@ -36,7 +36,8 @@ function setup(recentRows: RecentRow[] = [], canAskAgent = true) {
   const search = scope.run(() =>
     useStartScreenSearch(query, {
       recentRows: ref(recentRows),
-      canAskAgent: ref(canAskAgent)
+      canAskAgent: ref(canAskAgent),
+      active: ref(true)
     })
   )!
   return { query, search }
@@ -56,6 +57,26 @@ beforeEach(() => {
 })
 
 describe('useStartScreenSearch', () => {
+  it('loads the template catalog only once the screen is shown', async () => {
+    const store = useWorkflowTemplatesStore()
+    store.isLoaded = false
+    const active = ref(false)
+    effectScope().run(() =>
+      useStartScreenSearch(ref(''), {
+        recentRows: ref([]),
+        canAskAgent: ref(true),
+        active
+      })
+    )
+
+    expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
+
+    active.value = true
+    await nextTick()
+
+    expect(store.loadWorkflowTemplates).toHaveBeenCalledOnce()
+  })
+
   it('shows nothing until the first keystroke', () => {
     const { search } = setup()
 
@@ -109,7 +130,11 @@ describe('useStartScreenSearch', () => {
     const recentRows = ref<RecentRow[]>([])
     const query = ref('street')
     const search = effectScope().run(() =>
-      useStartScreenSearch(query, { recentRows, canAskAgent: ref(true) })
+      useStartScreenSearch(query, {
+        recentRows,
+        canAskAgent: ref(true),
+        active: ref(true)
+      })
     )!
     await nextTick()
     search.move(1)

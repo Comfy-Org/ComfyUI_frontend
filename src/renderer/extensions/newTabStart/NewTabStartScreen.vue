@@ -1,9 +1,14 @@
 <template>
-  <Transition v-bind="exitClasses">
+  <Transition v-bind="exitClasses" @before-leave="releaseLeavingScreen">
     <div
       v-if="visible"
       ref="rootRef"
-      class="pointer-events-none fixed z-2 flex flex-col"
+      :class="
+        cn(
+          'pointer-events-none fixed z-2 flex flex-col',
+          isDragging && '**:pointer-events-none!'
+        )
+      "
       :style="area"
       role="region"
       :aria-label="t('newTabStart.screenLabel')"
@@ -61,7 +66,7 @@
         <div
           :class="
             cn(
-              'mx-auto flex min-h-0 w-full flex-col gap-6 pt-6 pb-6 *:pointer-events-auto',
+              'mx-auto flex min-h-0 w-full flex-col gap-6 pt-6 pb-6',
               START_SCREEN_COLUMN
             )
           "
@@ -125,7 +130,7 @@ import type { RecentRow } from './search/useRecentWorkflows'
 import { useRecentWorkflows } from './search/useRecentWorkflows'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
 import { startScreenEscape } from './startScreenEscape'
-import { startScreenExitClasses } from './startScreenExit'
+import { releaseLeavingScreen, startScreenExitClasses } from './startScreenExit'
 import {
   START_SCREEN_TEST_ID,
   onStartScreenSearchFocusRequest,
@@ -135,6 +140,7 @@ import { useStartScreenShown } from './startScreenShell'
 import { START_SCREEN_COLUMN } from './startScreenStyles'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenArea } from './useStartScreenArea'
+import { useDragInProgress } from './useDragInProgress'
 import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
 import { useStartScreenTracking } from './useStartScreenTracking'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
@@ -193,7 +199,7 @@ const popular = computed(() => {
   )
 })
 const { results, isPending, isShown, activeTarget, move, highlight } =
-  useStartScreenSearch(query, { recentRows, canAskAgent })
+  useStartScreenSearch(query, { recentRows, canAskAgent, active: visible })
 const activeOptionId = computed(() => {
   const index = results.value.targets.findIndex((target) =>
     sameTarget(activeTarget.value, target)
@@ -201,6 +207,7 @@ const activeOptionId = computed(() => {
   return index >= 0 ? resultOptionId(index) : undefined
 })
 
+const isDragging = useDragInProgress()
 const isListOpen = ref(false)
 const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const searchRef = useTemplateRef<HTMLElement>('searchRef')
