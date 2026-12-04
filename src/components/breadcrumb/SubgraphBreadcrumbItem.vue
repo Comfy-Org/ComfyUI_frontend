@@ -130,9 +130,11 @@ const rename = async (
     } else if (workflowStore.activeWorkflow) {
       try {
         const suffix = getWorkflowSuffix(workflowStore.activeWorkflow.suffix)
+        const directory = workflowStore.activeWorkflow.directory
+        const prefix = directory ? `${directory}/` : ComfyWorkflow.basePath
         await workflowService.renameWorkflow(
           workflowStore.activeWorkflow,
-          ComfyWorkflow.basePath + ensureWorkflowSuffix(newName, suffix)
+          prefix + ensureWorkflowSuffix(newName, suffix)
         )
       } catch (error) {
         console.error(error)

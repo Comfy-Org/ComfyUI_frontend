@@ -98,15 +98,16 @@ interface SentTag {
 export interface WorkflowTurnContext {
   id?: string
   tabPath: string
+  tabInstanceId?: string
 }
 
 /**
  * Workflow lookup context: omitted resolves the currently selected target,
- * `null` pins the absence of a target, and `{ tabPath }` pins its identity.
+ * `null` pins the absence of a target, and a captured tab pins its identity.
  * A send captures this before preparation so later selections cannot change
  * which workflow owns the turn.
  */
-export type TurnOrigin = { tabPath: string } | null
+export type TurnOrigin = Omit<WorkflowTurnContext, 'id'> | null
 
 type PromptEditState =
   | { phase: 'idle' }
@@ -1614,7 +1615,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const threadAtSend = conversationStore.threadId ?? 'new'
     const originContext = workflow?.current()
     const origin: TurnOrigin =
-      originContext === undefined ? null : { tabPath: originContext.tabPath }
+      originContext === undefined
+        ? null
+        : {
+            tabPath: originContext.tabPath,
+            tabInstanceId: originContext.tabInstanceId
+          }
     const canvasNodeIds = workflow?.canvasSelection?.()
     let sentContext: WorkflowTurnContext | undefined
     let accepted = false
@@ -1680,6 +1686,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     current: WorkflowTurnContext | undefined
   ): boolean {
     if (origin?.id === undefined) return false
+    if (
+      origin.tabInstanceId !== undefined &&
+      current?.tabInstanceId === origin.tabInstanceId &&
+      current.id !== undefined
+    )
+      return false
     return current?.id !== origin.id
   }
 

@@ -10,6 +10,8 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 type WorkflowSelection = {
   savedPaths: string[]
+  savedWorkflowId: (name: string) => string | undefined
+  addListedWorkflow: (workflow: CloudWorkflowEntry) => void
   postedMessages: string[]
   finishSave: (success: boolean) => void
   pauseWorkflowLookups: () => void
@@ -166,6 +168,11 @@ export const workflowSelectionTest = base.extend<{
     })
     await use({
       savedPaths,
+      savedWorkflowId: (name) =>
+        workflows.find((entry) => entry.name === name)?.id,
+      addListedWorkflow: (workflow) => {
+        workflows.push(workflow)
+      },
       postedMessages,
       finishSave: (success) => finishSave(success),
       pauseWorkflowLookups: () => {
