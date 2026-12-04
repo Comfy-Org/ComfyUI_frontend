@@ -238,6 +238,15 @@ describe('useBoundingBoxes initialization', () => {
     })
   })
 
+  it.for([
+    ['an object', { x: 0, y: 0, width: 10, height: 10 }],
+    ['a string', '[{"x":0}]']
+  ])('opens empty and keeps a saved value that is %s', ([, saved]) => {
+    const c = setup(saved as unknown as BoundingBox[])
+    expect(c.hasRegions.value).toBe(false)
+    expect(c.modelValue.value).toEqual(saved)
+  })
+
   it('starts with no active region when empty', () => {
     const c = setup()
     expect(c.hasRegions.value).toBe(false)

@@ -705,7 +705,7 @@ export function useBoundingBoxes(
     if (isEqual(boxes, current)) return
     const regions = regionsWithinLimit(boxes)
     replaceRegions(regions)
-    if (regions.length < boxes.length) syncState()
+    if (Array.isArray(boxes) && regions.length < boxes.length) syncState()
     syncBaseline()
     requestDraw()
   }
@@ -854,7 +854,11 @@ export function useBoundingBoxes(
     commitEdit()
   }
 
-  if (state.value.regions.length < modelValue.value.length) syncState()
+  if (
+    Array.isArray(modelValue.value) &&
+    state.value.regions.length < modelValue.value.length
+  )
+    syncState()
   applyIncomingBoxes(incomingBoxes.value, false)
   watch(incomingBoxes, (incoming) => {
     if (backgroundLoading.value) incomingPending.value = true
