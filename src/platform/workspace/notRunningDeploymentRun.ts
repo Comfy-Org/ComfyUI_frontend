@@ -5,7 +5,7 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
-import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
+import { isStartingStatus } from '@/platform/workspace/heldDeploymentStatus'
 
 type NotRunningStatus = Extract<
   WorkspaceDeployment['status'],
@@ -57,7 +57,7 @@ function startedSinceRun(deploymentId: string): boolean {
   if (useDeploymentStartStore().starts.get(deploymentId)?.phase === 'requested')
     return true
   const held = useDeploymentPickStore().heldStatus(deploymentId)
-  return held !== null && deploymentStatusTone(held) === 'pending'
+  return held !== null && isStartingStatus(held)
 }
 
 /** Shows a Run refused because its deployment is not running on Run on's row, with Start, in place of the raw error. */

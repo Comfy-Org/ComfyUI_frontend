@@ -1,6 +1,5 @@
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
-import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 
 type DeploymentStatus = WorkspaceDeployment['status']
 
@@ -17,10 +16,20 @@ interface HeldStatus extends LearnedStatus {
 /** Statuses this page learned before a cached listing could show them, by deployment id. */
 export type HeldStatuses = ReadonlyMap<string, HeldStatus>
 
+const STARTING_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
+  'queued',
+  'provisioning',
+  'starting'
+])
+
 const SETTLED_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
   'stopped',
   'failed'
 ])
+
+export function isStartingStatus(status: DeploymentStatus): boolean {
+  return STARTING_STATUSES.has(status)
+}
 
 export function isHeldAt(
   held: HeldStatuses,
@@ -67,7 +76,7 @@ export function withHeldStatuses(
 
 /** Whether a listing shows a step the held status leads to, which no listing cached from before can show. */
 function movedPast(held: DeploymentStatus, listed: DeploymentStatus): boolean {
-  if (deploymentStatusTone(held) === 'pending') {
+  if (isStartingStatus(held)) {
     return listed === 'ready' || listed === 'failed'
   }
   return SETTLED_STATUSES.has(listed)
