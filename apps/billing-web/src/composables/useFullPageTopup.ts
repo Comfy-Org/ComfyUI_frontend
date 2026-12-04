@@ -223,6 +223,7 @@ export function useFullPageTopup() {
 
   let held: HeldAttempt | undefined
   let unsettledOperationId: string | undefined
+  let purchaseOperationId: string | undefined
   const carriedBalanceOffer = shallowRef<{ id: string; amountCents: number }>()
   const offersCarriedBalanceCheckout = computed(
     () =>
@@ -233,10 +234,28 @@ export function useFullPageTopup() {
 
   function recordCarriedBalance(operation: BillingOperationState | undefined) {
     carriedBalanceOffer.value =
+      purchaseId !== undefined &&
       operation?.phase === 'failed' &&
       operation.hostedCheckoutAmountCents !== undefined
         ? { id: operation.id, amountCents: operation.hostedCheckoutAmountCents }
         : undefined
+    refuseMismatchedRecovery()
+  }
+
+  function refuseMismatchedRecovery() {
+    const offer = carriedBalanceOffer.value
+    if (offer === undefined) return
+    const quotedAmount = quote.value?.amountCents
+    if (
+      offer.amountCents === amountCents &&
+      (quotedAmount === undefined || offer.amountCents === quotedAmount)
+    )
+      return
+    carriedBalanceOffer.value = undefined
+    page.value = {
+      kind: 'refused',
+      server: { code: PURCHASE_NOT_PAYABLE_HERE }
+    }
   }
 
   function dispatch(event: CheckoutPageEvent) {
@@ -262,6 +281,7 @@ export function useFullPageTopup() {
   }
 
   function endPurchase(code: string) {
+    purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
     if (page.value.kind === 'resolving')
       return dispatch({ type: 'notAllowed', server: { code } })
@@ -281,6 +301,8 @@ export function useFullPageTopup() {
       dispatch(recovery.event)
       return undefined
     }
+    if (purchaseId !== undefined)
+      purchaseOperationId = recovery.options.operation?.id
     const recovered = await lifecycle.recover({
       includeSettled: true,
       ...recovery.options
@@ -360,6 +382,7 @@ export function useFullPageTopup() {
     if (quoted.status === 'ok') quote.value = quoted.value
     const event = capabilityStop(allowed) ?? (await quoteEvent(quoted, saved))
     await latest
+    refuseMismatchedRecovery()
     dispatch(revisited(page.value) ? { type: 'notAllowed' } : event)
   }
 
@@ -398,6 +421,8 @@ export function useFullPageTopup() {
 
   watch(purchase.operation, (operation) => {
     if (operation === undefined) return
+    if (operation.phase === 'failed' && operation.id === purchaseOperationId)
+      recordCarriedBalance(operation)
     dispatch({ type: 'operationChanged', operation, ...outcomeFor(operation) })
     const watching =
       page.value.kind === 'waiting' || page.value.kind === 'unconfirmed'

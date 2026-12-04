@@ -1330,7 +1330,8 @@ const purchaseRefused = (
 
 function renderPurchase(
   initial: TopupPurchaseResult,
-  options: FakeBillingClientOptions = {}
+  options: FakeBillingClientOptions = {},
+  path = PURCHASE_PATH
 ) {
   const purchase = { read: initial }
   const readTopupPurchase = vi.fn<
@@ -1342,7 +1343,7 @@ function renderPurchase(
       paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] },
       ...options
     },
-    PURCHASE_PATH,
+    path,
     (built) => {
       built.client.topup.readTopupPurchase = readTopupPurchase
     }
@@ -1418,6 +1419,81 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(hosted.mock.calls).toEqual([[request], [request]])
     expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
   })
+
+  it('offers hosted recovery when the purchase followed on reload later fails', async () => {
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress'
+    })
+    const { fake } = renderPurchase(purchaseRead('processing', pending.id), {
+      recover: { status: 'ok', value: pending }
+    })
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+
+    fake.publishOperation({
+      ...pending,
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      hostedCheckoutAmountCents: 2500
+    })
+
+    expect(
+      await screen.findByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Pay' })
+    ).not.toBeInTheDocument()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      mismatch: 'link',
+      path: PURCHASE_PATH.replace('amount_cents=2500', 'amount_cents=1000')
+    },
+    { mismatch: 'quote', path: PURCHASE_PATH }
+  ])(
+    'refuses recovery when the $mismatch amount differs from the original purchase',
+    async ({ path }) => {
+      const operation: FailedBillingOperation = {
+        ...topupInFlight({}),
+        phase: 'failed',
+        declineReason: 'generic',
+        retryable: false,
+        hostedCheckoutAmountCents: 2500
+      }
+      const { fake } = renderPurchase(
+        purchaseRead('open', operation.id),
+        {
+          recover: { status: 'ok', value: operation },
+          topupQuote: {
+            status: 'ok',
+            value: { ...PAYS_ONCE.value, amountCents: 1000, credits: 2110 }
+          }
+        },
+        path
+      )
+      const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+
+      expect(
+        await screen.findByRole('heading', { name: 'Checkout not available' })
+      ).toBeVisible()
+      expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+        'PURCHASE_NOT_PAYABLE_HERE'
+      )
+      expect(
+        screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Pay' })
+      ).not.toBeInTheDocument()
+      expect(hosted).not.toHaveBeenCalled()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
 
   it('does not open hosted checkout if another tab paid the purchase', async () => {
     const operation: FailedBillingOperation = {
