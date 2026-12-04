@@ -11,7 +11,6 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 describe('endAutomaticActivationVisits', () => {
   afterEach(() => {
-    vi.restoreAllMocks()
     localStorage.clear()
   })
 
