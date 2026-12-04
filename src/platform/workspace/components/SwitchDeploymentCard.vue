@@ -40,7 +40,11 @@
   >
     <section class="flex flex-col gap-7 px-6 pt-9 pb-6 @xl:px-9 @xl:pb-8">
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ $t('deploymentSwitcher.workflowNeedsDeployment.title') }}
         </DialogTitle>
         <MissingItemsTable v-if="missing.length > 0" :rows="missing" />
@@ -101,7 +105,6 @@
           size="lg"
           class="w-full @xl:w-auto"
           :loading="isSwitching"
-          autofocus
           @click="switchDeployment"
         >
           {{ $t('deploymentSwitcher.workflowNeedsDeployment.switch') }}

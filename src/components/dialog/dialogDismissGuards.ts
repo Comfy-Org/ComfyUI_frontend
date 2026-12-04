@@ -1,5 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { lastInputWasKeyboard } from '@/components/dialog/inputModality'
+
 const REKA_LAYER_SELECTORS =
   '[data-dismissable-layer], [data-reka-popper-content-wrapper]'
 
@@ -48,10 +50,11 @@ export function onRekaCloseAutoFocus(
   options: { returnFocusTo?: () => HTMLElement | null },
   event: Event
 ) {
+  if (!options.returnFocusTo || !lastInputWasKeyboard()) return
   const target = returnFocusTarget(options)
   if (!target?.isConnected) return
-  event.preventDefault()
   target.focus()
+  if (document.activeElement === target) event.preventDefault()
 }
 
 export function onRekaEscapeKeyDown(

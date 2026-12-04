@@ -267,7 +267,7 @@ describe('GlobalDialog', () => {
     expect(store.isDialogOpen('reka-esc-default')).toBe(false)
   })
 
-  it('hands focus to returnFocusTo when the dialog closes', async () => {
+  it('hands focus to returnFocusTo when the dialog is closed from the keyboard', async () => {
     const outside = document.createElement('button')
     outside.textContent = 'Hand focus here'
     document.body.append(outside)
@@ -287,6 +287,67 @@ describe('GlobalDialog', () => {
     await user.keyboard('{Escape}')
 
     await waitFor(() => expect(outside).toHaveFocus())
+  })
+
+  it('keeps the default focus return when the dialog is closed with the pointer', async () => {
+    const opener = document.createElement('button')
+    opener.textContent = 'Opener'
+    const outside = document.createElement('button')
+    outside.textContent = 'Hand focus here'
+    document.body.append(opener, outside)
+    onTestFinished(() => {
+      opener.remove()
+      outside.remove()
+    })
+    opener.focus()
+    mountDialog()
+    const store = useDialogStore()
+    const user = userEvent.setup()
+
+    store.showDialog({
+      key: 'reka-return-focus-pointer',
+      title: 'Return focus',
+      component: Body,
+      dialogComponentProps: { returnFocusTo: () => outside }
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Close' }))
+
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('leaves focus in a dialog that opened over it while it closed', async () => {
+    const outside = document.createElement('button')
+    outside.textContent = 'Hand focus here'
+    document.body.append(outside)
+    onTestFinished(() => outside.remove())
+    mountDialog()
+    const store = useDialogStore()
+    const user = userEvent.setup()
+
+    store.showDialog({
+      key: 'reka-return-focus-under',
+      title: 'Return focus',
+      component: Body,
+      dialogComponentProps: { returnFocusTo: () => outside }
+    })
+    await screen.findByRole('dialog')
+    store.showDialog({
+      key: 'reka-return-focus-over',
+      title: 'Opened over it',
+      component: Body
+    })
+    const over = await screen.findByRole('dialog', { name: 'Opened over it' })
+    const overClose = within(over).getByRole('button', { name: 'Close' })
+    await waitFor(() => expect(overClose).toHaveFocus())
+    await user.keyboard('{Shift}')
+
+    store.closeDialog({ key: 'reka-return-focus-under' })
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull()
+    )
+    await waitFor(() => expect(overClose).toHaveFocus())
   })
 
   it('keeps the default focus return when returnFocusTo has nothing on screen', async () => {

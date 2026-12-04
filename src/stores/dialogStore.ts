@@ -28,7 +28,7 @@ export interface DialogComponentProps {
    * `onClose`, which never fires on eviction.
    */
   onRemoved?: () => void
-  /** Where focus goes when the dialog closes, instead of back to what was focused before it opened. */
+  /** Where focus goes when the dialog is closed from the keyboard, instead of back to what was focused before it opened. */
   returnFocusTo?: () => HTMLElement | null
   /**
    * Hides the header close button while keeping `closable` dismissal paths

@@ -120,15 +120,17 @@ describe('CustomDeploymentCard', () => {
     ).toEqual(['Deploy your node packs', 'Work on the GPU you choose'])
   })
 
-  it('marks its main action as where the dialog puts focus', () => {
+  it('puts focus on its title, so a stray key press commits nothing', () => {
     renderCard()
 
     expect(
-      screen.getByRole('link', { name: 'Deploy on Platform' })
+      screen.getByRole('heading', {
+        name: 'Deploy Custom Nodes on Comfy Cloud'
+      })
     ).toHaveAttribute('autofocus')
-    expect(screen.getByRole('button', { name: 'Close' })).not.toHaveAttribute(
-      'autofocus'
-    )
+    expect(
+      screen.getByRole('link', { name: 'Deploy on Platform' })
+    ).not.toHaveAttribute('autofocus')
   })
 
   it('links to the platform in a new tab that sends no referrer from a local build, and reports done', async () => {

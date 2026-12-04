@@ -130,10 +130,15 @@ describe('SwitchDeploymentCard', () => {
     )
   })
 
-  it('marks Switch as where the dialog puts focus', () => {
+  it('puts focus on its title, so a stray key press switches nothing', () => {
     renderCard()
 
-    expect(screen.getByRole('button', { name: 'Switch' })).toHaveAttribute(
+    expect(
+      screen.getByRole('heading', {
+        name: 'Run this workflow on a Custom Build'
+      })
+    ).toHaveAttribute('autofocus')
+    expect(screen.getByRole('button', { name: 'Switch' })).not.toHaveAttribute(
       'autofocus'
     )
   })

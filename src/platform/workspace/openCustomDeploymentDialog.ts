@@ -122,8 +122,9 @@ export function isWorkflowNeedsDeploymentDialogOpen(): boolean {
   return useDialogStore().isDialogOpen(WORKFLOW_NEEDS_DEPLOYMENT_KEY)
 }
 
-function issuesToastBuildOfferUnlessFrameShown(): HTMLElement | null {
-  return usePlatformFrameStore().isShown
+function issuesToastBuildOfferWhenNothingElseIsOpen(): HTMLElement | null {
+  return usePlatformFrameStore().isShown ||
+    useDialogStore().dialogStack.length > 0
     ? null
     : issuesToastBuildOfferButton.value
 }
@@ -143,7 +144,7 @@ export async function openWorkflowNeedsDeploymentDialog(
     { entry },
     undefined,
     entry === 'workflow_dialog'
-      ? issuesToastBuildOfferUnlessFrameShown
+      ? issuesToastBuildOfferWhenNothingElseIsOpen
       : undefined
   )
 }

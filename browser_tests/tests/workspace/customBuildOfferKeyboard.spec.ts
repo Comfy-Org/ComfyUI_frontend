@@ -18,16 +18,16 @@ test.describe(
       await page.locator('#graph-canvas').focus()
 
       const dialog = page.getByRole('dialog')
-      const create = dialog.getByRole('link', {
-        name: 'Create a Custom Build'
+      const title = dialog.getByRole('heading', {
+        name: 'Create a Custom Build to run this workflow'
       })
       const toastOffer = page.getByTestId('error-overlay-custom-build')
 
-      await test.step('The offer opens with focus on Create', async () => {
+      await test.step('The offer opens with focus on its title', async () => {
         await page
           .locator('#comfy-file-input')
           .setInputFiles(MISSING_PACK_WORKFLOW)
-        await expect(create).toBeFocused({ timeout: 15_000 })
+        await expect(title).toBeFocused({ timeout: 15_000 })
       })
 
       await test.step('Tab stays inside the offer', async () => {
@@ -45,7 +45,7 @@ test.describe(
 
       await test.step('The toast offer reopens it and gets focus back', async () => {
         await page.keyboard.press('Enter')
-        await expect(create).toBeFocused()
+        await expect(title).toBeFocused()
         await page.keyboard.press('Escape')
         await expect(toastOffer).toBeFocused()
       })

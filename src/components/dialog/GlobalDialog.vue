@@ -121,12 +121,14 @@ import {
   onRekaEscapeKeyDown,
   onRekaPointerDownOutside
 } from '@/components/dialog/dialogDismissGuards'
+import { trackInputModality } from '@/components/dialog/inputModality'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 provide(LocalAgentPanelPortKey, useOpenAgentPanel('cloud_button'))
 
 const dialogStore = useDialogStore()
+trackInputModality()
 
 function onRekaOpenChange(key: string, open: boolean) {
   if (!open) dialogStore.closeDialog({ key })

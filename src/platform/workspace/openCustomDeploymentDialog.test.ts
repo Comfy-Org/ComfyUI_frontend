@@ -13,10 +13,21 @@ import {
   openWorkflowNeedsDeploymentDialog
 } from './openCustomDeploymentDialog'
 
-function workflowDialogReturnFocus() {
+const WORKFLOW_DIALOG_KEY = 'global-workflow-needs-deployment'
+
+function workflowDialog() {
   return useDialogStore().dialogStack.find(
-    (entry) => entry.key === 'global-workflow-needs-deployment'
-  )?.dialogComponentProps.returnFocusTo
+    (entry) => entry.key === WORKFLOW_DIALOG_KEY
+  )
+}
+
+async function returnFocusAfterClosing(
+  entry?: Parameters<typeof openWorkflowNeedsDeploymentDialog>[0]
+) {
+  expect(await openWorkflowNeedsDeploymentDialog(entry)).toBe(true)
+  const returnFocusTo = workflowDialog()?.dialogComponentProps.returnFocusTo
+  useDialogStore().closeDialog({ key: WORKFLOW_DIALOG_KEY })
+  return returnFocusTo
 }
 
 describe('custom deployment dialogs', () => {
@@ -76,19 +87,28 @@ describe('custom deployment dialogs', () => {
       const toastButton = document.createElement('button')
       issuesToastBuildOfferButton.value = toastButton
 
-      await openWorkflowNeedsDeploymentDialog()
+      const returnFocusTo = await returnFocusAfterClosing()
 
-      expect(workflowDialogReturnFocus()?.()).toBe(toastButton)
+      expect(returnFocusTo?.()).toBe(toastButton)
     })
 
     it('stays with the Platform frame once it is shown', async () => {
       issuesToastBuildOfferButton.value = document.createElement('button')
-      await openWorkflowNeedsDeploymentDialog()
+      const returnFocusTo = await returnFocusAfterClosing()
 
       const frames = usePlatformFrameStore()
       frames.session = { id: 1 } as typeof frames.session
 
-      expect(workflowDialogReturnFocus()?.()).toBeNull()
+      expect(returnFocusTo?.()).toBeNull()
+    })
+
+    it('stays with another dialog that is still open', async () => {
+      issuesToastBuildOfferButton.value = document.createElement('button')
+      const returnFocusTo = await returnFocusAfterClosing()
+
+      await openCreateCustomDeploymentDialog()
+
+      expect(returnFocusTo?.()).toBeNull()
     })
 
     it.for(['issues_toast', 'errors_panel'] as const)(
@@ -96,9 +116,9 @@ describe('custom deployment dialogs', () => {
       async (entry) => {
         issuesToastBuildOfferButton.value = document.createElement('button')
 
-        await openWorkflowNeedsDeploymentDialog(entry)
+        const returnFocusTo = await returnFocusAfterClosing(entry)
 
-        expect(workflowDialogReturnFocus()).toBeUndefined()
+        expect(returnFocusTo).toBeUndefined()
       }
     )
   })
