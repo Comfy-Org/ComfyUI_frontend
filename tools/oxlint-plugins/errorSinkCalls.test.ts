@@ -33,6 +33,11 @@ function run(captureException: () => void, datadogRum: { addError: () => void })
 `
     },
     {
+      name: 'calls to globals declared without a definition',
+      languageOptions: { globals: { describe: 'readonly' } },
+      code: `describe('suite', () => {})`
+    },
+    {
       name: 'same names from other modules',
       code: `
 import { captureException } from './fakeSentry'

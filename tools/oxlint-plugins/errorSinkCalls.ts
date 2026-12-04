@@ -67,6 +67,7 @@ export const noDirectErrorSinkCall: Rule = {
       ) {
         const variable = scope.set.get(node.name)
         if (!variable) continue
+        if (variable.defs.length === 0) return undefined
         const [def] = variable.defs
         if (
           def.type !== 'ImportBinding' ||
