@@ -1124,7 +1124,8 @@ const editableWorkflowId = computed(() => {
 function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
-  previousWorkflowId: string | null
+  previousWorkflowId: string | null,
+  turnId?: TurnId
 ): void {
   if (sent === undefined) return
   const tab = originWorkflow(sent)
@@ -1152,7 +1153,36 @@ function onWorkflowAdopted(
       previousWorkflowId,
       sent.id === undefined ? 'minted' : 'active_tab'
     )
+    return
   }
+  if (turnId !== undefined && isUnshownResultWorkflow(workflowId, sent))
+    void enqueueActiveTab({
+      workflow_id: workflowId,
+      // Only the foreground turn's tab may take the panel's target; a
+      // background turn opens its result without moving the panel.
+      thread_id:
+        turnId === conversationTurnId.value
+          ? (threadId.value ?? undefined)
+          : undefined,
+      message_id: turnId
+    })
+}
+
+// A bound tab sent the turn, but the server ran it on another workflow that
+// no tab or saved workflow holds: an attached workflow JSON imported as its
+// own draft (the bound canvas stays untouched). Without a tab for it the
+// agent's edits land where the user cannot see them, so open it as the turn's
+// result tab, the same way an agent_active_tab focus signal would.
+function isUnshownResultWorkflow(
+  workflowId: string,
+  sent: WorkflowTurnContext
+): boolean {
+  return (
+    sent.id !== undefined &&
+    sent.id !== workflowId &&
+    bindingStore.tabPathFor(workflowId) === undefined &&
+    storedWorkflowFor(workflowId) === null
+  )
 }
 
 async function onWorkflowRestoredAndBound(

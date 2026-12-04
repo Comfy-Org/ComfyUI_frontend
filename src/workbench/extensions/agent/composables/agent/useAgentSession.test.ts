@@ -8443,7 +8443,12 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('hello')
 
     expect(vi.mocked(postMessage).mock.calls[0][1]).not.toHaveProperty('draft')
-    expect(adopted).toHaveBeenCalledWith('wf-1', undefined, null)
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-1',
+      undefined,
+      null,
+      expect.any(String)
+    )
     expect(session.boundWorkflowId.value).toBe('wf-1')
   })
 
@@ -8748,7 +8753,8 @@ describe('useAgentSession (v1 composition root)', () => {
         tabPath: 'workflows/renamed.json',
         tabInstanceId: 'tab-1'
       }),
-      null
+      null,
+      expect.any(String)
     )
   })
 
@@ -9247,7 +9253,8 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'wf-a',
         tabPath: 'tab-a'
       },
-      null
+      null,
+      expect.any(String)
     )
     expect(vi.mocked(postMessage).mock.calls[0][1]).toMatchObject({
       workflowId: 'wf-a',
@@ -9375,7 +9382,12 @@ describe('useAgentSession (v1 composition root)', () => {
       { workflow_id: 'wf-b', name: 'tab-b' }
     ])
     // The ack echoes wf-b; with no origin tab there is nothing to bind it to.
-    expect(adopted).toHaveBeenCalledWith('wf-b', undefined, null)
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-b',
+      undefined,
+      null,
+      expect.any(String)
+    )
   })
 
   it('(h10) the selection owner is resolved after prepare() and stays with the staged tab through a switch during the hold', async () => {
@@ -9772,7 +9784,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(adopted).toHaveBeenCalledWith(
       'wf-1',
       expect.objectContaining({ boundIdAtSend: 'wf-before' }),
-      null
+      null,
+      expect.any(String)
     )
   })
 

@@ -17057,6 +17057,45 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('opens an attached workflow imported as its own draft as the turn result tab', async () => {
+    const current = makeTab('wf-42')
+    mockMessagesEndpoint('wf-imported')
+    const mint = vi.spyOn(workflowStore, 'createNewTemporary')
+
+    await renderAndSend('edit the attached workflow')
+
+    await vi.waitFor(
+      () =>
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+        ).toBeDefined(),
+      { timeout: 3000 }
+    )
+    expect(mint).toHaveBeenCalledOnce()
+    const opened = useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+    expect(opened).not.toBe(current.path)
+    // The bound canvas the user sent from keeps its own workflow.
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(current.path)).toBe(
+      'wf-42'
+    )
+    expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+      workflow_id: 'wf-imported',
+      target: 'active_tab_open'
+    })
+  })
+
+  it('does not open a result tab when the turn runs on the sending tab workflow', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    const mint = vi.spyOn(workflowStore, 'createNewTemporary')
+
+    await renderAndSend('work here')
+    await new Promise((resolve) => setTimeout(resolve, 700))
+
+    expect(mint).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
+  })
+
   it('agent_active_tab opens an unknown workflow as a blank named tab', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
