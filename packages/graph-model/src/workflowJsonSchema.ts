@@ -61,6 +61,11 @@ export function nextWorkflowJsonSchema(committed: unknown): WorkflowJsonSchema {
   const version = workflowJsonSchemaVersion(
     zWorkflowJsonSchemaHeader.parse(committed)
   )
+  if (!Number.isSafeInteger(version + 1)) {
+    throw new Error(
+      `Workflow JSON Schema version ${version} cannot be increased`
+    )
+  }
   const rebuilt = buildWorkflowJsonSchema(version)
   return JSON.stringify(rebuilt) === JSON.stringify(committed)
     ? rebuilt

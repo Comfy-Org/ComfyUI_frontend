@@ -228,6 +228,20 @@ describe(noticeMissingNodes, () => {
       expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
     })
 
+    it('opens no switch dialog for a reopened workflow once this page already showed the dialog', async () => {
+      void noticeMissingNodes(UNSUPPORTED, markFor)
+      checkAnswers({ 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
+
+      checkAnswers({ 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET })
+      void noticeMissingNodes(UNSUPPORTED, markFor, 'reopened')
+      await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
+
+      expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
+      expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    })
+
     it('opens no dialog once another workflow is active', async () => {
       void noticeMissingNodes(UNSUPPORTED, markFor)
       anotherWorkflowOpens()
@@ -430,7 +444,7 @@ describe(noticeMissingNodes, () => {
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
   })
 
-  it('opens the dialog on its own once per page for the same missing nodes, and again for others', async () => {
+  it('opens the dialog on its own once per page, and leaves a later workflow with other missing nodes to the error overlay', async () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
     await noticeMissingNodes(UNSUPPORTED, markFor)
@@ -444,8 +458,30 @@ describe(noticeMissingNodes, () => {
     workflowMissing(others)
     await noticeMissingNodes(others, markFor)
 
-    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
     expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+  })
+
+  it('keeps the page offer for a later workflow when the dialog fails to open', async () => {
+    listing(true, null)
+    workflowMissing(UNSUPPORTED)
+    vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValueOnce(false)
+    await noticeMissingNodes(UNSUPPORTED, markFor)
+    await noticeMissingNodes(UNSUPPORTED, markFor)
+
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the page offer for a later workflow when opening the dialog throws', async () => {
+    listing(true, null)
+    workflowMissing(UNSUPPORTED)
+    vi.mocked(openWorkflowNeedsDeploymentDialog).mockRejectedValueOnce(
+      new Error('chunk failed')
+    )
+    await noticeMissingNodes(UNSUPPORTED, markFor)
+    await noticeMissingNodes(UNSUPPORTED, markFor)
+
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
   })
 
   it('opens the dialog on its own once for the same missing node types, however many nodes use them', async () => {
