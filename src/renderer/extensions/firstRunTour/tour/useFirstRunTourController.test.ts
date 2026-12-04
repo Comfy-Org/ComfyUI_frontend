@@ -745,9 +745,6 @@ describe('useFirstRunTourController', () => {
       )
       const controller = await freshController()
 
-      // Handled before the clock moves: the rejection lands inside the tick
-      // the timers are advanced through, and a handler attached after it is an
-      // unhandled rejection rather than a result.
       const settled = controller
         .beginTour('image_z_image_turbo')
         .catch((error: unknown) => error)
