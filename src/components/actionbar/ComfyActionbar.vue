@@ -1,7 +1,10 @@
 <template>
   <div
     :class="
-      cn('flex h-full max-w-full min-w-0 items-center', !isDocked && '-ml-2')
+      cn(
+        'flex h-full items-center group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0',
+        !isDocked && '-ml-2'
+      )
     "
   >
     <div
@@ -24,7 +27,7 @@
       :style
       :class="
         cn(
-          'actionbar pointer-events-auto max-w-full min-w-0',
+          'actionbar pointer-events-auto group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0',
           isDragging && 'pointer-events-none select-none',
           !isDocked && 'fixed z-1 floating-panel'
         )
@@ -32,13 +35,13 @@
       data-testid="actionbar-panel"
     >
       <div
-        class="relative flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 select-none"
+        class="relative flex items-center gap-2 select-none group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:flex-wrap group-data-narrow/docked-actionbar:justify-end"
       >
         <span
           ref="dragHandleRef"
           :class="
             cn(
-              'drag-handle h-max w-3 cursor-grab @max-[200px]/topmenu:order-last',
+              'drag-handle h-max w-3 cursor-grab group-data-narrow/docked-actionbar:order-last',
               isDragging && 'cursor-grabbing'
             )
           "
@@ -46,7 +49,7 @@
         <DeploymentSwitcher :on-team-plan="onTeamPlan" />
         <div
           v-coachmark="FIRST_RUN_COACH_IDS.runButton"
-          class="inline-flex max-w-full min-w-0"
+          class="inline-flex group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0"
         >
           <Suspense @resolve="comfyRunButtonResolved">
             <ComfyRunButton />

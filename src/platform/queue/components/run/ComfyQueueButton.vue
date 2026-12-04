@@ -1,6 +1,6 @@
 <template>
   <ButtonGroup
-    class="queue-button-group h-8 max-w-full min-w-0 rounded-lg bg-secondary"
+    class="queue-button-group h-8 rounded-lg bg-secondary group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0"
   >
     <BatchCountEdit />
     <Button
@@ -10,7 +10,7 @@
       size="unset"
       :class="
         cn(
-          'h-full min-w-0 shrink gap-1.5 rounded-l-lg rounded-r-none px-4 @max-[200px]/topmenu:px-2',
+          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2',
           !paymentRecoveryLock && 'font-light',
           blockedBy && 'opacity-50'
         )
@@ -19,7 +19,7 @@
       @click="queuePrompt"
     >
       <i :class="iconClass" data-testid="queue-button-icon" />
-      <span class="truncate">{{ queueButtonLabel }}</span>
+      {{ queueButtonLabel }}
     </Button>
 
     <Menu side="bottom" :side-offset="4" class="min-w-44">
@@ -30,10 +30,10 @@
           :disabled="Boolean(paymentRecoveryLock)"
           :class="
             cn(
-              'shrink-0',
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
-              blockedBy && 'opacity-50'
+              blockedBy && 'opacity-50',
+              'group-data-narrow/docked-actionbar:shrink-0'
             )
           "
           :aria-label="t('menu.runOptions')"

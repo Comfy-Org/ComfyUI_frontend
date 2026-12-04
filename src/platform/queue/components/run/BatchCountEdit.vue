@@ -2,7 +2,7 @@
   <Tooltip>
     <TooltipTrigger as-child>
       <div
-        class="batch-count h-full shrink-0"
+        class="batch-count h-full group-data-narrow/docked-actionbar:shrink-0"
         :aria-label="t('menu.batchCount')"
       >
         <div class="flex h-full w-14 overflow-hidden rounded-l-lg bg-secondary">
