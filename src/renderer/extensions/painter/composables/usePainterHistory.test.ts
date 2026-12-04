@@ -346,11 +346,9 @@ describe(usePainterHistory, () => {
   })
 
   it('records nothing when a region cannot be captured', () => {
-    vi.mocked(document.createElement).mockImplementation(() => {
-      const canvas = createElement('canvas')
-      vi.spyOn(canvas, 'getContext').mockReturnValue(null)
-      return canvas
-    })
+    const canvas = createElement('canvas')
+    vi.spyOn(canvas, 'getContext').mockReturnValue(null)
+    vi.mocked(document.createElement).mockReturnValue(canvas)
     const { history, stroke } = setup()
     stroke(0, 0, 100)
 
