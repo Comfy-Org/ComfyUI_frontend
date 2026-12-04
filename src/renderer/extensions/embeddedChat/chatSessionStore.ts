@@ -767,13 +767,16 @@ function createChatSession(
       if (turnFor(current.promptId))
         reportFailure(problem, t('chat.stopFailed'), 'chat_stopping_turn')
     } finally {
-      const updated = turnFor(current.promptId)
-      if (updated) {
-        run.value = { ...updated, stopping: false }
-        if (cancelled === false && !detached && updated.initial)
-          void submitWaiting(updated.initial)
-      }
+      finishStopping(current.promptId, cancelled === false)
     }
+  }
+
+  function finishStopping(promptId: string, refused: boolean) {
+    const current = turnFor(promptId)
+    if (!current) return
+    run.value = { ...current, stopping: false }
+    if (refused && !detached && current.initial)
+      void submitWaiting(current.initial)
   }
 
   async function settleCancellation(
