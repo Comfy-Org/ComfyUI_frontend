@@ -62,7 +62,12 @@ export function messageParts(message: TranscriptMessage) {
     })
   }
   for (const range of message.replacements) {
-    if (range.end > points.length) break
+    if (
+      range.start < at ||
+      range.end <= range.start ||
+      range.end > points.length
+    )
+      continue
     text(range.start)
     parts.push({ key: `media:${range.start}:${range.end}`, items: range.items })
     at = range.end

@@ -41,6 +41,35 @@ describe('chat transcript', () => {
     ])
   })
 
+  it.for([
+    { start: 1, end: 2 },
+    { start: 3, end: 5 },
+    { start: 5, end: 4 },
+    { start: 4, end: 4 },
+    { start: 5, end: 10 }
+  ])('skips invalid media range $start–$end and keeps later media', (range) => {
+    const items = [
+      { kind: 'image', filename: 'cat.png', subfolder: '', type: 'temp' }
+    ] as const
+    const media = [...items]
+    expect(
+      messageParts({
+        ...message('abcdefghi'),
+        replacements: [
+          { start: 2, end: 4, items: media },
+          { ...range, items: media },
+          { start: 6, end: 8, items: media }
+        ]
+      })
+    ).toEqual([
+      { key: 'text:0', text: 'ab' },
+      { key: 'media:2:4', items: media },
+      { key: 'text:4', text: 'ef' },
+      { key: 'media:6:8', items: media },
+      { key: 'text:8', text: 'i' }
+    ])
+  })
+
   it('restores saved text, drops unsaved entries and preserves available live media', () => {
     const current = message('<image>cat</image>')
     current.replacements = [
