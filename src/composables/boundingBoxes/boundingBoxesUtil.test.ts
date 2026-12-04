@@ -210,6 +210,15 @@ describe('fromBoundingBoxes', () => {
     expect(fromBoundingBoxes(boxes, 100, 100)).toEqual([])
   })
 
+  it.for([
+    ['an object', { x: 0, y: 0, width: 10, height: 10 }],
+    ['a string', '[]'],
+    ['null', null],
+    ['undefined', undefined]
+  ])('returns no regions when the value is %s', ([, value]) => {
+    expect(fromBoundingBoxes(value, 100, 100)).toEqual([])
+  })
+
   it('guards against zero dimensions', () => {
     const boxes: BoundingBox[] = [
       {

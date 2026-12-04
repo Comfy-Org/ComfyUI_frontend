@@ -258,10 +258,11 @@ export function isRegionList(value: unknown): value is Region[] {
 }
 
 export function fromBoundingBoxes(
-  boxes: readonly unknown[],
+  boxes: unknown,
   width: number,
   height: number
 ): Region[] {
+  if (!Array.isArray(boxes)) return []
   const w = width || 1
   const h = height || 1
   return boxes.filter(isBoundingBox).map((box) => {
