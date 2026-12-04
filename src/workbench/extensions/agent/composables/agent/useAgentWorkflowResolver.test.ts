@@ -553,6 +553,29 @@ describe('Agent workflow resolution', () => {
       expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
     })
 
+    it('lists again when an id is refused during a shared retry', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const failing = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const retry = holdNextWalk(listCloudWorkflows)
+      const sends = [
+        resolver.cloudWorkflowListingForSend(),
+        resolver.cloudWorkflowListingForSend()
+      ]
+      failing.reject(new Error('Walk failed'))
+      await vi.waitFor(() =>
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      )
+
+      resolver.forgetCloudWorkflowId('refused')
+      retry.resolve(listing([{ id: 'refused', name: 'Current' }]))
+      await Promise.all(sends)
+
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(3)
+    })
+
     it('lists again once the earlier walk has finished', async () => {
       const { resolver, listCloudWorkflows } = setup([
         workflow('workflows/current.json', 'Current')

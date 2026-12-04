@@ -192,7 +192,10 @@ export function useAgentWorkflowResolver({
         return 'complete'
       // Another caller may have replaced it already; do not abort that walk.
       const newer = joinableWalk
-      if (newer && newer !== walk && stillCovers(newer)) return newer.run
+      if (newer && newer !== walk && stillCovers(newer)) {
+        const outcome = await newer.run
+        if (outcome !== 'complete' || stillCovers(newer)) return outcome
+      }
     }
     return refreshCloudWorkflowListing()
   }
