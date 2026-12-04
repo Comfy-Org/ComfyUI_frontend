@@ -2297,6 +2297,52 @@ describe('useExecutionStore - primary running node', () => {
     })
   })
 
+  it('keeps a pending job start order when another job triggers eviction', () => {
+    for (let i = 0; i < MAX_PROGRESS_JOBS; i++) {
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: `filler-${i}`,
+        nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: `filler-${i}` } }
+      })
+      vi.advanceTimersToNextFrame()
+    }
+
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'filler-new',
+      nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: 'filler-new' } }
+    })
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: { '12': runningNode('12', 0, 1) }
+    })
+    vi.advanceTimersToNextFrame()
+
+    fireProgressState({
+      '5': runningNode('5', 2, 20),
+      '12': runningNode('12', 0, 1)
+    })
+
+    expect(store.executingNodeId).toBe('5')
+  })
+
+  it('keeps the start order of a running job evicted from the progress cache', () => {
+    fireProgressState({ '12': runningNode('12', 0, 1) })
+    for (let i = 0; i < MAX_PROGRESS_JOBS; i++) {
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: `filler-${i}`,
+        nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: `filler-${i}` } }
+      })
+      vi.advanceTimersToNextFrame()
+    }
+
+    fireProgressState({ '12': runningNode('12', 0, 1) })
+    fireProgressState({
+      '5': runningNode('5', 2, 20),
+      '12': runningNode('12', 0, 1)
+    })
+
+    expect(store.executingNodeId).toBe('5')
+  })
+
   it('forgets the start order when the job finishes', () => {
     fireProgressState({ '5': runningNode('5', 0, 1) })
     fireProgressState({
