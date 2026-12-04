@@ -3,18 +3,18 @@ import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deployment
 
 type DeploymentStatus = WorkspaceDeployment['status']
 
-interface HeldStatus {
+/** A status this page learned, with whether the server said Start brings the deployment back. */
+export interface LearnedStatus {
   status: DeploymentStatus
+  canStart: boolean
+}
+
+interface HeldStatus extends LearnedStatus {
   heldUntil: number
 }
 
 /** Statuses this page learned before a cached listing could show them, by deployment id. */
 export type HeldStatuses = ReadonlyMap<string, HeldStatus>
-
-const STARTABLE_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
-  'stopped',
-  'failed'
-])
 
 export function isHeldAt(
   held: HeldStatuses,
@@ -28,13 +28,13 @@ export function isHeldAt(
 export function holdStatus(
   held: HeldStatuses,
   deploymentId: string,
-  status: DeploymentStatus,
+  learned: LearnedStatus,
   now: number
 ): HeldStatuses {
   const heldUntil = isHeldAt(held, deploymentId, now)
     ? held.get(deploymentId)!.heldUntil
     : now + DEPLOYMENT_LISTING_CACHE_MS
-  return new Map(held).set(deploymentId, { status, heldUntil })
+  return new Map(held).set(deploymentId, { ...learned, heldUntil })
 }
 
 export function withHeldStatuses(
@@ -45,12 +45,8 @@ export function withHeldStatuses(
   if (held.size === 0) return deployments
   return deployments.map((deployment) => {
     if (!isHeldAt(held, deployment.deployment_id, now)) return deployment
-    const { status } = held.get(deployment.deployment_id)!
-    return {
-      ...deployment,
-      status,
-      can_start: STARTABLE_STATUSES.has(status)
-    }
+    const { status, canStart } = held.get(deployment.deployment_id)!
+    return { ...deployment, status, can_start: canStart }
   })
 }
 

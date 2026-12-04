@@ -89,7 +89,10 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     }
     pickStore.followStart(deploymentId)
     if (pickStore.isHeld(deploymentId)) {
-      pickStore.holdStatus(deploymentId, 'starting')
+      pickStore.holdStatus(deploymentId, {
+        status: 'starting',
+        canStart: false
+      })
     }
     await pickStore.load()
     dispatch({ type: 'taken', deploymentId })

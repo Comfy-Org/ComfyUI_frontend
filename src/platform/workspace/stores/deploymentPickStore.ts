@@ -29,7 +29,10 @@ import {
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
-import type { HeldStatuses } from '@/platform/workspace/heldDeploymentStatus'
+import type {
+  HeldStatuses,
+  LearnedStatus
+} from '@/platform/workspace/heldDeploymentStatus'
 import {
   holdStatus as withHeldStatus,
   isHeldAt,
@@ -74,16 +77,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       : []
   )
 
-  function holdStatus(
-    deploymentId: string,
-    status: WorkspaceDeployment['status']
-  ) {
+  function holdStatus(deploymentId: string, learned: LearnedStatus) {
     const now = Date.now()
     const isNewHold = !isHeldAt(heldStatuses.value, deploymentId, now)
     heldStatuses.value = withHeldStatus(
       heldStatuses.value,
       deploymentId,
-      status,
+      learned,
       now
     )
     if (!isNewHold) return

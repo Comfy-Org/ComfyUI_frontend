@@ -35,17 +35,26 @@ const OTHER = 'dep-c3c3c3c3-0000-4000-8000-000000000003'
 
 function refusal(
   message: string,
-  { status = 400, type = 'PLATFORM_REFUSED' } = {}
+  {
+    status = 400,
+    type = 'PLATFORM_REFUSED',
+    fields = {}
+  }: { status?: number; type?: string; fields?: Record<string, unknown> } = {}
 ): PromptExecutionError {
   return new PromptExecutionError(
-    { error: { type, message, details: '' }, node_errors: {} },
+    { error: { type, message, details: '', ...fields }, node_errors: {} },
     status
   )
 }
 
-const stoppedRefusal = (deploymentId = PICKED, status = 'stopped') =>
+const stoppedRefusal = (
+  deploymentId = PICKED,
+  status = 'stopped',
+  fields: Record<string, unknown> = { can_start: true }
+) =>
   refusal(
-    `deployment ${deploymentId} is not running (status ${status}) and takes no jobs until it is started again on platform.comfy.org`
+    `deployment ${deploymentId} is not running (status ${status}) and takes no jobs until it is started again on platform.comfy.org`,
+    { fields }
   )
 
 function row(
@@ -91,12 +100,17 @@ describe('notRunningRefusal', () => {
     {
       name: 'a stopped deployment',
       error: stoppedRefusal(),
-      expected: { deploymentId: PICKED, status: 'stopped' }
+      expected: { deploymentId: PICKED, status: 'stopped', canStart: true }
+    },
+    {
+      name: 'a refusal that does not say whether Start brings it back',
+      error: stoppedRefusal(PICKED, 'stopped', {}),
+      expected: { deploymentId: PICKED, status: 'stopped', canStart: false }
     },
     {
       name: 'a failed deployment',
-      error: stoppedRefusal(PICKED, 'failed'),
-      expected: { deploymentId: PICKED, status: 'failed' }
+      error: stoppedRefusal(PICKED, 'failed', { can_start: false }),
+      expected: { deploymentId: PICKED, status: 'failed', canStart: false }
     },
     {
       name: 'a status the editor does not know',
@@ -153,6 +167,17 @@ describe('handledNotRunningDeployment', () => {
       can_start: true
     })
     expect(store.switcherOpenAsks).toBe(asksBefore + 1)
+  })
+
+  it('offers no Start when the refusal does not say Start brings the deployment back', async () => {
+    await loadListing('ready')
+
+    handledNotRunningDeployment(stoppedRefusal(PICKED, 'stopped', {}))
+
+    expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
+      status: 'stopped',
+      can_start: false
+    })
   })
 
   it('keeps the deployment stopped while the listing could still be cached from before the stop', async () => {
@@ -286,7 +311,7 @@ describe('handledNotRunningDeployment', () => {
     )
     const earlier = store.load()
     vi.advanceTimersByTime(1)
-    store.holdStatus(PICKED, 'starting')
+    store.holdStatus(PICKED, { status: 'starting', canStart: false })
 
     answerEarlier(listingWith('stopped'))
     await earlier
