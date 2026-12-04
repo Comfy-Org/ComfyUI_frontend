@@ -578,6 +578,7 @@ const {
   forgetCloudWorkflowId,
   cloudIdFor,
   cloudIdAmbiguous,
+  nonStaleBoundCloudIdFor,
   boundOrOpenWorkflowFor,
   storedWorkflowFor,
   openWorkflowFor,
@@ -903,8 +904,10 @@ function originWorkflow(origin?: TurnOrigin): ComfyWorkflow | undefined {
   return (
     (origin === undefined
       ? selectedTarget.value
-      : workflowStore.openWorkflows.find(
-          (workflow) => workflow.path === origin.tabPath
+      : workflowStore.openWorkflows.find((workflow) =>
+          origin.tabInstanceId === undefined
+            ? workflow.path === origin.tabPath
+            : workflow.instanceId === origin.tabInstanceId
         )) ?? undefined
   )
 }
@@ -918,9 +921,7 @@ function targetWorkflowTurnContext(
   const id = cloudIdFor(target)
   if (id === undefined && !target.isTemporary && origin !== undefined)
     return undefined
-  return id === undefined
-    ? { tabPath: target.path }
-    : { id, tabPath: target.path }
+  return { id, tabPath: target.path, tabInstanceId: target.instanceId }
 }
 
 function serializedCanvas(target: ComfyWorkflow) {
@@ -1005,13 +1006,15 @@ function onWorkflowAdopted(
   previousWorkflowId: string | null
 ): void {
   if (sent === undefined) return
+  const liveTab = originWorkflow(sent)
+  if (!liveTab) return
   const adoptable =
     sent.id === undefined
       ? bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
       : sent.id === workflowId
   if (adoptable) {
-    bindingStore.bind(workflowId, sent.tabPath)
+    bindingStore.bind(workflowId, liveTab.path)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1953,6 +1956,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   hasDraft: () => composerStore.hasDraft,
   userEngaged,
   cloudIdFor,
+  nonStaleBoundCloudIdFor,
   refreshCloudWorkflowIds,
   refreshHistory,
   loadThread,
@@ -2200,7 +2204,12 @@ const { submit: onSend } = useAgentDraftSubmission({
         starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
       },
       origin:
-        originContext === undefined ? null : { tabPath: originContext.tabPath }
+        originContext === undefined
+          ? null
+          : {
+              tabPath: originContext.tabPath,
+              tabInstanceId: originContext.tabInstanceId
+            }
     }
     const selectionWorkflow = selectedTarget.value
     try {
