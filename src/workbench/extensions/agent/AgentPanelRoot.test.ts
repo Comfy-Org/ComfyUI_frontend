@@ -9425,14 +9425,28 @@ describe('AgentPanelRoot history', () => {
           expect(useAgentConversationStore().threadId).toBe('th-first')
         )
 
-        dispatchApiEvent('agent_active_tab', {
+        dispatchApiEvent('agent_ask', {
           thread_id: 'th-first',
-          workflow_id: 'wf-second',
-          name: 'second'
+          message_id: 'msg-first',
+          ask_id: 'msg-first:call-1',
+          kind: 'run_approval',
+          context: { workflow_id: 'wf-second', workflow_name: 'second' },
+          prompt: 'Run it?',
+          options: [
+            { id: 'run', label: 'Run' },
+            { id: 'cancel', label: 'Cancel' }
+          ],
+          min_selections: 1,
+          max_selections: 1,
+          allow_other: false
         })
-        await vi.waitFor(() =>
-          expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'second' })
         )
+        await vi.waitFor(() =>
+          expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(second)
+        )
+        useAgentPanelStore().setWorkflowTarget(second)
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
 
         useAgentOpenChatsStore().remember('wf-second', 'th-first')
@@ -9492,6 +9506,168 @@ describe('AgentPanelRoot history', () => {
 
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+      })
+
+      it('remembers a thread bound only through agent_active_tab and resubscribes its workflow when returning to that tab', async () => {
+        useAgentPanelStore().enabled = true
+        const unsaved = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-unsaved-two-session',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = unsaved
+        let postCount = 0
+        stubWorkflowBoundHistory(
+          [],
+          {
+            'thread-1': { response: async () => json(200, []) },
+            'thread-2': { response: async () => json(200, []) }
+          },
+          {
+            post: async () => {
+              postCount += 1
+              return json(202, {
+                thread_id: `thread-${postCount}`,
+                message_id: `msg-${postCount}`
+              })
+            }
+          }
+        )
+        const docSubscribeIds = () =>
+          socketSend.mock.calls
+            .map(
+              ([frame]) =>
+                JSON.parse(String(frame)) as {
+                  type: string
+                  data?: { workflow_id?: string }
+                }
+            )
+            .filter((frame) => frame.type === 'doc_subscribe')
+            .map((frame) => frame.data?.workflow_id)
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await sendFromComposer('build in Alpha')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('thread-1')
+        )
+        dispatchApiEvent('agent_active_tab', {
+          workflow_id: 'wf-alpha',
+          name: 'Alpha',
+          thread_id: 'thread-1',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(workflowStore.activeWorkflow?.path).toBe(
+            'workflows/Alpha.json'
+          )
+        )
+        const alpha = workflowStore.activeWorkflow
+        await vi.waitFor(() => expect(docSubscribeIds()).toEqual(['wf-alpha']))
+        dispatchApiEvent('agent_message_done', {
+          message_id: 'msg-1',
+          thread_id: 'thread-1'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().isStreaming).toBe(false)
+        )
+
+        await userEvent.click(
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+        )
+        await sendFromComposer('build in Bravo')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('thread-2')
+        )
+        dispatchApiEvent('agent_active_tab', {
+          workflow_id: 'wf-bravo',
+          name: 'Bravo',
+          thread_id: 'thread-2',
+          message_id: 'msg-2'
+        })
+        await vi.waitFor(() =>
+          expect(workflowStore.activeWorkflow?.path).toBe(
+            'workflows/Bravo.json'
+          )
+        )
+        await vi.waitFor(() =>
+          expect(docSubscribeIds()).toEqual(['wf-alpha', 'wf-bravo'])
+        )
+        dispatchApiEvent('agent_message_done', {
+          message_id: 'msg-2',
+          thread_id: 'thread-2'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().isStreaming).toBe(false)
+        )
+
+        expect(useAgentOpenChatsStore().recall('wf-alpha')).toBe('thread-1')
+        expect(useAgentOpenChatsStore().recall('wf-bravo')).toBe('thread-2')
+
+        await activateTabAsUser(alpha)
+        await settleFollow()
+
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('thread-1')
+        )
+        await vi.waitFor(() =>
+          expect(docSubscribeIds()).toEqual([
+            'wf-alpha',
+            'wf-bravo',
+            'wf-alpha'
+          ])
+        )
+      })
+
+      it('remembers the new workflow when a follow-up turn migrates an existing thread onto a saved workflow', async () => {
+        const tab = addTab('workflows/first.json', {
+          instanceId: 'tab-migrate-saved'
+        })
+        workflowStore.activeWorkflow = tab
+        let turn = 0
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-migrate',
+              title: 'Migrating chat',
+              last_message_at: '2026-12-03T19:30:00Z',
+              workflow_id: 'wf-first'
+            })
+          ],
+          { 'th-migrate': { workflowId: 'wf-first' } },
+          {
+            post: async () => {
+              turn += 1
+              return json(202, {
+                thread_id: 'th-migrate',
+                message_id: `msg-${turn}`,
+                workflow_id: turn === 1 ? 'wf-first' : 'wf-saved'
+              })
+            }
+          }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await sendFromComposer('first turn on draft')
+        await vi.waitFor(() =>
+          expect(useAgentOpenChatsStore().recall('wf-first')).toBe('th-migrate')
+        )
+        dispatchApiEvent('agent_message_done', {
+          message_id: 'msg-1',
+          thread_id: 'th-migrate'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().isStreaming).toBe(false)
+        )
+
+        useAgentWorkflowTabBindingStore().bind('wf-saved', tab.path)
+        await sendFromComposer('second turn after save as')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().latestWorkflowId).toBe('wf-saved')
+        )
+
+        expect(useAgentOpenChatsStore().recall('wf-saved')).toBe('th-migrate')
       })
 
       it('preserves a blank chat provisional title when a tentative follow is rejected', async () => {

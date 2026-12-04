@@ -1792,8 +1792,11 @@ function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
       tracking.mode === 'retained' &&
       data.thread_id === threadId.value &&
       toRaw(agentPanelStore.targetTracking) === tracking
-    )
+    ) {
       agentPanelStore.setWorkflowTarget(tab)
+      if (turnId !== null && data.thread_id !== undefined)
+        conversationStore.recordThreadWorkflow(data.thread_id, data.workflow_id)
+    }
   }
   const result = activeTabChain.then(() =>
     onAgentActiveTab(data, generation, turnId, takeTarget)
@@ -2301,14 +2304,12 @@ function showBlankChatForVisibleWorkflow(): void {
 }
 
 function knownWorkflowIdForChat(id: string): string | undefined {
-  const sessionWorkflowId = history.sessions.find(
-    (session) => session.id === id
-  )?.workflowId
-  if (sessionWorkflowId !== undefined) return sessionWorkflowId
+  if (threadId.value === id && conversationStore.latestWorkflowId !== undefined)
+    return conversationStore.latestWorkflowId
   const knownWorkflowId =
     conversationStore.recallKnownChat(id)?.latestWorkflowId
   if (knownWorkflowId !== undefined) return knownWorkflowId
-  return threadId.value === id ? conversationStore.latestWorkflowId : undefined
+  return history.sessions.find((session) => session.id === id)?.workflowId
 }
 
 function rememberedOpenChatFor(workflowId: string): string | undefined {

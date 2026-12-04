@@ -6502,5 +6502,82 @@ describe('useAgentConversationStore', () => {
       store.setThreadId('th-second')
       expect(store.latestWorkflowId).toBeUndefined()
     })
+
+    it('updates knownChats before latestWorkflowId triggers synchronous watchers in recordAcceptedTurn', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-migrate')
+      store.recordAcceptedTurn({
+        threadId: 'th-migrate',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        workflowId: 'wf-draft',
+        text: 'first'
+      })
+
+      let observedKnown: string | undefined
+      const stop = watch(
+        () => store.latestWorkflowId,
+        () => {
+          observedKnown = store.recallKnownChat('th-migrate')?.latestWorkflowId
+        },
+        { flush: 'sync' }
+      )
+      try {
+        store.recordAcceptedTurn({
+          threadId: 'th-migrate',
+          turnId: toTurnId('msg-2'),
+          createdHere: false,
+          workflowId: 'wf-saved',
+          text: 'second'
+        })
+      } finally {
+        stop()
+      }
+
+      expect(observedKnown).toBe('wf-saved')
+      expect(store.latestWorkflowId).toBe('wf-saved')
+      expect(store.recallKnownChat('th-migrate')?.latestWorkflowId).toBe(
+        'wf-saved'
+      )
+    })
+
+    it('updates knownChats before latestWorkflowId triggers synchronous watchers in recordThreadWorkflow', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-active-tab')
+      store.recordAcceptedTurn({
+        threadId: 'th-active-tab',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        text: 'build in alpha'
+      })
+
+      let observedKnown: string | undefined
+      const stop = watch(
+        () => store.latestWorkflowId,
+        () => {
+          observedKnown =
+            store.recallKnownChat('th-active-tab')?.latestWorkflowId
+        },
+        { flush: 'sync' }
+      )
+      try {
+        store.recordThreadWorkflow('th-active-tab', 'wf-alpha')
+      } finally {
+        stop()
+      }
+
+      expect(observedKnown).toBe('wf-alpha')
+      expect(store.latestWorkflowId).toBe('wf-alpha')
+      expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
+        'wf-alpha'
+      )
+
+      store.setThreadId('th-other')
+      store.recordThreadWorkflow('th-active-tab', 'wf-beta')
+      expect(store.latestWorkflowId).toBeUndefined()
+      expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
+        'wf-beta'
+      )
+    })
   })
 })
