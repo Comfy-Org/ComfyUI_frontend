@@ -5,7 +5,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import { until } from '@vueuse/core'
 
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
@@ -53,11 +53,10 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
             await systemStatsStore.refetchSystemStats()
           } catch (e) {
             console.warn('Failed to fetch system stats for error report:', e)
-            return
           }
         }
       }
-      if (!systemStatsStore.systemStats || isCancelled()) return
+      if (isCancelled()) return
 
       const logs = await api
         .getLogs()
@@ -66,19 +65,19 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
 
       const workflow = (() => {
         try {
-          return app.rootGraph.serialize()
+          return useApp().rootGraph.serialize()
         } catch (e) {
           console.warn('Failed to serialize workflow for error report:', e)
           return null
         }
       })()
-      if (!workflow) return
 
       for (const { error, idx } of runtimeErrors) {
         try {
           const report = generateErrorReport({
             exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
             exceptionMessage: error.message,
+            displayMessage: error.displayMessage,
             traceback: error.details,
             nodeId: card.nodeId,
             nodeType: card.title,

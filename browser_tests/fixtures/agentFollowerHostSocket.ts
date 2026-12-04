@@ -16,7 +16,7 @@ import type {
   ProgressStateWsMessage,
   ProgressWsMessage,
   StatusWsMessage
-} from '@/platform/remote/comfyui/execution/types'
+} from '@comfyorg/api-client/executionTypes'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -144,6 +144,7 @@ export class AgentFollowerHostSocket {
   private refuseReason: string | null = null
   private refusalsLeft = 0
   private refusedSubscribes = 0
+  private onLastRefusal?: () => void
 
   private socket: WebSocketRoute | null = null
   private agentProcessDown = false
@@ -153,10 +154,10 @@ export class AgentFollowerHostSocket {
   private connections = 0
   private unansweredHumanBatches = 0
   private readonly subscribes = new Map<string, number>()
-  private subscribeAnswer = (stateVector: string): HostFrame[] => [
-    this.host.subscribed(),
-    this.host.catchUp(stateVector)
-  ]
+  private subscribeAnswer = (
+    stateVector: string,
+    host: HostDoc
+  ): HostFrame[] => [host.subscribed(), host.catchUp(stateVector)]
   private readonly createdAt = Date.now()
   private readonly clientFrames: ClientDocFrame[] = []
   private readonly heldBatches: Array<{
@@ -175,7 +176,7 @@ export class AgentFollowerHostSocket {
   constructor(
     private readonly page: Page,
     private readonly workflowId: string,
-    private readonly host: HostDoc,
+    host: HostDoc,
     private readonly humanOpsHost: HumanOpsHost = 'hold',
     private readonly hostUpdateSink?: HostUpdateSink
   ) {
@@ -398,13 +399,17 @@ export class AgentFollowerHostSocket {
 
   refuseSubscribes(
     reason = 'overloaded',
-    times = Number.POSITIVE_INFINITY
+    times = Number.POSITIVE_INFINITY,
+    onLastRefusal?: () => void
   ): void {
+    this.onLastRefusal = onLastRefusal
     this.refuseReason = reason
     this.refusalsLeft = times
   }
 
-  answerSubscribesWith(answer: (stateVector: string) => HostFrame[]): void {
+  answerSubscribesWith(
+    answer: (stateVector: string, host: HostDoc) => HostFrame[]
+  ): void {
     this.subscribeAnswer = answer
   }
 
@@ -422,12 +427,13 @@ export class AgentFollowerHostSocket {
         ...refusal,
         data: { ...refusal.data, code: this.refuseReason }
       })
+      if (this.refusalsLeft === 0) this.onLastRefusal?.()
       this.resolveSubscribed?.()
       return
     }
     const answer =
       workflowId === this.workflowId
-        ? this.subscribeAnswer(stateVector)
+        ? this.subscribeAnswer(stateVector, host)
         : [host.subscribed(), host.catchUp(stateVector)]
     for (const frame of answer) this.send(frame)
     this.subscribes.set(workflowId, this.subscribeCount(workflowId) + 1)

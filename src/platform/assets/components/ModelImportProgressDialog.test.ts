@@ -7,7 +7,8 @@ import { nextTick } from 'vue'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useToast } from '@/components/ui/toast/toastStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { taskService } from '@/platform/tasks/services/taskService'
 
 import ModelImportProgressDialog from './ModelImportProgressDialog.vue'
 
@@ -43,6 +44,111 @@ describe('ModelImportProgressDialog cancellation', () => {
 
     expect(store.cancelDownload).toHaveBeenCalledWith('task-123')
     expect(cancelButton).toBeDisabled()
+  })
+
+  it.for([
+    { outcome: 'cancelling', rereadStatus: 'running' },
+    { outcome: 'missing', rereadStatus: 'running' },
+    { outcome: 'not-cancellable', rereadStatus: 'completed' }
+  ] as const)(
+    'moves focus to Collapse when cancel returns $outcome and the task re-reads as $rereadStatus',
+    async ({ outcome, rereadStatus }) => {
+      const user = userEvent.setup()
+      renderDialog()
+      vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
+        ok: true,
+        value: outcome
+      })
+      vi.spyOn(taskService, 'getTask').mockResolvedValue({
+        ok: true,
+        value: {
+          id: 'task-123',
+          idempotency_key: 'task-123',
+          task_name: 'task:download_file',
+          payload: {},
+          status: rereadStatus,
+          create_time: '2026-01-01T00:00:00Z',
+          update_time: '2026-01-01T00:00:00Z'
+        }
+      })
+
+      await user.click(screen.getByRole('button', { name: 'Expand' }))
+      screen.getByRole('button', { name: 'Cancel Download' }).focus()
+      await user.keyboard('{Enter}')
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus()
+      )
+    }
+  )
+
+  it('leaves focus where the user moved it while cancellation is pending', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    let resolve: (
+      result: Awaited<ReturnType<typeof taskService.cancelTask>>
+    ) => void = () => {}
+    vi.spyOn(taskService, 'cancelTask').mockImplementation(
+      () => new Promise((settle) => (resolve = settle))
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    screen.getByRole('button', { name: 'Cancel Download' }).focus()
+    await user.keyboard('{Enter}')
+    const filterButton = screen.getByRole('button', { name: 'All' })
+    filterButton.focus()
+    resolve({ ok: true, value: 'cancelling' })
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Cancel Download' })
+      ).toBeNull()
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(filterButton).toHaveFocus()
+  })
+
+  it('leaves focus alone when Cancel is clicked without taking focus', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    vi.spyOn(taskService, 'cancelTask').mockImplementation(async () => {
+      filterButton.blur()
+      return { ok: true, value: 'cancelling' }
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const filterButton = screen.getByRole('button', { name: 'All' })
+    filterButton.focus()
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
+    cancelButton.addEventListener('mousedown', (event) =>
+      event.preventDefault()
+    )
+    await user.click(cancelButton)
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Cancel Download' })
+      ).toBeNull()
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(document.body).toHaveFocus()
+  })
+
+  it('returns focus to Collapse when the browser blurred Cancel and cancellation fails', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    vi.spyOn(taskService, 'cancelTask').mockImplementation(async () => {
+      screen.getByRole('button', { name: 'Cancel Download' }).blur()
+      return { ok: false, error: new Error('Cancellation unavailable') }
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    screen.getByRole('button', { name: 'Cancel Download' }).focus()
+    await user.keyboard('{Enter}')
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus()
+    )
   })
 
   it('reports cancellation failures and shows the error toast', async () => {
@@ -151,4 +257,71 @@ describe('ModelImportProgressDialog announcements', () => {
       ).toBeInTheDocument()
     }
   )
+})
+
+describe('ModelImportProgressDialog after a file upload', () => {
+  function renderWith(
+    downloads: Array<{ taskId: string; name: string; upload: boolean }>
+  ) {
+    const store = useAssetDownloadStore()
+    for (const { taskId, name, upload } of downloads) {
+      store.trackDownload(
+        taskId,
+        'loras',
+        name,
+        upload ? { source: 'upload' } : undefined
+      )
+    }
+    render(ModelImportProgressDialog, { global: { plugins: [i18n] } })
+    for (const download of store.downloadList) download.status = 'completed'
+    return nextTick()
+  }
+
+  function announced(text: string) {
+    return screen.getByText(text, { selector: '[role="status"]' })
+  }
+
+  it('names the uploaded file and says it is in the library', async () => {
+    await renderWith([
+      { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true }
+    ])
+
+    expect(
+      announced('my_style_v2.safetensors is in your library')
+    ).toBeInTheDocument()
+  })
+
+  it('counts several uploaded files', async () => {
+    await renderWith([
+      { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true },
+      { taskId: 'task-2', name: 'portrait.safetensors', upload: true }
+    ])
+
+    expect(announced('2 models are in your library')).toBeInTheDocument()
+  })
+
+  it('keeps the link import wording when a link import is in the list', async () => {
+    await renderWith([
+      { taskId: 'task-1', name: 'my_style_v2.safetensors', upload: true },
+      { taskId: 'task-2', name: 'model.safetensors', upload: false }
+    ])
+
+    expect(announced('All downloads completed')).toBeInTheDocument()
+  })
+})
+
+describe('ModelImportProgressDialog after a build adds models', () => {
+  it('says the models are in the build once they are ready', async () => {
+    const store = useAssetDownloadStore()
+    store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
+    render(ModelImportProgressDialog, { global: { plugins: [i18n] } })
+    store.updateBuildModels('r-2', { status: 'completed' })
+    await nextTick()
+
+    expect(
+      screen.getByText('2 models are in your build', {
+        selector: '[role="status"]'
+      })
+    ).toBeInTheDocument()
+  })
 })

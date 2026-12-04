@@ -19,7 +19,8 @@ function withoutAppSrcAlias(alias: AliasOptions = []): Alias[] {
 const config: StorybookConfig = {
   stories: [
     '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../packages/design-system/src/**/*.stories.@(js|jsx|mjs|ts|tsx)'
+    '../packages/design-system/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../packages/account-ui/src/**/*.stories.@(js|jsx|mjs|ts|tsx)'
   ],
   staticDirs: ['../public'],
   addons: ['@storybook/addon-docs', '@storybook/addon-mcp'],
@@ -93,8 +94,9 @@ const config: StorybookConfig = {
             replacement: process.cwd() + '/.storybook/style.css'
           },
           {
-            find: '@/composables/queue/useJobList',
-            replacement: process.cwd() + '/src/storybook/mocks/useJobList.ts'
+            find: '@/platform/queue/composables/useJobList',
+            replacement:
+              process.cwd() + '/src/platform/queue/testing/useJobList.ts'
           },
           {
             find: '@/platform/billing/composables/useBillingContext',

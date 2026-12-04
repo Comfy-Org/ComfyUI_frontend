@@ -7,6 +7,10 @@ import type {
 } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createLocalWebAuthBridge } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createStorageTokenStore } from '@/platform/auth/localWeb/localWebTokenStore'
+import {
+  safeLocalStorage,
+  safeSessionStorage
+} from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 /**
@@ -35,29 +39,20 @@ function withOriginLock<T>(task: () => Promise<T>): Promise<T> {
 
 interface SignInFailureNotices {
   onPopupBlocked: () => void
+  onSignInFailed: () => void
 }
 
 function browserEnvironment({
-  onPopupBlocked
+  onPopupBlocked,
+  onSignInFailed
 }: SignInFailureNotices): LocalWebAuthEnvironment {
   return {
     issuer: getComfyCloudBaseUrl(),
     pageUrl: () => window.location.href,
     replaceUrl: (url) =>
       window.history.replaceState(window.history.state, '', url),
-    sessionStorage: {
-      getItem: (key) => window.sessionStorage.getItem(key),
-      setItem: (key, value) => window.sessionStorage.setItem(key, value),
-      removeItem: (key) => window.sessionStorage.removeItem(key)
-    },
-    tokens: createStorageTokenStore(
-      {
-        getItem: (key) => window.localStorage.getItem(key),
-        setItem: (key, value) => window.localStorage.setItem(key, value),
-        removeItem: (key) => window.localStorage.removeItem(key)
-      },
-      window
-    ),
+    tabStorage: safeSessionStorage.asStorage(),
+    tokens: createStorageTokenStore(safeLocalStorage.asStorage(), window),
     withRefreshLock: withOriginLock,
     fetchImpl: (input, init) => fetch(input, init),
     now: () => Date.now(),
@@ -70,6 +65,7 @@ function browserEnvironment({
     reportSignInFailure(failure) {
       reportSignInFailure(failure)
       if (failure.reason === 'popup-blocked') onPopupBlocked()
+      else onSignInFailed()
     }
   }
 }
@@ -95,6 +91,6 @@ export async function startLocalWebSession(
   const outcome = await bridge.completeSignIn()
   const failed = outcome.kind === 'failed' && outcome.reason !== 'denied'
   if (failed) reportSignInFailure(outcome)
-  await startDesktopHostSession(bridge)
+  await startDesktopHostSession(bridge, { reportsSignInFailures: true })
   return failed ? 'sign-in-failed' : 'started'
 }

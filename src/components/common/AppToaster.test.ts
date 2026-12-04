@@ -82,6 +82,79 @@ describe('AppToaster', () => {
     ).toBe(announcement)
   })
 
+  it('waits to announce a notification added while notifications are held', async () => {
+    renderToaster()
+    const toast = useToast()
+    const release = toast.hold()
+    toast.success('Build is ready')
+    toast.error('Upload failed')
+    await nextTick()
+
+    expect(
+      screen.queryByText('Build is ready', { selector: '[role="status"] > p' })
+    ).toBeNull()
+    expect(
+      screen.queryByText('Upload failed', { selector: '[role="alert"] > p' })
+    ).toBeNull()
+
+    release()
+    await nextTick()
+
+    expect(
+      screen.getByRole('status', { name: 'Notification' })
+    ).toHaveTextContent('Build is ready')
+    expect(
+      screen.getByRole('alert', { name: 'Notification' })
+    ).toHaveTextContent('Upload failed')
+  })
+
+  it('keeps an earlier announcement in place through a hold without repeating it', async () => {
+    renderToaster()
+    const toast = useToast()
+    toast.info('Uploaded')
+    await nextTick()
+    const announcement = screen.getByText('Uploaded', {
+      selector: '[role="status"] > p'
+    })
+
+    const release = toast.hold()
+    toast.info('Build is ready')
+    await nextTick()
+    expect(
+      screen.getByRole('status', { name: 'Notification' })
+    ).toHaveTextContent(/^Uploaded$/)
+
+    release()
+    await nextTick()
+
+    expect(
+      screen.getByText('Uploaded', { selector: '[role="status"] > p' })
+    ).toBe(announcement)
+    expect(
+      screen.getAllByText('Uploaded', { selector: '[role="status"] > p' })
+    ).toHaveLength(1)
+  })
+
+  it('keeps a notification announced as it was until a hold ends, then announces its update', async () => {
+    renderToaster()
+    const toast = useToast()
+    const id = createToastId()
+    toast.loading('Uploading', { id })
+    await nextTick()
+
+    const release = toast.hold()
+    toast.success('Upload complete', { id })
+    await nextTick()
+
+    const polite = screen.getByRole('status', { name: 'Notification' })
+    expect(polite).toHaveTextContent(/^Uploading$/)
+
+    release()
+    await nextTick()
+
+    expect(polite).toHaveTextContent(/^Upload complete$/)
+  })
+
   it('renders each notification once outside the live regions', async () => {
     renderToaster()
 
@@ -111,7 +184,7 @@ describe('AppToaster', () => {
     )
   })
 
-  it('renders and runs multiple notification actions', async () => {
+  it('announces, renders, and runs multiple notification actions', async () => {
     const user = userEvent.setup()
     const manage = vi.fn()
     const disable = vi.fn()
@@ -124,6 +197,7 @@ describe('AppToaster', () => {
       ]
     })
     await nextTick()
+
     expect(
       screen.getByRole('status', { name: 'Notification' })
     ).toHaveTextContent('Extension added. Manage. Disable')
@@ -136,25 +210,77 @@ describe('AppToaster', () => {
     expect(disable).toHaveBeenCalledOnce()
   })
 
-  it('keeps the legacy action beside multiple actions with repeated labels', async () => {
+  it('keeps the legacy action before plural actions with repeated labels', async () => {
     const user = userEvent.setup()
-    const first = vi.fn()
-    const second = vi.fn()
+    const legacy = vi.fn()
+    const plural = vi.fn()
     renderToaster()
 
     useToast().info('Extension added', {
-      action: { label: 'Open', onClick: first },
-      actions: [{ label: 'Open', onClick: second }]
+      action: { label: 'Open', onClick: legacy },
+      actions: [{ label: 'Open', onClick: plural }]
     })
     await nextTick()
+
     const actions = screen.getAllByRole('button', { name: 'Open' })
     await user.click(actions[0])
-    expect(first).toHaveBeenCalledOnce()
-    expect(second).not.toHaveBeenCalled()
+    expect(legacy).toHaveBeenCalledOnce()
+    expect(plural).not.toHaveBeenCalled()
 
     await user.click(actions[1])
-    expect(first).toHaveBeenCalledOnce()
-    expect(second).toHaveBeenCalledOnce()
+    expect(legacy).toHaveBeenCalledOnce()
+    expect(plural).toHaveBeenCalledOnce()
+  })
+
+  it('keeps notifications usable when an untyped caller supplies malformed actions', async () => {
+    const keep = vi.fn()
+    renderToaster()
+    const toast = useToast()
+
+    const malformedActions: unknown = [
+      null,
+      { label: 'Manage' },
+      { label: 'Keep', onClick: keep }
+    ]
+    Reflect.apply(toast.info, toast, [
+      'Extension added',
+      { actions: malformedActions }
+    ])
+    const malformedActionsObject: unknown = {
+      label: 'Open',
+      onClick: vi.fn()
+    }
+    Reflect.apply(toast.info, toast, [
+      'Workflow saved',
+      { actions: malformedActionsObject }
+    ])
+    await nextTick()
+
+    expect(
+      screen.getByRole('status', { name: 'Notification' })
+    ).toHaveTextContent('Extension added. KeepWorkflow saved')
+    expect(screen.getAllByTestId('toast')).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Keep' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
+  })
+
+  it('keeps notifications usable when an untyped caller supplies a malformed singular action', async () => {
+    renderToaster()
+    const toast = useToast()
+
+    const malformedAction: unknown = { label: 'Retry' }
+    Reflect.apply(toast.info, toast, [
+      'Extension added',
+      { action: malformedAction }
+    ])
+    await nextTick()
+
+    expect(
+      screen.getByRole('status', { name: 'Notification' })
+    ).toHaveTextContent('Extension added')
+    expect(screen.getAllByTestId('toast')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it('uses translated labels for notification regions and close buttons', async () => {
@@ -240,7 +366,7 @@ describe('AppToaster', () => {
   it('automatically dismisses a timed notification', async () => {
     renderToaster()
 
-    useToast().info('Uploaded', { duration: 1000 })
+    const id = useToast().info('Uploaded', { duration: 1000 })
     await nextTick()
     expect(screen.getByTestId('toast')).toHaveTextContent('Uploaded')
 
@@ -248,6 +374,7 @@ describe('AppToaster', () => {
     await nextTick()
 
     expect(screen.queryByTestId('toast')).not.toBeInTheDocument()
+    expect(useToast().takeClosedByUser(id)).toBe(false)
   })
 
   it.for([
@@ -362,11 +489,12 @@ describe('AppToaster', () => {
     const user = userEvent.setup()
     renderToaster()
 
-    useToast().warning('Check settings')
+    const id = useToast().warning('Check settings')
     await nextTick()
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByText('Check settings')).not.toBeInTheDocument()
+    expect(useToast().takeClosedByUser(id)).toBe(true)
   })
 
   it('cannot swipe away a notification and keeps its text selectable', async () => {

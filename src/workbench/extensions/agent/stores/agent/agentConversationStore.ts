@@ -2,8 +2,9 @@ import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { createEventHook } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowReactive, shallowRef } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentTurnTab } from '@/stores/workflowTabActivityStore'
 
@@ -22,17 +23,31 @@ import type {
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type {
   AskUserResolution,
-  AssistantMessage
+  AssistantMessage,
+  ToolPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
+  askExpiresAtMsOf,
   askIdOf,
   askKindOf,
+  askMinSelectionsOf,
   createAssistantMessage,
   isOpenAskPart,
   isPendingAskPart,
+  retireKnownAskParts,
   retireAskParts,
-  settleResolution
+  settleResolution,
+  snapshotMessage
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import type {
+  KnownChatState,
+  KnownTurnSnapshot
+} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
+import {
+  alignKnownChatHistory,
+  latestWorkflowIdOf,
+  pruneSettledLocalTurns
+} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
 import {
   normalizeAgentTranscript,
   settleLiveMessage
@@ -44,11 +59,107 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
+import type {
+  AgentInputMethod,
+  AgentStopMethod
+} from '@comfyorg/telemetry/types'
+import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
+import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
+import { matchesHydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 
 export type { UserAttachment }
 
 type ConversationStatus = 'idle' | 'thinking' | 'streaming'
+
+export type PendingSendOrigin =
+  | { kind: 'thread'; threadId: string }
+  | { kind: 'blank'; blankChatId: string }
+
+type PendingSendStatus = 'sending' | 'failed'
+
+type PendingSendFailureKind =
+  | 'network'
+  | 'admission'
+  | 'paywall'
+  | 'retry_after'
+  | 'disowned'
+  | 'target_unavailable'
+  | 'turn_in_progress'
+  | 'request'
+
+export interface PendingSendFailure {
+  kind: PendingSendFailureKind
+  message: string
+  retryAfterSeconds?: number
+  retryAtMs?: number
+  retryable?: boolean
+  uncertain?: boolean
+}
+
+export interface PendingSendEntryState {
+  clientMessageId: string
+  status: PendingSendStatus
+  failure?: PendingSendFailure
+  paywallResolved?: boolean
+}
+
+interface PendingSendStop {
+  method?: AgentStopMethod
+}
+
+export interface PendingSentAttachment {
+  ref: string
+  name: string
+  previewUrl?: string
+  mediaUrl?: string
+  mediaKind?: MediaKind
+}
+
+interface PendingSentTag {
+  id: string
+  title: string
+}
+
+interface PendingSend {
+  clientMessageId: string
+  origin: PendingSendOrigin
+  workspaceId?: string | null
+  rawText: string
+  text: string
+  attachments: UserAttachment[]
+  sentAttachments: PendingSentAttachment[]
+  sentTags: PendingSentTag[]
+  tags: string[]
+  workflowReferences: WorkflowReference[]
+  skillReference?: SkillReference
+  assetIds?: readonly string[]
+  targetTabPath?: string | null
+  targetTabInstanceId?: string | null
+  tab: TurnTab
+  inputMethod?: AgentInputMethod
+  starterPrompt?: AgentStarterPromptSource | null
+  status: PendingSendStatus
+  failure?: PendingSendFailure
+  paywallResolved?: boolean
+  stopRequested?: PendingSendStop
+  canvasOutcomeAtStart?: number
+  canvasEvidence?: CanvasSyncEvidence[]
+  knownTurnIdsAtSend?: ReadonlySet<string>
+  precedesThreadTranscript?: boolean
+  createdOrder: number
+}
+
+interface TranscriptHydratedEvent {
+  threadId: string
+  userTurns: readonly HydratedUserTurn[]
+}
+
+interface BlankChatFailuresBoundEvent {
+  clientMessageIds: readonly string[]
+  threadId: string
+  acceptedTurnId: TurnId
+}
 
 interface UserEntry {
   id: TurnId
@@ -58,6 +169,7 @@ interface UserEntry {
   tags?: string[]
   workflowReferences?: WorkflowReference[]
   skillReference?: SkillReference
+  pending?: PendingSendEntryState
 }
 
 export type ConversationEntry = UserEntry | AssistantMessage
@@ -68,6 +180,9 @@ interface BackgroundTurn {
   message: AssistantMessage
   transport: AgentEventTransport
   userText: string | undefined
+  attachments?: UserAttachment[]
+  tags?: string[]
+  workflowReferences?: WorkflowReference[]
   skillReference?: SkillReference
   settled: boolean
   tab: TurnTab
@@ -82,6 +197,14 @@ interface ActiveTurnSlot {
   message: AssistantMessage
   transport: AgentEventTransport
   tab: TurnTab
+}
+
+const KEPT_KNOWN_CHATS = 12
+
+function settledCopyOf(message: AssistantMessage): AssistantMessage {
+  const copy = snapshotMessage(message)
+  if (copy.streaming) settleLiveMessage(copy)
+  return copy
 }
 
 export type TurnTab =
@@ -114,9 +237,26 @@ function pendingAskIdsOf(message: AssistantMessage): string[] {
   )
 }
 
+function reopenAsk(message: AssistantMessage, askId: string): void {
+  message.parts = message.parts.map((part) =>
+    (part.type === 'askUser' || part.type === 'deleteApproval') &&
+    askIdOf(part) === askId
+      ? { ...part, resolution: undefined }
+      : part
+  )
+}
+
 export interface LiveTurn {
   threadId: string
   messageId: TurnId
+}
+
+interface UnreconciledSnapshotTurn {
+  turn: LiveTurn
+  messageId: string
+  transport: AgentEventTransport
+  announced: boolean
+  missedFrom: 'reload' | 'reconnect'
 }
 
 interface AnchoredLocalPart {
@@ -229,21 +369,177 @@ function interleaveLocalParts(
   return mergedParts
 }
 
+function preserveLiveToolStartTimes(
+  persistedParts: AssistantMessage['parts'],
+  liveParts: AssistantMessage['parts']
+): AssistantMessage['parts'] {
+  const startsByCallId = new Map<string, number>()
+  for (const part of liveParts) {
+    if (part.type === 'tool' && part.startedAtMs !== undefined)
+      startsByCallId.set(part.callId, part.startedAtMs)
+  }
+  return persistedParts.map((part) => {
+    if (part.type !== 'tool' || part.startedAtMs !== undefined) return part
+    const startedAtMs = startsByCallId.get(part.callId)
+    return startedAtMs === undefined ? part : { ...part, startedAtMs }
+  })
+}
+
+function toolCallIdsOf(parts: AssistantMessage['parts']): string[] {
+  return parts.flatMap((part) => (part.type === 'tool' ? [part.callId] : []))
+}
+
+function liveToolOffset(
+  liveParts: AssistantMessage['parts'],
+  persistedParts: AssistantMessage['parts']
+): number {
+  const live = toolCallIdsOf(liveParts)
+  const persisted = toolCallIdsOf(persistedParts)
+  if (live.length === 0) return persisted.length
+  for (const [index, callId] of live.entries()) {
+    const at = persisted.indexOf(callId)
+    if (at >= index) return at - index
+  }
+  return Math.max(0, persisted.length - live.length)
+}
+
+function storedCallIdOf(
+  liveParts: AssistantMessage['parts'],
+  persistedParts: AssistantMessage['parts'],
+  offset: number
+): (callId: string) => string {
+  const liveCallIds = toolCallIdsOf(liveParts)
+  const persistedCallIds = toolCallIdsOf(persistedParts)
+  const persisted = new Set(persistedCallIds)
+  const live = new Set(liveCallIds)
+  return (callId) => {
+    if (persisted.has(callId)) return callId
+    const position = liveCallIds.indexOf(callId) + offset
+    const atPosition =
+      position < persistedCallIds.length
+        ? persistedCallIds.at(position)
+        : undefined
+    return atPosition !== undefined && !live.has(atPosition)
+      ? atPosition
+      : callId
+  }
+}
+
+function preserveCanvasVerdicts(
+  liveParts: AssistantMessage['parts'],
+  persistedParts: AssistantMessage['parts'],
+  alignedOffset: number | 'exact-ids' = liveToolOffset(
+    liveParts,
+    persistedParts
+  )
+): AssistantMessage['parts'] {
+  const exactIdsOnly = alignedOffset === 'exact-ids'
+  const offset = exactIdsOnly ? 0 : alignedOffset
+  const storedCallId = storedCallIdOf(liveParts, persistedParts, offset)
+  const liveTools = toolPartsOf(liveParts)
+  const persistedCallIds = new Set(toolCallIdsOf(persistedParts))
+  const liveCounts = toolNameCounts(liveTools)
+  const alignedCounts = toolNameCounts(
+    toolPartsOf(persistedParts).slice(offset, offset + liveTools.length)
+  )
+  const liveByStoredCallId = new Map<string, ToolPart>()
+  for (const part of liveTools) {
+    if (
+      !persistedCallIds.has(part.callId) &&
+      (exactIdsOnly ||
+        liveCounts.get(part.name) !== alignedCounts.get(part.name))
+    )
+      continue
+    liveByStoredCallId.set(storedCallId(part.callId), part)
+  }
+  return persistedParts.map((part) => {
+    if (part.type !== 'tool' || part.ok !== true) return part
+    const live = liveByStoredCallId.get(part.callId)
+    if (live?.name !== part.name) return part
+    const canvasConfirmed = liveCanvasVerdict(live)
+    return canvasConfirmed === undefined ? part : { ...part, canvasConfirmed }
+  })
+}
+
+function toolPartsOf(parts: AssistantMessage['parts']): ToolPart[] {
+  return parts.filter((part): part is ToolPart => part.type === 'tool')
+}
+
+function toolNameCounts(tools: ToolPart[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const tool of tools)
+    counts.set(tool.name, (counts.get(tool.name) ?? 0) + 1)
+  return counts
+}
+
+function liveCanvasVerdict(part: ToolPart): boolean | undefined {
+  if (part.canvasConfirmed !== undefined) return part.canvasConfirmed
+  return part.ok === true && part.state === 'streaming' ? false : undefined
+}
+
+function finishSnapshotTurn(
+  message: AssistantMessage,
+  persistedParts: AssistantMessage['parts']
+): void {
+  const offset = liveToolOffset(message.parts, persistedParts)
+  finishWithPersistedParts(message, persistedParts, {
+    canvasOffset: offset,
+    toolCountOf: behindLiveCallId(message.parts, persistedParts, offset)
+  })
+}
+
+function finishReconnectedTurn(
+  message: AssistantMessage,
+  persistedParts: AssistantMessage['parts']
+): void {
+  finishWithPersistedParts(message, persistedParts, {
+    canvasOffset: 'exact-ids',
+    toolCountOf: behindLiveCallId(message.parts, persistedParts, 0)
+  })
+}
+
+function behindLiveCallId(
+  liveParts: AssistantMessage['parts'],
+  persistedParts: AssistantMessage['parts'],
+  offset: number
+): (liveToolCount: number) => number {
+  const liveCallIds = toolCallIdsOf(liveParts)
+  const persistedCallIds = toolCallIdsOf(persistedParts)
+  return (toolCount) => {
+    if (toolCount === 0) return offset
+    const at = persistedCallIds.indexOf(liveCallIds[toolCount - 1])
+    return at < 0 ? toolCount + offset : at + 1
+  }
+}
+
+interface LocalPartAlignment {
+  canvasOffset?: number | 'exact-ids'
+  toolCountOf: (liveToolCount: number) => number
+}
+
+function finishActiveTurn(
+  slot: Pick<ActiveTurnSlot, 'origin' | 'message'>,
+  persistedParts: AssistantMessage['parts'] | undefined,
+  missedFrames: boolean
+): void {
+  if (persistedParts === undefined)
+    finishWithPersistedParts(slot.message, persistedParts)
+  else if (slot.origin === 'snapshot')
+    finishSnapshotTurn(slot.message, persistedParts)
+  else if (missedFrames) finishReconnectedTurn(slot.message, persistedParts)
+  else finishWithPersistedParts(slot.message, persistedParts)
+}
+
 function finishWithPersistedParts(
   message: AssistantMessage,
-  persistedParts: AssistantMessage['parts'] | undefined
+  persistedParts: AssistantMessage['parts'] | undefined,
+  alignment: LocalPartAlignment = { toolCountOf: (toolCount) => toolCount }
 ): void {
   if (persistedParts === undefined) {
     message.parts = message.parts.filter((part) => !isOpenAskPart(part))
     for (const part of message.parts) {
       if (!('state' in part) || part.state !== 'streaming') continue
-      if (part.type === 'tool') {
-        // A successful tool can still be waiting for canvas catch-up. Keep
-        // that transport-owned state live; only clamp calls that never
-        // received an outcome.
-        if (part.ok !== undefined) continue
-        part.ok = false
-      }
+      if (part.type === 'tool' && part.ok !== undefined) continue
       part.state = 'done'
     }
     return
@@ -252,20 +548,41 @@ function finishWithPersistedParts(
     (part) => part.type === 'thinking'
   )
   message.parts = interleaveLocalParts(
-    persistedParts,
-    anchorLocalParts(message.parts).filter(
-      ({ part }) => !persistedHasThinking || part.type !== 'thinking'
-    )
+    preserveLiveToolStartTimes(
+      preserveCanvasVerdicts(
+        message.parts,
+        persistedParts,
+        alignment.canvasOffset
+      ),
+      message.parts
+    ),
+    anchorLocalParts(message.parts)
+      .filter(({ part }) => !persistedHasThinking || part.type !== 'thinking')
+      .map((anchor) => ({
+        ...anchor,
+        toolCount: alignment.toolCountOf(anchor.toolCount)
+      }))
   )
 }
 
 const MAX_DEPARTED_TURNS = 32
+const MAX_RETIRED_ASKS_PER_THREAD = 128
+let blankChatCounter = 0
+
+function nextBlankChatId(): string {
+  return `blank-${++blankChatCounter}`
+}
 
 interface SubmittedAskAnswer {
   answer: AgentAnswerRequest
   kind: RenderedAskKind | 'unknown'
+  minSelections?: number
   owner: string
+  messageId?: TurnId
   awaitingResolution?: 'accepted' | 'conflict'
+  onResolutionExpired?: () => boolean | void
+  resolutionDeadline?: number
+  cleanupDeferred?: 'conflict' | 'unconfirmed'
 }
 
 export const useAgentConversationStore = defineStore(
@@ -304,8 +621,21 @@ export const useAgentConversationStore = defineStore(
     // has nothing left pending.
     const settledActiveTransports = new Set<AgentEventTransport>()
     const backgroundTurns = shallowReactive(new Map<string, BackgroundTurn>())
+    const activeBlankChatId = ref<string>(nextBlankChatId())
+    const pendingSends = shallowReactive(new Map<string, PendingSend>())
+    let nextPendingSendOrder = 0
     let resolveTurnTab: () => TurnTab = () => UNKNOWN_TAB
     const turnCompleted = createEventHook<string>()
+    const unreconciledSnapshotTurns = new Map<
+      TurnId,
+      UnreconciledSnapshotTurn
+    >()
+    const snapshotTurnSettled = createEventHook<LiveTurn>()
+    const pendingSendsReconciled = createEventHook<readonly string[]>()
+    const transcriptHydrated = createEventHook<TranscriptHydratedEvent>()
+    const blankChatFailuresBound =
+      createEventHook<BlankChatFailuresBoundEvent>()
+    const missedFrameTurnIds = new Set<TurnId>()
     const workflowStore = useWorkflowStore()
     const openTabPaths = computed(
       () =>
@@ -322,8 +652,12 @@ export const useAgentConversationStore = defineStore(
     const demotedSnapshotByStash = new Map<TurnId, TurnId>()
     const restoredBackgroundMessageIds = new Set<TurnId>()
     const reportedPaywallImpressions = new Set<TurnId>()
-    const approvalShownAtByAsk = new Map<string, number>()
+    const approvalShownAtByAsk = new Map<
+      string,
+      { shownAt: number; turnId: string }
+    >()
     const shownApprovalIds = new Set<string>()
+    const reportedTurnCredits = new Map<TurnId, number>()
     const undeliverableAskReporter = createUndeliverableAskReporter()
     const departedTurns = new Map<string, 'no-live-turn' | 'settled-turn'>()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
@@ -341,6 +675,12 @@ export const useAgentConversationStore = defineStore(
     function announceCompletion(tab: TurnTab): void {
       const path = openPathOf(tab)
       if (path !== null) void turnCompleted.trigger(path)
+    }
+
+    function refreshBackgroundAskIds(entry: BackgroundTurn): void {
+      const pendingAskIds = pendingAskIdsOf(entry.message)
+      if (!isEqual(pendingAskIds, entry.pendingAskIds))
+        updateBackgroundTurn(entry.messageId, { pendingAskIds })
     }
 
     function updateBackgroundTurn(
@@ -382,24 +722,43 @@ export const useAgentConversationStore = defineStore(
       )
     }
 
-    function publishMessage(turnId: TurnId, message: AssistantMessage): void {
-      replaceActive(message)
-      const entry = backgroundTurns.get(turnId)
-      if (!entry) return
-      const pendingAskIds = pendingAskIdsOf(message)
-      if (!isEqual(pendingAskIds, entry.pendingAskIds))
-        updateBackgroundTurn(turnId, { pendingAskIds })
+    function rememberReportedCharge(
+      turnId: TurnId,
+      message: AssistantMessage
+    ): void {
+      if (message.creditsUsed !== undefined)
+        reportedTurnCredits.set(turnId, message.creditsUsed)
     }
 
-    function recordApprovalShown(askId: string, shownAt: number): boolean {
+    function publishMessage(turnId: TurnId, message: AssistantMessage): void {
+      rememberReportedCharge(turnId, message)
+      replaceActive(message)
+      const entry = backgroundTurns.get(turnId)
+      if (activeSlot.value?.turnId !== turnId && (!entry || entry.settled))
+        syncKnownTurnMessage(entry?.threadId ?? threadId.value, turnId, message)
+      const unreconciled = unreconciledSnapshotTurns.get(turnId)
+      if (unreconciled !== undefined)
+        announceReconcilableSnapshotTurn(unreconciled)
+      if (entry) refreshBackgroundAskIds(entry)
+    }
+
+    function recordApprovalShown(
+      askId: string,
+      turnId: string,
+      shownAt: number
+    ): boolean {
       if (shownApprovalIds.has(askId)) return false
       shownApprovalIds.add(askId)
-      approvalShownAtByAsk.set(askId, shownAt)
+      approvalShownAtByAsk.set(askId, { shownAt, turnId })
       return true
     }
 
     function approvalShownAt(askId: string): number | undefined {
-      return approvalShownAtByAsk.get(askId)
+      return approvalShownAtByAsk.get(askId)?.shownAt
+    }
+
+    function approvalTurnId(askId: string): string | undefined {
+      return approvalShownAtByAsk.get(askId)?.turnId
     }
 
     function forgetApprovalTiming(askId: string): void {
@@ -505,6 +864,11 @@ export const useAgentConversationStore = defineStore(
           resolved.add(message.id)
         }
       }
+      for (const [id, send] of pendingSends) {
+        if (send.failure?.kind === 'paywall' && !send.paywallResolved) {
+          pendingSends.set(id, { ...send, paywallResolved: true })
+        }
+      }
       resolvedPaywallIds.value = resolved
     }
 
@@ -518,9 +882,15 @@ export const useAgentConversationStore = defineStore(
       askId: string,
       resolution: AskUserResolution,
       owner?: string,
-      permanent = true
+      permanent = true,
+      provisionalTurnId?: TurnId,
+      preserveSubmitted = false
     ): void {
       const key = threadKey(owner)
+      const askTurnId =
+        askOwnerMessageId(askId, owner) ??
+        submittedAskAnswers.get(askId)?.messageId ??
+        provisionalTurnId
       if (key === threadKey()) {
         messages.value = messages.value.map((message) => {
           const parts = retireAskParts(message.parts, askId, resolution)
@@ -533,32 +903,167 @@ export const useAgentConversationStore = defineStore(
       for (const entry of backgroundTurns.values())
         if (entry.threadId === key)
           entry.transport.retireAskPart(askId, resolution)
-      if (permanent) {
-        const retired = retiredAsksFor(key)
-        retired.set(askId, settleResolution(retired.get(askId), resolution))
-        provisionalRetiredAsksFor(key).delete(askId)
-      } else provisionalRetiredAsksFor(key).add(askId)
-      clearAskResolutionWatchdog(askId)
-      submittedAskAnswers.delete(askId)
+      const known = knownChats.get(key)
+      if (known) {
+        for (const turn of known.localTurns) {
+          const parts = retireAskParts(turn.message.parts, askId, resolution)
+          if (parts !== turn.message.parts)
+            turn.message = { ...turn.message, parts }
+        }
+      }
+      rememberRetiredAsk(key, askId, resolution, permanent, askTurnId)
+      clearAskRetirementWatchdog(askId)
+      if (!preserveSubmitted) {
+        clearAskResolutionReportWatchdog(askId)
+        submittedAskAnswers.delete(askId)
+      }
       setAskAnswering(askId, false)
     }
 
-    const retiredAsks = new Map<string, Map<string, AskUserResolution>>()
-    const provisionalRetiredAsks = new Map<string, Set<string>>()
+    type RetiredAsk = { turnId?: TurnId; resolution: AskUserResolution }
+
+    const retiredAsks = new Map<string, Map<string, RetiredAsk>>()
+    const retirementTurnAliases = new Map<string, Map<string, TurnId>>()
+    const provisionalRetiredAsks = new Map<
+      string,
+      Map<string, { turnId: string; resolution: AskUserResolution }>
+    >()
+
+    function rememberRetiredAsk(
+      owner: string,
+      askId: string,
+      resolution: AskUserResolution,
+      permanent: boolean,
+      askTurnId?: TurnId
+    ): void {
+      if (!permanent) {
+        const provisional = provisionalRetiredAsksFor(owner)
+        provisional.delete(askId)
+        provisional.set(askId, {
+          turnId: askTurnId ?? '',
+          resolution
+        })
+        while (provisional.size > MAX_RETIRED_ASKS_PER_THREAD)
+          provisional.delete(provisional.keys().next().value!)
+        return
+      }
+      const retired = retiredAsksFor(owner)
+      const provisional = provisionalRetiredAsksFor(owner)
+      const provisionalTurnId = provisional.get(askId)?.turnId
+      const prior = retired.get(askId)
+      const messageId =
+        askTurnId ??
+        (provisionalTurnId ? toTurnId(provisionalTurnId) : prior?.turnId)
+      const turnId =
+        messageId === undefined
+          ? undefined
+          : logicalRetirementTurnId(owner, messageId)
+      retired.delete(askId)
+      retired.set(askId, {
+        turnId,
+        resolution: settleResolution(prior?.resolution, resolution)
+      })
+      provisional.delete(askId)
+      if (
+        messageId === undefined ||
+        !isLiveApprovalTurn(owner, messageId, turnId)
+      )
+        pruneRetiredAsks(owner)
+    }
+
+    function logicalRetirementTurnId(owner: string, messageId: TurnId): TurnId {
+      const hydratedTurnId =
+        threadId.value === owner ? hydratedTurnIds.get(messageId) : undefined
+      return (
+        hydratedTurnId ??
+        retirementTurnAliases.get(owner)?.get(messageId) ??
+        liveTurnMessage({ threadId: owner, messageId })?.id ??
+        messageId
+      )
+    }
+
+    function isLiveApprovalTurn(
+      owner: string,
+      messageId: TurnId,
+      turnId: TurnId | undefined
+    ): boolean {
+      if (liveTurnMessage({ threadId: owner, messageId }) !== null) return true
+      return liveTurns().some(
+        (live) =>
+          live.threadId === owner &&
+          logicalRetirementTurnId(owner, live.messageId) === turnId
+      )
+    }
+
+    function liveRetirementTurnIds(
+      owner: string,
+      settledTurnId?: TurnId
+    ): Set<TurnId> {
+      return new Set(
+        liveTurns()
+          .filter(
+            (turn) =>
+              turn.threadId === owner && turn.messageId !== settledTurnId
+          )
+          .map((turn) => logicalRetirementTurnId(owner, turn.messageId))
+      )
+    }
+
+    function retainHydratedRetirementAliases(owner: string): void {
+      const liveTurnIds = liveRetirementTurnIds(owner)
+      const aliases =
+        retirementTurnAliases.get(owner) ?? new Map<string, TurnId>()
+      for (const [rowId, turnId] of hydratedTurnIds)
+        if (liveTurnIds.has(turnId)) aliases.set(rowId, turnId)
+      if (aliases.size > 0) retirementTurnAliases.set(owner, aliases)
+    }
+
+    function pruneRetirementAliases(
+      owner: string,
+      liveTurnIds: ReadonlySet<TurnId>
+    ): void {
+      const aliases = retirementTurnAliases.get(owner)
+      if (!aliases) return
+      for (const [rowId, turnId] of aliases)
+        if (!liveTurnIds.has(turnId)) aliases.delete(rowId)
+      if (aliases.size === 0) retirementTurnAliases.delete(owner)
+    }
+
+    function pruneRetiredAsks(owner: string, settledTurnId?: TurnId): void {
+      const liveTurnIds = liveRetirementTurnIds(owner, settledTurnId)
+      pruneRetirementAliases(owner, liveTurnIds)
+      const retired = retiredAsks.get(owner)
+      if (retired === undefined || retired.size <= MAX_RETIRED_ASKS_PER_THREAD)
+        return
+      const inactiveAskIds: string[] = []
+      for (const [askId, { turnId }] of retired) {
+        if (
+          turnId === undefined ||
+          !liveTurnIds.has(logicalRetirementTurnId(owner, turnId))
+        )
+          inactiveAskIds.push(askId)
+      }
+      const overflow = inactiveAskIds.length - MAX_RETIRED_ASKS_PER_THREAD
+      for (const askId of inactiveAskIds.slice(0, Math.max(overflow, 0)))
+        retired.delete(askId)
+    }
 
     const threadKey = (owner?: string) => owner ?? threadId.value ?? ''
 
-    function retiredAsksFor(owner?: string): Map<string, AskUserResolution> {
+    function retiredAsksFor(owner?: string): Map<string, RetiredAsk> {
       const key = threadKey(owner)
-      const retired =
-        retiredAsks.get(key) ?? new Map<string, AskUserResolution>()
+      const retired = retiredAsks.get(key) ?? new Map<string, RetiredAsk>()
       retiredAsks.set(key, retired)
       return retired
     }
 
-    function provisionalRetiredAsksFor(owner?: string): Set<string> {
+    function provisionalRetiredAsksFor(
+      owner?: string
+    ): Map<string, { turnId: string; resolution: AskUserResolution }> {
       const key = threadKey(owner)
-      const retired = provisionalRetiredAsks.get(key) ?? new Set<string>()
+      const retired =
+        provisionalRetiredAsks.get(key) ??
+        new Map<string, { turnId: string; resolution: AskUserResolution }>()
       provisionalRetiredAsks.set(key, retired)
       return retired
     }
@@ -570,24 +1075,32 @@ export const useAgentConversationStore = defineStore(
       )
     }
 
+    function isAskPermanentlyRetired(askId: string, owner?: string): boolean {
+      return retiredAsks.get(threadKey(owner))?.has(askId) === true
+    }
+
     function confirmAskPending(askId: string, owner?: string): void {
       const key = threadKey(owner)
       const provisional = provisionalRetiredAsks.get(key)
       if (provisional?.delete(askId) !== true) return
       if (provisional.size === 0) provisionalRetiredAsks.delete(key)
       if (retiredAsks.get(key)?.has(askId) === true) return
-      const reopen = (message: AssistantMessage): void => {
-        message.parts = message.parts.map((part) =>
-          (part.type === 'askUser' || part.type === 'deleteApproval') &&
-          askIdOf(part) === askId
-            ? { ...part, resolution: undefined }
-            : part
-        )
-      }
+      reopenAskInThread(key, askId)
+    }
+
+    function reopenAskInThread(key: string, askId: string): void {
+      const reopen = (message: AssistantMessage) => reopenAsk(message, askId)
       if (activeSlot.value?.threadId === key) reopen(activeSlot.value.message)
       for (const entry of backgroundTurns.values())
-        if (entry.threadId === key) reopen(entry.message)
+        if (entry.threadId === key) {
+          reopen(entry.message)
+          refreshBackgroundAskIds(entry)
+        }
       if (key === threadKey()) messages.value.forEach(reopen)
+      const known = knownChats.get(key)
+      if (known) {
+        for (const turn of known.localTurns) reopenAsk(turn.message, askId)
+      }
     }
 
     const submittedAskAnswers = new Map<string, SubmittedAskAnswer>()
@@ -595,21 +1108,69 @@ export const useAgentConversationStore = defineStore(
     function recordAskAnswer(
       askId: string,
       answer: AgentAnswerRequest,
-      owner?: string
+      owner?: string,
+      knownKind?: RenderedAskKind | 'unknown',
+      knownMessageId?: TurnId,
+      knownMinSelections?: number
     ): void {
+      clearAskResolutionReportWatchdog(askId)
+      const prior = submittedAskAnswers.get(askId)
       const kind =
+        knownKind ??
         messages.value
           .map((message) => askKindOf(message.parts, askId))
-          .find((found) => found !== undefined) ?? 'unknown'
+          .find((found) => found !== undefined) ??
+        'unknown'
       submittedAskAnswers.set(askId, {
         answer,
         kind,
-        owner: threadKey(owner)
+        minSelections:
+          knownMinSelections ??
+          messages.value
+            .map((message) => askMinSelectionsOf(message.parts, askId))
+            .find((found) => found !== undefined) ??
+          prior?.minSelections,
+        owner: threadKey(owner),
+        messageId:
+          knownMessageId ?? askOwnerMessageId(askId, owner) ?? prior?.messageId
       })
+    }
+
+    function askOwnerMessageId(
+      askId: string,
+      owner?: string
+    ): TurnId | undefined {
+      const key = threadKey(owner)
+      if (
+        activeSlot.value?.threadId === key &&
+        activeSlot.value.message.parts.some((part) => askIdOf(part) === askId)
+      )
+        return activeSlot.value.turnId
+      for (const entry of backgroundTurns.values())
+        if (
+          entry.threadId === key &&
+          entry.message.parts.some((part) => askIdOf(part) === askId)
+        )
+          return entry.messageId
+      return undefined
     }
 
     function submittedAskAnswer(askId: string): AgentAnswerRequest | undefined {
       return submittedAskAnswers.get(askId)?.answer
+    }
+
+    function submittedAskKind(
+      askId: string
+    ): RenderedAskKind | 'unknown' | undefined {
+      return submittedAskAnswers.get(askId)?.kind
+    }
+
+    function submittedAskMessageId(askId: string): TurnId | undefined {
+      return submittedAskAnswers.get(askId)?.messageId
+    }
+
+    function submittedAskMinSelections(askId: string): number | undefined {
+      return submittedAskAnswers.get(askId)?.minSelections
     }
 
     function takeSubmittedAskAnswer(
@@ -622,58 +1183,171 @@ export const useAgentConversationStore = defineStore(
 
     function markAskAwaitingResolution(
       askId: string,
-      kind: 'accepted' | 'conflict'
+      kind: 'accepted' | 'conflict',
+      onExpired?: () => boolean | void
     ): void {
       const submitted = submittedAskAnswers.get(askId)
-      if (submitted) submitted.awaitingResolution = kind
+      if (!submitted) return
+      submitted.awaitingResolution = kind
+      submitted.onResolutionExpired = onExpired
+      submitted.resolutionDeadline ??= Date.now() + ASK_RESOLUTION_GRACE_MS
+      clearAskResolutionReportWatchdog(askId)
+      askResolutionReportWatchdogs.set(
+        askId,
+        setTimeout(
+          () => {
+            clearAskResolutionReportWatchdog(askId)
+            expireAskResolution(askId)
+          },
+          Math.max(0, submitted.resolutionDeadline - Date.now())
+        )
+      )
     }
 
     function asksAwaitingResolution(): Array<{
       askId: string
       kind: 'accepted' | 'conflict'
+      owner: string
+      cleanupDeferred?: 'conflict' | 'unconfirmed'
     }> {
       return [...submittedAskAnswers]
         .filter(([, submitted]) => submitted.awaitingResolution !== undefined)
         .map(([askId, submitted]) => ({
           askId,
-          kind: submitted.awaitingResolution!
+          kind: submitted.awaitingResolution!,
+          owner: submitted.owner,
+          ...(submitted.cleanupDeferred !== undefined
+            ? { cleanupDeferred: submitted.cleanupDeferred }
+            : {})
         }))
     }
 
     function clearAskAwaitingResolution(askId: string): void {
       const submitted = submittedAskAnswers.get(askId)
-      if (submitted) submitted.awaitingResolution = undefined
+      if (submitted) {
+        submitted.awaitingResolution = undefined
+        submitted.onResolutionExpired = undefined
+        submitted.resolutionDeadline = undefined
+      }
+      clearAskResolutionReportWatchdog(askId)
     }
 
-    function clearSettledAskState(owner: string): void {
-      provisionalRetiredAsks.delete(owner)
+    function deferSubmittedAskCleanup(
+      askId: string,
+      source: 'conflict' | 'unconfirmed' = 'conflict'
+    ): void {
+      const submitted = submittedAskAnswers.get(askId)
+      if (!submitted) return
+      submitted.cleanupDeferred = source
+      submitted.awaitingResolution = 'conflict'
+      submitted.resolutionDeadline ??= Date.now() + ASK_RESOLUTION_GRACE_MS
+      clearAskResolutionReportWatchdog(askId)
+      askResolutionReportWatchdogs.set(
+        askId,
+        setTimeout(
+          () => {
+            clearAskResolutionReportWatchdog(askId)
+            completeAskResolutionReport(askId)
+          },
+          Math.max(0, submitted.resolutionDeadline - Date.now())
+        )
+      )
+    }
+
+    function completeAskResolutionReport(askId: string): void {
+      const submitted = submittedAskAnswers.get(askId)
+      if (!submitted) return
+      clearAskAwaitingResolution(askId)
+      submittedAskAnswers.delete(askId)
+      setAskAnswering(askId, false)
+    }
+
+    function expireAskResolution(askId: string): void {
+      const onExpired = submittedAskAnswers.get(askId)?.onResolutionExpired
+      if (onExpired?.() === false) return
+      completeAskResolutionReport(askId)
+    }
+
+    function clearSettledAskState(turn: LiveTurn | string): void {
+      if (typeof turn === 'string') {
+        provisionalRetiredAsks.delete(turn)
+        for (const [askId, submitted] of submittedAskAnswers)
+          if (
+            submitted.owner === turn &&
+            submitted.cleanupDeferred === undefined &&
+            submitted.awaitingResolution === undefined &&
+            !answeringAskIds.value.has(askId)
+          )
+            submittedAskAnswers.delete(askId)
+        return
+      }
+      clearSettledProvisionalAsks(turn)
+      pruneRetiredAsks(turn.threadId, turn.messageId)
       for (const [askId, submitted] of submittedAskAnswers)
-        if (submitted.owner === owner) submittedAskAnswers.delete(askId)
+        if (
+          submitted.owner === turn.threadId &&
+          submitted.messageId === turn.messageId &&
+          submitted.cleanupDeferred === undefined &&
+          submitted.awaitingResolution === undefined &&
+          !answeringAskIds.value.has(askId)
+        )
+          submittedAskAnswers.delete(askId)
+    }
+
+    function clearSettledProvisionalAsks(turn: LiveTurn): void {
+      const provisional = provisionalRetiredAsks.get(turn.threadId)
+      if (provisional === undefined) return
+      for (const [askId, retired] of provisional)
+        if (retired.turnId === turn.messageId) provisional.delete(askId)
+      if (provisional.size === 0) provisionalRetiredAsks.delete(turn.threadId)
     }
 
     function discardDetachedAskState(): void {
       const retainedThreads = new Set(
         [...backgroundTurns.values()].map((turn) => turn.threadId)
       )
+      if (threadId.value !== null) retainedThreads.add(threadId.value)
       for (const owner of retiredAsks.keys())
         if (!retainedThreads.has(owner)) retiredAsks.delete(owner)
+      for (const owner of retirementTurnAliases.keys())
+        if (!retainedThreads.has(owner)) retirementTurnAliases.delete(owner)
       for (const owner of provisionalRetiredAsks.keys())
         if (!retainedThreads.has(owner)) provisionalRetiredAsks.delete(owner)
-      for (const [askId, submitted] of submittedAskAnswers)
-        if (!retainedThreads.has(submitted.owner))
+      for (const [askId, submitted] of submittedAskAnswers) {
+        if (retainedThreads.has(submitted.owner)) continue
+        if (submitted.awaitingResolution === undefined) {
+          clearAskRetirementWatchdog(askId)
           submittedAskAnswers.delete(askId)
+          setAskAnswering(askId, false)
+        }
+      }
     }
 
-    const askResolutionWatchdogs = new Map<
+    const askRetirementWatchdogs = new Map<
+      string,
+      { owner: string; timer: ReturnType<typeof setTimeout> }
+    >()
+    const askResolutionReportWatchdogs = new Map<
       string,
       ReturnType<typeof setTimeout>
     >()
 
-    function clearAskResolutionWatchdog(askId: string): void {
-      const timer = askResolutionWatchdogs.get(askId)
+    function clearAskRetirementWatchdog(askId: string): void {
+      const watchdog = askRetirementWatchdogs.get(askId)
+      if (watchdog === undefined) return
+      clearTimeout(watchdog.timer)
+      askRetirementWatchdogs.delete(askId)
+    }
+
+    function hasPendingAskCommit(askId: string): boolean {
+      return askRetirementWatchdogs.has(askId)
+    }
+
+    function clearAskResolutionReportWatchdog(askId: string): void {
+      const timer = askResolutionReportWatchdogs.get(askId)
       if (timer === undefined) return
       clearTimeout(timer)
-      askResolutionWatchdogs.delete(askId)
+      askResolutionReportWatchdogs.delete(askId)
     }
 
     const answeringAskIds = ref<ReadonlySet<string>>(new Set())
@@ -694,32 +1368,518 @@ export const useAgentConversationStore = defineStore(
         retireAsk(askId, committed, owner)
         return
       }
-      clearAskResolutionWatchdog(askId)
-      askResolutionWatchdogs.set(
-        askId,
-        setTimeout(
-          () => retireAsk(askId, committed, owner),
-          ASK_RESOLUTION_GRACE_MS
+      clearAskRetirementWatchdog(askId)
+      askRetirementWatchdogs.set(askId, {
+        owner,
+        timer: setTimeout(() => {
+          expireAskResolution(askId)
+          const preserveSubmitted =
+            submittedAskAnswers.get(askId)?.awaitingResolution !== undefined
+          retireAsk(askId, committed, owner, true, undefined, preserveSubmitted)
+        }, ASK_RESOLUTION_GRACE_MS)
+      })
+    }
+
+    function currentOrigin(): PendingSendOrigin {
+      return threadId.value !== null
+        ? { kind: 'thread', threadId: threadId.value }
+        : { kind: 'blank', blankChatId: activeBlankChatId.value }
+    }
+
+    function originsEqual(a: PendingSendOrigin, b: PendingSendOrigin): boolean {
+      return a.kind === 'thread' && b.kind === 'thread'
+        ? a.threadId === b.threadId
+        : a.kind === 'blank' &&
+            b.kind === 'blank' &&
+            a.blankChatId === b.blankChatId
+    }
+
+    function isOriginOnScreen(origin: PendingSendOrigin): boolean {
+      return originsEqual(origin, currentOrigin())
+    }
+
+    const pendingSendsForCurrentChat = computed(() =>
+      [...pendingSends.values()].filter((send) => isOriginOnScreen(send.origin))
+    )
+
+    const hasSendingPendingSend = computed(() =>
+      pendingSendsForCurrentChat.value.some((send) => send.status === 'sending')
+    )
+
+    function hasSendingForOrigin(
+      origin: PendingSendOrigin,
+      excludeClientMessageId?: string
+    ): boolean {
+      for (const send of pendingSends.values())
+        if (
+          send.status === 'sending' &&
+          send.clientMessageId !== excludeClientMessageId &&
+          originsEqual(send.origin, origin)
         )
+          return true
+      return false
+    }
+
+    function hasLiveTurnForOrigin(origin: PendingSendOrigin): boolean {
+      if (origin.kind !== 'thread') return false
+      return liveTurns().some((turn) => turn.threadId === origin.threadId)
+    }
+
+    function isOriginBusy(origin: PendingSendOrigin): boolean {
+      return hasSendingForOrigin(origin) || hasLiveTurnForOrigin(origin)
+    }
+
+    function resolvePendingSendTab(
+      tab: TurnTab | undefined,
+      targetTabPath: string | null | undefined,
+      targetTabInstanceId: string | null | undefined
+    ): TurnTab {
+      if (tab) return tab
+      if (targetTabInstanceId)
+        return { status: 'known', workflowInstanceId: targetTabInstanceId }
+      if (targetTabPath) {
+        const match = workflowStore.openWorkflows.find(
+          (workflow) => workflow.path === targetTabPath
+        )
+        if (match)
+          return { status: 'known', workflowInstanceId: match.instanceId }
+      }
+      return resolveTurnTab()
+    }
+
+    function pendingSendTurnTabs(coveredPaths: Set<string>): AgentTurnTab[] {
+      const sending: AgentTurnTab[] = []
+      for (const send of pendingSends.values()) {
+        if (send.status !== 'sending') continue
+        const path = openPathOf(send.tab)
+        if (path === null || coveredPaths.has(path)) continue
+        coveredPaths.add(path)
+        sending.push({ path, awaitingApproval: false })
+      }
+      return sending
+    }
+
+    function startPendingSend(input: {
+      clientMessageId: string
+      origin?: PendingSendOrigin
+      workspaceId?: string | null
+      rawText?: string
+      text: string
+      attachments: UserAttachment[]
+      sentAttachments?: PendingSentAttachment[]
+      sentTags?: PendingSentTag[]
+      tags: string[]
+      workflowReferences: WorkflowReference[]
+      assetIds?: readonly string[]
+      targetTabPath?: string | null
+      targetTabInstanceId?: string | null
+      tab?: TurnTab
+      inputMethod?: AgentInputMethod
+      starterPrompt?: AgentStarterPromptSource | null
+    }): PendingSend {
+      const parsed = parseSkillReferenceText(
+        input.text,
+        input.workflowReferences
+      )
+      const origin = input.origin ?? currentOrigin()
+      const knownTurnIdsAtSend =
+        origin.kind === 'thread' && isOriginOnScreen(origin)
+          ? new Set(knownUserTurnIds())
+          : undefined
+      const record: PendingSend = {
+        ...input,
+        workspaceId: input.workspaceId ?? null,
+        rawText: input.rawText ?? input.text,
+        sentAttachments: input.sentAttachments ?? [],
+        sentTags: input.sentTags ?? [],
+        origin,
+        tab: resolvePendingSendTab(
+          input.tab,
+          input.targetTabPath,
+          input.targetTabInstanceId
+        ),
+        text: parsed.text,
+        workflowReferences: parsed.workflowReferences,
+        skillReference: parsed.skillReference,
+        knownTurnIdsAtSend,
+        status: 'sending',
+        createdOrder: ++nextPendingSendOrder
+      }
+      pendingSends.set(record.clientMessageId, record)
+      return record
+    }
+
+    const displayedTurnServerIds = new Map<TurnId, Set<string>>()
+
+    function recordDisplayedTurnAliases(
+      serverTurnToLocal: ReadonlyMap<string, TurnId>
+    ): void {
+      for (const [serverTurnId, localTurnId] of serverTurnToLocal) {
+        if (serverTurnId === localTurnId) continue
+        let aliases = displayedTurnServerIds.get(localTurnId)
+        if (!aliases) {
+          aliases = new Set()
+          displayedTurnServerIds.set(localTurnId, aliases)
+        }
+        aliases.add(serverTurnId)
+      }
+    }
+
+    function knownUserTurnIds(): TurnId[] {
+      const ids = new Set<TurnId>(userTexts.value.keys())
+      for (const [localTurnId, aliases] of displayedTurnServerIds) {
+        if (!userTexts.value.has(localTurnId)) continue
+        for (const serverTurnId of aliases) ids.add(toTurnId(serverTurnId))
+      }
+      return [...ids]
+    }
+
+    function capturePendingSendCanvasBaseline(clientMessageId: string): void {
+      const existing = pendingSends.get(clientMessageId)
+      if (!existing || existing.status !== 'sending') return
+      pendingSends.set(clientMessageId, {
+        ...existing,
+        canvasOutcomeAtStart: canvasSyncOutcomeCount(),
+        canvasEvidence: []
+      })
+    }
+
+    function failPendingSend(
+      clientMessageId: string,
+      failure: PendingSendFailure
+    ): boolean {
+      const existing = pendingSends.get(clientMessageId)
+      if (!existing) return false
+      const normalizedFailure: PendingSendFailure =
+        failure.retryAfterSeconds !== undefined &&
+        failure.retryAtMs === undefined
+          ? {
+              ...failure,
+              retryAtMs: Date.now() + failure.retryAfterSeconds * 1000
+            }
+          : failure
+      pendingSends.set(clientMessageId, {
+        ...existing,
+        status: 'failed',
+        failure: normalizedFailure,
+        paywallResolved: undefined,
+        canvasOutcomeAtStart: undefined,
+        canvasEvidence: undefined
+      })
+      return true
+    }
+
+    function retryPendingSend(
+      oldClientMessageId: string,
+      newClientMessageId: string
+    ): PendingSend | undefined {
+      const existing = pendingSends.get(oldClientMessageId)
+      if (!existing) return undefined
+      const updated: PendingSend = {
+        ...existing,
+        clientMessageId: newClientMessageId,
+        knownTurnIdsAtSend:
+          existing.origin.kind === 'thread' && isOriginOnScreen(existing.origin)
+            ? new Set([
+                ...(existing.knownTurnIdsAtSend ?? []),
+                ...knownUserTurnIds()
+              ])
+            : existing.knownTurnIdsAtSend,
+        precedesThreadTranscript: undefined,
+        status: 'sending',
+        failure: undefined,
+        paywallResolved: undefined,
+        stopRequested: undefined,
+        canvasOutcomeAtStart: undefined,
+        canvasEvidence: undefined
+      }
+      const entriesInOrder = [...pendingSends.entries()]
+      pendingSends.clear()
+      for (const [key, value] of entriesInOrder) {
+        if (key === oldClientMessageId) {
+          pendingSends.set(newClientMessageId, updated)
+        } else {
+          pendingSends.set(key, value)
+        }
+      }
+      return updated
+    }
+
+    function markPendingSendStopped(
+      origin: PendingSendOrigin,
+      method?: PendingSendStop['method']
+    ): boolean {
+      let marked = false
+      for (const [id, send] of pendingSends) {
+        if (send.status !== 'sending' || !originsEqual(send.origin, origin))
+          continue
+        pendingSends.set(id, { ...send, stopRequested: { method } })
+        marked = true
+      }
+      return marked
+    }
+
+    function takePendingSend(clientMessageId: string): PendingSend | undefined {
+      const existing = pendingSends.get(clientMessageId)
+      if (!existing) return undefined
+      pendingSends.delete(clientMessageId)
+      return existing
+    }
+
+    function isAdoptableBlankFailure(
+      send: PendingSend,
+      blankChatId: string,
+      workspaceId: string | null
+    ): boolean {
+      if (send.origin.kind !== 'blank') return false
+      if (send.origin.blankChatId !== blankChatId) return false
+      if (send.status !== 'failed' || send.failure?.uncertain === true)
+        return false
+      return (send.workspaceId ?? null) === workspaceId
+    }
+
+    function bindCertainBlankChatFailures(
+      blankChatId: string,
+      threadId: string,
+      acceptedTurnId: TurnId,
+      workspaceId: string | null,
+      acceptedOrder?: number
+    ): void {
+      const boundIds: string[] = []
+      for (const [id, send] of pendingSends) {
+        if (!isAdoptableBlankFailure(send, blankChatId, workspaceId)) continue
+        const precedesThreadTranscript =
+          acceptedOrder === undefined || send.createdOrder < acceptedOrder
+            ? true
+            : undefined
+        pendingSends.set(id, {
+          ...send,
+          origin: { kind: 'thread', threadId },
+          knownTurnIdsAtSend: new Set([acceptedTurnId]),
+          precedesThreadTranscript
+        })
+        boundIds.push(id)
+      }
+      if (boundIds.length > 0)
+        void blankChatFailuresBound.trigger({
+          clientMessageIds: boundIds,
+          threadId,
+          acceptedTurnId
+        })
+    }
+
+    function getPendingSend(clientMessageId: string): PendingSend | undefined {
+      return pendingSends.get(clientMessageId)
+    }
+
+    function hasPendingSendForOrigin(
+      origin: PendingSendOrigin,
+      workspaceId?: string | null
+    ): boolean {
+      for (const send of pendingSends.values()) {
+        if (
+          originsEqual(send.origin, origin) &&
+          (workspaceId === undefined ||
+            (send.workspaceId ?? null) === workspaceId)
+        )
+          return true
+      }
+      return false
+    }
+
+    function hasPendingSendForBlankChat(
+      blankChatId: string,
+      workspaceId?: string | null
+    ): boolean {
+      return hasPendingSendForOrigin(
+        { kind: 'blank', blankChatId },
+        workspaceId
       )
     }
 
-    function startTurn(turnId: TurnId): void {
+    function discardPendingSendsOutsideWorkspace(
+      activeWorkspaceId: string | null,
+      excludeClientMessageId?: string
+    ): string[] {
+      const removed: string[] = []
+      for (const [id, send] of pendingSends) {
+        if (
+          send.status !== 'failed' ||
+          id === excludeClientMessageId ||
+          (send.workspaceId ?? null) === activeWorkspaceId
+        )
+          continue
+        pendingSends.delete(id)
+        removed.push(id)
+      }
+      return removed
+    }
+
+    const tabBlankChatIds = new Map<string, string>()
+    const blankChatTabs = new Map<string, string>()
+    let hasAssignedBlankTab = false
+
+    watch(openTabPaths, (nextOpen, prevOpen) => {
+      for (const tabKey of prevOpen.keys()) {
+        if (nextOpen.has(tabKey)) continue
+        tabBlankChatIds.delete(tabKey)
+        for (const [blankChatId, mappedTabKey] of blankChatTabs) {
+          if (mappedTabKey === tabKey) blankChatTabs.delete(blankChatId)
+        }
+      }
+    })
+
+    function setBlankChatIdForTab(tabKey: string, blankChatId: string): void {
+      tabBlankChatIds.set(tabKey, blankChatId)
+      blankChatTabs.set(blankChatId, tabKey)
+    }
+
+    function tabKeyForBlankChat(blankChatId: string): string | null {
+      return blankChatTabs.get(blankChatId) ?? null
+    }
+
+    function adoptInitialBlankTab(tabKey: string | null): void {
+      if (hasAssignedBlankTab || threadId.value !== null) return
+      if (hasPendingSendForOrigin(currentOrigin())) return
+      if (tabKey === null) return
+      const blankChatId = blankChatIdForTab(tabKey)
+      activeBlankChatId.value = blankChatId
+      hasAssignedBlankTab = true
+    }
+
+    function blankChatIdForTab(tabKey: string | null): string {
+      const key = tabKey ?? ''
+      const blankChatId = tabBlankChatIds.get(key) ?? `blank:${key}`
+      if (tabKey !== null) blankChatTabs.set(blankChatId, tabKey)
+      return blankChatId
+    }
+
+    function advanceBlankChatIdForTab(tabKey: string | null): string {
+      const next = nextBlankChatId()
+      const key = tabKey ?? ''
+      tabBlankChatIds.set(key, next)
+      if (tabKey !== null) blankChatTabs.set(next, tabKey)
+      return next
+    }
+
+    function discardFailedPendingSends(
+      origin: PendingSendOrigin,
+      workspaceId?: string | null
+    ): string[] {
+      const discardedIds: string[] = []
+      for (const [id, send] of pendingSends) {
+        if (
+          send.status === 'failed' &&
+          originsEqual(send.origin, origin) &&
+          (workspaceId === undefined ||
+            (send.workspaceId ?? null) === workspaceId)
+        ) {
+          pendingSends.delete(id)
+          discardedIds.push(id)
+        }
+      }
+      return discardedIds
+    }
+    function updatePendingAttachmentPreview(
+      id: string,
+      previewUrl: string
+    ): void {
+      for (const [sendId, send] of pendingSends) {
+        if (!send.assetIds?.includes(id)) continue
+        pendingSends.set(sendId, {
+          ...send,
+          sentAttachments: send.sentAttachments.map((item, index) =>
+            send.assetIds?.[index] === id ? { ...item, previewUrl } : item
+          ),
+          attachments: send.attachments.map((item, index) =>
+            send.assetIds?.[index] === id ? { ...item, previewUrl } : item
+          )
+        })
+      }
+    }
+
+    function rememberThreadAttachmentNames(
+      targetThreadId: string,
+      attachments: UserAttachment[] | undefined
+    ): void {
+      if (!attachments?.length) return
+      const names = attachmentNamesByThread.get(targetThreadId) ?? new Map()
+      for (const attachment of attachments)
+        if (attachment.ref) names.set(attachment.ref, attachment.name)
+      attachmentNamesByThread.set(targetThreadId, names)
+    }
+
+    function startBackgroundTurn(input: {
+      threadId: string
+      turnId: TurnId
+      text: string
+      attachments?: UserAttachment[]
+      tags?: string[]
+      workflowReferences?: WorkflowReference[]
+      tab: TurnTab
+      canvasBaseline?: {
+        outcomeAtStart?: number
+        evidence?: readonly CanvasSyncEvidence[]
+      }
+    }): void {
+      const parsed = parseSkillReferenceText(
+        input.text,
+        input.workflowReferences
+      )
+      rememberThreadAttachmentNames(input.threadId, input.attachments)
+      const message = createAssistantMessage(input.turnId)
+      const transport = createAgentEventTransport(
+        message,
+        (snapshot) => publishMessage(input.turnId, snapshot),
+        (workflowId) => canvasSyncGate(workflowId),
+        () => canvasSyncOutcomeCount(),
+        reportUndeliverableAskData,
+        input.canvasBaseline?.outcomeAtStart
+      )
+      for (const evidence of input.canvasBaseline?.evidence ?? [])
+        transport.notifyCanvasCaughtUp(evidence)
+      backgroundTurns.set(input.turnId, {
+        threadId: input.threadId,
+        messageId: input.turnId,
+        message,
+        transport,
+        userText: parsed.text,
+        attachments: input.attachments,
+        tags: input.tags,
+        workflowReferences: parsed.workflowReferences,
+        skillReference: parsed.skillReference,
+        settled: false,
+        tab: input.tab,
+        pendingAskIds: []
+      })
+    }
+
+    function startTurn(
+      turnId: TurnId,
+      canvasBaseline?: {
+        outcomeAtStart?: number
+        evidence?: readonly CanvasSyncEvidence[]
+      }
+    ): void {
       if (activeSlot.value) abortActiveTurn()
       const message = createAssistantMessage(turnId)
+      const transport = createAgentEventTransport(
+        message,
+        (snapshot) => publishMessage(turnId, snapshot),
+        (workflowId) => canvasSyncGate(workflowId),
+        () => canvasSyncOutcomeCount(),
+        reportUndeliverableAskData,
+        canvasBaseline?.outcomeAtStart
+      )
+      for (const evidence of canvasBaseline?.evidence ?? [])
+        transport.notifyCanvasCaughtUp(evidence)
       activeSlot.value = {
         origin: 'local',
         turnId,
         index: messages.value.push(message) - 1,
         threadId: threadId.value,
         message,
-        transport: createAgentEventTransport(
-          message,
-          (snapshot) => publishMessage(turnId, snapshot),
-          (workflowId) => canvasSyncGate(workflowId),
-          () => canvasSyncOutcomeCount(),
-          reportUndeliverableAskData
-        ),
+        transport,
         tab: resolveTurnTab()
       }
     }
@@ -797,6 +1957,7 @@ export const useAgentConversationStore = defineStore(
     ): void {
       if (event.type === 'agent_message_done') {
         const tab = activeSlot.value?.tab ?? UNKNOWN_TAB
+        activeTransport.ingest(event)
         settleActiveTurn(activeTransport)
         announceCompletion(tab)
         return
@@ -811,11 +1972,79 @@ export const useAgentConversationStore = defineStore(
     // something pending -- a settled transport with nothing held has no
     // reason to stay reachable.
     function settleActiveTurn(activeTransport: AgentEventTransport): void {
+      const slot = activeSlot.value
+      if (slot?.threadId !== null && slot?.threadId !== undefined)
+        clearSettledAskState({
+          threadId: slot.threadId,
+          messageId: slot.turnId
+        })
       rememberDepartedActiveTurn('settled-turn')
       activeTransport.settle()
+      if (slot) syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
+      const restoredFromSnapshot = recordUnreconciledSnapshotTurn()
       if (activeTransport.hasPendingCanvasSync())
         settledActiveTransports.add(activeTransport)
       clearActive()
+      if (restoredFromSnapshot)
+        announceReconcilableSnapshotTurn(restoredFromSnapshot)
+    }
+
+    function recordUnreconciledSnapshotTurn():
+      | UnreconciledSnapshotTurn
+      | undefined {
+      const slot = activeSlot.value
+      if (slot === null || slot.threadId === null) return undefined
+      const missedFrames = missedFrameTurnIds.delete(slot.turnId)
+      if (slot.origin !== 'snapshot' && !missedFrames) return undefined
+      const unreconciled: UnreconciledSnapshotTurn = {
+        turn: { threadId: slot.threadId, messageId: slot.turnId },
+        messageId: slot.message.id,
+        transport: slot.transport,
+        announced: false,
+        missedFrom: slot.origin === 'snapshot' ? 'reload' : 'reconnect'
+      }
+      unreconciledSnapshotTurns.set(slot.turnId, unreconciled)
+      return unreconciled
+    }
+
+    function announceReconcilableSnapshotTurn(
+      unreconciled: UnreconciledSnapshotTurn
+    ): void {
+      if (
+        unreconciled.announced ||
+        unreconciled.transport.hasPendingCanvasSync()
+      )
+        return
+      settledActiveTransports.delete(unreconciled.transport)
+      unreconciled.announced = true
+      void snapshotTurnSettled.trigger(unreconciled.turn)
+    }
+
+    /** Frames may be missing: reconcile the active turn with its stored row. */
+    function markActiveTurnMissedFrames(): void {
+      const slot = activeSlot.value
+      if (slot !== null) missedFrameTurnIds.add(slot.turnId)
+    }
+
+    function reconcileSettledTurn(
+      turn: LiveTurn,
+      persistedParts: AssistantMessage['parts'] | undefined
+    ): void {
+      const unreconciled = unreconciledSnapshotTurns.get(turn.messageId)
+      if (unreconciled === undefined || !unreconciled.announced) return
+      unreconciledSnapshotTurns.delete(turn.messageId)
+      if (persistedParts === undefined || threadId.value !== turn.threadId)
+        return
+      const index = messages.value.findIndex(
+        (message) => message.id === unreconciled.messageId
+      )
+      if (index < 0) return
+      const reconciled = { ...messages.value[index] }
+      if (unreconciled.missedFrom === 'reconnect')
+        finishReconnectedTurn(reconciled, persistedParts)
+      else finishSnapshotTurn(reconciled, persistedParts)
+      messages.value[index] = reconciled
+      syncKnownTurnMessage(turn.threadId, turn.messageId, reconciled)
     }
 
     function ingestActiveTabEvent(
@@ -846,7 +2075,13 @@ export const useAgentConversationStore = defineStore(
       }
       if (event.type === 'agent_message_done') {
         if (entry.settled) return
+        clearSettledAskState({
+          threadId: entry.threadId,
+          messageId: entry.messageId
+        })
+        entry.transport.ingest(event)
         entry.transport.settle()
+        syncKnownTurnMessage(entry.threadId, entry.messageId, entry.message)
         updateBackgroundTurn(entry.messageId, { settled: true })
         announceCompletion(entry.tab)
         return
@@ -862,7 +2097,23 @@ export const useAgentConversationStore = defineStore(
       canvasSyncOutcomeCount = outcomeCount
     }
 
+    function recordPendingSendCanvasEvidence(
+      evidence: CanvasSyncEvidence
+    ): void {
+      for (const send of pendingSends.values()) {
+        if (
+          send.status !== 'sending' ||
+          send.canvasOutcomeAtStart === undefined
+        )
+          continue
+        send.canvasEvidence ??= []
+        if (send.canvasEvidence.length >= 256) send.canvasEvidence.shift()
+        send.canvasEvidence.push(evidence)
+      }
+    }
+
     function notifyCanvasCaughtUp(evidence?: CanvasSyncEvidence): void {
+      if (evidence !== undefined) recordPendingSendCanvasEvidence(evidence)
       activeSlot.value?.transport.notifyCanvasCaughtUp(evidence)
       for (const settledTransport of settledActiveTransports) {
         settledTransport.notifyCanvasCaughtUp(evidence)
@@ -883,6 +2134,7 @@ export const useAgentConversationStore = defineStore(
       // cancel their timers now rather than leaving them reachable only by
       // their own STALE_AFTER_MS fallback (or, worse, orphaned).
       slot.transport.dispose()
+      syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       clearActive()
     }
 
@@ -893,12 +2145,16 @@ export const useAgentConversationStore = defineStore(
         abortActiveTurn()
         return
       }
+      syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       backgroundTurns.set(slot.turnId, {
         threadId: slot.threadId,
         messageId: slot.turnId,
         message: slot.message,
         transport: slot.transport,
         userText: userTexts.value.get(slot.message.id),
+        attachments: userAttachments.value.get(slot.message.id),
+        tags: userTags.value.get(slot.message.id),
+        workflowReferences: userWorkflowReferences.value.get(slot.message.id),
         skillReference: userSkillReferences.value.get(slot.message.id),
         settled: false,
         tab: slot.tab,
@@ -952,9 +2208,12 @@ export const useAgentConversationStore = defineStore(
       // identity, not by shared user text, is what stops a repeated prompt from
       // colliding with an unrelated turn.
       const persistedMessageId = hydratedTurnIds.get(entry.messageId)
+      const demotedSnapshotId = demotedSnapshotByStash.get(entry.messageId)
       const kept = messages.value.filter(
         (message) =>
-          message.id !== entry.message.id && message.id !== unmatchedSnapshotId
+          (message.id !== entry.message.id ||
+            message.id === demotedSnapshotId) &&
+          message.id !== unmatchedSnapshotId
       )
       // Called before the branch, not inside it: it pops the duplicate row and
       // its user text whether or not this entry turns out to be settled.
@@ -1025,13 +2284,13 @@ export const useAgentConversationStore = defineStore(
       return true
     }
 
-    /**
-     * PM-1575: flush what the discarded transport still holds rather than
-     * leaving it reachable only by its own STALE_AFTER_MS fallback.
-     */
     function retireBackgroundTurn(entry: BackgroundTurn): void {
       rememberDepartedTurn(entry.threadId, entry.messageId, 'settled-turn')
       entry.transport.dispose()
+      revokeUnownedBlobPreviews(
+        entry.attachments,
+        collectOwnedBlobPreviews(true)
+      )
     }
 
     function latestBackgroundTurn(
@@ -1065,15 +2324,79 @@ export const useAgentConversationStore = defineStore(
       return sole
     }
 
-    function restoreBackgroundUserText(entry: BackgroundTurn): void {
-      if (
-        entry.userText !== undefined &&
-        !userTexts.value.has(entry.message.id)
-      ) {
-        userTexts.value.set(entry.message.id, entry.userText)
-        if (entry.skillReference)
-          userSkillReferences.value.set(entry.message.id, entry.skillReference)
+    function setIfNonEmpty<T>(
+      target: Map<TurnId, T[]>,
+      id: TurnId,
+      items: T[] | undefined
+    ): void {
+      if (items?.length) target.set(id, items)
+    }
+
+    function addBlobPreviews(
+      attachments: readonly { previewUrl?: string }[] | undefined,
+      target: Set<string>
+    ): void {
+      for (const { previewUrl } of attachments ?? []) {
+        if (previewUrl?.startsWith('blob:')) target.add(previewUrl)
       }
+    }
+
+    function collectOwnedBlobPreviews(
+      includeUserAttachments: boolean
+    ): Set<string> {
+      const owned = new Set<string>()
+      if (includeUserAttachments) {
+        for (const attachments of userAttachments.value.values())
+          addBlobPreviews(attachments, owned)
+      }
+      for (const send of pendingSends.values()) {
+        addBlobPreviews(send.attachments, owned)
+        addBlobPreviews(send.sentAttachments, owned)
+      }
+      for (const entry of backgroundTurns.values())
+        addBlobPreviews(entry.attachments, owned)
+      for (const known of knownChats.values())
+        for (const turn of known.localTurns)
+          addBlobPreviews(turn.attachments, owned)
+      return owned
+    }
+
+    function revokeUnownedBlobPreviews(
+      attachments: readonly { previewUrl?: string }[] | undefined,
+      owned: ReadonlySet<string>
+    ): void {
+      for (const { previewUrl } of attachments ?? []) {
+        if (previewUrl?.startsWith('blob:') && !owned.has(previewUrl))
+          URL.revokeObjectURL(previewUrl)
+      }
+    }
+
+    function restoreBackgroundUserText(entry: BackgroundTurn): void {
+      const id = entry.message.id
+      if (entry.userText === undefined) {
+        revokeUnownedBlobPreviews(
+          entry.attachments,
+          collectOwnedBlobPreviews(true)
+        )
+        return
+      }
+      if (!userTexts.value.has(id)) userTexts.value.set(id, entry.userText)
+      if (!userAttachments.value.has(id))
+        setIfNonEmpty(userAttachments.value, id, entry.attachments)
+      else
+        revokeUnownedBlobPreviews(
+          entry.attachments,
+          collectOwnedBlobPreviews(true)
+        )
+      if (!userTags.value.has(id)) setIfNonEmpty(userTags.value, id, entry.tags)
+      if (!userWorkflowReferences.value.has(id))
+        setIfNonEmpty(
+          userWorkflowReferences.value,
+          id,
+          entry.workflowReferences
+        )
+      if (entry.skillReference && !userSkillReferences.value.has(id))
+        userSkillReferences.value.set(id, entry.skillReference)
     }
 
     function removeHydratedCopy(
@@ -1116,18 +2439,21 @@ export const useAgentConversationStore = defineStore(
       if (entry) {
         rememberDepartedTurn(entry.threadId, entry.messageId, 'settled-turn')
         entry.transport.settle()
-        // This turn is being dropped from the map here, unlike the
-        // agent_message_done path in ingestBackgroundTurnEvent -- nothing
-        // will keep it reachable afterwards, so flush its held parts now.
         entry.transport.dispose()
+        syncKnownTurnMessage(entry.threadId, entry.messageId, entry.message)
         backgroundTurns.delete(entry.messageId)
+        revokeUnownedBlobPreviews(
+          entry.attachments,
+          collectOwnedBlobPreviews(true)
+        )
         return entry.messageId
       }
       return null
     }
 
     function dropBackgroundTurns(): void {
-      for (const entry of backgroundTurns.values()) {
+      const discarded = Array.from(backgroundTurns.values())
+      for (const entry of discarded) {
         rememberDepartedTurn(
           entry.threadId,
           entry.messageId,
@@ -1137,6 +2463,45 @@ export const useAgentConversationStore = defineStore(
         entry.transport.dispose()
       }
       backgroundTurns.clear()
+      const owned = collectOwnedBlobPreviews(true)
+      for (const entry of discarded)
+        revokeUnownedBlobPreviews(entry.attachments, owned)
+    }
+
+    function dropBackgroundTurnsForThread(targetThreadId: string): void {
+      for (const [turnId, entry] of backgroundTurns) {
+        if (entry.threadId !== targetThreadId) continue
+        rememberDepartedTurn(
+          entry.threadId,
+          entry.messageId,
+          entry.settled ? 'settled-turn' : 'no-live-turn'
+        )
+        entry.transport.settle()
+        entry.transport.dispose()
+        backgroundTurns.delete(turnId)
+      }
+    }
+
+    function dropPendingSendsForThread(targetThreadId: string): string[] {
+      const removedIds: string[] = []
+      for (const [sendId, send] of pendingSends) {
+        if (
+          send.origin.kind === 'thread' &&
+          send.origin.threadId === targetThreadId
+        ) {
+          pendingSends.delete(sendId)
+          removedIds.push(sendId)
+        }
+      }
+      return removedIds
+    }
+
+    function dropTurnsForThread(targetThreadId: string): string[] {
+      if (activeSlot.value?.threadId === targetThreadId) abortActiveTurn()
+      dropBackgroundTurnsForThread(targetThreadId)
+      const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
+      discardAskState(targetThreadId)
+      return removedPendingSendIds
     }
 
     function liveTurns(): LiveTurn[] {
@@ -1189,22 +2554,37 @@ export const useAgentConversationStore = defineStore(
         turn.threadId === slot.threadId &&
         turn.messageId === slot.turnId
       if (isActive) {
-        clearSettledAskState(turn.threadId)
-        finishWithPersistedParts(slot.message, persistedParts)
+        clearSettledAskState(turn)
+        finishActiveTurn(
+          slot,
+          persistedParts,
+          missedFrameTurnIds.has(slot.turnId)
+        )
         rememberDepartedActiveTurn('settled-turn')
         slot.transport.settle()
         slot.transport.dispose()
+        syncKnownTurnMessage(turn.threadId, turn.messageId, slot.message)
         clearActive()
-        if (ending === 'completed') announceCompletion(slot.tab)
+        finalizeSettledTurn(turn.threadId, slot.tab, ending)
         return
       }
       const entry = backgroundTurns.get(turn.messageId)
       if (!entry || entry.messageId !== turn.messageId || entry.settled) return
-      clearSettledAskState(turn.threadId)
+      clearSettledAskState(turn)
       finishWithPersistedParts(entry.message, persistedParts)
       entry.transport.settle()
+      syncKnownTurnMessage(turn.threadId, turn.messageId, entry.message)
       updateBackgroundTurn(entry.messageId, { settled: true })
-      if (ending === 'completed') announceCompletion(entry.tab)
+      finalizeSettledTurn(turn.threadId, entry.tab, ending)
+    }
+
+    function finalizeSettledTurn(
+      turnThreadId: string,
+      tab: TurnTab,
+      ending: 'completed' | 'failed'
+    ): void {
+      if (!threadHasLiveTurn(turnThreadId)) clearSettledAskState(turnThreadId)
+      if (ending === 'completed') announceCompletion(tab)
     }
 
     function departedTurnKey(threadId: string, messageId: string): string {
@@ -1256,6 +2636,10 @@ export const useAgentConversationStore = defineStore(
       return entry.message
     }
 
+    function liveTurnMessageId(turn: LiveTurn): string | null {
+      return liveTurnMessage(turn)?.id ?? null
+    }
+
     function reconcileApprovalParts(
       turn: LiveTurn,
       pendingAskId?: string,
@@ -1275,7 +2659,13 @@ export const useAgentConversationStore = defineStore(
           : []
       })
       for (const askId of stale)
-        retireAsk(askId, { status: 'retired' }, turn.threadId, false)
+        retireAsk(
+          askId,
+          { status: 'retired' },
+          turn.threadId,
+          false,
+          turn.messageId
+        )
       return stale
     }
 
@@ -1312,6 +2702,7 @@ export const useAgentConversationStore = defineStore(
 
     function clearActive(): void {
       activeSlot.value = null
+      missedFrameTurnIds.clear()
     }
 
     // PM-1575: reset() and hydrate() both discard the active transport (if
@@ -1327,17 +2718,46 @@ export const useAgentConversationStore = defineStore(
       settledActiveTransports.clear()
     }
 
+    function revokeDetachedPreviews(turns: readonly KnownTurnSnapshot[]): void {
+      const dropped = new Set<string>()
+      for (const turn of turns) addBlobPreviews(turn.attachments, dropped)
+      if (dropped.size === 0) return
+      const owned = collectOwnedBlobPreviews(true)
+      for (const url of dropped) if (!owned.has(url)) URL.revokeObjectURL(url)
+    }
+
     function dropAttachmentPreviews(): void {
-      for (const attachments of userAttachments.value.values()) {
-        for (const { previewUrl } of attachments) {
-          if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl)
-        }
-      }
+      const owned = collectOwnedBlobPreviews(false)
+      for (const attachments of userAttachments.value.values())
+        revokeUnownedBlobPreviews(attachments, owned)
       userAttachments.value = new Map()
     }
 
-    function reset(): void {
+    function discardAskState(owner: string): void {
+      retiredAsks.delete(owner)
+      retirementTurnAliases.delete(owner)
+      provisionalRetiredAsks.delete(owner)
+      for (const [askId, watchdog] of askRetirementWatchdogs)
+        if (watchdog.owner === owner) clearAskRetirementWatchdog(askId)
+      for (const [askId, submitted] of submittedAskAnswers) {
+        if (submitted.owner !== owner) continue
+        clearAskResolutionReportWatchdog(askId)
+        submittedAskAnswers.delete(askId)
+        setAskAnswering(askId, false)
+      }
+    }
+
+    function reset(
+      options:
+        | string
+        | { discardCurrentThread?: boolean; blankChatId?: string } = {}
+    ): void {
+      const { discardCurrentThread = false, blankChatId } =
+        typeof options === 'string' ? { blankChatId: options } : options
+      unreconciledSnapshotTurns.clear()
       disposeActiveAndSettledTransports()
+      if (discardCurrentThread && threadId.value !== null)
+        discardAskState(threadId.value)
       discardDetachedAskState()
       messages.value = []
       userTexts.value = new Map()
@@ -1349,7 +2769,9 @@ export const useAgentConversationStore = defineStore(
       resolvedPaywallIds.value = new Set()
       dropAttachmentPreviews()
       attachmentNamesByThread.clear()
+      activeBlankChatId.value = blankChatId ?? nextBlankChatId()
       threadId.value = null
+      hasAssignedBlankTab = true
       forgetAllApprovals()
       hydratedMessageIds = new Set()
       hydratedTurnIds = new Map()
@@ -1359,38 +2781,132 @@ export const useAgentConversationStore = defineStore(
       reportedPaywallImpressions.clear()
       undeliverableAskReporter.reset()
       departedTurns.clear()
+      displayedTurnServerIds.clear()
       clearActive()
     }
 
     function reapplyRetiredAsks(
       transcript: ReturnType<typeof normalizeAgentTranscript>
     ): void {
-      const retired = retiredAsksFor()
+      const retiredResolutions = new Map(
+        [...retiredAsksFor()].map(([askId, retired]) => [
+          askId,
+          retired.resolution
+        ])
+      )
       const provisional = provisionalRetiredAsksFor()
-      for (const message of transcript.messages)
-        for (const [askId, resolution] of retired)
-          message.parts = retireAskParts(message.parts, askId, resolution)
-      for (const message of transcript.messages)
-        for (const askId of provisional)
-          message.parts = retireAskParts(message.parts, askId, {
-            status: 'retired'
-          })
+      const provisionalResolutions = new Map(
+        [...provisional].map(([askId, retired]) => [askId, retired.resolution])
+      )
+      for (const message of transcript.messages) {
+        message.parts = retireKnownAskParts(message.parts, retiredResolutions)
+        message.parts = retireKnownAskParts(
+          message.parts,
+          provisionalResolutions
+        )
+      }
     }
 
-    function hydrate(history: AgentMessages): void {
+    function extractHydratedUserTurns(
+      transcript: NormalizedAgentTranscript
+    ): HydratedUserTurn[] {
+      const userTurns: HydratedUserTurn[] = []
+      for (const [turnId, text] of transcript.userTexts) {
+        userTurns.push({
+          turnId,
+          text,
+          skillName: transcript.userSkillReferences.get(turnId)?.name,
+          attachmentCount: transcript.userAttachments.get(turnId)?.length ?? 0
+        })
+      }
+      return userTurns
+    }
+
+    function findMatchingPersistedTurnId(
+      send: PendingSend,
+      userTurns: readonly HydratedUserTurn[],
+      claimedTurns: ReadonlySet<string>
+    ): string | undefined {
+      const known = send.knownTurnIdsAtSend
+      if (known === undefined) return undefined
+      const expected = {
+        text: send.text,
+        skillName: send.skillReference?.name,
+        workflowReferences: send.workflowReferences,
+        attachmentCount: send.attachments.length
+      }
+      for (const turn of userTurns) {
+        if (claimedTurns.has(turn.turnId) || known.has(turn.turnId)) continue
+        if (matchesHydratedUserTurn(expected, turn)) return turn.turnId
+      }
+      return undefined
+    }
+
+    function isUncertainFailedThreadSend(
+      send: PendingSend,
+      activeThreadId: string
+    ): boolean {
+      return (
+        send.status === 'failed' &&
+        send.failure?.uncertain === true &&
+        send.origin.kind === 'thread' &&
+        send.origin.threadId === activeThreadId
+      )
+    }
+
+    function reconcileFailedPendingSendsWithTranscript(
+      activeThreadId: string,
+      userTurns: readonly HydratedUserTurn[]
+    ): void {
+      const claimedTurns = new Set<string>()
+      const reconciledIds: string[] = []
+      for (const [id, send] of pendingSends) {
+        if (!isUncertainFailedThreadSend(send, activeThreadId)) continue
+        const matchedTurnId = findMatchingPersistedTurnId(
+          send,
+          userTurns,
+          claimedTurns
+        )
+        if (matchedTurnId === undefined) continue
+        claimedTurns.add(matchedTurnId)
+        pendingSends.delete(id)
+        reconciledIds.push(id)
+      }
+      if (reconciledIds.length > 0)
+        void pendingSendsReconciled.trigger(reconciledIds)
+    }
+
+    function restoreReportedCredits(
+      history: AgentMessages,
+      restored: readonly AssistantMessage[]
+    ): void {
+      if (reportedTurnCredits.size === 0) return
+      const byTurnId = new Map(
+        restored.map((message) => [message.id as string, message])
+      )
+      for (const row of history) {
+        if (row.role !== 'assistant') continue
+        const credits = reportedTurnCredits.get(toTurnId(row.id))
+        if (credits === undefined) continue
+        const message = byTurnId.get(row.turn_id)
+        if (message !== undefined && message.creditsUsed === undefined)
+          message.creditsUsed = credits
+      }
+    }
+
+    function hydrate(
+      history: AgentMessages,
+      options?: { skipSnapshotTurns?: ReadonlySet<TurnId> }
+    ): void {
       const replacedSlot = activeSlot.value
       if (replacedSlot) rememberDepartedActiveTurn('no-live-turn')
+      unreconciledSnapshotTurns.clear()
+      displayedTurnServerIds.clear()
       disposeActiveAndSettledTransports()
       clearActive()
-      const transcript = normalizeAgentTranscript(
-        history,
-        (askId) =>
-          isAskRetired(askId) ||
-          submittedAskAnswer(askId) !== undefined ||
-          answeringAskIds.value.has(askId),
-        (askId) => isAskRetired(askId)
-      )
+      const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)
+      restoreReportedCredits(history, transcript.messages)
       messages.value = transcript.messages
       resolvedPaywallIds.value = new Set()
       userTexts.value = transcript.userTexts
@@ -1429,8 +2945,18 @@ export const useAgentConversationStore = defineStore(
           })
         ])
       )
+      if (threadId.value !== null) {
+        const userTurns = extractHydratedUserTurns(transcript)
+        reconcileFailedPendingSendsWithTranscript(threadId.value, userTurns)
+        void transcriptHydrated.trigger({
+          threadId: threadId.value,
+          userTurns
+        })
+      }
       const pending = unstashedLiveTurn(transcript)
-      if (pending) {
+      if (pending && options?.skipSnapshotTurns?.has(pending.messageId)) {
+        settleLiveMessage(pending.message)
+      } else if (pending) {
         activeSlot.value = {
           origin: 'snapshot',
           turnId: pending.messageId,
@@ -1445,10 +2971,14 @@ export const useAgentConversationStore = defineStore(
             reportUndeliverableAskData
           ),
           tab:
-            replacedSlot?.turnId === pending.messageId
+            replacedSlot !== null && replacedSlot.turnId === pending.messageId
               ? replacedSlot.tab
               : resolveTurnTab()
         }
+      }
+      if (threadId.value !== null) {
+        retainHydratedRetirementAliases(threadId.value)
+        pruneRetiredAsks(threadId.value)
       }
     }
 
@@ -1488,38 +3018,71 @@ export const useAgentConversationStore = defineStore(
       return undefined
     }
 
-    const entries = computed<ConversationEntry[]>(() =>
-      messages.value.flatMap((recordedMessage) => {
-        const isPaywallResolved = resolvedPaywallIds.value.has(
-          recordedMessage.id
-        )
-        const message = isPaywallResolved
-          ? {
-              ...recordedMessage,
-              parts: recordedMessage.parts.filter(
-                (part) => part.type !== 'paywall'
-              )
-            }
-          : recordedMessage
-        const text = userTexts.value.get(message.id)
-        const skillReference = userSkillReferences.value.get(message.id)
-        const assistantEntries =
-          isPaywallResolved && message.parts.length === 0 ? [] : [message]
-        if (text === undefined) return assistantEntries
-        return [
-          {
-            id: message.id,
-            role: 'user',
-            text,
-            attachments: userAttachments.value.get(message.id),
-            tags: userTags.value.get(message.id),
-            workflowReferences: userWorkflowReferences.value.get(message.id),
-            ...(skillReference ? { skillReference } : {})
-          },
-          ...assistantEntries
-        ]
-      })
-    )
+    function pendingSendEntry(send: PendingSend): UserEntry {
+      return {
+        id: toTurnId(send.clientMessageId),
+        role: 'user',
+        text: send.text,
+        attachments: send.attachments,
+        tags: send.tags,
+        workflowReferences: send.workflowReferences,
+        ...(send.skillReference ? { skillReference: send.skillReference } : {}),
+        pending: {
+          clientMessageId: send.clientMessageId,
+          status: send.status,
+          failure: send.failure,
+          ...(send.failure?.kind === 'paywall'
+            ? {
+                paywallResolved: send.paywallResolved === true
+              }
+            : {})
+        }
+      }
+    }
+
+    const entries = computed<ConversationEntry[]>(() => {
+      const pending = pendingSendsForCurrentChat.value
+      const preceding = pending.filter(
+        ({ precedesThreadTranscript }) => precedesThreadTranscript === true
+      )
+      const trailing = pending.filter(
+        ({ precedesThreadTranscript }) => precedesThreadTranscript !== true
+      )
+      return [
+        ...preceding.map(pendingSendEntry),
+        ...messages.value.flatMap((recordedMessage) => {
+          const isPaywallResolved = resolvedPaywallIds.value.has(
+            recordedMessage.id
+          )
+          const message = isPaywallResolved
+            ? {
+                ...recordedMessage,
+                parts: recordedMessage.parts.filter(
+                  (part) => part.type !== 'paywall'
+                )
+              }
+            : recordedMessage
+          const text = userTexts.value.get(message.id)
+          const skillReference = userSkillReferences.value.get(message.id)
+          const assistantEntries =
+            isPaywallResolved && message.parts.length === 0 ? [] : [message]
+          if (text === undefined) return assistantEntries
+          return [
+            {
+              id: message.id,
+              role: 'user' as const,
+              text,
+              attachments: userAttachments.value.get(message.id),
+              tags: userTags.value.get(message.id),
+              workflowReferences: userWorkflowReferences.value.get(message.id),
+              ...(skillReference ? { skillReference } : {})
+            },
+            ...assistantEntries
+          ]
+        }),
+        ...trailing.map(pendingSendEntry)
+      ]
+    })
 
     const activeMessage = computed(() =>
       activeSlot.value === null ? null : messages.value[activeSlot.value.index]
@@ -1579,6 +3142,26 @@ export const useAgentConversationStore = defineStore(
             !settled && awaitsAnswer(pendingAskIds)
         )
     )
+    const pendingAskIds = computed<readonly string[]>(() => [
+      ...(isStreaming.value && activeMessage.value
+        ? pendingAskIdsOf(activeMessage.value)
+        : []),
+      ...[...backgroundTurns.values()].flatMap(({ settled, pendingAskIds }) =>
+        settled ? [] : pendingAskIds
+      )
+    ])
+    /** The server's answer deadline (epoch ms) for a pending ask, when it sent one. */
+    function askExpiresAtMs(askId: string): number | undefined {
+      const messages = [
+        ...(activeMessage.value ? [activeMessage.value] : []),
+        ...[...backgroundTurns.values()].map(({ message }) => message)
+      ]
+      for (const message of messages) {
+        const expiresAtMs = askExpiresAtMsOf(message.parts, askId)
+        if (expiresAtMs !== undefined) return expiresAtMs
+      }
+      return undefined
+    }
     const turnTabs = computed<AgentTurnTab[]>(() => {
       const activePath = activeTurnTabPath.value
       const background = [...backgroundTurns.values()].flatMap(
@@ -1589,16 +3172,681 @@ export const useAgentConversationStore = defineStore(
             : [{ path, awaitingApproval: awaitsAnswer(pendingAskIds) }]
         }
       )
-      return activePath === null
-        ? background
-        : [
-            {
-              path: activePath,
-              awaitingApproval: activeTurnAwaitsAnswer.value
-            },
-            ...background
-          ]
+      const live: AgentTurnTab[] =
+        activePath === null
+          ? background
+          : [
+              {
+                path: activePath,
+                awaitingApproval: activeTurnAwaitsAnswer.value
+              },
+              ...background
+            ]
+      const sending = pendingSendTurnTabs(new Set(live.map(({ path }) => path)))
+      return sending.length === 0 ? live : [...live, ...sending]
     })
+    const knownChats = new Map<string, KnownChatState>()
+
+    function threadHasLiveTurn(id: string): boolean {
+      if (activeSlot.value?.threadId === id) return true
+      for (const entry of backgroundTurns.values()) {
+        if (entry.threadId === id && !entry.settled) return true
+      }
+      return false
+    }
+
+    function evictKnownChatEntries(
+      protectedId: string,
+      includeLive: boolean,
+      evicted: KnownTurnSnapshot[]
+    ): void {
+      for (const [oldest, oldestState] of knownChats) {
+        if (knownChats.size <= KEPT_KNOWN_CHATS) break
+        if (oldest === protectedId) continue
+        if (!includeLive && threadHasLiveTurn(oldest)) continue
+        knownChats.delete(oldest)
+        evicted.push(...oldestState.localTurns)
+      }
+    }
+
+    function touchKnownChatEntry(id: string, state: KnownChatState): void {
+      knownChats.delete(id)
+      knownChats.set(id, state)
+      const evicted: KnownTurnSnapshot[] = []
+      evictKnownChatEntries(id, false, evicted)
+      evictKnownChatEntries(id, true, evicted)
+      if (evicted.length > 0) revokeDetachedPreviews(evicted)
+    }
+
+    function liveOrInitialTurnMessage(turnId: TurnId): AssistantMessage {
+      if (activeSlot.value?.turnId === turnId) return activeSlot.value.message
+      return (
+        backgroundTurns.get(turnId)?.message ?? createAssistantMessage(turnId)
+      )
+    }
+
+    function upsertLocalTurn(
+      known: KnownChatState,
+      turn: KnownTurnSnapshot
+    ): KnownTurnSnapshot | undefined {
+      const index = known.localTurns.findIndex(
+        (existing) => existing.turnId === turn.turnId
+      )
+      if (index === -1) {
+        known.localTurns.push(turn)
+        return undefined
+      }
+      const replaced = known.localTurns[index]
+      known.localTurns[index] = turn
+      return replaced
+    }
+
+    function recordAcceptedTurn(input: {
+      threadId: string
+      turnId: TurnId
+      clientMessageId?: string
+      createdHere: boolean
+      workflowId?: string
+      text: string
+      attachments?: UserAttachment[]
+      tags?: string[]
+      workflowReferences?: WorkflowReference[]
+    }): void {
+      let known = knownChats.get(input.threadId)
+      if (!known && !input.createdHere) return
+      known ??= {
+        createdHere: true,
+        fetchedFromServer: false,
+        version: 0,
+        baseHistory: [],
+        latestWorkflowId: input.workflowId,
+        localTurns: []
+      }
+      known.version += 1
+      if (input.workflowId !== undefined)
+        known.latestWorkflowId = input.workflowId
+      const prompt = parseSkillReferenceText(
+        input.text,
+        input.workflowReferences
+      )
+      const replaced = upsertLocalTurn(known, {
+        turnId: input.turnId,
+        clientMessageId: input.clientMessageId,
+        userText: prompt.text,
+        attachments: input.attachments,
+        tags: input.tags,
+        workflowReferences: input.workflowReferences?.length
+          ? prompt.workflowReferences
+          : undefined,
+        skillReference: prompt.skillReference,
+        message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
+      })
+      touchKnownChatEntry(input.threadId, known)
+      if (replaced) revokeDetachedPreviews([replaced])
+    }
+
+    function syncKnownTurnMessage(
+      turnThreadId: string | null,
+      turnId: TurnId,
+      message: AssistantMessage
+    ): void {
+      if (!turnThreadId) return
+      const local = knownChats
+        .get(turnThreadId)
+        ?.localTurns.find((turn) => turn.turnId === turnId)
+      if (local) local.message = snapshotMessage(message)
+    }
+
+    function bumpKnownChatVersion(id: string): void {
+      const known = knownChats.get(id)
+      if (known) known.version += 1
+    }
+
+    function knownChatVersion(id: string): number {
+      return knownChats.get(id)?.version ?? 0
+    }
+
+    function isKnownChat(id: string): boolean {
+      return knownChats.has(id)
+    }
+
+    function hasKnownLocalTurn(id: string, turnId: TurnId): boolean {
+      return (
+        knownChats.get(id)?.localTurns.some((turn) => turn.turnId === turnId) ??
+        false
+      )
+    }
+
+    function isKnownChatSettledFromServer(id: string): boolean {
+      const known = knownChats.get(id)
+      return (
+        known !== undefined &&
+        known.fetchedFromServer &&
+        known.localTurns.length === 0
+      )
+    }
+
+    function normalizedMessageCopy(
+      message: AssistantMessage,
+      turnId: TurnId,
+      settle: boolean
+    ): AssistantMessage {
+      const copy = settle ? settledCopyOf(message) : snapshotMessage(message)
+      copy.id = turnId
+      return copy
+    }
+
+    function liveTurnsAsLocalSnapshots(id: string): KnownTurnSnapshot[] {
+      const snapshots: KnownTurnSnapshot[] = []
+      const seen = new Set<TurnId>()
+      const slot = activeSlot.value
+      if (slot?.threadId === id && slot.origin !== 'snapshot') {
+        seen.add(slot.turnId)
+        const displayId = slot.message.id
+        snapshots.push({
+          turnId: slot.turnId,
+          userText:
+            userTexts.value.get(displayId) ?? userTexts.value.get(slot.turnId),
+          attachments:
+            userAttachments.value.get(displayId) ??
+            userAttachments.value.get(slot.turnId),
+          tags:
+            userTags.value.get(displayId) ?? userTags.value.get(slot.turnId),
+          workflowReferences:
+            userWorkflowReferences.value.get(displayId) ??
+            userWorkflowReferences.value.get(slot.turnId),
+          skillReference:
+            userSkillReferences.value.get(displayId) ??
+            userSkillReferences.value.get(slot.turnId),
+          message: normalizedMessageCopy(slot.message, slot.turnId, false)
+        })
+      }
+      for (const entry of backgroundTurns.values()) {
+        if (entry.threadId !== id || seen.has(entry.messageId)) continue
+        seen.add(entry.messageId)
+        snapshots.push({
+          turnId: entry.messageId,
+          userText: entry.userText,
+          attachments: entry.attachments,
+          tags: entry.tags,
+          workflowReferences: entry.workflowReferences,
+          skillReference: entry.skillReference,
+          message: normalizedMessageCopy(entry.message, entry.messageId, false)
+        })
+      }
+      return snapshots
+    }
+
+    function expandSendKnownTurnIds(
+      send: PendingSend,
+      serverTurnToLocal: ReadonlyMap<string, TurnId>
+    ): void {
+      const known = send.knownTurnIdsAtSend
+      if (known === undefined) return
+      let expanded: Set<string> | undefined
+      for (const [serverTurnId, localTurnId] of serverTurnToLocal) {
+        if (known.has(localTurnId) && !known.has(serverTurnId)) {
+          expanded ??= new Set(known)
+          expanded.add(serverTurnId)
+        }
+      }
+      if (expanded !== undefined) send.knownTurnIdsAtSend = expanded
+    }
+
+    function aliasKnownPendingSendTurns(
+      id: string,
+      serverTurnToLocal: ReadonlyMap<string, TurnId>
+    ): void {
+      if (serverTurnToLocal.size === 0) return
+      for (const send of pendingSends.values()) {
+        if (send.origin.kind === 'thread' && send.origin.threadId === id)
+          expandSendKnownTurnIds(send, serverTurnToLocal)
+      }
+    }
+
+    function nextHydratedKnownEntry(
+      existing: KnownChatState | undefined,
+      candidateLocalTurns: readonly KnownTurnSnapshot[],
+      history: AgentMessages,
+      settledServerTurns: ReadonlySet<TurnId>,
+      workflowId?: string
+    ): { entry: KnownChatState; dropped: KnownTurnSnapshot[] } {
+      const resolvedWorkflow = workflowId ?? latestWorkflowIdOf(history)
+      const nextLocal = pruneSettledLocalTurns(
+        candidateLocalTurns,
+        settledServerTurns
+      )
+      if (!existing) {
+        return {
+          entry: {
+            createdHere: false,
+            fetchedFromServer: true,
+            version: 1,
+            baseHistory: history,
+            latestWorkflowId: resolvedWorkflow,
+            localTurns: nextLocal
+          },
+          dropped: []
+        }
+      }
+      return {
+        entry: {
+          createdHere: existing.createdHere,
+          fetchedFromServer: true,
+          version: existing.version + 1,
+          baseHistory: history,
+          latestWorkflowId: resolvedWorkflow ?? existing.latestWorkflowId,
+          localTurns: nextLocal
+        },
+        dropped: existing.localTurns.filter((turn) => !nextLocal.includes(turn))
+      }
+    }
+
+    function recordHydratedChat(
+      id: string,
+      history: AgentMessages,
+      workflowId?: string
+    ): void {
+      const existing = knownChats.get(id)
+      const candidateLocalTurns = existing
+        ? existing.localTurns
+        : liveTurnsAsLocalSnapshots(id)
+      const alignment = alignKnownChatHistory(
+        history,
+        existing ? existing.baseHistory : [],
+        candidateLocalTurns
+      )
+      if (alignment.status !== 'aligned') {
+        invalidateKnownChat(id)
+        return
+      }
+      aliasKnownPendingSendTurns(id, alignment.serverTurnToLocal)
+      const { entry, dropped } = nextHydratedKnownEntry(
+        existing,
+        candidateLocalTurns,
+        history,
+        alignment.settledServerTurns,
+        workflowId
+      )
+      touchKnownChatEntry(id, entry)
+      if (dropped.length > 0) revokeDetachedPreviews(dropped)
+    }
+
+    function recallKnownChat(id: string) {
+      const known = knownChats.get(id)
+      if (!known) return undefined
+      touchKnownChatEntry(id, known)
+      return {
+        version: known.version,
+        createdHere: known.createdHere,
+        hasLocalTurns: known.localTurns.length > 0,
+        hasBaseHistory: known.fetchedFromServer,
+        latestWorkflowId: known.latestWorkflowId
+      }
+    }
+
+    function invalidateKnownChat(id: string): void {
+      const removed = knownChats.get(id)
+      if (!removed) return
+      knownChats.delete(id)
+      if (removed.localTurns.length > 0)
+        revokeDetachedPreviews(removed.localTurns)
+    }
+
+    function invalidateAllKnownChats(): void {
+      const dropped = [...knownChats.values()].flatMap(
+        (known) => known.localTurns
+      )
+      knownChats.clear()
+      if (dropped.length > 0) revokeDetachedPreviews(dropped)
+    }
+
+    function setIfMissing<K, V>(
+      map: Map<K, V>,
+      key: K,
+      value: V | undefined
+    ): void {
+      if (value !== undefined && !map.has(key)) map.set(key, value)
+    }
+
+    function retireSettledBackgroundTurn(id: string, turnId: TurnId): void {
+      const bg = backgroundTurns.get(turnId)
+      if (!bg || bg.threadId !== id) return
+      backgroundTurns.delete(bg.messageId)
+      bg.transport.settle()
+      retireBackgroundTurn(bg)
+      if (!threadHasLiveTurn(id)) clearSettledAskState(id)
+    }
+
+    interface SettledServerLiveTurn {
+      turn: LiveTurn
+      persistedParts: AssistantMessage['parts'] | undefined
+      ending: 'completed' | 'failed'
+    }
+
+    function serverEndingOf(
+      aligned: AgentMessages,
+      turnId: TurnId
+    ): 'completed' | 'failed' {
+      const last = aligned
+        .filter((row) => row.role === 'assistant' && row.turn_id === turnId)
+        .sort((a, b) => a.seq - b.seq)
+        .at(-1)
+      return last?.status === 'complete' ? 'completed' : 'failed'
+    }
+
+    function setListIfMissing<T>(
+      map: Map<TurnId, T[]>,
+      key: TurnId,
+      items: T[] | undefined
+    ): void {
+      if (items && items.length > 0 && !map.has(key)) map.set(key, items)
+    }
+
+    function restoreLocalTurnSkill(localTurn: KnownTurnSnapshot): void {
+      const skill = localTurn.skillReference
+      if (!skill || userSkillReferences.value.has(localTurn.turnId)) return
+      userSkillReferences.value.set(localTurn.turnId, skill)
+      if (!historySkillNames.value.includes(skill.name))
+        historySkillNames.value = [...historySkillNames.value, skill.name]
+    }
+
+    function restoreLocalTurnUserMetadata(localTurn: KnownTurnSnapshot): void {
+      setIfMissing(userTexts.value, localTurn.turnId, localTurn.userText)
+      setListIfMissing(
+        userAttachments.value,
+        localTurn.turnId,
+        localTurn.attachments
+      )
+      if (localTurn.tags && localTurn.tags.length > 0)
+        userTags.value.set(localTurn.turnId, localTurn.tags)
+      setListIfMissing(
+        userWorkflowReferences.value,
+        localTurn.turnId,
+        localTurn.workflowReferences
+      )
+      restoreLocalTurnSkill(localTurn)
+    }
+
+    function collectSettledOverlayTurn(
+      id: string,
+      localTurn: KnownTurnSnapshot,
+      bg: BackgroundTurn | undefined,
+      srvIdx: number,
+      updatedMessages: AssistantMessage[],
+      aligned: AgentMessages,
+      settledLiveTurns: SettledServerLiveTurn[]
+    ): void {
+      if (bg && !bg.settled) {
+        settledLiveTurns.push({
+          turn: { threadId: id, messageId: localTurn.turnId },
+          persistedParts:
+            srvIdx !== -1 ? updatedMessages[srvIdx].parts : undefined,
+          ending: serverEndingOf(aligned, localTurn.turnId)
+        })
+      } else if (bg) {
+        retireSettledBackgroundTurn(id, bg.messageId)
+      }
+    }
+
+    function takeOverlayMessage(
+      localTurn: KnownTurnSnapshot,
+      bg: BackgroundTurn | undefined
+    ): { message: AssistantMessage; resume?: BackgroundTurn } {
+      if (bg && !bg.settled) {
+        bg.message.id = localTurn.turnId
+        return { message: bg.message, resume: bg }
+      }
+      if (bg?.settled) {
+        backgroundTurns.delete(bg.messageId)
+        retireBackgroundTurn(bg)
+        return {
+          message: normalizedMessageCopy(bg.message, localTurn.turnId, true)
+        }
+      }
+      return {
+        message: normalizedMessageCopy(
+          localTurn.message,
+          localTurn.turnId,
+          true
+        )
+      }
+    }
+
+    function applyOverlayTurn(
+      id: string,
+      localTurn: KnownTurnSnapshot,
+      updatedMessages: AssistantMessage[],
+      aligned: AgentMessages,
+      settledServerTurns: ReadonlySet<TurnId>,
+      settledLiveTurns: SettledServerLiveTurn[],
+      nextLocal: KnownTurnSnapshot[]
+    ): { entry: BackgroundTurn; index: number } | undefined {
+      const srvIdx = updatedMessages.findIndex(
+        (msg) => msg.id === localTurn.turnId
+      )
+      const bgRaw = backgroundTurns.get(localTurn.turnId)
+      const bg = bgRaw?.threadId === id ? bgRaw : undefined
+
+      if (settledServerTurns.has(localTurn.turnId)) {
+        collectSettledOverlayTurn(
+          id,
+          localTurn,
+          bg,
+          srvIdx,
+          updatedMessages,
+          aligned,
+          settledLiveTurns
+        )
+        return undefined
+      }
+
+      const display = takeOverlayMessage(localTurn, bg)
+      const screenMessage = display.resume
+        ? snapshotMessage(display.message)
+        : display.message
+      const idx =
+        srvIdx !== -1
+          ? ((updatedMessages[srvIdx] = screenMessage), srvIdx)
+          : updatedMessages.push(screenMessage) - 1
+      restoreLocalTurnUserMetadata(localTurn)
+      nextLocal.push({
+        ...localTurn,
+        message: snapshotMessage(display.message)
+      })
+      return display.resume ? { entry: display.resume, index: idx } : undefined
+    }
+
+    function overlayLocalTurnsOnScreen(
+      id: string,
+      known: KnownChatState,
+      aligned: AgentMessages,
+      settledServerTurns: ReadonlySet<TurnId>
+    ): {
+      nextLocal: KnownTurnSnapshot[]
+      settledLiveTurns: SettledServerLiveTurn[]
+    } {
+      const nextLocal: KnownTurnSnapshot[] = []
+      const settledLiveTurns: SettledServerLiveTurn[] = []
+      let resumed: { entry: BackgroundTurn; index: number } | undefined
+      const updatedMessages = [...messages.value]
+
+      for (const localTurn of known.localTurns) {
+        const candidate = applyOverlayTurn(
+          id,
+          localTurn,
+          updatedMessages,
+          aligned,
+          settledServerTurns,
+          settledLiveTurns,
+          nextLocal
+        )
+        if (candidate) resumed = candidate
+      }
+
+      messages.value = updatedMessages
+      if (resumed) {
+        backgroundTurns.delete(resumed.entry.messageId)
+        claimSlotForBackgroundTurn(resumed.entry, resumed.index, id)
+      } else if (activeSlot.value === null && threadHasLiveTurn(id))
+        resumeBackgroundTurn()
+      return { nextLocal, settledLiveTurns }
+    }
+
+    function collectOffScreenSettledTurns(
+      id: string,
+      aligned: AgentMessages,
+      settledServerTurns: ReadonlySet<TurnId>
+    ): SettledServerLiveTurn[] {
+      const settledLiveTurns: SettledServerLiveTurn[] = []
+      for (const bg of backgroundTurns.values()) {
+        if (bg.threadId !== id || !settledServerTurns.has(bg.messageId))
+          continue
+        if (!bg.settled) {
+          const parsed = normalizeAgentTranscript(
+            aligned.filter((row) => row.turn_id === bg.messageId)
+          )
+          settledLiveTurns.push({
+            turn: { threadId: id, messageId: bg.messageId },
+            persistedParts: parsed.messages[0]?.parts,
+            ending: serverEndingOf(aligned, bg.messageId)
+          })
+        } else {
+          retireSettledBackgroundTurn(id, bg.messageId)
+        }
+      }
+      return settledLiveTurns
+    }
+
+    function skipSnapshotTurnsOf(
+      id: string,
+      localTurns: readonly KnownTurnSnapshot[]
+    ): Set<TurnId> {
+      const skip = new Set<TurnId>()
+      for (const turn of localTurns) {
+        const bg = backgroundTurns.get(turn.turnId)
+        if (!(bg?.threadId === id && !bg.settled)) skip.add(turn.turnId)
+      }
+      return skip
+    }
+
+    function applyKnownChatOnScreen(
+      id: string,
+      known: KnownChatState,
+      aligned: AgentMessages,
+      serverHistory: AgentMessages,
+      settledServerTurns: ReadonlySet<TurnId>,
+      serverTurnToLocal: ReadonlyMap<string, TurnId>,
+      skipIfUnchanged: boolean
+    ): {
+      nextLocal: KnownTurnSnapshot[]
+      settledLiveTurns: SettledServerLiveTurn[]
+      unchanged?: true
+    } {
+      if (
+        skipIfUnchanged &&
+        known.localTurns.length === 0 &&
+        isEqual(known.baseHistory, serverHistory)
+      ) {
+        latestWorkflowId.value ??= known.latestWorkflowId
+        return {
+          nextLocal: known.localTurns,
+          settledLiveTurns: [],
+          unchanged: true
+        }
+      }
+
+      if (activeSlot.value?.threadId === id) stashActiveTurn()
+      hydrate(aligned, {
+        skipSnapshotTurns: skipSnapshotTurnsOf(id, known.localTurns)
+      })
+      recordDisplayedTurnAliases(serverTurnToLocal)
+      latestWorkflowId.value ??= known.latestWorkflowId
+      known.latestWorkflowId = latestWorkflowId.value ?? known.latestWorkflowId
+      return overlayLocalTurnsOnScreen(id, known, aligned, settledServerTurns)
+    }
+
+    function applyKnownChatState(
+      id: string,
+      serverHistory: AgentMessages,
+      onScreen: boolean,
+      skipIfUnchanged = false
+    ):
+      | { status: 'applied'; settledLiveTurns: SettledServerLiveTurn[] }
+      | { status: 'ambiguous' | 'unowned-streaming' | 'missing' } {
+      const known = knownChats.get(id)
+      if (!known) return { status: 'missing' }
+      const alignment = alignKnownChatHistory(
+        serverHistory,
+        known.baseHistory,
+        known.localTurns
+      )
+      if (alignment.status !== 'aligned') {
+        invalidateKnownChat(id)
+        return { status: alignment.status }
+      }
+
+      const {
+        history: aligned,
+        settledServerTurns,
+        serverTurnToLocal
+      } = alignment
+      aliasKnownPendingSendTurns(id, serverTurnToLocal)
+      const dropped = known.localTurns.filter((turn) =>
+        settledServerTurns.has(turn.turnId)
+      )
+
+      let nextLocal: KnownTurnSnapshot[]
+      let settledLiveTurns: SettledServerLiveTurn[]
+      if (!onScreen || threadId.value !== id) {
+        settledLiveTurns = collectOffScreenSettledTurns(
+          id,
+          aligned,
+          settledServerTurns
+        )
+        nextLocal = pruneSettledLocalTurns(known.localTurns, settledServerTurns)
+        known.latestWorkflowId =
+          latestWorkflowIdOf(serverHistory) ?? known.latestWorkflowId
+      } else {
+        const applied = applyKnownChatOnScreen(
+          id,
+          known,
+          aligned,
+          serverHistory,
+          settledServerTurns,
+          serverTurnToLocal,
+          skipIfUnchanged
+        )
+        if (applied.unchanged)
+          return { status: 'applied', settledLiveTurns: [] }
+        nextLocal = applied.nextLocal
+        settledLiveTurns = applied.settledLiveTurns
+      }
+
+      known.baseHistory = serverHistory
+      known.fetchedFromServer ||= skipIfUnchanged
+      known.localTurns = nextLocal
+      if (dropped.length > 0) revokeDetachedPreviews(dropped)
+      return { status: 'applied', settledLiveTurns }
+    }
+
+    function hydrateKnownChat(id: string): boolean {
+      const known = knownChats.get(id)
+      if (!known) return false
+      return (
+        applyKnownChatState(id, known.baseHistory, true, false).status ===
+        'applied'
+      )
+    }
+
+    function reconcileKnownChat(
+      id: string,
+      fresh: AgentMessages,
+      onScreen: boolean
+    ) {
+      return applyKnownChatState(id, fresh, onScreen, true)
+    }
+
     const status = computed<ConversationStatus>(() => {
       const message = activeMessage.value
       if (!message?.streaming) return 'idle'
@@ -1613,16 +3861,49 @@ export const useAgentConversationStore = defineStore(
       activeTurnTabPath,
       turnTabs,
       awaitingApproval,
+      pendingAskIds,
+      askExpiresAtMs,
       onTurnCompleted: turnCompleted.on,
+      onSnapshotTurnSettled: snapshotTurnSettled.on,
+      onPendingSendsReconciled: pendingSendsReconciled.on,
+      onTranscriptHydrated: transcriptHydrated.on,
+      onBlankChatFailuresBound: blankChatFailuresBound.on,
+      knownUserTurnIds,
       setTurnTabResolver,
       moveTurnToTab,
       adoptThreadTab,
       threadId,
+      activeBlankChatId: computed(() => activeBlankChatId.value),
+      adoptInitialBlankTab,
+      blankChatIdForTab,
+      advanceBlankChatIdForTab,
+      setBlankChatIdForTab,
+      tabKeyForBlankChat,
+      currentOrigin,
+      isOriginOnScreen,
+      hasSendingPendingSend,
+      hasSendingForOrigin,
+      isOriginBusy,
+      hasPendingSendForOrigin,
+      discardFailedPendingSends,
+      startPendingSend,
+      capturePendingSendCanvasBaseline,
+      failPendingSend,
+      retryPendingSend,
+      markPendingSendStopped,
+      takePendingSend,
+      bindCertainBlankChatFailures,
+      getPendingSend,
+      hasPendingSendForBlankChat,
+      discardPendingSendsOutsideWorkspace,
+      updatePendingAttachmentPreview,
+      startBackgroundTurn,
       isStreaming,
       status,
       latestWorkflowId,
       recordApprovalShown,
       approvalShownAt,
+      approvalTurnId,
       forgetApprovalTiming,
       forgetApproval,
       recordUser,
@@ -1635,14 +3916,22 @@ export const useAgentConversationStore = defineStore(
       setAskAnswering,
       recordAskAnswer,
       submittedAskAnswer,
+      submittedAskKind,
+      submittedAskMessageId,
+      submittedAskMinSelections,
       takeSubmittedAskAnswer,
       markAskAwaitingResolution,
       asksAwaitingResolution,
       clearAskAwaitingResolution,
+      completeAskResolutionReport,
+      deferSubmittedAskCleanup,
+      discardAskState,
       askKind,
       commitAsk,
+      hasPendingAskCommit,
       retireAsk,
       isAskRetired,
+      isAskPermanentlyRetired,
       confirmAskPending,
       reconcileApprovalParts,
       startTurn,
@@ -1654,15 +3943,32 @@ export const useAgentConversationStore = defineStore(
       resumeBackgroundTurn,
       settleBackgroundTurn,
       dropBackgroundTurns,
+      dropTurnsForThread,
       liveTurns,
+      liveTurnMessageId,
       turnUsesSkill,
       historySkillNames,
       settleTurn,
+      reconcileSettledTurn,
+      markActiveTurnMissedFrames,
       isApprovalShown,
       isAskShown,
       hasApprovalShown,
       reset,
-      hydrate
+      hydrate,
+      recordAcceptedTurn,
+      bumpKnownChatVersion,
+      knownChatVersion,
+      isKnownChat,
+      hasKnownLocalTurn,
+      isKnownChatSettledFromServer,
+      recordHydratedChat,
+      recallKnownChat,
+      invalidateKnownChat,
+      invalidateAllKnownChats,
+      hydrateKnownChat,
+      reconcileKnownChat,
+      retireSettledBackgroundTurn
     }
   }
 )

@@ -130,8 +130,9 @@
           <small class="text-center text-muted-foreground">
             {{ t('auth.apiKey.helpText') }}
             <a
-              :href="`${comfyPlatformBaseUrl}/login`"
+              :href="apiKeysUrl"
               target="_blank"
+              :rel="platformLinkRel()"
               class="cursor-pointer text-blue-500"
             >
               {{ t('auth.apiKey.generateKey') }}
@@ -155,7 +156,7 @@
       <p class="mt-8 text-xs text-muted-foreground">
         {{ t('auth.login.termsText') }}
         <a
-          href="https://comfy.org/terms-of-service/"
+          :href="termsUrl"
           target="_blank"
           class="cursor-pointer text-blue-500"
         >
@@ -163,7 +164,7 @@
         </a>
         {{ t('auth.login.andText') }}
         <a
-          href="https://comfy.org/privacy-policy/"
+          :href="privacyUrl"
           target="_blank"
           class="cursor-pointer text-blue-500"
         >
@@ -191,22 +192,32 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthActions } from '@/composables/auth/useAuthActions'
 import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
-import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
-import {
-  configValueOrDefault,
-  remoteConfig
-} from '@/platform/remoteConfig/remoteConfig'
 import type { SignInData, SignUpData } from '@/schemas/signInSchema'
 import {
+  desktopHostReportsSignInFailures,
   isDesktopHostSessionActive,
   requestDesktopHostSignIn
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  platformLinkRel,
+  platformSurfaceLink
+} from '@/platform/workspace/utils/platformLink'
 import { isHostWhitelisted, normalizeHost } from '@/utils/hostWhitelist'
 
 import ApiKeyForm from './signin/ApiKeyForm.vue'
 import SignInForm from './signin/SignInForm.vue'
 import SignUpForm from './signin/SignUpForm.vue'
+import { productLink } from '@/platform/links/productLink'
+
+const termsUrl = productLink(
+  'https://comfy.org/terms-of-service/',
+  'sign_in_dialog'
+)
+const privacyUrl = productLink(
+  'https://comfy.org/privacy-policy/',
+  'sign_in_dialog'
+)
 
 const { onSuccess } = defineProps<{
   onSuccess: () => void
@@ -222,20 +233,25 @@ const showGoogleSsoInAppBrowserNotice = isEmbeddedWebView()
 const desktopHostSso = isDesktopHostSessionActive()
 
 const signInWithDesktopHost = async () => {
+  if (desktopHostReportsSignInFailures()) {
+    if (await requestDesktopHostSignIn()) onSuccess()
+    return
+  }
   const toast = useToast()
-  toast.info(t('auth.desktopHost.continueInBrowser'), { duration: 6000 })
-  if (await requestDesktopHostSignIn()) {
+  const continueInBrowser = toast.info(
+    t('auth.desktopHost.continueInBrowser'),
+    { duration: 6000 }
+  )
+  const signedIn = await requestDesktopHostSignIn()
+  toast.dismiss(continueInBrowser)
+  if (signedIn) {
     onSuccess()
     return
   }
   toast.error(t('auth.desktopHost.signInFailed'), { duration: 6000 })
 }
-const comfyPlatformBaseUrl = computed(() =>
-  configValueOrDefault(
-    remoteConfig.value,
-    'comfy_platform_base_url',
-    getComfyPlatformBaseUrl()
-  )
+const apiKeysUrl = computed(() =>
+  platformSurfaceLink('/profile/api-keys', 'sign-in-dialog')
 )
 
 const toggleState = () => {

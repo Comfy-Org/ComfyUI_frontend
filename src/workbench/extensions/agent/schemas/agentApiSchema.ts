@@ -7,6 +7,8 @@ import {
   zAgentAttachmentRejected,
   zAgentCancelAccepted,
   zAgentError as zGeneratedAgentError,
+  zAgentExtensionChangedData as zGeneratedAgentExtensionChangedData,
+  zAgentExtensionChangedFrame,
   zAgentIdentity as zGeneratedAgentIdentity,
   zAgentMessage as zGeneratedAgentMessage,
   zAgentPendingAskBase,
@@ -15,6 +17,7 @@ import {
   zAgentToolCallData as zGeneratedAgentToolCallData,
   zAgentThinkingEntry,
   zAgentTurnAccepted as zGeneratedAgentTurnAccepted,
+  zAgentTurnUsage as zGeneratedAgentTurnUsage,
   zToolCallSummary,
   zWorkflowResponse,
   zWorkflowListResponse
@@ -49,8 +52,10 @@ export type TurnId = z.infer<typeof zTurnId>
 export const toTurnId = (value: string): TurnId => zTurnId.parse(value)
 
 export const zAgentTurnAccepted = zGeneratedAgentTurnAccepted.extend({
-  workflow_id: z.string().optional()
+  workflow_id: z.string().optional(),
+  model_selection: z.record(z.string(), z.unknown()).nullish().catch(undefined)
 })
+export type AgentTurnReceipt = z.infer<typeof zAgentTurnAccepted>
 export type AgentTurnAccepted = GeneratedAgentTurnAccepted & {
   workflow_id?: string
 }
@@ -104,14 +109,19 @@ const zSkillName = z
   .transform((skill) => Array.from(skill).slice(0, SKILL_NAME_MAX).join(''))
   .nullish()
 
+const zDownloadName = zGeneratedAgentToolCallData.shape.download
+  .refine((name) => name === undefined || !/\p{Cc}/u.test(name))
+  .catch(undefined)
+
 export const zPersistedToolCallSummary = zToolCallSummary.extend({
   skill: zSkillName
 })
 export type PersistedToolCallSummary = z.infer<typeof zPersistedToolCallSummary>
 
 export const zPersistedThinkingEntry = zAgentThinkingEntry
-  .pick({ text: true })
+  .pick({ text: true, truncated: true })
   .extend({ tool_call_id: z.string().nullish() })
+export type PersistedThinkingEntry = z.infer<typeof zPersistedThinkingEntry>
 
 const zAgentMessageContent = zGeneratedAgentMessage.shape.content
   .unwrap()
@@ -119,7 +129,8 @@ const zAgentMessageContent = zGeneratedAgentMessage.shape.content
     text: z.unknown().optional(),
     attachments: z.unknown().optional(),
     workflow_references: z.unknown().optional(),
-    tool_calls: z.unknown().optional()
+    tool_calls: z.unknown().optional(),
+    client_message_id: z.unknown().optional()
   })
 
 export const zAgentMessage = zGeneratedAgentMessage.extend({
@@ -149,6 +160,11 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
   type: true
 })
 
+export const zLoopbackOnlyRefusal = zGeneratedAgentError.extend({
+  error: z.string().trim().min(1),
+  code: z.literal('agent_loopback_only')
+})
+
 /**
  * The 403 body the agent service returns when it will not serve the turn's
  * `workflow_id` to the caller's workspace, whether the row is gone or belongs
@@ -157,6 +173,19 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
  */
 export const zDisownedWorkflowError = z.object({
   error: z.literal('workflow not found or access denied')
+})
+
+/**
+ * The 403 body the local agent server returns when the request's credential
+ * no longer owns the agent process - the signed-in account changed and
+ * nobody has handed ownership to the new one yet
+ * (`services/agent/local/internal/server/authority.go`, `bindOwner`).
+ * `POST /agent/owner`, carrying the new credential as auth and the previous
+ * owner's in the body, moves ownership so the refused request can be
+ * retried (BE-25360).
+ */
+export const zCredentialNotOwnerError = z.object({
+  code: z.literal('credential_not_owner')
 })
 
 /**
@@ -183,12 +212,14 @@ const zAgentThinkingData = z
   .object({
     delta: z.string(),
     message_id: z.string(),
-    thread_id: z.string()
+    thread_id: z.string(),
+    tool_call_id: z.string().optional().catch(undefined)
   })
   .passthrough()
 
 const zAgentToolCallData = zGeneratedAgentToolCallData.extend({
   skill: zSkillName,
+  download: zDownloadName,
   args: z.never().optional(),
   workflow_id: zGeneratedAgentToolCallData.shape.workflow_id.catch(undefined),
   op_ids: zGeneratedAgentToolCallData.shape.op_ids.catch(undefined),
@@ -229,23 +260,20 @@ const zAgentMessageDraftData = z
   })
   .passthrough()
 
-const zAgentUsage = z
-  .object({
-    input_tokens: z.number().nullish(),
-    output_tokens: z.number().nullish(),
-    total_tokens: z.number().nullish(),
-    cache_read_input_tokens: z.number().nullish(),
-    cache_creation_input_tokens: z.number().nullish()
-  })
-  .passthrough()
+const zAgentUsage = z.object({
+  input_tokens: z.number().nullish(),
+  output_tokens: z.number().nullish(),
+  total_tokens: z.number().nullish(),
+  cache_read_input_tokens: z.number().nullish(),
+  cache_creation_input_tokens: z.number().nullish(),
+  charge_micro_usd: zGeneratedAgentTurnUsage.shape.charge_micro_usd
+})
 
-const zAgentMessageDoneData = z
-  .object({
-    message_id: z.string(),
-    thread_id: z.string(),
-    usage: zAgentUsage.nullish().catch(undefined)
-  })
-  .passthrough()
+const zAgentMessageDoneData = z.object({
+  message_id: z.string(),
+  thread_id: z.string(),
+  usage: zAgentUsage.nullish().catch(undefined)
+})
 
 const zAgentActiveTabData = z
   .object({
@@ -282,6 +310,11 @@ const zAgentMessageDraftEvent = z.object({
   data: zAgentMessageDraftData
 })
 
+const zAgentThinkingDraftEvent = z.object({
+  type: z.literal('agent_thinking_draft'),
+  data: zAgentMessageDraftData
+})
+
 const zAgentMessageDoneEvent = z.object({
   type: z.literal('agent_message_done'),
   data: zAgentMessageDoneData
@@ -296,15 +329,25 @@ const zAgentAskEvent = zAgentAskFrame.extend({
   data: zTolerantPendingAsk.extend({ thread_id: z.string() })
 })
 
+const zAgentExtensionChangedEvent = zAgentExtensionChangedFrame.extend({
+  data: zGeneratedAgentExtensionChangedData.extend({
+    pack: zGeneratedAgentExtensionChangedData.shape.pack
+      .max(256)
+      .refine((pack) => !/[\p{Cc}\p{Cf}]/u.test(pack))
+  })
+})
+
 export const zAgentWsEvent = z.discriminatedUnion('type', [
   zAgentThinkingEvent,
   zAgentToolCallEvent,
   zAgentMessageDeltaEvent,
   zAgentMessageDraftEvent,
+  zAgentThinkingDraftEvent,
   zAgentMessageDoneEvent,
   zAgentActiveTabEvent,
   zAgentAskEvent,
-  zAgentAskResolvedFrame
+  zAgentAskResolvedFrame,
+  zAgentExtensionChangedEvent
 ])
 export type AgentWsEvent = z.infer<typeof zAgentWsEvent>
 
@@ -327,9 +370,3 @@ export function parseAgentWsEvent(
 export const zAgentIdentity = zGeneratedAgentIdentity.extend({
   user_id: z.string().min(1)
 })
-
-/** The server's `agent` feature, pushed again on every change. */
-export interface AgentServerFeature {
-  state: 'starting' | 'ready' | 'failed'
-  reason?: string | null
-}

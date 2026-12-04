@@ -4,7 +4,11 @@ import type { workspaceApi as realWorkspaceApi } from '@/platform/workspace/api/
 
 export const workspaceApi = vi.mockObject<typeof realWorkspaceApi>(
   {
-    list: async () => ({ workspaces: [], can_create_workspace: true }),
+    list: async () => ({
+      workspaces: [],
+      can_create_workspace: true,
+      max_owned_workspaces: 10
+    }),
     getCurrentWorkspace: async () => ({
       id: 'workspace-1',
       name: 'Personal',
@@ -32,6 +36,26 @@ export const workspaceApi = vi.mockObject<typeof realWorkspaceApi>(
     pickDeployment: async () => {},
     clearDeployment: async () => {},
     startDeployment: async () => ({ deployment_id: '', status: 'starting' }),
+    createDeploymentModelUpload: async () => ({
+      blobId: 'blob-1',
+      deduplicated: false,
+      parts: []
+    }),
+    refreshDeploymentModelUploadParts: async () => [],
+    completeDeploymentModelUpload: async () => {},
+    addDeploymentModel: async (
+      _workspaceId,
+      _deploymentId,
+      { filename, type }
+    ) => ({
+      id: 'model-1',
+      filename: filename ?? '',
+      sizeBytes: 0n,
+      status: 'adding',
+      type
+    }),
+    listDeploymentModels: async () => [],
+    removeDeploymentModel: async () => {},
     setDefaultDeployment: async () => {},
     clearDefaultDeployment: async () => {},
     getDeploymentCpuServer: async () => ({ cpu_server: 'none' }),

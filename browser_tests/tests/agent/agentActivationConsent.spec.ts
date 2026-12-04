@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
+import { agentConsentTelemetryTest as telemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
@@ -30,7 +31,6 @@ test.describe(
         'true'
       )
 
-      await agentPanel.selectWorkflow()
       await agentPanel.composer.fill('Build a product photo workflow')
       await agentPanel.sendButton.click()
 
@@ -38,6 +38,10 @@ test.describe(
         name: enMessages.agent.consent.title
       })
       await expect(dialog).toBeVisible()
+      await expect(agentPanel.userMessageBubbles).toHaveText([
+        'Build a product photo workflow'
+      ])
+      await expect(agentPanel.sendingSpinner).toBeVisible()
       expect(postedMessages).toHaveLength(0)
 
       let releaseConsentSave = () => {}
@@ -63,7 +67,6 @@ test.describe(
       postedMessages
     }) => {
       const page = comfyPage.page
-      await agentPanel.selectWorkflow()
       await agentPanel.composer.fill('Build a product photo workflow')
       await agentPanel.sendButton.click()
 
@@ -71,10 +74,14 @@ test.describe(
         name: enMessages.agent.consent.title
       })
       await expect(dialog).toBeVisible()
+      await expect(agentPanel.userMessageBubbles).toHaveText([
+        'Build a product photo workflow'
+      ])
       await page.keyboard.press('Escape')
 
       await expect(dialog).toHaveCount(0)
       expect(postedMessages).toHaveLength(0)
+      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
       await expect(agentPanel.composer).toHaveText(
         'Build a product photo workflow'
       )
@@ -86,6 +93,83 @@ test.describe(
         .click()
       await expect.poll(() => postedMessages).toHaveLength(1)
     })
+  }
+)
+
+telemetryTest.describe(
+  'Agent activation post-consent billing refresh',
+  { tag: ['@cloud', '@ui'] },
+  () => {
+    telemetryTest.use({
+      agentConsentAccepted: false,
+      initialLocalStorage: {
+        'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
+          'true',
+        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true'
+      }
+    })
+
+    telemetryTest(
+      'keeps a funded new user free of the standing paywall through the acceptance refresh',
+      async ({
+        agentBilling,
+        agentPanel,
+        comfyPage,
+        consentTelemetry,
+        postedMessages
+      }) => {
+        const page = comfyPage.page
+        const paywall = agentPanel.creditsExhaustedPaywall
+        const dialog = page.getByRole('dialog', {
+          name: enMessages.agent.consent.title
+        })
+
+        await agentBilling.waitForInitialStatusResponse()
+        agentBilling.setFundingState('exhausted')
+        const exhaustedStatus = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === '/api/billing/status'
+        )
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await exhaustedStatus
+
+        const acceptanceRefresh = agentBilling.holdNextFundedRefresh()
+        await agentPanel.composer.fill('Build a product photo workflow')
+        await agentPanel.sendButton.click()
+        await expect(dialog).toBeVisible()
+
+        agentBilling.setFundingState('funded')
+        await dialog
+          .getByRole('button', { name: enMessages.agent.consent.accept })
+          .click()
+        await acceptanceRefresh.entered
+
+        try {
+          await expect.poll(() => postedMessages).toHaveLength(1)
+          await expect(paywall).toHaveCount(0)
+          expect(
+            consentTelemetry.filter(
+              ({ event, properties }) =>
+                event === 'app:agent_paywall_shown' &&
+                properties.surface === 'credits_exhausted'
+            )
+          ).toEqual([])
+        } finally {
+          acceptanceRefresh.release()
+        }
+
+        await acceptanceRefresh.completed
+        await expect(paywall).toHaveCount(0)
+        expect(
+          consentTelemetry.filter(
+            ({ event, properties }) =>
+              event === 'app:agent_paywall_shown' &&
+              properties.surface === 'credits_exhausted'
+          )
+        ).toEqual([])
+      }
+    )
   }
 )
 
@@ -126,7 +210,6 @@ test.describe(
 
       await test.step('Skipping the coach permits one send without another consent card', async () => {
         await coach.getByRole('button', { name: enMessages.agent.skip }).click()
-        await agentPanel.selectWorkflow()
         await agentPanel.sendMessage('Build a product photo workflow')
         await expect.poll(() => postedMessages).toHaveLength(1)
         await expect(consent).toHaveCount(0)
@@ -160,7 +243,6 @@ test.describe(
 
         await expect(agentPanel.root).toBeVisible()
         await expect(consent).toHaveCount(0)
-        await agentPanel.selectWorkflow()
         await agentPanel.composer.fill('Build a product photo workflow')
         await agentPanel.sendButton.click()
 
@@ -173,7 +255,6 @@ test.describe(
         const coachTitles = [
           enMessages.agent.coachTitle,
           enMessages.agent.coachWorkflowTitle,
-          enMessages.agent.coachGraphTitle,
           enMessages.agent.coachHistoryTitle
         ]
         await expect(
@@ -224,7 +305,6 @@ test.describe(
       })
       const draft = 'Build a product photo workflow'
 
-      await agentPanel.selectWorkflow()
       await agentPanel.composer.fill(draft)
       await agentPanel.sendButton.click()
       await consent
@@ -232,6 +312,7 @@ test.describe(
         .click()
 
       await expect(coach).toBeVisible()
+      await expect(agentPanel.userMessageBubbles).toHaveText([draft])
       await expect(coach.getByTestId('agent-coach-hold-notice')).toHaveText(
         enMessages.agent.coachHoldNotice
       )
@@ -241,6 +322,7 @@ test.describe(
       await expect(agentPanel.root).toHaveCount(0)
       await agentPanel.openButton.click()
       await expect(agentPanel.root).toBeVisible()
+      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
       await expect(agentPanel.composer).toHaveText(draft)
       expect(postedMessages).toHaveLength(0)
 
@@ -264,7 +346,6 @@ test.describe(
         name: enMessages.agent.coachTitle
       })
 
-      await agentPanel.selectWorkflow()
       await agentPanel.composer.fill('Build a product photo workflow')
       await agentPanel.sendButton.click()
       await consent
@@ -293,7 +374,6 @@ test.describe(
       postedMessages
     }) => {
       await expect(agentPanel.root).toBeVisible()
-      await agentPanel.selectWorkflow()
       await agentPanel.composer.fill('Build a product photo workflow')
       await agentPanel.sendButton.click()
 

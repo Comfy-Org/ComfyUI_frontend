@@ -6,15 +6,16 @@ import type {
 import { zErrorResponse, zGlobalSetting } from '@comfyorg/ingest-types/zod'
 
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 import {
   fetchWithUnifiedRemint,
   shouldRemintCloudRequest
 } from '@/platform/auth/unified/remintRetry'
-import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
-import type { WebSessionSend } from '@/platform/auth/session/webSessionFetch'
-import type { AuthHeader } from '@/types/authTypes'
-import { retryingSend } from '@/utils/fetchWithRetry'
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { retryingSend } from '@comfyorg/api-client/fetchWithRetry'
+import { sessionRevokedRefusal } from '@/platform/auth/session/sessionRevokedError'
 
 export class GlobalSettingsApiError extends Error {
   constructor(
@@ -42,6 +43,18 @@ async function responseBody(response: Response): Promise<unknown> {
   }
 }
 
+async function refusalBodyOrUndefined(response: Response): Promise<unknown> {
+  return response.json().catch(() => undefined)
+}
+
+function refusalError(status: number, body: unknown): Error {
+  const message = `Global setting request failed: ${status}`
+  return (
+    sessionRevokedRefusal(message, status, body) ??
+    new GlobalSettingsApiError(message, status)
+  )
+}
+
 type GlobalSettingsAuth = AuthHeader | WebSessionSend
 
 function sendGlobalSetting(
@@ -50,13 +63,21 @@ function sendGlobalSetting(
   auth: GlobalSettingsAuth,
   headers: Record<string, string> = {}
 ): Promise<Response> {
+  // Refuse redirects while carrying the caller's credential. The Fetch standard
+  // drops `Authorization` on a cross-origin redirect, but not a custom header,
+  // and off cloud this credential is a non-expiring `X-API-KEY`, so following a
+  // redirect would hand that key to wherever it points. The agent's own HTTP
+  // path already refuses redirects with the same credential; this makes the
+  // global-settings read and write agree with it. These endpoints answer JSON
+  // and never redirect, so a redirect here is a failure worth surfacing.
+  const request: RequestInit = { ...init, redirect: 'error' }
   if (typeof auth === 'function') {
-    return retryingSend(auth)(url, { ...init, headers })
+    return retryingSend(auth)(url, { ...request, headers })
   }
   return shouldRemintCloudRequest().then((remint) =>
     fetchWithUnifiedRemint(
       url,
-      { ...init, headers: { ...headers, ...auth } },
+      { ...request, headers: { ...headers, ...auth } },
       remint
     )
   )
@@ -64,10 +85,7 @@ function sendGlobalSetting(
 
 async function storedSetting(response: Response): Promise<GlobalSetting> {
   if (!response.ok) {
-    throw new GlobalSettingsApiError(
-      `Global setting request failed: ${response.status}`,
-      response.status
-    )
+    throw refusalError(response.status, await refusalBodyOrUndefined(response))
   }
   const payload = zGlobalSetting.safeParse(await responseBody(response))
   if (!payload.success) {
