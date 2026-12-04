@@ -57,7 +57,7 @@ core and custom nodes have no other source of identity. For cloud-originated
 messages, a rule may be retired only once every frontend version still served
 by cloud or pinned by core reads `catalog_id`. Until then the backend never
 rewords the prefix of an existing message. A new message gets a new prefix
-and a new rule.
+and a new rule, and no existing rule may match it.
 
 **Say "unknown" when the cause is unknown.** When the cause was not recorded,
 every surface says so. A hypothesis is labelled as one. No surface promises
