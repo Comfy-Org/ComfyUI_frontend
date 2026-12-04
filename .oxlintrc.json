@@ -191,7 +191,7 @@
       "excludeFiles": [
         "**/*.test.ts",
         "**/*.spec.ts",
-        "packages/api-client/src/jobTypes.ts"
+        "packages/api-client/src/jobs/jobTypes.ts"
       ],
       "rules": {
         "comfy/no-unsafe-error-assertion": "error"
@@ -276,10 +276,35 @@
       }
     },
     {
-      "files": ["src/**/*.{js,mjs,cjs,ts,mts,cts,vue}"],
-      "excludeFiles": ["src/**/*.test.{ts,tsx}"],
+      "files": [
+        "src/**/*.{js,mjs,cjs,ts,mts,cts,tsx,vue}",
+        "packages/*/src/**/*.{js,mjs,cjs,ts,mts,cts,tsx,vue}"
+      ],
+      "excludeFiles": [
+        "src/**/*.test.{ts,tsx}",
+        "packages/*/src/**/*.test.{ts,tsx}"
+      ],
       "rules": {
-        "comfy/no-es2023-array-copy-method": "error"
+        "comfy/no-es2023-array-method": "error"
+      }
+    },
+    {
+      "files": ["src/**/*.{ts,vue}"],
+      "excludeFiles": ["src/**/*.{test,stories}.ts", "src/**/__mocks__/**"],
+      "rules": {
+        "comfy/no-app-singleton-import": "error"
+      }
+    },
+    {
+      "files": ["src/**/*.{ts,vue}"],
+      "excludeFiles": [
+        "src/**/*.{test,spec,stories}.ts",
+        "src/**/__mocks__/**",
+        "src/base/storage/safeStorage.ts",
+        "src/platform/storage/useSafeStorage.ts"
+      ],
+      "rules": {
+        "comfy/no-direct-web-storage": "error"
       }
     },
     {
@@ -290,7 +315,8 @@
       ],
       "excludeFiles": [
         "**/*.{test,spec}.{ts,tsx}",
-        "packages/api-client/src/abortSignal.ts"
+        "packages/api-client/src/abortSignal.ts",
+        "apps/billing-web/src/handoff/timeoutSignal.ts"
       ],
       "rules": {
         "no-restricted-properties": [
@@ -299,6 +325,15 @@
             "object": "AbortSignal",
             "property": "any",
             "message": "Crashes on Chrome < 116. Use combineAbortSignals from @comfyorg/api-client/abortSignal."
+          },
+          {
+            "object": "AbortSignal",
+            "property": "timeout",
+            "message": "Crashes on Chrome < 103 and Safari < 16. Use createTimeoutSignal from @comfyorg/api-client/abortSignal."
+          },
+          {
+            "property": "throwIfAborted",
+            "message": "Crashes on Chrome < 100 and Safari < 15.4. Use throwIfAborted(signal) from @comfyorg/api-client/abortSignal, or check signal.aborted in packages."
           },
           {
             "object": "URL",
@@ -359,6 +394,23 @@
     },
     {
       "files": [
+        "src/components/graph/**/*.{ts,vue}",
+        "src/composables/canvas/**/*.{ts,vue}",
+        "src/composables/graph/**/*.{ts,vue}",
+        "src/renderer/**/*.{ts,vue}"
+      ],
+      "excludeFiles": [
+        "**/*.test.ts",
+        "**/*.spec.ts",
+        "src/renderer/core/layout/transform/useCompositedTransform.ts",
+        "src/renderer/core/canvas/workflowImage/rasterizeElement.ts"
+      ],
+      "rules": {
+        "comfy/no-direct-transform-write": "error"
+      }
+    },
+    {
+      "files": [
         "src/platform/remote/**/*.ts",
         "src/platform/remote/**/*.vue",
         "packages/api-client/src/**/*.ts"
@@ -367,7 +419,7 @@
         "**/*.test.ts",
         "**/*.spec.ts",
         "packages/api-client/src/executionTypes.ts",
-        "packages/api-client/src/jobTypes.ts",
+        "packages/api-client/src/jobs/jobTypes.ts",
         "packages/api-client/src/resultItemTypeSchema.ts",
         "packages/api-client/src/taskSchema.ts",
         "packages/api-client/src/templateSchema.ts"
@@ -498,7 +550,11 @@
       }
     },
     {
-      "files": ["scripts/**", "tools/test-recorder/**/*.ts"],
+      "files": [
+        "scripts/**",
+        "tools/ci/**/*.ts",
+        "tools/test-recorder/**/*.ts"
+      ],
       "rules": {
         "no-console": "allow"
       }

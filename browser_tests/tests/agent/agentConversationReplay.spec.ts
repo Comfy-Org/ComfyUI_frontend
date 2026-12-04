@@ -3,6 +3,8 @@ import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { listRecordedConversations } from '@e2e/fixtures/data/agent/agentConversation'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import {
   expectElementScreenshot,
@@ -90,12 +92,19 @@ test.describe(
 
       test('paints the wire the second turn connects @screenshot', async ({
         agentConversation,
+        comfyPage,
         page
       }) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns()
         await page.evaluate(() => window.app!.canvas.deselectAll())
 
+        await expect
+          .poll(() => overlappingNodePairs(agentConversation.vueNodes.nodes))
+          .toEqual([])
+
+        await waitForCanvasViewToSettle(page)
+        await fitToViewInstant(comfyPage)
         const region = await screenshotRegion(
           page,
           await agentConversation.vueNodes.nodes.all()
@@ -170,13 +179,13 @@ test.describe(
 
         await expect(
           agentConversation.vueNodes
-            .getWidgetByName('KSampler', 'steps')
-            .getByRole('spinbutton')
+            .getNodeByTitle('KSampler')
+            .getByRole('spinbutton', { name: 'steps', exact: true })
         ).toHaveValue('30')
         await expect(
           agentConversation.vueNodes
-            .getWidgetByName('KSampler', 'cfg')
-            .getByRole('spinbutton')
+            .getNodeByTitle('KSampler')
+            .getByRole('spinbutton', { name: 'cfg', exact: true })
         ).toHaveValue('5.0')
 
         const sampler = agentConversation.vueNodes
@@ -217,8 +226,8 @@ test.describe(
 
         await expect(
           agentConversation.vueNodes
-            .getWidgetByName('KSampler', 'steps')
-            .getByRole('spinbutton')
+            .getNodeByTitle('KSampler')
+            .getByRole('spinbutton', { name: 'steps', exact: true })
         ).toHaveValue('25')
 
         const sampler = agentConversation.vueNodes

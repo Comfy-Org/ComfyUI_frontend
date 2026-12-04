@@ -40,10 +40,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
       - name: Read the release sheriff
         id: sheriff
+        env:
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+          DATADOG_APP_KEY: ${{ secrets.DATADOG_APP_KEY }}
+          RELEASE_SHERIFF_DIRECTORY: ${{ secrets.RELEASE_SHERIFF_DIRECTORY }}
         run: |
-          login="$(jq -er '.sheriff | select(test("^[A-Za-z0-9-]+$"))' .github/release-sheriff.json)"
+          login="$(node scripts/release-sheriff/release-sheriff.ts --login)"
           echo "login=$login" >> "$GITHUB_OUTPUT"
 
       - name: Setup Python
@@ -88,7 +97,7 @@ jobs:
 
       - name: Open the bump PR
         id: bump
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
         with:
           token: ${{ secrets.PR_GH_TOKEN }}
           branch: chore/corpus-pins

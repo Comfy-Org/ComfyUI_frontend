@@ -1,15 +1,17 @@
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import {
+  copyToCanvasClipboard,
+  pasteFromCanvasClipboard
+} from '@/core/graph/clipboard/canvasClipboard'
 import { useAuthActions } from '@/composables/auth/useAuthActions'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
-import { useRunButtonTelemetry } from '@/composables/useRunButtonTelemetry'
 import {
-  DEFAULT_DARK_COLOR_PALETTE,
-  DEFAULT_LIGHT_COLOR_PALETTE
-} from '@/constants/coreColorPalettes'
+  DEFAULT_DARK_THEME_PRESET,
+  DEFAULT_LIGHT_THEME_PRESET
+} from '@comfyorg/theme-core/builtInThemePresets'
 
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
@@ -26,19 +28,15 @@ import {
   toggleNodeLinks
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import { openModelLibraryBrowser } from '@/platform/assets/composables/openModelLibraryBrowser'
-import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
-import { subscribeToRunDialogOptions } from '@/platform/billing/subscription/utils/subscribeToRunDialogOptions'
+import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
 import { isCloud } from '@/platform/distribution/types'
+import { useQueueCommands } from '@/platform/queue/commands/useQueueCommands'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { buildSupportUrl } from '@/platform/support/config'
+import { openSupportForm } from '@/platform/support/openSupportForm'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ExecutionTriggerSource } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -47,32 +45,26 @@ import {
   useCanvasStore,
   useTitleEditorStore
 } from '@/renderer/core/canvas/canvasStore'
+import { renderWorkflowImage } from '@/renderer/core/canvas/workflowImage/renderWorkflowImage'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useDialogService } from '@/services/dialogService'
 import { useLitegraphService } from '@/services/litegraphService'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useModelStore } from '@/stores/modelStore'
 import { useHelpCenterStore } from '@/stores/helpCenterStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
-import { useQueueStore, useQueueUIStore } from '@/stores/queueStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
-import { useColorPaletteStore } from '@/stores/workspace/colorPaletteStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
-import {
-  getAllNonIoNodesInSubgraph,
-  getExecutionIdsForSelectedNodes
-} from '@/utils/graphTraversalUtil'
-import { filterOutputNodes } from '@/utils/nodeFilterUtil'
+import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
 import {
   ManagerUIState,
   useManagerState
@@ -89,50 +81,18 @@ const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined
 
 export function useCoreCommands(): ComfyCommand[] {
-  const {
-    canAccessSubscriptionFeatures,
-    subscription,
-    subscriptionState,
-    isInitialized,
-    initialize,
-    type: billingType
-  } = useBillingContext()
-  const { showSubscriptionDialog } = useSubscriptionPaywall()
-
-  async function blockRunWithoutSubscription(): Promise<boolean> {
-    if (!isCloud) return false
-    if (!isInitialized.value) await initialize().catch(() => undefined)
-    if (billingType.value === 'unknown') return true
-    if (canAccessSubscriptionFeatures.value) return false
-    if (isSalesManagedTier(subscription.value?.tier)) {
-      toast.warning(t('subscription.salesManagedRunBlockedTitle'), {
-        description: t('subscription.salesManagedRunBlockedDetail'),
-        duration: 5000
-      })
-    } else {
-      showSubscriptionDialog(
-        subscribeToRunDialogOptions({
-          subscriptionState: subscriptionState.value,
-          hasFunds: subscription.value?.hasFunds
-        })
-      )
-    }
-    return true
-  }
   const workflowService = useWorkflowService()
   const workflowStore = useWorkflowStore()
   const settingsDialog = useSettingsDialog()
   const dialogService = useDialogService()
   const { showSignInDialog } = useAuthDialogs()
-  const colorPaletteStore = useColorPaletteStore()
+  const themeStore = useThemeStore()
   const authActions = useAuthActions()
   const toast = useToast()
   const canvasStore = useCanvasStore()
-  const executionStore = useExecutionStore()
   const modelStore = useModelStore()
   const missingModelStore = useMissingModelStore()
   const telemetry = useTelemetry()
-  const { trackRunButton } = useRunButtonTelemetry()
   const { staticUrls, buildDocsUrl } = useExternalLink()
   const settingStore = useSettingStore()
 
@@ -145,14 +105,6 @@ export function useCoreCommands(): ComfyCommand[] {
     useSelectedLiteGraphItems()
   const getTracker = () => workflowStore.activeWorkflow?.changeTracker
 
-  function isQueuePanelV2Enabled() {
-    return settingStore.get('Comfy.Queue.QPOV2')
-  }
-
-  async function toggleQueuePanelV2() {
-    await settingStore.set('Comfy.Queue.QPOV2', !isQueuePanelV2Enabled())
-  }
-
   const moveSelectedNodes = (
     positionUpdater: (pos: Point, gridSize: number) => Point
   ) => {
@@ -163,10 +115,10 @@ export function useCoreCommands(): ComfyCommand[] {
     selectedNodes.forEach((node) => {
       node.pos = positionUpdater(node.pos, gridSize)
     })
-    app.canvas.setDirty(true, true)
+    useApp().canvas.setDirty(true, true)
   }
 
-  const commands = [
+  const commands: ComfyCommand[] = [
     {
       id: 'Comfy.NewBlankWorkflow',
       icon: 'icon-[lucide--plus]',
@@ -174,8 +126,8 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'New',
       category: 'essentials' as const,
       function: async () => {
-        const previousWorkflowHadNodes = app.rootGraph._nodes.length > 0
-        await workflowService.loadBlankWorkflow()
+        const previousWorkflowHadNodes = useApp().rootGraph._nodes.length > 0
+        await workflowService.loadBlankWorkflow({ initiator: 'user' })
         telemetry?.trackWorkflowCreated({
           workflow_type: 'blank',
           previous_workflow_had_nodes: previousWorkflowHadNodes
@@ -189,7 +141,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Open',
       category: 'essentials' as const,
       function: () => {
-        app.ui.loadFile()
+        useApp().ui.loadFile()
       }
     },
     {
@@ -197,8 +149,8 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--code]',
       label: 'Load Default Workflow',
       function: async () => {
-        const previousWorkflowHadNodes = app.rootGraph._nodes.length > 0
-        await workflowService.loadDefaultWorkflow()
+        const previousWorkflowHadNodes = useApp().rootGraph._nodes.length > 0
+        await workflowService.loadDefaultWorkflow({ initiator: 'user' })
         telemetry?.trackWorkflowCreated({
           workflow_type: 'default',
           previous_workflow_had_nodes: previousWorkflowHadNodes
@@ -279,6 +231,17 @@ export function useCoreCommands(): ComfyCommand[] {
       }
     },
     {
+      id: 'Comfy.ExportWorkflowImage',
+      icon: 'icon-[lucide--image-down]',
+      label: 'Export Workflow Image',
+      menubarLabel: 'Export (Workflow Image)',
+      function: async () => {
+        await workflowService.exportWorkflowImage('workflow', () =>
+          renderWorkflowImage(useApp().canvas)
+        )
+      }
+    },
+    {
       id: 'Comfy.Undo',
       icon: 'icon-[lucide--undo-2]',
       label: 'Undo',
@@ -318,12 +281,12 @@ export function useCoreCommands(): ComfyCommand[] {
           !settingStore.get('Comfy.ConfirmClear') ||
           confirm('Clear workflow?')
         ) {
-          if (app.canvas.subgraph) {
-            const subgraph = app.canvas.subgraph
+          const { subgraph } = useApp().canvas
+          if (subgraph) {
             const nonIoNodes = getAllNonIoNodesInSubgraph(subgraph)
             nonIoNodes.forEach((node) => subgraph.remove(node))
           } else {
-            app.clean()
+            useApp().clean()
           }
           api.dispatchCustomEvent('graphCleared')
         }
@@ -342,7 +305,7 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--clipboard]',
       label: 'Clipspace',
       function: () => {
-        app.openClipspace()
+        useApp().openClipspace()
       }
     },
     {
@@ -351,42 +314,15 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Refresh Node Definitions',
       category: 'essentials' as const,
       function: async () => {
-        await Promise.all([app.refreshComboInNodes(), modelStore.refresh()])
+        const [reloaded] = await Promise.all([
+          useApp().refreshComboInNodes(),
+          modelStore.refresh()
+        ])
         await useAssetsStore().invalidateAll()
         if (!isCloud) {
           await missingModelStore.refreshMissingModels({ reloadDefs: false })
         }
-      }
-    },
-    {
-      id: 'Comfy.Interrupt',
-      icon: 'icon-[lucide--square]',
-      label: 'Interrupt',
-      category: 'essentials' as const,
-      function: async (metadata?: Record<string, unknown>) => {
-        const requestedJobId = metadata?.jobId
-        const jobId =
-          typeof requestedJobId === 'string' && requestedJobId.length > 0
-            ? requestedJobId
-            : executionStore.activeJobId
-        await api.interrupt(jobId)
-        toast.info(t('g.interrupted'), {
-          description: t('toastMessages.interrupted'),
-          duration: 1000
-        })
-      }
-    },
-    {
-      id: 'Comfy.ClearPendingTasks',
-      icon: 'icon-[lucide--square]',
-      label: 'Clear Pending Tasks',
-      category: 'essentials' as const,
-      function: async () => {
-        await useQueueStore().clear(['queue'])
-        toast.info(t('g.confirmed'), {
-          description: t('toastMessages.pendingTasksDeleted'),
-          duration: 3000
-        })
+        return reloaded
       }
     },
     {
@@ -403,12 +339,12 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Zoom In',
       category: 'view-controls' as const,
       function: () => {
-        const ds = app.canvas.ds
+        const ds = useApp().canvas.ds
         ds.changeScale(ds.scale * 1.1, [
           ds.element.width / 2,
           ds.element.height / 2
         ])
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -417,12 +353,12 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Zoom Out',
       category: 'view-controls' as const,
       function: () => {
-        const ds = app.canvas.ds
+        const ds = useApp().canvas.ds
         ds.changeScale(ds.scale / 1.1, [
           ds.element.width / 2,
           ds.element.height / 2
         ])
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -444,12 +380,12 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Zoom to fit',
       category: 'view-controls' as const,
       function: () => {
-        if (app.canvas.empty) {
+        if (useApp().canvas.empty) {
           toast.error(t('toastMessages.emptyCanvas'))
           return
         }
-        app.canvas.fitViewToSelectionAnimated({
-          viewport: visibleCanvasViewport(app.canvas)
+        useApp().canvas.fitViewToSelectionAnimated({
+          viewport: visibleCanvasViewport(useApp().canvas)
         })
       }
     },
@@ -459,7 +395,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Canvas Toggle Lock',
       category: 'view-controls' as const,
       function: () => {
-        app.canvas.read_only = !app.canvas.read_only
+        useApp().canvas.read_only = !useApp().canvas.read_only
       }
     },
     {
@@ -468,7 +404,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Lock Canvas',
       category: 'view-controls' as const,
       function: () => {
-        app.canvas.read_only = true
+        useApp().canvas.read_only = true
       }
     },
     {
@@ -476,7 +412,7 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--lock-open]',
       label: 'Unlock Canvas',
       function: () => {
-        app.canvas.read_only = false
+        useApp().canvas.read_only = false
       }
     },
     {
@@ -494,10 +430,8 @@ export function useCoreCommands(): ComfyCommand[] {
           const currentMode = settingStore.get('Comfy.LinkRenderMode')
 
           if (currentMode === LiteGraph.HIDDEN_LINK) {
-            // If links are hidden, restore the last positive value or default to spline mode
             await settingStore.set('Comfy.LinkRenderMode', lastLinksRenderMode)
           } else {
-            // If links are visible, store the current mode and hide links
             lastLinksRenderMode = currentMode
             await settingStore.set(
               'Comfy.LinkRenderMode',
@@ -525,98 +459,6 @@ export function useCoreCommands(): ComfyCommand[] {
       active: () => useSettingStore().get('Comfy.Minimap.Visible')
     },
     {
-      id: 'Comfy.Queue.ToggleOverlay',
-      icon: 'icon-[lucide--history]',
-      label: () => t('queue.toggleJobHistory'),
-      menubarLabel: () => t('queue.jobHistory'),
-      versionAdded: '1.37.0',
-      category: 'view-controls' as const,
-      function: () => {
-        useQueueUIStore().toggleOverlay()
-      },
-      active: () => useQueueUIStore().isOverlayExpanded
-    },
-    {
-      id: 'Comfy.QueuePrompt',
-      icon: 'icon-[lucide--play]',
-      label: 'Queue Prompt',
-      versionAdded: '1.3.7',
-      category: 'essentials' as const,
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await app.queuePrompt(0, batchCount, { intent: metadata })
-      }
-    },
-    {
-      id: 'Comfy.QueuePromptFront',
-      icon: 'icon-[lucide--play]',
-      label: 'Queue Prompt (Front)',
-      versionAdded: '1.3.7',
-      category: 'essentials' as const,
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await app.queuePrompt(-1, batchCount, { intent: metadata })
-      }
-    },
-    {
-      id: 'Comfy.QueueSelectedOutputNodes',
-      icon: 'icon-[lucide--play]',
-      label: 'Queue Selected Output Nodes',
-      versionAdded: '1.19.6',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-        const selectedNodes = getSelectedNodes()
-        const selectedOutputNodes = filterOutputNodes(selectedNodes)
-
-        if (selectedOutputNodes.length === 0) {
-          toast.error(t('toastMessages.nothingToQueue'), {
-            description: t('toastMessages.pleaseSelectOutputNodes')
-          })
-          return
-        }
-
-        // Get execution IDs for all selected output nodes and their descendants
-        const executionIds =
-          getExecutionIdsForSelectedNodes(selectedOutputNodes)
-
-        if (executionIds.length === 0) {
-          toast.error(t('toastMessages.failedToQueue'), {
-            description: t('toastMessages.failedExecutionPathResolution')
-          })
-          return
-        }
-        useTelemetry()?.trackWorkflowExecution()
-        await app.queuePrompt(0, batchCount, {
-          queueNodeIds: executionIds,
-          intent: metadata
-        })
-      }
-    },
-    {
       id: 'Comfy.ShowSettingsDialog',
       icon: 'icon-[lucide--settings]',
       label: 'Show Settings Dialog',
@@ -634,7 +476,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'essentials' as const,
       mutatesGraph: true,
       function: () => {
-        const { canvas } = app
+        const { canvas } = useApp()
         if (!canvas.selectedItems.size) {
           toast.error(t('toastMessages.nothingToGroup'), {
             description: t('toastMessages.pleaseSelectNodesToGroup')
@@ -680,7 +522,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         toggleSelectedNodesMode(LGraphEventMode.NEVER)
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -692,7 +534,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         toggleSelectedNodesMode(LGraphEventMode.BYPASS)
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -702,7 +544,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.61.0',
       mutatesGraph: true,
       function: () => {
-        toggleNodeLinks(app.canvas, getSelectedNodesShallow())
+        toggleNodeLinks(useApp().canvas, getSelectedNodesShallow())
       }
     },
     {
@@ -716,7 +558,7 @@ export function useCoreCommands(): ComfyCommand[] {
         getSelectedNodes().forEach((node) => {
           node.pin(!node.pinned)
         })
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -726,12 +568,12 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.3.33',
       mutatesGraph: true,
       function: () => {
-        for (const item of app.canvas.selectedItems) {
+        for (const item of useApp().canvas.selectedItems) {
           if (item instanceof LGraphNode || item instanceof LGraphGroup) {
             item.pin(!item.pinned)
           }
         }
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -745,7 +587,7 @@ export function useCoreCommands(): ComfyCommand[] {
           const optimalSize = node.computeSize()
           node.setSize([optimalSize[0], optimalSize[1]])
         })
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -758,7 +600,7 @@ export function useCoreCommands(): ComfyCommand[] {
         getSelectedNodes().forEach((node) => {
           node.collapse()
         })
-        app.canvas.setDirty(true, true)
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -767,13 +609,13 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Toggle Theme (Dark/Light)',
       versionAdded: '1.3.12',
       function: (() => {
-        let previousDarkTheme: string = DEFAULT_DARK_COLOR_PALETTE.id
-        let previousLightTheme: string = DEFAULT_LIGHT_COLOR_PALETTE.id
+        let previousDarkTheme: string = DEFAULT_DARK_THEME_PRESET.id
+        let previousLightTheme: string = DEFAULT_LIGHT_THEME_PRESET.id
 
         return async () => {
           const settingStore = useSettingStore()
-          const theme = colorPaletteStore.completedActivePalette
-          if (theme.light_theme) {
+          const theme = themeStore.activeTheme
+          if (theme.colorScheme === 'light') {
             previousLightTheme = theme.id
             await settingStore.set('Comfy.ColorPalette', previousDarkTheme)
           } else {
@@ -814,14 +656,14 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.4.9',
       mutatesGraph: true,
       function: () => {
-        for (const group of app.canvas.selectedItems) {
+        for (const group of useApp().canvas.selectedItems) {
           if (group instanceof LGraphGroup) {
             group.recomputeInsideNodes()
             const padding = useSettingStore().get(
               'Comfy.GroupSelectedNodes.Padding'
             )
             group.resizeTo(group.children, padding)
-            app.canvas.setDirty(false, true)
+            useApp().canvas.setDirty(false, true)
           }
         }
       }
@@ -853,7 +695,10 @@ export function useCoreCommands(): ComfyCommand[] {
           is_external: true,
           source: 'menu'
         })
-        window.open(buildDocsUrl('/', { includeLocale: true }), '_blank')
+        window.open(
+          buildDocsUrl('/', { campaign: 'help_menu', includeLocale: true }),
+          '_blank'
+        )
       }
     },
     {
@@ -896,7 +741,9 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Duplicate Current Workflow',
       versionAdded: '1.6.15',
       function: async () => {
-        await workflowService.duplicateWorkflow(workflowStore.activeWorkflow!)
+        await workflowService.duplicateWorkflow(workflowStore.activeWorkflow!, {
+          initiator: 'user'
+        })
       }
     },
     {
@@ -918,12 +765,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Contact Support',
       versionAdded: '1.17.8',
       function: () => {
-        const { userEmail, resolvedUserInfo } = useCurrentUser()
-        const supportUrl = buildSupportUrl({
-          userEmail: userEmail.value,
-          userId: resolvedUserInfo.value?.id
-        })
-        window.open(supportUrl, '_blank', 'noopener,noreferrer')
+        openSupportForm('question')
       }
     },
     {
@@ -989,8 +831,12 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--copy]',
       label: 'Copy',
       function: () => {
-        if (app.canvas.selectedItems.size) {
-          app.canvas.copyToClipboard()
+        if (useApp().canvas.selectedItems.size) {
+          if (!copyToCanvasClipboard(useApp().canvas).stored) {
+            toast.error(t('g.error'), {
+              description: t('clipboard.errorMessage')
+            })
+          }
         }
       }
     },
@@ -1000,7 +846,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Paste',
       mutatesGraph: true,
       function: () => {
-        app.canvas.pasteFromClipboard()
+        pasteFromCanvasClipboard(useApp().canvas)
       }
     },
     {
@@ -1009,7 +855,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: () => t('menuLabels.Paste with Connect'),
       mutatesGraph: true,
       function: () => {
-        app.canvas.pasteFromClipboard({ connectInputs: true })
+        pasteFromCanvasClipboard(useApp().canvas, { connectInputs: true })
       }
     },
     {
@@ -1017,7 +863,7 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--lasso-select]',
       label: 'Select All',
       function: () => {
-        app.canvas.selectItems()
+        useApp().canvas.selectItems()
       }
     },
     {
@@ -1027,7 +873,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.58.0',
       mutatesGraph: true,
       function: () => {
-        hideSelectedLinks(app.canvas)
+        hideSelectedLinks(useApp().canvas)
       }
     },
     {
@@ -1037,7 +883,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.58.0',
       mutatesGraph: true,
       function: () => {
-        showSelectedLinks(app.canvas)
+        showSelectedLinks(useApp().canvas)
       }
     },
     {
@@ -1047,7 +893,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.58.0',
       mutatesGraph: true,
       function: () => {
-        deleteSelectedLinks(app.canvas)
+        deleteSelectedLinks(useApp().canvas)
       }
     },
     {
@@ -1057,15 +903,15 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.10.5',
       mutatesGraph: true,
       function: () => {
-        if (app.canvas.selectedItems.size === 0) {
-          if (deleteSelectedLinks(app.canvas)) return
-          app.canvas.canvas.dispatchEvent(
+        if (useApp().canvas.selectedItems.size === 0) {
+          if (deleteSelectedLinks(useApp().canvas)) return
+          useApp().canvas.canvas.dispatchEvent(
             new CustomEvent('litegraph:no-items-selected', { bubbles: true })
           )
           return
         }
-        app.canvas.deleteSelected()
-        app.canvas.setDirty(true, true)
+        useApp().canvas.deleteSelected()
+        useApp().canvas.setDirty(true, true)
       }
     },
     {
@@ -1087,7 +933,6 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async () => {
         const state = useManagerState().managerUIState.value
 
-        // For DISABLED state, show error toast instead of opening settings
         if (state === ManagerUIState.DISABLED) {
           toast.error(t('g.error'), {
             description: t('manager.notAvailable')
@@ -1197,7 +1042,7 @@ export function useCoreCommands(): ComfyCommand[] {
       icon: 'icon-[lucide--settings-2]',
       versionAdded: '1.28.5',
       function: () => {
-        useRightSidePanelStore().openPanel('subgraph')
+        usePropertiesPanelStore().openPanel('subgraph')
       }
     },
     {
@@ -1417,12 +1262,6 @@ export function useCoreCommands(): ComfyCommand[] {
       }
     },
     {
-      id: 'Comfy.ToggleQPOV2',
-      icon: 'icon-[lucide--list]',
-      label: 'Toggle Queue Panel V2',
-      function: toggleQueuePanelV2
-    },
-    {
       id: 'Comfy.ToggleLinear',
       icon: 'icon-[lucide--database]',
       label: 'Toggle App Mode',
@@ -1436,5 +1275,7 @@ export function useCoreCommands(): ComfyCommand[] {
     }
   ]
 
-  return commands.map((command) => ({ ...command, source: 'System' }))
+  return commands
+    .concat(useQueueCommands(() => canvasStore.isPickingNodes))
+    .map((command) => ({ ...command, source: 'System' }))
 }

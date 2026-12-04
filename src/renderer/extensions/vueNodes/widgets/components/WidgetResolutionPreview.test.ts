@@ -9,11 +9,11 @@ import type { IWidgetResolutionPreviewOptions } from '@comfyorg/graph-model/widg
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 import WidgetResolutionPreview from './WidgetResolutionPreview.vue'
+import { registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/utils/litegraphUtil'))
 
@@ -25,8 +25,8 @@ vi.mock(import('@/composables/useLiveGraphNode'), async () => {
   const { computed, onScopeDispose, shallowRef } = await import('vue')
   return {
     useLiveGraphNode: (resolve) => {
-      const node = shallowRef(resolve() ?? null)
-      const reload = () => (node.value = resolve() ?? null)
+      const node = shallowRef(resolve() ?? undefined)
+      const reload = () => (node.value = resolve() ?? undefined)
       liveGraphNodes.reloads.add(reload)
       onScopeDispose(() => liveGraphNodes.reloads.delete(reload))
       return computed(() => node.value)
@@ -82,14 +82,14 @@ function registerDefaultSiblings(
 }
 
 function renderPreview(options: IWidgetResolutionPreviewOptions = {}) {
-  const widget: SimplifiedWidget<null, IWidgetResolutionPreviewOptions> = {
+  const id = registerTestWidget({
     name: 'preview',
     type: 'resolutionpreview',
     value: null,
     options
-  }
+  })
   return render(WidgetResolutionPreview, {
-    props: { widget, nodeId: NODE_ID },
+    props: { widgetId: id, nodeId: NODE_ID },
     global: { plugins: [pinia, i18n] }
   })
 }

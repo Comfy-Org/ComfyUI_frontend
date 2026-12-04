@@ -17,7 +17,7 @@ import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 
-type OverlayCopy = { title?: string; message: string }
+type OverlayCopy = { title?: string; message: string; aggregate?: true }
 
 function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
   if (group.type === 'execution') {
@@ -156,8 +156,10 @@ export function useErrorOverlayState() {
     allErrorGroups.value.some((group) => group.severity === 'error')
   )
 
-  const hasMissingNodes = computed(() =>
-    allErrorGroups.value.some((group) => group.type === 'missing_node')
+  const downloadableMissingModelGroups = computed(() =>
+    allErrorGroups.value.every((group) => group.type === 'missing_model')
+      ? missingModelGroups.value
+      : []
   )
 
   const totalErrorCount = computed(() =>
@@ -174,7 +176,8 @@ export function useErrorOverlayState() {
 
   const aggregateOverlayCopy = computed<OverlayCopy>(() => ({
     title: multipleIssueCountLabel.value,
-    message: t('errorOverlay.multipleIssuesMessage')
+    message: t('errorOverlay.multipleIssuesMessage'),
+    aggregate: true
   }))
 
   const overlayCopy = computed<OverlayCopy | undefined>(() => {
@@ -224,7 +227,9 @@ export function useErrorOverlayState() {
         : buildAllErrorContext(groups, context, {
             label: t('agent.errorContext.allLabel')
           })
-    return overlayTitle.value ? { ...base, label: overlayTitle.value } : base
+    return overlayTitle.value && !overlayCopy.value?.aggregate
+      ? { ...base, label: overlayTitle.value }
+      : base
   })
 
   const isVisible = computed(
@@ -237,11 +242,12 @@ export function useErrorOverlayState() {
 
   return {
     hasError,
-    hasMissingNodes,
+    downloadableMissingModelGroups,
     isVisible,
     overlayMessage,
     overlayTitle,
     overlayGroupKeys,
+    totalErrorCount,
     askAgentContext
   }
 }

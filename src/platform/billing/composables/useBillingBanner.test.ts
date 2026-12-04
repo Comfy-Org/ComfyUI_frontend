@@ -47,6 +47,7 @@ describe('useBillingBanner', () => {
       audience: ref<'none' | 'team' | 'personal' | null>('team'),
       endingNoticeStartsAt: ref<string | null>(null),
       billingStatus: ref<BillingStatus | null>('paid'),
+      isTeamPlan: ref(true),
       tier: ref<SubscriptionInfo['tier']>(null),
       subscription: ref<
         | (Pick<SubscriptionInfo, 'hasFunds'> &
@@ -61,6 +62,7 @@ describe('useBillingBanner', () => {
       () => billing.canAccessSubscriptionFeatures.value
     )
     billingContext.billingStatus = computed(() => billing.billingStatus.value)
+    billingContext.isTeamPlan = computed(() => billing.isTeamPlan.value)
     billingContext.subscription = computed(() =>
       billing.subscription.value &&
       (billing.canAccessSubscriptionFeatures.value || billing.tier.value)
@@ -102,11 +104,34 @@ describe('useBillingBanner', () => {
       )
     }))
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = true
+    vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
     scope = effectScope()
   })
 
   afterEach(() => scope.stop())
+
+  it.for([
+    { newUx: false, served: 'personal', audience: 'personal' },
+    { newUx: true, served: 'personal', audience: 'personal' },
+    { newUx: false, served: 'none', audience: null }
+  ] as const)(
+    'renders the served audience ($served) with the new UX $newUx, never the plan tier',
+    async ({ newUx, served, audience }) => {
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = newUx
+      const billing = setupBilling()
+      billing.tier.value = 'TEAM'
+      billing.isTeamPlan.value = true
+      billing.audience.value = served
+      billing.subscription.value = { hasFunds: false }
+
+      const banner = useBillingBanner()
+      await nextTick()
+
+      expect(banner.audience.value).toBe(audience)
+      expect(banner.kind.value).toBe(audience ? 'outOfCredits' : null)
+    }
+  )
 
   it('suppresses the banner entirely when billing control is rolled back', async () => {
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = true
@@ -217,6 +242,23 @@ describe('useBillingBanner', () => {
 
     beforeEach(() => {
       vi.useFakeTimers({ now: NOW })
+    })
+
+    it('ignores a canceled ENTERPRISE tier the server serves no notice start for, with the new UX off', async () => {
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
+      const billing = setupBilling()
+      billing.tier.value = 'ENTERPRISE'
+      billing.audience.value = 'none'
+      billing.subscription.value = {
+        hasFunds: true,
+        isCancelled: true,
+        endDate: new Date(NOW + 3 * DAY).toISOString()
+      }
+
+      const { kind } = useBillingBanner()
+      await nextTick()
+
+      expect(kind.value).toBeNull()
     })
 
     it.for([
