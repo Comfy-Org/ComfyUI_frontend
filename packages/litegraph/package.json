@@ -25,6 +25,7 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
+    "@comfyorg/api-client": "workspace:*",
     "@comfyorg/graph-model": "workspace:*",
     "@comfyorg/graph-state": "workspace:*",
     "@comfyorg/object-info-parser": "workspace:*",

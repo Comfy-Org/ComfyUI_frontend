@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@comfyorg/graph-model": "workspace:*",
+    "@comfyorg/object-info-parser": "workspace:*",
     "@comfyorg/shared-frontend-utils": "workspace:*",
     "@comfyorg/telemetry": "workspace:*",
     "es-toolkit": "catalog:",
