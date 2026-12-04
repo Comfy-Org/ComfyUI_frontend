@@ -1,7 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { effectScope, reactive } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -439,6 +439,90 @@ describe('Agent workflow resolution', () => {
     await Promise.all([first, second])
 
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, false])
+  })
+
+  it('stops an in-flight page walk when its scope is disposed, keeping known identities', async () => {
+    const scope = effectScope()
+    const { resolver, listCloudWorkflows } = scope.run(() =>
+      setup(
+        [workflow('workflows/current.json', 'Current')],
+        [{ id: 'known', name: 'Current' }]
+      )
+    )!
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    let signal: AbortSignal | undefined
+    let finishPage!: () => void
+    listCloudWorkflows.mockImplementationOnce(
+      (options) =>
+        new Promise<CloudWorkflowListing>((resolve, reject) => {
+          signal = options?.signal
+          finishPage = () =>
+            signal?.aborted
+              ? reject(signal.reason)
+              : resolve(listing([{ id: 'late', name: 'Current' }]))
+        })
+    )
+    const inFlight = resolver.refreshCloudWorkflowListing()
+    scope.stop()
+    expect(signal?.aborted).toBe(true)
+    finishPage()
+
+    expect(await inFlight).toBe('incomplete')
+    expect(reportError).not.toHaveBeenCalled()
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { id: 'known', name: 'Current' }
+    ])
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+    expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+  })
+
+  it('settles a superseded refresh that is still waiting when its scope is disposed', async () => {
+    const scope = effectScope()
+    const { resolver, listCloudWorkflows } = scope.run(() =>
+      setup([workflow('workflows/current.json', 'Current')])
+    )!
+    const pending: ((value: CloudWorkflowListing) => void)[] = []
+    listCloudWorkflows.mockImplementation(
+      () => new Promise((resolve) => pending.push(resolve))
+    )
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    pending[0](listing([{ id: 'stale', name: 'Current' }]))
+    await Promise.resolve()
+    scope.stop()
+    pending[1](listing([{ id: 'latest', name: 'Current' }]))
+
+    expect(await Promise.all([first, second])).toEqual([
+      'incomplete',
+      'incomplete'
+    ])
+    expect(resolver.availableWorkflowReferences.value).toEqual([])
+  })
+
+  it('lists again from a fresh resolver after the panel reopens', async () => {
+    const closed = effectScope()
+    const first = closed.run(() =>
+      setup([workflow('workflows/current.json', 'Current')])
+    )!
+    first.listCloudWorkflows.mockImplementationOnce(
+      () => new Promise<CloudWorkflowListing>(() => {})
+    )
+    void first.resolver.refreshCloudWorkflowListing()
+    closed.stop()
+
+    const reopened = effectScope()
+    const second = reopened.run(() =>
+      setup(
+        [workflow('workflows/current.json', 'Current')],
+        [{ id: 'reopened', name: 'Current' }]
+      )
+    )!
+    expect(await second.resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(
+      second.resolver.cloudIdFor(workflow('workflows/current.json', 'Current'))
+    ).toBe('reopened')
+    expect(first.listCloudWorkflows).toHaveBeenCalledTimes(1)
+    reopened.stop()
   })
 
   it('preserves known identities on refresh failure and recovers on retry', async () => {
