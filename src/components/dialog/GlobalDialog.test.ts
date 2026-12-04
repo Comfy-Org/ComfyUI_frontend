@@ -14,6 +14,9 @@ import SetMemberCreditLimitDialogContent from '@/platform/workspace/components/d
 import SubscriptionRequiredDialogContentUnified from '@/platform/billing/components/SubscriptionRequiredDialogContentUnified.vue'
 import type { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useDialogStore } from '@/stores/dialogStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock<unknown>(
   import('@/platform/billing/composables/useSubscriptionCheckout'),
@@ -307,6 +310,38 @@ describe('GlobalDialog', () => {
     await user.keyboard('{Escape}')
 
     await waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('reports a returnFocusTo that throws and keeps the default focus return', async () => {
+    const opener = document.createElement('button')
+    opener.textContent = 'Opener'
+    document.body.append(opener)
+    onTestFinished(() => opener.remove())
+    opener.focus()
+    mountDialog()
+    const store = useDialogStore()
+    const user = userEvent.setup()
+    const failure = new Error('no focus target')
+
+    store.showDialog({
+      key: 'reka-return-focus-throws',
+      title: 'Return focus',
+      component: Body,
+      dialogComponentProps: {
+        returnFocusTo: () => {
+          throw failure
+        }
+      }
+    })
+
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(opener).toHaveFocus())
+    expect(reportError).toHaveBeenCalledWith(
+      failure,
+      expect.objectContaining({ errorType: 'dialog_return_focus_failed' })
+    )
   })
 
   it('closes the top dialog on Escape when dialogs are stacked', async () => {

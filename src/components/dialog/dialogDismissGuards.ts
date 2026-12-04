@@ -1,3 +1,5 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 const REKA_LAYER_SELECTORS =
   '[data-dismissable-layer], [data-reka-popper-content-wrapper]'
 
@@ -28,11 +30,25 @@ export function onRekaPointerDownOutside(
   }
 }
 
+function returnFocusTarget(options: {
+  returnFocusTo?: () => HTMLElement | null
+}): HTMLElement | null {
+  try {
+    return options.returnFocusTo?.() ?? null
+  } catch (error) {
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'dialog_return_focus_failed'
+    })
+    return null
+  }
+}
+
 export function onRekaCloseAutoFocus(
   options: { returnFocusTo?: () => HTMLElement | null },
   event: Event
 ) {
-  const target = options.returnFocusTo?.()
+  const target = returnFocusTarget(options)
   if (!target?.isConnected) return
   event.preventDefault()
   target.focus()
