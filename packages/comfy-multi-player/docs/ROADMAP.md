@@ -27,21 +27,25 @@ These are follow-up behavior/CI tickets. The remaining ones do not change op sem
 the canonical writable source for package code, tests, documentation, and release
 tooling. It was imported from upstream
 [Comfy-Org/comfy-multi-player](https://github.com/Comfy-Org/comfy-multi-player)
-`main` at 0.3.10 with that history preserved; target frontend `main`.
+`main` at 0.3.12 with that history preserved; target frontend `main`.
 
 The migration separates the import from the consumer switch:
 
 1. **Source import.** The package source, its gates
    (`ci-comfy-multi-player.yaml`, `mutation-comfy-multi-player.yaml`), and its
    CodeRabbit rules live in the frontend repository. That PR retains the
-   frontend's published 0.3.6 dependency, so the import changes no shipped
-   behavior. The package version stays 0.3.10; the first
-   monorepo release must be a new version, tagged `comfy-multi-player-v<version>`.
+   exact published npm version in the root `pnpm-workspace.yaml` catalog, so
+   the import changes no shipped frontend behavior. The imported package
+   manifest remains at 0.3.12; local changes are recorded under `Unreleased`
+   in `CHANGELOG.md` and are not part of npm 0.3.12. The first monorepo
+   release must be a new version above 0.3.12, tagged
+   `comfy-multi-player-v<version>`.
 2. **Workspace switch, draft.** The frontend imports source through `workspace:*`
-   on this branch. Merging remains blocked on the cloud rollout. Browser and
-   server must run the same exact version (ADR-006). The scheduled CRDT alarm
-   compares the follower suite against workspace source and the latest npm
-   release; it does not verify the deployed server.
+   on this branch instead of the npm 0.3.10 catalog pin. Merging remains
+   blocked on the cloud rollout. Browser and server must run the same exact
+   version (ADR-006). The scheduled CRDT alarm compares the follower suite
+   against workspace source and the latest npm release; it does not verify the
+   deployed server.
 
 The npm trusted-publisher configuration and the retirement of the standalone
 repository are separate maintainer actions that this import does not change.
