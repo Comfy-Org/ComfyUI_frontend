@@ -5,6 +5,8 @@ globs:
 
 # Vue Component Conventions
 
+Use `<script setup lang="ts">` and the Composition API only.
+
 ## Props, Models and Slots
 
 - Declare props with Vue 3.5 reactive destructuring and inline defaults, never
