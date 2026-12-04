@@ -100,24 +100,33 @@ const pendingIngestAwareness = z.object({
   expires_at: sequence.optional()
 })
 
+const canonicalUpdatePayload = z
+  .string()
+  .refine((value) => value.length <= 8 << 20)
+  .pipe(z.base64().min(1))
+  .pipe(
+    z.string().refine((value) => {
+      const tail = value.slice(-4)
+      return btoa(atob(tail)) === tail
+    })
+  )
+
 const serverDocFrame = z.discriminatedUnion('type', [
   zDocUpdateFrame.extend({
-    data: zDocUpdateData.extend({
-      ...common,
-      seq: sequence,
-      lineage_seq: sequence,
-      actor: actor.optional(),
-      op_ids: opIds.optional(),
-      update_b64: zDocUpdateData.shape.update_b64
-        .refine((value) => value.length <= 8 << 20)
-        .pipe(z.base64().min(1))
-        .pipe(
-          z.string().refine((value) => {
-            const tail = value.slice(-4)
-            return btoa(atob(tail)) === tail
-          })
-        )
-    })
+    data: zDocUpdateData
+      .extend({
+        ...common,
+        seq: sequence,
+        lineage_seq: sequence,
+        actor: actor.optional(),
+        op_ids: opIds.optional()
+      })
+      .refine(
+        (data) => canonicalUpdatePayload.safeParse(data.update_b64).success,
+        {
+          path: ['update_b64']
+        }
+      )
   }),
   zDocResetFrame.extend({
     data: zDocResetData.extend({
