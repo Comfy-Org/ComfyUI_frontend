@@ -1471,7 +1471,6 @@ export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
-  | 'retired'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1480,6 +1479,16 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
+}
+/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+  reason: 'retired'
 }
 export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
   from: AgentRunMode['mode']
@@ -1635,6 +1644,36 @@ export interface NamedValuesShadowDiffSummaryMetadata {
   nodes_with_mismatch: number
   distinct_node_types: string[]
   distinct_pack_ids: string[]
+}
+
+export type VersionUpdateSurface =
+  | 'red_dot'
+  | 'whats_new_popup'
+  | 'release_toast'
+
+export type VersionUpdateSurfaceAction =
+  | 'changelog_opened'
+  | 'skipped'
+  | 'whats_new_seen'
+  | 'update_clicked'
+
+/**
+ * Version-update surface shown metadata
+ */
+export interface VersionUpdateSurfaceShownMetadata {
+  surface: VersionUpdateSurface
+  release_version: string
+  current_version: string
+  attention: 'low' | 'medium' | 'high'
+}
+
+/**
+ * Version-update surface resolved metadata
+ */
+export interface VersionUpdateSurfaceResolvedMetadata {
+  surface: VersionUpdateSurface
+  release_version: string
+  action: VersionUpdateSurfaceAction
 }
 
 /**
@@ -1980,6 +2019,13 @@ export interface TelemetryProvider {
   // Template filter tracking events
   trackTemplateFilterChanged?(metadata: TemplateFilterMetadata): void
 
+  trackVersionUpdateSurfaceShown?(
+    metadata: VersionUpdateSurfaceShownMetadata
+  ): void
+  trackVersionUpdateSurfaceResolved?(
+    metadata: VersionUpdateSurfaceResolvedMetadata
+  ): void
+
   // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
   trackHelpResourceClicked?(metadata: HelpResourceClickedMetadata): void
@@ -2051,6 +2097,9 @@ export interface TelemetryProvider {
   ): void
   trackAgentRunApprovalRecoveryOutcome?(
     metadata: AgentRunApprovalRecoveryOutcomeMetadata
+  ): void
+  trackAgentRunApprovalRecoverySkipped?(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
   ): void
   trackAgentRunModeChanged?(metadata: AgentRunModeChangedMetadata): void
   trackAgentThreadStarted?(metadata: AgentThreadStartedMetadata): void
@@ -2255,6 +2304,8 @@ export const TelemetryEvents = {
     'app:agent_run_approval_recovery_attempted',
   AGENT_RUN_APPROVAL_RECOVERY_OUTCOME:
     'app:agent_run_approval_recovery_outcome',
+  AGENT_RUN_APPROVAL_RECOVERY_SKIPPED:
+    'app:agent_run_approval_recovery_skipped',
   AGENT_RUN_MODE_CHANGED: 'app:agent_run_mode_changed',
   AGENT_THREAD_STARTED: 'app:agent_thread_started',
   AGENT_CONSENT_NOT_OFFERED: 'app:agent_consent_not_offered',
@@ -2275,6 +2326,9 @@ export const TelemetryEvents = {
 
   // Link deduplication diagnostics
   LINK_DEDUP_DROP: 'app:link_dedup_drop',
+
+  VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
+  VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
 
   // Page View
   PAGE_VIEW: 'app:page_view',
@@ -2390,6 +2444,8 @@ export type TelemetryEventProperties =
   | NamedValuesShadowDiffMismatchMetadata
   | NamedValuesShadowDiffSummaryMetadata
   | LinkDedupDropMetadata
+  | VersionUpdateSurfaceShownMetadata
+  | VersionUpdateSurfaceResolvedMetadata
   | HelpCenterOpenedMetadata
   | HelpResourceClickedMetadata
   | HelpCenterClosedMetadata
