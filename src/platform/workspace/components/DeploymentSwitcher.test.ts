@@ -2747,14 +2747,20 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     })
   }
 
-  it.for(['building', 'deploying'] as const)(
-    'keeps the Build name and its status beside the spinner while %s',
-    async (stage) => {
+  it.for([
+    { stage: 'building', buildFor: 'the picked deployment', deploymentId: D2 },
+    { stage: 'deploying', buildFor: 'the picked deployment', deploymentId: D2 },
+    { stage: 'building', buildFor: 'another deployment', deploymentId: D1 },
+    { stage: 'deploying', buildFor: 'another deployment', deploymentId: D1 }
+  ] as const)(
+    'keeps the Build name and its ready status beside the spinner while $stage $buildFor',
+    async ({ stage, deploymentId }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
         picked_deployment_id: D2
       })
       following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, { deploymentId })
       renderSwitcher()
 
       const trigger = await screen.findByTestId('deployment-switcher-trigger')
@@ -2767,7 +2773,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
         within(trigger).getByTestId('deployment-switcher-building')
       ).toBeInTheDocument()
       expect(trigger).toHaveAccessibleName(
-        /^Running on Studio Build · production/
+        'Running on Studio Build · production. Choose where this editor runs'
       )
     }
   )
