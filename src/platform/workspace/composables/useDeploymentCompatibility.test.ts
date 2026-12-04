@@ -627,6 +627,47 @@ describe('useDeploymentCompatibility', () => {
     expect(isChecking.value).toBe(false)
   })
 
+  it('could not check from the first failure until a retry answers', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('500')
+    )
+    const { couldNotCheck } = setup()
+    expect(couldNotCheck.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(couldNotCheck.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(couldNotCheck.value).toBe(false)
+  })
+
+  it('could not check once a check runs past the backstop without an answer', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    const { couldNotCheck } = setup()
+
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS - 1)
+    expect(couldNotCheck.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(couldNotCheck.value).toBe(true)
+  })
+
+  it('keeps the answer, not could-not-check, when a later re-check fails', async () => {
+    vi.useFakeTimers()
+    const { couldNotCheck } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('500')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(couldNotCheck.value).toBe(false)
+  })
+
   it('stays settled when a later re-check fails', async () => {
     vi.useFakeTimers()
     const { isChecking } = setup()

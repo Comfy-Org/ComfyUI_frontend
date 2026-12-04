@@ -70,7 +70,7 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 }
 
 /**
- * Which deployments, and Comfy Cloud, can run the open workflow, and isChecking until the first answer.
+ * Which deployments, and Comfy Cloud, can run the open workflow, isChecking until the first answer, and couldNotCheck once a check for it failed or ran past the backstop with no answer yet.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -146,6 +146,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     compatibility: DeploymentCompatibility
   } | null>(null)
   const settledKey = shallowRef<string | null>(null)
+  const failedKey = shallowRef<string | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
 
@@ -155,6 +156,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       const check = ++latestCheck
       answer.value = null
       settledKey.value = null
+      failedKey.value = null
       const current = request.value
       if (key === null || current === null) return
       let recheck: ReturnType<typeof setTimeout> | undefined
@@ -163,6 +165,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         clearTimeout(backstop)
         backstop = setTimeout(() => {
           settledKey.value = key
+          failedKey.value = key
         }, CHECKING_BACKSTOP_MS)
       }
       onCleanup(() => {
@@ -192,6 +195,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         } catch (error) {
           if (check === latestCheck) {
             clearTimeout(backstop)
+            failedKey.value = key
             if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
               scheduleRecheck(attempt)
             } else {
@@ -234,6 +238,13 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     return missingMark(entry.missing_node_types)
   }
 
+  const couldNotCheck = computed(
+    () =>
+      requestKey.value !== null &&
+      compatibility.value === null &&
+      failedKey.value === requestKey.value
+  )
+
   const isChecking = computed(
     () => requestKey.value !== null && settledKey.value !== requestKey.value
   )
@@ -245,5 +256,11 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
   })
 
-  return { compatibility, markFor, isChecking, deploymentsThatRunIt }
+  return {
+    compatibility,
+    markFor,
+    isChecking,
+    couldNotCheck,
+    deploymentsThatRunIt
+  }
 })

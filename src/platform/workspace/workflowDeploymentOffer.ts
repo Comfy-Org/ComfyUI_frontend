@@ -7,6 +7,12 @@ export type MarkFor = (
   deploymentId: string | null
 ) => DeploymentCompatibilityMark | null
 
+/** The compatibility check as the offer reads it: its marks, and whether it could not answer. */
+export interface CompatibilityCheck {
+  markFor: MarkFor
+  couldNotCheck: () => boolean
+}
+
 /** The open workflow's node types, and the ones the editor found missing, as the check names them. */
 export interface CheckedWorkflow {
   nodeTypes: readonly string[]
@@ -59,12 +65,29 @@ export function canSwitchTo(choice: DeploymentChoice): boolean {
   return runs(choice) && switchableNow(choice.deployment)
 }
 
-/** What the dialog for a workflow Comfy Cloud lacks nodes for offers, from the compatibility check's answer; a switch lists the deployments it can pick first, and it offers a new build once no deployment is confirmed to run the workflow, so an unknown deployment does not hold the offer back. */
+/** Whether the offer falls back to the editor's own missing list: the check could not answer, and the editor found nodes Comfy Cloud lacks. */
+export function offersFromEditorList(
+  markFor: MarkFor,
+  workflow: CheckedWorkflow,
+  couldNotCheck: boolean
+): boolean {
+  return (
+    couldNotCheck &&
+    markFor(null) === null &&
+    workflow.missingNodeTypes.length > 0
+  )
+}
+
+/** What the dialog for a workflow Comfy Cloud lacks nodes for offers, from the compatibility check's answer; a switch lists the deployments it can pick first, and it offers a new build once no deployment is confirmed to run the workflow, so an unknown deployment does not hold the offer back. When the check could not answer, it offers a new build for the nodes the editor found missing. */
 export function workflowDeploymentOffer(
   deployments: readonly WorkspaceDeployment[],
   markFor: MarkFor,
-  workflow: CheckedWorkflow
+  workflow: CheckedWorkflow,
+  couldNotCheck = false
 ): WorkflowDeploymentOffer {
+  if (offersFromEditorList(markFor, workflow, couldNotCheck)) {
+    return { kind: 'noneRunIt' }
+  }
   if (
     !answersForWorkflow(markFor, workflow) ||
     markFor(null)?.kind !== 'missing'

@@ -53,7 +53,7 @@ const { entry = 'workflow_dialog' } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { markFor } = useDeploymentCompatibility()
+const { markFor, couldNotCheck } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
 
 const missingNodes = nodesNeedingDeployment(
@@ -74,7 +74,8 @@ const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
   const current = workflowDeploymentOffer(
     deploymentPickStore.deployments,
     markFor,
-    checkedWorkflow
+    checkedWorkflow,
+    couldNotCheck.value
   )
   if (!shownOffer) return current
   const keepShown =

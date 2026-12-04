@@ -34,6 +34,7 @@ interface OfferCase {
   when: string
   cloud?: DeploymentCompatibilityMark | null
   workflow?: CheckedWorkflow
+  couldNotCheck?: boolean
   marks: Record<string, DeploymentCompatibilityMark | null>
   offer: { kind: string; ids?: string[] }
 }
@@ -43,6 +44,21 @@ const CASES: OfferCase[] = [
     when: 'the check has not answered',
     cloud: null,
     marks: { a: null, b: null },
+    offer: { kind: 'unchecked' }
+  },
+  {
+    when: 'the check could not answer, from the editor’s missing list',
+    cloud: null,
+    couldNotCheck: true,
+    marks: { a: null, b: null },
+    offer: { kind: 'noneRunIt' }
+  },
+  {
+    when: 'the check could not answer and the editor finds nothing missing',
+    cloud: null,
+    couldNotCheck: true,
+    workflow: { ...WORKFLOW, missingNodeTypes: [] },
+    marks: { a: null },
     offer: { kind: 'unchecked' }
   },
   {
@@ -135,11 +151,18 @@ const CASES: OfferCase[] = [
 describe(workflowDeploymentOffer, () => {
   it.for(CASES)(
     'offers $offer.kind when $when',
-    ({ cloud = MISSING, workflow = WORKFLOW, marks, offer }) => {
+    ({
+      cloud = MISSING,
+      workflow = WORKFLOW,
+      couldNotCheck = false,
+      marks,
+      offer
+    }) => {
       const result = workflowDeploymentOffer(
         Object.keys(marks).map(deployment),
         (id) => (id === null ? cloud : (marks[id] ?? null)),
-        workflow
+        workflow,
+        couldNotCheck
       )
 
       expect({

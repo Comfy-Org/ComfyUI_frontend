@@ -20,7 +20,7 @@ export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
   const missingNodesErrorStore = useMissingNodesErrorStore()
-  const { markFor, isChecking } = useDeploymentCompatibility()
+  const { markFor, isChecking, couldNotCheck } = useDeploymentCompatibility()
 
   const offer = computed<IssuesToastBuildOffer | null>(() => {
     if (!needsDeployment.value) return null
@@ -33,7 +33,8 @@ export function useIssuesToastBuildOffer() {
         nodesNeedingDeployment(
           missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
         )
-      )
+      ),
+      couldNotCheck.value
     )
     if (workflowOffer.kind === 'switch') {
       return {

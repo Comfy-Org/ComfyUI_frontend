@@ -138,11 +138,11 @@ useBrowserTabTitle()
 useDesktopCloudNotification()
 useSafeExtensionBootNotice()
 if (isCloud) {
-  const { markFor } = useDeploymentCompatibility()
+  const { markFor, couldNotCheck } = useDeploymentCompatibility()
+  const check = { markFor, couldNotCheck: () => couldNotCheck.value }
   onBeforeUnmount(
     setMissingNodesNotice(
-      (nodeTypes, opening) =>
-        void noticeMissingNodes(nodeTypes, markFor, opening)
+      (nodeTypes, opening) => void noticeMissingNodes(nodeTypes, check, opening)
     )
   )
 }

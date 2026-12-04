@@ -34,13 +34,17 @@ const marks = await vi.hoisted(async () => {
 })
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
-  () => ({
-    workflowNodeTypes: vi.fn(() => []),
-    useDeploymentCompatibility: () =>
-      fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
-        markFor: (id: string | null) => marks.get(id ?? '') ?? null
-      })
-  })
+  async () => {
+    const { computed } = await import('vue')
+    return {
+      workflowNodeTypes: vi.fn(() => []),
+      useDeploymentCompatibility: () =>
+        fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
+          markFor: (id: string | null) => marks.get(id ?? '') ?? null,
+          couldNotCheck: computed(() => false)
+        })
+    }
+  }
 )
 
 vi.mock(import('@/platform/workspace/openWorkflowForCheck'), () => ({
