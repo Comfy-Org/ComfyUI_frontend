@@ -5,6 +5,7 @@ type DeploymentStatus = WorkspaceDeployment['status']
 
 interface HeldStatus {
   status: DeploymentStatus
+  heldAt: number
   heldUntil: number
 }
 
@@ -24,6 +25,7 @@ export function holdStatus(
 ): HeldStatuses {
   return new Map(held).set(deploymentId, {
     status,
+    heldAt: now,
     heldUntil:
       held.get(deploymentId)?.heldUntil ?? now + DEPLOYMENT_LISTING_CACHE_MS
   })
@@ -45,7 +47,7 @@ export function withHeldStatuses(
   })
 }
 
-/** Keeps a held status while the listing was asked for inside the cache window and still says `ready`. */
+/** Keeps a held status against a listing asked for before it, or inside the cache window while it still says `ready`. */
 export function releaseHeldStatuses(
   held: HeldStatuses,
   deployments: readonly WorkspaceDeployment[],
@@ -54,6 +56,7 @@ export function releaseHeldStatuses(
   if (held.size === 0) return held
   return new Map(
     [...held].filter(([deploymentId, kept]) => {
+      if (requestedAt < kept.heldAt) return true
       if (requestedAt >= kept.heldUntil) return false
       const listed = deployments.find((d) => d.deployment_id === deploymentId)
       return listed?.status === 'ready'

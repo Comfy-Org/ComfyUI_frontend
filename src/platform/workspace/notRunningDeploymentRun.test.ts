@@ -240,6 +240,26 @@ describe('handledNotRunningDeployment', () => {
     expect(statusOf(PICKED)).toBe('stopped')
   })
 
+  it('keeps a starting hold when a listing asked for before the Start lands showing the deployment stopped', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    const store = useDeploymentPickStore()
+    let answerEarlier: (listing: WorkspaceDeploymentList) => void = () => {}
+    vi.spyOn(workspaceApi, 'listDeployments').mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerEarlier = resolve
+      })
+    )
+    const earlier = store.load()
+    vi.advanceTimersByTime(1)
+    store.holdStatus(PICKED, 'starting')
+
+    answerEarlier(listingWith('stopped'))
+    await earlier
+
+    expect(statusOf(PICKED)).toBe('starting')
+  })
+
   it('keeps the window of the original refusal when a Start re-holds the deployment as starting', async () => {
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())
