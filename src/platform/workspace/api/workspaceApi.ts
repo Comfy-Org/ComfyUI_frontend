@@ -39,6 +39,7 @@ import {
   zWorkspaceDeploymentCpuServer
 } from '@comfyorg/ingest-types/zod'
 import {
+  DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS,
   DEPLOYMENT_LISTING_TIMEOUT_MS,
   DEPLOYMENT_START_TIMEOUT_MS
 } from './deploymentListingTimeouts'
@@ -437,7 +438,7 @@ export const workspaceApi = {
       const response = await workspaceApiClient.post<unknown>(
         ingestApiUrl(`/workspaces/${workspaceId}/deployments/compatibility`),
         { node_types: nodeTypes } satisfies DeploymentCompatibilityRequest,
-        auth
+        { ...auth, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS }
       )
       return zDeploymentCompatibility.parse(response.data)
     } catch (err) {

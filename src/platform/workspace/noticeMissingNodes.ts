@@ -10,6 +10,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
+import { UNKNOWN_RECHECK_DELAYS_MS } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { waitForDeploymentListing } from '@/platform/workspace/composables/waitForDeploymentPick'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
@@ -30,8 +31,11 @@ import type {
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
-/** How long the dialog waits for the compatibility check to settle what to offer before it stays closed, long enough for the first re-check of an unknown deployment. */
-export const COMPATIBILITY_WAIT_MS = 8000
+const RECHECK_ROUND_TRIPS_MS = 3000
+
+/** How long the dialog waits for the compatibility check to settle what to offer before it stays closed: the first re-check's delay plus time for both requests. */
+export const COMPATIBILITY_WAIT_MS =
+  UNKNOWN_RECHECK_DELAYS_MS[0] + RECHECK_ROUND_TRIPS_MS
 
 function offerSettled(markFor: MarkFor, workflow: CheckedWorkflow): boolean {
   return (

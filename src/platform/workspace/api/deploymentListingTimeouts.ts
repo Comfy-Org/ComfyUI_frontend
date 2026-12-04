@@ -47,3 +47,6 @@ export const DEPLOYMENT_START_POLL_MS = 5_000
 export const DEPLOYMENT_VERSION_WATCH_MS = 30_000
 
 export const DEPLOYMENT_VERSION_FOCUS_GAP_MS = 10_000
+
+/** How long the compatibility check may take once sent, so a stalled check fails and stops showing as checking. */
+export const DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS = 15_000

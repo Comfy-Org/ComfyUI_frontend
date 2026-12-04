@@ -54,14 +54,20 @@ export function workflowNodeTypes(graph: LGraph): string[] {
   return [...types].sort()
 }
 
-const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [5_000, 10_000, 20_000]
+export const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [
+  5_000, 10_000, 20_000
+]
+
+function unknownDeploymentIds(
+  compatibility: DeploymentCompatibility
+): string[] {
+  return compatibility.deployments
+    .filter((d) => d.unknown)
+    .map((d) => d.deployment_id)
+}
 
 /** How long a check counts as checking when it neither answers nor fails. */
 export const CHECKING_BACKSTOP_MS = 20_000
-
-function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
-  return compatibility.deployments.some((d) => d.unknown)
-}
 
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
   return missing.length === 0
@@ -72,9 +78,9 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 /**
  * Which of the workspace's deployments, and Comfy Cloud, can run the open
  * workflow. Off, it loads nothing, asks nothing and marks nothing.
- * isChecking holds from each new check until it answers with no unknown
- * deployment, answers its first re-check, fails, or runs past
- * CHECKING_BACKSTOP_MS.
+ * isChecking holds from each new check until every deployment it could not
+ * check has had a re-check, the check fails with no re-check left, or
+ * CHECKING_BACKSTOP_MS passes with no new answer.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -148,7 +154,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   const answer = shallowRef<{
     key: string
     compatibility: DeploymentCompatibility
-    rechecked: boolean
+    stillUnknown: ReadonlySet<string>
   } | null>(null)
   const settledKey = shallowRef<string | null>(null)
   let checkFailureReported = false
@@ -163,14 +169,27 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       const current = request.value
       if (key === null || current === null) return
       let recheck: ReturnType<typeof setTimeout> | undefined
-      const backstop = setTimeout(() => {
-        settledKey.value = key
-      }, CHECKING_BACKSTOP_MS)
+      let backstop: ReturnType<typeof setTimeout> | undefined
+      const restartBackstop = () => {
+        clearTimeout(backstop)
+        backstop = setTimeout(() => {
+          settledKey.value = key
+        }, CHECKING_BACKSTOP_MS)
+      }
+      restartBackstop()
       onCleanup(() => {
         latestCheck++
         clearTimeout(recheck)
         clearTimeout(backstop)
       })
+      const unknownBefore = new Set<string>()
+      const scheduleRecheck = (attempt: number) => {
+        if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
+        recheck = setTimeout(
+          () => void ask(attempt + 1),
+          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+        )
+      }
       const ask = async (attempt: number) => {
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
@@ -178,21 +197,27 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             current.nodeTypes
           )
           if (check !== latestCheck) return
-          answer.value = { key, compatibility, rechecked: attempt > 0 }
-          if (!hasUnknownDeployment(compatibility) || attempt > 0) {
+          const unknownNow = unknownDeploymentIds(compatibility)
+          const stillUnknown = new Set(
+            unknownNow.filter((id) => unknownBefore.has(id))
+          )
+          answer.value = { key, compatibility, stillUnknown }
+          for (const id of unknownNow) unknownBefore.add(id)
+          if (unknownNow.every((id) => stillUnknown.has(id))) {
             settledKey.value = key
+          } else {
+            restartBackstop()
           }
-          if (
-            hasUnknownDeployment(compatibility) &&
-            attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          ) {
-            recheck = setTimeout(
-              () => void ask(attempt + 1),
-              UNKNOWN_RECHECK_DELAYS_MS[attempt]
-            )
-          }
+          if (unknownNow.length > 0) scheduleRecheck(attempt)
         } catch (error) {
-          if (check === latestCheck) settledKey.value = key
+          if (check === latestCheck) {
+            if (attempt > 0 && attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
+              scheduleRecheck(attempt)
+              restartBackstop()
+            } else {
+              settledKey.value = key
+            }
+          }
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
@@ -229,7 +254,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
     if (!entry) return null
     if (entry.unknown) {
-      return currentAnswer.value?.rechecked
+      return currentAnswer.value?.stillUnknown.has(deploymentId)
         ? { kind: 'unknown', rechecked: true }
         : { kind: 'unknown' }
     }

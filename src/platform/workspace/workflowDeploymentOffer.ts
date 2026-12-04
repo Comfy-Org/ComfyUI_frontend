@@ -19,7 +19,7 @@ export interface DeploymentChoice {
   mark: DeploymentCompatibilityMark | null
 }
 
-type WorkflowDeploymentOffer =
+export type WorkflowDeploymentOffer =
   | { kind: 'switch'; choices: DeploymentChoice[] }
   | { kind: 'noneRunIt' }
   | { kind: 'unchecked' }
