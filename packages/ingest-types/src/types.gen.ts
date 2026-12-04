@@ -313,6 +313,181 @@ export type AgentAttachmentBoundsExceeded = {
   type: 'ATTACHMENT_BOUNDS_EXCEEDED'
 }
 
+/**
+ * Full-list mode (`view=full`). Every template of the surface and language, grouped by category in the order of the static `/templates/index.json`. Additive only: clients ignore fields they do not know. Its required fields (`categories`) never appear in `CatalogTemplatesPage`, which keeps the 200 `oneOf` exclusive.
+ */
+export type CatalogTemplatesFullList = {
+  /**
+   * Names the catalog state. Two pods with the same catalog state give the same id. Not a version to pin.
+   */
+  snapshot_id: string
+  logoUrls: CatalogTemplateLogoUrls
+  categories: Array<CatalogTemplateCategory>
+}
+
+/**
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ */
+export type CatalogTemplateLogoUrls = {
+  [key: string]: string
+}
+
+/**
+ * One category of the static file. A category title is translated one time per group, so a template without a translation cannot create a second category.
+ */
+export type CatalogTemplateCategory = {
+  moduleName: string
+  /**
+   * Translated group name, for example 基礎 for Foundation, or English. Templates are grouped by the English name.
+   */
+  category?: string
+  /**
+   * Translated category title, or English
+   */
+  title: string
+  type?: string
+  icon?: string
+  isEssential?: boolean
+  templates: Array<CatalogTemplate>
+}
+
+/**
+ * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
+ */
+export type CatalogTemplate = {
+  /**
+   * The stable template name, for example `image_z_image_turbo`. Deep links and telemetry use it.
+   */
+  name: string
+  title: string
+  /**
+   * The long description when one exists, else the description. Translated when a translation exists.
+   */
+  description: string
+  /**
+   * The thumbnail's media type, for example `image`. With no thumbnail it comes from `mediaSubtype`: mp3, wav, flac and ogg give `audio`, mp4, webm and mov give `video`, and any other value gives `image`.
+   */
+  mediaType: string
+  mediaSubtype: string
+  thumbnailVariant?: string
+  tags?: Array<string>
+  models?: Array<string>
+  date?: string
+  searchRank?: number
+  /**
+   * Download size in bytes. A plain JSON number with no format, as in the static index.json, so generated clients keep it exact (Go int) and sort it with number math (zod number, never BigInt).
+   */
+  size?: number
+  /**
+   * Popularity: the template's Cloud runs over the last 14 days once the usage sync has run, else the record's own value
+   */
+  usage?: number
+  openSource?: boolean
+  isApp?: boolean
+  requiresCustomNodes?: Array<string>
+  /**
+   * Left out on `cloud_templates`. On `local_templates` it holds only `local`, `desktop`, `mac` or `windows`.
+   */
+  includeOnDistributions?: Array<string>
+  /**
+   * The template's sample input and output ports, as in the static file
+   */
+  io?: {
+    [key: string]: unknown
+  }
+  tutorialUrl?: string
+  minComfyUIVersion?: string
+  logos?: Array<{
+    provider: string | Array<string>
+  }>
+  /**
+   * Path to the graph in catalog media, `/api/v1/catalog/media/<uid>/<version>`
+   */
+  workflowUrl: string
+  /**
+   * SHA-256 of the graph file, lower-case hex
+   */
+  workflowSha256: string
+  /**
+   * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
+   */
+  thumbnailUrls: Array<string>
+  inputUrls: CatalogTemplateFileUrls
+  /**
+   * Sample input file name to its SHA-256, lower-case hex. It has exactly the keys of `inputUrls`.
+   */
+  inputSha256: {
+    [key: string]: string
+  }
+}
+
+/**
+ * Sample input file name to its path in catalog media. A file that catalog media cannot store has no entry, and the client keeps its old path.
+ */
+export type CatalogTemplateFileUrls = {
+  [key: string]: string
+}
+
+/**
+ * One query-mode item. Every field of a full-list template, plus its category key and title.
+ */
+export type CatalogTemplatePageItem = CatalogTemplate & {
+  category: {
+    key: string
+    title: string
+  }
+}
+
+/**
+ * Query mode (the default). One ranked page. Facets and `logoUrls` come on the first page only. Each facet is counted with its own filter removed. Additive only.
+ */
+export type CatalogTemplatesPage = {
+  snapshot_id: string
+  /**
+   * Templates that match the query
+   */
+  total: number
+  /**
+   * First page only. Templates in the selected category and `is_app` scope (and `distribution` on `local_templates`) before the search and the filters: the modal's "Showing n of total".
+   */
+  scope_total?: number
+  items: Array<CatalogTemplatePageItem>
+  /**
+   * Absent on the last page
+   */
+  next_cursor?: string
+  logoUrls?: CatalogTemplateLogoUrls
+  facets?: CatalogTemplateFacets
+}
+
+/**
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
+ */
+export type CatalogTemplateFacets = {
+  categories: Array<{
+    key: string
+    title?: string
+    type?: string
+    icon?: string
+    /**
+     * The sidebar group of a real category: the group's key and its translated title, for example `{"key": "foundation", "title": "基礎"}`. The app shows each category under its group in facet order. All, Popular, Basics and Partner Nodes carry none.
+     */
+    group?: {
+      key: string
+      title: string
+    }
+    count: number
+  }>
+  models: CatalogTemplateFacetValues
+  tags: CatalogTemplateFacetValues
+  runs_on: CatalogTemplateFacetValues
+}
+
+export type CatalogTemplateFacetValues = Array<{
+  value: string
+  count: number
+}>
+
 export type AgentAttachmentError =
   | ({
       type: 'ATTACHMENT_TYPE_NOT_ACCEPTED'
@@ -24736,6 +24911,137 @@ export type ListCccWebsiteModelDirectoryResponses = {
 
 export type ListCccWebsiteModelDirectoryResponse =
   ListCccWebsiteModelDirectoryResponses[keyof ListCccWebsiteModelDirectoryResponses]
+
+export type ListCatalogTemplatesData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query: {
+    /**
+     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     */
+    surface: 'cloud_templates' | 'local_templates'
+    /**
+     * The mode. `page` (the default) is query mode. `full` returns the whole list.
+     */
+    view?: 'page' | 'full'
+    /**
+     * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+     */
+    locale?:
+      | 'en'
+      | 'zh'
+      | 'zh-TW'
+      | 'ru'
+      | 'ja'
+      | 'ko'
+      | 'fr'
+      | 'es'
+      | 'ar'
+      | 'tr'
+      | 'pt-BR'
+      | 'fa'
+      | 'he'
+      | 'it'
+    /**
+     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it. Cloud does not.
+     */
+    comfyui_version?: string
+    /**
+     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     */
+    distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
+    /**
+     * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+     */
+    q?: string
+    /**
+     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+     */
+    category?: string
+    /**
+     * Query mode. Model names. Values are OR. Parameters are AND.
+     */
+    model?: Array<string>
+    /**
+     * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+     */
+    tag?: Array<string>
+    /**
+     * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+     */
+    runs_on?: Array<string>
+    /**
+     * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+     */
+    media_type?: Array<string>
+    /**
+     * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+     */
+    name?: Array<string>
+    /**
+     * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+     */
+    is_app?: boolean
+    /**
+     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+     */
+    sort?:
+      | 'default'
+      | 'recommended'
+      | 'popular'
+      | 'newest'
+      | 'alphabetical'
+      | 'size'
+      | 'relevance'
+    /**
+     * Query mode. Items on one page.
+     */
+    limit?: number
+    /**
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+     */
+    cursor?: string
+  }
+  url: '/api/v1/catalog/templates'
+}
+
+export type ListCatalogTemplatesErrors = {
+  /**
+   * `INVALID_REQUEST`: an unknown, repeated or invalid parameter, a query string the server cannot parse, a query parameter with `view=full`, or `sort=relevance` without `q`
+   */
+  400: ErrorResponse
+  /**
+   * Sent by the edge to a public caller over the per-IP limit, or by the origin when its search lane is full (a request with `q`), in the same JSON error format
+   */
+  429: ErrorResponse
+  /**
+   * `CATALOG_NOT_READY`: the pod has no snapshot yet, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. A client must treat any 503 as not ready
+   */
+  503: ErrorResponse
+}
+
+export type ListCatalogTemplatesError =
+  ListCatalogTemplatesErrors[keyof ListCatalogTemplatesErrors]
+
+export type ListCatalogTemplatesResponses = {
+  /**
+   * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
+   */
+  200: CatalogTemplatesFullList | CatalogTemplatesPage
+}
+
+export type ListCatalogTemplatesResponse =
+  ListCatalogTemplatesResponses[keyof ListCatalogTemplatesResponses]
 
 export type GetCatalogOpenApiData = {
   body?: never

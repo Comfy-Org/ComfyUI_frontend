@@ -398,6 +398,131 @@ export const zAgentPendingAskBase = z.object({
 })
 
 /**
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ */
+export const zCatalogTemplateLogoUrls = z.record(z.string(), z.string())
+
+/**
+ * Sample input file name to its path in catalog media. A file that catalog media cannot store has no entry, and the client keeps its old path.
+ */
+export const zCatalogTemplateFileUrls = z.record(z.string(), z.string())
+
+/**
+ * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
+ */
+export const zCatalogTemplate = z.object({
+  name: z.string(),
+  title: z.string(),
+  description: z.string(),
+  mediaType: z.string(),
+  mediaSubtype: z.string(),
+  thumbnailVariant: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  models: z.array(z.string()).optional(),
+  date: z.string().optional(),
+  searchRank: z.number().optional(),
+  size: z.int().optional(),
+  usage: z.number().optional(),
+  openSource: z.boolean().optional(),
+  isApp: z.boolean().optional(),
+  requiresCustomNodes: z.array(z.string()).optional(),
+  includeOnDistributions: z.array(z.string()).optional(),
+  io: z.record(z.string(), z.unknown()).optional(),
+  tutorialUrl: z.string().optional(),
+  minComfyUIVersion: z.string().optional(),
+  logos: z
+    .array(
+      z.object({
+        provider: z.union([z.string(), z.array(z.string())])
+      })
+    )
+    .optional(),
+  workflowUrl: z.string(),
+  workflowSha256: z.string(),
+  thumbnailUrls: z.array(z.string()).max(2),
+  inputUrls: zCatalogTemplateFileUrls,
+  inputSha256: z.record(z.string(), z.string())
+})
+
+/**
+ * One category of the static file. A category title is translated one time per group, so a template without a translation cannot create a second category.
+ */
+export const zCatalogTemplateCategory = z.object({
+  moduleName: z.string(),
+  category: z.string().optional(),
+  title: z.string(),
+  type: z.string().optional(),
+  icon: z.string().optional(),
+  isEssential: z.boolean().optional(),
+  templates: z.array(zCatalogTemplate)
+})
+
+/**
+ * Full-list mode (`view=full`). Every template of the surface and language, grouped by category in the order of the static `/templates/index.json`. Additive only: clients ignore fields they do not know. Its required fields (`categories`) never appear in `CatalogTemplatesPage`, which keeps the 200 `oneOf` exclusive.
+ */
+export const zCatalogTemplatesFullList = z.object({
+  snapshot_id: z.string(),
+  logoUrls: zCatalogTemplateLogoUrls,
+  categories: z.array(zCatalogTemplateCategory)
+})
+
+/**
+ * One query-mode item. Every field of a full-list template, plus its category key and title.
+ */
+export const zCatalogTemplatePageItem = zCatalogTemplate.and(
+  z.object({
+    category: z.object({
+      key: z.string(),
+      title: z.string()
+    })
+  })
+)
+
+export const zCatalogTemplateFacetValues = z.array(
+  z.object({
+    value: z.string(),
+    count: z.int()
+  })
+)
+
+/**
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
+ */
+export const zCatalogTemplateFacets = z.object({
+  categories: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string().optional(),
+      type: z.string().optional(),
+      icon: z.string().optional(),
+      group: z
+        .object({
+          key: z.string(),
+          title: z.string()
+        })
+        .optional(),
+      count: z.int()
+    })
+  ),
+  models: zCatalogTemplateFacetValues,
+  tags: zCatalogTemplateFacetValues,
+  runs_on: zCatalogTemplateFacetValues
+})
+
+/**
+ * Query mode (the default). One ranked page. Facets and `logoUrls` come on the first page only. Each facet is counted with its own filter removed. Additive only.
+ */
+export const zCatalogTemplatesPage = z.object({
+  snapshot_id: z.string(),
+  total: z.int(),
+  scope_total: z.int().optional(),
+  items: z.array(zCatalogTemplatePageItem),
+  next_cursor: z.string().optional(),
+  logoUrls: zCatalogTemplateLogoUrls.optional(),
+  facets: zCatalogTemplateFacets.optional()
+})
+
+/**
  * A pending `ask_user` prompt. It carries no context.
  */
 export const zAgentPendingAskUser = zAgentPendingAskBase.and(
@@ -9148,6 +9273,73 @@ export const zManageQueueBody = zQueueManageRequest
 export const zManageQueueHeaders = z.object({
   'X-Comfy-Project-ID': z.string().optional()
 })
+
+export const zListCatalogTemplatesHeaders = z.object({
+  'Comfy-Usage-Source': z.string().max(64).optional(),
+  'If-None-Match': z.string().max(512).optional()
+})
+
+export const zListCatalogTemplatesQuery = z.object({
+  surface: z.enum(['cloud_templates', 'local_templates']),
+  view: z.enum(['page', 'full']).optional().default('page'),
+  locale: z
+    .enum([
+      'en',
+      'zh',
+      'zh-TW',
+      'ru',
+      'ja',
+      'ko',
+      'fr',
+      'es',
+      'ar',
+      'tr',
+      'pt-BR',
+      'fa',
+      'he',
+      'it'
+    ])
+    .optional()
+    .default('en'),
+  comfyui_version: z
+    .string()
+    .max(32)
+    .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+    .optional(),
+  distribution: z
+    .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+    .max(4)
+    .optional(),
+  q: z.string().max(200).optional(),
+  category: z.string().max(300).optional(),
+  model: z.array(z.string().max(300)).max(20).optional(),
+  tag: z.array(z.string().max(300)).max(20).optional(),
+  runs_on: z.array(z.string().max(300)).max(20).optional(),
+  media_type: z.array(z.string().max(32)).max(20).optional(),
+  name: z.array(z.string().max(200)).max(50).optional(),
+  is_app: z.boolean().optional(),
+  sort: z
+    .enum([
+      'default',
+      'recommended',
+      'popular',
+      'newest',
+      'alphabetical',
+      'size',
+      'relevance'
+    ])
+    .optional(),
+  limit: z.int().gte(1).lte(100).optional().default(24),
+  cursor: z.string().max(2048).optional()
+})
+
+/**
+ * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
+ */
+export const zListCatalogTemplatesResponse = z.union([
+  zCatalogTemplatesFullList,
+  zCatalogTemplatesPage
+])
 
 /**
  * Success
