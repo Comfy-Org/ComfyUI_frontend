@@ -446,7 +446,7 @@ describe('replyAssetResultItem', () => {
       distribution.isCloud = isCloud
 
       const item = replyAssetResultItem({
-        url: 'https://x/y?filename=a.mp4',
+        url: `${window.location.origin}/api/view?filename=a.mp4&type=output`,
         filename: 'a.mp4',
         kind: 'video'
       })
@@ -454,6 +454,62 @@ describe('replyAssetResultItem', () => {
       expect(item.filenameIsDisplayName).toBe(expected)
     }
   )
+
+  it('keeps the subfolder and type of a local /view url so VHS finds the file', () => {
+    distribution.isCloud = false
+
+    const item = replyAssetResultItem({
+      url: '/api/view?filename=kling_seg1_00001_.mp4&subfolder=video&type=temp',
+      filename: 'kling_seg1_00001_.mp4',
+      kind: 'video'
+    })
+
+    expect(item).toMatchObject({
+      filename: 'kling_seg1_00001_.mp4',
+      subfolder: 'video',
+      type: 'temp',
+      filenameIsDisplayName: false
+    })
+  })
+
+  it.for([
+    {
+      case: 'an asset route',
+      url: '/api/assets/abc/content',
+      filename: 'content'
+    },
+    {
+      case: 'an external link',
+      url: 'https://cdn.example.com/out/clip.mp4',
+      filename: 'clip.mp4'
+    },
+    {
+      case: 'a /view url on another origin',
+      url: 'https://other.example.com/api/view?filename=clip.mp4&subfolder=video&type=output',
+      filename: 'clip.mp4'
+    }
+  ])(
+    'off Cloud, plays the url itself when it is not a /view url ($case)',
+    ({ url, filename }) => {
+      distribution.isCloud = false
+
+      const item = replyAssetResultItem({ url, filename, kind: 'video' })
+
+      expect(item.filenameIsDisplayName).toBe(true)
+    }
+  )
+
+  it('falls back to the output type when a /view url names an unknown one', () => {
+    distribution.isCloud = false
+
+    const item = replyAssetResultItem({
+      url: '/api/view?filename=clip.mp4&type=bogus',
+      filename: 'clip.mp4',
+      kind: 'video'
+    })
+
+    expect(item.type).toBe('output')
+  })
 
   it('pins the exact source url and classifies from the filename', () => {
     const item = replyAssetResultItem({

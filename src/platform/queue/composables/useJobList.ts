@@ -223,6 +223,7 @@ export function useJobList() {
   const allTasksSorted = computed<TaskItemImpl[]>(() => {
     const all = [
       ...queueStore.pendingTasks,
+      ...queueStore.heldTasks,
       ...queueStore.runningTasks,
       ...queueStore.historyTasks
     ]
@@ -242,6 +243,10 @@ export function useJobList() {
     tasksWithJobState.value.some(({ state }) => state === 'failed')
   )
 
+  const hasHeldJobs = computed(() =>
+    tasksWithJobState.value.some(({ state }) => state === 'held')
+  )
+
   watch(
     () => hasFailedJobs.value,
     (hasFailed) => {
@@ -251,12 +256,20 @@ export function useJobList() {
     }
   )
 
+  watch(hasHeldJobs, (hasHeld) => {
+    if (!hasHeld && selectedJobTab.value === 'OnHold') {
+      selectedJobTab.value = 'All'
+    }
+  })
+
   const filteredTaskEntries = computed<TaskWithState[]>(() => {
     let entries = tasksWithJobState.value
     if (selectedJobTab.value === 'Completed') {
       entries = entries.filter(({ state }) => state === 'completed')
     } else if (selectedJobTab.value === 'Failed') {
       entries = entries.filter(({ state }) => state === 'failed')
+    } else if (selectedJobTab.value === 'OnHold') {
+      entries = entries.filter(({ state }) => state === 'held')
     }
 
     if (selectedWorkflowFilter.value === 'current') {
@@ -326,6 +339,7 @@ export function useJobList() {
         iconName: display.iconName,
         iconImageUrl: promptPreviewUrl ?? display.iconImageUrl,
         showClear: display.showClear,
+        canResume: task.job.budget_hold?.can_resume ?? false,
         taskRef: task,
         ...progressFills(progress, modelDownload),
         runningNodeName: progress?.currentNodeName,
@@ -422,6 +436,7 @@ export function useJobList() {
     selectedSortMode,
     searchQuery,
     hasFailedJobs,
+    hasHeldJobs,
     allTasksSorted,
     filteredTasks,
     jobItems,

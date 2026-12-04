@@ -48,6 +48,8 @@ import {
 } from '@/utils/__tests__/nodeErrorHelpers'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
 
 import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
@@ -177,7 +179,7 @@ function seedTwoErrorGroups(pinia: Pinia) {
   })
 }
 
-function renderList(pinia: Pinia) {
+function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
   const user = userEvent.setup()
   const router = createRouter({
     history: createMemoryHistory(),
@@ -187,6 +189,7 @@ function renderList(pinia: Pinia) {
     components: { ErrorGroupList },
     setup() {
       provide(WorkflowErrorManagerKey, createWorkflowErrorManager())
+      if (askAgentPort) provide(AskAgentPortKey, askAgentPort)
       const { selectedItems } = storeToRefs(useCanvasStore(pinia))
       const { focusNode } = useFocusNode()
       return { selectedItems, focusNode }
@@ -566,6 +569,28 @@ describe('ErrorGroupList selection emphasis', () => {
     expect(
       within(hero).getByRole('button', { name: 'Set up a Custom Build' })
     ).toBeInTheDocument()
+  })
+
+  it('puts Ask agent beside Set up a Custom Build, leaving the title and description full width', () => {
+    renderList(showMissingCustomNodesOnComfyCloud(), {
+      canAskAgent: ref(true),
+      askAgentAboutIssues: vi.fn(() => Promise.resolve())
+    })
+
+    const actions = screen.getByTestId('errors-summary-custom-deployment')
+    expect(
+      within(actions).getByRole('button', { name: 'Set up a Custom Build' })
+    ).toBeInTheDocument()
+    expect(
+      within(actions).getByTestId('error-card-ask-agent')
+    ).toBeInTheDocument()
+    expect(screen.getAllByTestId('error-card-ask-agent')).toHaveLength(1)
+    expect(screen.getByTestId('errors-summary-title')).toHaveTextContent(
+      'Setup required'
+    )
+    expect(screen.getByTestId('errors-summary-description')).toHaveTextContent(
+      "Comfy Cloud doesn't have these custom nodes"
+    )
   })
 
   it('keeps the general setup line beside the offer when other setup is also missing', () => {

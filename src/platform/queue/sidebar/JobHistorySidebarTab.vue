@@ -139,7 +139,9 @@ const {
   groupedJobItems
 } = useJobList()
 
-const visibleJobTabs = computed(() => getVisibleJobTabs(hasFailedJobs.value))
+const visibleJobTabs = computed(() =>
+  getVisibleJobTabs({ hasFailedJobs: hasFailedJobs.value })
+)
 
 const displayedJobGroups = computed(() => groupedJobItems.value)
 const runningCount = computed(() => queueStore.runningTasks.length)
