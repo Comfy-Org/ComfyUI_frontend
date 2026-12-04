@@ -228,12 +228,17 @@ describe('useServerTemplateBrowse', () => {
     expect(store.getLogoUrl('OpenAI')).toContain('/api/v1/catalog/media/logo/1')
   })
 
-  it('gives no view after the catalog fails', async () => {
+  it('loads the static list when the catalog fails', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }))
+    const store = useWorkflowTemplatesStore()
+    const loadStatic = vi
+      .spyOn(store, 'loadStaticTemplates')
+      .mockResolvedValue(undefined)
     const { view } = start()
     await vi.advanceTimersByTimeAsync(0)
 
     expect(view.value).toBeUndefined()
     expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http')
+    expect(loadStatic).toHaveBeenCalledOnce()
   })
 })

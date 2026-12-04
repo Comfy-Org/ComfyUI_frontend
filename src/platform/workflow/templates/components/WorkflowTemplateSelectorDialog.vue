@@ -1716,7 +1716,10 @@ const { isLoading: isLoadingTemplates } = useAsyncState(
 )
 
 const isLoading = computed(
-  () => isLoadingTemplates.value || serverView.value?.firstLoad === true
+  () =>
+    isLoadingTemplates.value ||
+    workflowTemplatesStore.loadingStaticTemplates ||
+    serverView.value?.firstLoad === true
 )
 
 whenever(
