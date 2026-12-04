@@ -105,6 +105,7 @@ function createTestI18n() {
           switchBuild: 'Switch build',
           switchBuildTo: 'Switch to {build}',
           createCustomBuild: 'Create Custom Build',
+          checkingBuilds: 'Checking which builds can run this workflow',
           missingNodesOnCloud:
             "Required custom nodes aren't supported on Cloud."
         },
@@ -640,6 +641,21 @@ describe('ErrorOverlay', () => {
       expect(
         screen.getByTestId('error-overlay-custom-build')
       ).not.toHaveAttribute('title')
+    })
+
+    it('holds the Custom Build button disabled and spinning while the check runs', async () => {
+      buildOffer.value = { kind: 'checking' }
+      await showMissingNodesToast()
+
+      const button = screen.getByTestId('error-overlay-custom-build')
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-busy', 'true')
+      expect(button).toHaveTextContent(
+        'Checking which builds can run this workflow'
+      )
+      expect(screen.getByRole('status')).not.toHaveTextContent(
+        'Replace them with supported nodes.'
+      )
     })
 
     it('offers no Custom Build on a toast that shows no missing nodes', async () => {

@@ -26,6 +26,7 @@ const MISSING: DeploymentCompatibilityMark = {
 
 const needsDeployment = ref(true)
 const marks = ref<Record<string, DeploymentCompatibilityMark | null>>({})
+const checking = ref(false)
 
 function loadDeployments(names: string[]) {
   useDeploymentPickStore().state = reduceDeploymentPick(
@@ -47,12 +48,14 @@ function loadDeployments(names: string[]) {
 beforeEach(() => {
   needsDeployment.value = true
   marks.value = { cloud: MISSING }
+  checking.value = false
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
     computed(() => needsDeployment.value)
   )
   vi.mocked(useDeploymentCompatibility).mockReturnValue({
     compatibility: computed(() => null),
     markFor: (id: string | null) => marks.value[id ?? 'cloud'] ?? null,
+    isChecking: computed(() => checking.value),
     deploymentsThatRunIt: computed(() => null)
   })
   vi.mocked(openWorkflowForCheck).mockReturnValue({
@@ -99,6 +102,37 @@ describe('useIssuesToastBuildOffer', () => {
     }
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+  })
+
+  it('shows the offer checking while the check has not answered for every build', () => {
+    loadDeployments(['Sketch Lab', 'Portrait Studio'])
+    checking.value = true
+    marks.value = {
+      ...marks.value,
+      'Sketch Lab': MISSING
+    }
+
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'checking'
+    })
+  })
+
+  it('shows the offer checking before the check first answers', () => {
+    loadDeployments(['Sketch Lab'])
+    checking.value = true
+    marks.value = {}
+
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'checking'
+    })
+  })
+
+  it('shows no checking offer once the check finds Comfy Cloud runs the workflow', () => {
+    loadDeployments(['Sketch Lab'])
+    checking.value = true
+    marks.value = { cloud: RUNS, 'Sketch Lab': { kind: 'unknown' } }
+
+    expect(useIssuesToastBuildOffer().offer.value).toBeNull()
   })
 
   it('offers nothing until the check answers for every build', () => {
