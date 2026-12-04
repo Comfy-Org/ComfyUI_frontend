@@ -14,7 +14,7 @@ returns in production, so the accessors could return `undefined` despite
 their nonoptional signatures.
 
 `useApp` breaks an import cycle. Its consumers are dependencies of
-`scripts/app.ts`, which registers the singleton immediately after construction.
+`src/scripts/app.ts`, which registers the singleton immediately after construction.
 An unregistered read during module evaluation must stop startup. After that
 module evaluates, registration is permanent. Extensions load after registration.
 

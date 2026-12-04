@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-The properties panel was spread across `src/components/rightSidePanel`,
+The properties panel was spread across src/components/rightSidePanel,
 `src/stores/workspace`, and `src/composables/graph`, and its own code was
 named both "right side panel" and "properties panel". Platform code
 deep-imported panel internals: workflow errors read error-navigation state from

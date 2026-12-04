@@ -45,7 +45,7 @@ fields become accessors over it, so there is no copy. This deleted the
 **Update (2026-07-14, reversed):** `NodeBadgeStore` shipped in PR #13458 and was
 then deleted — badge rows are cheaper to derive on read than to store, so
 `src/systems/badgeSystem.ts` computes them from the stores that already own the
-inputs. There is no `src/stores/nodeBadgeStore.ts`. See
+inputs. There is no src/stores/nodeBadgeStore.ts. See
 [Node Badge Store](node-badge-store.md) for the reversal.
 
 ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs refines promoted-widget identity: promoted value widgets are keyed by
@@ -285,7 +285,7 @@ Each store owns the identity scheme that fits its concern:
 | LinkStore        | `LinkId` in root buckets; owner-qualified endpoint indexes         | Branded number   | Yes               |
 | RerouteStore     | `RerouteId` (root-scoped buckets)                                  | branded number   | Yes (`RerouteId`) |
 
-`WidgetValueStore` already keys on a branded `WidgetId` string (`src/types/widgetId.ts`),
+`WidgetValueStore` already keys on a branded `WidgetId` string (`packages/graph-model/src/widgetId.ts`),
 which carries its scope and survives renames at the store layer. The remaining
 stores can adopt their own branded string keys where cross-kind safety pays off,
 without a shared entity-ID space. For promoted value widgets, ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs keys on

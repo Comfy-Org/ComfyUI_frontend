@@ -483,13 +483,13 @@ overlay into it; the package's op-based CRDT v1 decision
 [ADR directory](https://github.com/Comfy-Org/comfy-multi-player/tree/86aecb931b4ec1662bf29aef24fb90af645a1536/docs/adr))
 carries the same rule (invariant 9, foreclosure 5). The package permits, but
 does not require, a presentation-only overlay for a client that renders from
-its follower document (KA-9; `docs/multiplayer-schema.md` §2.4). This frontend
+its follower document (KA-9; docs/multiplayer-schema.md §2.4). This frontend
 does not render from the follower document: the canvas is the live graph, which
 already shows the edit, so an overlay would only add a second model to
 reconcile, the failure the 2026-09-24 revision removed. The one preview the
 package sanctions beyond that is a client that runs `applyOps` over its own
 replica and converges with the host by projection-equality
-(`docs/multiplayer-schema.md` §2.2). That is a package and topology change. If
+(docs/multiplayer-schema.md §2.2). That is a package and topology change. If
 a preview beyond the hold is needed, it starts as a package ticket for
 client-side `applyOps` projection, and no frontend overlay work proceeds until
 it lands.

@@ -35,7 +35,7 @@ to add throws. Do not increase those counts to pass lint.
 
 Run `pnpm exec tsx scripts/audit-error-throws.ts` to list reported throw sites
 and each file's excess over its existing suppression count. Pass paths to
-audit one migration, for example `src/platform/missingModel`. The command
+audit one migration, for example `src/platform/workflowErrors/missingModel`. The command
 prints JSON without changing the baseline; it is an inventory, not a lint gate.
 
 ## 1. Return the outcome instead of throwing it

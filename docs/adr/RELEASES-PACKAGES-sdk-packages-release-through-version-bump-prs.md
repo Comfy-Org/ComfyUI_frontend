@@ -25,7 +25,7 @@ second repository installs:
 
 The first three shipped when this decision was first accepted. `account-ui`
 was held back then, on the reading that it had one consumer inside this
-repository. That reading no longer holds: the cloud app, `apps/website` and
+repository. That reading no longer holds: the cloud app, apps/website and
 `apps/billing-web` all import from it, and
 [ADR-PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package](PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package.md)
 makes it the home of the payment UI those hosts render — which turns its
@@ -34,7 +34,7 @@ Platform, installing from npm rather than from this workspace. It joined the
 tables once #17929 gave it a `dist` build and #17932 cut the two workspace
 dependencies that were never going to be published.
 
-> **Amended (2026-10-26, #21861):** `apps/website` moved to
+> **Amended (2026-10-26, #21861):** apps/website moved to
 > Comfy-Org/comfy-website, which keeps locked copies of the workspace packages
 > pinned to a commit of this repository instead of installing the npm
 > artifacts. It no longer imports from this workspace.

@@ -17,7 +17,7 @@ and the question of what belongs there has never been answered in writing.
 The package already spans both halves of the account layer. Its export map
 splits `./auth/*` from `./billing`, its description names "the shared
 operation lifecycle, payment projection and sign-in pieces", and three
-consumers — the cloud app, `apps/website` and `apps/billing-web` — import
+consumers — the cloud app, apps/website and `apps/billing-web` — import
 from both. A fourth is pending and is why the boundary is a distribution
 question rather than only a layout one: the Platform product consumes these
 packages from npm rather than from this workspace, so whatever the package
@@ -32,7 +32,7 @@ the provider SDK:
 
 The forcing case is hosted billing. `apps/billing-web` renders `/v1/checkout`
 as a static mock with `checkout-enabled` false. The working flow is
-`src/platform/workspace/components/UnifiedStripePaymentSelector.vue` — 383
+src/platform/workspace/components/UnifiedStripePaymentSelector.vue — 383
 lines that mount Stripe Elements, call `createConfirmationToken`, and hand
 the token to `subscribe` for the lifecycle to drive through 3DS. That file
 lives in the cloud app, which is the private root package
@@ -49,7 +49,7 @@ the view half of that shared layer lives, and the header quoted above says,
 in the only place it is written down, that the provider-bound part of it
 does not live in the package.
 
-> **Amended (2026-10-26, #21861):** `apps/website`, named above as a consumer,
+> **Amended (2026-10-26, #21861):** apps/website, named above as a consumer,
 > moved to Comfy-Org/comfy-website. That repository keeps locked copies of
 > these packages pinned to a commit of this one, so changes here reach it by
 > sync rather than through this workspace.
@@ -62,7 +62,7 @@ does not live in the package.
    payment surface that more than one host renders belongs to the package
    rather than to whichever host built it first. That rule is stated for
    payment surfaces and is not extended here. Sign-in is duplicated on the
-   same reasoning — `apps/website/src/components/auth/AuthSignIn.vue` and
+   same reasoning — apps/website/src/components/auth/AuthSignIn.vue and
    its Astro routes against the cloud app's own sign-in — and whether it
    reaches the same conclusion is settled separately, not by citing this
    sentence.
@@ -105,7 +105,7 @@ does not live in the package.
 5. **Transport, commands and readers stay in `@comfyorg/account-core`.**
    This decision moves presentation only. It also does not make a surface
    shareable merely by moving it: state the frontend assembles from several
-   server fields — `src/composables/billing/useNextInvoice.ts`, whose own
+   server fields — `src/platform/billing/composables/useNextInvoice.ts`, whose own
    docstring defers to "an authoritative upcoming-invoice amount" the
    backend does not yet expose — is not promoted. It is either replaced by a
    server-provided value or left where it is.
@@ -145,7 +145,7 @@ does not live in the package.
 ## Notes
 
 - ADR-AUTH-BILLING-billing-stays-outside-the-account-package-in-v1 governs where billing _transport_ lives for
-  `apps/website` and is unchanged by this: that boundary is about which
+  apps/website and is unchanged by this: that boundary is about which
   module issues the request, this one about which package owns the view.
 - ADR-RELEASES-PACKAGES-sdk-packages-release-through-version-bump-prs governs how these packages version and publish.
   `account-ui` is outside its enumerated set today and joins it when the

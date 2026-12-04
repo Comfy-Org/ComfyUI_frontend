@@ -145,7 +145,7 @@ belongs here rather than in a thread.
   indirection layer, and `IBaseWidget.entityId`, and declared `WidgetId` the
   single canonical widget identity.
 
-Note that the deleted `WidgetEntityId` (`src/world/entityIds.ts`) was **not** a
+Note that the deleted `WidgetEntityId` (formerly in src/world/entityIds.ts) was **not** a
 synthetic id. It was `Brand<string, 'WidgetEntityId'>` over the same
 `graphId:nodeId:name` composite — the same key under a different brand, removed
 as a duplicate. What PR 12617 actually retired was the synthetic _widget-object

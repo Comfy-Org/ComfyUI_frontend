@@ -8,17 +8,17 @@ Deprecated
 
 ## Amendments
 
-Deprecated 2026-11-02: the Workshop site (`apps/website`) this ADR governs left the
+Deprecated 2026-11-02: the Workshop site (apps/website) this ADR governs left the
 repository in #21861. Billing and workspace ownership in the cloud app is decided
 by [ADR-BILLING-billing-and-workspace-ownership](BILLING-billing-and-workspace-ownership.md).
 
 ## Context
 
-The Workshop site (`apps/website`) tops up credits by calling Cloud's
+The Workshop site (apps/website) tops up credits by calling Cloud's
 `/api/billing/topup/checkout` and exchanging the response for a hosted
 Stripe checkout URL. It reaches that endpoint through its own module,
-`apps/website/src/lib/workshop/buy-credits.ts`, and lists workspaces
-through `apps/website/src/lib/workshop/workspaces.ts` — both plain
+apps/website/src/lib/workshop/buy-credits.ts, and lists workspaces
+through apps/website/src/lib/workshop/workspaces.ts — both plain
 `fetch` calls with their own Zod response validation. The cloud app
 reaches billing and workspaces through one axios client,
 `src/platform/workspace/api/workspaceApi.ts` — `getBillingStatus`,
@@ -32,7 +32,7 @@ production path hours before this ADR was written. #17665 landed on
 2026-09-15 and routes the cloud app's top-up through it behind
 `billing_sdk_topup_enabled`, reached from `useTopupOperation.ts` and
 `useWorkspaceBilling.ts` by way of
-`src/platform/workspace/billing/sdk/createBillingSdk.ts`. Until then
+`packages/billing-core/src/createBillingSdk.ts`. Until then
 its only callers outside its own definition and re-export were tests.
 That matters for how the cost below is counted — the shared transport
 is no longer a designed replacement awaiting its first production
@@ -41,7 +41,7 @@ already exercises.
 
 This split was not an oversight, but until now it was recorded only in
 two source-file header comments
-(`apps/website/src/config/workshop-balance.ts` and
+(apps/website/src/config/workshop-balance.ts and
 `workshop-credits.ts`), both of which state that "billing stays outside
 `@comfyorg/account-core` in V1". A meeting on 11 Sep 2026 agreed that the
 arrangement should be written up for the people who were not in the
@@ -58,7 +58,7 @@ still open. A top-up flow built against the package in the week of
 11 Sep would have had to build that command layer first.
 
 **The transport did exist.** `createSessionBillingTransport` was
-already on `main`, `apps/website` already depended on
+already on `main`, apps/website already depended on
 `@comfyorg/account-core`, and `BillingRequest` is generic over method,
 route, and body — its own contract comment uses `/billing/topup` as the
 example route. The site could have carried its top-up POST over the
@@ -86,7 +86,7 @@ top-up endpoint called directly from the site.
 ## Decision
 
 1. **For V1, the Workshop site owns its billing transport.** Top-up
-   and workspace-list requests from `apps/website` go through the
+   and workspace-list requests from apps/website go through the
    site's own modules rather than `createSessionBillingTransport` or
    `workspaceApi.ts`. The boundary is the billing transport only.
 
@@ -248,7 +248,7 @@ governs.
 
 - **This boundary has no codified owner, which is its own gap.**
   `CODEOWNERS` carries no entry for `packages/account-core/`,
-  `apps/website/`, or either billing surface, so "domain-owner review"
+  apps/website/, or either billing surface, so "domain-owner review"
   has nothing to resolve against. Billing — the transport, the
   commands, and the hosted app — was authored under FE-2212 through
   FE-2216; the session and identity half of the account layer has its
