@@ -169,13 +169,9 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
 
     AUDIOUPLOAD(node, 'upload')
 
-    expect(node.addWidget).toHaveBeenCalledWith(
-      'button',
-      'upload',
-      '',
-      expect.any(Function),
-      expect.objectContaining({ socketless: true })
-    )
+    const uploadWidget = node.widgets?.find((w) => w.name === 'upload')
+    expect(uploadWidget?.type).toBe('button')
+    expect(uploadWidget?.options.socketless).toBe(true)
   })
 
   it('does not preview an empty audio option', async () => {
