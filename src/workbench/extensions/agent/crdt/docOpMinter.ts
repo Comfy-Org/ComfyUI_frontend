@@ -438,6 +438,65 @@ function canvasReplaced(graph: LGraph, event: IntentOf<'set_widget'>): boolean {
   return stored !== undefined && !isEqual(stored.value, event.value)
 }
 
+function serialisedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
+  try {
+    const definition: SubgraphDefinition = JSON.parse(
+      JSON.stringify(subgraph.asSerialisable())
+    )
+    for (const node of definition.nodes)
+      if (typeof node === 'object' && node !== null)
+        Reflect.deleteProperty(node, '__incarnation')
+    return definition
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_crdt_subgraph_definition_unserializable',
+      context: { definitionId: subgraph.id }
+    })
+    return null
+  }
+}
+
+/**
+ * `define_subgraph` ops for every definition the hosts need (nested ones
+ * first) that the bound document does not hold yet. A host minted without its
+ * definition leaves the document with `declared inputs []`, and every later
+ * promoted write on it is refused.
+ */
+export function mintMissingSubgraphDefinitions(
+  hosts: readonly SubgraphNode[],
+  docHasSubgraphDefinition: (definitionId: string) => boolean
+): GraphOperation[] {
+  const operations: GraphOperation[] = []
+  const available = new Map<string, boolean>()
+  const define = (subgraph: Subgraph): boolean => {
+    const settled = available.get(subgraph.id)
+    if (settled !== undefined) return settled
+    available.set(subgraph.id, false)
+    const dependenciesAvailable = subgraph.nodes
+      .filter((node) => node.isSubgraphNode())
+      .map((node) => define(node.subgraph))
+      .every(Boolean)
+    if (docHasSubgraphDefinition(subgraph.id)) {
+      available.set(subgraph.id, true)
+      return true
+    }
+    const definition = dependenciesAvailable
+      ? serialisedDefinition(subgraph)
+      : null
+    if (!definition) return false
+    operations.push({
+      op: 'define_subgraph',
+      subgraph_id: subgraph.id,
+      subgraph_definition: definition
+    })
+    available.set(subgraph.id, true)
+    return true
+  }
+  for (const host of hosts) define(host.subgraph)
+  return operations
+}
+
 export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   let pending: PendingOp[] = []
   const pendingAdds = new Map<string, LGraphNode>()
@@ -642,58 +701,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
   }
 
-  function serialisedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
-    try {
-      const definition: SubgraphDefinition = JSON.parse(
-        JSON.stringify(subgraph.asSerialisable())
-      )
-      for (const node of definition.nodes)
-        if (typeof node === 'object' && node !== null)
-          Reflect.deleteProperty(node, '__incarnation')
-      return definition
-    } catch (error) {
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_crdt_subgraph_definition_unserializable',
-        context: { definitionId: subgraph.id }
-      })
-      return null
-    }
-  }
-
-  function mintMissingDefinitions(
-    hosts: readonly SubgraphNode[]
-  ): GraphOperation[] {
-    const operations: GraphOperation[] = []
-    const available = new Map<string, boolean>()
-    const define = (subgraph: Subgraph): boolean => {
-      const settled = available.get(subgraph.id)
-      if (settled !== undefined) return settled
-      available.set(subgraph.id, false)
-      const dependenciesAvailable = subgraph.nodes
-        .filter((node) => node.isSubgraphNode())
-        .map((node) => define(node.subgraph))
-        .every(Boolean)
-      if (deps.docHasSubgraphDefinition(subgraph.id)) {
-        available.set(subgraph.id, true)
-        return true
-      }
-      const definition = dependenciesAvailable
-        ? serialisedDefinition(subgraph)
-        : null
-      if (!definition) return false
-      operations.push({
-        op: 'define_subgraph',
-        subgraph_id: subgraph.id,
-        subgraph_definition: definition
-      })
-      available.set(subgraph.id, true)
-      return true
-    }
-    for (const host of hosts) define(host.subgraph)
-    return operations
-  }
-
   function flush(): void {
     flushScheduled = false
     reported.clear()
@@ -709,7 +716,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       if (entry.node.isSubgraphNode()) hosts.push(entry.node)
       return [operation]
     })
-    operations.push(...mintMissingDefinitions(hosts))
+    operations.push(
+      ...mintMissingSubgraphDefinitions(hosts, deps.docHasSubgraphDefinition)
+    )
     for (const state of pendingDynamicSlots.values()) {
       if (state.sent) continue
       state.sent = operations.some(
