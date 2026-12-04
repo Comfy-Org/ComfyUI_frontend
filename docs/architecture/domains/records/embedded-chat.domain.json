@@ -22,7 +22,7 @@
     {
       "name": "Chat submits and resumes turns, reconciles streamed replies with final output, and restores conversation history",
       "checks": [
-        "src/renderer/extensions/embeddedChat/useChatNode.test.ts",
+        "src/renderer/extensions/embeddedChat/chatSessionStore.test.ts",
         "src/renderer/extensions/embeddedChat/chatTranscript.test.ts"
       ]
     }

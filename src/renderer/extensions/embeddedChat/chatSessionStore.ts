@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import {
   computed,
+  effectScope,
   onScopeDispose,
   shallowReactive,
   shallowRef,
@@ -11,8 +12,8 @@ import { z } from 'zod'
 
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
@@ -75,49 +76,44 @@ type ChatSession = {
   run: ChatRun
 }
 
-export const useChatSessionStore = defineStore('chatSessions', () => {
+export type ChatController = ReturnType<typeof createChatSession>['controller']
+
+export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
+  const nodes = useNodeDataStore()
+  const effects = effectScope()
   const sessions = shallowReactive(
-    new Map<RootGraphId, Map<NodeId, ChatSession>>()
+    new Map<WidgetId, { controller: ChatController; dispose: () => void }>()
   )
-  const controllers = new Map<ChatSession, ReturnType<typeof useChatNode>>()
 
-  function attach(rootId: RootGraphId, nodeId: NodeId) {
-    let nodes = sessions.get(rootId)
-    if (!nodes) {
-      nodes = shallowReactive(new Map<NodeId, ChatSession>())
-      sessions.set(rootId, nodes)
-    }
-    const session = shallowReactive<ChatSession>({
-      messages: [],
-      draft: '',
-      error: '',
-      run: { phase: 'idle' }
+  function getSession(rootId: string, nodeId: NodeId) {
+    return sessions.get(widgetId(rootId, nodeId, 'conversation'))?.controller
+  }
+
+  function openSession(root: LGraph, nodeId: NodeId) {
+    const id = widgetId(root.id, nodeId, 'conversation')
+    const existing = sessions.get(id)
+    if (existing) return existing.controller
+
+    return effects.run(() => {
+      const owner = () => nodes.getNode(root.id, nodeId)
+      if (!owner()) return
+      const { controller, dispose } = createChatSession(root, nodeId)
+      const stopWatchingOwner = watch(owner, () => close(), { flush: 'sync' })
+      function close() {
+        stopWatchingOwner()
+        dispose()
+        sessions.delete(id)
+      }
+      sessions.set(id, { controller, dispose: close })
+      return controller
     })
-    nodes.set(nodeId, session)
-    return session
   }
 
-  function detach(rootId: RootGraphId, nodeId: NodeId, session: ChatSession) {
-    controllers.delete(session)
-    const nodes = sessions.get(rootId)
-    if (nodes?.get(nodeId) !== session) return
-    nodes.delete(nodeId)
-    if (!nodes.size) sessions.delete(rootId)
-  }
+  onScopeDispose(() => {
+    for (const session of sessions.values()) session.dispose()
+  })
 
-  function getController(rootId: string, nodeId: NodeId) {
-    const session = sessions.get(toRootGraphId(rootId))?.get(nodeId)
-    return session && controllers.get(session)
-  }
-
-  function bind(
-    session: ChatSession,
-    controller: ReturnType<typeof useChatNode>
-  ) {
-    controllers.set(session, controller)
-  }
-
-  return { sessions, attach, detach, getController, bind }
+  return { getSession, openSession }
 })
 
 async function chatRequest<T>(
@@ -146,15 +142,19 @@ function postChat(path: string, body: object) {
   })
 }
 
-export function useChatNode(root: LGraph, nodeId: NodeId) {
+function createChatSession(root: LGraph, nodeId: NodeId) {
   const app = useApp()
-  const rootId = toRootGraphId(root.id)
-  const store = useChatSessionStore()
+  const rootId = root.id
   const nodes = useNodeDataStore()
   const links = useLinkStore()
   const widgets = useWidgetValueStore()
   const filenameId = widgetId(rootId, nodeId, 'filename')
-  const session = store.attach(rootId, nodeId)
+  const session = shallowReactive<ChatSession>({
+    messages: [],
+    draft: '',
+    error: '',
+    run: { phase: 'idle' }
+  })
   const { messages, error, run } = toRefs(session)
   let draftRevision = 0
   const draft = computed({
@@ -721,10 +721,10 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   function seedDraft(value: string) {
     if (!draft.value) draft.value = value
   }
-  watch(filename, () => {
+  const stopWatchingFilename = watch(filename, () => {
     if (!app.configuringGraph) void loadHistory(true)
   })
-  watch(
+  const stopWatchingLink = watch(
     () => {
       const node = liveNode()
       if (node?.graph)
@@ -739,14 +739,15 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       if (node?.graph && !app.configuringGraph) seedDraft(connectChat(node))
     }
   )
-  onScopeDispose(() => {
+  function dispose() {
+    stopWatchingFilename()
+    stopWatchingLink()
     detached = true
-    store.detach(rootId, nodeId, session)
     historyRequest++
     const current = activeTurn()
     if (!current) listeners.abort()
     else if (current.submission !== 'pending') void stop()
-  })
+  }
   const controller = {
     identity: Symbol(),
     messages,
@@ -762,7 +763,10 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     loadHistory,
     seedDraft
   }
-  store.bind(session, controller)
-  if (!app.configuringGraph) void loadHistory()
-  return controller
+  if (!app.configuringGraph) {
+    const node = liveNode()
+    if (node) seedDraft(connectChat(node))
+    void loadHistory()
+  }
+  return { controller, dispose }
 }

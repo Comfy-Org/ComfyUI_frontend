@@ -7,7 +7,8 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import type { QueuePromptOptions } from '@/types/comfy'
 
-import { useChatNode } from './useChatNode'
+import type { ChatController } from './chatSessionStore'
+import { useChatSessionStore } from './chatSessionStore'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -116,11 +117,12 @@ function setup() {
   generator.connect(0, chat, 0)
   generator.connect(2, chat, 1)
   source.connect(0, chat, 2)
-  let session: ReturnType<typeof useChatNode> | undefined
+  const store = useChatSessionStore()
+  let session: ChatController | undefined
   const wrapper = render(
     defineComponent({
       setup() {
-        session = useChatNode(graph, chat.id)
+        session = store.openSession(graph, chat.id)
         return {}
       },
       template: '<div />'
@@ -134,20 +136,23 @@ function setup() {
     }
   )
   if (!session) throw new Error('Chat did not mount')
-  return { session, wrapper, filename, chat, generator, source }
+  return { session, wrapper, filename, chat, generator, source, graph }
 }
 
 describe('embedded Chat lifecycle', () => {
   it.for(['background workflow', 'lost acknowledgment'] as const)(
     'answers and completes the original turn after %s',
     async (scenario) => {
-      const { session, chat, source, generator } = setup()
+      const { session, chat, source, generator, wrapper } = setup()
       await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
       if (scenario === 'lost acknowledgment')
         mocks.queuePrompt.mockRejectedValueOnce(new Error('Connection lost'))
       session.draft.value = 'original message'
       await session.send()
-      if (scenario === 'background workflow') mocks.state.graph = new LGraph()
+      if (scenario === 'background workflow') {
+        wrapper.unmount()
+        mocks.state.graph = new LGraph()
+      }
       const promptId: string = mocks.queuePrompt.mock.calls[0][0]
       emit('chat.waiting', {
         prompt_id: promptId,
@@ -173,6 +178,7 @@ describe('embedded Chat lifecycle', () => {
       emit('execution_success', { prompt_id: promptId })
       await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
       expect(mocks.queuePrompt).toHaveBeenCalledOnce()
+      expect(mocks.cancelJob).not.toHaveBeenCalled()
     }
   )
 
@@ -217,7 +223,7 @@ describe('embedded Chat lifecycle', () => {
   })
 
   it('submits a queued message once, filters previews by generator and prompt, and preserves final inline media', async () => {
-    const { session, wrapper, chat, source, generator } = setup()
+    const { session, chat, source, generator, graph, wrapper } = setup()
     await flushPromises()
     const chatId = String(chat.id),
       generatorId = String(generator.id),
@@ -288,6 +294,10 @@ describe('embedded Chat lifecycle', () => {
     expect(session.messages.value).toHaveLength(1)
     expect(session.messages.value[0].replacements).toEqual(replacements)
     wrapper.unmount()
+    expect(mocks.cancelJob).not.toHaveBeenCalled()
+    mocks.cancelJob.mockResolvedValueOnce({ cancelled: true })
+    graph.remove(chat)
+    expect(mocks.cancelJob).toHaveBeenCalledExactlyOnceWith(promptId)
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
       prompt_id: promptId,

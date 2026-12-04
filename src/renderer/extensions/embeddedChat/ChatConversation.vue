@@ -9,10 +9,10 @@ import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import ChatTranscriptMessage from './ChatTranscriptMessage.vue'
-import type { useChatNode } from './useChatNode'
+import type { ChatController } from './chatSessionStore'
 
 const { session } = defineProps<{
-  session: ReturnType<typeof useChatNode>
+  session: ChatController
 }>()
 const { t } = useI18n()
 const dialogStore = useDialogStore()

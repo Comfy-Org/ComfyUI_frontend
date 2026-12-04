@@ -12,7 +12,7 @@ import { graphToPrompt } from '@/utils/executionUtil'
 
 import { chatTurn, connectChat } from './chatGraph'
 import { chatExtension } from './chatExtension'
-import { useChatSessionStore } from './useChatNode'
+import { useChatSessionStore } from './chatSessionStore'
 
 class ChatInputNode extends LGraphNode {
   constructor() {
@@ -229,8 +229,8 @@ describe('chat graph', () => {
     expect(inner.nodes).toHaveLength(3)
     expect(app.graph.nodes).toHaveLength(0)
     const sessions = useChatSessionStore()
-    expect(sessions.getController(root.id, chat.id)).toBeDefined()
+    expect(sessions.getSession(root.id, chat.id)).toBeDefined()
     inner.remove(chat)
-    expect(sessions.getController(root.id, chat.id)).toBeUndefined()
+    expect(sessions.getSession(root.id, chat.id)).toBeUndefined()
   })
 })
