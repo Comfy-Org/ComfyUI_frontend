@@ -126,8 +126,15 @@ test(
       await expect(panel.userMessageBubbles).toHaveText([PROMPT])
       nextPage.release()
 
-      await expect.poll(() => reply).not.toBe('')
-      await expect(panel.stopButton).toBeVisible()
+      // The client persists the thread id only once the turn can take frames.
+      await page.waitForFunction(
+        (threadId) =>
+          Object.entries(localStorage).some(
+            ([key, value]) =>
+              key.startsWith('Comfy.Agent.ThreadId:') && value === threadId
+          ),
+        THREAD_ID
+      )
       if (!socket) throw new Error('Agent WebSocket was not connected')
       const ids = { message_id: MESSAGE_ID, thread_id: THREAD_ID }
       socket.send(
