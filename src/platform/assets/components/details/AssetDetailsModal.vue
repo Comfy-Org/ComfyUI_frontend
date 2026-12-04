@@ -1,11 +1,11 @@
 <template>
   <Dialog :open="asset !== undefined" @update:open="onOpenChange">
     <DialogPortal>
+      <DialogOverlay />
       <DialogContent
         v-if="asset"
-        size="full"
-        surface="none"
-        class="top-0 left-0 size-full max-h-none max-w-none translate-none gap-3 bg-background p-4"
+        maximized
+        class="gap-3 p-4"
         data-testid="asset-details-modal"
         @keydown="onKeydown"
       >
@@ -86,6 +86,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { computed } from 'vue'
