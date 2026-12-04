@@ -1497,6 +1497,8 @@
           "src/core/graph/widgets/valueControl.test.ts",
           "src/core/graph/widgets/valueControlWidgets.ts",
           "src/core/graph/widgets/valueControlWidgets.controlAfterGenerateName.test.ts",
+          "src/core/graph/widgets/widgetControlSystem.ts",
+          "src/core/graph/widgets/widgetControlSystem.test.ts",
           "src/extensions/core/customWidgets.ts",
           "src/extensions/core/customWidgets.clone.test.ts",
           "src/extensions/core/customWidgets.numericOptions.test.ts",
