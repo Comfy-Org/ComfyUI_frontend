@@ -266,6 +266,20 @@ describe('onboardingTourStore', () => {
       expect(store.tourStarted).toBe(false)
     })
 
+    it('starts an automatic tour the reservation had blocked once it is released', async () => {
+      const store = mountStore()
+      store.commitTour('firstRun')
+      enterApp('app', true)
+      await nextTick()
+      expect(startedCount()).toBe(0)
+
+      store.releaseTour('firstRun')
+      await nextTick()
+
+      expect(store.activeTour).toBe('appMode')
+      expect(startedCount()).toBe(1)
+    })
+
     it('refuses to give back a reservation taken for another tour', () => {
       const store = mountStore()
       store.commitTour('appMode')

@@ -314,7 +314,8 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     if (markSeen && ending.tour) markTourSeen(ending.tour)
   }
 
-  for (const [entryPath, trigger] of useTourTriggers()) {
+  const triggers = useTourTriggers()
+  for (const [entryPath, trigger] of triggers) {
     registerTourHolds(entryPath, trigger.holds)
     watch(
       trigger.autoOpen,
@@ -353,7 +354,14 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     const current = state.value
     if (current.phase !== 'committed' || current.tour !== entryPath)
       return false
-    return dispatch({ type: 'released', run: current.run })
+    if (!dispatch({ type: 'released', run: current.run })) return false
+    startEligibleTours()
+    return true
+  }
+
+  function startEligibleTours() {
+    for (const [eligible, trigger] of triggers)
+      if (trigger.autoOpen.value) void startTour(eligible)
   }
 
   async function begin(entryPath: EntryPath): Promise<boolean> {
