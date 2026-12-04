@@ -127,7 +127,8 @@ function renderJobAssetsList({
   onResumeItem,
   selectedJobIds,
   onUpdateSelectedJobIds,
-  heldJobActions
+  heldJobActions,
+  reserveSelectionBarSpace
 }: {
   jobs?: TestJobListItem[]
   displayedJobGroups?: TestJobGroup[]
@@ -137,6 +138,7 @@ function renderJobAssetsList({
   selectedJobIds?: string[]
   onUpdateSelectedJobIds?: (ids: string[]) => void
   heldJobActions?: boolean
+  reserveSelectionBarSpace?: boolean
 } = {}) {
   const user = userEvent.setup()
 
@@ -152,6 +154,9 @@ function renderJobAssetsList({
       ...(onViewItem && { onViewItem }),
       ...(onResumeItem && { onResumeItem }),
       ...(heldJobActions !== undefined && { heldJobActions }),
+      ...(reserveSelectionBarSpace !== undefined && {
+        reserveSelectionBarSpace
+      }),
       ...(selectedJobIds && { selectedJobIds }),
       ...(onUpdateSelectedJobIds && {
         'onUpdate:selectedJobIds': onUpdateSelectedJobIds
@@ -567,6 +572,24 @@ describe('JobAssetsList', () => {
         screen.getByRole('checkbox', { name: 'Select job' })
       ).toBeInTheDocument()
     })
+
+    it.for([
+      { reserveSelectionBarSpace: false, padding: 'pb-4' },
+      { reserveSelectionBarSpace: true, padding: 'pb-18' }
+    ])(
+      'pads the list end with $padding when reserveSelectionBarSpace is $reserveSelectionBarSpace',
+      ({ reserveSelectionBarSpace, padding }) => {
+        renderJobAssetsList({
+          jobs: [heldJob()],
+          heldJobActions: true,
+          reserveSelectionBarSpace
+        })
+
+        expect(screen.getByRole('region', { name: 'Jobs' })).toHaveClass(
+          padding
+        )
+      }
+    )
 
     it('adds and removes a resumable held job from the selection', async () => {
       const onUpdateSelectedJobIds = vi.fn()
