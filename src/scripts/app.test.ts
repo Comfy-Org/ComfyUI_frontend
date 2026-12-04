@@ -2906,6 +2906,29 @@ describe('ComfyApp', () => {
       expect(node.subgraph).not.toBe(secondSubgraph)
     })
 
+    it('cancels framing an empty workflow once the user leaves it', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      const left = new LGraph()
+      left.add(new LGraphNode('Note'))
+      Reflect.set(app, 'rootGraphInternal', left)
+      Reflect.set(mockCanvas, 'graph', left)
+      const schedule = vi.spyOn(useCanvasScheduler(), 'schedule')
+      onTestFinished(() => schedule.mockRestore())
+
+      app.frameNodesArrivingInEmptyWorkflow(left)
+      app.activateRootGraph(new LGraph())
+      app.activateRootGraph(left)
+      Reflect.set(mockCanvas, 'graph', left)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      const framing = schedule.mock.calls
+        .map(([task]) => task)
+        .filter((task) => task.key === 'empty-workflow-return-camera')
+      expect(framing).toHaveLength(1)
+      expect(framing[0].isCurrent?.()).toBe(false)
+    })
+
     it('lets the set-graph hash publish when an API import replaces an owned root', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const owner = new ComfyWorkflow({
