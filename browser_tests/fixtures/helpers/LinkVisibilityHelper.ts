@@ -97,6 +97,74 @@ export class LinkVisibilityHelper {
     }
   }
 
+  async openLitegraphSlotMenu(
+    nodeId: NodeId,
+    direction: 'input' | 'output',
+    slotName: string
+  ): Promise<void> {
+    const [x, y] = await this.comfyPage.page.evaluate(
+      ([nodeId, isInput, slotName]) => {
+        const node = window.app!.graph.getNodeById(nodeId)
+        const slots = isInput ? node?.inputs : node?.outputs
+        const slot = slots?.findIndex(({ name }) => name === slotName) ?? -1
+        if (!node || slot < 0)
+          throw new Error(`Slot ${nodeId}:${slotName} was not found`)
+        return window.app!.canvasPosToClientPos(
+          node.getConnectionPos(isInput, slot)
+        )
+      },
+      [nodeId, direction === 'input', slotName] as const
+    )
+    await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
+    await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
+      state: 'visible'
+    })
+  }
+
+  async showLinksAtOutputBadge(nodeId: NodeId, slot: number): Promise<void> {
+    const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, 0)
+    await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
+    await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
+      state: 'visible'
+    })
+    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Show Link')
+    await this.comfyPage.contextMenu.waitForHidden()
+    await this.parkPointer()
+  }
+
+  async getLinkInto(nodeId: NodeId, inputName: string) {
+    const link = await this.comfyPage.page.evaluate(
+      ([nodeId, inputName]) => {
+        const graph = window.app!.graph
+        const linkId = graph
+          .getNodeById(nodeId)
+          ?.inputs.find(({ name }) => name === inputName)?.link
+        const link = linkId == null ? undefined : graph.getLink(linkId)
+        return (
+          link && {
+            id: String(link.id),
+            originId: String(link.origin_id),
+            originSlot: link.origin_slot
+          }
+        )
+      },
+      [nodeId, inputName] as const
+    )
+    if (!link) return undefined
+    const workflow = await this.comfyPage.workflow.getExportedWorkflow()
+    return {
+      originId: link.originId,
+      originSlot: link.originSlot,
+      presentation: workflow.extra?.linkPresentation?.[link.id]
+    }
+  }
+
+  async getOutputNames(nodeId: NodeId): Promise<unknown> {
+    const workflow = await this.comfyPage.workflow.getExportedWorkflow()
+    return workflow.nodes.find((node) => String(node.id) === String(nodeId))
+      ?.properties.outputNames
+  }
+
   async expandOutputBadgeStack(
     nodeId: NodeId,
     slot: number,
