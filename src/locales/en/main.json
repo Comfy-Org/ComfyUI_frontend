@@ -5250,6 +5250,9 @@
       "findAndDownload": "ask agent to find and download it"
     }
   },
+  "assetDetails": {
+    "filmstrip": "Assets in this list"
+  },
   "nodeOutputsExport": {
     "title": "Download Assets",
     "downloadAll": "Download all",

@@ -150,6 +150,14 @@
     v-model:active-index="galleryActiveIndex"
     :all-gallery-items="galleryItems"
   />
+  <AssetDetailsModal
+    :asset="assetDetails.asset.value"
+    :assets="detailsAssets"
+    :index="assetDetails.index.value"
+    @close="assetDetails.close"
+    @step="assetDetails.step"
+    @select="assetDetails.open"
+  />
   <Menu
     :id="contextMenuId"
     v-bind="contextMenuProps"
@@ -188,6 +196,7 @@ import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
 import MediaAssetSelectionBar from '@/platform/assets/components/MediaAssetSelectionBar.vue'
 import {
@@ -199,6 +208,7 @@ import type {
   MediaAssetViewMode
 } from '@/platform/assets/components/mediaAssetViewOptions'
 import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGridSelection'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -207,15 +217,16 @@ import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import {
-  getAssetDisplayName,
-  getAssetSubfolder
-} from '@comfyorg/assets-core/metadata'
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import {
   getAssetFileUrl,
-  getAssetInlineMediaUrl,
   getAssetViewUrl
 } from '@/platform/assets/utils/assetUrlUtil'
+import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
+import {
+  assetToResultItem,
+  resolveAssetViewer
+} from '@/platform/assets/utils/assetViewer'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
@@ -466,20 +477,29 @@ watch(galleryActiveIndex, (index) => {
   }
 })
 
-const galleryItems = computed<AugmentedResultItem[]>(() => {
-  return previewableVisibleAssets.value.map((asset) => {
-    const mediaType = getMediaTypeFromFilename(asset.name)
-    return {
-      filename: asset.name,
-      subfolder: getAssetSubfolder(asset),
-      type: 'output',
-      nodeId: '0',
-      mediaType: mediaType === 'image' ? 'images' : mediaType,
-      url: getAssetInlineMediaUrl(asset),
-      filenameIsDisplayName: isCloud
-    }
-  })
-})
+const galleryItems = computed<AugmentedResultItem[]>(() =>
+  previewableVisibleAssets.value.map(assetToResultItem)
+)
+
+/** The viewers the details modal hosts; other types keep their own dialog. */
+const DETAILS_MODAL_VIEWERS: readonly AssetViewerKind[] = [
+  'image',
+  'video',
+  'audio',
+  'text'
+]
+
+function opensInDetailsModal(asset: AssetItem): boolean {
+  return (
+    flags.assetManagementEnabled &&
+    DETAILS_MODAL_VIEWERS.includes(resolveAssetViewer(asset))
+  )
+}
+
+const detailsAssets = computed(() =>
+  visibleAssets.value.filter(opensInDetailsModal)
+)
+const assetDetails = useAssetDetails(detailsAssets)
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
@@ -637,6 +657,11 @@ const handleBulkExportWorkflow = async (assets: AssetItem[]) => {
 }
 
 const handleZoomClick = (asset: AssetItem) => {
+  if (opensInDetailsModal(asset)) {
+    assetDetails.open(asset)
+    return
+  }
+
   if (isHdrImageFilename(asset.name)) {
     openHdrViewer(getAssetViewUrl(asset))
     return

@@ -140,6 +140,11 @@ const mediaLightboxStub = {
   template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div>`
 }
 
+const assetDetailsModalStub = {
+  props: ['asset'],
+  template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>`
+}
+
 function renderTab({ realTemplate = false, realList = false } = {}) {
   return render(AssetsSidebarTab, {
     global: {
@@ -165,7 +170,8 @@ function renderTab({ realTemplate = false, realList = false } = {}) {
           `
         },
         MediaAssetSelectionBar: true,
-        MediaLightbox: mediaLightboxStub
+        MediaLightbox: mediaLightboxStub,
+        AssetDetailsModal: assetDetailsModalStub
       }
     }
   })
@@ -395,5 +401,49 @@ describe('AssetsSidebarTab tab panel', () => {
       'tabindex',
       '0'
     )
+  })
+})
+
+describe('AssetsSidebarTab asset details modal', () => {
+  function enableFlags(...keys: string[]) {
+    for (const key of keys) localStorage.setItem(`ff:${key}`, 'true')
+    onTestFinished(() => {
+      for (const key of keys) localStorage.removeItem(`ff:${key}`)
+    })
+  }
+
+  async function openFirstAsset(name: string) {
+    useAssetsStore().outputAssets.items = [{ ...folderAsset, id: name, name }]
+    renderTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  }
+
+  it('opens an image in the details modal when asset management is on', async () => {
+    enableFlags('assets', 'asset_management')
+
+    await openFirstAsset('photo.png')
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+  })
+
+  it('keeps the lightbox when asset management is off', async () => {
+    enableFlags('assets')
+
+    await openFirstAsset('photo.png')
+
+    expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  it('keeps the HDR viewer for an HDR image when asset management is on', async () => {
+    enableFlags('assets', 'asset_management')
+
+    await openFirstAsset('sky.exr')
+
+    expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    expect(openHdrViewer).toHaveBeenCalled()
   })
 })
