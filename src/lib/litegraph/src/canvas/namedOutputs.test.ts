@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -90,6 +90,24 @@ describe('named outputs', () => {
     )
 
     expect(getOutputName(graph, source.id, 0)).toBe(source.outputs[0].name)
+  })
+
+  it('adds and connects a node whose output has no name, leaving it unnamed', () => {
+    const graph = new LGraph()
+    const reroute = new LGraphNode('Reroute')
+    reroute.addOutput('', '*')
+    const target = createTestNode(graph, ['MODEL'])
+
+    graph.add(reroute)
+    connectWithHiddenLink(
+      createHost(),
+      graph,
+      { nodeId: reroute.id, slot: 0 },
+      { nodeId: target.id, slot: 0 }
+    )
+
+    expect(inputLink(graph, target.id, 0)?.origin_id).toBe(reroute.id)
+    expect(getOutputName(graph, reroute.id, 0)).toBeUndefined()
   })
 
   it('shows the current output name on its hidden links, except a link with its own label', () => {
