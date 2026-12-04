@@ -24,7 +24,7 @@
   </div>
 
   <AppToaster />
-  <ToastDock>
+  <ToastDock v-show="!platformFrame.isShown">
     <ModelImportProgressDialog />
     <AssetExportProgressDialog />
     <ManagerProgressToast />
@@ -60,6 +60,7 @@ import ToastDock from '@comfyorg/design-system/toast/ToastDock'
 import AppToaster from '@/components/common/AppToaster.vue'
 import TourOverlay from '@/platform/onboarding/TourOverlay.vue'
 import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import FirstRunTour from '@/renderer/extensions/firstRunTour/FirstRunTour.vue'
 import { registerCoreBottomPanelTabs } from '@/composables/bottomPanelTabs/registerCoreBottomPanelTabs'
 import { useProgressTextPreviews } from '@/composables/node/useProgressTextPreviews'
@@ -153,6 +154,7 @@ const themeStore = useThemeStore()
 const queueStore = useQueueStore()
 const assetsStore = useAssetsStore()
 const versionCompatibilityStore = useVersionCompatibilityStore()
+const platformFrame = usePlatformFrameStore()
 const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()
