@@ -20,6 +20,7 @@ import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import type { SerialisedOutputName } from '@comfyorg/graph-model/linkPresentation'
 import { createUuidv4 } from '@/utils/uuid'
 import type {
   ExportedSubgraph,
@@ -281,6 +282,7 @@ function remapSubgraphNodeIds(
     remappedIds
   )
   patchPromotedWidgets(subgraph.widgets ?? [], remappedIds)
+  patchOutputNames(subgraph.extra?.outputNames ?? [], remappedIds)
   return remappedIds
 }
 
@@ -355,6 +357,16 @@ function patchPromotedWidgets(
   for (const widget of widgets) {
     const newId = remappedIds.get(toNodeId(widget.id))
     if (newId !== undefined) widget.id = newId
+  }
+}
+
+function patchOutputNames(
+  outputNames: SerialisedOutputName[],
+  remappedIds: Map<NodeId, SerializedNodeId>
+): void {
+  for (const outputName of outputNames) {
+    const newId = remappedIds.get(toNodeId(outputName.nodeId))
+    if (newId !== undefined) outputName.nodeId = newId
   }
 }
 

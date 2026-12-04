@@ -301,6 +301,24 @@ describe('deduplicateSubgraphNodeIds', () => {
     const remappedNodeId = remappedNode.id
     expect(normalizedSubgraph.floatingLinks?.[0].origin_id).toBe(remappedNodeId)
   })
+
+  it('moves output names to the remapped node', () => {
+    const subgraph = makeSubgraph('sg', ['dummy'])
+    subgraph.extra = { outputNames: [{ nodeId: 1, slot: 0, name: 'model' }] }
+
+    const result = deduplicateSubgraphNodeIds(
+      [subgraph],
+      new Set([1]),
+      freshState()
+    )
+
+    const normalizedSubgraph = result.subgraphs[0]
+    assert.exists(normalizedSubgraph.nodes?.[0])
+    expect(normalizedSubgraph.extra?.outputNames).toEqual([
+      { nodeId: normalizedSubgraph.nodes[0].id, slot: 0, name: 'model' }
+    ])
+    expect(normalizedSubgraph.nodes[0].id).not.toBe(1)
+  })
 })
 
 describe('deduplicateSubgraphLinkIds', () => {
