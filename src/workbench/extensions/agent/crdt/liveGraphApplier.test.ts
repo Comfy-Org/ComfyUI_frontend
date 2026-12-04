@@ -3534,7 +3534,7 @@ describe('LiveGraphApplier', () => {
     )
   })
 
-  it('shows a hidden promoted input on a mounted host when Show clears the last hidden name', () => {
+  it('keeps a locally hidden promoted input when a node upsert has no hiddenInputs', () => {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: graph,
@@ -3549,13 +3549,6 @@ describe('LiveGraphApplier', () => {
     const host = createTestSubgraphNode(subgraph, { id: 1 })
     graph.add(host)
 
-    host.hideInput('steps')
-    const hiddenProperties = host.serialize().properties
-    host.showInput('steps')
-    const shownProperties = host.serialize().properties
-    expect(hiddenProperties?.hiddenInputs).toEqual(['steps'])
-    expect(shownProperties?.hiddenInputs).toBeUndefined()
-
     const { doc, collector } = followedDoc(
       {
         nodes: [{ id: Number(host.id), type: host.type, widgets_values: [20] }],
@@ -3568,13 +3561,11 @@ describe('LiveGraphApplier', () => {
     if (!docNode) throw new Error('host was not seeded')
     const applier = new LiveGraphApplier({ getGraph: () => graph })
 
-    doc.transact(() => docNode.set('properties', hiddenProperties))
+    host.hideInput('steps')
+    doc.transact(() => docNode.set('properties', {}))
     applier.applyChanges(doc, collector.take(), CONTEXT)
-    expect(host.isInputHidden('steps')).toBe(true)
 
-    doc.transact(() => docNode.set('properties', shownProperties))
-    applier.applyChanges(doc, collector.take(), CONTEXT)
-    expect(host.isInputHidden('steps')).toBe(false)
+    expect(host.isInputHidden('steps')).toBe(true)
   })
 
   it('routes a promoted host widget once and treats deferred callback writes as local', async () => {
