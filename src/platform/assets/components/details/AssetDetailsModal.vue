@@ -5,15 +5,24 @@
       <DialogContent
         v-if="asset"
         maximized
-        class="gap-3 p-4"
+        class="gap-3 bg-charcoal-900 p-4 text-white"
         data-testid="asset-details-modal"
         @keydown="onKeydown"
       >
         <header class="flex items-center gap-2">
-          <DialogTitle class="flex-1 truncate">
+          <DialogTitle class="flex-1 truncate text-white">
             {{ getAssetDisplayName(asset) }}
           </DialogTitle>
-          <DialogClose :aria-label="$t('g.close')" />
+          <DialogClose>
+            <Button
+              size="icon"
+              variant="muted-textonly"
+              class="text-white"
+              :aria-label="$t('g.close')"
+            >
+              <i class="icon-[lucide--x]" />
+            </Button>
+          </DialogClose>
         </header>
 
         <div class="flex min-h-0 flex-1 items-center gap-2">
