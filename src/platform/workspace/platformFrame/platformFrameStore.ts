@@ -934,18 +934,20 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isUnanswered.value = !handedOff
   }
 
+  function takeReady(signedIn: boolean) {
+    contentHeight.value = null
+    isLimitShown.value = false
+    isSignedOut.value = !signedIn
+    if (session.value?.shownStep)
+      session.value = { ...session.value, shownStep: undefined }
+    stopWaiting()
+    isUnanswered.value = false
+    if (signedIn) cancelRetry()
+    else reloadForSignIn()
+  }
+
   function take(message: FrameMessage) {
-    if (message.type === 'ready') {
-      contentHeight.value = null
-      isLimitShown.value = false
-      isSignedOut.value = !message.signedIn
-      if (session.value?.shownStep)
-        session.value = { ...session.value, shownStep: undefined }
-      stopWaiting()
-      isUnanswered.value = false
-      if (message.signedIn) cancelRetry()
-      else reloadForSignIn()
-    }
+    if (message.type === 'ready') takeReady(message.signedIn)
     if (message.type === 'step-shown') showStep(message.step)
     else if (message.type === 'content-height')
       contentHeight.value = message.height
