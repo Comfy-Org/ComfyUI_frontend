@@ -3,14 +3,33 @@ import type { AnyNode, Rule } from './astTypes'
 const SENTRY_MODULE = /^@sentry\//
 const DATADOG_RUM_MODULE = '@datadog/browser-rum'
 
-type SinkImport = 'captureException' | 'datadogRum' | 'sentryNamespace'
+type SinkImport =
+  | 'captureException'
+  | 'datadogRum'
+  | 'sentryNamespace'
+  | 'datadogNamespace'
 
-function sinkImportOf(source: string, imported: string): SinkImport | null {
+function sinkImportOf(
+  source: string,
+  specifier: AnyNode
+): SinkImport | undefined {
+  if (specifier.type === 'ImportNamespaceSpecifier') {
+    if (SENTRY_MODULE.test(source)) return 'sentryNamespace'
+    if (source === DATADOG_RUM_MODULE) return 'datadogNamespace'
+    return undefined
+  }
+  if (
+    specifier.type !== 'ImportSpecifier' ||
+    specifier.importKind === 'type' ||
+    specifier.imported.type !== 'Identifier'
+  )
+    return undefined
+  const imported = specifier.imported.name
   if (SENTRY_MODULE.test(source) && imported === 'captureException')
     return 'captureException'
   if (source === DATADOG_RUM_MODULE && imported === 'datadogRum')
     return 'datadogRum'
-  return null
+  return undefined
 }
 
 function propertyName(node: AnyNode): string | undefined {
@@ -38,10 +57,36 @@ export const noDirectErrorSinkCall: Rule = {
     }
   },
   create(context) {
-    const sinks = new Map<string, SinkImport>()
+    function importedSink(node: AnyNode): SinkImport | undefined {
+      if (node.type !== 'Identifier') return undefined
+      for (
+        let scope: ReturnType<typeof context.sourceCode.getScope> | null =
+          context.sourceCode.getScope(node);
+        scope;
+        scope = scope.upper
+      ) {
+        const variable = scope.set.get(node.name)
+        if (!variable) continue
+        const [def] = variable.defs
+        if (
+          def.type !== 'ImportBinding' ||
+          def.parent?.type !== 'ImportDeclaration' ||
+          def.parent.importKind === 'type'
+        )
+          return undefined
+        return sinkImportOf(def.parent.source.value, def.node)
+      }
+      return undefined
+    }
 
     function sinkOf(node: AnyNode): SinkImport | undefined {
-      return node.type === 'Identifier' ? sinks.get(node.name) : undefined
+      if (node.type !== 'MemberExpression') return importedSink(node)
+      if (
+        importedSink(node.object) === 'datadogNamespace' &&
+        propertyName(node) === 'datadogRum'
+      )
+        return 'datadogRum'
+      return undefined
     }
 
     function calledSinkName(callee: AnyNode): string | undefined {
@@ -57,25 +102,6 @@ export const noDirectErrorSinkCall: Rule = {
     }
 
     return {
-      ImportDeclaration(node) {
-        if (node.importKind === 'type') return
-        const source = node.source.value
-        for (const specifier of node.specifiers) {
-          if (specifier.type === 'ImportNamespaceSpecifier') {
-            if (SENTRY_MODULE.test(source))
-              sinks.set(specifier.local.name, 'sentryNamespace')
-            continue
-          }
-          if (
-            specifier.type !== 'ImportSpecifier' ||
-            specifier.importKind === 'type' ||
-            specifier.imported.type !== 'Identifier'
-          )
-            continue
-          const sink = sinkImportOf(source, specifier.imported.name)
-          if (sink) sinks.set(specifier.local.name, sink)
-        }
-      },
       CallExpression(node) {
         const name = calledSinkName(node.callee)
         if (name) context.report({ node, messageId: 'call', data: { name } })
