@@ -294,11 +294,9 @@ function useFirstRunTourControllerInternal() {
       return
     releaseFirstRunTargets()
     tourWorkflow.value = null
+    engine.releaseTour('firstRun')
     const { restoreRenderer } = currentStart
-    if (restoreRenderer && shouldCancel()) {
-      engine.releaseTour('firstRun')
-      return
-    }
+    if (restoreRenderer && shouldCancel()) return
     try {
       if (restoreRenderer)
         await writeRenderer(ownership, false, restoreRenderer)

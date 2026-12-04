@@ -642,6 +642,21 @@ describe('useFirstRunTourController', () => {
       )
     })
 
+    it('frees the screen while the renderer rollback is still persisting', async () => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      vi.mocked(useSettingStore().set).mockImplementation((key, value) => {
+        Object.assign(useSettingStore().settingValues, { [key]: value })
+        return value ? Promise.resolve() : new Promise<void>(() => {})
+      })
+      vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
+      const controller = await freshController()
+
+      void controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
+
+      expect(useOnboardingTourStore().activeTour).toBeNull()
+    })
+
     it('leaves the workflow undimmed before taking the screen over', async () => {
       mocks.steps = [runStep()]
       const controller = await freshController()
