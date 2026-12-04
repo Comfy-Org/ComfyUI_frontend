@@ -14,7 +14,7 @@ const { t } = useI18n()
 
 <template>
   <div
-    v-if="visible"
+    v-show="visible"
     role="status"
     aria-live="polite"
     class="relative flex items-start gap-2 overflow-hidden rounded-lg bg-background p-4 ring-1 ring-border/50 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-muted"
@@ -31,9 +31,7 @@ const { t } = useI18n()
       class="my-0 min-w-0 flex-1 text-sm"
     >
       <template #heading>
-        <strong class="font-semibold">{{
-          t('agent.turnWaitLimitHeading', { count: limit }, limit)
-        }}</strong>
+        {{ t('agent.turnWaitLimitHeading', { count: limit }, limit) }}
       </template>
     </i18n-t>
     <i18n-t
@@ -43,9 +41,7 @@ const { t } = useI18n()
       class="my-0 min-w-0 flex-1 text-sm"
     >
       <template #heading>
-        <strong class="font-semibold">{{
-          t('agent.turnWaitLimitHeadingFallback')
-        }}</strong>
+        {{ t('agent.turnWaitLimitHeadingFallback') }}
       </template>
     </i18n-t>
     <Button

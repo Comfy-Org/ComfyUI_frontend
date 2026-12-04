@@ -1511,7 +1511,7 @@ describe('AgentPanel turn wait notice', () => {
 
       const stack = screen.getByTestId('agent-composer-stack')
       expect(within(stack).getByRole('status')).toHaveTextContent(
-        'All agent slots are busy. This starts when one finishes.'
+        'Your agents are all busy. This starts when one of them finishes.'
       )
       expect(screen.getByText('Waiting to start…')).toBeInTheDocument()
       expect(screen.getByRole('textbox')).toBeEnabled()
@@ -1526,7 +1526,7 @@ describe('AgentPanel turn wait notice', () => {
     await userEvent.paste('queue a follow-up')
 
     expect(within(stack).getByRole('status')).toHaveTextContent(
-      'All agent slots are busy. This starts when one finishes.'
+      'Your agents are all busy. This starts when one of them finishes.'
     )
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
