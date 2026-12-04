@@ -27,7 +27,7 @@ done
 changed_sources() {
   options="$1"
   shift
-  git diff $options --diff-filter=d "$base"...HEAD -- \
+  git diff $options --diff-filter=d "$base" -- \
     '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.vue' "$@"
 }
 if git diff --quiet "$base"...HEAD -- '*.dependency-cruiser.*' docs/architecture/domains/records/job-queue.domain.json; then
