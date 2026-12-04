@@ -17,6 +17,7 @@ import { createI18n } from 'vue-i18n'
 import type { Toast } from '@/components/ui/toast/toastStore'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { DEFAULT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
@@ -467,6 +468,26 @@ describe('GraphCanvas palette setting', () => {
     )
 
     expect(afterFallback).toBe('chalk')
+  })
+
+  it('saves the default when the active custom palette is deleted', async () => {
+    vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+    await mountGraphCanvas()
+    const themeStore = useThemeStore()
+    themeStore.addCustomPreset({
+      ...DEFAULT_THEME_PRESET,
+      id: 'mine',
+      name: 'Mine'
+    })
+    await vi.waitFor(() =>
+      expect(useSettingStore().get('Comfy.ColorPalette')).toBe('mine')
+    )
+
+    themeStore.deleteCustomPreset('mine')
+
+    await vi.waitFor(() =>
+      expect(useSettingStore().get('Comfy.ColorPalette')).toBe('dark')
+    )
   })
 })
 

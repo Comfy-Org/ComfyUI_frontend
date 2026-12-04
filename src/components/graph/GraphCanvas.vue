@@ -442,15 +442,16 @@ watch(
   }
 )
 
+let paletteIdRenderedAsDefault: string | undefined
 watch(
   [() => canvasStore.canvas, () => settingStore.get('Comfy.ColorPalette')],
   async ([canvas, currentPaletteId]) => {
     if (!canvas) return
 
+    const isKnown = Object.hasOwn(themeStore.presetsLookup, currentPaletteId)
+    paletteIdRenderedAsDefault = isKnown ? undefined : currentPaletteId
     await themeService.setActiveTheme(
-      Object.hasOwn(themeStore.presetsLookup, currentPaletteId)
-        ? currentPaletteId
-        : DEFAULT_THEME_PRESET.id
+      isKnown ? currentPaletteId : DEFAULT_THEME_PRESET.id
     )
   }
 )
@@ -471,11 +472,10 @@ watch(
 watch(
   () => themeStore.activePresetId,
   async (newValue) => {
-    const storedId = settingStore.get('Comfy.ColorPalette')
-    const renderedDefaultForUnknownId =
+    const renderedDefaultForStoredId =
       newValue === DEFAULT_THEME_PRESET.id &&
-      !Object.hasOwn(themeStore.presetsLookup, storedId)
-    if (renderedDefaultForUnknownId) return
+      settingStore.get('Comfy.ColorPalette') === paletteIdRenderedAsDefault
+    if (renderedDefaultForStoredId) return
     await settingStore.set('Comfy.ColorPalette', newValue)
   }
 )
