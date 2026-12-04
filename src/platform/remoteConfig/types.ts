@@ -136,7 +136,6 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   hosted_billing_destination?: string
   web_session_lapse_recovery_enabled?: boolean
   sso_enabled?: boolean
-  signed_out_share_preview?: boolean
   local_web_sso?: boolean
   /** Comfy MCP connect surface on local installs. Never served on Cloud. */
   local_mcp_connect?: boolean

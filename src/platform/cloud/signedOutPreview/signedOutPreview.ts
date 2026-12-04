@@ -9,7 +9,6 @@ import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 
 const PREVIEW_MARKER = 'preview'
@@ -75,7 +74,6 @@ export async function admitSignedOutPreview(
   query: LocationQuery
 ): Promise<boolean> {
   const admission = ++latestAdmission
-  if (!useFeatureFlags().flags.signedOutSharePreviewEnabled) return false
   const shareId = previewShareIdFromQuery(query) ?? rememberedShareId(query)
   if (!shareId) return false
   if (admittedShareId.value === shareId) return true
