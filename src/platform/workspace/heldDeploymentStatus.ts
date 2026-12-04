@@ -5,7 +5,6 @@ type DeploymentStatus = WorkspaceDeployment['status']
 
 interface HeldStatus {
   status: DeploymentStatus
-  heldAt: number
   heldUntil: number
 }
 
@@ -17,49 +16,49 @@ const STARTABLE_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
   'failed'
 ])
 
+export function isHeldAt(
+  held: HeldStatuses,
+  deploymentId: string,
+  now: number
+): boolean {
+  const kept = held.get(deploymentId)
+  return kept !== undefined && now < kept.heldUntil
+}
+
 export function holdStatus(
   held: HeldStatuses,
   deploymentId: string,
   status: DeploymentStatus,
   now: number
 ): HeldStatuses {
-  return new Map(held).set(deploymentId, {
-    status,
-    heldAt: now,
-    heldUntil:
-      held.get(deploymentId)?.heldUntil ?? now + DEPLOYMENT_LISTING_CACHE_MS
-  })
+  const heldUntil = isHeldAt(held, deploymentId, now)
+    ? held.get(deploymentId)!.heldUntil
+    : now + DEPLOYMENT_LISTING_CACHE_MS
+  return new Map(held).set(deploymentId, { status, heldUntil })
 }
 
 export function withHeldStatuses(
   deployments: WorkspaceDeployment[],
-  held: HeldStatuses
+  held: HeldStatuses,
+  now: number
 ): WorkspaceDeployment[] {
   if (held.size === 0) return deployments
   return deployments.map((deployment) => {
-    const kept = held.get(deployment.deployment_id)
-    if (!kept) return deployment
+    if (!isHeldAt(held, deployment.deployment_id, now)) return deployment
+    const { status } = held.get(deployment.deployment_id)!
     return {
       ...deployment,
-      status: kept.status,
-      can_start: STARTABLE_STATUSES.has(kept.status)
+      status,
+      can_start: STARTABLE_STATUSES.has(status)
     }
   })
 }
 
-/** Keeps a held status against a listing asked for before it, or inside the cache window while it still says `ready`. */
+/** Drops each hold a listing asked for after its window can speak for, since any listing inside the window may be cached. */
 export function releaseHeldStatuses(
   held: HeldStatuses,
-  deployments: readonly WorkspaceDeployment[],
   requestedAt: number
 ): HeldStatuses {
   if (held.size === 0) return held
-  return new Map(
-    [...held].filter(([deploymentId, kept]) => {
-      if (requestedAt <= kept.heldAt) return true
-      if (requestedAt >= kept.heldUntil) return false
-      const listed = deployments.find((d) => d.deployment_id === deploymentId)
-      return listed?.status === 'ready'
-    })
-  )
+  return new Map([...held].filter(([, kept]) => requestedAt < kept.heldUntil))
 }

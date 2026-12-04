@@ -32,6 +32,7 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import type { HeldStatuses } from '@/platform/workspace/heldDeploymentStatus'
 import {
   holdStatus as withHeldStatus,
+  isHeldAt,
   releaseHeldStatuses,
   withHeldStatuses
 } from '@/platform/workspace/heldDeploymentStatus'
@@ -65,7 +66,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const heldStatuses = shallowRef<HeldStatuses>(new Map())
   const deployments = computed(() =>
     'deployments' in state.value
-      ? withHeldStatuses(state.value.deployments, heldStatuses.value)
+      ? withHeldStatuses(
+          state.value.deployments,
+          heldStatuses.value,
+          Date.now()
+        )
       : []
   )
 
@@ -73,18 +78,36 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     deploymentId: string,
     status: WorkspaceDeployment['status']
   ) {
-    const isNewHold = !heldStatuses.value.has(deploymentId)
+    const isNewHold = !isHeld(deploymentId)
     heldStatuses.value = withHeldStatus(
       heldStatuses.value,
       deploymentId,
       status,
       Date.now()
     )
-    if (isNewHold) setTimeout(() => void load(), DEPLOYMENT_LISTING_CACHE_MS)
+    if (!isNewHold) return
+    clearTimeout(holdTimers.get(deploymentId))
+    holdTimers.set(
+      deploymentId,
+      setTimeout(() => {
+        holdTimers.delete(deploymentId)
+        void load()
+      }, DEPLOYMENT_LISTING_CACHE_MS)
+    )
+  }
+
+  const holdTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  function clearHoldTimers(keep: HeldStatuses) {
+    for (const [deploymentId, timer] of holdTimers) {
+      if (keep.has(deploymentId)) continue
+      clearTimeout(timer)
+      holdTimers.delete(deploymentId)
+    }
   }
 
   function isHeld(deploymentId: string): boolean {
-    return heldStatuses.value.has(deploymentId)
+    return isHeldAt(heldStatuses.value, deploymentId, Date.now())
   }
   const pickedDeploymentId = computed(() =>
     'pickedDeploymentId' in state.value ? state.value.pickedDeploymentId : null
@@ -274,11 +297,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (workspaceChangedMeanwhile) return
     if (event.type === 'loaded') forgetSettledStarts(request, event.deployments)
     if (applyAnswer(id, request, event) && event.type === 'loaded') {
-      heldStatuses.value = releaseHeldStatuses(
-        heldStatuses.value,
-        event.deployments,
-        requestedAt
-      )
+      heldStatuses.value = releaseHeldStatuses(heldStatuses.value, requestedAt)
+      clearHoldTimers(heldStatuses.value)
     }
   }
 
@@ -418,6 +438,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     () => {
       dispatch({ type: 'workspaceChanged' })
       heldStatuses.value = new Map()
+      clearHoldTimers(heldStatuses.value)
       forgettingGonePick?.abort()
       sawPickGone.value = false
       listingRefused.value = false

@@ -1,6 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -184,15 +184,59 @@ describe('handledNotRunningDeployment', () => {
     expect(useDeploymentPickStore().pickedDeployment?.status).toBe('stopped')
   })
 
-  it('follows the listing once it shows the deployment is not ready', async () => {
+  it('keeps the hold through a listing inside the window that shows the deployment in another status', async () => {
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())
     vi.advanceTimersByTime(1)
 
-    await loadListing('starting')
+    await loadListing('stopping')
+
+    expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
+      status: 'stopped',
+      can_start: true
+    })
+  })
+
+  it('stops showing the hold once its window has passed, even before a listing answers', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+
+    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS)
+    vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
+      new Error('offline')
+    )
+    await useDeploymentPickStore().load()
+
+    expect(statusOf(PICKED)).toBe('ready')
+    expect(useDeploymentPickStore().isHeld(PICKED)).toBe(false)
+  })
+
+  it('starts a new window for a refusal after an earlier hold expired', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS)
+
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.advanceTimersByTime(1)
     await loadListing('ready')
 
-    expect(useDeploymentPickStore().pickedDeployment?.status).toBe('ready')
+    expect(statusOf(PICKED)).toBe('stopped')
+  })
+
+  it('reads no listing for an old workspace once the workspace changes', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    const listDeployments = vi
+      .spyOn(workspaceApi, 'listDeployments')
+      .mockResolvedValue(listingWith('stopped'))
+
+    Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
+    await nextTick()
+    listDeployments.mockClear()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_CACHE_MS)
+
+    expect(listDeployments).not.toHaveBeenCalled()
   })
 
   it('shows the deployment as starting once its Start is taken, while the cached listing still says ready', async () => {
@@ -227,27 +271,6 @@ describe('handledNotRunningDeployment', () => {
 
     expect(handledNotRunningDeployment(stoppedRefusal())).toBe(false)
     expect(statusOf(PICKED)).toBe('ready')
-  })
-
-  it('keeps the hold when an older listing that shows the deployment starting lands after a newer cached one', async () => {
-    await loadListing('ready')
-    handledNotRunningDeployment(stoppedRefusal())
-    const store = useDeploymentPickStore()
-    let answerOlder: (listing: WorkspaceDeploymentList) => void = () => {}
-    vi.spyOn(workspaceApi, 'listDeployments')
-      .mockReturnValueOnce(
-        new Promise((resolve) => {
-          answerOlder = resolve
-        })
-      )
-      .mockResolvedValueOnce(listingWith('ready'))
-
-    const older = store.load()
-    await store.load()
-    answerOlder(listingWith('starting'))
-    await older
-
-    expect(statusOf(PICKED)).toBe('stopped')
   })
 
   it('keeps a starting hold when a listing asked for before the Start lands showing the deployment stopped', async () => {
