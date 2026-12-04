@@ -38,6 +38,11 @@ export function fakeOutcome(
         { id: 'realesrgan', label: 'RealESRGAN 2×', description: 'Faster' }
       ]
     }
+  if (nodeTitles.some((title) => /prompt|clip text/i.test(title)))
+    return {
+      kind: 'answer',
+      text: `The positive prompt is 62 words and leads with style, so the subject gets less weight. Moving “fennec girl, campfire” to the front usually fixes that. Want me to reorder it?`
+    }
   return {
     kind: 'answer',
     text: `${where} runs 20 steps at CFG 8. For crisper detail, try 30 steps and CFG 6.5; the extra steps add about a second per image. Say the word and I'll change it.`

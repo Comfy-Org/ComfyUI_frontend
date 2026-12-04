@@ -32,6 +32,8 @@ const CLUSTER_BELOW_SCALE = 0.5
 const CLUSTER_RADIUS = 36
 const READ_POLL_MS = 400
 const READ_MARGIN = 24
+const FIND_RETRY_MS = 16
+const PANEL_SETTLE_MS = 250
 const STATUS_ORDER = ['needsYou', 'failed', 'working', 'done'] as const
 
 const { t } = useI18n()
@@ -121,10 +123,11 @@ const open = computed(() => {
   const snippet = store.snippets.find((s) => s.id === store.openId)
   const point = snippet && placed.value.find((p) => p.snippet === snippet)
   if (!snippet || !point) return undefined
-  const left = Math.min(
-    point.point.x + BADGE + CARD_GAP,
-    window.innerWidth - CARD_WIDTH - CARD_GAP
-  )
+  const right = point.point.x + BADGE + CARD_GAP
+  const left =
+    right + CARD_WIDTH + CARD_GAP <= window.innerWidth
+      ? right
+      : point.point.x - CARD_WIDTH - CARD_GAP
   return {
     snippet,
     x: left,
@@ -195,21 +198,22 @@ useIntervalFn(() => {
       store.markRead(snippet.id)
 }, READ_POLL_MS)
 
-async function nextFrames(count: number): Promise<void> {
-  for (let i = 0; i < count; i++)
-    await new Promise((resolve) => requestAnimationFrame(resolve))
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 async function openInChat(snippet: CanvasSnippet): Promise<void> {
   close()
   store.markRead(snippet.id)
+  const wasShown = panel.isVisible
   panel.view = { screen: 'chat' }
   panel.open('selection_toolbox')
   for (let tries = 0; tries < 30 && !turnElement(snippet.userTurnId); tries++)
-    await nextFrames(1)
+    await pause(FIND_RETRY_MS)
+  if (!wasShown) await pause(PANEL_SETTLE_MS)
   turnElement(snippet.userTurnId)?.scrollIntoView({
-    block: 'start',
-    behavior: 'smooth'
+    block: 'center',
+    behavior: wasShown ? 'smooth' : 'instant'
   })
   store.highlight(snippet)
 }
