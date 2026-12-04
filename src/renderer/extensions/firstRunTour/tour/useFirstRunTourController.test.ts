@@ -16,6 +16,7 @@ import type { TourEnding } from '@/platform/onboarding/onboardingTourStore'
 import type { WorkflowExecutionStatus } from '@/stores/executionStore'
 import type {
   CoachStep,
+  EntryPath,
   SpotlightStep
 } from '@/platform/onboarding/onboardingTours'
 import type { OnboardingTourSkipReason } from '@comfyorg/telemetry/types'
@@ -81,7 +82,7 @@ async function freshController() {
   return controllerScope.run(() => useFirstRunTourController())!
 }
 
-function tourStarts(tour: 'firstRun' | 'appMode') {
+function tourStarts(tour: EntryPath) {
   const engine = useOnboardingTourStore()
   engine.activeTour = tour
   engine.tourStarted = true
