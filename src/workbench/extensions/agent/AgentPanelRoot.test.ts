@@ -669,12 +669,16 @@ function activateThread(): void {
   })
 }
 
-async function sendFromComposer(text: string): Promise<void> {
+async function submitFromComposer(text: string): Promise<void> {
   const textbox = screen.getByRole('textbox')
   await userEvent.click(textbox)
   await userEvent.keyboard('{ArrowRight}')
   await userEvent.paste(text)
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+}
+
+async function sendFromComposer(text: string): Promise<void> {
+  await submitFromComposer(text)
   await screen.findByRole('button', { name: 'Stop' })
 }
 
@@ -13521,17 +13525,20 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('does not resolve two same-named open saved tabs to one cloud id', async () => {
+  it('refuses when two open saved tabs compete for one cloud workflow', async () => {
     const current = makeTab()
     const archived = addTab('workflows/archive/current.json')
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-cloud-current', name: 'current' }
     ])
 
-    await renderAndSend('first message')
+    renderWithSelectedTarget()
+    await submitFromComposer('first message')
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(
+      await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+    ).toBeVisible()
+    expect(bodies).toEqual([])
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(current.path)
     ).toBeUndefined()
@@ -13540,7 +13547,7 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeUndefined()
   })
 
-  it('excludes ambiguous and nameless cloud records from resolution', async () => {
+  it('refuses when multiple cloud workflows match the selected saved tab', async () => {
     makeTab()
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-a', name: 'current' },
@@ -13548,10 +13555,13 @@ describe('AgentPanelRoot workflow binding', () => {
       { id: 'wf-nameless' } as { id: string; name: string }
     ])
 
-    await renderAndSend('first message')
+    renderWithSelectedTarget()
+    await submitFromComposer('first message')
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(
+      await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+    ).toBeVisible()
+    expect(bodies).toEqual([])
   })
 
   it('falls back to bindings when the cloud index request fails', async () => {

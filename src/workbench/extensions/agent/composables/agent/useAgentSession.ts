@@ -155,7 +155,10 @@ export interface AgentSessionDeps {
       workflowId: string | undefined,
       isCurrent: () => boolean
     ): Promise<boolean> | boolean
-    prepare?(): Promise<void>
+    prepare?(): Promise<boolean | void>
+    ambiguousTarget?(origin: TurnOrigin): boolean
+    onAmbiguousTarget?(): void
+    onSendPrepared?(): void
     /** The server refused this workflow id; forget every cached trace of it. */
     disowned?(workflowId: string): void
     tabs?(origin?: TurnOrigin): OpenTabsSnapshot | undefined
@@ -1177,12 +1180,18 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  async function prepareWorkflow(): Promise<void> {
-    if (!workflow?.prepare) return
-    await Promise.race([
-      workflow.prepare().catch(() => undefined),
-      new Promise<void>((resolve) => setTimeout(resolve, PREPARE_TIMEOUT_MS))
+  async function prepareWorkflow(origin: TurnOrigin): Promise<boolean> {
+    if (!workflow?.prepare) return false
+    const listingComplete = await Promise.race([
+      workflow
+        .prepare()
+        .then((complete) => complete === true)
+        .catch(() => false),
+      new Promise<false>((resolve) =>
+        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      )
     ])
+    return listingComplete && workflow.ambiguousTarget?.(origin) === true
   }
 
   function trackSendRefused(
@@ -1218,8 +1227,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
     originContext: WorkflowTurnContext | undefined,
     wfContext: WorkflowTurnContext | undefined,
     draft: DraftSnapshot | undefined,
-    clientMessageId: string | undefined
+    clientMessageId: string | undefined,
+    ambiguousTarget: boolean
   ): boolean {
+    if (ambiguousTarget) {
+      workflow?.onAmbiguousTarget?.()
+      recordRefusedSend(text, clientMessageId, 'agent.ambiguousWorkflowTarget')
+      return true
+    }
+    workflow?.onSendPrepared?.()
     if (workflowTargetChanged(originContext, wfContext)) {
       recordRefusedSend(
         text,
@@ -1626,11 +1642,20 @@ export function useAgentSession(deps: AgentSessionDeps) {
     let sentContext: WorkflowTurnContext | undefined
     let accepted = false
     try {
-      await prepareWorkflow()
+      const ambiguousTarget = await prepareWorkflow(origin)
       if (generation !== loadGeneration) return false
       const wfContext = workflow?.current(origin)
       const draft = workflow?.draft?.(origin)
-      if (refusesTarget(text, originContext, wfContext, draft, clientMessageId))
+      if (
+        refusesTarget(
+          text,
+          originContext,
+          wfContext,
+          draft,
+          clientMessageId,
+          ambiguousTarget
+        )
+      )
         return false
       sentContext = wfContext
       const input = buildPostInput(

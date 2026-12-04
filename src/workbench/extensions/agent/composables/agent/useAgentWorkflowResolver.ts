@@ -52,23 +52,29 @@ export function useAgentWorkflowResolver({
   })
 
   async function refreshCloudWorkflowIds(): Promise<boolean> {
+    return (await refreshCloudWorkflowListing()) !== 'failed'
+  }
+
+  async function refreshCloudWorkflowListing(): Promise<
+    'complete' | 'incomplete' | 'failed'
+  > {
     const generation = ++refreshGeneration
     try {
       const { entries, complete } = await listCloudWorkflows()
-      if (generation !== refreshGeneration) return false
+      if (generation !== refreshGeneration) return 'failed'
       listedCloudIds.value = new Set(entries.map(({ id }) => id))
       listingComplete.value = complete
       cloudIndex.value = entries.flatMap(({ id, name }) =>
         name === undefined ? [] : [{ id, name }]
       )
-      return true
+      return complete ? 'complete' : 'incomplete'
     } catch (error) {
-      if (generation !== refreshGeneration) return false
+      if (generation !== refreshGeneration) return 'failed'
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_cloud_workflow_ids_refresh_failed'
       })
-      return false
+      return 'failed'
     }
   }
 
@@ -110,6 +116,18 @@ export function useAgentWorkflowResolver({
     return bound !== undefined && bindings.matchesWorkflow(bound, workflow)
       ? bound
       : undefined
+  }
+
+  function cloudIdAmbiguous(workflow: ComfyWorkflow): boolean {
+    if (!listingComplete.value || workflow.isTemporary) return false
+    if (cloudIdFor(workflow) !== undefined) return false
+    const name = cloudWorkflowName(workflow)
+    const cloudMatches = cloudIndex.value.filter((entry) => entry.name === name)
+    return (
+      cloudMatches.length > 1 ||
+      (cloudMatches.length === 1 &&
+        savedMatches(name, workflows.openWorkflows).length > 1)
+    )
   }
 
   function indexedNameFor(workflowId: string): string | undefined {
@@ -252,6 +270,8 @@ export function useAgentWorkflowResolver({
 
   return {
     refreshCloudWorkflowIds,
+    refreshCloudWorkflowListing,
+    cloudIdAmbiguous,
     forgetCloudWorkflowId,
     cloudIdFor,
     cloudWorkflowName,

@@ -578,6 +578,8 @@ const workflowResolver = useAgentWorkflowResolver({
 })
 const {
   refreshCloudWorkflowIds,
+  refreshCloudWorkflowListing,
+  cloudIdAmbiguous,
   forgetCloudWorkflowId,
   cloudIdFor,
   boundOrOpenWorkflowFor,
@@ -1171,15 +1173,16 @@ const {
     current: targetWorkflowTurnContext,
     adopted: onWorkflowAdopted,
     restored: restoreChatWorkflow,
-    prepare: async () => {
-      try {
-        await refreshCloudWorkflowIds()
-      } finally {
-        // In `finally` so a refresh that fails still reports the send, with
-        // whichever id the client already had, rather than losing the event.
-        reportPendingSend()
-      }
+    prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
+    ambiguousTarget: (origin) => {
+      if (workflowDetached.value) return false
+      const target = originWorkflow(origin)
+      return target !== undefined && cloudIdAmbiguous(target)
     },
+    onAmbiguousTarget: () => {
+      pendingSend = null
+    },
+    onSendPrepared: reportPendingSend,
     disowned: forgetCloudWorkflowId,
     tabs: openTabsSnapshot,
     activeTab: enqueueActiveTab,
