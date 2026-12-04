@@ -832,6 +832,28 @@ describe('useAgentConsent', () => {
     })
   })
 
+  it('hands a draft with only a workflow reference to the panel in send mode', async ({
+    onTestFinished
+  }) => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+    assert.exists(opener)
+    const workflowReferences: AgentPromptDraft['workflowReferences'] = [
+      { id: 'wf-1', name: 'Street night', textOffset: 0 }
+    ]
+
+    await opener.open({ text: '', workflowReferences }, () => true, 'send')
+
+    expect(panel.pendingSendPrompt).toMatchObject({
+      text: '',
+      workflowReferences
+    })
+  })
+
   it('does not show consent when the panel becomes unavailable during the consent read', async ({
     onTestFinished
   }) => {

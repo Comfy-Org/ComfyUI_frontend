@@ -34,7 +34,7 @@ const ComposerStub = defineComponent({
 describe('StartScreenComposer', () => {
   it('lets the agent composer send, and passes on the whole draft', async () => {
     const { emitted } = render(StartScreenComposer, {
-      props: { uploadScope: 'new-tab-start:tab' },
+      props: { uploadScope: 'new-tab-start:tab', draftKey: 'blank:tab' },
       global: {
         plugins: [i18n],
         stubs: { Composer: ComposerStub }
@@ -48,5 +48,30 @@ describe('StartScreenComposer', () => {
     expect(emitted('send')).toEqual([
       [{ text: 'make a cat', attachments: [], workflowReferences: [] }]
     ])
+  })
+
+  function pressEscape(init: KeyboardEventInit) {
+    const { emitted } = render(StartScreenComposer, {
+      props: { uploadScope: 'new-tab-start:tab', draftKey: 'blank:tab' },
+      global: { plugins: [i18n], stubs: { Composer: ComposerStub } }
+    })
+    screen
+      .getByRole('button', { name: 'Send' })
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init })
+      )
+    return emitted
+  }
+
+  it('leaves the composer on a bare Esc', () => {
+    expect(pressEscape({})('exit')).toHaveLength(1)
+  })
+
+  it.for([
+    { case: 'cancelling an IME candidate', init: { isComposing: true } },
+    { case: 'with Safari composition key code', init: { keyCode: 229 } },
+    { case: 'with Ctrl held', init: { ctrlKey: true } }
+  ])('stays in the composer on Esc $case', ({ init }) => {
+    expect(pressEscape(init)()).not.toHaveProperty('exit')
   })
 })

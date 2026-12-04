@@ -7,9 +7,10 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { isTabInUse } from './tabUse'
-import { useDismissOnSend } from './useDismissOnSend'
+import { isTabsOwnNewChat, useDismissOnSend } from './useDismissOnSend'
 
 function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   const isEmpty = ref(false)
@@ -35,9 +36,9 @@ function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   function attach(): void {
     detach?.()
     detach = undefined
-    const app = useApp()
-    if (!app.isGraphReady) return
-    const { events } = app.rootGraph
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
+    const { events } = rootGraph
     const onChange = () => queueMicrotask(refresh)
     events.addEventListener('node:added', onChange)
     events.addEventListener('node:removed', onChange)
@@ -51,7 +52,7 @@ function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   }
 
   watch(
-    [() => useApp().isGraphReady, () => workflowStore.activeWorkflow],
+    [() => useApp().rootGraphOrUndefined, () => workflowStore.activeWorkflow],
     attach,
     { immediate: true }
   )
@@ -67,6 +68,7 @@ export function useStartScreenVisibility() {
   const { isInSubgraph, linearMode } = storeToRefs(useCanvasStore())
   const { isBuilderMode } = useAppMode()
   const conversationStore = useAgentConversationStore()
+  const agentPanelStore = useAgentPanelStore()
 
   const isRootGraphEmpty = useRootGraphEmpty((tab) => startStore.dismiss(tab))
   useDismissOnSend({
@@ -76,6 +78,14 @@ export function useStartScreenVisibility() {
           .length
     ),
     activeTab: computed(() => workflowStore.activeWorkflow),
+    showsChatOf: (tab) =>
+      isTabsOwnNewChat({
+        tab,
+        target: agentPanelStore.selectedWorkflow,
+        threadId: conversationStore.threadId,
+        activeBlankChatId: conversationStore.activeBlankChatId,
+        tabBlankChatId: conversationStore.blankChatIdForTab(tab.instanceId)
+      }),
     dismiss: (tab) => startStore.dismiss(tab)
   })
 

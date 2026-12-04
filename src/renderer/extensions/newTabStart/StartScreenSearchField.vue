@@ -1,6 +1,7 @@
 <template>
   <InputGroup
     class="h-12 rounded-none bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0"
+    @keydown="clearOnEscape"
   >
     <InputGroupInput
       ref="inputRef"
@@ -16,7 +17,6 @@
       :aria-controls="RESULTS_LISTBOX_ID"
       :aria-activedescendant="expanded ? activeDescendant : undefined"
       @keydown="onKeydown"
-      @keydown.escape="clearOnEscape"
     />
     <InputGroupAddon
       v-if="!query && shortcutHint"
@@ -39,7 +39,7 @@
         :aria-label="t('newTabStart.clearSearch')"
         @click="clear"
       >
-        <i class="icon-[lucide--x]" />
+        <i class="icon-[lucide--x]" aria-hidden="true" />
       </InputGroupButton>
     </InputGroupAddon>
   </InputGroup>
@@ -57,6 +57,7 @@ import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 
+import { isPlainEscape } from './startScreenEscape'
 import { RESULTS_LISTBOX_ID } from './startScreenIds'
 import { SEARCH_TEXT_INSET } from './startScreenStyles'
 
@@ -97,9 +98,9 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function clearOnEscape(event: KeyboardEvent): void {
-  if (!query.value) return
+  if (!query.value || !isPlainEscape(event)) return
   event.preventDefault()
-  query.value = ''
+  clear()
 }
 
 function clear(): void {

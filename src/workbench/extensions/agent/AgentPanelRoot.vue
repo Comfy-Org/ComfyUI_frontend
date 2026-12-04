@@ -3584,9 +3584,9 @@ watch(
 function sendPendingPrompt(): void {
   const pending = agentPanelStore.pendingSendPrompt
   if (!pending) return
+  agentPanelStore.pendingSendPrompt = null
   if (pending.tab && toRaw(workflowStore.activeWorkflow) !== toRaw(pending.tab))
     return
-  agentPanelStore.pendingSendPrompt = null
   showBlankChatForVisibleWorkflow()
   void nextTick(() =>
     handleComposerSend(

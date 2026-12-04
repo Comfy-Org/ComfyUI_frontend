@@ -15,6 +15,8 @@ beforeEach(() => {
   vi.mocked(useTelemetry).mockReturnValue(telemetry as never)
 })
 
+const tab = { path: 'workflows/Unsaved Workflow.json' }
+
 function actions(): string[] {
   return telemetry.trackNewTabAction.mock.calls.map(([meta]) => meta.action)
 }
@@ -24,12 +26,13 @@ describe('useStartScreenTracking', () => {
     let hasRecents = false
     const tracking = useStartScreenTracking({ hasRecents: () => hasRecents })
 
-    tracking.shown()
+    tracking.shown(tab)
     hasRecents = true
     tracking.action('templates')
 
     expect(telemetry.trackNewTabScreenShown).toHaveBeenCalledWith({
-      has_recents: false
+      has_recents: false,
+      is_return: false
     })
     expect(telemetry.trackNewTabAction).toHaveBeenCalledWith({
       action: 'templates',
@@ -113,5 +116,20 @@ describe('useStartScreenTracking', () => {
     tracking.closed()
 
     expect(telemetry.trackNewTabAction).not.toHaveBeenCalled()
+  })
+
+  it('marks a later showing on the same tab as a return, and a new tab as new', () => {
+    const tracking = useStartScreenTracking({ hasRecents: () => true })
+    const otherTab = { path: 'workflows/Unsaved Workflow (2).json' }
+
+    tracking.shown(tab)
+    tracking.shown(otherTab)
+    tracking.shown(tab)
+
+    expect(
+      telemetry.trackNewTabScreenShown.mock.calls.map(
+        ([meta]) => meta.is_return
+      )
+    ).toEqual([false, false, true])
   })
 })

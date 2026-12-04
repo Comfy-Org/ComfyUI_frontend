@@ -20,13 +20,19 @@ export function useStartScreenTracking({
   hasRecents: () => boolean
 }) {
   let searching = false
+  const shownTabs = new WeakSet<object>()
 
   function context(): NewTabContext {
     return { has_recents: hasRecents() }
   }
 
-  function shown(): void {
-    useTelemetry()?.trackNewTabScreenShown({ ...context() })
+  function shown(tab: object): void {
+    const isReturn = shownTabs.has(tab)
+    shownTabs.add(tab)
+    useTelemetry()?.trackNewTabScreenShown({
+      ...context(),
+      is_return: isReturn
+    })
   }
 
   function action(name: NewTabAction, details: NewTabActionDetails = {}): void {

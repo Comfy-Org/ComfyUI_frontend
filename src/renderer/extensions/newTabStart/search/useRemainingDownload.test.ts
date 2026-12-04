@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, ref } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
+import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import {
@@ -35,6 +37,8 @@ type TestingModelStore = Omit<ReturnType<typeof useModelStore>, 'models'> & {
 let modelStore: TestingModelStore
 const fetchMock = vi.mocked(fetch)
 let remaining = GIB
+const MODEL = { name: 'model.safetensors', directory: 'checkpoints', url: '' }
+let availability: ResolvedTemplateModelAvailability[] = []
 
 function template(name: string): TemplateInfo {
   return { name, mediaType: 'image', mediaSubtype: 'webp' } as TemplateInfo
@@ -43,6 +47,7 @@ function template(name: string): TemplateInfo {
 beforeEach(() => {
   fetchMock.mockResolvedValue(Response.json({ nodes: [] }))
   remaining = GIB
+  availability = [{ model: MODEL, status: 'missing' }]
   modelStore = useModelStore()
   modelStore.models = []
   vi.mocked(isLocalDesktopHost).mockReturnValue(true)
@@ -50,7 +55,7 @@ beforeEach(() => {
     { model: { name: 'model.safetensors', directory: 'checkpoints' } }
   ] as never)
   vi.mocked(useTemplateModelAvailability).mockReturnValue({
-    resolveAvailability: vi.fn().mockResolvedValue([])
+    resolveAvailability: vi.fn(async () => availability)
   })
   vi.mocked(resolveTemplateModelMetadata).mockResolvedValue({
     status: 'completed',
@@ -90,7 +95,7 @@ describe('useRemainingDownload', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'new_tab_template_requirements_failed',
+        errorType: 'error_loading_template_requirements',
         sentryMode: 'once_per_page'
       })
     )
@@ -104,5 +109,44 @@ describe('useRemainingDownload', () => {
 
     expect(bytes.value).toBeUndefined()
     expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it('skips the model metadata lookup when every model is installed', async () => {
+    availability = [{ model: MODEL, status: 'installed' }]
+
+    const bytes = useRemainingDownload(() => template('all-installed'))
+    await flushPromises()
+
+    expect(bytes.value).toBeUndefined()
+    expect(resolveTemplateModelMetadata).not.toHaveBeenCalled()
+  })
+
+  it('waits until the row is on screen before fetching anything', async () => {
+    const onScreen = ref(false)
+
+    useRemainingDownload(() => template('below-the-fold'), { onScreen })
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    onScreen.value = true
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('aborts the model metadata lookup when the row goes away', async () => {
+    let signal: AbortSignal | undefined
+    vi.mocked(resolveTemplateModelMetadata).mockImplementation(
+      async (_models, options) => {
+        signal = options?.signal
+        return new Promise(() => {})
+      }
+    )
+    const scope = effectScope()
+    scope.run(() => useRemainingDownload(() => template('leaving-row')))
+    await flushPromises()
+
+    scope.stop()
+
+    expect(signal?.aborted).toBe(true)
   })
 })

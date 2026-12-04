@@ -10,7 +10,7 @@ function setup(loading: boolean) {
   const shown = scope.run(() =>
     useSteadyLoading(isLoading, { delayMs: 150, minVisibleMs: 200 })
   )!
-  return { isLoading, shown }
+  return { isLoading, shown, stop: () => scope.stop() }
 }
 
 describe('useSteadyLoading', () => {
@@ -45,5 +45,15 @@ describe('useSteadyLoading', () => {
     expect(shown.value).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
     expect(shown.value).toBe(false)
+  })
+
+  it('leaves no timer behind when its scope ends mid-delay', async () => {
+    const { shown, stop } = setup(true)
+
+    stop()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(shown.value).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

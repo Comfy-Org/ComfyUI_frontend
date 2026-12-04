@@ -62,4 +62,38 @@ describe('StartScreenSearchField', () => {
     expect(emitted('enter')).toBeUndefined()
     expect(emitted('move')).toBeUndefined()
   })
+
+  it('clears the query on Esc from the field', async () => {
+    const { emitted } = renderField({})
+    screen.getByRole('combobox').focus()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(emitted('update:modelValue')).toEqual([['']])
+  })
+
+  it('clears the query on Esc from the clear button too', async () => {
+    const { emitted } = renderField({})
+    screen.getByRole('button', { name: 'Clear search' }).focus()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(emitted('update:modelValue')).toEqual([['']])
+  })
+
+  it.for([
+    { case: 'cancelling an IME candidate', init: { isComposing: true } },
+    { case: 'with Safari composition key code', init: { keyCode: 229 } },
+    { case: 'with Shift held', init: { shiftKey: true } }
+  ])('keeps the query on Esc $case', ({ init }) => {
+    const { emitted } = renderField({})
+
+    screen
+      .getByRole('combobox')
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init })
+      )
+
+    expect(emitted('update:modelValue')).toBeUndefined()
+  })
 })

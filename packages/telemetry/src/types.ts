@@ -879,7 +879,10 @@ export interface NewTabContext {
   has_recents: boolean
 }
 export interface NewTabScreenShownMetadata
-  extends Record<string, unknown>, NewTabContext {}
+  extends Record<string, unknown>, NewTabContext {
+  /** True when the user came back to a start-screen tab it was already shown on. */
+  is_return: boolean
+}
 export type NewTabAction =
   | 'templates'
   | 'open_file'

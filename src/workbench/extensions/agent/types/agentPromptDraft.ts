@@ -7,3 +7,15 @@ export interface AgentPromptDraft {
   attachments?: ComposerAttachment[]
   workflowReferences?: WorkflowReference[]
 }
+
+/** Whether a draft has anything to send: text, an attachment or a workflow reference, as the composer allows. */
+export function hasAgentPromptDraftContent(
+  draft: AgentPromptDraft | undefined
+): draft is AgentPromptDraft {
+  return (
+    !!draft &&
+    (draft.text.trim() !== '' ||
+      !!draft.attachments?.length ||
+      !!draft.workflowReferences?.length)
+  )
+}

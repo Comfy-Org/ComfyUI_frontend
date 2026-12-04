@@ -12,12 +12,14 @@
       "
       aria-hidden="true"
     />
-    <StartScreenGrow class="overflow-hidden">
+    <StartScreenGrow>
       <StartScreenComposer
         v-if="composing"
         ref="composerRef"
         :upload-scope
+        :draft-key
         @send="emit('send', $event)"
+        @manage-skills="emit('manageSkills')"
         @exit="emit('exitComposer')"
       />
       <StartScreenSearchField
@@ -52,13 +54,15 @@ const {
   shortcutHint,
   expanded = false,
   activeDescendant,
-  uploadScope
+  uploadScope,
+  draftKey
 } = defineProps<{
   composing?: boolean
   shortcutHint?: string
   expanded?: boolean
   activeDescendant?: string
   uploadScope: string
+  draftKey: string
 }>()
 const query = defineModel<string>({ required: true })
 const emit = defineEmits<{
@@ -66,6 +70,7 @@ const emit = defineEmits<{
   move: [step: 1 | -1]
   send: [draft: AgentPromptDraft]
   exitComposer: []
+  manageSkills: []
   searchInput: [text: string]
 }>()
 

@@ -30,6 +30,10 @@ function recent(path: string, editedAt = 0): RecentRow {
   }
 }
 
+function flushPromises(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve))
+}
+
 function setup(recentRows: RecentRow[] = [], canAskAgent = true) {
   const query = ref('')
   const scope = effectScope()
@@ -57,6 +61,33 @@ beforeEach(() => {
 })
 
 describe('useStartScreenSearch', () => {
+  it('still offers recent work and the agent when the template catalog load ends without a catalog', async () => {
+    const store = useWorkflowTemplatesStore()
+    store.isLoaded = false
+    vi.mocked(store.loadWorkflowTemplates).mockResolvedValue(undefined)
+    const query = ref('')
+    const search = effectScope().run(() =>
+      useStartScreenSearch(query, {
+        recentRows: ref([recent('workflows/street-night.json')]),
+        canAskAgent: ref(true),
+        active: ref(true)
+      })
+    )!
+    await vi.waitFor(() =>
+      expect(store.loadWorkflowTemplates).toHaveBeenCalled()
+    )
+    await flushPromises()
+
+    query.value = 'street'
+    await nextTick()
+
+    expect(search.isPending.value).toBe(false)
+    expect(search.isShown.value).toBe(true)
+    const kinds = search.results.value.targets.map((target) => target.kind)
+    expect(kinds).toContain('recent')
+    expect(kinds).toContain('agent')
+  })
+
   it('loads the template catalog only once the screen is shown', async () => {
     const store = useWorkflowTemplatesStore()
     store.isLoaded = false

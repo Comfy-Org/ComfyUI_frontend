@@ -1,5 +1,6 @@
 <template>
   <StartScreenResultRow
+    ref="rowRef"
     :active
     :busy="loading"
     :data-testid="`new-tab-start-template-${template.name}`"
@@ -40,7 +41,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useIntersectionObserver } from '@vueuse/core'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
@@ -77,7 +79,17 @@ const thumbnailSrc = computed(() =>
 )
 const title = computed(() => getTemplateTitle(template, sourceModule.value))
 
-const downloadBytes = useRemainingDownload(() => template)
+const rowRef = useTemplateRef('rowRef')
+const onScreen = ref(false)
+const { stop: stopWatchingScreen } = useIntersectionObserver(
+  computed(() => rowRef.value?.$el),
+  ([entry]) => {
+    if (!entry?.isIntersecting) return
+    onScreen.value = true
+    stopWatchingScreen()
+  }
+)
+const downloadBytes = useRemainingDownload(() => template, { onScreen })
 const details = computed(() =>
   templateResultDetailParts(template, {
     downloadBytes: downloadBytes.value,

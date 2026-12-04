@@ -15,18 +15,19 @@
         v-if="rows.length"
         variant="muted-textonly"
         size="md"
-        class="pointer-events-auto -my-1.5 -mr-2 gap-1"
+        :class="cn('-my-1.5 -mr-2 gap-1', START_SCREEN_INTERACTIVE)"
         @click="emit('seeAllWorkflows')"
       >
         {{ t('newTabStart.seeAll') }}
-        <i class="icon-[lucide--chevron-right] size-3.5" />
+        <i class="icon-[lucide--chevron-right] size-3.5" aria-hidden="true" />
       </Button>
     </div>
     <div
       ref="scrollerRef"
       :class="
         cn(
-          'pointer-events-auto flex scrollbar-custom min-h-0 flex-col',
+          'flex scrollbar-custom min-h-0 flex-col',
+          START_SCREEN_INTERACTIVE,
           !arrivedState.top && 'mask-t-from-90%',
           !arrivedState.bottom && 'mask-b-from-90%'
         )
@@ -41,7 +42,7 @@
             @select="emit('openRecent', row)"
           >
             <template #leading>
-              <i class="icon-[comfy--workflow]" />
+              <i class="icon-[comfy--workflow]" aria-hidden="true" />
             </template>
             <template #title>{{ row.name }}</template>
             <template v-if="workflowFolder(row.path)" #subtitle>
@@ -51,15 +52,15 @@
           </StartScreenResultRow>
         </li>
       </ul>
-      <div v-else class="flex flex-col">
-        <StartScreenTemplateResult
-          v-for="template in popular"
-          :key="template.name"
-          :template
-          :loading="busyTemplateId === template.name"
-          @select="emit('openTemplate', template)"
-        />
-      </div>
+      <ul v-else class="m-0 flex list-none flex-col p-0">
+        <li v-for="template in popular" :key="template.name">
+          <StartScreenTemplateResult
+            :template
+            :loading="busyTemplateId === template.name"
+            @select="emit('openTemplate', template)"
+          />
+        </li>
+      </ul>
     </div>
   </section>
 </template>
@@ -78,7 +79,7 @@ import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
 import { recentLabel } from './recentLabel'
 import { workflowFolder } from './search/recentWorkflows'
 import type { RecentRow } from './search/useRecentWorkflows'
-import { SECTION_LABEL } from './startScreenStyles'
+import { SECTION_LABEL, START_SCREEN_INTERACTIVE } from './startScreenStyles'
 
 const RECENT_ROWS = 15
 

@@ -7,7 +7,7 @@
       <h2 :class="SECTION_LABEL">{{ t('newTabStart.startFromScratch') }}</h2>
     </div>
     <StartScreenResultRow
-      class="pointer-events-auto"
+      :class="START_SCREEN_INTERACTIVE"
       :show-enter="false"
       leading-class="border border-dashed border-border"
       data-testid="new-tab-start-empty-workflow"
@@ -26,7 +26,7 @@
 import { useI18n } from 'vue-i18n'
 
 import StartScreenResultRow from './StartScreenResultRow.vue'
-import { SECTION_LABEL } from './startScreenStyles'
+import { SECTION_LABEL, START_SCREEN_INTERACTIVE } from './startScreenStyles'
 
 const emit = defineEmits<{ select: [] }>()
 

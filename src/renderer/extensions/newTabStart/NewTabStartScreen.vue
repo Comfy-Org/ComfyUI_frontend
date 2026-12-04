@@ -3,12 +3,8 @@
     <div
       v-if="visible"
       ref="rootRef"
-      :class="
-        cn(
-          'pointer-events-none fixed z-2 flex flex-col',
-          isDragging && '**:pointer-events-none!'
-        )
-      "
+      class="group/screen pointer-events-none fixed z-2 flex flex-col"
+      :data-dragging="isDragging || undefined"
       :style="area"
       role="region"
       :aria-label="t('newTabStart.screenLabel')"
@@ -28,7 +24,7 @@
         <div
           ref="searchRef"
           :class="
-            cn('pointer-events-auto relative w-full', START_SCREEN_COLUMN)
+            cn('relative w-full', START_SCREEN_INTERACTIVE, START_SCREEN_COLUMN)
           "
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
@@ -38,6 +34,7 @@
             v-model="query"
             :composing
             :upload-scope
+            :draft-key="composerDraftKey"
             :shortcut-hint="searchFocused ? undefined : shortcutHint"
             :expanded="showResults"
             :active-descendant="activeOptionId"
@@ -45,6 +42,7 @@
             @move="moveOrReopen"
             @send="sendToAgent"
             @exit-composer="exitComposer"
+            @manage-skills="openAgentSkills"
             @search-input="tracking.searchInput"
           />
           <p class="sr-only" aria-live="polite">{{ announcement }}</p>
@@ -73,7 +71,7 @@
         >
           <StartScreenFromScratch
             class="shrink-0"
-            @select="track('empty_workflow', dismiss)"
+            @select="track('empty_workflow', leaveToCanvas)"
           />
           <StartScreenRecentList
             :recent="recentRows"
@@ -90,7 +88,12 @@
 </template>
 
 <script setup lang="ts">
-import { onClickOutside, useEventListener, useFocusWithin } from '@vueuse/core'
+import {
+  onClickOutside,
+  until,
+  useEventListener,
+  useFocusWithin
+} from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -104,6 +107,8 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { NewTabAction } from '@comfyorg/telemetry/types'
 import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
+import { useDialogStore } from '@/stores/dialogStore'
+import { isModalOpen } from '@/utils/modalUtil'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
@@ -130,7 +135,7 @@ import { resultOptionId } from './startScreenIds'
 import type { RecentRow } from './search/useRecentWorkflows'
 import { useRecentWorkflows } from './search/useRecentWorkflows'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
-import { startScreenEscape } from './startScreenEscape'
+import { isPlainEscape, startScreenEscape } from './startScreenEscape'
 import { releaseLeavingScreen, startScreenExitClasses } from './startScreenExit'
 import {
   START_SCREEN_TEST_ID,
@@ -138,7 +143,10 @@ import {
   useStartScreenSearchHint
 } from './startScreenSearchShortcut'
 import { useStartScreenShown } from './startScreenShell'
-import { START_SCREEN_COLUMN } from './startScreenStyles'
+import {
+  START_SCREEN_COLUMN,
+  START_SCREEN_INTERACTIVE
+} from './startScreenStyles'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenArea } from './useStartScreenArea'
 import { useDragInProgress } from './useDragInProgress'
@@ -159,6 +167,7 @@ const {
   busyTemplateId,
   dismiss,
   askAgent,
+  openAgentSkills,
   withAgentConsent,
   isAgentConsented,
   browseTemplates,
@@ -179,7 +188,7 @@ watch(
   }
 )
 
-const { rows: recentRows } = useRecentWorkflows()
+const { rows: recentRows, loaded: recentsLoaded } = useRecentWorkflows()
 const systemStatsStore = useSystemStatsStore()
 const popular = computed(() => {
   const distributions = templateDistributions(
@@ -253,11 +262,18 @@ watch(
   visible,
   (shown) => {
     markStartScreen(screenId, shown)
-    if (shown) tracking.shown()
+    if (shown) void trackShownOnceRecentsLoad()
     else tracking.closed()
   },
   { immediate: true }
 )
+
+async function trackShownOnceRecentsLoad(): Promise<void> {
+  const tab = workflowStore.activeWorkflow
+  if (!tab) return
+  await until(recentsLoaded).toBe(true)
+  tracking.shown(tab)
+}
 
 function track<T>(action: NewTabAction, run: () => T): T {
   tracking.action(action)
@@ -342,6 +358,10 @@ const composerDraft = useStartScreenComposerDraft()
 const uploadScope = computed(
   () => `new-tab-start:${workflowStore.activeWorkflow?.instanceId ?? ''}`
 )
+const composerDraftKey = computed(() => {
+  const tab = workflowStore.activeWorkflow
+  return tab ? composerDraft.draftKeyFor(tab) : ''
+})
 
 function enterComposer(): void {
   const tab = workflowStore.activeWorkflow
@@ -374,9 +394,10 @@ function exitComposer(): void {
 let handingOff = false
 async function sendToAgent(draft: AgentPromptDraft): Promise<void> {
   handingOff = true
-  tracking.action('agent_sent', { already_consented: consentedBeforeAsk })
   try {
-    if (await askAgent(draft)) composing.value = false
+    if (!(await askAgent(draft))) return
+    tracking.action('agent_sent', { already_consented: consentedBeforeAsk })
+    composing.value = false
   } finally {
     handingOff = false
   }
@@ -401,7 +422,7 @@ useEventListener(
   window,
   'keydown',
   (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !visible.value) return
+    if (!isPlainEscape(event) || !visible.value) return
     const { target } = event
     const action = startScreenEscape({
       handled:
@@ -411,7 +432,8 @@ useEventListener(
         target === document.body ||
         target instanceof HTMLCanvasElement ||
         within(rootRef.value, target),
-      menuOpen: showResults.value
+      menuOpen: showResults.value,
+      modalOpen: isModalOpen(useDialogStore().dialogStack.length)
     })
     if (action === 'ignore') return
     event.preventDefault()

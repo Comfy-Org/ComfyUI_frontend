@@ -879,7 +879,7 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
   })
 
-  it('holds a start screen prompt until its own tab is active', async () => {
+  it('drops a start screen prompt once its tab is no longer active, instead of sending it on a later visit', async () => {
     const posted: string[] = []
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -903,9 +903,12 @@ describe('AgentPanelRoot first-use experience', () => {
     await nextTick()
     expect(posted).toHaveLength(0)
 
-    workflowStore.activeWorkflow = asking
-    await waitFor(() => expect(posted).toHaveLength(1))
     expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+
+    workflowStore.activeWorkflow = asking
+    await nextTick()
+    await nextTick()
+    expect(posted).toHaveLength(0)
   })
 
   it("sends a start screen prompt into its own tab's new chat, not the chat the panel showed", async () => {

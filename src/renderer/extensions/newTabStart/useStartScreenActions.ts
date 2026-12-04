@@ -1,5 +1,5 @@
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -21,6 +21,7 @@ import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
+import { hasAgentPromptDraftContent } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import type { RecentRow } from './search/useRecentWorkflows'
@@ -62,12 +63,20 @@ export function useStartScreenActions() {
   }
 
   async function askAgent(draft: AgentPromptDraft): Promise<boolean> {
-    const text = draft.text.trim()
-    if (!text) return false
+    const trimmed = { ...draft, text: draft.text.trim() }
+    if (!hasAgentPromptDraftContent(trimmed)) return false
     const startTab = workflowStore.activeWorkflow
-    const opened = await agentPanel.open({ ...draft, text }, () => true, 'send')
+    const opened = await agentPanel.open(
+      trimmed,
+      () => toRaw(workflowStore.activeWorkflow) === toRaw(startTab),
+      'send'
+    )
     if (opened) startStore.dismiss(startTab)
     return opened
+  }
+
+  async function openAgentSkills(): Promise<void> {
+    if (await agentPanel.open()) agentPanelStore.view = { screen: 'skills' }
   }
 
   async function withAgentConsent(onAccept: () => void): Promise<void> {
@@ -78,8 +87,23 @@ export function useStartScreenActions() {
     return useAgentConsent().accepted.value
   }
 
+  function showTemplateDialog(
+    startTab: ComfyWorkflow | null,
+    initialTemplate?: string
+  ): void {
+    fitWhenSidePanelReturns(true)
+    templateDialog.show('new_tab', {
+      initialTemplate,
+      afterClose: () => {
+        if (toRaw(workflowStore.activeWorkflow) === toRaw(startTab))
+          fitWhenSidePanelReturns(false)
+        void closeIfReplaced(startTab)
+      }
+    })
+  }
+
   function browseTemplates(): void {
-    templateDialog.show('new_tab')
+    showTemplateDialog(workflowStore.activeWorkflow)
   }
 
   async function openRecent(row: RecentRow): Promise<void> {
@@ -149,7 +173,7 @@ export function useStartScreenActions() {
     }
     const prepared = await prepareUnlessSetupNeeded(template)
     if (prepared === 'setup') {
-      openTemplateDetail(template, startTab)
+      showTemplateDialog(startTab, template.name)
       return
     }
     if (!prepared) return
@@ -159,20 +183,6 @@ export function useStartScreenActions() {
     if (result === 'loaded') await closeIfReplaced(startTab)
   }
 
-  function openTemplateDetail(
-    template: TemplateInfo,
-    startTab: ComfyWorkflow | null
-  ): void {
-    fitWhenSidePanelReturns(true)
-    templateDialog.show('new_tab', {
-      initialTemplate: template.name,
-      afterClose: () => {
-        fitWhenSidePanelReturns(false)
-        void closeIfReplaced(startTab)
-      }
-    })
-  }
-
   return {
     canAskAgent: agentPanel.enabled,
     isOpeningAgent: agentPanel.isOpening,
@@ -180,6 +190,7 @@ export function useStartScreenActions() {
     busyTemplateId,
     dismiss,
     askAgent,
+    openAgentSkills,
     withAgentConsent,
     isAgentConsented,
     browseTemplates,

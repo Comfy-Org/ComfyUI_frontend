@@ -1,4 +1,4 @@
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -12,7 +12,14 @@ export type RecentRow = RecentWorkflowRow<ComfyWorkflow>
 export function useRecentWorkflows() {
   const workflowStore = useWorkflowStore()
 
-  onMounted(() => void workflowStore.loadWorkflows())
+  const loaded = ref(false)
+  onMounted(async () => {
+    try {
+      await workflowStore.loadWorkflows()
+    } finally {
+      loaded.value = true
+    }
+  })
 
   const rows = computed<RecentRow[]>(() => {
     const active = workflowStore.activeWorkflow
@@ -37,5 +44,5 @@ export function useRecentWorkflows() {
     )
   })
 
-  return { rows }
+  return { rows, loaded }
 }

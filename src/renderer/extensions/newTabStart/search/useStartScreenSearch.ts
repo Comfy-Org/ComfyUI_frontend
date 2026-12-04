@@ -42,17 +42,22 @@ export function useStartScreenSearch(
   const templatesStore = useWorkflowTemplatesStore()
   const systemStatsStore = useSystemStatsStore()
 
+  const isFetchingCatalog = ref(false)
   watch(
     active,
     (isActive) => {
-      if (isActive && !templatesStore.isLoaded)
-        void templatesStore.loadWorkflowTemplates()
+      if (!isActive || templatesStore.isLoaded || isFetchingCatalog.value)
+        return
+      isFetchingCatalog.value = true
+      void templatesStore
+        .loadWorkflowTemplates()
+        .finally(() => (isFetchingCatalog.value = false))
     },
     { immediate: true }
   )
 
   const trimmed = computed(() => query.value.trim())
-  const isCatalogLoading = computed(() => !templatesStore.isLoaded)
+  const isCatalogLoading = isFetchingCatalog
   const isPending = useSteadyLoading(isCatalogLoading, {
     delayMs: LOADING_DELAY_MS,
     minVisibleMs: LOADING_MIN_VISIBLE_MS

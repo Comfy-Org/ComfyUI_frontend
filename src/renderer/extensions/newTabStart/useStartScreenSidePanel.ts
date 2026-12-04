@@ -1,5 +1,5 @@
 import { usePreferredReducedMotion } from '@vueuse/core'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import { useLitegraphService } from '@/services/litegraphService'
@@ -30,8 +30,10 @@ export function fitWhenSidePanelReturns(fit: boolean): void {
   fitOnReturn = fit
 }
 
-function afterLayout(run: () => void): void {
-  requestAnimationFrame(() => requestAnimationFrame(run))
+function takeFitOnReturn(): boolean {
+  const fit = fitOnReturn
+  fitOnReturn = false
+  return fit
 }
 
 function panelParts(panelId: string) {
@@ -68,10 +70,33 @@ export function useStartScreenSidePanel({
   )
   const hidden = ref(wantsHidden.value)
   let generation = 0
+  let pendingFrame: number | undefined
+  let concealed: HTMLElement[] = []
 
   const slides = () => reducedMotion.value !== 'reduce'
 
+  function reveal(): void {
+    for (const el of concealed) el.style.visibility = ''
+    concealed = []
+  }
+
+  function release(): void {
+    if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
+    pendingFrame = undefined
+    reveal()
+  }
+
+  function afterLayout(run: () => void): void {
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = undefined
+        run()
+      })
+    })
+  }
+
   async function slideOut(run: number): Promise<void> {
+    release()
     const found = panelOpen.value ? panelParts(panelElementId()) : undefined
     if (found && slides()) {
       await Promise.all(
@@ -91,27 +116,23 @@ export function useStartScreenSidePanel({
     if (run === generation) hidden.value = true
   }
 
-  async function slideIn(run: number): Promise<void> {
+  async function slideIn(run: number, fit: boolean): Promise<void> {
+    release()
     hidden.value = false
-    if (!panelOpen.value) {
-      fitOnReturn = false
-      return
-    }
+    if (!panelOpen.value) return
     await nextTick()
     const found = panelParts(panelElementId())
     if (!found || run !== generation) return
     for (const el of found.parts) {
       for (const animation of el.getAnimations()) animation.cancel()
+      el.style.visibility = 'hidden'
     }
-    for (const el of found.parts) el.style.visibility = 'hidden'
+    concealed = found.parts
     afterLayout(() => {
       if (run !== generation) return
-      if (fitOnReturn) {
-        fitOnReturn = false
-        useLitegraphService().fitView()
-      }
+      if (fit) useLitegraphService().fitView()
+      reveal()
       const parts = panelParts(panelElementId())
-      for (const el of found.parts) el.style.visibility = ''
       if (!parts || !slides()) return
       for (const el of parts.parts) {
         el.animate(
@@ -124,8 +145,9 @@ export function useStartScreenSidePanel({
 
   watch(wantsHidden, (hide) => {
     const run = ++generation
-    void (hide ? slideOut(run) : slideIn(run))
+    void (hide ? slideOut(run) : slideIn(run, takeFitOnReturn()))
   })
+  onScopeDispose(release)
 
   return { hidden }
 }

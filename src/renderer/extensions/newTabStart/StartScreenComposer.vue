@@ -6,6 +6,10 @@
       :input-class="COMPOSER_TEXT_INSET"
       can-attach
       has-workflow-target
+      :available-workflows="references.availableWorkflows.value"
+      :select-workflow-reference="references.selectWorkflowReference"
+      @request-workflow-references="references.requestWorkflowReferences"
+      @manage-skills="emit('manageSkills')"
       @send="onSend"
       @attach="fileInputRef?.click()"
       @attach-files="attachment.addFiles"
@@ -33,10 +37,21 @@ import type { ComposerAttachment } from '@/workbench/extensions/agent/types/comp
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { AGENT_ATTACH_ACCEPT } from '@/workbench/extensions/agent/utils/attachableFiles'
 
+import { isPlainEscape } from './startScreenEscape'
+import { useStartScreenWorkflowReferences } from './useStartScreenWorkflowReferences'
 import { COMPOSER_TEXT_INSET } from './startScreenStyles'
 
-const { uploadScope } = defineProps<{ uploadScope: string }>()
-const emit = defineEmits<{ send: [draft: AgentPromptDraft]; exit: [] }>()
+const { uploadScope, draftKey } = defineProps<{
+  uploadScope: string
+  draftKey: string
+}>()
+const emit = defineEmits<{
+  send: [draft: AgentPromptDraft]
+  exit: []
+  manageSkills: []
+}>()
+
+const references = useStartScreenWorkflowReferences(() => draftKey)
 
 const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
@@ -60,7 +75,7 @@ async function onFilesPicked(): Promise<void> {
 }
 
 function exitOnEscape(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (!isPlainEscape(event) || event.defaultPrevented) return
   event.preventDefault()
   emit('exit')
 }

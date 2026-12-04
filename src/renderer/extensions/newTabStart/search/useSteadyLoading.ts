@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 /** A loading flag that skips quick loads and, once shown, stays up long enough not to flash. */
@@ -32,6 +32,7 @@ export function useSteadyLoading(
     },
     { immediate: true }
   )
+  onScopeDispose(() => clearTimeout(timer))
 
   return shown
 }

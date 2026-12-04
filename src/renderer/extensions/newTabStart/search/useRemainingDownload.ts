@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
@@ -31,7 +31,7 @@ function requirementsFailed(
 ): null {
   reportError(cause, {
     surface: 'graph',
-    errorType: 'new_tab_template_requirements_failed',
+    errorType: 'error_loading_template_requirements',
     level: 'warning',
     sentryMode: 'once_per_page',
     tags: { reason },
@@ -74,15 +74,22 @@ function templateRequirements(name: string): Promise<Requirements | null> {
   return pending
 }
 
-async function remainingBytes(name: string): Promise<number | null> {
+async function remainingBytes(
+  name: string,
+  signal: AbortSignal
+): Promise<number | null> {
   const requirements = await templateRequirements(name)
   if (!requirements) return null
   if (requirements.length === 0) return 0
-  const models = requirements.map(({ model }) => model)
-  const [availability, metadata] = await Promise.all([
-    useTemplateModelAvailability().resolveAvailability(models),
-    resolveTemplateModelMetadata(models)
-  ])
+  const availability = await useTemplateModelAvailability().resolveAvailability(
+    requirements.map(({ model }) => model)
+  )
+  const missing = availability
+    .filter(({ status }) => status === 'missing')
+    .map(({ model }) => model)
+  if (missing.length === 0) return 0
+  const metadata = await resolveTemplateModelMetadata(missing, { signal })
+  if (metadata.status === 'aborted') return null
   const setup = deriveTemplateModelSetup(requirements, availability, metadata, {
     isDownloadable: isModelDownloadable
   })
@@ -90,26 +97,31 @@ async function remainingBytes(name: string): Promise<number | null> {
   return total.isComplete ? total.bytes : null
 }
 
-/** Bytes a template still needs to download, as the templates dialog counts them, kept current with the model inventory; local only. */
+/** Bytes a template still needs to download, as the templates dialog counts them, kept current with the model inventory; local only, and only once the row is on screen. */
 export function useRemainingDownload(
-  template: () => TemplateInfo
+  template: () => TemplateInfo,
+  { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {}
 ): Ref<number | undefined> {
   const modelStore = useModelStore()
   const bytes = ref<number>()
-  let run = 0
+  let controller: AbortController | undefined
   watch(
-    [() => template().name, () => modelStore.models],
-    async ([name], [previousName]) => {
-      const current = ++run
+    [() => template().name, () => modelStore.models, onScreen],
+    async ([name, , visible], [previousName]) => {
+      controller?.abort()
       if (name !== previousName) bytes.value = undefined
+      if (!visible) return
       const { sourceModule = 'default' } = template()
       if (sourceModule !== 'default') return
       if (!isLocalDesktopHost() && !isSelfHostedBrowser()) return
-      const remaining = await remainingBytes(name).catch(() => null)
-      if (current !== run) return
+      const run = new AbortController()
+      controller = run
+      const remaining = await remainingBytes(name, run.signal).catch(() => null)
+      if (run.signal.aborted) return
       bytes.value = remaining && remaining > 0 ? remaining : undefined
     },
     { immediate: true }
   )
+  onScopeDispose(() => controller?.abort())
   return bytes
 }

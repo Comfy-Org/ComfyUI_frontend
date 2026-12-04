@@ -10,11 +10,15 @@ export function useStartScreenComposerDraft() {
   const conversationStore = useAgentConversationStore()
   const promptQueueStore = useAgentPromptQueueStore()
 
-  function bindToTab(tab: ComfyWorkflow): void {
-    const key = draftKeyForOrigin({
+  function draftKeyFor(tab: ComfyWorkflow): string {
+    return draftKeyForOrigin({
       kind: 'blank',
       blankChatId: conversationStore.blankChatIdForTab(tab.instanceId)
     })
+  }
+
+  function bindToTab(tab: ComfyWorkflow): void {
+    const key = draftKeyFor(tab)
     promptQueueStore.activateQueue(key)
     composerStore.activateDraft(key)
     composerStore.trackDraftThread(null, tab.path)
@@ -25,6 +29,7 @@ export function useStartScreenComposerDraft() {
   }
 
   return {
+    draftKeyFor,
     bindToTab,
     carryText,
     draftText: () => composerStore.draft

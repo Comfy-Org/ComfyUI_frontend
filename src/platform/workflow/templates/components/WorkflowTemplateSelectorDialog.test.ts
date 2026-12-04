@@ -221,6 +221,22 @@ describe('template picker close lifecycle', () => {
     expect(app.loadGraphData).toHaveBeenCalledOnce()
   })
 
+  it('does not open the initial template once the dialog was closed while the catalog loaded', async () => {
+    const store = useWorkflowTemplatesStore()
+    store.isLoaded = false
+    renderPicker(undefined, undefined, { initialTemplate: 'example' })
+    await screen.findByRole('button', { name: 'Basics' })
+
+    useWorkflowTemplateSelectorDialog().hide()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
+    )
+    store.isLoaded = true
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+  })
+
   it('keeps the picker open after a fetch failure', async () => {
     const { afterClose } = renderPicker()
     const template = await screen.findByTestId('template-workflow-example')

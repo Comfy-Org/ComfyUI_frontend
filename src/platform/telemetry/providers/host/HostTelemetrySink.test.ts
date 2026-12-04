@@ -271,9 +271,10 @@ describe('HostTelemetrySink', () => {
       name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
       track: (sink: HostTelemetrySink) =>
         sink.trackNewTabScreenShown({
-          has_recents: true
+          has_recents: true,
+          is_return: false
         }),
-      properties: { has_recents: true }
+      properties: { has_recents: true, is_return: false }
     },
     {
       name: TelemetryEvents.NEW_TAB_ACTION,

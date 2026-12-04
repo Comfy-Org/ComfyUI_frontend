@@ -2,7 +2,7 @@
   <div
     :class="
       cn(
-        'flex w-full flex-wrap items-center justify-center gap-2 *:pointer-events-auto',
+        'flex w-full flex-wrap items-center justify-center gap-2 *:pointer-events-auto *:group-data-dragging/screen:pointer-events-none',
         START_SCREEN_COLUMN
       )
     "
@@ -14,7 +14,7 @@
       :tooltip="t('newTabStart.templatesHint')"
       @click="emit('templates')"
     >
-      <i class="icon-[lucide--layout-template]" />
+      <i class="icon-[lucide--layout-template]" aria-hidden="true" />
       {{ t('newTabStart.templates') }}
     </Button>
     <Button
@@ -23,7 +23,7 @@
       :tooltip="t('newTabStart.openFileHint')"
       @click="pickFile"
     >
-      <i class="icon-[lucide--folder-open]" />
+      <i class="icon-[lucide--folder-open]" aria-hidden="true" />
       {{ t('newTabStart.openFile') }}
     </Button>
     <Button
