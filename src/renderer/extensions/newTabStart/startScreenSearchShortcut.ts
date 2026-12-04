@@ -4,7 +4,7 @@ import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
 import { useStartScreenShown } from './startScreenShell'
 
-export const FOCUS_START_SCREEN_SEARCH = 'Comfy.NewTabStart.FocusSearch'
+const FOCUS_START_SCREEN_SEARCH = 'Comfy.NewTabStart.FocusSearch'
 
 /** The start screen's root, so a field inside it never counts as "elsewhere". */
 export const START_SCREEN_TEST_ID = 'new-tab-start'
