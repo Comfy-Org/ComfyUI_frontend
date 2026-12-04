@@ -35,6 +35,7 @@ type RevertibleSettingId =
   | 'Comfy.Extension.Disabled'
   | 'Comfy.Extension.DisabledPacks'
   | 'Comfy.AgentPanel.OnboardedScopes'
+  | 'Comfy.Templates.HasOpenedLibrary'
 
 export type SettingWriteOutcome =
   | { status: 'saved' | 'unchanged' }
@@ -282,37 +283,49 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       return { status: 'unconfirmed', cause }
     }
 
-    if (!response.ok) {
-      const status = PRE_STORAGE_REFUSAL_STATUSES.has(response.status)
-        ? 'refused'
-        : 'indeterminate'
-      if (status === 'refused') {
-        await revertSettingLocally(key, hadValue, applied)
-      }
-      return {
-        status,
-        statusCode: response.status,
-        statusText: response.statusText
-      }
-    }
+    if (!response.ok) return settleFailedWrite(key, hadValue, applied, response)
 
     const event = settingChangedEvent(settingsById.value[key], key, applied)
     if (event) useTelemetry()?.trackSettingChanged(event)
     return { status: 'saved' }
   }
 
+  async function settleFailedWrite<K extends keyof Settings>(
+    key: K,
+    hadValue: boolean,
+    applied: AppliedSetting<Settings[K]>,
+    response: Response
+  ): Promise<SettingWriteOutcome> {
+    const status = PRE_STORAGE_REFUSAL_STATUSES.has(response.status)
+      ? 'refused'
+      : 'indeterminate'
+    if (status === 'refused') await revertSettingLocally(key, hadValue, applied)
+    return {
+      status,
+      statusCode: response.status,
+      statusText: response.statusText
+    }
+  }
+
   /**
-   * Set a setting value.
+   * Set a setting value, reverting it when the server refuses the save.
    * @param key - The key of the setting to set.
    * @param value - The value to set.
+   * @returns Whether the server saved the value.
    */
-  async function set<K extends keyof Settings>(key: K, value: Settings[K]) {
+  async function set<K extends keyof Settings>(
+    key: K,
+    value: Settings[K]
+  ): Promise<SettingWriteOutcome> {
+    const hadValue = exists(key)
     const applied = await applySettingLocally(key, value)
-    if (applied === undefined) return
-    await persistence.storeSetting(key, applied.newValue)
+    if (applied === undefined) return { status: 'unchanged' }
+    const response = await persistence.storeSetting(key, applied.newValue)
+    if (!response.ok) return settleFailedWrite(key, hadValue, applied, response)
 
     const event = settingChangedEvent(settingsById.value[key], key, applied)
     if (event) useTelemetry()?.trackSettingChanged(event)
+    return { status: 'saved' }
   }
 
   /**

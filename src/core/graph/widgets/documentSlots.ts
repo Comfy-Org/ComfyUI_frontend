@@ -12,6 +12,7 @@ type InputGrow = {
   name: string
   type: string
   widget?: string
+  promoted?: true
 }
 
 /** Where a live input lands in the document's input list. */
@@ -42,17 +43,34 @@ export function documentInputSlot(
   documentNames: DocumentSlotNames | null,
   node: LGraphNode | null | undefined,
   input: INodeInputSlot | undefined,
-  liveSlot: number
+  liveSlot: number,
+  isDocumentDeclared: (name: string) => boolean
 ): DocumentInputSlot {
   const slot = documentInputIndex(documentNames, input, liveSlot)
   if (slot !== undefined) return { kind: 'slot', slot }
-  return node && input ? inputGrowth(node, input) : { kind: 'absent' }
+  if (!node || !input) return { kind: 'absent' }
+  return inputGrowth(node, input, isDocumentDeclared)
 }
 
 function inputGrowth(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
+  isDocumentDeclared: (name: string) => boolean
 ): DocumentInputSlot {
+  if (
+    node.isSubgraphNode() &&
+    isDocumentDeclared(input.name) &&
+    node.subgraph.inputs.some((declared) => declared.name === input.name)
+  )
+    return {
+      kind: 'grow',
+      grow: {
+        name: input.name,
+        type: String(input.type),
+        ...(input.widget ? { widget: input.widget.name } : {}),
+        promoted: true
+      }
+    }
   const widgetBacked = !!input.widget && !node.isSubgraphNode()
   const selection = useNodeDefStore().getDynamicComboSelectionForInput(
     node,
