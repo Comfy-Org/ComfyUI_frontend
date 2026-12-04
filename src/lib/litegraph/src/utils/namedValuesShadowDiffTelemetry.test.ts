@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { NamedValuesShadowDiffResult } from './namedValuesShadowDiff'
@@ -17,9 +17,9 @@ vi.mock(import('@/platform/workflowErrors/nodeReplacement/cnrIdUtil'), () => ({
 }))
 
 function fakeNode(className: string): LGraphNode {
-  class FakeNode {}
+  class FakeNode extends LGraphNode {}
   Object.defineProperty(FakeNode, 'name', { value: className })
-  return new FakeNode() as unknown as LGraphNode
+  return new FakeNode('Test')
 }
 
 describe('reportNamedValuesShadowDiff', () => {

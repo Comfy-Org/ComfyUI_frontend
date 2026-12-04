@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
 
+import { fromPartial } from '@total-typescript/shoehorn'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -30,7 +32,10 @@ const baseSystemStats: SystemStats = {
   devices: []
 }
 
-const baseWorkflow = { nodes: [], links: [] } as unknown as ISerialisedGraph
+const baseWorkflow = fromPartial<ISerialisedGraph>({
+  nodes: [],
+  links: []
+})
 
 function buildError(serverLogs: unknown): ErrorReportData {
   return {

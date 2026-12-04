@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -275,9 +276,9 @@ describe('ImageLayerSettingsPanel', () => {
         const user = userEvent.setup()
         mockStore.activeLayer = activeLayer
         renderPanel({
-          toolManager: {
+          toolManager: fromPartial<ToolManager>({
             setActiveLayer: mockSetActiveLayer
-          } as unknown as ToolManager
+          })
         })
 
         await user.click(rowButton(row))

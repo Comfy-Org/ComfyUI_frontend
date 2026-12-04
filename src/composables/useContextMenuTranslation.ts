@@ -9,6 +9,8 @@ import type {
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 
+type ContextMenuArgs = ConstructorParameters<typeof LiteGraph.ContextMenu>
+
 export function translateContextMenuItems(
   values: readonly (IContextMenuValue | string | null)[] | undefined,
   options: IContextMenuOptions
@@ -113,19 +115,18 @@ export const useContextMenuTranslation = () => {
 
   LGraphCanvas.prototype.getNodeMenuOptions = getNodeMenuOptionsWithExtensions
 
-  const OriginalContextMenu = LiteGraph.ContextMenu
-  function ContextMenu(
-    values: (IContextMenuValue | string)[],
-    options: IContextMenuOptions = {}
-  ) {
+  function translateMenuArgs([values, options = {}]: ContextMenuArgs) {
     if (options.title) {
       options.title = resolveNodeDefText('display_name', options.title)
     }
     translateContextMenuItems(values, options)
-    const ctx = new OriginalContextMenu(values, options)
-    return ctx
+    return [values, options] as const
   }
 
-  LiteGraph.ContextMenu = ContextMenu as unknown as typeof LiteGraph.ContextMenu
-  LiteGraph.ContextMenu.prototype = OriginalContextMenu.prototype
+  LiteGraph.ContextMenu = new Proxy(LiteGraph.ContextMenu, {
+    construct: (Target, args: ContextMenuArgs, newTarget) =>
+      Reflect.construct(Target, translateMenuArgs(args), newTarget),
+    apply: (Target, _thisArg, args: ContextMenuArgs) =>
+      new Target(...translateMenuArgs(args))
+  })
 }

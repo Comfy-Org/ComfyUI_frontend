@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
@@ -8,11 +9,11 @@ const okResponse = (body?: unknown) =>
     status: 200
   })
 const errorResponse = (status: number, body = '') =>
-  ({
+  fromPartial<Response>({
     ok: false,
     status,
     text: () => Promise.resolve(body)
-  }) as unknown as Response
+  })
 
 describe('api jobs-namespace cancel', () => {
   let fetchApiSpy: ReturnType<typeof vi.spyOn>

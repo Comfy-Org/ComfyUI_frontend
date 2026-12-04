@@ -43,7 +43,17 @@ describe('translateContextMenuItems', () => {
 })
 
 describe('useContextMenuTranslation', () => {
-  it('opens a LiteGraph.ContextMenu constructed without options', () => {
+  it.for([
+    {
+      opening: 'constructed with new',
+      open: (values: string[]): unknown => new LiteGraph.ContextMenu(values)
+    },
+    {
+      opening: 'called without new',
+      open: (values: string[]): unknown =>
+        Reflect.apply(LiteGraph.ContextMenu, undefined, [values])
+    }
+  ])('opens a LiteGraph.ContextMenu $opening and no options', ({ open }) => {
     const OriginalContextMenu = LiteGraph.ContextMenu
     const prototype = LGraphCanvas.prototype
     const canvasMenu = Object.getOwnPropertyDescriptor(
@@ -63,10 +73,10 @@ describe('useContextMenuTranslation', () => {
     })
     useContextMenuTranslation()
 
-    const menu = new LiteGraph.ContextMenu(['First', 'Second'])
+    const menu = open(['First', 'Second'])
+    assert.instanceOf(menu, OriginalContextMenu)
     onTestFinished(() => menu.close())
 
-    expect(menu).toBeInstanceOf(OriginalContextMenu)
     expect(menu.root.textContent).toContain('Second')
   })
 })

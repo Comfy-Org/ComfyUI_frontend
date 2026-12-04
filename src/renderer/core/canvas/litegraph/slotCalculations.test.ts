@@ -1,4 +1,4 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -194,7 +194,7 @@ describe('calculateInputSlotPosFromSlot', () => {
     it('does not throw when an earlier input is undefined', () => {
       const regular = makeInput({ name: 'regular' })
       const inputs = [
-        undefined as unknown as INodeInputSlot,
+        fromAny<INodeInputSlot, unknown>(undefined),
         makeInput({ name: 'second' }),
         regular
       ]
@@ -289,7 +289,7 @@ describe('Vue slot geometry', () => {
 
   it('skips empty input entries when placing unanchored Vue slots', () => {
     const inputs = [
-      undefined as unknown as INodeInputSlot,
+      fromAny<INodeInputSlot, unknown>(undefined),
       makeInput({ name: 'a' }),
       makeInput({ name: 'b' })
     ]
