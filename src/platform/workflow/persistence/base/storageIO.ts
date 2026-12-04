@@ -802,6 +802,7 @@ export function clearAllWorkflowStorage(): void {
     StorageKeys.prefixes.draftPayload,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,
+    StorageKeys.prefixes.issuedIds,
     'Comfy.Workflow.Drafts:',
     'Comfy.Workflow.DraftOrder:'
   ]
