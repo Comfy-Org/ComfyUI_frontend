@@ -20,12 +20,12 @@ function projectNotFound() {
 export const projectsApi = vi.mockObject<typeof realProjectsApi>(
   {
     list: async () => cloneDeep(listProjectsByRole.owner),
-    get: async (id) => {
+    get: (id) => {
       const found = listProjectsAtLimit.projects.find(
         (project) => project.id === id
       )
-      if (!found) throw projectNotFound()
-      return cloneDeep(found)
+      if (!found) return Promise.reject(projectNotFound())
+      return Promise.resolve(cloneDeep(found))
     },
     create: async ({ name }) =>
       cloneDeep({ ...projectAsOwner, id: 'proj-created', name }),

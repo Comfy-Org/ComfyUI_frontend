@@ -14,20 +14,16 @@ import {
 
 export const projectsApi: typeof realProjectsApi = {
   list: async () => cloneDeep(listProjectsByRole.owner),
-  get: async (id) => {
+  get: (id) => {
     const found = listProjectsAtLimit.projects.find(
       (project) => project.id === id
     )
     if (!found) {
-      throw new WorkspaceApiError(
-        'Not Found',
-        404,
-        'not_found',
-        undefined,
-        'get'
+      return Promise.reject(
+        new WorkspaceApiError('Not Found', 404, 'not_found', undefined, 'get')
       )
     }
-    return cloneDeep(found)
+    return Promise.resolve(cloneDeep(found))
   },
   create: async ({ name }) =>
     cloneDeep({ ...projectAsOwner, id: 'proj-created', name }),
