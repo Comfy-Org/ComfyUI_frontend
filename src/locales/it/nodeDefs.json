@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "Genera parlato, dialoghi con più interlocutori e brani con testo, con atmosfera, effetti sonori e musica di accompagnamento, a partire da un solo prompt con ByteDance Seed Audio 1.5. Clona fino a 6 voci da clip, usa una voce predefinita oppure lascia che un'immagine di un personaggio scelga la voce. Audio fino a 6 minuti.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Spostamento dell'intonazione in semitoni."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Scrivi tra virgolette le parole esatte da pronunciare o cantare; il modello rifiuta i prompt senza parole pronunciate, quindi i prompt con soli effetti sonori o musica non funzionano. Descrivi voci, emozioni e suoni fuori dalle virgolette. Fai riferimento alle clip vocali come @Audio1, @Audio2, ... nell'ordine dei socket. Per una durata definita usa marcatori temporali come [0.0s:5.0s] oppure indica cosa riempie il resto (ad esempio, 'la musica continua fino alla fine'); altrimenti il modello potrebbe vaneggiare. Fino a 6 minuti."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "Accelera (positivo) o rallenta (negativo) il parlato finale."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "sottotitoli",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "Separa l'audio (da 2 s a 6 min) in voci, effetti sonori e musica con ByteDance Seed Audio 1.5. Funziona meglio con dialoghi, film e video; le canzoni vengono spesso rifiutate dal filtro dei contenuti di ByteDance.",
+    "display_name": "Separazione delle tracce di ByteDance Seed Audio 1.5",
+    "inputs": {
+      "audio": {
+        "name": "audio"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "voci",
+        "tooltip": null
+      },
+      "1": {
+        "name": "effetti",
+        "tooltip": null
+      },
+      "2": {
+        "name": "musica",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "Doppia un video con ByteDance Seed Audio 1.5: parlato sincronizzato alle immagini, con atmosfera, effetti sonori e musica corrispondenti. Clona fino a 6 voci da clip oppure usa una voce predefinita. Restituisce il video con la nuova colonna sonora, la sola colonna sonora e i sottotitoli.",
+    "display_name": "Da video ad audio con ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Spostamento dell'intonazione in semitoni."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Scrivi tra virgolette le parole esatte da pronunciare o cantare; il modello rifiuta i prompt senza parole pronunciate, quindi i prompt con soli effetti sonori o musica non funzionano. Descrivi voci, emozioni e suoni fuori dalle virgolette. Fai riferimento alle clip vocali come @Audio1, @Audio2, ... nell'ordine dei socket. In un video in cui qualcuno parla, scrivi ciò che dice quella persona; quella persona mantiene la propria voce. L'audio ha la stessa durata del video."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Da 4 secondi a 6 minuti. I video più grandi di 1920x1080 vengono ridimensionati e il video di output mantiene tali dimensioni."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "sottotitoli",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "Traduce il parlato in un video in un'altra lingua con ByteDance Seed Audio 1.5, mantenendo le voci degli interlocutori, la musica di sottofondo e gli effetti sonori. Restituisce il video doppiato, la nuova colonna sonora e i sottotitoli nelle lingue di destinazione e originale.",
+    "display_name": "Traduzione video di ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "dialogue_enhancement": {
+        "name": "miglioramento dei dialoghi",
+        "tooltip": "Aumenta il volume della voce doppiata rispetto alla musica di sottofondo."
+      },
+      "seed": {
+        "name": "seme",
+        "tooltip": "Il seme controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seme."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "traduzione"
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Da 4 secondi a 6 minuti, con parlato udibile. I video più grandi di 1920x1080 vengono ridimensionati e il video di output mantiene tali dimensioni."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "sottotitoli",
+        "tooltip": null
+      },
+      "3": {
+        "name": "sottotitoli_originali",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "Genera risposte testuali con i modelli Seed 2.0 di ByteDance. Fornisci un prompt testuale e opzionalmente una o più immagini o video per il contesto multimodale.",
     "display_name": "ByteDance Seed",
@@ -14769,6 +14919,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "Anima un primo fotogramma, oppure passa da un primo fotogramma a un ultimo fotogramma, in un video 1080p da 4 a 30 secondi con audio nativo.",
+    "display_name": "MAGI-2 da immagine a video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "auto seleziona il rapporto più vicino al primo fotogramma. MAGI-2 adatta i fotogrammi al rapporto scelto."
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "duration": {
+        "name": "durata"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "risoluzione"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La modifica del seed riesegue il nodo; i risultati di MAGI-2 variano anche con lo stesso seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Genera un video 1080p da 4 a 30 secondi con audio nativo, guidato da immagini, video e audio di riferimento per mantenere coerenti personaggi, luoghi, movimenti di camera o voci.",
+    "display_name": "MAGI-2 da riferimento a video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "duration": {
+        "name": "durata"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Fai riferimento alle risorse come @Image1, @Video1, @Audio1 (numerate per tipo, nell'ordine di input; ogni immagine di un batch viene conteggiata)."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "I clip più lunghi di 30 s vengono tagliati ai primi 30 s e ogni tipo viene limitato a 30 s in totale. L'audio più corto di 2 s viene riempito con silenzio; il video deve durare almeno 2 s."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Fino a 10 immagini in totale."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "I clip più lunghi di 30 s vengono tagliati ai primi 30 s e ogni tipo viene limitato a 30 s in totale. L'audio più corto di 2 s viene riempito con silenzio; il video deve durare almeno 2 s."
+      },
+      "resolution": {
+        "name": "risoluzione"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La modifica del seed riesegue il nodo; i risultati di MAGI-2 variano anche con lo stesso seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Genera un video 1080p da 4 a 30 secondi con audio nativo a partire da un prompt di testo.",
+    "display_name": "MAGI-2 da testo a video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "duration": {
+        "name": "durata"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "risoluzione"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La modifica del seed riesegue il nodo; i risultati di MAGI-2 variano anche con lo stesso seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "Rilluminazione di un'immagine con regolazioni della luce e trasferimento opzionale della luce da riferimento.",
     "display_name": "Magnific Image Relight",
@@ -20027,6 +20296,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "Genera risposte testuali con i modelli GPT di OpenAI. Fornisci un prompt di testo e, facoltativamente, immagini o file come contesto.",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello",
+        "tooltip": "Il modello usato per generare la risposta."
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seme"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "Genera immagini in modo sincrono tramite l'endpoint GPT Image di OpenAI.",
     "display_name": "OpenAI GPT Image 2",
@@ -20040,11 +20342,11 @@
       },
       "custom_height": {
         "name": "altezza_personalizzata",
-        "tooltip": "Usato solo quando `dimensione` è 'Personalizzata'. Deve essere un multiplo di 16 (solo GPT Image 2)."
+        "tooltip": "Usato solo quando `size` è 'Personalizzata'. Deve essere un multiplo di 16."
       },
       "custom_width": {
         "name": "larghezza_personalizzata",
-        "tooltip": "Usato solo quando `dimensione` è 'Personalizzata'. Deve essere un multiplo di 16 (solo GPT Image 2)."
+        "tooltip": "Usato solo quando `size` è 'Personalizzata'. Deve essere un multiplo di 16."
       },
       "image": {
         "name": "immagine",
@@ -20075,7 +20377,7 @@
       },
       "size": {
         "name": "dimensione",
-        "tooltip": "Dimensione dell'immagine. Seleziona 'Personalizzata' per usare larghezza e altezza personalizzate (solo GPT Image 2)."
+        "tooltip": "Dimensione dell'immagine. Seleziona 'Personalizzata' per usare larghezza e altezza personalizzate."
       }
     },
     "outputs": {
@@ -22118,7 +22420,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Frequenza dei fotogrammi di output. 'source' mantiene la frequenza del video, fino a 60. Una frequenza più alta viene interpolata. L'output oltre 30 fps costa il doppio."
+        "tooltip": "Frequenza dei fotogrammi in uscita. 'source' mantiene la frequenza del video, fino a 60. Una frequenza superiore viene interpolata. L'output oltre 30 fps costa il doppio, tranne con turbo."
       },
       "target": {
         "name": "destinazione",
@@ -22126,7 +22428,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "Upscale più veloce con dettagli più morbidi, allo stesso prezzo."
+        "tooltip": "Upscale più rapido con dettagli più morbidi, a un prezzo inferiore."
       },
       "video": {
         "name": "video",
@@ -23093,7 +23395,7 @@
       },
       "model": {
         "name": "modello",
-        "tooltip": "Il modello da usare per la generazione. I modelli recraftv4_styles sono progettati per una generazione coerente nello stile e richiedono sempre un style_id o style_references; recraftv4_1_flash è il modello più veloce ed economico e non supporta alcuno stile."
+        "tooltip": "Il modello da usare per la generazione. I modelli recraftv4_styles sono progettati per generazioni coerenti nello stile e richiedono sempre style_id o style_references; recraftv4_1_flash esegue Recraft V4.1 Flash V2, il modello più veloce ed economico, e non supporta affatto gli stili."
       },
       "model_size": {
         "name": "dimensione"
@@ -23204,6 +23506,14 @@
     "inputs": {
       "image": {
         "name": "immagine"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical sovrappone le forme in livelli gerarchici; cut_out crea forme che non si sovrappongono mai, per plotter, taglierine per vinile e serigrafia."
+      },
+      "version": {
+        "name": "versione",
+        "tooltip": "v1_pro (Vectorizer Pro) offre SVG più puliti con curve morbide, linee rette e angoli netti, ideali per scritte e forme intricate."
       }
     },
     "outputs": {
@@ -27635,6 +27945,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: Da immagine/i a modello",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "face_count": {
+        "name": "numero_facce",
+        "tooltip": "Obiettivo approssimativo; il risultato può differire."
+      },
+      "generate_type": {
+        "name": "tipo_generazione",
+        "tooltip": "Geometry restituisce una mesh senza texture solo in formato GLB."
+      },
+      "generate_type_bake_lighting": {
+        "name": "illuminazione_bake"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "risoluzione_texture"
+      },
+      "image": {
+        "name": "immagine",
+        "tooltip": "Vista frontale."
+      },
+      "image_back": {
+        "name": "immagine_posteriore"
+      },
+      "image_left": {
+        "name": "immagine_sinistra"
+      },
+      "image_right": {
+        "name": "immagine_destra"
+      },
+      "seed": {
+        "name": "seme",
+        "tooltip": "Il seme controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seme."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "immagine_texture",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallico",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normale",
+        "tooltip": null
+      },
+      "5": {
+        "name": "ruvidità",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: Da testo a modello",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "face_count": {
+        "name": "numero_facce",
+        "tooltip": "Obiettivo approssimativo; il risultato può differire."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometria restituisce una mesh senza texture solo come GLB."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Fino a 1024 caratteri."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere eseguito nuovamente; i risultati non sono deterministici indipendentemente dal seed."
+      },
+      "style": {
+        "name": "stile",
+        "tooltip": "qinghuaci è porcellana blu e bianca."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallico",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normale",
+        "tooltip": null
+      },
+      "5": {
+        "name": "ruvidità",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "Genera risposte testuali con il modello Hy4 di Tencent. Fornisci un prompt di testo e, facoltativamente, una o più immagini come contesto.",
     "display_name": "Tencent HY",
@@ -29256,7 +29697,7 @@
       },
       "face_limit": {
         "name": "limite facce",
-        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4 M di facce su v3.x standard, 2 M su detailed). Tripo limita silenziosamente: v2.5 a 500.000, mesh quad a 150.000."
+        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4M facce su v3.1, 1,9M su v3.5; con geometria dettagliata 2M e 4,7M). Tripo limita silenziosamente le mesh quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualità geometria"
@@ -29303,6 +29744,10 @@
       },
       "texture_seed": {
         "name": "seme texture"
+      },
+      "upscale": {
+        "name": "aumenta risoluzione",
+        "tooltip": "Aumenta la risoluzione dell'immagine di input prima della generazione (in Testo in modello, dell'immagine concettuale generata). Notevole miglioramento per immagini al di sotto di circa 256 px, limitato al di sopra. Solo con model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29333,7 +29778,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1.4M facce su v3.x standard, 2M su detailed). Tripo limita automaticamente: v2.5 a 500.000, le mesh quad a 150.000."
+        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4M facce su v3.1, 1,9M su v3.5; con geometria dettagliata 2M e 4,7M). Tripo limita silenziosamente le mesh quad a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29376,6 +29821,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "aumenta risoluzione",
+        "tooltip": "Aumenta la risoluzione dell'immagine di input prima della generazione (in Testo in modello, dell'immagine concettuale generata). Notevole miglioramento per immagini al di sotto di circa 256 px, limitato al di sopra. Solo con model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29476,7 +29925,7 @@
       },
       "face_limit": {
         "name": "limite facce",
-        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4 M di facce su v3.x standard, 2 M su detailed). Tripo limita silenziosamente: v2.5 a 500.000, mesh quad a 150.000."
+        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4M facce su v3.1, 1,9M su v3.5; con geometria dettagliata 2M e 4,7M). Tripo limita silenziosamente le mesh quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualità geometria"
@@ -29528,6 +29977,10 @@
       },
       "texture_seed": {
         "name": "seme texture"
+      },
+      "upscale": {
+        "name": "aumenta risoluzione",
+        "tooltip": "Aumenta la risoluzione dell'immagine di input prima della generazione (in Testo in modello, dell'immagine concettuale generata). Notevole miglioramento per immagini al di sotto di circa 256 px, limitato al di sopra. Solo con model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30248,7 +30701,7 @@
       },
       "face_limit": {
         "name": "limite_facce",
-        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4 M di facce su v3.x standard, 2 M su detailed). Tripo applica limiti senza avviso: v2.5 a 500.000, mesh quad a 150.000."
+        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4M facce su v3.1, 1,9M su v3.5; con geometria dettagliata 2M e 4,7M). Tripo limita silenziosamente le mesh quad a 150.000."
       },
       "geometry_quality": {
         "name": "qualità_geometria"
@@ -30295,6 +30748,10 @@
       },
       "texture_seed": {
         "name": "seme_texture"
+      },
+      "upscale": {
+        "name": "aumenta risoluzione",
+        "tooltip": "Aumenta la risoluzione dell'immagine di input prima della generazione (in Testo in modello, dell'immagine concettuale generata). Notevole miglioramento per immagini al di sotto di circa 256 px, limitato al di sopra. Solo con model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30325,7 +30782,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4 M di facce su v3.x standard, 2 M su detailed). Tripo applica silenziosamente un limite: v2.5 a 500.000, mesh quad a 150.000."
+        "tooltip": "Numero massimo di facce. -1 consente a Tripo di scegliere in modo adattivo (circa 1,4M facce su v3.1, 1,9M su v3.5; con geometria dettagliata 2M e 4,7M). Tripo limita silenziosamente le mesh quad a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30368,6 +30825,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "aumenta risoluzione",
+        "tooltip": "Aumenta la risoluzione dell'immagine di input prima della generazione (in Testo in modello, dell'immagine concettuale generata). Notevole miglioramento per immagini al di sotto di circa 256 px, limitato al di sopra. Solo con model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30392,8 +30853,7 @@
         "name": "task_id_modello"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modello di texture: v3.0 per le mesh generate con v3.x, v2.5 per le mesh generate con v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30456,8 +30916,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modello di texture: v3.0 per le mesh generate con v3.x, v2.5 per le mesh generate con v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",

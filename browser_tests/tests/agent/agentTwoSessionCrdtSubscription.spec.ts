@@ -77,14 +77,6 @@ test.describe(
         BUILT_NODE_IDS,
         SETTLE_TIMEOUT
       )
-      expect(
-        [[], BUILT_NODE_IDS],
-        'only an empty canvas is the known PM-1535 failure'
-      ).toContainEqual(canvas)
-      test.fail(
-        true,
-        'PM-1535: returning to Alpha does not resubscribe its document. On an unexpected pass, delete this marker and the guard above.'
-      )
       expect(canvas).toEqual(BUILT_NODE_IDS)
     })
 

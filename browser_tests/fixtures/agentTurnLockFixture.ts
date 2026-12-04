@@ -18,6 +18,7 @@ import { escapeRegExp } from 'es-toolkit'
 import { z } from 'zod'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
 import type {
   AgentWsEvent,
@@ -144,7 +145,7 @@ export const APPROVAL_RUN_OPTION_ID = RUN_APPROVAL_OPTION_IDS[0]
  * the turn does not proceed until an answer posts back, so a client that drops
  * this frame strands the user with no way to answer and no error.
  */
-export const RUN_APPROVAL_EVENT: AgentWsEvent = {
+export const RUN_APPROVAL_EVENT = {
   type: 'agent_ask',
   data: {
     message_id: TURN_ID,
@@ -170,7 +171,7 @@ export const RUN_APPROVAL_EVENT: AgentWsEvent = {
     max_selections: 1,
     allow_other: false
   }
-}
+} satisfies AgentWsEvent
 
 export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
   type: 'agent_ask_resolved',
@@ -221,6 +222,7 @@ class TurnLockServer {
   private transcriptReads = 0
   private readonly answered: string[][] = []
   private pendingAsk: z.infer<typeof zAgentPendingAsk> | undefined
+  private followedByStreamingRow = false
   private heldTranscript:
     | {
         threadId?: string
@@ -270,9 +272,10 @@ class TurnLockServer {
     this.pendingAsk = undefined
   }
 
-  recordAsk(event: AgentWsEvent): void {
-    if (event.type === 'agent_ask')
-      this.pendingAsk = zAgentPendingAsk.parse(event.data)
+  recordAsk(event: AgentWsEvent, followedByStreamingRow = false): void {
+    if (event.type !== 'agent_ask') return
+    this.pendingAsk = zAgentPendingAsk.parse(event.data)
+    this.followedByStreamingRow = followedByStreamingRow
   }
 
   completeTurn(): void {
@@ -428,6 +431,16 @@ class TurnLockServer {
           ? undefined
           : pendingAskForWire(this.pendingAsk)
     })
+    if (this.pendingAsk && this.followedByStreamingRow)
+      rows.push({
+        id: 'later-streaming-row',
+        thread_id: THREAD_ID,
+        turn_id: TURN_ID,
+        seq: 3,
+        role: 'assistant',
+        status: 'streaming',
+        workflow_id: WORKFLOW_ID
+      })
     return rows
   }
 
@@ -563,6 +576,7 @@ export class AgentTurnLockHarness {
   public readonly workingRow: Locator
   public readonly liveProgressRow: Locator
   public readonly userBubbles: Locator
+  public readonly promptQueue: Locator
   public readonly turnInProgressNotice: Locator
   public readonly agentPanel: AgentPanel
   private readonly entryButton: Locator
@@ -599,12 +613,7 @@ export class AgentTurnLockHarness {
     })
     this.workSummary = this.panel.getByRole('button', {
       name: new RegExp(
-        `^(${[
-          enMessages.agent.worked,
-          enMessages.agent.workedNotConfirmedOnCanvas
-        ]
-          .map(escapeRegExp)
-          .join('|')})$`
+        `^(${escapeRegExp(enMessages.agent.worked)}(?: for .+)?|${escapeRegExp(enMessages.agent.workedNotConfirmedOnCanvas)})$`
       )
     })
     this.workingRow = this.panel.getByText(enMessages.agent.working, {
@@ -622,6 +631,7 @@ export class AgentTurnLockHarness {
       .filter({ visible: true })
       .first()
     this.userBubbles = this.panel.getByTestId('user-message-bubble')
+    this.promptQueue = this.panel.getByTestId('agent-prompt-queue')
     this.turnInProgressNotice = this.panel.getByText(
       enMessages.agent.sendTurnInProgress,
       { exact: true }
@@ -718,8 +728,10 @@ export class AgentTurnLockHarness {
    * returning 409) and starts carrying `pending_ask`. No frame is pushed --
    * that models the `agent_ask` a dropped socket never delivered.
    */
-  parkOnApproval(): void {
-    this.primePendingAsk(RUN_APPROVAL_EVENT)
+  parkOnApproval({
+    followedByStreamingRow = false
+  }: { followedByStreamingRow?: boolean } = {}): void {
+    this.server.recordAsk(RUN_APPROVAL_EVENT, followedByStreamingRow)
   }
 
   /** The frame the server pushes once it accepts an answer to the approval. */
@@ -849,13 +861,24 @@ export class AgentTurnLockHarness {
 export const agentTurnLockTest = mergeTests(
   agentTest,
   webSocketFixture
-).extend<{ turnLock: AgentTurnLockHarness }>({
+).extend<{
+  turnLockFeatures: Partial<RemoteConfig> | undefined
+  turnLock: AgentTurnLockHarness
+}>({
+  turnLockFeatures: [undefined, { option: true }],
   turnLock: async (
-    { page, agentFlagEnabled, getAgentSocket, nextAgentSocket },
+    {
+      page,
+      agentFlagEnabled,
+      turnLockFeatures,
+      getAgentSocket,
+      nextAgentSocket
+    },
     use
   ) => {
     const server = new TurnLockServer()
     await bootAgentApp(page, agentFlagEnabled, {
+      features: turnLockFeatures,
       beforeNavigate: (targetPage) => routeTurnLock(targetPage, server)
     })
     await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
