@@ -738,7 +738,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const isNew = build.value?.buildId !== message.buildId
     const keptRunning = parkRunningBuild(message.releaseId)
     cancelFinishGrace()
-    contentHeight.value = null
     isLimitShown.value = false
     forgetBuildModels(message.releaseId)
     if (!keptRunning) dropBuildModels(build.value)
@@ -952,7 +951,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       contentHeight.value = message.height
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
-    else if (message.type === 'dismiss') dismiss()
+    else if (message.type === 'dismiss' && followsBuild.value) dismiss()
     else follow(message)
   }
 
