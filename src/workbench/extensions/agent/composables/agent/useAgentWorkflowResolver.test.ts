@@ -1,7 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, reactive } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -43,8 +43,10 @@ function setup(
     }
   })
   const bindings = useAgentWorkflowTabBindingStore()
-  const listCloudWorkflows = vi.fn(async (): Promise<CloudWorkflowListing> =>
-    listing(cloud)
+  const listCloudWorkflows = vi.fn(
+    async (_options?: {
+      signal?: AbortSignal
+    }): Promise<CloudWorkflowListing> => listing(cloud)
   )
   const getCloudWorkflow = vi.fn(
     async (workflowId: string): Promise<WorkflowResponse> =>
@@ -423,6 +425,316 @@ describe('Agent workflow resolution', () => {
     expect(await second).toBe('complete')
     resolveFirst(listing([{ id: 'stale', name: 'Current' }], false))
     expect(await first).toBe('complete')
+  })
+
+  it('aborts the page walk of a refresh a newer refresh supersedes', async () => {
+    const { resolver, listCloudWorkflows } = setup([
+      workflow('workflows/current.json', 'Current')
+    ])
+    const signals: (AbortSignal | undefined)[] = []
+    listCloudWorkflows.mockImplementation(async (options) => {
+      signals.push(options?.signal)
+      return listing([{ id: 'latest', name: 'Current' }], true)
+    })
+
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    await Promise.all([first, second])
+
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false])
+  })
+
+  describe('listing for a send', () => {
+    function holdNextWalk(
+      listCloudWorkflows: ReturnType<typeof setup>['listCloudWorkflows']
+    ) {
+      const walk: {
+        signal?: AbortSignal
+        resolve: (listed: CloudWorkflowListing) => void
+        reject: (error: Error) => void
+      } = { resolve: () => {}, reject: () => {} }
+      listCloudWorkflows.mockImplementationOnce(
+        (options) =>
+          new Promise<CloudWorkflowListing>((resolve, reject) => {
+            Object.assign(walk, { signal: options?.signal, resolve, reject })
+          })
+      )
+      return walk
+    }
+
+    it('waits for the walk already in flight instead of restarting it', async () => {
+      const { resolver, listCloudWorkflows, workflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const walk = holdNextWalk(listCloudWorkflows)
+      const earlier = resolver.refreshCloudWorkflowListing()
+
+      const forSend = resolver.cloudWorkflowListingForSend()
+      walk.resolve(listing([{ id: 'walked', name: 'Current' }]))
+
+      expect(await forSend).toBe('complete')
+      expect(await earlier).toBe('complete')
+      expect(walk.signal?.aborted).toBe(false)
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(1)
+      expect(resolver.cloudIdFor(workflows.openWorkflows[0])).toBe('walked')
+    })
+
+    it.for(['saved', 'refused', 'stalled'])(
+      'restarts right away when the walk is already %s at send time',
+      async (state) => {
+        vi.useFakeTimers()
+        onTestFinished(() => void vi.useRealTimers())
+        const { resolver, listCloudWorkflows, workflows } = setup([
+          workflow('workflows/current.json', 'Current')
+        ])
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+        if (state === 'saved') {
+          const later = workflow('workflows/later.json', 'Later')
+          workflows.openWorkflows.push(later)
+          workflows.workflows.push(later)
+        } else if (state === 'refused')
+          resolver.forgetCloudWorkflowId('refused')
+        else vi.advanceTimersByTime(15_000)
+
+        void resolver.cloudWorkflowListingForSend()
+
+        expect(walk.signal?.aborted).toBe(true)
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      }
+    )
+
+    it('lists again when a refusal lands on a walk that replaced the awaited one', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const first = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const forSend = resolver.cloudWorkflowListingForSend()
+      const second = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      resolver.forgetCloudWorkflowId('refused')
+
+      second.resolve(listing([{ id: 'refused', name: 'Current' }]))
+      first.resolve(listing([]))
+
+      expect(await forSend).toBe('complete')
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(3)
+    })
+
+    it('lists again when two tabs traded paths during the wait', async () => {
+      const first = workflow('workflows/a.json', 'a')
+      const second = workflow('workflows/b.json', 'b')
+      const { resolver, listCloudWorkflows, workflows } = setup([first, second])
+      const walk = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const forSend = resolver.cloudWorkflowListingForSend()
+      const [a, b] = workflows.openWorkflows
+      Object.assign(a, { path: 'workflows/b.json', filename: 'b' })
+      Object.assign(b, { path: 'workflows/a.json', filename: 'a' })
+
+      walk.resolve(listing([]))
+      await forSend
+
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+    })
+
+    it('joins a walk another caller started instead of aborting it', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const failing = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const sends = [
+        resolver.cloudWorkflowListingForSend(),
+        resolver.cloudWorkflowListingForSend()
+      ]
+
+      failing.reject(new Error('Walk failed'))
+
+      expect(await Promise.all(sends)).toEqual(['complete', 'complete'])
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+    })
+
+    it('lists again when an id is refused during a shared retry', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const failing = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const retry = holdNextWalk(listCloudWorkflows)
+      const sends = [
+        resolver.cloudWorkflowListingForSend(),
+        resolver.cloudWorkflowListingForSend()
+      ]
+      failing.reject(new Error('Walk failed'))
+      await vi.waitFor(() =>
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      )
+
+      resolver.forgetCloudWorkflowId('refused')
+      retry.resolve(listing([{ id: 'refused', name: 'Current' }]))
+      await Promise.all(sends)
+
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(3)
+    })
+
+    it('lists again once the earlier walk has finished', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      await resolver.refreshCloudWorkflowListing()
+
+      await resolver.cloudWorkflowListingForSend()
+
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+    })
+
+    it.for(['before', 'during'])(
+      'lists again when a tab was saved %s the wait',
+      async (when) => {
+        const { resolver, listCloudWorkflows, workflows } = setup(
+          [workflow('workflows/current.json', 'Current')],
+          [{ id: 'saved', name: 'Later' }]
+        )
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+        const later = workflow('workflows/later.json', 'Later')
+        function save() {
+          workflows.openWorkflows.push(later)
+          workflows.workflows.push(later)
+        }
+        if (when === 'before') save()
+
+        const forSend = resolver.cloudWorkflowListingForSend()
+        if (when === 'during') save()
+        walk.resolve(listing([]))
+
+        expect(await forSend).toBe('complete')
+        expect(resolver.cloudIdFor(later)).toBe('saved')
+      }
+    )
+
+    it.for(['before', 'during'])(
+      'lists again when the server refused an id %s the wait',
+      async (when) => {
+        const { resolver, listCloudWorkflows } = setup([
+          workflow('workflows/current.json', 'Current')
+        ])
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+        if (when === 'before') resolver.forgetCloudWorkflowId('refused')
+
+        const forSend = resolver.cloudWorkflowListingForSend()
+        if (when === 'during') resolver.forgetCloudWorkflowId('refused')
+        walk.resolve(listing([{ id: 'refused', name: 'Current' }]))
+
+        expect(await forSend).toBe('complete')
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      }
+    )
+
+    it.for(['fails', 'stops early'])(
+      'lists again when the walk it waited for %s',
+      async (ending) => {
+        const { resolver, listCloudWorkflows } = setup([
+          workflow('workflows/current.json', 'Current')
+        ])
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+
+        const forSend = resolver.cloudWorkflowListingForSend()
+        if (ending === 'fails') walk.reject(new Error('Walk failed'))
+        else walk.resolve(listing([], false))
+
+        expect(await forSend).toBe('complete')
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      }
+    )
+  })
+
+  it('stops an in-flight page walk when its scope is disposed, keeping known identities', async () => {
+    const scope = effectScope()
+    const { resolver, listCloudWorkflows } = scope.run(() =>
+      setup(
+        [workflow('workflows/current.json', 'Current')],
+        [{ id: 'known', name: 'Current' }]
+      )
+    )!
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    let signal: AbortSignal | undefined
+    let finishPage!: () => void
+    listCloudWorkflows.mockImplementationOnce(
+      (options) =>
+        new Promise<CloudWorkflowListing>((resolve, reject) => {
+          signal = options?.signal
+          finishPage = () =>
+            signal?.aborted
+              ? reject(signal.reason)
+              : resolve(listing([{ id: 'late', name: 'Current' }]))
+        })
+    )
+    const inFlight = resolver.refreshCloudWorkflowListing()
+    scope.stop()
+    expect(signal?.aborted).toBe(true)
+    finishPage()
+
+    expect(await inFlight).toBe('incomplete')
+    expect(reportError).not.toHaveBeenCalled()
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { id: 'known', name: 'Current' }
+    ])
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+    expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+  })
+
+  it('settles a superseded refresh that is still waiting when its scope is disposed', async () => {
+    const scope = effectScope()
+    const { resolver, listCloudWorkflows } = scope.run(() =>
+      setup([workflow('workflows/current.json', 'Current')])
+    )!
+    const pending: ((value: CloudWorkflowListing) => void)[] = []
+    listCloudWorkflows.mockImplementation(
+      () => new Promise((resolve) => pending.push(resolve))
+    )
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    pending[0](listing([{ id: 'stale', name: 'Current' }]))
+    await Promise.resolve()
+    scope.stop()
+    pending[1](listing([{ id: 'latest', name: 'Current' }]))
+
+    expect(await Promise.all([first, second])).toEqual([
+      'incomplete',
+      'incomplete'
+    ])
+    expect(resolver.availableWorkflowReferences.value).toEqual([])
+  })
+
+  it('lists again from a fresh resolver after the panel reopens', async () => {
+    const closed = effectScope()
+    const first = closed.run(() =>
+      setup([workflow('workflows/current.json', 'Current')])
+    )!
+    first.listCloudWorkflows.mockImplementationOnce(
+      () => new Promise<CloudWorkflowListing>(() => {})
+    )
+    void first.resolver.refreshCloudWorkflowListing()
+    closed.stop()
+
+    const reopened = effectScope()
+    const second = reopened.run(() =>
+      setup(
+        [workflow('workflows/current.json', 'Current')],
+        [{ id: 'reopened', name: 'Current' }]
+      )
+    )!
+    expect(await second.resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(
+      second.resolver.cloudIdFor(workflow('workflows/current.json', 'Current'))
+    ).toBe('reopened')
+    expect(first.listCloudWorkflows).toHaveBeenCalledTimes(1)
+    reopened.stop()
   })
 
   it('preserves known identities on refresh failure and recovers on retry', async () => {

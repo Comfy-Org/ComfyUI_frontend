@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, toRaw, watch } from 'vue'
+import { computed, shallowReactive, toRaw, watch } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -115,8 +115,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
-    const boundInstances = new Map<string, ComfyWorkflow>()
-    const refusedInstances = new Map<string, ComfyWorkflow>()
+    const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
 
     watch(
       scope,
@@ -319,6 +319,22 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       tabByWorkflow.value = next
     }
 
+    function refuseDestinationRecord(
+      open: OpenTab[],
+      previous: OpenTab[]
+    ): void {
+      for (const { tab, path } of open) {
+        const before = previous.find((entry) => entry.tab === tab)
+        if (before === undefined || before.path === path) continue
+        const workflowId = recordIdFor(path)
+        if (workflowId === undefined || isVerifiedOwner(workflowId, tab))
+          continue
+        if (open.some((entry) => isVerifiedOwner(workflowId, entry.tab)))
+          refusedInstances.set(workflowId, toRaw(tab))
+        else unbindWorkflow(workflowId)
+      }
+    }
+
     watch(
       (): OpenTab[] =>
         workflows.openWorkflows.map((tab) => ({ tab, path: tab.path })),
@@ -327,6 +343,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           .filter(({ tab }) => !open.some((entry) => entry.tab === tab))
           .forEach(releaseClosedTab)
         followRenamedTabs(open, previous)
+        refuseDestinationRecord(open, previous)
         open.forEach((entry) => adoptOpenTab(entry))
       },
       { immediate: true }

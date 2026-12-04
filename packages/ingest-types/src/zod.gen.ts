@@ -729,6 +729,8 @@ export const zAgentToolCallData = z.object({
     .max(255)
     .regex(/^[^\x00\n\r\t]+$/)
     .optional(),
+  download_bytes: z.int().gte(0).optional(),
+  download_total_bytes: z.int().gte(1).optional(),
   duration_ms: z.int().optional(),
   error_code: z.string().optional(),
   job_id: z
@@ -2225,16 +2227,6 @@ export const zCccAuthoringContext = z.object({
   state: zCccCatalogState
 })
 
-export const zCccCheckedReviewReceipt = z.object({
-  publish_enabled: z.boolean(),
-  receipt_version: z.literal(1),
-  selected_count: z.int().gte(1).lte(5000),
-  selected_versions_digest: z.string().regex(/^[0-9a-f]{64}$/),
-  selection_digest: z.string().regex(/^[0-9a-f]{64}$/),
-  state: zCccCatalogState,
-  unchecked_count: z.int().gte(0).lte(5000)
-})
-
 export const zCccCreatorLink = z.object({
   label: z.string(),
   url: z.url()
@@ -2261,7 +2253,7 @@ export const zCccCreatorsPage = z.object({
 })
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create needs expected_draft_rev equal to the current Draft. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export const zCccjson = z.object({
   catalog_rev: z.coerce
@@ -2296,11 +2288,13 @@ export const zCccjson = z.object({
     })
     .readonly()
     .optional(),
+  first_published_at: z.iso.datetime().readonly().nullish(),
   is_deleted: z.boolean().readonly().optional(),
   owner_uid: z.string().readonly().optional(),
   revision_uid: z.uuid().readonly().optional(),
   saved_at: z.iso.datetime().readonly().optional(),
   saved_by_uid: z.string().readonly().optional(),
+  template_first_published_at: z.iso.datetime().readonly().nullish(),
   uid: z.uuid().readonly().optional()
 })
 
@@ -2333,6 +2327,7 @@ export const zCccLegacyTarget = z.object({
 })
 
 export const zCccMediaConstraint = z.object({
+  exempt_imported: z.boolean().optional(),
   max_bytes: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -2385,6 +2380,8 @@ export const zCccPagePresentation = z.object({
  */
 export const zCccPageRow = z.object({
   author_uid: z.string(),
+  category_key: z.string(),
+  created_by_uid: z.string(),
   description: z.string().max(1000),
   enabled: z.boolean(),
   has_draft_edits: z.boolean(),
@@ -2398,6 +2395,7 @@ export const zCccPageRow = z.object({
   saved_at: z.iso.datetime(),
   saved_by_uid: z.string(),
   slug: z.string().max(200),
+  sort_order: z.number().nullable(),
   status: z.enum([
     'removed',
     'not_live',
@@ -2406,6 +2404,8 @@ export const zCccPageRow = z.object({
     'scheduled',
     'live'
   ]),
+  surfaces: z.array(z.string().max(100)).max(20),
+  template_name: z.string().max(300),
   title: z.string().max(300),
   type: z.enum(['model', 'workflow', 'app']),
   uid: z.uuid(),
@@ -2492,6 +2492,17 @@ export const zCccPublicationRule = z.object({
   media: zCccMediaConstraint.optional(),
   message: z.string(),
   resolves_to: z.string().optional(),
+  surfaces: z
+    .array(
+      z.enum([
+        'hub',
+        'cloud_templates',
+        'local_templates',
+        'desktop_starters',
+        'nvidia_performance_tests'
+      ])
+    )
+    .optional(),
   types: z
     .array(z.enum(['model', 'workflow', 'app', 'template_set']))
     .optional(),
@@ -2570,6 +2581,12 @@ export const zCccStagingMediaUse = z.object({
 })
 
 export const zCccStagingPresentation = z.object({
+  address_owner: z
+    .object({
+      title: z.string().optional(),
+      uid: z.uuid().optional()
+    })
+    .optional(),
   media_name: z.string().optional(),
   preview: z
     .object({
@@ -2620,6 +2637,42 @@ export const zCccStagingReview = z.object({
   unresolved_count: z.int().optional()
 })
 
+/**
+ * One available_surfaces value.
+ */
+export const zCccSurface = z.object({
+  description: z.string(),
+  id: z.enum([
+    'hub',
+    'cloud_templates',
+    'local_templates',
+    'desktop_starters',
+    'nvidia_performance_tests'
+  ]),
+  label: z.string(),
+  template: z.boolean()
+})
+
+/**
+ * How many Live records a publish takes off one template surface.
+ */
+export const zCccSurfaceRemoval = z.object({
+  live: z.int().gte(0),
+  removed: z.int().gte(0),
+  surface: z.enum(['cloud_templates', 'local_templates'])
+})
+
+export const zCccCheckedReviewReceipt = z.object({
+  large_removals: z.array(zCccSurfaceRemoval).max(2).optional(),
+  publish_enabled: z.boolean(),
+  receipt_version: z.literal(1),
+  selected_count: z.int().gte(1).lte(5000),
+  selected_versions_digest: z.string().regex(/^[0-9a-f]{64}$/),
+  selection_digest: z.string().regex(/^[0-9a-f]{64}$/),
+  state: zCccCatalogState,
+  unchecked_count: z.int().gte(0).lte(5000)
+})
+
 export const zCccTypeSchema = z.object({
   contract_version: z.string(),
   environment: z.string(),
@@ -2632,6 +2685,7 @@ export const zCccTypeSchema = z.object({
   schema: z.record(z.string(), z.unknown()),
   schema_version: z.int(),
   server_fields: z.array(z.string()).optional(),
+  surfaces: z.array(zCccSurface).optional(),
   type: z.enum(['model', 'workflow', 'app', 'template_set', 'media'])
 })
 
@@ -2679,7 +2733,8 @@ export const zCccWebsiteModelDirectory = z.object({
 
 export const zCccWebsiteRootPageInfo = z.object({
   has_more: z.boolean(),
-  page_size: z.literal(24)
+  page_size: z.literal(24),
+  total: z.int().gte(0).optional()
 })
 
 export const zCccWebsiteRootTab = z.object({
@@ -2726,6 +2781,131 @@ export const zCatalogProvider = z.object({
   display_name: z.string(),
   node_categories: z.array(z.string()),
   provider_id: z.string()
+})
+
+export const zCatalogTemplateFacetValues = z.array(
+  z.object({
+    count: z.int(),
+    value: z.string()
+  })
+)
+
+/**
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
+ */
+export const zCatalogTemplateFacets = z.object({
+  categories: z.array(
+    z.object({
+      count: z.int(),
+      group: z
+        .object({
+          key: z.string(),
+          title: z.string()
+        })
+        .optional(),
+      icon: z.string().optional(),
+      key: z.string(),
+      title: z.string().optional(),
+      type: z.string().optional()
+    })
+  ),
+  models: zCatalogTemplateFacetValues,
+  runs_on: zCatalogTemplateFacetValues,
+  tags: zCatalogTemplateFacetValues
+})
+
+/**
+ * Sample input file name to its path in catalog media. A file that catalog media cannot store has no entry, and the client keeps its old path.
+ */
+export const zCatalogTemplateFileUrls = z.record(z.string(), z.string())
+
+/**
+ * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
+ */
+export const zCatalogTemplate = z.object({
+  date: z.string().optional(),
+  description: z.string(),
+  includeOnDistributions: z.array(z.string()).optional(),
+  inputSha256: z.record(z.string(), z.string()),
+  inputUrls: zCatalogTemplateFileUrls,
+  io: z.record(z.string(), z.unknown()).optional(),
+  isApp: z.boolean().optional(),
+  logos: z
+    .array(
+      z.object({
+        provider: z.union([z.string(), z.array(z.string())])
+      })
+    )
+    .optional(),
+  mediaSubtype: z.string(),
+  mediaType: z.string(),
+  minComfyUIVersion: z.string().optional(),
+  models: z.array(z.string()).optional(),
+  name: z.string(),
+  openSource: z.boolean().optional(),
+  requiresCustomNodes: z.array(z.string()).optional(),
+  searchRank: z.number().optional(),
+  size: z.int().optional(),
+  tags: z.array(z.string()).optional(),
+  thumbnailUrls: z.array(z.string()).max(2),
+  thumbnailVariant: z.string().optional(),
+  title: z.string(),
+  tutorialUrl: z.string().optional(),
+  usage: z.number().optional(),
+  workflowSha256: z.string(),
+  workflowUrl: z.string()
+})
+
+/**
+ * One category of the static file. A category title is translated one time per group, so a template without a translation cannot create a second category.
+ */
+export const zCatalogTemplateCategory = z.object({
+  category: z.string().optional(),
+  icon: z.string().optional(),
+  isEssential: z.boolean().optional(),
+  moduleName: z.string(),
+  templates: z.array(zCatalogTemplate),
+  title: z.string(),
+  type: z.string().optional()
+})
+
+/**
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ */
+export const zCatalogTemplateLogoUrls = z.record(z.string(), z.string())
+
+/**
+ * One query-mode item. Every field of a full-list template, plus its category key and title.
+ */
+export const zCatalogTemplatePageItem = zCatalogTemplate.and(
+  z.object({
+    category: z.object({
+      key: z.string(),
+      title: z.string()
+    })
+  })
+)
+
+/**
+ * Full-list mode (`view=full`). Every template of the surface and language, grouped by category in the order of the static `/templates/index.json`. Additive only: clients ignore fields they do not know. Its required fields (`categories`) never appear in `CatalogTemplatesPage`, which keeps the 200 `oneOf` exclusive.
+ */
+export const zCatalogTemplatesFullList = z.object({
+  categories: z.array(zCatalogTemplateCategory),
+  logoUrls: zCatalogTemplateLogoUrls,
+  snapshot_id: z.string()
+})
+
+/**
+ * Query mode (the default). One ranked page. Facets and `logoUrls` come on the first page only. Each facet is counted with its own filter removed. Additive only.
+ */
+export const zCatalogTemplatesPage = z.object({
+  facets: zCatalogTemplateFacets.optional(),
+  items: z.array(zCatalogTemplatePageItem),
+  logoUrls: zCatalogTemplateLogoUrls.optional(),
+  next_cursor: z.string().optional(),
+  scope_total: z.int().optional(),
+  snapshot_id: z.string(),
+  total: z.int()
 })
 
 /**
@@ -6355,12 +6535,13 @@ export const zBillingOpStatusResponse = z.object({
   retryable: z.boolean().optional(),
   started_at: z.iso.datetime(),
   status: z.enum(['pending', 'succeeded', 'failed', 'reconciliation_needed']),
+  topup_checkout_recovery: zTopUpPurchaseAmount.optional(),
   topup_purchase_amount: zTopUpPurchaseAmount.optional()
 })
 
 /**
  * Turns auto top-up on after this purchase's payment succeeds; the server does it, so never follow with PUT /api/billing/auto-reload. Absent leaves auto top-up unchanged. Owner who may manage auto top-up only. Hosted checkout shows a $0.00 "Auto top-up" line and consent covering future top-ups.
- * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card; 400 AUTO_TOP_UP_NOT_AVAILABLE when first enrollment is outside the rollout.
+ * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card.
  * Auto top-up charges the default card. With none, the paid card is saved off-session and becomes the default; an existing default is kept and a new card is not saved. On the interactive route a new card's confirmation token must use setup_future_usage off_session exactly when there is no default card.
  * A replay with other settings is refused. The outcome is auto_top_up_activation on the checkout read (hosted) or GET /api/billing/ops/{id} (interactive).
  *
@@ -8286,6 +8467,19 @@ export const zCreateTopupCheckoutBody = zCreateTopupCheckoutRequest
  */
 export const zCreateTopupCheckoutResponse2 = zCreateTopupCheckoutResponse
 
+export const zRecoverTopupCheckoutBody = zCreateTopupCheckoutRequest.and(
+  z.object({
+    expected_billing_op_id: z.string().min(1),
+    idempotency_key: z.string().optional(),
+    purchase_id: z.string().min(1)
+  })
+)
+
+/**
+ * Checkout session created
+ */
+export const zRecoverTopupCheckoutResponse = zCreateTopupCheckoutResponse
+
 export const zListTopupCheckoutsQuery = z.object({
   cursor: z.string().optional()
 })
@@ -9756,11 +9950,34 @@ export const zListCccAdminItemsQuery = z.object({
     .optional(),
   saved_by: z.string().min(1).max(200).optional(),
   enabled: z.boolean().optional(),
+  template: z.boolean().optional(),
   uid: z.array(z.uuid()).max(100).optional(),
   missing: z
     .array(z.enum(['cover']))
     .max(1)
     .optional(),
+  state: z
+    .array(z.enum(['draft', 'published', 'changes']))
+    .max(3)
+    .optional(),
+  surface: z
+    .array(
+      z.enum([
+        'hub',
+        'cloud_templates',
+        'local_templates',
+        'desktop_starters',
+        'nvidia_performance_tests',
+        'none'
+      ])
+    )
+    .max(6)
+    .optional(),
+  audience: z
+    .array(z.enum(['public', 'team']))
+    .max(2)
+    .optional(),
+  created_by: z.string().min(1).max(200).optional(),
   sort: z.enum(['saved_desc', 'title_asc']).optional().default('saved_desc'),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional()
@@ -9903,7 +10120,8 @@ export const zGetCccWebsiteRootPresentationQuery = z.object({
     .max(BigInt('9223372036854775807'), {
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
-    .optional()
+    .optional(),
+  shape: z.enum(['shelves']).optional()
 })
 
 /**
@@ -9930,6 +10148,10 @@ export const zGetCccWebsiteRootPublicUidsResponse = z.object({
 export const zGetCccTypeSchemaPath = z.object({
   type: z.enum(['model', 'workflow', 'app', 'template_set', 'media']),
   schema_version: z.int().gte(1)
+})
+
+export const zGetCccTypeSchemaQuery = z.object({
+  surface_rules: z.boolean().optional().default(false)
 })
 
 /**
@@ -9971,6 +10193,73 @@ export const zGetCccSiteTagsQuery = z.object({
  * Complete tag usage with Draft generation
  */
 export const zGetCccSiteTagsResponse = zCccSiteTagUsage
+
+export const zListCatalogTemplatesHeaders = z.object({
+  'Comfy-Usage-Source': z.string().max(64).optional(),
+  'If-None-Match': z.string().max(512).optional()
+})
+
+export const zListCatalogTemplatesQuery = z.object({
+  surface: z.enum(['cloud_templates', 'local_templates']),
+  view: z.enum(['page', 'full']).optional().default('page'),
+  locale: z
+    .enum([
+      'en',
+      'zh',
+      'zh-TW',
+      'ru',
+      'ja',
+      'ko',
+      'fr',
+      'es',
+      'ar',
+      'tr',
+      'pt-BR',
+      'fa',
+      'he',
+      'it'
+    ])
+    .optional()
+    .default('en'),
+  comfyui_version: z
+    .string()
+    .max(32)
+    .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+    .optional(),
+  distribution: z
+    .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+    .max(4)
+    .optional(),
+  q: z.string().max(200).optional(),
+  category: z.string().max(300).optional(),
+  model: z.array(z.string().max(300)).max(20).optional(),
+  tag: z.array(z.string().max(300)).max(20).optional(),
+  runs_on: z.array(z.string().max(300)).max(20).optional(),
+  media_type: z.array(z.string().max(32)).max(20).optional(),
+  name: z.array(z.string().max(200)).max(50).optional(),
+  is_app: z.boolean().optional(),
+  sort: z
+    .enum([
+      'default',
+      'recommended',
+      'popular',
+      'newest',
+      'alphabetical',
+      'size',
+      'relevance'
+    ])
+    .optional(),
+  limit: z.int().gte(1).lte(100).optional().default(24),
+  cursor: z.string().max(2048).optional()
+})
+
+/**
+ * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
+ */
+export const zListCatalogTemplatesResponse = z.union([
+  zCatalogTemplatesFullList,
+  zCatalogTemplatesPage
+])
 
 export const zGetVhsQueryVideoQuery = z.object({
   filename: z.string(),

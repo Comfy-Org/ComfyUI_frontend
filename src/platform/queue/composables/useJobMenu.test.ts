@@ -6,17 +6,26 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  get isCloud() {
+    return distribution.isCloud
+  }
 }))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const downloadFileMock = vi.fn()
 vi.mock(import('@/base/common/downloadUtil'), () => ({
@@ -249,6 +258,117 @@ describe('useJobMenu', () => {
       expect(queueStoreMock.update).toHaveBeenCalled()
     }
   )
+
+  it('offers Cancel job, not Remove job, for a held job and cancels it', async () => {
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(createJobItem({ state: 'held' }))
+
+    expect(findActionEntry(jobMenuEntries.value, 'delete')).toBeUndefined()
+    await runCommand(findActionEntry(jobMenuEntries.value, 'cancel-job'))
+
+    expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+    expect(queueStoreMock.update).toHaveBeenCalled()
+  })
+
+  describe('held job cancel telemetry', () => {
+    function recordBillingEvents() {
+      const trackBillingEvent = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackBillingEvent })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return trackBillingEvent
+    }
+
+    beforeEach(() => {
+      distribution.isCloud = true
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.cancelJob).mockResolvedValue({ cancelled: true })
+      onTestFinished(() => {
+        distribution.isCloud = false
+      })
+    })
+
+    it('reports a held job cancelled from the menu', async () => {
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJob } = mountJobMenu()
+      setCurrentItem(createJobItem({ state: 'held' }))
+
+      await cancelJob()
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'cancelled',
+        outcome: 'success',
+        source: 'menu',
+        job_count: 1
+      })
+    })
+
+    it.for(['running', 'pending'] as const)(
+      'reports nothing for a %s job cancelled from the menu',
+      async (state) => {
+        const trackBillingEvent = recordBillingEvents()
+        const { cancelJob } = mountJobMenu()
+        setCurrentItem(createJobItem({ state }))
+
+        await cancelJob()
+
+        expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      }
+    )
+
+    it.for([
+      ['the server dispatched no cancel', { cancelled: false }],
+      ['the response body is not a cancel response', undefined]
+    ] as const)(
+      'reports nothing for a held job when %s',
+      async ([, response]) => {
+        vi.mocked(api.cancelJob).mockResolvedValueOnce(response)
+        const trackBillingEvent = recordBillingEvents()
+        const { cancelJob } = mountJobMenu()
+        setCurrentItem(createJobItem({ state: 'held' }))
+
+        await cancelJob()
+
+        expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+        expect(queueStoreMock.update).toHaveBeenCalled()
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      }
+    )
+
+    it('reports nothing when the held job cancel fails', async () => {
+      vi.mocked(api.cancelJob).mockRejectedValueOnce(new Error('cancel'))
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJob } = mountJobMenu()
+      setCurrentItem(createJobItem({ state: 'held' }))
+
+      await expect(cancelJob()).rejects.toThrow('cancel')
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      ['with budget hard caps off', true, false],
+      ['off Cloud', false, true]
+    ] as const)(
+      'reports nothing for a held job cancelled %s',
+      async ([, isCloud, hardCapsEnabled]) => {
+        distribution.isCloud = isCloud
+        vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
+          hardCapsEnabled
+        const trackBillingEvent = recordBillingEvents()
+        const { cancelJob } = mountJobMenu()
+        setCurrentItem(createJobItem({ state: 'held' }))
+
+        await cancelJob()
+
+        expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      }
+    )
+  })
 
   it('still updates queue for uncancellable states', async () => {
     const { cancelJob } = mountJobMenu()

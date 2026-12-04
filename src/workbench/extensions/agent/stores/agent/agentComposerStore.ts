@@ -42,6 +42,7 @@ import {
   insertComposerReference
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
+import { findLast } from '@/utils/arrayUtil'
 import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
@@ -1590,7 +1591,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (restoredDraftChats.has(chatKey)) return
     restoredDraftChats.add(chatKey)
     if (hasDraft.value) return
-    const saved = readSavedDrafts().findLast((entry) =>
+    const saved = findLast(readSavedDrafts(), (entry) =>
       isSavedDraftFor(entry, owner)
     )
     if (saved === undefined) return
