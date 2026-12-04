@@ -419,6 +419,40 @@ export function useFeatureFlags() {
     get assetsEnabled() {
       return isCloud || resolveFlag('assets', undefined, false)
     },
+    /**
+     * The server reports a flag as off when what it requires is off. An
+     * override skips the server, so these three getters repeat that check.
+     */
+    get assetManagementEnabled(): boolean {
+      return (
+        this.assetsEnabled &&
+        resolveFlag(
+          ServerFeatureFlag.ASSET_MANAGEMENT,
+          remoteConfig().asset_management,
+          false
+        )
+      )
+    },
+    get assetFoldersEnabled(): boolean {
+      return (
+        this.assetManagementEnabled &&
+        resolveFlag(
+          ServerFeatureFlag.ASSET_FOLDERS,
+          remoteConfig().asset_folders,
+          false
+        )
+      )
+    },
+    get assetSearchEnabled(): boolean {
+      return (
+        this.assetManagementEnabled &&
+        resolveFlag(
+          ServerFeatureFlag.ASSET_SEARCH,
+          remoteConfig().asset_search,
+          false
+        )
+      )
+    },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,
@@ -500,6 +534,9 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
+      [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
+      [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       assets: flags.assetsEnabled
     }
 
