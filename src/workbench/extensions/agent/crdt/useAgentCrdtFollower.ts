@@ -886,6 +886,8 @@ function startAgentCrdtFollower(
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
+    if (workflowId !== null && outcome.state === 'acknowledged')
+      waitingEdits.acknowledged(workflowId)
     recordUnsynced()
   }
 

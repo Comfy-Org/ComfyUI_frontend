@@ -14,10 +14,18 @@ interface WaitingEditTrackerOptions {
 }
 
 export interface WaitingEditTracker {
-  /** Workflows whose oldest unacknowledged hand edit is older than the threshold. */
+  /**
+   * Workflows that have held unacknowledged hand edits, with no acknowledgement
+   * in between, for longer than the threshold.
+   */
   readonly waiting: Readonly<Ref<ReadonlySet<string>>>
   /** Replace the set of workflows that currently hold unacknowledged hand edits. */
   update(pendingWorkflowIds: Iterable<string>): void
+  /**
+   * The agent acknowledged a batch for `workflowId`: restart its clock, so a
+   * steady stream of edits that each ack quickly is never shown as waiting.
+   */
+  acknowledged(workflowId: string): void
   destroy(): void
 }
 
@@ -30,10 +38,10 @@ function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 }
 
 /**
- * Tracks how long each workflow has held unacknowledged hand edits and exposes
- * the ones past the threshold. A workflow leaves the set as soon as its edits
- * settle (acknowledged, or settled as undeliverable — the lost-edit notice
- * takes over from there).
+ * Tracks how long each workflow has held unacknowledged hand edits since the
+ * agent last acknowledged one, and exposes the ones past the threshold. A
+ * workflow leaves the set on the next acknowledgement, or once its edits all
+ * settle (an undeliverable outcome hands over to the lost-edit notice).
  */
 export function createWaitingEditTracker({
   thresholdMs = WAITING_EDIT_THRESHOLD_MS,
@@ -76,6 +84,11 @@ export function createWaitingEditTracker({
       const at = now()
       for (const workflowId of pending)
         if (!pendingSince.has(workflowId)) pendingSince.set(workflowId, at)
+      evaluate()
+    },
+    acknowledged(workflowId) {
+      if (destroyed || !pendingSince.has(workflowId)) return
+      pendingSince.set(workflowId, now())
       evaluate()
     },
     destroy() {

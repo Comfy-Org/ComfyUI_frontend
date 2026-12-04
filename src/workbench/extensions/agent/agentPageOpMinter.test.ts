@@ -127,25 +127,58 @@ describe('retainDocOpMinterForPage', () => {
     held.value = fakeSession(minted, waiting)
     const firstPanel: string[][] = []
     const remountedPanel: string[][] = []
+    const tabPathForWorkflow = (workflowId: string) =>
+      `workflows/${workflowId}.json`
     retainDocOpMinterForPage(
       transport,
-      panelInputs({ showWaitingEdits: (ids) => firstPanel.push([...ids]) })
+      panelInputs({
+        tabPathForWorkflow,
+        showWaitingEdits: (paths) => firstPanel.push([...paths])
+      })
     )
     expect(firstPanel).toEqual([[]])
 
     retainDocOpMinterForPage(
       transport,
-      panelInputs({ showWaitingEdits: (ids) => remountedPanel.push([...ids]) })
+      panelInputs({
+        tabPathForWorkflow,
+        showWaitingEdits: (paths) => remountedPanel.push([...paths])
+      })
     )
     waiting.value = new Set([VISIBLE_WORKFLOW_ID])
     await afterFlush()
 
     expect(firstPanel).toEqual([[]])
-    expect(remountedPanel).toEqual([[VISIBLE_WORKFLOW_ID]])
+    expect(remountedPanel).toEqual([[`workflows/${VISIBLE_WORKFLOW_ID}.json`]])
 
     held.value = null
     await afterFlush()
     expect(remountedPanel.at(-1)).toEqual([])
+  })
+
+  it('moves the waiting mark when a waiting workflow is rebound to another tab', async () => {
+    const waiting = shallowRef<ReadonlySet<string>>(
+      new Set([VISIBLE_WORKFLOW_ID])
+    )
+    held.value = fakeSession(minted, waiting)
+    const boundPath = shallowRef<string | undefined>('workflows/old.json')
+    const shown: string[][] = []
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({
+        tabPathForWorkflow: () => boundPath.value,
+        showWaitingEdits: (paths) => shown.push([...paths])
+      })
+    )
+    expect(shown).toEqual([['workflows/old.json']])
+
+    boundPath.value = 'workflows/renamed.json'
+    await afterFlush()
+    expect(shown.at(-1)).toEqual(['workflows/renamed.json'])
+
+    boundPath.value = undefined
+    await afterFlush()
+    expect(shown.at(-1)).toEqual([])
   })
 
   it('attaches one producer across a remount rather than a second', async () => {

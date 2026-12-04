@@ -1525,13 +1525,8 @@ const docOpMinter = retainDocOpMinterForPage(docTransport, {
   getGraph: () =>
     useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
   boundRootGraphId,
-  showWaitingEdits: (workflowIds) =>
-    tabActivity.setWaitingEditPaths(
-      [...workflowIds].flatMap((workflowId) => {
-        const path = bindingStore.tabPathFor(workflowId)
-        return path === undefined ? [] : [path]
-      })
-    )
+  tabPathForWorkflow: (workflowId) => bindingStore.tabPathFor(workflowId),
+  showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths)
 })
 watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
   docOpMinter.deliverHeldRestores()

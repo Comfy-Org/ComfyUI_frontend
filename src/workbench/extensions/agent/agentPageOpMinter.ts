@@ -23,12 +23,14 @@ export interface AgentPanelOpMinterInputs {
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
+  tabPathForWorkflow?(workflowId: string): string | undefined
   /**
-   * Show which workflows hold a hand edit the agent has not acknowledged for a
+   * Show which tabs hold a hand edit the agent has not acknowledged for a
    * while. Driven by the page-held session, so it keeps updating after the
-   * panel closes.
+   * panel closes, and re-run when a waiting workflow's tab binding changes.
    */
-  showWaitingEdits?(workflowIds: ReadonlySet<string>): void
+  showWaitingEdits?(tabPaths: readonly string[]): void
 }
 
 const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
@@ -118,9 +120,22 @@ export function retainDocOpMinterForPage(
       () => attached.deliverHeldRestores()
     )
     watch(
-      () =>
-        pageHeldSession.value?.waitingEditWorkflowIds.value ?? NO_WAITING_EDITS,
-      (workflowIds) => owner.inputs.showWaitingEdits?.(workflowIds),
+      () => {
+        const workflowIds =
+          pageHeldSession.value?.waitingEditWorkflowIds.value ??
+          NO_WAITING_EDITS
+        return [...workflowIds]
+          .flatMap((workflowId) => {
+            const path = owner.inputs.tabPathForWorkflow?.(workflowId)
+            return path === undefined ? [] : [path]
+          })
+          .sort()
+          .join('\n')
+      },
+      (joined) =>
+        owner.inputs.showWaitingEdits?.(
+          joined === '' ? [] : joined.split('\n')
+        ),
       { immediate: true }
     )
   })

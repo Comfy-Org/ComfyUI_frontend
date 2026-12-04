@@ -54,6 +54,35 @@ describe('createWaitingEditTracker', () => {
     expect(tracker.waiting.value.size).toBe(2)
   })
 
+  it('restarts the clock on each acknowledgement, so a quickly acked stream never shows waiting', () => {
+    const tracker = createWaitingEditTracker()
+    tracker.update(['wf-a'])
+    for (let edit = 0; edit < 12; edit++) {
+      vi.advanceTimersByTime(900)
+      tracker.acknowledged('wf-a')
+      tracker.update(['wf-a'])
+    }
+    expect(tracker.waiting.value.size).toBe(0)
+  })
+
+  it('clears an existing mark when the agent acknowledges a batch and the rest is fresh', () => {
+    const tracker = createWaitingEditTracker()
+    tracker.update(['wf-a'])
+    vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+    expect([...tracker.waiting.value]).toEqual(['wf-a'])
+    tracker.acknowledged('wf-a')
+    expect(tracker.waiting.value.size).toBe(0)
+    vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+    expect([...tracker.waiting.value]).toEqual(['wf-a'])
+  })
+
+  it('ignores an acknowledgement for a workflow with nothing pending', () => {
+    const tracker = createWaitingEditTracker()
+    tracker.acknowledged('wf-a')
+    vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+    expect(tracker.waiting.value.size).toBe(0)
+  })
+
   it('does not replace the set when membership is unchanged', () => {
     const tracker = createWaitingEditTracker()
     tracker.update(['wf-a'])
