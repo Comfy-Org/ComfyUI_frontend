@@ -16,6 +16,14 @@ import UserMessage from './UserMessage.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
+const mockIsCloud = vi.hoisted(() => ({ value: false }))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return mockIsCloud.value
+  }
+}))
+
 const clipboard = vi.hoisted(() => ({
   text: '',
   copy: vi.fn<VueUse.UseClipboardReturn<true>['copy']>(async (value) => {
@@ -26,6 +34,7 @@ const clipboard = vi.hoisted(() => ({
 vi.mock(import('@vueuse/core'), { spy: true })
 
 beforeEach(() => {
+  mockIsCloud.value = false
   clipboard.text = ''
   clipboard.copy.mockClear()
   vi.mocked(VueUse.useClipboard).mockReturnValue({
@@ -289,6 +298,7 @@ describe('UserMessage', () => {
   it.for([
     {
       source: 'its asset content route when the assets API is on',
+      cloud: false,
       assetsEnabled: true,
       url: expect.stringMatching(
         /\/api\/assets\/asset-9\/content\?disposition=inline$/
@@ -296,12 +306,20 @@ describe('UserMessage', () => {
     },
     {
       source: 'its input filename when the assets API is off',
+      cloud: false,
       assetsEnabled: false,
+      url: expect.stringContaining('/view?filename=upload.png&type=input')
+    },
+    {
+      source: 'its input filename on Cloud, which resolves across workspaces',
+      cloud: true,
+      assetsEnabled: true,
       url: expect.stringContaining('/view?filename=upload.png&type=input')
     }
   ])(
     'previews a rehydrated attachment by $source',
-    ({ assetsEnabled, url }) => {
+    ({ cloud, assetsEnabled, url }) => {
+      mockIsCloud.value = cloud
       vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
       const persisted: AgentMessages[number] = {
         id: 'row-1',

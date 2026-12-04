@@ -114,22 +114,6 @@ for (const scenario of [
             contentType: 'video/mp4'
           })
       )
-      await page.route(
-        '**/api/assets/asset-first/content?disposition=inline*',
-        (route) => route.fulfill({ path: assetPath('image64x64.webp') })
-      )
-      await page.route(
-        '**/api/assets/asset-second/content?disposition=inline*',
-        (route) => route.fulfill({ path: assetPath('image32x32.webp') })
-      )
-      await page.route(
-        '**/api/assets/asset-video/content?disposition=inline*',
-        (route) =>
-          route.fulfill({
-            path: assetPath('workflowInMedia/workflow.mp4'),
-            contentType: 'video/mp4'
-          })
-      )
 
       await page.route('**/api/agent/threads/*/messages', (route) => {
         const threadId = new URL(route.request().url()).pathname
