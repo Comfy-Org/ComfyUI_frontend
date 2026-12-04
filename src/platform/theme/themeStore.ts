@@ -16,6 +16,7 @@ import type {
 /** A theme an extension provides: a palette preset and an optional stylesheet URL. */
 export interface ProvidedTheme {
   preset: ThemePreset
+  /** A relative URL resolves against the page, not the extension's script. */
   stylesheetUrl?: string
 }
 

@@ -1,4 +1,5 @@
 import { toRaw } from 'vue'
+import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 
 import {
@@ -23,6 +24,11 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { applyTheme } from './applyTheme'
 import { useThemeStore } from './themeStore'
 import type { ProvidedTheme } from './themeStore'
+
+const providedThemeSchema = z.object({
+  preset: themePresetSchema,
+  stylesheetUrl: z.string().optional()
+})
 
 let latestThemeSwitch = 0
 let activeStylesheet: HTMLStyleElement | undefined
@@ -205,7 +211,7 @@ export const useThemeService = () => {
     themes: readonly ProvidedTheme[]
   ) {
     const accepted = themes.flatMap((theme) => {
-      const parsed = themePresetSchema.safeParse(theme.preset)
+      const parsed = providedThemeSchema.safeParse(theme)
       if (!parsed.success) {
         console.warn(
           `${source} provided an invalid theme`,
@@ -213,17 +219,15 @@ export const useThemeService = () => {
         )
         return []
       }
-      const result = themeStore.addProvidedTheme(source, {
-        preset: parsed.data,
-        stylesheetUrl: theme.stylesheetUrl
-      })
+      const { id } = parsed.data.preset
+      const result = themeStore.addProvidedTheme(source, parsed.data)
       if (!result.added) {
         console.warn(
-          `${source} provided theme ${parsed.data.id}, which ${result.owner} already provides`
+          `${source} provided theme ${id}, which ${result.owner} already provides`
         )
         return []
       }
-      return [parsed.data.id]
+      return [id]
     })
     const storedId = settingStore.get('Comfy.ColorPalette')
     if (accepted.includes(storedId)) await setActiveTheme(storedId)

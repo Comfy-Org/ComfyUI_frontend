@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -578,6 +579,50 @@ describe('useThemeService', () => {
       active: useThemeStore().activePresetId,
       sheets: document.querySelectorAll('style[data-theme-stylesheet]').length
     }).toEqual({ active: 'dark', sheets: 0 })
+  })
+
+  it('applies a theme without its stylesheet when the stylesheet fails to load', async () => {
+    clearRootThemeAfterTest()
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+        stylesheetUrl: '/missing.css'
+      }
+    ])
+
+    const toChalk = service.setActiveTheme('chalk')
+    document
+      .querySelector('style[data-theme-stylesheet="/missing.css"]')
+      ?.dispatchEvent(new Event('error'))
+    await toChalk
+
+    expect({
+      active: useThemeStore().activePresetId,
+      sheets: document.querySelectorAll('style[data-theme-stylesheet]').length,
+      warnings: vi.mocked(console.warn).mock.calls
+    }).toEqual({
+      active: 'chalk',
+      sheets: 0,
+      warnings: [['Theme stylesheet /missing.css failed to load']]
+    })
+  })
+
+  it('rejects a provided theme whose stylesheet URL is not a string', async () => {
+    await useThemeService().registerProvidedThemes('Chalk.Extension', [
+      fromAny({
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+        stylesheetUrl: 42
+      })
+    ])
+
+    expect({
+      listed: Object.hasOwn(useThemeStore().presetsLookup, 'chalk'),
+      warned: vi.mocked(console.warn).mock.calls[0]?.[0]
+    }).toEqual({
+      listed: false,
+      warned: 'Chalk.Extension provided an invalid theme'
+    })
   })
 
   it('removes a custom palette legacy shadow once the next palette omits it', async () => {
