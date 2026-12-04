@@ -1928,8 +1928,8 @@ async function applyAnnouncedTabName(
     return
   const path = ComfyWorkflow.basePath + filename
   if (workflowStore.getWorkflowByPath(path)) return
-  unnamedAgentTabs.delete(toRaw(tab))
-  await workflowService.renameWorkflow(tab, path)
+  if (await workflowService.renameWorkflow(tab, path))
+    unnamedAgentTabs.delete(toRaw(tab))
 }
 
 interface ActiveTabActivation {
