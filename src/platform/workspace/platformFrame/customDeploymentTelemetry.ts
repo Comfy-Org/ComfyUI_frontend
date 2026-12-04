@@ -2,6 +2,10 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   CustomDeploymentEntry,
   CustomDeploymentLink,
+  CustomDeploymentOfferBasis,
+  CustomDeploymentOfferKind,
+  CustomDeploymentOfferSurface,
+  CustomDeploymentSwitchVia,
   CustomDeploymentTelemetryEvent
 } from '@comfyorg/telemetry/types'
 
@@ -62,5 +66,47 @@ export function trackDeploymentLinkOpened(
 ) {
   setTimeout(() => {
     if (!event.defaultPrevented) trackDeploymentLinkClicked(kind)
+  })
+}
+
+/** What a Custom Build offer showed and why: from the check, the editor's own missing list, or a workspace with no builds. */
+export interface BuildOfferShown {
+  surface: CustomDeploymentOfferSurface
+  offer: CustomDeploymentOfferKind
+  basis: CustomDeploymentOfferBasis
+}
+
+function offerProperties(shown: BuildOfferShown) {
+  return {
+    ...shown,
+    workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
+  }
+}
+
+export function trackBuildOfferShown(shown: BuildOfferShown) {
+  send({
+    name: 'platform:editor_build_offer_shown',
+    properties: offerProperties(shown)
+  })
+}
+
+export function trackBuildOfferClicked(shown: BuildOfferShown) {
+  send({
+    name: 'platform:editor_build_offer_clicked',
+    properties: offerProperties(shown)
+  })
+}
+
+export function trackDeploymentSwitchClicked(
+  via: CustomDeploymentSwitchVia,
+  deploymentId: string | null
+) {
+  send({
+    name: 'platform:editor_deployment_switch_clicked',
+    properties: {
+      via,
+      deployment_id: deploymentId,
+      workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
+    }
   })
 }

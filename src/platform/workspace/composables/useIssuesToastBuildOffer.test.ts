@@ -72,7 +72,10 @@ describe('useIssuesToastBuildOffer', () => {
   it('offers to create a Custom Build when the workspace has none', () => {
     loadDeployments([])
 
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'create',
+      basis: 'no_builds'
+    })
   })
 
   it('offers to switch to the first build that runs the workflow', () => {
@@ -93,7 +96,10 @@ describe('useIssuesToastBuildOffer', () => {
     loadDeployments(['Sketch Lab'])
     marks.value = { ...marks.value, 'Sketch Lab': MISSING }
 
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'create',
+      basis: 'check'
+    })
   })
 
   it('offers to create a Custom Build when a build comes back unknown and none runs the workflow', () => {
@@ -104,7 +110,10 @@ describe('useIssuesToastBuildOffer', () => {
       'Portrait Studio': { kind: 'unknown' }
     }
 
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'create',
+      basis: 'check'
+    })
   })
 
   it('shows the offer checking while the check has not answered for every build', () => {
@@ -150,7 +159,8 @@ describe('useIssuesToastBuildOffer', () => {
       marks.value = {}
 
       expect(useIssuesToastBuildOffer().offer.value).toEqual({
-        kind: 'create'
+        kind: 'create',
+        basis: 'editor_missing_list'
       })
     }
   )

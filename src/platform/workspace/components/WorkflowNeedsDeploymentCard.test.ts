@@ -21,7 +21,11 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
-import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown,
+  trackDeploymentLinkClicked
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
@@ -212,6 +216,11 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(trackDeploymentLinkClicked).toHaveBeenCalledExactlyOnceWith(
       'build_on_platform'
     )
+    expect(trackBuildOfferClicked).toHaveBeenCalledExactlyOnceWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'no_builds'
+    })
   })
 
   it('shows the first name as written and counts the rest in a row that lists several', () => {
@@ -300,6 +309,10 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(
       screen.queryByRole('link', { name: /Create a Custom Build/ })
     ).not.toBeInTheDocument()
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ surface: 'dialog', offer: 'create', basis: 'check' }],
+      [{ surface: 'dialog', offer: 'switch', basis: 'check' }]
+    ])
   })
 
   it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {

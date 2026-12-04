@@ -126,6 +126,7 @@ import type { BuildStage } from '@/platform/workspace/platformFrame/platformFram
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 const { onTeamPlan = false } = defineProps<{
@@ -308,6 +309,7 @@ async function confirmSwitchTo(
 
 async function choose(deploymentId: string | null) {
   if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
+  trackDeploymentSwitchClicked('run_on', deploymentId)
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
     t('deploymentSwitcher.failedToSwitch'),

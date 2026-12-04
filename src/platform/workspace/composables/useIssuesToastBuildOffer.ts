@@ -1,3 +1,4 @@
+import type { CustomDeploymentOfferBasis } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
@@ -12,7 +13,7 @@ import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeployment
 
 export type IssuesToastBuildOffer =
   | { kind: 'switch'; buildName: string }
-  | { kind: 'create' }
+  | { kind: 'create'; basis: CustomDeploymentOfferBasis }
   | { kind: 'checking' }
 
 /** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open shows the workflow deployment dialog. */
@@ -25,7 +26,7 @@ export function useIssuesToastBuildOffer() {
   const offer = computed<IssuesToastBuildOffer | null>(() => {
     if (!needsDeployment.value) return null
     const deployments = pickStore.deployments
-    if (deployments.length === 0) return { kind: 'create' }
+    if (deployments.length === 0) return { kind: 'create', basis: 'no_builds' }
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
@@ -42,7 +43,12 @@ export function useIssuesToastBuildOffer() {
         buildName: fullDeploymentLabel(workflowOffer.choices[0].deployment)
       }
     }
-    if (workflowOffer.kind === 'noneRunIt') return { kind: 'create' }
+    if (workflowOffer.kind === 'noneRunIt') {
+      return {
+        kind: 'create',
+        basis: couldNotCheck.value ? 'editor_missing_list' : 'check'
+      }
+    }
     return isChecking.value && !answeredWithoutOffer(deployments)
       ? { kind: 'checking' }
       : null

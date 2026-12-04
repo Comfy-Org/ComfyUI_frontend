@@ -3,6 +3,8 @@
     v-if="offer.kind === 'switch'"
     :choices="offer.choices"
     :missing="missing"
+    @create-clicked="trackBuildOfferClicked(shownAs('create'))"
+    @switch-clicked="trackBuildOfferClicked(shownAs('switch'))"
   />
   <CustomDeploymentCard
     v-else
@@ -11,13 +13,16 @@
     :offers-agent="false"
     :frame-request="NEW_DEPLOYMENT_FOR_WORKFLOW"
     :frame-entry="entry"
-    @platform-clicked="trackDeploymentLinkClicked('build_on_platform')"
+    @platform-clicked="createClicked"
   />
 </template>
 
 <script setup lang="ts">
-import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
-import { computed } from 'vue'
+import type {
+  CustomDeploymentEntry,
+  CustomDeploymentOfferKind
+} from '@comfyorg/telemetry/types'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -38,7 +43,12 @@ import {
   nodesNeedingDeployment
 } from '@/platform/workspace/missingForDeployment'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
-import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown,
+  trackDeploymentLinkClicked
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
@@ -83,6 +93,29 @@ const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
     (current.kind === 'unchecked' && checkStillPending())
   return keepShown ? withCurrentDeployments(shownOffer, current) : current
 })
+
+function shownAs(kind: CustomDeploymentOfferKind): BuildOfferShown {
+  const basis =
+    kind === 'switch'
+      ? 'check'
+      : deploymentPickStore.deployments.length === 0
+        ? 'no_builds'
+        : couldNotCheck.value
+          ? 'editor_missing_list'
+          : 'check'
+  return { surface: 'dialog', offer: kind, basis }
+}
+
+watch(
+  () => (offer.value.kind === 'switch' ? 'switch' : 'create'),
+  (kind) => trackBuildOfferShown(shownAs(kind)),
+  { immediate: true }
+)
+
+function createClicked() {
+  trackDeploymentLinkClicked('build_on_platform')
+  trackBuildOfferClicked(shownAs('create'))
+}
 
 function withCurrentDeployments(
   shownOffer: WorkflowDeploymentOffer,
