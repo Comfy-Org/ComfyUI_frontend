@@ -400,9 +400,13 @@ function createChatSession(
   let reconcilingPromptId: string | undefined
   let jobLookup: string | undefined
 
-  function reportFailure(problem: unknown, message: string) {
+  function reportFailure(
+    problem: unknown,
+    message: string,
+    errorType: `chat_${string}`
+  ) {
     error.value = message
-    reportError(problem, { surface: 'graph', errorType: 'chat_failure' })
+    reportError(problem, { surface: 'graph', errorType })
   }
 
   function liveNode() {
@@ -471,7 +475,11 @@ function createChatSession(
     if (request !== historyRequest) return
     run.value = { phase: 'idle' }
     if (!result.ok) {
-      reportFailure(result.error, t('chat.historyFailed'))
+      reportFailure(
+        result.error,
+        t('chat.historyFailed'),
+        'chat_loading_history'
+      )
       return
     }
     if (name === filename()) {
@@ -542,7 +550,8 @@ function createChatSession(
     if (result.ok) acceptAnswer(answer)
     else {
       pendingAnswer.value = undefined
-      if (!detached) reportFailure(result.error, t('chat.sendFailed'))
+      if (!detached)
+        reportFailure(result.error, t('chat.sendFailed'), 'chat_sending_answer')
     }
   }
 
@@ -622,7 +631,7 @@ function createChatSession(
       settleSubmission(promptId, outcome)
     } catch (problem) {
       prompts.release(promptId)
-      reportFailure(problem, t('chat.queueFailed'))
+      reportFailure(problem, t('chat.queueFailed'), 'chat_queueing_turn')
       run.value = { phase: 'idle' }
     }
   }
@@ -683,7 +692,7 @@ function createChatSession(
 
   function resumeFailed(promptId: string, error: unknown) {
     if (turnFor(promptId) && !detached)
-      reportFailure(error, t('chat.resumeFailed'))
+      reportFailure(error, t('chat.resumeFailed'), 'chat_resuming_turn')
   }
 
   async function reconcileWaiterSnapshot(
@@ -749,15 +758,21 @@ function createChatSession(
     const current = activeTurn()
     if (!current || current.submission === 'pending' || current.stopping) return
     run.value = { ...current, stopping: true }
+    let cancelled: boolean | undefined
     try {
       const result = await api.cancelJob(current.promptId)
-      await settleCancellation(current.promptId, result?.cancelled)
+      cancelled = result?.cancelled
+      await settleCancellation(current.promptId, cancelled)
     } catch (problem) {
       if (turnFor(current.promptId))
-        reportFailure(problem, t('chat.stopFailed'))
+        reportFailure(problem, t('chat.stopFailed'), 'chat_stopping_turn')
     } finally {
       const updated = turnFor(current.promptId)
-      if (updated) run.value = { ...updated, stopping: false }
+      if (updated) {
+        run.value = { ...updated, stopping: false }
+        if (cancelled === false && !detached && updated.initial)
+          void submitWaiting(updated.initial)
+      }
     }
   }
 
@@ -770,7 +785,8 @@ function createChatSession(
     if (cancelled === undefined)
       return reportFailure(
         new Error('Chat cancellation failed'),
-        t('chat.stopFailed')
+        t('chat.stopFailed'),
+        'chat_stopping_turn'
       )
     if (!cancelled) return settleUnconfirmedStop(current)
     if (!prompts.isExecuting(promptId) && !current.seen.size)
@@ -807,7 +823,11 @@ function createChatSession(
         if (draft.value === confirmedDraft) draft.value = ''
         historyRequest++
       } else {
-        reportFailure(result.error, t('chat.resetFailed'))
+        reportFailure(
+          result.error,
+          t('chat.resetFailed'),
+          'chat_resetting_conversation'
+        )
       }
       run.value = { phase: 'idle' }
       if (name !== filename()) void loadHistory()

@@ -341,6 +341,39 @@ describe('embedded Chat lifecycle', () => {
     expect(session.canSend.value).toBe(true)
   })
 
+  it('sends the first message if Stop is refused after its waiter arrives', async () => {
+    const { session, chat, source, generator } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    let refuse!: (result: { cancelled: boolean }) => void
+    const cancellation = new Promise<{ cancelled: boolean }>((resolve) => {
+      refuse = resolve
+    })
+    mocks.cancelJob.mockReturnValueOnce(cancellation)
+    mocks.fetchApi.mockImplementation(async (url: string) => {
+      if (url.startsWith('/jobs/'))
+        return Response.json({ status: 'in_progress' })
+      if (url === '/chat/input') return Response.json({ request_id: 'first' })
+      return Response.json([])
+    })
+    session.draft.value = 'first message'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    const stopping = session.stop()
+    emit('chat.waiting', {
+      prompt_id: promptId,
+      request_id: 'first',
+      node_id: String(chat.id),
+      input_node_id: String(source.id),
+      generator_node_id: String(generator.id),
+      filename: 'chat',
+      history: []
+    })
+    expect(session.draft.value).toBe('first message')
+    refuse({ cancelled: false })
+    await stopping
+    await vi.waitFor(() => expect(session.draft.value).toBe(''))
+  })
+
   it.for(['unchanged', 'edited back'] as const)(
     'settles accepted input after the turn finishes with an %s draft',
     async (draftState) => {
