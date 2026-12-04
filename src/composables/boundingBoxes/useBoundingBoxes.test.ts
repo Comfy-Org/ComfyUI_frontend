@@ -11,6 +11,7 @@ import {
   shallowRef
 } from 'vue'
 
+import { isBoundingBox } from './boundingBoxesUtil'
 import { useBoundingBoxes } from './useBoundingBoxes'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -155,7 +156,12 @@ interface Captured extends Api {
   modelValue: Ref<unknown>
 }
 
-const modelBoxes = (c: Captured) => c.modelValue.value as BoundingBox[]
+function modelBoxes(c: Captured): BoundingBox[] {
+  const value = c.modelValue.value
+  if (!Array.isArray(value) || !value.every(isBoundingBox))
+    throw new Error(`not a box list: ${JSON.stringify(value)}`)
+  return value as BoundingBox[]
+}
 
 function bboxesWidget(name: string): WidgetId {
   return registerTestWidget({ name, nodeId: toNodeId('1'), value: [] })
