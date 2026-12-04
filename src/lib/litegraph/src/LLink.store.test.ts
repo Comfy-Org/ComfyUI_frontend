@@ -140,6 +140,15 @@ describe('LLink ↔ linkStore integration', () => {
     expect(store.isInputSlotConnected(graphScopeOf(graph), b.id, 0)).toBe(false)
   })
 
+  it('looks up only the links a graph owns', () => {
+    const subgraph = createTestSubgraph({ nodeCount: 2 })
+    const [first, second] = subgraph.nodes
+    const innerLink = first.connect(0, second, 0)!
+
+    expect(subgraph.links.get(innerLink.id)).toBe(innerLink)
+    expect(subgraph.rootGraph.links.get(innerLink.id)).toBeUndefined()
+  })
+
   it('preserves extension-visible link fields on the link', () => {
     vi.stubGlobal('Path2D', class {})
     const graph = new LGraph()
