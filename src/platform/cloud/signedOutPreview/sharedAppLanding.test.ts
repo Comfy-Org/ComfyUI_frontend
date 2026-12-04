@@ -3,6 +3,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
@@ -19,6 +20,8 @@ import {
   useSharedAppLanding,
   workflowExample
 } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
@@ -119,6 +122,7 @@ beforeEach(() => {
   vi.mocked(guestReturnPending).mockReturnValue(false)
   useSharedAppLanding().value = null
   releaseSplash()
+  document.getElementById('splash-loader')?.remove()
 })
 
 describe('chooseLandingInputs', () => {
@@ -223,6 +227,25 @@ describe('openSharedAppLanding', () => {
     }
   )
 
+  it.for([
+    { next: 'another workflow', closes: true },
+    { next: 'the shared workflow again', closes: false }
+  ])('when $next becomes active, closes: $closes', async ({ next, closes }) => {
+    const workflowStore = useWorkflowStore()
+    const shared = fromPartial<LoadedComfyWorkflow>({ path: 'shared.json' })
+    workflowStore.activeWorkflow = shared
+    graph.nodes = [generator]
+    openSharedAppLanding(payload(), { narrowScreen: true })
+
+    workflowStore.activeWorkflow =
+      next === 'another workflow'
+        ? fromPartial<LoadedComfyWorkflow>({ path: 'mine.json' })
+        : shared
+    await nextTick()
+
+    expect(useSharedAppLanding().value === null).toBe(closes)
+  })
+
   it('closes a landing left from an earlier share when it does not apply', () => {
     graph.nodes = [generator]
     openSharedAppLanding(payload(), { narrowScreen: true })
@@ -312,15 +335,28 @@ describe('the loading logo held for the landing', () => {
     }
   )
 
-  it('removes the logo and the hold on release', () => {
+  function addSplash() {
     const splash = document.createElement('div')
     splash.id = 'splash-loader'
     document.body.append(splash)
+  }
+
+  it('removes the logo and the hold on release after a hold', () => {
+    addSplash()
     holdSplashForLanding(true)
 
     releaseSplash()
 
     expect(document.getElementById('splash-loader')).toBeNull()
     expect(splashHeldForLanding()).toBe(false)
+  })
+
+  it('leaves the logo in place on release when this boot did not hold it', () => {
+    addSplash()
+    holdSplashForLanding(false)
+
+    releaseSplash()
+
+    expect(document.getElementById('splash-loader')).not.toBeNull()
   })
 })

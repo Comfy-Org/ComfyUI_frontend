@@ -3,7 +3,8 @@ import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetId, parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import { ref } from 'vue'
+import type { WatchStopHandle } from 'vue'
+import { ref, watch } from 'vue'
 import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
@@ -13,6 +14,7 @@ import {
   isSignedOutPreview
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -54,9 +56,25 @@ interface Landing {
 }
 
 const landing = ref<Landing | null>(null)
+let stopClosingOnWorkflowChange: WatchStopHandle | undefined
 
 export function useSharedAppLanding() {
   return landing
+}
+
+function closeLanding() {
+  stopClosingOnWorkflowChange?.()
+  stopClosingOnWorkflowChange = undefined
+  landing.value = null
+}
+
+function closeLandingWhenWorkflowChanges() {
+  stopClosingOnWorkflowChange?.()
+  const workflowStore = useWorkflowStore()
+  stopClosingOnWorkflowChange = watch(
+    () => workflowStore.activeWorkflow,
+    () => closeLanding()
+  )
 }
 
 let splashHeld = false
@@ -70,6 +88,7 @@ export function splashHeldForLanding(): boolean {
 }
 
 export function releaseSplash() {
+  if (!splashHeld) return
   splashHeld = false
   document.getElementById('splash-loader')?.remove()
 }
@@ -174,7 +193,7 @@ export function openSharedAppLanding(
   }: { narrowScreen: boolean; returningGuest?: boolean }
 ): boolean {
   if (!narrowScreen || !(isSignedOutPreview() || returningGuest)) {
-    landing.value = null
+    closeLanding()
     return false
   }
   const draft = returningGuest ? takeDraft(payload.shareId) : null
@@ -188,5 +207,6 @@ export function openSharedAppLanding(
       : chooseLandingInputs(useApp().rootGraph.nodes),
     example: workflowExample(payload.workflowJson.id)
   }
+  closeLandingWhenWorkflowChanges()
   return true
 }
