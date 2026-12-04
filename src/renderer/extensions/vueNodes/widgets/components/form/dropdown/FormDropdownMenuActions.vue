@@ -219,9 +219,6 @@ function handleSearchEnter(event: KeyboardEvent) {
           class="my-2"
           @update:model-value="setThumbnailSize"
         />
-        <span class="text-xs">
-          {{ t('widgets.uploadSelect.thumbnailSizeHint') }}
-        </span>
         <Button
           v-if="thumbnailSize !== THUMBNAIL_SIZE.default"
           variant="textonly"

@@ -4636,7 +4636,6 @@
       "placeholderUnknown": "Select media...",
       "maxSelectionReached": "Maximum selection limit reached",
       "thumbnailSize": "Thumbnail size",
-      "thumbnailSizeHint": "Pinch, or hold Ctrl and scroll over the thumbnails, to resize them",
       "topResult": "Top result: {result}"
     },
     "valueControl": {
