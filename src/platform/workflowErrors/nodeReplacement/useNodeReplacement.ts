@@ -3,8 +3,10 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   inputLink,
   inputLinkId,
@@ -24,10 +26,6 @@ import type {
   NodeReplacement
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  removePendingMissingNodeTypesByType,
-  updatePendingWarnings
-} from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { sanitizeNodeName } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
@@ -465,22 +463,13 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 
 function removeReplacedMissingNodeTypes(types: string[]): void {
   useMissingNodesErrorStore().removeMissingNodesByType(types)
   useDeprecatedNodesStore().removeByType(types)
-
-  const activeWorkflow = useWorkflowStore().activeWorkflow
-  if (!activeWorkflow) return
-
-  updatePendingWarnings(activeWorkflow, {
-    missingNodeTypes: removePendingMissingNodeTypesByType(
-      activeWorkflow.pendingWarnings?.missingNodeTypes,
-      types
-    )
-  })
 }
 
 function replacePlaceholder(
@@ -493,7 +482,9 @@ function replacePlaceholder(
   const idx = nodeGraph._nodes.indexOf(node)
   if (idx === -1) return false
 
-  const newNode = LiteGraph.createNode(replacement.new_node_id)
+  const newNode = LiteGraph.createNode(replacement.new_node_id, undefined, {
+    targetGraph: nodeGraph
+  })
   if (!newNode) return false
 
   const hasMapping =
@@ -541,7 +532,7 @@ export function useNodeReplacement() {
 
     try {
       const placeholders = collectAllNodes(graph, (n) => {
-        if (!n.last_serialization && !n.constructor.nodeData?.deprecated)
+        if (!n.last_serialization && !nodeDefinition(n)?.deprecated)
           return false
         const originalType = n.last_serialization?.type || n.type
         return !!originalType && targetTypes.has(originalType)

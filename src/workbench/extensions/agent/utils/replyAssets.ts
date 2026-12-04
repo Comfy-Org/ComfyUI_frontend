@@ -4,7 +4,7 @@ import { isMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { isLoopbackHost } from '@/utils/hostWhitelist'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaType } from '@/utils/formatUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
@@ -262,15 +262,32 @@ export function htmlReplyAssets(html: string): ReplyAsset[] {
   return out
 }
 
+const RESULT_ITEM_TYPES = ['input', 'output', 'temp'] as const
+type ReplyResultItemType = (typeof RESULT_ITEM_TYPES)[number]
+
+function isResultItemType(value: string | null): value is ReplyResultItemType {
+  return RESULT_ITEM_TYPES.some((type) => type === value)
+}
+
+function viewQueryFor(url: string, filename: string): URLSearchParams | null {
+  const parsed = parseUrl(url, window.location.origin)
+  if (!parsed || parsed.origin !== window.location.origin) return null
+  if (!parsed.pathname.endsWith('/view')) return null
+  if (parsed.searchParams.get('filename') !== filename) return null
+  return parsed.searchParams
+}
+
 export function replyAssetResultItem(asset: ReplyAsset): AugmentedResultItem {
+  const view = viewQueryFor(asset.url, asset.filename)
+  const type = view?.get('type') ?? null
   return {
     filename: asset.filename,
-    subfolder: '',
-    type: 'output',
+    subfolder: view?.get('subfolder') ?? '',
+    type: isResultItemType(type) ? type : 'output',
     nodeId: '',
     mediaType: asset.kind === 'image' ? 'images' : asset.kind,
     mediaTypeIsResolved: true,
     url: asset.url,
-    filenameIsDisplayName: isCloud
+    filenameIsDisplayName: isCloud || view === null
   }
 }

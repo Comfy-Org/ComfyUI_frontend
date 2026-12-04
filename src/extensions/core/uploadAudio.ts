@@ -6,6 +6,7 @@ import { useNodePaste } from '@/composables/node/useNodePaste'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import type { IBaseWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -136,7 +137,7 @@ export const audioWidgetExtension: ComfyExtension = {
           })
         audioUIWidget.serialize = false
         audioUIWidget.options.serialize = false
-        const { nodeData } = node.constructor
+        const nodeData = nodeDefinition(node)
         if (nodeData == null) throw new TypeError('nodeData is null')
 
         const isOutputNode = nodeData.output_node
@@ -157,21 +158,23 @@ export const audioWidgetExtension: ComfyExtension = {
           }
         }
 
+        const storedAudio = () => {
+          const graphId = resolveNodeRootGraphId(
+            node,
+            useApp().rootGraphOrUndefined?.id
+          )
+          return graphId
+            ? useWidgetValueStore().getWidget(
+                widgetId(graphId, node.id, inputName)
+              )
+            : undefined
+        }
         audioUIWidget.options.getValue = () => {
-          const value = useWidgetValueStore().getWidget(
-            widgetId(
-              resolveNodeRootGraphId(node, useApp().rootGraph.id),
-              node.id,
-              inputName
-            )
-          )?.value
+          const value = storedAudio()?.value
           return typeof value === 'string' ? value : ''
         }
         audioUIWidget.options.setValue = (v) => {
-          const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
-          const widgetState = useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputName)
-          )
+          const widgetState = storedAudio()
           if (widgetState) widgetState.value = v
         }
 
@@ -182,10 +185,12 @@ export const audioWidgetExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [nodeLocatorId, output] of Object.entries(nodeOutputs)) {
       if (!output.audio?.length) continue
 
-      const node = getNodeByLocatorId(useApp().rootGraph, nodeLocatorId)
+      const node = getNodeByLocatorId(rootGraph, nodeLocatorId)
       if (!node) continue
 
       const audioUIWidget = node.widgets?.find(
@@ -293,6 +298,7 @@ export const uploadAudioExtension: ComfyExtension = {
           openFileSelection,
           {
             serialize: false,
+            socketless: true,
             surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
           }
         )

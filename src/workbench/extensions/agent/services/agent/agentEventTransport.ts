@@ -116,8 +116,23 @@ function updateSkill(part: ToolPart, skill: string | null | undefined): void {
   if (skill) part.skill = skill
 }
 
-function updateDownload(part: ToolPart, download: string | undefined): void {
-  if (download) part.download = download
+/** Applies the frame's download name and progress; true when the part changed. */
+function updateDownload(
+  part: ToolPart,
+  data: AgentToolCallEvent['data']
+): boolean {
+  const before = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  if (data.download) part.download = data.download
+  if (data.status !== 'running') {
+    delete part.downloadBytes
+    delete part.downloadTotalBytes
+  } else if (data.download_bytes !== undefined) {
+    part.downloadBytes = data.download_bytes
+    if (data.download_total_bytes === undefined) delete part.downloadTotalBytes
+    else part.downloadTotalBytes = data.download_total_bytes
+  }
+  const after = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  return after.some((value, index) => value !== before[index])
 }
 
 export function createAgentEventTransport(
@@ -130,7 +145,8 @@ export function createAgentEventTransport(
     data: AgentAskEvent['data'],
     reason: UndeliverableAskReason,
     context?: UndeliverableAskContext
-  ) => void = createUndeliverableAskReporter().report
+  ) => void = createUndeliverableAskReporter().report,
+  initialCanvasSyncOutcomeCount?: number
 ): AgentEventTransport {
   let openText: TextPart | null = null
   let draft: TextPart | null = null
@@ -147,7 +163,8 @@ export function createAgentEventTransport(
   let lastTabTargetKey: string | undefined
   const pendingCanvasSync = new Map<ToolPart, PendingCanvasSync>()
   const observedCanvasOps = new Map<string, Set<string>>()
-  const canvasSyncOutcomeAtStart = getCanvasSyncOutcomeCount()
+  const canvasSyncOutcomeAtStart =
+    initialCanvasSyncOutcomeCount ?? getCanvasSyncOutcomeCount()
   const canvasSyncBaseline = new Map<ToolPart, number>()
 
   function clearPendingCanvasSyncTimer(part: ToolPart): void {
@@ -282,7 +299,13 @@ export function createAgentEventTransport(
     durationMs: number | undefined,
     data: AgentToolCallEvent['data']
   ): void {
+    const approvalBlocked =
+      status === 'error' &&
+      part.name === 'run' &&
+      data.error_code === 'approval_required'
+    if (approvalBlocked) part.runApprovalBlocked = true
     if (part.state === 'done' && part.ok === (status === 'success')) return
+    part.runApprovalBlocked = approvalBlocked || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)
@@ -329,7 +352,7 @@ export function createAgentEventTransport(
     }
     part.name = data.tool_name
     updateSkill(part, data.skill)
-    updateDownload(part, data.download)
+    updateDownload(part, data)
     if (data.status !== 'running') {
       resolveToolCallState(part, data.status, data.duration_ms, data)
     }

@@ -1113,6 +1113,17 @@ describe('errorMessageResolver', () => {
       }
     },
     {
+      type: 'RuntimeError',
+      message:
+        'Payment Required: This API key bills your personal account, which is out of credits.',
+      expected: {
+        catalogId: 'personal_wallet_insufficient_credits',
+        displayTitle: 'Insufficient credits',
+        displayMessage:
+          'This run billed your personal account, which is out of credits.'
+      }
+    },
+    {
       type: 'InactiveSubscriptionError',
       message:
         'User has no active subscription. Please subscribe to a plan to continue.',
@@ -1944,6 +1955,40 @@ describe('errorMessageResolver', () => {
     ).toMatchObject({
       toastTitle: "Nodes aren't on Studio Build v2",
       toastMessage: 'Replace these nodes, or pick a deployment that has them.'
+    })
+  })
+
+  it('names the Build the deployment runs in missing node and model copy', () => {
+    const onBuild = {
+      isCloud: true,
+      deploymentLabel: 'deployment-2',
+      buildLabel: 'face-rig-workflow'
+    }
+    expect(
+      resolveMissingErrorMessage({
+        kind: 'missing_node',
+        nodeTypes: [missingNodeType('FooNode', '7', 'foo-pack')],
+        count: 1,
+        ...onBuild
+      })
+    ).toMatchObject({
+      displayMessage:
+        "These nodes aren't on face-rig-workflow. Add their packs to it, or replace them.",
+      toastTitle: "FooNode isn't on face-rig-workflow",
+      toastMessage: 'Replace this node, or pick a deployment that has it.'
+    })
+
+    expect(
+      resolveMissingErrorMessage({
+        kind: 'missing_model',
+        groups: missingModelGroups('sdxl.safetensors', 'vae.safetensors'),
+        count: 2,
+        ...onBuild
+      })
+    ).toMatchObject({
+      displayMessage:
+        "These models aren't on face-rig-workflow. Add them to it, or open the node to choose one it has.",
+      toastTitle: "Models aren't on face-rig-workflow"
     })
   })
 
