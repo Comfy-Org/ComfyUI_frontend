@@ -2,7 +2,7 @@
 import { unrefElement, whenever } from '@vueuse/core'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
@@ -27,6 +27,8 @@ const visible = computed(() => assetDownloadStore.hasDownloads)
 
 const isExpanded = ref(false)
 const activeFilter = ref<'all' | 'completed' | 'failed'>('all')
+const expandButtonRef = useTemplateRef('expandButtonRef')
+const jobList = useTemplateRef('jobList')
 const isFilterOpen = ref(false)
 const filterAnchor = useTemplateRef<InstanceType<typeof Button>>('filterAnchor')
 
@@ -131,16 +133,24 @@ function closeDialog() {
   isExpanded.value = false
 }
 
-async function cancelDownload(taskId: TaskId) {
-  const result = await assetDownloadStore.cancelDownload(taskId)
-  if (result.ok) return
+async function restoreFocusAfterCancel() {
+  await nextTick()
+  if (document.activeElement === document.body)
+    unrefElement(expandButtonRef)?.focus()
+}
 
-  reportError(result.error, {
-    surface: 'assets',
-    errorType: 'asset_download_cancellation_failure',
-    logToConsole: false
-  })
-  toastErrorHandler(result.error)
+async function cancelDownload(taskId: TaskId) {
+  const focusWasInJobList = jobList.value?.contains(document.activeElement)
+  const result = await assetDownloadStore.cancelDownload(taskId)
+  if (!result.ok) {
+    reportError(result.error, {
+      surface: 'assets',
+      errorType: 'asset_download_cancellation_failure',
+      logToConsole: false
+    })
+    toastErrorHandler(result.error)
+  }
+  if (focusWasInJobList) await restoreFocusAfterCancel()
 }
 </script>
 
@@ -199,7 +209,7 @@ async function cancelDownload(taskId: TaskId) {
           class="absolute top-4 right-1 h-12 w-1 rounded-full bg-muted-foreground"
         />
 
-        <div class="flex flex-col gap-2">
+        <div ref="jobList" class="flex flex-col gap-2">
           <ProgressToastItem
             v-for="job in filteredJobs"
             :key="job.taskId"
@@ -270,6 +280,7 @@ async function cancelDownload(taskId: TaskId) {
 
           <div class="flex items-center">
             <Button
+              ref="expandButtonRef"
               variant="muted-textonly"
               size="icon"
               :aria-label="
