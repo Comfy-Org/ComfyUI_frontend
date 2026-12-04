@@ -6,28 +6,55 @@ import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
 import type { AgentRunModePreference } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type {
+  AgentModelFeatureSelection,
+  AgentModelFeatures,
+  AgentModelSelectionSaved
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-// Covers a P1 from Test Plan: 1.54 — Comfy Agent, reproduced 3x by hand:
-// "The Run permissions popover does not dismiss on Escape ... It overlays the
-// chat input and swallows clicks and keystrokes aimed at it."
 const test = mergeTests(agentTest, webSocketFixture)
+const askTriggerLabel = enMessages.agent.runModeTriggerAsk
+const autoTriggerLabel = enMessages.agent.runModeTriggerAuto
+
+const DEFAULT_MODEL_SELECTION: AgentModelFeatureSelection = {
+  id: 'default',
+  kind: 'option',
+  label: 'Default',
+  description: 'Recommended, high intelligence',
+  send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+}
+
+const FAST_MODEL_SELECTION: AgentModelFeatureSelection = {
+  id: 'fast',
+  kind: 'option',
+  label: 'Fast',
+  description: '90% cheaper',
+  send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+}
+
+const MODEL_FEATURES: AgentModelFeatures = {
+  max_age_s: 300,
+  enabled: true,
+  default_selection: 'default',
+  selections: [DEFAULT_MODEL_SELECTION, FAST_MODEL_SELECTION]
+}
 
 test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
-  test.use({ connectWebSocketToServer: false })
+  test.use({
+    connectWebSocketToServer: false,
+    initialLocalStorage: {
+      'Comfy.AgentPanel.activationVisits': '2'
+    }
+  })
 
-  // Source: qspec-4 story 94, https://app.notion.com/p/QA-Test-Plan-cloud-1-54-patch-prod-e7901922-to-c378cf82-Agent-backports-3e56d73d3650816f92afe110226eda06
   test('Tab reaches each composer action in its visual order', async ({
     agentPanel,
     comfyPage
   }) => {
     await agentPanel.open()
     const panel = agentPanel.root
-    // A plain string, not a RegExp: the locale text goes into the pattern
-    // unescaped, so a `(`, `?` or `+` in a translation would change or break
-    // the match. Playwright's non-exact `name` already does a
-    // case-insensitive substring match, which is what this needs.
     const composer = panel.getByRole('textbox', {
       name: enMessages.agent.placeholder.split(',')[0]
     })
@@ -39,7 +66,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
       exact: true
     })
     const runMode = panel.getByRole('button', {
-      name: enMessages.agent.runModeTriggerAsk,
+      name: askTriggerLabel,
       exact: true
     })
     const send = panel.getByRole('button', {
@@ -64,37 +91,17 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     await expect(send).toBeFocused()
   })
 
-  // Source: qspec-4 story 95, reports/qa/2026-09-02-a11y.md (A11Y-V1-01), https://github.com/Comfy-Org/ComfyUI_frontend/pull/16596
   test('discloses the expanded state of composer menus', async ({
     agentPanel,
     comfyPage
   }) => {
     await agentPanel.open()
     const panel = agentPanel.root
-    // Deliberately NOT getByRole: while the modal menu is open the composer
-    // subtree leaves the accessibility tree, and Playwright's role engine
-    // excludes anything hidden from it — so a role locator resolves 0 elements
-    // exactly when this case needs to read `aria-expanded="true"`. getByLabel
-    // matches the `aria-label` attribute directly and keeps resolving, so it
-    // carries the trigger through the whole closed → open → closed transition.
-    // Measured, both arms, rather than assumed: an ancestor `aria-hidden` (and
-    // `display: none`) takes getByRole to 0 while getByLabel stays at 1 and
-    // still reads the attribute.
     const addToPrompt = panel.getByLabel(enMessages.agent.addToPrompt, {
       exact: true
     })
-    // getByRole here and getByLabel above is not an inconsistency: each
-    // locator matches what its own component exposes, and swapping either one
-    // resolves 0 elements. `RunModePopover.vue` passes `:modal="false"` to
-    // `DropdownMenuRoot`, so opening it does not aria-hide the composer and
-    // the role locator keeps resolving — while its trigger's accessible name
-    // comes from a `<span>` text node with no `aria-label`, so getByLabel
-    // cannot find it at all. `ComposerAddMenu.vue` is the mirror image:
-    // modal by default, and its trigger carries
-    // `:aria-label="t('agent.addToPrompt')"`. If the run-mode popover ever
-    // becomes modal, this locator is what breaks first.
     const runMode = panel.getByRole('button', {
-      name: enMessages.agent.runModeTriggerAsk,
+      name: askTriggerLabel,
       exact: true
     })
     const attachFiles = comfyPage.page.getByRole('menuitem', {
@@ -127,18 +134,14 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     await agentPanel.open()
     const panel = agentPanel.root
 
-    // The popover renders through a portal, so it is addressed from the page
-    // rather than from inside the panel.
     const popoverHeading = page.getByText(enMessages.agent.runPermissions, {
       exact: true
     })
     const trigger = panel.getByRole('button', {
-      name: enMessages.agent.runModeTriggerAsk,
+      name: askTriggerLabel,
       exact: true
     })
 
-    // Without this, "hidden after Escape" would also pass for a popover that
-    // never opened in the first place.
     await expect(popoverHeading).toBeHidden()
 
     await test.step('The trigger opens the popover', async () => {
@@ -148,15 +151,11 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     })
 
     await test.step('Escape dismisses it', async () => {
-      // Sent through the page: focus is inside the portalled popover, not on
-      // the trigger or the panel.
       await page.keyboard.press('Escape')
       await expect(popoverHeading).toBeHidden()
     })
   })
 
-  // Picking a mode writes it straight through, so arrow keys must not commit.
-  // The roving focus that guarantees it only behaves in a real browser.
   test('Arrow keys browse the modes and Enter applies the focused one', async ({
     agentPanel,
     comfyPage
@@ -181,7 +180,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     const panel = agentPanel.root
 
     const askTrigger = panel.getByRole('button', {
-      name: enMessages.agent.runModeTriggerAsk,
+      name: askTriggerLabel,
       exact: true
     })
     const askOption = page.getByRole('menuitemradio', {
@@ -209,7 +208,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
       await page.keyboard.press('Enter')
       await expect(
         panel.getByRole('button', {
-          name: enMessages.agent.runModeTriggerAuto,
+          name: autoTriggerLabel,
           exact: true
         })
       ).toBeVisible()
@@ -217,8 +216,6 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     })
   })
 
-  // Regression coverage for https://github.com/Comfy-Org/ComfyUI_frontend/pull/20177:
-  // auth diagnostics must leave the rejected write retryable at the UI.
   test('An auth-rejected save can be retried from the keyboard', async ({
     agentPanel,
     comfyPage
@@ -267,7 +264,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
 
     await panel
       .getByRole('button', {
-        name: enMessages.agent.runModeTriggerAsk,
+        name: askTriggerLabel,
         exact: true
       })
       .click()
@@ -297,7 +294,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
       await page.keyboard.press('Enter')
       await expect(
         panel.getByRole('button', {
-          name: enMessages.agent.runModeTriggerAuto,
+          name: autoTriggerLabel,
           exact: true
         })
       ).toBeVisible()
@@ -305,10 +302,6 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     })
   })
 
-  // PM-1660/PM-1661, reproduced from the reporter's recording: the POST that
-  // carries the message waits on the cloud-workflow refresh first. The server
-  // pins a turn's run mode when that POST arrives, so a mode written inside
-  // that window re-authorized a turn sent under the previous mode.
   test('a mode picked while a message is still in flight is saved after it', async ({
     agentPanel,
     comfyPage
@@ -321,30 +314,18 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
       releaseTheSend = resolve
     })
 
-    // Both halves of the send are held. Holding the workflow refresh alone
-    // would not be enough: prepareWorkflow() abandons it after
-    // PREPARE_TIMEOUT_MS and issues the POST anyway, which then waits here.
     await page.route('**/api/workflows?*', async (route) => {
       if (holdTheSend) await sendHeld
       await route.fallback()
     })
     await page.route('**/api/agent/threads/*/messages', async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
-      // Recorded where the POST is FORWARDED, not where it is intercepted.
-      // Recording on interception would let a PUT that overtook a still-held
-      // POST still read back as ['message', 'run-mode'] and pass.
       if (holdTheSend) await sendHeld
       await route.fallback()
       reachedServer.push('message')
     })
     await page.route('**/api/agent/run-mode', async (route) => {
       const request = route.request()
-      // ask_approval, which is also agentRunModeStore's own default, so the
-      // starting mode does not depend on this route winning a race.
-      // DockedAgentPanel fires load() on setup, and asserting a mode only this
-      // mock can produce was right about one attempt in four: it failed the
-      // initial run and two retries in CI and was reported 'flaky' only
-      // because a fourth attempt passed.
       if (request.method() !== 'PUT')
         return route.fulfill(
           jsonRoute({
@@ -361,11 +342,11 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     await agentPanel.open()
     const panel = agentPanel.root
     const askTrigger = panel.getByRole('button', {
-      name: enMessages.agent.runModeTriggerAsk,
+      name: askTriggerLabel,
       exact: true
     })
     const autoTrigger = panel.getByRole('button', {
-      name: enMessages.agent.runModeTriggerAuto,
+      name: autoTriggerLabel,
       exact: true
     })
     await expect(askTrigger).toBeVisible()
@@ -373,9 +354,6 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     holdTheSend = true
     await agentPanel.sendMessage('run the wf')
 
-    // Picked in the ESCALATING direction: the turn was sent under
-    // ask_approval, so a PUT that overtook it would let an already-sent turn
-    // run without a consent card.
     await test.step('switching mode now does not overtake the message', async () => {
       await askTrigger.click()
       await page
@@ -384,10 +362,6 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
         })
         .click()
 
-      // A cheap sanity guard, not the regression detector: reachedServer is
-      // pushed from a Node-side route handler, which the DOM assertion above
-      // it does not order against. The detector is the final assertion.
-      // Nothing at all should have been forwarded while the send is held.
       await expect(
         page.getByRole('menuitemradio', {
           name: new RegExp(enMessages.agent.runModeAuto)
@@ -397,8 +371,217 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
 
       releaseTheSend()
       await expect(autoTrigger).toBeVisible()
-      // The load-bearing assertion: the write landed, and it landed second.
       await expect.poll(() => reachedServer).toEqual(['message', 'run-mode'])
     })
+  })
+
+  test('combined trigger shows the shared tooltip and persists a model pick', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    const savedSelections: string[] = []
+    await page.route('**/api/agent/features*', (route) =>
+      route.fulfill(jsonRoute(MODEL_FEATURES))
+    )
+    await page.route('**/api/agent/model-preference', (route) => {
+      const body = route.request().postDataJSON() as { option_id: string }
+      savedSelections.push(body.option_id)
+      return route.fulfill(
+        jsonRoute({
+          selection: body.option_id
+        } satisfies AgentModelSelectionSaved)
+      )
+    })
+
+    await agentPanel.open()
+    const panel = agentPanel.root
+    const trigger = panel.getByRole('button', {
+      name: `Default | ${askTriggerLabel}`,
+      exact: true
+    })
+
+    await expect(trigger).toBeVisible()
+    await trigger.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(
+      enMessages.agent.modelRunControlTooltip
+    )
+
+    await trigger.click()
+    await page.getByRole('menuitemradio', { name: /Fast/ }).click()
+
+    await expect(
+      panel.getByRole('button', {
+        name: `Fast | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+    expect(savedSelections).toEqual(['fast'])
+  })
+
+  test('hides models on 503 and quietly re-fetches when opening the menu', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    let featureAttempts = 0
+    let failFeatures = true
+    await page.route('**/api/agent/features*', (route) => {
+      featureAttempts += 1
+      if (failFeatures) {
+        return route.fulfill({
+          ...jsonRoute({ error: 'temporarily unavailable' }),
+          headers: { 'retry-after': '60' },
+          status: 503
+        })
+      }
+      return route.fulfill(jsonRoute(MODEL_FEATURES))
+    })
+
+    const initialFailure = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/agent/features') &&
+        response.status() === 503
+    )
+    await agentPanel.open()
+    await initialFailure
+    const panel = agentPanel.root
+    const askTrigger = panel.getByRole('button', {
+      name: askTriggerLabel,
+      exact: true
+    })
+
+    await expect(askTrigger).toBeVisible()
+    await expect(askTrigger.getByTestId('run-mode-chevron')).toBeVisible()
+    await askTrigger.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(
+      enMessages.agent.runModeTriggerAskTooltip
+    )
+    failFeatures = false
+    await askTrigger.click()
+
+    await expect(
+      page.getByRole('group', { name: enMessages.agent.model })
+    ).toBeVisible()
+    await expect(
+      panel.getByRole('button', {
+        name: `Default | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+    expect(featureAttempts).toBe(2)
+  })
+
+  test('flag-off (enabled: false) renders the original RunModePopover control, tooltip, and menu', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    await page.route('**/api/agent/features*', (route) =>
+      route.fulfill(jsonRoute({ enabled: false }))
+    )
+
+    const featuresLoaded = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/agent/features') &&
+        response.status() === 200
+    )
+    await agentPanel.open()
+    await featuresLoaded
+    const panel = agentPanel.root
+    const askTrigger = panel.getByRole('button', {
+      name: askTriggerLabel,
+      exact: true
+    })
+
+    await expect(askTrigger).toBeVisible()
+    await expect(askTrigger.getByTestId('run-mode-chevron')).toBeVisible()
+    await askTrigger.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(
+      enMessages.agent.runModeTriggerAskTooltip
+    )
+
+    await askTrigger.click()
+    await expect(
+      page.getByText(enMessages.agent.runPermissionsDescription, {
+        exact: true
+      })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('menuitemradio', {
+        name: new RegExp(enMessages.agent.runModeAsk)
+      })
+    ).toBeChecked()
+    await expect(
+      page.getByRole('group', { name: enMessages.agent.model })
+    ).toBeHidden()
+  })
+
+  test('silently refreshes and retries once with default on 422 model_unavailable send', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    let featureAttempts = 0
+    const postedModelSelections: unknown[] = []
+    await page.route('**/api/agent/features*', (route) => {
+      featureAttempts += 1
+      if (featureAttempts === 1) {
+        return route.fulfill(
+          jsonRoute({
+            ...MODEL_FEATURES,
+            selected: { selection: 'fast', source: 'saved_default' }
+          } satisfies AgentModelFeatures)
+        )
+      }
+      return route.fulfill(
+        jsonRoute({
+          ...MODEL_FEATURES,
+          selections: [DEFAULT_MODEL_SELECTION]
+        } satisfies AgentModelFeatures)
+      )
+    })
+    await page.route('**/api/agent/threads/*/messages', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const body = route.request().postDataJSON() as Record<string, unknown>
+      postedModelSelections.push(body.model_selection)
+      if (postedModelSelections.length === 1) {
+        return route.fulfill({
+          ...jsonRoute({
+            code: 'model_unavailable',
+            error: 'the requested model is not available'
+          }),
+          status: 422
+        })
+      }
+      return route.fallback()
+    })
+
+    await agentPanel.open()
+    const panel = agentPanel.root
+    await expect(
+      panel.getByRole('button', {
+        name: `Fast | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+
+    await agentPanel.sendMessage('run with fallback')
+
+    await expect
+      .poll(() => postedModelSelections)
+      .toEqual([
+        { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' },
+        undefined
+      ])
+    await expect(
+      panel.getByRole('button', {
+        name: `Default | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+    await expect(
+      panel.getByText(new RegExp(enMessages.agent.sendFailed))
+    ).toBeHidden()
   })
 })

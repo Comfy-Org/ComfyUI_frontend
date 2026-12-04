@@ -6,7 +6,7 @@ import type {
   AgentTwoSessionCrdtHarness
 } from '@e2e/fixtures/agentTwoSessionCrdtFixture'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 const WORKFLOW_A = { id: '11111111-1111-4111-8111-111111111111', name: 'Alpha' }
 const WORKFLOW_B = { id: '22222222-2222-4222-8222-222222222222', name: 'Bravo' }
@@ -76,14 +76,6 @@ test.describe(
       const canvas = await twoSessionCrdt.canvasNodeIdsWhenSettled(
         BUILT_NODE_IDS,
         SETTLE_TIMEOUT
-      )
-      expect(
-        [[], BUILT_NODE_IDS],
-        'only an empty canvas is the known PM-1535 failure'
-      ).toContainEqual(canvas)
-      test.fail(
-        true,
-        'PM-1535: returning to Alpha does not resubscribe its document. On an unexpected pass, delete this marker and the guard above.'
       )
       expect(canvas).toEqual(BUILT_NODE_IDS)
     })

@@ -4,6 +4,7 @@ export type FrameMessage =
   | { type: 'token-wanted'; userId: string }
   | { type: 'step-shown'; step: 'models' }
   | { type: 'content-height'; height: number | null }
+  | { type: 'limit-shown'; shown: boolean }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -12,6 +13,8 @@ export type FrameMessage =
       version: number
       deploymentId: string
       deploymentName: string
+      buildName?: string
+      models?: string[]
     }
   | {
       type: 'build-progress'
@@ -63,6 +66,24 @@ function readReady(data: Fields): FrameMessage | null {
   return { type: 'ready', signedIn: true, userId }
 }
 
+function namedBuild(buildName: unknown): { buildName?: string } {
+  const trimmed = typeof buildName === 'string' ? buildName.trim() : ''
+  return trimmed ? { buildName: trimmed } : {}
+}
+
+function namedModels(models: unknown): { models?: string[] } {
+  if (!Array.isArray(models)) return {}
+  const names = [
+    ...new Set(
+      models
+        .filter((name): name is string => typeof name === 'string')
+        .map((name) => name.trim())
+        .filter(Boolean)
+    )
+  ]
+  return names.length > 0 ? { models: names } : {}
+}
+
 function readBuildStarted(data: Fields): FrameMessage | null {
   const kind = data.kind
   if (kind !== 'new' && kind !== 'update') return null
@@ -78,7 +99,9 @@ function readBuildStarted(data: Fields): FrameMessage | null {
     releaseId: String(data.releaseId),
     version: Number(data.version),
     deploymentId: String(data.deploymentId),
-    deploymentName: String(data.deploymentName)
+    deploymentName: String(data.deploymentName),
+    ...namedBuild(data.buildName),
+    ...namedModels(data.models)
   }
 }
 
@@ -138,6 +161,10 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
         : null
     case 'content-height':
       return readContentHeight(data)
+    case 'limit-shown':
+      return typeof data.shown === 'boolean'
+        ? { type: 'limit-shown', shown: data.shown }
+        : null
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':

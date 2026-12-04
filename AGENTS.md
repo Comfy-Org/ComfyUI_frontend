@@ -34,7 +34,7 @@ Prefer scripts in `package.json`. To run other packages, use `pnpx` or `pnpm dlx
 - `pnpm comfy-test`: test recorder and agent test-generation workflow; see `tools/test-recorder/README.md`
 - `pnpm lint:unstaged:fix`: lint what you changed
 - `pnpm format`: oxfmt
-- `pnpm deps:audit`: reject production `src/` import cycles, including type-only imports
+- `pnpm deps:audit`: reject import cycles in every source, test, and script file, including type-only imports
 - `pnpm audit:inherited-classes [--write]`: report text classes that repeat a value every render context already inherits (manual, not a gate)
 - `pnpm storybook`: Storybook dev server
 

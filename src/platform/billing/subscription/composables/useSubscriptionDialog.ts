@@ -145,6 +145,14 @@ export const useSubscriptionDialog = () => {
     }
   }
 
+  function googleSignInCopy(): PlansLinkCopy {
+    return {
+      title: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
+      body: t('subscription.plansLink.runRefusedGoogleSignIn'),
+      linkLabel: t('subscription.plansLink.choosePlan')
+    }
+  }
+
   async function showPlansLinkDialog(copy: PlansLinkCopy): Promise<void> {
     dialogService.showLayoutDialog({
       key: DIALOG_KEY,
@@ -213,6 +221,12 @@ export const useSubscriptionDialog = () => {
       }
       const trackEntry = () =>
         trackPaywallEntry(reason, paymentIntentSource, refusalType)
+
+      if (options?.runRefused && options.googleSignInRequired) {
+        await showPlansLinkDialog(googleSignInCopy())
+        trackEntry()
+        return true
+      }
 
       if (flags.billingNewUxEnabled) {
         await handOffToPlatformPlans(options, trackEntry)
