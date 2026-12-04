@@ -352,7 +352,7 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
           })
           await answerCanFinish
           await route.fulfill({
-            ...jsonRoute({ status: 'answered' }),
+            ...jsonRoute({ status: 'answered', selected: body.selected }),
             status: 202
           })
         }
