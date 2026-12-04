@@ -1,33 +1,35 @@
 <template>
   <div
     v-if="!workspaceStore.focusMode"
-    class="flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
+    class="@container/topmenu flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
     @mouseenter="isTopMenuHovered = true"
     @mouseleave="isTopMenuHovered = false"
   >
-    <div class="flex gap-x-0.5">
+    <div
+      class="flex flex-wrap items-start justify-end gap-x-(--comfy-canvas-gutter) gap-y-1"
+    >
       <div
         :inert="isActionBarsHidden"
         :aria-hidden="isActionBarsHidden"
         :class="
           cn(
-            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out',
+            'max-h-16 max-w-full min-w-30 flex-1 transition-all duration-300 ease-in-out',
             isActionBarsHidden &&
-              'max-h-0 -translate-x-8 overflow-hidden opacity-0'
+              'max-h-0 min-w-0 -translate-x-8 overflow-hidden opacity-0'
           )
         "
       >
         <SubgraphBreadcrumb />
       </div>
 
-      <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
+      <div class="flex max-w-full min-w-0 flex-col items-end gap-1">
         <div
           data-testid="top-menu-actionbars"
           :inert="isActionBarsHidden"
           :aria-hidden="isActionBarsHidden"
           :class="
             cn(
-              'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
+              'flex max-h-48 max-w-full min-w-0 items-start gap-2 transition-all duration-300 ease-in-out',
               isActionBarsHidden &&
                 'max-h-0 translate-x-8 overflow-hidden opacity-0'
             )
@@ -38,7 +40,7 @@
             data-testid="action-bar-card"
             :class="
               cn(
-                'pointer-events-auto relative z-1 flex flex-col',
+                'pointer-events-auto relative z-1 flex max-w-full min-w-0 flex-col',
                 isActionbarContainerEmpty
                   ? 'has-[.border-dashed]:floating-panel'
                   : 'floating-panel'
@@ -48,7 +50,7 @@
             <div
               :class="
                 cn(
-                  'actionbar-container relative flex items-center gap-2',
+                  'actionbar-container relative flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2',
                   isActionbarContainerEmpty &&
                     'w-0 min-w-0 has-[.border-dashed]:w-auto has-[.border-dashed]:min-w-auto'
                 )

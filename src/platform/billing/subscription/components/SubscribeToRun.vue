@@ -2,7 +2,7 @@
   <Button
     :tooltip="buttonTooltip"
     tooltip-side="bottom"
-    class="subscribe-to-run-button h-8 gap-1.5 rounded-lg px-4"
+    class="subscribe-to-run-button h-8 max-w-full min-w-0 gap-1.5 rounded-lg px-4 @max-[200px]/topmenu:px-2"
     variant="subscribe"
     size="unset"
     data-testid="subscribe-to-run-button"
@@ -10,7 +10,7 @@
     @click="handleSubscribeToRun"
   >
     <i class="icon-[lucide--lock]" />
-    {{ buttonLabel }}
+    <span class="truncate">{{ buttonLabel }}</span>
   </Button>
 </template>
 

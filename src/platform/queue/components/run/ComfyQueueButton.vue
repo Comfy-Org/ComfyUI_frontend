@@ -1,5 +1,7 @@
 <template>
-  <ButtonGroup class="queue-button-group h-8 rounded-lg bg-secondary">
+  <ButtonGroup
+    class="queue-button-group h-8 max-w-full min-w-0 rounded-lg bg-secondary"
+  >
     <BatchCountEdit />
     <Button
       :tooltip="queueButtonTooltip"
@@ -8,7 +10,7 @@
       size="unset"
       :class="
         cn(
-          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
+          'h-full min-w-0 shrink gap-1.5 rounded-l-lg rounded-r-none px-4 @max-[200px]/topmenu:px-2',
           !paymentRecoveryLock && 'font-light',
           blockedBy && 'opacity-50'
         )
@@ -17,7 +19,7 @@
       @click="queuePrompt"
     >
       <i :class="iconClass" data-testid="queue-button-icon" />
-      {{ queueButtonLabel }}
+      <span class="truncate">{{ queueButtonLabel }}</span>
     </Button>
 
     <Menu side="bottom" :side-offset="4" class="min-w-44">
@@ -28,6 +30,7 @@
           :disabled="Boolean(paymentRecoveryLock)"
           :class="
             cn(
+              'shrink-0',
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
               blockedBy && 'opacity-50'

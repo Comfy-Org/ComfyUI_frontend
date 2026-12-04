@@ -1,5 +1,9 @@
 <template>
-  <div :class="cn('flex h-full items-center', !isDocked && '-ml-2')">
+  <div
+    :class="
+      cn('flex h-full max-w-full min-w-0 items-center', !isDocked && '-ml-2')
+    "
+  >
     <div
       v-if="isDragging && !isDocked"
       :class="
@@ -20,25 +24,30 @@
       :style
       :class="
         cn(
-          'actionbar pointer-events-auto',
+          'actionbar pointer-events-auto max-w-full min-w-0',
           isDragging && 'pointer-events-none select-none',
           !isDocked && 'fixed z-1 floating-panel'
         )
       "
       data-testid="actionbar-panel"
     >
-      <div class="relative flex items-center gap-2 select-none">
+      <div
+        class="relative flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 select-none"
+      >
         <span
           ref="dragHandleRef"
           :class="
             cn(
-              'drag-handle h-max w-3 cursor-grab',
+              'drag-handle h-max w-3 cursor-grab @max-[200px]/topmenu:order-last',
               isDragging && 'cursor-grabbing'
             )
           "
         />
         <DeploymentSwitcher :on-team-plan="onTeamPlan" />
-        <div v-coachmark="FIRST_RUN_COACH_IDS.runButton" class="inline-flex">
+        <div
+          v-coachmark="FIRST_RUN_COACH_IDS.runButton"
+          class="inline-flex max-w-full min-w-0"
+        >
           <Suspense @resolve="comfyRunButtonResolved">
             <ComfyRunButton />
           </Suspense>
