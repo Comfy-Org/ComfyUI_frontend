@@ -314,22 +314,16 @@ export class WorkflowHelper {
     })
   }
 
+  /** Opens a saved workflow from the Workflows sidebar, the way a user does, so its graph loads onto the canvas. */
   async openPersistedWorkflow(workflowName: string): Promise<void> {
-    await this.comfyPage.page.evaluate(async (name) => {
-      const store = (window.app!.extensionManager as WorkspaceStore).workflow
-      await store.syncWorkflows()
-      const workflow =
-        store.getWorkflowByPath(`workflows/${name}.json`) ??
-        store.persistedWorkflows.find(
-          (candidate) =>
-            candidate.filename === name ||
-            candidate.path.endsWith(`${name}.json`)
-        )
-      if (!workflow) {
-        throw new Error(`Persisted workflow not found: ${name}`)
-      }
-      await store.openWorkflow(workflow)
-    }, workflowName)
+    await this.comfyPage.page.evaluate(() =>
+      (window.app!.extensionManager as WorkspaceStore).workflow.syncWorkflows()
+    )
+    const { workflowsTab } = this.comfyPage.menu
+    const wasOpen = await workflowsTab.selectedTabButton.isVisible()
+    await workflowsTab.open()
+    await workflowsTab.getPersistedItem(workflowName).click()
+    if (!wasOpen) await workflowsTab.close()
     await this.waitForWorkflowIdle()
     await this.comfyPage.vueNodes.waitForNodes()
   }
