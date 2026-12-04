@@ -25,12 +25,13 @@ export function useRunCostEstimate(
 
   async function read(): Promise<void> {
     const mine = ++generation
-    if (!isEstimable.value) {
+    const graph = useApp().rootGraphOrUndefined
+    if (!isEstimable.value || !graph) {
       state.value = { status: 'idle' }
       return
     }
     try {
-      const next = await estimateGraphRunCost(useApp().graph)
+      const next = await estimateGraphRunCost(graph)
       if (mine === generation) {
         state.value = { status: 'available', estimate: next }
       }
@@ -45,6 +46,7 @@ export function useRunCostEstimate(
 
   onMounted(read)
   watch(isEstimable, read)
+  watch(() => useApp().isGraphReady, read)
   useEventListener(api, 'graphChanged', read)
 
   return state

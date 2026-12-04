@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
+import { agentConsentTelemetryTest as telemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
@@ -92,6 +93,83 @@ test.describe(
         .click()
       await expect.poll(() => postedMessages).toHaveLength(1)
     })
+  }
+)
+
+telemetryTest.describe(
+  'Agent activation post-consent billing refresh',
+  { tag: ['@cloud', '@ui'] },
+  () => {
+    telemetryTest.use({
+      agentConsentAccepted: false,
+      initialLocalStorage: {
+        'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
+          'true',
+        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true'
+      }
+    })
+
+    telemetryTest(
+      'keeps a funded new user free of the standing paywall through the acceptance refresh',
+      async ({
+        agentBilling,
+        agentPanel,
+        comfyPage,
+        consentTelemetry,
+        postedMessages
+      }) => {
+        const page = comfyPage.page
+        const paywall = agentPanel.creditsExhaustedPaywall
+        const dialog = page.getByRole('dialog', {
+          name: enMessages.agent.consent.title
+        })
+
+        await agentBilling.waitForInitialStatusResponse()
+        agentBilling.setFundingState('exhausted')
+        const exhaustedStatus = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === '/api/billing/status'
+        )
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await exhaustedStatus
+
+        const acceptanceRefresh = agentBilling.holdNextFundedRefresh()
+        await agentPanel.composer.fill('Build a product photo workflow')
+        await agentPanel.sendButton.click()
+        await expect(dialog).toBeVisible()
+
+        agentBilling.setFundingState('funded')
+        await dialog
+          .getByRole('button', { name: enMessages.agent.consent.accept })
+          .click()
+        await acceptanceRefresh.entered
+
+        try {
+          await expect.poll(() => postedMessages).toHaveLength(1)
+          await expect(paywall).toHaveCount(0)
+          expect(
+            consentTelemetry.filter(
+              ({ event, properties }) =>
+                event === 'app:agent_paywall_shown' &&
+                properties.surface === 'credits_exhausted'
+            )
+          ).toEqual([])
+        } finally {
+          acceptanceRefresh.release()
+        }
+
+        await acceptanceRefresh.completed
+        await expect(paywall).toHaveCount(0)
+        expect(
+          consentTelemetry.filter(
+            ({ event, properties }) =>
+              event === 'app:agent_paywall_shown' &&
+              properties.surface === 'credits_exhausted'
+          )
+        ).toEqual([])
+      }
+    )
   }
 )
 
