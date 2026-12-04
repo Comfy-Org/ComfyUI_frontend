@@ -1130,7 +1130,7 @@ function onWorkflowAdopted(
 ): void {
   if (sent === undefined) return
   if (isUnshownResultWorkflow(workflowId, sent)) {
-    openResultTab(workflowId, turnId)
+    openResultTab(workflowId, turnId, adoptedThreadId ?? threadId.value)
     return
   }
   const tab = originWorkflow(sent)
@@ -1162,12 +1162,15 @@ function onWorkflowAdopted(
   }
 }
 
-function openResultTab(workflowId: string, turnId: TurnId | undefined): void {
+function openResultTab(
+  workflowId: string,
+  turnId: TurnId | undefined,
+  sendingThreadId: string | null
+): void {
   if (turnId === undefined) return
-  const foreground = turnId === conversationTurnId.value
   void enqueueResultTab({
     workflow_id: workflowId,
-    thread_id: foreground ? (threadId.value ?? undefined) : undefined,
+    thread_id: sendingThreadId ?? undefined,
     message_id: turnId
   })
 }
@@ -1811,19 +1814,21 @@ let activeTabChain: Promise<void> = Promise.resolve()
 
 function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
   const generation = ++activeTabGeneration
-  const chat = threadId.value
+  const chat = data.thread_id ?? threadId.value
   return chainActiveTab(data, {
     stale: () => generation !== activeTabGeneration,
-    ownsSession: () => chat === null || threadId.value === chat
+    ownsSession: () => threadId.value === chat
   })
 }
 
 function enqueueResultTab(data: AgentActiveTabData): Promise<boolean> {
+  const boundAtEnqueue = boundWorkflowId.value
   return chainActiveTab(data, {
     stale: () => activeTabsDisposed,
     ownsSession: () =>
-      data.message_id === conversationTurnId.value ||
-      (data.thread_id !== undefined && data.thread_id === threadId.value)
+      data.thread_id === threadId.value &&
+      (boundWorkflowId.value === boundAtEnqueue ||
+        boundWorkflowId.value === data.workflow_id)
   })
 }
 
@@ -1937,9 +1942,22 @@ async function applyAnnouncedTabName(
   if (filename === undefined || unnamedAgentTabs.get(toRaw(tab)) !== tab.path)
     return
   const path = ComfyWorkflow.basePath + filename
-  if (workflowStore.getWorkflowByPath(path)) return
-  if (await workflowService.renameWorkflow(tab, path))
-    unnamedAgentTabs.delete(toRaw(tab))
+  if (!tab.isTemporary || workflowStore.getWorkflowByPath(path)) return
+  try {
+    if (await workflowService.renameWorkflow(tab, path))
+      unnamedAgentTabs.delete(toRaw(tab))
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_workflow_tab_rename_failed'
+    })
+  }
+}
+
+function showAgentTab(tab: ComfyWorkflow, activate: boolean): Promise<boolean> {
+  if (activate) return workflowService.openWorkflow(tab)
+  workflowStore.openWorkflowsInBackground({ right: [tab.path] })
+  return Promise.resolve(true)
 }
 
 interface ActiveTabActivation {
@@ -1990,7 +2008,7 @@ async function activateExistingAgentTab(
   previousWorkflowId: string | null,
   { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
-  const opened = await workflowService.openWorkflow(bound)
+  const opened = await showAgentTab(bound, ownsSession())
   if (stale()) return false
   if (!opened) {
     warnWorkflowUnavailable()
@@ -2000,9 +2018,9 @@ async function activateExistingAgentTab(
   await applyAnnouncedTabName(bound, data.name)
   if (stale()) return false
   bindingStore.bind(data.workflow_id, bound.path)
-  takeTarget(bound)
   showTurnOn(bound)
   if (ownsSession()) {
+    takeTarget(bound)
     bindWorkflow(data.workflow_id)
     reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
   }
@@ -2032,7 +2050,7 @@ async function createAndActivateAgentTab(
   tabActivity.setCreating(false)
   let opened: boolean
   try {
-    opened = await workflowService.openWorkflow(tab)
+    opened = await showAgentTab(tab, ownsSession())
   } catch (error) {
     await workflowService.closeWorkflow(tab, { warnIfUnsaved: false })
     throw error
@@ -2049,8 +2067,8 @@ async function createAndActivateAgentTab(
     unnamedAgentTabs.set(toRaw(tab), tab.path)
   showTurnOn(tab)
   bindingStore.bind(data.workflow_id, tab.path)
-  takeTarget(tab)
   if (ownsSession()) {
+    takeTarget(tab)
     bindWorkflow(data.workflow_id)
     reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
   }

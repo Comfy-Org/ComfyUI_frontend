@@ -17841,6 +17841,60 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  async function openUnnamedResultTab() {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-imported')
+    const bindings = useAgentWorkflowTabBindingStore()
+    await renderAndSend('edit the attached workflow')
+    await vi.waitFor(
+      () => expect(bindings.tabPathFor('wf-imported')).toBeDefined(),
+      { timeout: 3000 }
+    )
+    const path = bindings.tabPathFor('wf-imported')!
+    return { bindings, path, tab: workflowStore.getWorkflowByPath(path)! }
+  }
+
+  function announceResultTabName(): void {
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-imported',
+      name: 'portrait-workflow',
+      thread_id: 'th-1',
+      message_id: 'm-1'
+    })
+  }
+
+  function expectResultTabSwitched(): Promise<void> {
+    return vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+        workflow_id: 'wf-imported',
+        target: 'active_tab_switch'
+      })
+    )
+  }
+
+  it('does not rename a result tab the user already saved', async () => {
+    const { bindings, path, tab } = await openUnnamedResultTab()
+    vi.spyOn(tab, 'isTemporary', 'get').mockReturnValue(false)
+
+    announceResultTabName()
+
+    await expectResultTabSwitched()
+    expect(useWorkflowService().renameWorkflow).not.toHaveBeenCalled()
+    expect(bindings.tabPathFor('wf-imported')).toBe(path)
+  })
+
+  it('still shows the result tab when naming it fails', async () => {
+    const { bindings, path } = await openUnnamedResultTab()
+    vi.mocked(useWorkflowService().renameWorkflow).mockRejectedValueOnce(
+      new Error('move failed')
+    )
+
+    announceResultTabName()
+
+    await expectResultTabSwitched()
+    expect(bindings.tabPathFor('wf-imported')).toBe(path)
+  })
+
   async function sendThenStartNewChat(): Promise<{
     releaseFirstAck: () => void
     current: LoadedComfyWorkflow
@@ -17887,7 +17941,7 @@ describe('AgentPanelRoot workflow binding', () => {
   }
 
   it('opens a background result tab without rebinding the foreground session', async () => {
-    const { releaseFirstAck } = await sendThenStartNewChat()
+    const { releaseFirstAck, current } = await sendThenStartNewChat()
 
     releaseFirstAck()
 
@@ -17900,6 +17954,10 @@ describe('AgentPanelRoot workflow binding', () => {
       { timeout: 3000 }
     )
     await settleFollow()
+    expect(workflowStore.activeWorkflow?.path).toBe(current.path)
+    expect(
+      workflowStore.openWorkflows.map((workflow) => workflow.path)
+    ).toContain(useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1'))
     expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
     expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
       expect.objectContaining({ workflow_id: 'wf-imported-1' })
@@ -18013,6 +18071,54 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     }
   )
+
+  it('leaves the session on a later turn that was accepted while an earlier result was opening', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    let posts = 0
+    respondToFetch(
+      { method: 'POST', url: /\/agent\/threads\/[^/]+\/messages$/ },
+      async () => {
+        const post = ++posts
+        return json(202, {
+          thread_id: 'th-1',
+          message_id: `m-${post}`,
+          workflow_id: post === 1 ? 'wf-imported' : 'wf-42'
+        })
+      }
+    )
+    const releaseOpen = holdNextOpen()
+    renderWithSelectedTarget()
+    agentSocket.open()
+    await sendFromComposer('edit the attached workflow')
+    await vi.waitFor(
+      () => expect(useWorkflowService().openWorkflow).toHaveBeenCalled(),
+      { timeout: 3000 }
+    )
+    dispatchApiEvent('agent_message_done', {
+      message_id: 'm-1',
+      thread_id: 'th-1',
+      usage: null
+    })
+    await screen.findByRole('button', { name: 'Send' })
+    await sendFromComposer('now edit the current one')
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().activeTurnId).toBe('m-2')
+    )
+
+    releaseOpen()
+
+    await vi.waitFor(() =>
+      expect(
+        useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+      ).toBeDefined()
+    )
+    await settleFollow()
+    expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
+      expect.objectContaining({ workflow_id: 'wf-imported' })
+    )
+    expect(subscribedDocumentIds().at(-1)).not.toBe('wf-imported')
+  })
 
   it('does not open a result tab when the turn runs on the sending tab workflow', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
