@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
@@ -39,6 +40,30 @@ function glyphOf(row: ActivityRow): string {
     : toolGlyph(row.name, row.state, row)
 }
 
+/**
+ * The running label with what the CLI reports received: a whole percent once
+ * the size is known and at least 1% has arrived, else the size received so
+ * far, so the row never reads "0%".
+ */
+function downloadProgressLabel(
+  row: Extract<ActivityRow, { kind: 'tool' }>,
+  file: string
+): string {
+  const received = row.downloadBytes
+  if (received === undefined) return t('agent.toolDownloadingModel', { file })
+  const total = row.downloadTotalBytes
+  if (total !== undefined) {
+    const percent = Math.min(100, Math.floor((received / total) * 100))
+    if (percent >= 1)
+      return t('agent.toolDownloadingModelPercent', { file, percent })
+  }
+  if (received === 0) return t('agent.toolDownloadingModel', { file })
+  return t('agent.toolDownloadingModelBytes', {
+    file,
+    size: formatSize(received)
+  })
+}
+
 function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
@@ -54,12 +79,12 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
     return t(label, { skill: row.skill })
   }
   if (row.download) {
+    if (row.state === 'streaming')
+      return downloadProgressLabel(row, row.download)
     const label =
-      row.state === 'streaming'
-        ? 'agent.toolDownloadingModel'
-        : row.ok === false
-          ? 'agent.toolFailedDownload'
-          : 'agent.toolDownloadedModel'
+      row.ok === false
+        ? 'agent.toolFailedDownload'
+        : 'agent.toolDownloadedModel'
     return t(label, { file: row.download })
   }
   return toolLabel(row.name, row.state, t)
@@ -78,6 +103,8 @@ function rowSignature(row: ActivityRow): string {
         row.name,
         row.skill,
         row.download,
+        row.downloadBytes,
+        row.downloadTotalBytes,
         row.state,
         row.ok,
         row.canvasConfirmed,

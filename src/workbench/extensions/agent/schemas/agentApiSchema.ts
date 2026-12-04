@@ -260,6 +260,8 @@ const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({
     skill: zSkillName,
     download: zDownloadName,
+    download_bytes: z.number().int().min(0).optional().catch(undefined),
+    download_total_bytes: z.number().int().min(1).optional().catch(undefined),
     args: z.never().optional(),
     workflow_id: zGeneratedAgentToolCallData.shape.workflow_id.catch(undefined),
     op_ids: zGeneratedAgentToolCallData.shape.op_ids.catch(undefined),
