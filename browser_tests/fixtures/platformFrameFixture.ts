@@ -12,7 +12,8 @@ export const PLATFORM_FRAME_SIZE = {
   maxWidth: 1120,
   maxHeight: 1024,
   preinstallWidth: 720,
-  preinstallHeight: 520
+  preinstallOpeningHeight: 192,
+  preinstallMaxHeight: 520
 } as const
 
 type PlatformFrameRequest =

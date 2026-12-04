@@ -108,7 +108,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const followsWorkspace = computed(() => pickSource.value !== 'browser')
   const canSetDefault = computed(() =>
     pendingServerFact(
-      'BE-20674',
+      'BE-28181',
       workspaceStore.activeWorkspace?.role === 'owner'
     )
   )

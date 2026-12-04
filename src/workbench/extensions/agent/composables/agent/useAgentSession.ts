@@ -34,7 +34,7 @@ import type {
   AgentActiveTabData,
   AgentAnswerReceipt,
   AgentMessages,
-  AgentTurnAccepted,
+  AgentTurnReceipt,
   AgentWsEvent,
   TurnId
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -52,9 +52,11 @@ import {
   describeAgentRequestFailure
 } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type { AgentRequestFailureDiagnostics } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
+import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   AgentApiError,
-  AgentResponseUnreadableError
+  AgentResponseUnreadableError,
+  isModelUnavailableRefusal
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type {
   AgentRestClient,
@@ -89,6 +91,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { serializeWorkflowReferences } from '@/workbench/extensions/agent/utils/workflowReferenceText'
+import { findLast } from '@/utils/arrayUtil'
 
 export interface AgentEventSource {
   subscribe(listener: (raw: unknown) => void): () => void
@@ -146,12 +149,12 @@ export interface AgentSessionDeps {
   onThreadStarted?: (source: AgentSessionThreadStartSource) => void
   onBlankSendAccepted?: (blankChatId: string, threadId: string) => void
   onBackgroundTurnAccepted?: (
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     text: string,
     workflowId: string | undefined,
     sendId: string
   ) => void
-  onBlankTurnAccepted?: (ack: AgentTurnAccepted, blankChatId: string) => void
+  onBlankTurnAccepted?: (ack: AgentTurnReceipt, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
   /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
   onTurnDispatched?: (
@@ -163,6 +166,12 @@ export interface AgentSessionDeps {
   onThreadActivated?: (threadId: string | null) => void
   onAskResolved?: (askId: string) => void
   onBackgroundTranscriptSettled?: (threadId: string) => void
+  modelSelection?: (threadId: string | null) => AgentModelSelection | undefined
+  onModelUnavailable?: (context: {
+    threadId: string | null
+    workspaceId: string | null
+    modelSelection: AgentModelSelection | undefined
+  }) => Promise<void> | void
   /**
    * Re-send the user's credential on an interval while a turn runs, so a long
    * local turn never outlives its token. Off in the cloud, where fetchApi
@@ -295,7 +304,8 @@ function isTerminalTurnStatus(
 function pendingApprovalFromStreamingRows(
   rows: AgentMessages
 ): PendingAsk | undefined {
-  const row = rows.findLast(
+  const row = findLast(
+    rows,
     (row) => isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
   )
   return row?.status === 'streaming' ? row.pending_ask : undefined
@@ -616,6 +626,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onThreadActivated,
     onAskResolved,
     onBackgroundTranscriptSettled,
+    modelSelection,
+    onModelUnavailable,
     refreshCredentialDuringTurns = false,
     workspaceId,
     workflow
@@ -810,12 +822,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const conflictUnconfirmedReports = new Set<string>()
   const approvalRecoveryAttempts = new Set<string>()
   const approvalRecoveryOutcomes = new Set<string>()
+  const approvalRecoverySkips = new Set<string>()
   const lateAskReports = new Map<
     string,
     {
       threadId: string
+      askId: string
       messageId: string
-      turn: LiveTurn
+      // Resolved when the wait starts: once the turn settles, a fresh lookup
+      // falls back to the wire id and the outcome no longer joins its attempt.
+      telemetryTurnId: string
       cause: RecoveryCause
       trackRunApproval: boolean
       timer: ReturnType<typeof setTimeout>
@@ -915,6 +931,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (threadId !== undefined && scheduled.threadId !== threadId) continue
       clearTimeout(scheduled.timer)
       lateAskReports.delete(key)
+      // The card was already redrawn; only the wait for a late frame is cut
+      // short, so the attempt still gets its outcome.
+      if (scheduled.trackRunApproval)
+        trackApprovalRecoveryOutcome(
+          scheduled.askId,
+          scheduled.telemetryTurnId,
+          scheduled.cause,
+          'restored'
+        )
     }
   }
 
@@ -1995,7 +2020,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadId: string,
     input: PostMessageInput,
     workflowId: string | undefined
-  ): Promise<AgentTurnAccepted> {
+  ): Promise<AgentTurnReceipt> {
     if (workflowId === undefined) return rest.postMessage(threadId, input)
     return rest.postMessage(threadId, { ...input, workflowId })
   }
@@ -2012,7 +2037,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     selectionWorkflowId?: () => string | undefined,
     clientMessageId?: string,
     canvasNodeIds?: string[],
-    boundAtSend: string | null = boundWorkflowId.value
+    boundAtSend: string | null = boundWorkflowId.value,
+    selectedModel?: AgentModelSelection
   ): PostMessageInput {
     const tabs = workflow?.tabs?.(origin)
     const unboundTarget = isUnboundTarget(wfContext, boundAtSend, draft, tabs)
@@ -2032,6 +2058,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       ),
       attachments: attachments?.map((attachment) => attachment.ref),
       clientMessageId,
+      ...(selectedModel !== undefined ? { modelSelection: selectedModel } : {}),
       ...buildTargetFields(threadId, wfContext, draft, unboundTarget)
     }
   }
@@ -2258,7 +2285,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function acceptTurn(
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     origin: PendingSendOrigin,
     text: string,
     wfContext: WorkflowTurnContext | undefined,
@@ -2349,7 +2376,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function resolveAcceptedTabWorkflowId(
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     wfContext: WorkflowTurnContext | undefined
   ): string | undefined {
     if (wfContext === undefined) return undefined
@@ -2411,7 +2438,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     clientMessageId
   }: {
     sendId: string
-    ack: AgentTurnAccepted
+    ack: AgentTurnReceipt
     origin: PendingSendOrigin
     turnOrigin: TurnOrigin
     text: string
@@ -2794,7 +2821,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadSourceAtSend
   }: {
     sendId: string
-    ack: AgentTurnAccepted
+    ack: AgentTurnReceipt
     input: PostMessageInput
     text: string
     origin: PendingSendOrigin
@@ -2849,7 +2876,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function dropDeletedAcceptedAck(
     origin: PendingSendOrigin,
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     onScreen: boolean,
     stoppedRequest: NonNullable<
       ReturnType<typeof conversationStore.takePendingSend>
@@ -2888,7 +2915,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function adoptBlankChatFailures(
     origin: PendingSendOrigin,
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     pending: ReturnType<typeof conversationStore.takePendingSend>
   ): void {
     if (origin.kind !== 'blank') return
@@ -2906,7 +2933,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function routeAcceptedAck(params: {
     sendId: string
-    ack: AgentTurnAccepted
+    ack: AgentTurnReceipt
     input: PostMessageInput
     origin: PendingSendOrigin
     turnOrigin: TurnOrigin
@@ -2998,6 +3025,91 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function currentWorkspaceId(): string | null {
+    return workspaceId?.() ?? null
+  }
+
+  function resolveModelSelectionAtSend(
+    origin: PendingSendOrigin
+  ): AgentModelSelection | undefined {
+    if (!conversationStore.isOriginOnScreen(origin)) return undefined
+    const targetThreadId = origin.kind === 'thread' ? origin.threadId : null
+    return modelSelection?.(targetThreadId)
+  }
+
+  async function notifyModelUnavailable(
+    threadAtSend: string,
+    workspaceIdAtSend: string | null,
+    modelSelectionAtSend: AgentModelSelection | undefined
+  ): Promise<void> {
+    if (!onModelUnavailable) return
+    const failedThreadId = threadAtSend === 'new' ? null : threadAtSend
+    await Promise.resolve(
+      onModelUnavailable({
+        threadId: failedThreadId,
+        workspaceId: workspaceIdAtSend,
+        modelSelection: modelSelectionAtSend
+      })
+    ).catch(() => {})
+  }
+
+  function shouldAbortModelFallbackRetry(
+    sendId: string,
+    workspaceIdAtSend: string | null,
+    modelSelectionAtSend: AgentModelSelection | undefined
+  ): boolean {
+    if (modelSelectionAtSend === undefined) return true
+    if (stopped && ownedGeneration === sessionGeneration) return true
+    if (conversationStore.getPendingSend(sendId)?.stopRequested) return true
+    return currentWorkspaceId() !== workspaceIdAtSend
+  }
+
+  async function postTurnWithModelFallback(params: {
+    sendId: string
+    origin: PendingSendOrigin
+    threadAtSend: string
+    input: PostMessageInput
+    postedWorkflowId: string | undefined
+    workspaceIdAtSend: string | null
+    modelSelectionAtSend: AgentModelSelection | undefined
+  }): Promise<{ ack: AgentTurnReceipt; postedInput: PostMessageInput } | null> {
+    try {
+      const ack = await postTurn(
+        params.threadAtSend,
+        params.input,
+        params.postedWorkflowId
+      )
+      return { ack, postedInput: params.input }
+    } catch (postError) {
+      if (!isModelUnavailableRefusal(postError)) throw postError
+      await notifyModelUnavailable(
+        params.threadAtSend,
+        params.workspaceIdAtSend,
+        params.modelSelectionAtSend
+      )
+      if (isDeletedThreadOrigin(params.origin)) {
+        conversationStore.takePendingSend(params.sendId)
+        return null
+      }
+      if (
+        shouldAbortModelFallbackRetry(
+          params.sendId,
+          params.workspaceIdAtSend,
+          params.modelSelectionAtSend
+        )
+      ) {
+        throw postError
+      }
+      const { modelSelection: _omitted, ...defaultInput } = params.input
+      const ack = await postTurn(
+        params.threadAtSend,
+        defaultInput,
+        params.postedWorkflowId
+      )
+      return { ack, postedInput: defaultInput }
+    }
+  }
+
   async function performSend({
     sendId,
     origin,
@@ -3034,6 +3146,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const generation = loadGeneration
     const skillScopeAtSend = skillPacks.scope
     const threadAtSend = origin.kind === 'thread' ? origin.threadId : 'new'
+    const workspaceIdAtSend = currentWorkspaceId()
+    const modelSelectionAtSend = resolveModelSelectionAtSend(origin)
     const canvasNodeIds = workflow?.canvasSelection?.(resolved.turnOrigin)
     const boundAtSend = boundWorkflowId.value
     const threadSourceAtSend = readThreadSource(origin)
@@ -3077,12 +3191,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
         selectionWorkflowId,
         clientMessageId,
         canvasNodeIds,
-        boundAtSend
+        boundAtSend,
+        modelSelectionAtSend
       )
       conversationStore.capturePendingSendCanvasBaseline(sendId)
       const postedWorkflowId = wfContext?.id
       onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
-      const ack = await postTurn(threadAtSend, input, postedWorkflowId)
+      const posted = await postTurnWithModelFallback({
+        sendId,
+        origin,
+        threadAtSend,
+        input,
+        postedWorkflowId,
+        workspaceIdAtSend,
+        modelSelectionAtSend
+      })
+      if (!posted) return false
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -3090,8 +3214,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
       return routeAcceptedAck({
         sendId,
-        ack,
-        input,
+        ack: posted.ack,
+        input: posted.postedInput,
         origin,
         turnOrigin: resolved.turnOrigin,
         text,
@@ -3136,6 +3260,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (origin !== undefined && current === undefined && !tabStillOpen)
       return true
     if (origin?.id === undefined) return false
+    if (
+      origin.tabInstanceId !== undefined &&
+      current?.tabInstanceId === origin.tabInstanceId &&
+      current.id !== undefined
+    )
+      return false
     return current?.id !== origin.id
   }
 
@@ -5228,7 +5358,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
     ) {
       if (trackRunApproval && cause === 'reconnect')
-        trackApprovalRecoveryOutcome(pendingAsk.ask_id, turn, cause, 'retired')
+        trackRetiredApprovalSkipped(pendingAsk.ask_id, turn, cause)
       return
     }
     if (!shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)) return
@@ -5249,7 +5379,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (trackRunApproval)
         trackApprovalRecoveryOutcome(
           pendingAsk.ask_id,
-          turn,
+          recoveryTelemetryTurnId(turn),
           cause,
           'not_found'
         )
@@ -5258,6 +5388,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     recordDeliveredAsk(pendingAsk.ask_id)
     if (!wasDeliveredBefore)
       reportRestoredApproval(turn, pendingAsk.ask_id, cause, trackRunApproval)
+    else if (trackRunApproval)
+      trackApprovalRecoveryOutcome(
+        pendingAsk.ask_id,
+        recoveryTelemetryTurnId(turn),
+        cause,
+        'restored'
+      )
   }
 
   function trackApprovalRecoveryAttempted(
@@ -5275,7 +5412,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function trackApprovalRecoveryOutcome(
     askId: string,
-    turn: LiveTurn,
+    turnId: string,
     cause: RecoveryCause,
     outcome: AgentRunApprovalRecoveryOutcome
   ): void {
@@ -5283,9 +5420,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return
     useTelemetry()?.trackAgentRunApprovalRecoveryOutcome({
       ask_id: askId,
-      turn_id: recoveryTelemetryTurnId(turn),
+      turn_id: turnId,
       cause,
       outcome
+    })
+  }
+
+  function trackRetiredApprovalSkipped(
+    askId: string,
+    turn: LiveTurn,
+    cause: RecoveryCause
+  ): void {
+    if (!recordAnswerReport(approvalRecoverySkips, askId)) return
+    useTelemetry()?.trackAgentRunApprovalRecoverySkipped({
+      ask_id: askId,
+      turn_id: recoveryTelemetryTurnId(turn),
+      cause,
+      reason: 'retired'
     })
   }
 
@@ -5325,15 +5476,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): void {
     const key = lateAskReportKey(turn.threadId, askId)
     withdrawLateAskReport(turn.threadId, askId)
+    const telemetryTurnId = recoveryTelemetryTurnId(turn)
     lateAskReports.set(key, {
       threadId: turn.threadId,
+      askId,
       messageId: turn.messageId,
-      turn,
+      telemetryTurnId,
       cause,
       trackRunApproval,
       timer: setTimeout(() => {
         lateAskReports.delete(key)
-        sendRestoredApprovalReport(turn, askId, cause, trackRunApproval)
+        sendRestoredApprovalReport(
+          turn,
+          telemetryTurnId,
+          askId,
+          cause,
+          trackRunApproval
+        )
       }, LATE_ASK_FRAME_GRACE_MS)
     })
   }
@@ -5369,7 +5528,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (scheduled === undefined || !scheduled.trackRunApproval) return
     trackApprovalRecoveryOutcome(
       askId,
-      scheduled.turn,
+      scheduled.telemetryTurnId,
       scheduled.cause,
       'superseded'
     )
@@ -5385,12 +5544,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function sendRestoredApprovalReport(
     turn: LiveTurn,
+    telemetryTurnId: string,
     askId: string,
     cause: RecoveryCause,
     trackRunApproval: boolean
   ): void {
     if (trackRunApproval)
-      trackApprovalRecoveryOutcome(askId, turn, cause, 'restored')
+      trackApprovalRecoveryOutcome(askId, telemetryTurnId, cause, 'restored')
     reportError(
       new Error('Agent approval ask was missing from the panel when polled'),
       {

@@ -21,6 +21,7 @@ import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { AgentInputMethod } from '@comfyorg/telemetry/types'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { NodeAskInputMethod } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
@@ -41,6 +42,7 @@ import {
   insertComposerReference
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
+import { findLast } from '@/utils/arrayUtil'
 import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
@@ -125,6 +127,7 @@ export interface GateHoldSnapshot {
   targetInstanceId: string | null
   promptOrigin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
+  external?: boolean
 }
 
 interface GateHold {
@@ -488,7 +491,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (
       !next.text.trim() &&
       references.length === 0 &&
-      promptOrigin.value === 'suggestion'
+      (promptOrigin.value === 'suggestion' ||
+        promptOrigin.value === 'selection_toolbox' ||
+        promptOrigin.value === 'selection_toolbox_suggestion')
     ) {
       promptOrigin.value = 'typed'
       starterPrompt.value = null
@@ -942,6 +947,22 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         assetsById.delete(id)
         retiredAssets.add(id)
       }
+  }
+
+  function markNodeAskPrompt(origin: NodeAskInputMethod): void {
+    promptOrigin.value = origin
+    starterPrompt.value = null
+  }
+
+  function startExternalGateHold(
+    clientMessageId: string,
+    snapshot: GateHoldSnapshot,
+    backup: PendingSendBackupInput = {}
+  ): number {
+    holdPendingSendDraft(clientMessageId, backup)
+    const id = ++nextGateHoldId
+    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
+    return id
   }
 
   function startGateHold(
@@ -1570,7 +1591,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (restoredDraftChats.has(chatKey)) return
     restoredDraftChats.add(chatKey)
     if (hasDraft.value) return
-    const saved = readSavedDrafts().findLast((entry) =>
+    const saved = findLast(readSavedDrafts(), (entry) =>
       isSavedDraftFor(entry, owner)
     )
     if (saved === undefined) return
@@ -1635,6 +1656,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     applyEditorPrompt,
     resolveSkillMetadata,
     markSuggestedPrompt,
+    markNodeAskPrompt,
     replacePrompt,
     restorePrompt,
     replaceDraft,
@@ -1657,6 +1679,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     onAssetPreviewUpdated: assetPreviewUpdated.on,
     releaseUnusedAssets,
     startGateHold,
+    startExternalGateHold,
     releaseGateHold,
     cancelGateHold,
     restoreSubmissionMeta,

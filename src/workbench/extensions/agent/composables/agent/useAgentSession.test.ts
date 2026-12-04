@@ -98,6 +98,22 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
         preference: AgentRunModePreference
       ): Promise<AgentRunModePreference> => preference
     ),
+    getModelFeatures: vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        schema: 1 as const,
+        enabled: false,
+        selections: []
+      }
+    })),
+    putModelPreference: vi.fn(async ({ option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
+    putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
       complete: true
@@ -6907,7 +6923,146 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('reports a retired recovery outcome only once across repeated polls', async () => {
+  it('records an outcome when recovery redraws a card the socket had delivered', async () => {
+    vi.useFakeTimers()
+    try {
+      let parked = false
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          parked ? parkedRow() : unparkedRow()
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(approvalParts(session)).toHaveLength(0)
+
+      parked = true
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(approvalParts(session)).toHaveLength(1)
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryAttempted
+      ).toHaveBeenCalledOnce()
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored'
+      })
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records the outcome when the panel closes before the delayed recovery report', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = parkedOnApprovalRest()
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session)).toHaveLength(1)
+      session.stop()
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored'
+      })
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // A hydrated turn renders under its user-row turn id but is addressed on
+  // the wire by its assistant row id. If the turn settles during the
+  // late-frame wait, a fresh lookup can only find the wire id, so the
+  // outcome must keep the id its attempt was reported under.
+  it.for(['grace elapses', 'panel closes'] as const)(
+    'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
+    async (ending) => {
+      vi.useFakeTimers()
+      try {
+        const assistantRow = (
+          pendingAsk?: NonNullable<AgentMessages[number]['pending_ask']>
+        ): AgentMessages[number] => ({
+          ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
+          content: {},
+          status: 'streaming',
+          ...(pendingAsk === undefined ? {} : { pending_ask: pendingAsk })
+        })
+        const getMessages = vi
+          .fn<() => Promise<AgentMessages>>()
+          .mockResolvedValueOnce([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow()
+          ])
+          .mockResolvedValue([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow({ ...PARKED_ASK, message_id: 'row-h' })
+          ])
+        const { source, emit, status } = fakeEvents()
+        localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+        const session = useAgentSession({
+          rest: fakeRest({ getMessages }),
+          events: source
+        })
+        session.start()
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session)).toHaveLength(1)
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryAttempted
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate'
+        })
+
+        emit(done('row-h'))
+        if (ending === 'panel closes') session.stop()
+        await vi.advanceTimersByTimeAsync(2_001)
+
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryOutcome
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate',
+          outcome: 'restored'
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('reports a skipped retired ask once, apart from attempts and outcomes', async () => {
     vi.useFakeTimers()
     try {
       const rest = parkedOnApprovalRest()
@@ -6927,13 +7082,19 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoverySkipped
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'retired'
+        reason: 'retired'
       })
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryAttempted
+      ).not.toHaveBeenCalled()
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }
@@ -8537,6 +8698,160 @@ describe('useAgentSession (v1 composition root)', () => {
       thread_id: null,
       client_session_id: expect.any(String)
     })
+  })
+
+  it('allows the same open tab instance to transition to a new workflow id discovered during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 't-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-new'
+    }))
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted,
+        prepare: async () => {
+          context = {
+            id: 'wf-new',
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'continue after rename',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-new-id'
+    )
+
+    expect(sent).toBe(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage.mock.calls[0][1]).toMatchObject({ workflowId: 'wf-new' })
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-new',
+      expect.objectContaining({
+        id: 'wf-new',
+        tabPath: 'workflows/renamed.json',
+        tabInstanceId: 'tab-1'
+      }),
+      null
+    )
+  })
+
+  it('still refuses when the same open tab instance loses its workflow id during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted: vi.fn(),
+        prepare: async () => {
+          context = {
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'lost id during prepare',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-lost-id'
+    )
+
+    expect(sent).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'target_unavailable',
+          message: 'This workflow target is no longer available.'
+        }
+      }
+    })
+  })
+
+  it('resolves the accepted background tab workflow id against the tab live path when renamed mid-post', async () => {
+    let livePath = 'workflows/Unsaved Workflow.json'
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const onBackgroundTurnAccepted = vi.fn()
+    const bindingStore = useAgentWorkflowTabBindingStore()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: vi.fn(
+          () =>
+            new Promise<AgentTurnAccepted>((resolve) => {
+              resolvePost = resolve
+            })
+        )
+      }),
+      events: fakeEvents().source,
+      onBackgroundTurnAccepted,
+      workflow: {
+        current: () => ({
+          tabPath: livePath,
+          tabInstanceId: 'tab-rename-mid-post',
+          canMint: true
+        }),
+        adopted: (workflowId) => {
+          bindingStore.bind(workflowId, livePath)
+        },
+        liveTabPath: () => livePath,
+        hasTab: () => true
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage('start on unsaved')
+    await vi.waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+    session.newChat(undefined, 'blank-other')
+    livePath = 'workflows/Renamed Mid Post.json'
+    resolvePost({
+      thread_id: 'th-bg-rename',
+      message_id: 'msg-bg-rename',
+      workflow_id: 'wf-minted-bg'
+    })
+
+    await sending
+    expect(bindingStore.tabPathFor('wf-minted-bg')).toBe(
+      'workflows/Renamed Mid Post.json'
+    )
+    expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        thread_id: 'th-bg-rename',
+        workflow_id: 'wf-minted-bg'
+      }),
+      'start on unsaved',
+      'wf-minted-bg',
+      expect.any(String)
+    )
   })
 
   it('(h10c) once the re-flagged mint is adopted, the next turn names it instead of minting again', async () => {
@@ -16609,6 +16924,282 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
       'th-a'
     )
+    session.stop()
+  })
+
+  it('forwards modelSelection on postMessage and omits it when Default returns undefined', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel
+    })
+
+    await session.sendMessage('run fast')
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'run fast',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    selectedModel = undefined
+    await session.sendMessage('run default')
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    session.stop()
+  })
+
+  it('refreshes options and silently retries once with the default selection when postMessage returns 422 model_unavailable', async () => {
+    let resolveRefresh!: () => void
+    const onModelUnavailable = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve
+        })
+    )
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockResolvedValueOnce({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    const sending = session.sendMessage('try removed model')
+    await vi.waitFor(() => expect(onModelUnavailable).toHaveBeenCalledOnce())
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'try removed model',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    resolveRefresh()
+    expect(await sending).toBe(true)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: 'try removed model'
+    })
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value[0]).toMatchObject({
+      role: 'user',
+      text: 'try removed model'
+    })
+    expect(session.entries.value[0]).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('surfaces the existing generic send error without a second retry when the default retry also fails', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('try removed model')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'try removed model',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('does not retry across workspaces if the active workspace changes while refreshing model options', async () => {
+    let activeWorkspace = 'ws-1'
+    const onModelUnavailable = vi.fn(async () => {
+      activeWorkspace = 'ws-2'
+    })
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => activeWorkspace,
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('switch workspace mid-retry')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    session.stop()
+  })
+
+  it('skips the 422 model_unavailable retry when no modelSelection was sent', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => undefined,
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('send with default')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: undefined
+    })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'send with default',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    let resolvePrepare!: () => void
+    const prepare = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrepare = resolve
+        })
+    )
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel,
+      workflow: {
+        current: () => undefined,
+        adopted: vi.fn(),
+        prepare
+      }
+    })
+
+    const sending = session.sendMessage('captured before prepare')
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1))
+
+    selectedModel = {
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    }
+    resolvePrepare()
+    await sending
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'captured before prepare',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
     session.stop()
   })
 })
