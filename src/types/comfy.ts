@@ -79,6 +79,11 @@ type Widgets = Record<string, CustomComfyWidgetConstructor>
 export interface QueuePromptOptions {
   queueNodeIds?: NodeExecutionId[]
   intent?: WorkflowQueueIntent
+  submission?: {
+    promptId: string
+    prepare: (output: ComfyApiWorkflow) => ComfyApiWorkflow | undefined
+    settle: (outcome: 'accepted' | 'rejected' | 'unknown') => void
+  }
 }
 
 export interface LoadGraphDataOptions {

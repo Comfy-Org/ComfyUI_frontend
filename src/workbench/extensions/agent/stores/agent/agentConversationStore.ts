@@ -822,7 +822,10 @@ export const useAgentConversationStore = defineStore(
     }
 
     function setThreadId(id: string | null): void {
-      if (id !== threadId.value) forgetAllApprovals()
+      if (id !== threadId.value) {
+        forgetAllApprovals()
+        latestWorkflowId.value = undefined
+      }
       threadId.value = id
     }
 
@@ -3241,6 +3244,15 @@ export const useAgentConversationStore = defineStore(
       return replaced
     }
 
+    function recordThreadWorkflow(
+      targetThreadId: string,
+      workflowId: string
+    ): void {
+      const known = knownChats.get(targetThreadId)
+      if (known) known.latestWorkflowId = workflowId
+      if (threadId.value === targetThreadId) latestWorkflowId.value = workflowId
+    }
+
     function recordAcceptedTurn(input: {
       threadId: string
       turnId: TurnId
@@ -3253,36 +3265,39 @@ export const useAgentConversationStore = defineStore(
       workflowReferences?: WorkflowReference[]
     }): void {
       let known = knownChats.get(input.threadId)
-      if (!known && !input.createdHere) return
-      known ??= {
-        createdHere: true,
-        fetchedFromServer: false,
-        version: 0,
-        baseHistory: [],
-        latestWorkflowId: input.workflowId,
-        localTurns: []
+      if (known || input.createdHere) {
+        known ??= {
+          createdHere: true,
+          fetchedFromServer: false,
+          version: 0,
+          baseHistory: [],
+          latestWorkflowId: input.workflowId,
+          localTurns: []
+        }
+        known.version += 1
+        if (input.workflowId !== undefined)
+          known.latestWorkflowId = input.workflowId
+        const prompt = parseSkillReferenceText(
+          input.text,
+          input.workflowReferences
+        )
+        const replaced = upsertLocalTurn(known, {
+          turnId: input.turnId,
+          clientMessageId: input.clientMessageId,
+          userText: prompt.text,
+          attachments: input.attachments,
+          tags: input.tags,
+          workflowReferences: input.workflowReferences?.length
+            ? prompt.workflowReferences
+            : undefined,
+          skillReference: prompt.skillReference,
+          message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
+        })
+        touchKnownChatEntry(input.threadId, known)
+        if (replaced) revokeDetachedPreviews([replaced])
       }
-      known.version += 1
-      if (input.workflowId !== undefined)
-        known.latestWorkflowId = input.workflowId
-      const prompt = parseSkillReferenceText(
-        input.text,
-        input.workflowReferences
-      )
-      const replaced = upsertLocalTurn(known, {
-        turnId: input.turnId,
-        clientMessageId: input.clientMessageId,
-        userText: prompt.text,
-        attachments: input.attachments,
-        tags: input.tags,
-        workflowReferences: input.workflowReferences?.length
-          ? prompt.workflowReferences
-          : undefined,
-        skillReference: prompt.skillReference,
-        message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
-      })
-      touchKnownChatEntry(input.threadId, known)
-      if (replaced) revokeDetachedPreviews([replaced])
+      if (threadId.value === input.threadId && input.workflowId !== undefined)
+        latestWorkflowId.value = input.workflowId
     }
 
     function syncKnownTurnMessage(
@@ -3761,8 +3776,10 @@ export const useAgentConversationStore = defineStore(
         skipSnapshotTurns: skipSnapshotTurnsOf(id, known.localTurns)
       })
       recordDisplayedTurnAliases(serverTurnToLocal)
-      latestWorkflowId.value ??= known.latestWorkflowId
-      known.latestWorkflowId = latestWorkflowId.value ?? known.latestWorkflowId
+      const resolvedWorkflowId =
+        latestWorkflowId.value ?? known.latestWorkflowId
+      known.latestWorkflowId = resolvedWorkflowId
+      latestWorkflowId.value = resolvedWorkflowId
       return overlayLocalTurnsOnScreen(id, known, aligned, settledServerTurns)
     }
 
@@ -3956,6 +3973,7 @@ export const useAgentConversationStore = defineStore(
       hasApprovalShown,
       reset,
       hydrate,
+      recordThreadWorkflow,
       recordAcceptedTurn,
       bumpKnownChatVersion,
       knownChatVersion,

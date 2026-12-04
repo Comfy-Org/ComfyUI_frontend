@@ -80,19 +80,27 @@ const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
 
 const deploymentPickStore = useDeploymentPickStore()
 const checkedWorkflow = openWorkflowForCheck(missingNodes)
-const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
-  const current = workflowDeploymentOffer(
+const currentOffer = computed<WorkflowDeploymentOffer>(() =>
+  workflowDeploymentOffer(
     deploymentPickStore.deployments,
     markFor,
     checkedWorkflow,
     { couldNotCheck: couldNotCheck.value }
   )
-  if (!shownOffer) return current
-  const keepShown =
+)
+const savedOffer = computed<WorkflowDeploymentOffer>((saved) => {
+  const current = currentOffer.value
+  if (!saved) return current
+  const keepSaved =
     workflowStore.activeWorkflow !== openedWorkflow ||
     (current.kind === 'unchecked' && checkStillPending())
-  return keepShown ? withCurrentDeployments(shownOffer, current) : current
+  return keepSaved ? saved : current
 })
+const offer = computed<WorkflowDeploymentOffer>(() =>
+  savedOffer.value === currentOffer.value
+    ? currentOffer.value
+    : withCurrentDeployments(savedOffer.value, currentOffer.value)
+)
 
 function shownAs(kind: CustomDeploymentOfferKind): BuildOfferShown {
   const basis =
@@ -118,11 +126,11 @@ function createClicked() {
 }
 
 function withCurrentDeployments(
-  shownOffer: WorkflowDeploymentOffer,
+  saved: WorkflowDeploymentOffer,
   current: WorkflowDeploymentOffer
 ): WorkflowDeploymentOffer {
-  if (shownOffer.kind !== 'switch') return shownOffer
-  const choices = shownOffer.choices.flatMap(({ deployment, mark }) => {
+  if (saved.kind !== 'switch') return saved
+  const choices = saved.choices.flatMap(({ deployment, mark }) => {
     const listed = deploymentPickStore.deployments.find(
       (d) => d.deployment_id === deployment.deployment_id
     )
