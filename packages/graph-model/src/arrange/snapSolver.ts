@@ -18,7 +18,7 @@ type XAnchor = 'left' | 'center' | 'right'
 type YAnchor = 'top' | 'body' | 'middle' | 'bottom'
 type Anchor = XAnchor | YAnchor
 
-type SnapKind = 'wire' | 'spacing' | 'edge'
+type SnapKind = 'wire' | 'spacing' | 'edge' | 'size'
 
 export interface WireAnchor {
   mine: Point2D
@@ -29,7 +29,7 @@ export type SmartGuide =
   | { kind: 'line'; axis: Axis; at: number; from: number; to: number }
   | { kind: 'wire'; from: Point2D; to: Point2D }
   | {
-      kind: 'gap'
+      kind: 'gap' | 'size'
       axis: Axis
       from: number
       to: number
@@ -43,6 +43,7 @@ interface SnapLine {
   kind: SnapKind
   value: number
   alignedWith?: VisualBox
+  sizedLike?: VisualBox
   isValid?: (box: VisualBox) => boolean
 }
 
@@ -79,7 +80,8 @@ interface SnapFrame {
 const KIND_PRIORITY: Record<SnapKind, number> = {
   wire: 3,
   spacing: 2,
-  edge: 1
+  edge: 1,
+  size: 1
 }
 
 const SPACING_NEIGHBOR_SCAN = 64
@@ -284,11 +286,40 @@ function addSpacingLines(
   targets: VisualBox[],
   axis: Axis
 ) {
-  const sorted = targets.toSorted((a, b) => a[axis] - b[axis])
+  const sorted = [...targets].sort((a, b) => a[axis] - b[axis])
   for (const [i, first] of sorted.entries()) {
     const next = nextAlong(sorted, i, axis)
     if (next) addSpacingLinesFor(add, first, next, axis)
   }
+}
+
+function sizeGuide(axis: Axis, box: VisualBox): SmartGuide {
+  return axis === 'x'
+    ? { kind: 'size', axis, from: box.x, to: right(box), cross: box.y }
+    : { kind: 'size', axis, from: box.y, to: bottom(box), cross: box.x }
+}
+
+function sizeLines(
+  start: VisualBox,
+  edges: ResizeEdges,
+  target: VisualBox
+): SnapLine[] {
+  function matching(axis: Axis, anchor: Anchor, value: number): SnapLine {
+    return {
+      axis,
+      anchor,
+      value,
+      kind: 'size',
+      sizedLike: target,
+      guides: (box) => [sizeGuide(axis, box), sizeGuide(axis, target)]
+    }
+  }
+  return [
+    edges.x === 'left' && matching('x', 'left', right(start) - target.width),
+    edges.x === 'right' && matching('x', 'right', start.x + target.width),
+    edges.y === 'top' && matching('y', 'top', bottom(start) - target.height),
+    edges.y === 'bottom' && matching('y', 'bottom', start.y + target.height)
+  ].filter((line) => line !== false)
 }
 
 function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
@@ -313,10 +344,15 @@ function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
   })
 }
 
+/** Indexes snap lines for `targets`; `resize` adds lines that match the width or height of each of its `targets`. */
 export function buildSnapIndex(
   targets: SnapTarget[],
   options: SnapOptions,
-  wiring?: { movingStart: VisualBox; wires: WireAnchor[] }
+  moving?: {
+    movingStart: VisualBox
+    wires?: WireAnchor[]
+    resize?: { edges: ResizeEdges; targets: VisualBox[] }
+  }
 ): SnapIndex {
   const lines: SnapIndex['lines'] = { x: {}, y: {} }
   function add(line: SnapLine) {
@@ -336,8 +372,12 @@ export function buildSnapIndex(
     if (!options.horizontalSpacingOnly)
       addSpacingLines(add, regularTargets, 'y')
   }
-  if (options.wires && wiring)
-    wireLines(wiring.movingStart, wiring.wires).forEach(add)
+  if (options.wires && moving?.wires)
+    wireLines(moving.movingStart, moving.wires).forEach(add)
+  const resize = moving?.resize
+  if (options.edges && moving && resize)
+    for (const target of resize.targets)
+      sizeLines(moving.movingStart, resize.edges, target).forEach(add)
   return { lines }
 }
 
@@ -444,22 +484,28 @@ export interface SnapResult {
   guides: SmartGuide[]
 }
 
-function nearestAlignment(
+function boxDistance(a: VisualBox, b: VisualBox): number {
+  return Math.hypot(crossDistance(a, b, 'x'), crossDistance(a, b, 'y'))
+}
+
+function nearestAt(
   index: SnapIndex,
   line: SnapLine,
   target: VisualBox,
-  box: VisualBox
+  targetOf: (line: SnapLine) => VisualBox | undefined,
+  distanceTo: (target: VisualBox) => number
 ): SnapLine {
   let nearest = line
-  let nearestDistance = crossDistance(box, target, line.axis)
+  let nearestDistance = distanceTo(target)
   const sameValue = linesWithin(
     index.lines[line.axis][line.anchor],
     line.value,
     ALIGNED_EPSILON
   )
   for (const other of sameValue) {
-    if (!other.alignedWith) continue
-    const distance = crossDistance(box, other.alignedWith, line.axis)
+    const otherTarget = targetOf(other)
+    if (!otherTarget) continue
+    const distance = distanceTo(otherTarget)
     if (distance < nearestDistance)
       [nearest, nearestDistance] = [other, distance]
   }
@@ -471,10 +517,23 @@ function winnerGuides(
   { line }: Candidate,
   box: VisualBox
 ): SmartGuide[] {
-  const shown = line.alignedWith
-    ? nearestAlignment(index, line, line.alignedWith, box)
-    : line
-  return shown.guides(box)
+  if (line.alignedWith)
+    return nearestAt(
+      index,
+      line,
+      line.alignedWith,
+      (other) => other.alignedWith,
+      (target) => crossDistance(box, target, line.axis)
+    ).guides(box)
+  if (line.sizedLike)
+    return nearestAt(
+      index,
+      line,
+      line.sizedLike,
+      (other) => other.sizedLike,
+      (target) => boxDistance(box, target)
+    ).guides(box)
+  return line.guides(box)
 }
 
 function holdsAt(winner: Candidate, box: VisualBox) {
