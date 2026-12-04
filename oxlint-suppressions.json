@@ -56,7 +56,7 @@
   },
   "packages/api-client/src/ComfyApi.ts": {
     "comfy/no-new-error-throw": {
-      "count": 13
+      "count": 14
     }
   },
   "packages/api-client/src/abortSignal.ts": {
@@ -64,24 +64,19 @@
       "count": 1
     }
   },
-  "packages/api-client/src/fetchJobs.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 2
-    }
-  },
   "packages/api-client/src/fetchWithRetry.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
     }
   },
+  "packages/api-client/src/jobs/fetchJobs.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 2
+    }
+  },
   "packages/settings-core/src/settingStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
-    }
-  },
-  "packages/telemetry/src/redactTelemetryUrls.ts": {
-    "regexp/no-dupe-characters-character-class": {
-      "count": 13
     }
   },
   "packages/viewport3d/src/load3d/HDRIManager.test.ts": {
@@ -126,7 +121,7 @@
   },
   "src/components/graph/GraphCanvas.vue": {
     "comfy/no-new-error-throw": {
-      "count": 3
+      "count": 4
     }
   },
   "src/components/graph/NodeTooltip.test.ts": {
@@ -182,11 +177,6 @@
   "src/composables/node/useNodeDragToCanvas.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 3
-    }
-  },
-  "src/composables/queue/useJobList.ts": {
-    "comfy/no-reexports": {
-      "count": 1
     }
   },
   "src/composables/useCoreCommands.test.ts": {
@@ -265,11 +255,6 @@
     }
   },
   "src/extensions/core/load3d/composables/useCameraInfo.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/extensions/core/load3d/exportMenuHelper.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
@@ -367,7 +352,7 @@
   },
   "src/lib/litegraph/src/LiteGraphGlobal.ts": {
     "comfy/no-new-error-throw": {
-      "count": 3
+      "count": 2
     },
     "comfy/no-positional-boolean-params": {
       "count": 3
@@ -459,6 +444,11 @@
       "count": 1
     }
   },
+  "src/lib/litegraph/src/nodeConstruction.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
   "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
     "comfy/no-new-error-throw": {
       "count": 13
@@ -491,16 +481,6 @@
   },
   "src/lib/litegraph/src/subgraph/subgraphUtils.ts": {
     "comfy/no-reexports": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/utils/arrange.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/utils/namedValuesShadowDiffTelemetry.ts": {
-    "comfy/no-positional-boolean-params": {
       "count": 1
     }
   },
@@ -807,7 +787,22 @@
       "count": 6
     }
   },
+  "src/platform/openOnCloud/cloudCompatibilityApi.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
   "src/platform/openOnCloud/localModelUploadApi.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/queue/services/jobOutputCache.test.ts": {
+    "comfy/prefer-array-containing": {
+      "count": 1
+    }
+  },
+  "src/platform/queue/submission/queueSubmission.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
     }
@@ -879,7 +874,7 @@
   },
   "src/platform/workflow/core/services/workflowService.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 3
     }
   },
   "src/platform/workflow/management/stores/comfyWorkflow.ts": {
@@ -897,7 +892,12 @@
   },
   "src/platform/workflow/persistence/base/storageIO.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
+    }
+  },
+  "src/platform/workflow/persistence/composables/useWorkflowPersistenceV2.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
     }
   },
   "src/platform/workflow/sharing/components/ShareWorkflowDialogContent.test.ts": {
@@ -1050,11 +1050,6 @@
   },
   "src/renderer/core/layout/slots/slotIdentifier.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/renderer/core/layout/slots/syncSlotOffsets.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
   },
@@ -1215,7 +1210,7 @@
   },
   "src/scripts/app.ts": {
     "comfy/no-new-error-throw": {
-      "count": 13
+      "count": 12
     },
     "comfy/no-positional-boolean-params": {
       "count": 2
@@ -1259,14 +1254,9 @@
       "count": 1
     }
   },
-  "src/services/jobOutputCache.test.ts": {
-    "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
   "src/services/litegraphService.ts": {
     "comfy/no-new-error-throw": {
-      "count": 3
+      "count": 2
     }
   },
   "src/services/nodeHelpService.ts": {
@@ -1279,11 +1269,6 @@
       "count": 2
     }
   },
-  "src/services/useNewUserService.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
   "src/stores/apiKeyAuthStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1291,7 +1276,7 @@
   },
   "src/stores/authStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 13
+      "count": 14
     }
   },
   "src/stores/bootstrapStore.ts": {
@@ -1394,11 +1379,6 @@
       "count": 1
     }
   },
-  "src/utils/queueUtil.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
   "src/utils/uuid.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1441,7 +1421,7 @@
   },
   "src/workbench/extensions/agent/composables/agent/useAgentSession.ts": {
     "comfy/no-new-error-throw": {
-      "count": 3
+      "count": 5
     },
     "comfy/no-positional-boolean-params": {
       "count": 1
@@ -1494,7 +1474,12 @@
   },
   "src/workbench/extensions/agent/services/agent/agentRestClient.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 4
+    }
+  },
+  "src/workbench/extensions/agent/services/agent/agentTranscriptCache.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
     }
   },
   "src/workbench/extensions/agent/services/agent/targetAwareAgentNavigation.ts": {

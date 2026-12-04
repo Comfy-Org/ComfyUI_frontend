@@ -3,6 +3,7 @@ import type { ComfyApp } from '@/types/comfy'
 
 interface InternalComfyApp extends ComfyApp {
   hasPendingCamera(graph: LGraph): boolean
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void
 }
 
 let instance: InternalComfyApp | undefined

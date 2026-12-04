@@ -62,16 +62,15 @@ export function useSubgraphIoLayout(
     layoutStore.updateNodeSlotOffsets(
       graphId,
       node.id,
-      rows.value.map((row, index) => ({
-        index,
+      rows.value.map((row) => ({
+        index: Number(row.dataset.subgraphPort),
         type: node.slotDirection,
         bounds: portHitRect(
           row.querySelector('[data-port-anchor]') ?? row,
           panelRect,
           scale
         )
-      })),
-      'expanded'
+      }))
     )
     node.arrange()
     canvasStore.canvas?.setDirty(true, true)
@@ -135,5 +134,11 @@ export function useSubgraphIoLayout(
     resize(event, 'SE', { element: panel, position: { x, y } })
   }
 
-  return { style, startResize }
+  function resizeHeight(height: number) {
+    const node = ioNode()
+    const [width] = node.size
+    node.size = [width, height]
+  }
+
+  return { style, startResize, resizeHeight }
 }
