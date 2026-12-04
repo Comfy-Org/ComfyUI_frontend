@@ -4,8 +4,15 @@ import { nextTick } from 'vue'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import {
+  RESULT_MS,
   WORK_MS,
   ask,
+  changeSummary,
+  closeSurface,
+  openSurface,
+  surfaceSize,
+  undo,
+  workingStep,
   askInPanel,
   currentPanelChat,
   panelChatId,
@@ -365,5 +372,99 @@ describe('DES-1270 send to the current panel chat', () => {
     const mine = askInPanel(TAB_A, ['7'], ['KSampler'], 'Mine')
 
     expect(currentPanelChat(TAB_A)?.id).toBe(mine.id)
+  })
+})
+
+describe('DES-1270 task pills', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetChats()
+    options.value = { ...options.value, threadSurface: 'pills' }
+  })
+
+  it('shows the result for a few seconds after a working pill, then collapses to an unseen badge', () => {
+    const { id } = ask(TAB_A, ['1'], ['KSampler'], 'Sharper')
+    openSurface(id, 'pill')
+
+    vi.advanceTimersByTime(WORK_MS)
+
+    expect(chats.value[0].status).toBe('done')
+    expect(chats.value[0].change?.summary).toBe('Steps 20 → 30 · KSampler')
+    expect(chats.value[0].messages.at(-1)?.text).toBe(
+      'Done: Steps 20 → 30 · KSampler'
+    )
+    expect(openCardId.value).toBe(id)
+
+    vi.advanceTimersByTime(RESULT_MS)
+
+    expect(openCardId.value).toBeNull()
+    expect(chats.value[0].status).toBe('done')
+  })
+
+  it('keeps the strip or card open when the task finishes, and counts it as seen', () => {
+    const { id } = ask(TAB_A, ['1'], ['KSampler'], 'Sharper')
+    openSurface(id, 'strip')
+
+    vi.advanceTimersByTime(WORK_MS + RESULT_MS)
+
+    expect(openCardId.value).toBe(id)
+    expect(chats.value[0].status).toBe('seen')
+  })
+
+  it('does not collapse a pill the user expanded before the result timer ran out', () => {
+    const { id } = ask(TAB_A, ['1'], ['KSampler'], 'Sharper')
+    openSurface(id, 'pill')
+    vi.advanceTimersByTime(WORK_MS)
+
+    openSurface(id, 'card')
+    vi.advanceTimersByTime(RESULT_MS)
+
+    expect(openCardId.value).toBe(id)
+  })
+
+  it('always opens the card while the tune shows cards', () => {
+    options.value = { ...options.value, threadSurface: 'card' }
+    const { id } = ask(TAB_A, ['1'], ['KSampler'], 'Sharper')
+
+    openSurface(id, 'pill')
+
+    expect(surfaceSize.value).toBe('card')
+    closeSurface()
+    expect(openCardId.value).toBeNull()
+  })
+
+  it('undo marks the change undone once and notes it in the thread', () => {
+    const { id } = ask(TAB_A, ['1'], ['KSampler'], 'Sharper')
+    finish(id)
+
+    undo(id)
+    undo(id)
+
+    expect(chats.value[0].change).toEqual({
+      summary: 'Steps 20 → 30 · KSampler',
+      undone: true
+    })
+    expect(
+      chats.value[0].messages.filter((m) => m.text.startsWith('Undid'))
+    ).toHaveLength(1)
+  })
+
+  it.for([
+    { titles: ['KSampler'], line: 'Steps 20 → 30 · KSampler' },
+    {
+      titles: ['CLIP Text Encode (Prompt)', 'CLIP Text Encode (Prompt)'],
+      line: 'Added “blurry, soft focus” to the negative prompt · CLIP Text Encode (Prompt) +1'
+    },
+    { titles: ['VAE Decode'], line: 'Updated settings · VAE Decode' }
+  ])('summarises a change on $titles as one line', ({ titles, line }) => {
+    expect(changeSummary(titles)).toBe(line)
+  })
+
+  it('steps the fake change up with each follow-up turn', () => {
+    expect(changeSummary(['KSampler'], 2)).toBe('Steps 30 → 40 · KSampler')
+  })
+
+  it('names the first node in the working step', () => {
+    expect(workingStep(['KSampler', 'VAE Decode'])).toBe('Changing KSampler…')
   })
 })

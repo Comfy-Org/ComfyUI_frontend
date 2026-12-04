@@ -19,6 +19,7 @@ export function inapplicable(
   if (current.sendTo === 'panelChat') {
     hidden.add('actionPrompts')
     hidden.add('cardComposer')
+    hidden.add('threadSurface')
   }
   if (current.canvasPins === 'off') {
     hidden.add('pinStyle')

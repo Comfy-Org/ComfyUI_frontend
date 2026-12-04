@@ -7,6 +7,7 @@ import Button from '@comfyorg/design-system/button/Button'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -19,23 +20,29 @@ import type {
 } from '@/workbench/extensions/agent/proto/des1270'
 import {
   chatForNodes,
+  closeSurface,
   composerFor,
   chatsIn,
   focusRequest,
   markSeen,
   openCardId,
+  openSurface,
   options,
   panelChatId,
   pinShows,
   reply,
   stop,
-  scopeOf
+  scopeOf,
+  surfaceSize,
+  undo
 } from '@/workbench/extensions/agent/proto/des1270'
 
 import CanvasAgentBottomComposer from './CanvasAgentBottomComposer.vue'
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
+import CanvasAgentTaskPill from './CanvasAgentTaskPill.vue'
+import CanvasAgentTaskStrip from './CanvasAgentTaskStrip.vue'
 import { animateToNodes } from './canvasAgentFocus'
 import { useWheelToCanvas } from './canvasAgentWheel'
 import { useCanvasClickOutside } from './useCanvasClickOutside'
@@ -47,6 +54,7 @@ import type { Box, CanvasView, ScreenPoint } from './canvasAgentGeometry'
 import {
   clearOf,
   clearOfSockets,
+  groupAnchor,
   groupPins,
   nodeAnchor,
   pinBox,
@@ -150,6 +158,17 @@ function anchorFor(
   return clearOfSockets(box, socketsOf(node), { maxSteps: 3 })
 }
 
+function taskAnchor(nodes: readonly LGraphNode[]): Box | undefined {
+  if (nodes.length < 2) return anchorFor(nodes)?.box
+  const corner = toScreenPoint(
+    groupAnchor(nodes.map((node) => node.boundingRect)),
+    view()
+  )
+  const box = pinBox(corner, BUTTON)
+  if (lg.low_quality) return box
+  return clearOfSockets(box, nodes.flatMap(socketsOf), { maxSteps: 3 }).box
+}
+
 const dragging = computed(
   () =>
     tick.value >= 0 && (lg.isDragging || layoutStore.isDraggingVueNodes.value)
@@ -209,8 +228,8 @@ const pins = computed(() => {
   const hidden = settingStore.get('Comfy.Agent.CanvasPinsHidden')
   return scopedChats.value.flatMap((chat) => {
     if (!pinShows(chat, { hidden, openId: openCardId.value })) return []
-    const anchor = anchorFor(nodesFor(chat.nodeIds))
-    return anchor ? [{ chat, box: anchor.box }] : []
+    const box = taskAnchor(nodesFor(chat.nodeIds))
+    return box ? [{ chat, box }] : []
   })
 })
 
@@ -253,8 +272,33 @@ function onPin(ids: string[]): void {
     return
   }
   composerFor.value = null
-  openCardId.value = openCardId.value === ids[0] ? null : ids[0]
-  if (openCardId.value) markSeen(openCardId.value)
+  openedBySelection = false
+  if (openCardId.value === ids[0]) return closeSurface()
+  openSurface(ids[0], 'pill')
+  markSeen(ids[0])
+}
+
+const pills = computed(() => options.value.threadSurface === 'pills')
+let openedBySelection = false
+
+const selectionKey = computed(() => triggerIds.value.join())
+
+watch(selectionKey, () => {
+  const ids = triggerIds.value
+  if (!pills.value) return
+  const chat = ids.length ? chatForNodes(scope.value, ids) : undefined
+  if (chat && openCardId.value !== chat.id && !composerFor.value) {
+    openSurface(chat.id, 'pill')
+    markSeen(chat.id)
+    openedBySelection = true
+  } else if (!chat && openedBySelection && surfaceSize.value === 'pill') {
+    closeSurface()
+    openedBySelection = false
+  }
+})
+
+function runWorkflow(): void {
+  void useCommandStore().execute('Comfy.QueuePrompt')
 }
 
 const card = computed(() => {
@@ -264,7 +308,9 @@ const card = computed(() => {
 })
 
 function replyInCard(text: string, attachments?: ReplyAttachments): void {
-  if (card.value) reply(card.value.chat.id, text, attachments)
+  if (!card.value) return
+  reply(card.value.chat.id, text, attachments)
+  if (surfaceSize.value === 'strip') openSurface(card.value.chat.id, 'pill')
 }
 
 function openInPanel(chat: CanvasChat): void {
@@ -286,7 +332,10 @@ useKeepInCanvas(() => composerEl.value)
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
 useCanvasClickOutside(
   cardEl,
-  () => (openCardId.value = null),
+  () => {
+    if (openedBySelection && surfaceSize.value === 'pill') return
+    closeSurface()
+  },
   '[data-testid="canvas-agent-pin"]'
 )
 
@@ -325,6 +374,7 @@ const at = (box: Box) => ({
         :status="group.status"
         :count="group.ids.length"
         :pin-style="options.pinStyle"
+        :task-badge="pills"
         :data-chat-ids="group.ids.join()"
         :label="pinLabel(group.ids)"
         @open="onPin(group.ids)"
@@ -346,12 +396,31 @@ const at = (box: Box) => ({
       class="absolute top-0 left-0"
       :style="at({ ...card.box, left: card.box.left + BUTTON + CARD_GAP })"
     >
-      <CanvasAgentCard
+      <CanvasAgentTaskPill
+        v-if="surfaceSize === 'pill'"
         :chat="card.chat"
-        @close="openCardId = null"
+        @stop="stop(card.chat.id)"
+        @undo="undo(card.chat.id)"
+        @run="runWorkflow"
+        @follow-up="openSurface(card.chat.id, 'strip')"
+        @expand="openSurface(card.chat.id, 'card')"
+      />
+      <CanvasAgentTaskStrip
+        v-else-if="surfaceSize === 'strip'"
+        :chat="card.chat"
+        @reply="replyInCard"
+        @stop="stop(card.chat.id)"
+        @expand="openSurface(card.chat.id, 'card')"
+        @close="closeSurface"
+      />
+      <CanvasAgentCard
+        v-else
+        :chat="card.chat"
+        @close="closeSurface"
         @open-in-panel="openInPanel(card.chat)"
         @reply="replyInCard"
         @stop="stop(card.chat.id)"
+        @collapse="openSurface(card.chat.id, 'strip')"
       />
     </div>
     <CanvasAgentBottomComposer v-if="atBottom && options.reveal !== 'off'" />

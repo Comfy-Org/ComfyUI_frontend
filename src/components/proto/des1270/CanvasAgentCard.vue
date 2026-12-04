@@ -19,6 +19,7 @@ const emit = defineEmits<{
   openInPanel: []
   reply: [text: string, attachments?: ReplyAttachments]
   stop: []
+  collapse: []
 }>()
 
 const { t } = useI18n()
@@ -55,6 +56,16 @@ function onKeydown(event: KeyboardEvent): void {
       <h2 class="m-0 min-w-0 flex-1 truncate text-sm font-medium">
         {{ chat.title }}
       </h2>
+      <Button
+        v-if="options.threadSurface === 'pills'"
+        variant="muted-textonly"
+        size="icon-sm"
+        :tooltip="t('agent.canvas.collapseChat')"
+        :aria-label="t('agent.canvas.collapseChat')"
+        @click="emit('collapse')"
+      >
+        <i aria-hidden="true" class="icon-[lucide--chevron-up]" />
+      </Button>
       <Button variant="muted-textonly" size="sm" @click="emit('openInPanel')">
         {{ t('agent.canvas.openInPanel') }}
       </Button>

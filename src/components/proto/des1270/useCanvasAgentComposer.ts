@@ -13,6 +13,7 @@ import {
   currentPanelChat,
   pendingPanelDraft,
   openCardId,
+  openSurface,
   options,
   panelChatId,
   scopeOf
@@ -73,6 +74,8 @@ export function useCanvasAgentComposer() {
       return sendToPanel(target, scope, text)
     const chat = ask(scope, target.ids, target.titles, text)
     composerFor.value = null
+    if (options.value.threadSurface === 'pills')
+      return openSurface(chat.id, 'pill')
     const toPanel = sent.action && options.value.actionPrompts === 'panel'
     if (!toPanel && !panel.isVisible) return
     panel.view = { screen: 'chat' }

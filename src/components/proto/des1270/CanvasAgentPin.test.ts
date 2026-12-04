@@ -41,3 +41,30 @@ describe('canvas agent pin styles', () => {
     expect(renderPin('buttonDot', status).dot).toBeNull()
   })
 })
+
+describe('canvas agent pin as a task badge', () => {
+  function renderBadge(status: 'working' | 'waiting' | 'done' | 'seen') {
+    render(CanvasAgentPin, {
+      props: { status, label: 'Agent chat', taskBadge: true }
+    })
+    return {
+      check: screen.queryByTestId('canvas-agent-pin-check'),
+      dot: screen.queryByTestId('canvas-agent-pin-dot')
+    }
+  }
+
+  it('shows ✓ and no dot for a finished task not seen yet', () => {
+    const { check, dot } = renderBadge('done')
+
+    expect(check).toBeInTheDocument()
+    expect(dot).not.toBeInTheDocument()
+  })
+
+  it.for(['working', 'seen'] as const)('shows no ✓ while %s', (status) => {
+    expect(renderBadge(status).check).not.toBeInTheDocument()
+  })
+
+  it('keeps the needs-answer dot', () => {
+    expect(renderBadge('waiting').dot).toHaveClass('bg-warning')
+  })
+})

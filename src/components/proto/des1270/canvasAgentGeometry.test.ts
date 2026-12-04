@@ -5,6 +5,7 @@ import {
   groupPins,
   mostUrgent,
   nearestSocketDistance,
+  groupAnchor,
   nodeAnchor,
   bottomComposerSpan,
   pinBox,
@@ -171,5 +172,21 @@ describe('bottom-of-screen composer', () => {
     expect(span.width).toBe(500)
     expect(span.left + span.width).toBe(508)
     expect(span.left).toBe(8)
+  })
+})
+
+describe('groupAnchor', () => {
+  it('marks the top-right of the box around every node, so a task has one pin', () => {
+    expect(
+      groupAnchor([
+        [100, 200, 300, 100],
+        [500, 150, 200, 80],
+        [50, 400, 100, 100]
+      ])
+    ).toEqual([700, 150])
+  })
+
+  it('is the node anchor for a single node', () => {
+    expect(groupAnchor([NODE_BOUNDS])).toEqual(nodeAnchor(NODE_BOUNDS))
   })
 })

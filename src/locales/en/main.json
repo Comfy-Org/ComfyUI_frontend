@@ -6229,7 +6229,17 @@
         "failed": "failed",
         "seen": "finished"
       },
-      "busy": "Comfy Agent is still working. Send your question when it's done."
+      "busy": "Comfy Agent is still working. Send your question when it's done.",
+      "undo": "Undo",
+      "undid": "Undid: {summary}",
+      "run": "Run",
+      "expandChat": "Expand chat",
+      "collapseChat": "Collapse chat",
+      "answer": "Answer",
+      "details": "Details",
+      "needsAnswer": "Needs your answer",
+      "couldNotFinish": "Couldn't finish",
+      "taskSteps": "Agent task: {text}"
     },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",

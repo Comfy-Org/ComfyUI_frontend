@@ -25,7 +25,8 @@ const PRD_M1: Des1270Options = {
   sendTo: 'canvasChat',
   chatLanding: 'hybrid',
   historyTiles: 'tiles',
-  cardComposer: 'mini'
+  cardComposer: 'mini',
+  threadSurface: 'pills'
 }
 
 /** Hidden milestones stay defined but don't show in the tune panel. */

@@ -17,7 +17,10 @@ import {
   finish,
   forceFailed,
   forceWaiting,
+  markSeen,
+  openSurface,
   options,
+  reply,
   resetChats,
   scopeOf,
   seedChat,
@@ -33,6 +36,7 @@ const QUESTION = 'Why do my faces come out blurry?'
 const COPY = {
   title: 'DES-1270 tune',
   scenario: 'Scenario',
+  taskStates: 'Task states (pills)',
   reset: 'Reset',
   agent: 'Fake agent (latest chat)',
   milestone: 'Milestone',
@@ -134,6 +138,50 @@ const SCENARIOS: { label: string; run: () => void }[] = [
   { label: 'Workflow with chats', run: () => void workflowWithChats() }
 ]
 
+function taskNodes(): LGraphNode[] {
+  const sampler = canvas().graph?.nodes.find((n) => n.type === 'KSampler')
+  return sampler ? [sampler] : prompts().slice(0, 1)
+}
+
+const TASK_ASK = 'Make it sharper'
+const TASK_FOLLOW_UP = 'Actually go to 40 steps'
+
+function seedTask(
+  size: 'pill' | 'strip' | 'card' | null,
+  status: PinStatus = 'done',
+  followUp = false
+): void {
+  const nodes = taskNodes()
+  if (!scope.value || !nodes.length) return
+  resetChats(scope.value)
+  const chat = seedChat(
+    scope.value,
+    ids(nodes),
+    titles(nodes),
+    TASK_ASK,
+    status
+  )
+  if (followUp) {
+    reply(chat.id, TASK_FOLLOW_UP)
+    finish(chat.id)
+  }
+  canvas().deselectAll()
+  show(nodes)
+  if (!size) return
+  openSurface(chat.id, size)
+  if (size !== 'pill') markSeen(chat.id)
+}
+
+const TASK_SCENARIOS: { label: string; run: () => void }[] = [
+  { label: 'Working pill', run: () => seedTask('pill', 'working') },
+  { label: 'Result pill', run: () => seedTask('pill') },
+  { label: '✓ badge', run: () => seedTask(null) },
+  { label: 'Follow-up strip', run: () => seedTask('strip', 'done', true) },
+  { label: 'Expanded thread', run: () => seedTask('card', 'done', true) },
+  { label: 'Needs answer pill', run: () => seedTask('pill', 'waiting') },
+  { label: 'Failed pill', run: () => seedTask('pill', 'failed') }
+]
+
 const AGENT: { label: string; run: () => void }[] = [
   { label: 'Finish now', run: () => finish(scope.value) },
   { label: 'Ask a question', run: () => forceWaiting(scope.value) },
@@ -201,6 +249,14 @@ const GROUPS = [
     choices: [
       { value: 'canvasChat', label: 'Canvas chat' },
       { value: 'panelChat', label: 'Current panel chat' }
+    ]
+  },
+  {
+    key: 'threadSurface',
+    label: 'Chat on canvas',
+    choices: [
+      { value: 'card', label: 'Card' },
+      { value: 'pills', label: 'Pill → strip → card' }
     ]
   },
   {
@@ -403,6 +459,23 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <div class="flex flex-wrap gap-1">
           <Button
             v-for="s in SCENARIOS"
+            :key="s.label"
+            size="sm"
+            variant="secondary"
+            :data-scenario="s.label"
+            @click="s.run"
+            >{{ s.label }}</Button
+          >
+        </div>
+      </section>
+      <section
+        v-if="options.threadSurface === 'pills'"
+        class="flex flex-col gap-1"
+      >
+        <span class="text-muted-foreground">{{ COPY.taskStates }}</span>
+        <div class="flex flex-wrap gap-1">
+          <Button
+            v-for="s in TASK_SCENARIOS"
             :key="s.label"
             size="sm"
             variant="secondary"

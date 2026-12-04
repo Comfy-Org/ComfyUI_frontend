@@ -38,6 +38,15 @@ export function nodeAnchor(
   return [bounds[0] + bounds[2], bounds[1]]
 }
 
+/** The top-right corner of the box around several nodes' bounds, so one pin marks the group. */
+export function groupAnchor(
+  bounds: readonly ArrayLike<number>[]
+): readonly [number, number] {
+  const right = Math.max(...bounds.map((b) => b[0] + b[2]))
+  const top = Math.min(...bounds.map((b) => b[1]))
+  return [right, top]
+}
+
 /** Places a pin of `size` just past the anchor: `gap` px right of it and `gap` px above. */
 export function pinBox(anchor: ScreenPoint, size: number, gap = 4): Box {
   return {

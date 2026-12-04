@@ -48,6 +48,7 @@ describe('tune rows that cannot apply', () => {
     const hidden = inapplicable({ ...preset('threads'), sendTo: 'panelChat' })
     expect(hidden.has('actionPrompts')).toBe(true)
     expect(hidden.has('cardComposer')).toBe(true)
+    expect(hidden.has('threadSurface')).toBe(true)
     expect(hidden.has('canvasPins')).toBe(false)
     expect(hidden.has('pinStyle')).toBe(false)
   })

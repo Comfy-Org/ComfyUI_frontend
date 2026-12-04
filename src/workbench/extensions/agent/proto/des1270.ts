@@ -23,6 +23,7 @@ export interface Des1270Options {
   chatLanding: 'off' | 'titleList' | 'hybrid'
   historyTiles: 'rows' | 'tiles'
   cardComposer: 'plain' | 'mini'
+  threadSurface: 'card' | 'pills'
 }
 
 /** The shipped MVP: the tune panel's first milestone and the first-load default. */
@@ -43,7 +44,8 @@ export const MVP_OPTIONS: Des1270Options = {
   sendTo: 'panelChat',
   chatLanding: 'off',
   historyTiles: 'rows',
-  cardComposer: 'plain'
+  cardComposer: 'plain',
+  threadSurface: 'card'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -91,6 +93,13 @@ export interface CanvasChat {
   nodeRemoved?: boolean
   removedIds?: string[]
   held?: boolean
+  change?: TaskChange
+}
+
+/** What a finished task changed, in one line, and whether it was undone. */
+export interface TaskChange {
+  summary: string
+  undone?: boolean
 }
 
 export const WORK_MS = 3000
@@ -110,6 +119,28 @@ export const composerFor = ref<ComposerTarget | null>(null)
 
 /** The chat whose card is open next to its pin. */
 export const openCardId = ref<string | null>(null)
+
+/** How much of the open chat shows: a one-line pill, the follow-up strip, or the whole thread. */
+export type TaskSurface = 'pill' | 'strip' | 'card'
+
+/** The size of the open chat's surface; always `card` unless the tune shows pills. */
+export const surfaceSize = ref<TaskSurface>('card')
+
+/** How long a result pill stays before it collapses to the badge. */
+export const RESULT_MS = 4000
+
+const pillsOn = () => options.value.threadSurface === 'pills'
+
+/** Opens a chat's surface at a size; the card size when the tune shows cards. */
+export function openSurface(id: string, size: TaskSurface): void {
+  openCardId.value = id
+  surfaceSize.value = pillsOn() ? size : 'card'
+}
+
+/** Closes whichever chat surface is open. */
+export function closeSurface(): void {
+  openCardId.value = null
+}
 
 /** The canvas chat the side panel shows in place of its own. */
 export const panelChatId = ref<string | null>(null)
@@ -342,8 +373,61 @@ export function finish(idOrScope?: string | null): void {
   const chat = pick(idOrScope)
   if (!chat) return
   stopTimer(chat.id)
-  chat.status = openCardId.value === chat.id ? 'seen' : 'done'
-  chat.messages.push({ role: 'assistant', text: ANSWER })
+  const open = openCardId.value === chat.id
+  const asPill = open && surfaceSize.value === 'pill'
+  chat.status = open && !asPill ? 'seen' : 'done'
+  const turn = chat.messages.filter((m) => m.role === 'user').length
+  chat.change = { summary: changeSummary(chat.nodeTitles, turn) }
+  chat.messages.push({
+    role: 'assistant',
+    text: pillsOn() ? `Done: ${chat.change.summary}` : ANSWER
+  })
+  chat.updatedAt = Date.now()
+  if (asPill) collapseLater(chat.id)
+}
+
+function collapseLater(id: string): void {
+  clearTimeout(collapseTimer)
+  collapseTimer = setTimeout(() => {
+    if (openCardId.value === id && surfaceSize.value === 'pill') closeSurface()
+  }, RESULT_MS)
+}
+
+let collapseTimer: ReturnType<typeof setTimeout> | undefined
+
+const steps = (turn: number) => `Steps ${10 + turn * 10} → ${20 + turn * 10}`
+
+const CHANGES: [RegExp, (turn: number) => string][] = [
+  [/ksampler/i, steps],
+  [/clip text/i, () => 'Added “blurry, soft focus” to the negative prompt'],
+  [/checkpoint|loader/i, () => 'Model → sdxl_base_1.0']
+]
+
+/** The fake one-line change for a task on these nodes at its nth turn: what changed, then where. */
+export function changeSummary(nodeTitles: readonly string[], turn = 1): string {
+  const first = nodeTitles[0] ?? 'Workflow'
+  const change = CHANGES.find(([pattern]) =>
+    nodeTitles.some((t) => pattern.test(t))
+  )?.[1]
+  const what = change ? change(turn) : 'Updated settings'
+  const more = nodeTitles.length > 1 ? ` +${nodeTitles.length - 1}` : ''
+  return `${what} · ${first}${more}`
+}
+
+/** The fake step line a working task shows. */
+export function workingStep(nodeTitles: readonly string[]): string {
+  return `Changing ${nodeTitles[0] ?? 'the workflow'}…`
+}
+
+/** Undoes a finished task's change; the thread notes it. */
+export function undo(id: string): void {
+  const chat = find(id)
+  if (!chat?.change || chat.change.undone) return
+  chat.change = { ...chat.change, undone: true }
+  chat.messages.push({
+    role: 'assistant',
+    text: `Undid: ${chat.change.summary}`
+  })
   chat.updatedAt = Date.now()
 }
 
