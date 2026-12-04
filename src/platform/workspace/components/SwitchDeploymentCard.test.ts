@@ -1,6 +1,6 @@
 import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -18,6 +18,9 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
+
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 
 import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 
@@ -130,19 +133,26 @@ describe('SwitchDeploymentCard', () => {
     )
   })
 
-  it('puts focus on its title, so a stray key press switches nothing', async () => {
-    const { pick, user } = renderCard()
-    const title = screen.getByRole('heading', {
-      name: 'Run this workflow on a Custom Build'
-    })
-
-    expect(title).toHaveAttribute('autofocus')
-    expect(screen.getByRole('button', { name: 'Switch' })).not.toHaveAttribute(
-      'autofocus'
+  it('lands focus on its title when it opens as a dialog, so Enter and Space switch nothing', async () => {
+    const pinia = getActivePinia()!
+    const pick = vi.spyOn(useDeploymentPickStore(pinia), 'pick')
+    const user = userEvent.setup()
+    render(
+      { components: { GlobalDialog }, template: '<GlobalDialog />' },
+      { global: { plugins: [pinia, i18n] } }
     )
 
-    title.focus()
-    expect(title).toHaveFocus()
+    await openCardDialog(
+      'switch-card-focus',
+      async () => ({ default: SwitchDeploymentCard }),
+      { choices: CHOICES, missing: [] }
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    const title = within(dialog).getByRole('heading', {
+      name: 'Run this workflow on a Custom Build'
+    })
+    await waitFor(() => expect(title).toHaveFocus())
     await user.keyboard('{Enter}')
     await user.keyboard(' ')
 
