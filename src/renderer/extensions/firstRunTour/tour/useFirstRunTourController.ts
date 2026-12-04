@@ -231,9 +231,6 @@ function useFirstRunTourControllerInternal() {
     { capture: true }
   )
 
-  // `tourStarted`, not `activeTour` alone: a reservation given back because no
-  // tour ever opened is not an ending. Arming the nudge on it would point the
-  // user at what to do after a tour they never had.
   watch(
     () => engine.activeTour === 'firstRun' && engine.tourStarted,
     (active) => {
