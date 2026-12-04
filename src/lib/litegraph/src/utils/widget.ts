@@ -8,6 +8,7 @@ import type {
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { UUID } from '@/utils/uuid'
+import { findLastIndex } from '@/utils/arrayUtil'
 
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
@@ -69,7 +70,8 @@ function resolveSeparators(
   groups: ReadonlySet<string>
 ) {
   const chars = Array.from(numberToken)
-  const decimalIndex = chars.findLastIndex(
+  const decimalIndex = findLastIndex(
+    chars,
     (char) =>
       decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char)
   )
@@ -199,12 +201,13 @@ export function deriveWidgetRenderState(
 }
 
 export function resolveNodeRootGraphId(
-  node: Pick<LGraphNode, 'graph'>
-): UUID | undefined
-export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
   fallbackGraphId: UUID
 ): UUID
+export function resolveNodeRootGraphId(
+  node: Pick<LGraphNode, 'graph'>,
+  fallbackGraphId?: UUID
+): UUID | undefined
 export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
   fallbackGraphId?: UUID

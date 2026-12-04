@@ -4,6 +4,7 @@ import {
   KEPT_BUILD_KEY,
   KEPT_BUILD_MAX_AGE_MS,
   advanceBuild,
+  buildRowProgress,
   forgetBuild,
   isInFlight,
   keepBuild,
@@ -141,6 +142,17 @@ describe('keeping a build across a reload', () => {
     expect(readKeptBuild()).toEqual({ ...build, progress: null })
   })
 
+  it('reads back the model names it kept, so a reload lists them again', () => {
+    const build = startFollowing(
+      { ...started, models: ['a.safetensors'] },
+      undefined,
+      { accountId: 'uid-ana', workspaceId: 'ws-1' }
+    )
+    keepBuild(build)
+
+    expect(readKeptBuild()?.models).toEqual(['a.safetensors'])
+  })
+
   it('reads back the Build name it kept', () => {
     const build = startFollowing(
       { ...started, buildName: 'Flux Studio' },
@@ -199,5 +211,118 @@ describe('keeping a build across a reload', () => {
     )
 
     expect(readKeptBuild()).toBeNull()
+  })
+})
+
+describe('buildRowProgress', () => {
+  const MINUTE = 60_000
+
+  function at(
+    stage: FollowedBuild['stage'],
+    progress: FollowedBuild['progress']
+  ): FollowedBuild {
+    return { ...following(), stage, progress, startedAt: NOW - 4 * MINUTE }
+  }
+
+  it.for([
+    {
+      when: 'two of five steps took four minutes',
+      build: at('building', { step: 3, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 40, minutesLeft: 6, deploying: false }
+    },
+    {
+      when: 'two minutes pass inside the third step',
+      build: at('building', { step: 3, of: 5, at: NOW }),
+      now: NOW + 2 * MINUTE,
+      expected: { percent: 40, minutesLeft: 4, deploying: false }
+    },
+    {
+      when: 'the last step is running',
+      build: at('building', { step: 5, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 80, minutesLeft: 1, deploying: false }
+    },
+    {
+      when: 'the first step is running',
+      build: at('building', { step: 1, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 0, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'no step has reported yet',
+      build: at('building', null),
+      now: NOW,
+      expected: { percent: 0, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the step count is zero',
+      build: at('building', { step: 3, of: 0, at: NOW }),
+      now: NOW,
+      expected: { percent: 0, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the step is negative',
+      build: at('building', { step: -2, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 0, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the step runs past the total, still building',
+      build: at('building', { step: 7, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 100, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the step has no report time',
+      build: at('building', { step: 3, of: 5 }),
+      now: NOW,
+      expected: { percent: 40, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the steps take longer than the estimate',
+      build: at('building', { step: 3, of: 5, at: NOW }),
+      now: NOW + 20 * MINUTE,
+      expected: { percent: 40, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'it deploys, with no time from Platform',
+      build: at('deploying', null),
+      now: NOW,
+      expected: { percent: 100, minutesLeft: null, deploying: true }
+    }
+  ])(
+    'reads $expected.percent% and $expected.minutesLeft min when $when',
+    ({ build, now, expected }) => {
+      expect(buildRowProgress(build, now)).toEqual(expected)
+    }
+  )
+
+  it('stamps when each step reports', () => {
+    const build = advanceBuild(following(), {
+      type: 'build-progress',
+      releaseId: 'r-2',
+      step: 2,
+      of: 5,
+      label: 'Installing nodes'
+    })
+    expect(build.progress).toEqual({ step: 2, of: 5, at: NOW })
+  })
+
+  it('keeps the first stamp when the same step reports again', () => {
+    const progress = {
+      type: 'build-progress',
+      releaseId: 'r-2',
+      step: 2,
+      of: 5,
+      label: 'Installing nodes'
+    } as const
+    const first = advanceBuild(following(), progress)
+    vi.setSystemTime(NOW + MINUTE)
+
+    expect(advanceBuild(first, progress).progress?.at).toBe(NOW)
+    expect(advanceBuild(first, { ...progress, step: 3 }).progress?.at).toBe(
+      NOW + MINUTE
+    )
   })
 })

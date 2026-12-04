@@ -56,7 +56,8 @@
     />
     <AppOutput
       v-if="
-        lgraphNode?.constructor?.nodeData?.output_node &&
+        lgraphNode &&
+        nodeDefinition(lgraphNode)?.output_node &&
         isSelectOutputsMode &&
         nodeData.mode === LGraphEventMode.ALWAYS &&
         !hasAnyError
@@ -283,6 +284,7 @@ import { st } from '@/i18n'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -338,7 +340,7 @@ import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/wi
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isVideoResult } from '@/utils/resultItem'
+import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import {
   stripGraphPrefix,
   useWidgetValueStore
@@ -798,9 +800,10 @@ const nodeOutputs = useNodeOutputStore()
 
 function resolveLGraphNode() {
   const locatorId = nodeLocatorId.value
-  if (!locatorId) return null
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!locatorId || !rootGraph) return null
 
-  return getNodeByLocatorId(useApp().rootGraph, locatorId)
+  return getNodeByLocatorId(rootGraph, locatorId)
 }
 
 const lgraphNode = computed(resolveLGraphNode)

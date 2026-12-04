@@ -115,14 +115,23 @@ import {
   usePlatformFrameStore
 } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformLinkRel,
   platformSurfaceLink
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
-const { session, contentHeight, isLimitShown, isUnanswered, isHidden, build } =
-  storeToRefs(store)
+const pickStore = useDeploymentPickStore()
+const {
+  session,
+  contentHeight,
+  isLimitShown,
+  isSignedOut,
+  isUnanswered,
+  isHidden,
+  followsBuild
+} = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
 const isPreinstall = computed(
@@ -132,13 +141,17 @@ const fitsContentHeight = computed(
   () =>
     isLimitShown.value ||
     isPreinstall.value ||
-    (session.value?.request.step === 'update' && !build.value)
+    (session.value?.request.step === 'update' && !followsBuild.value)
 )
-const fittedHeight = computed(() =>
-  fitsContentHeight.value && contentHeight.value !== null
-    ? { height: `${contentHeight.value}px` }
-    : undefined
-)
+const PREINSTALL_OPENING_HEIGHT = '12rem'
+const fittedHeight = computed(() => {
+  if (!fitsContentHeight.value) return undefined
+  if (contentHeight.value !== null)
+    return { height: `${contentHeight.value}px` }
+  const opensSmall =
+    isPreinstall.value && !isLimitShown.value && !isSignedOut.value
+  return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
+})
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
@@ -165,9 +178,14 @@ watch(
 watch(
   () => store.isResumable(),
   (resumable) => {
-    if (resumable) store.resume()
+    if (resumable) store.followListed()
   },
   { immediate: true }
+)
+
+watch(
+  () => pickStore.deployments,
+  () => store.followListed()
 )
 
 function dismissWhenClosed(open: boolean) {
