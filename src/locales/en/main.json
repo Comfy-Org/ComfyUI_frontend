@@ -6239,7 +6239,25 @@
       "details": "Details",
       "needsAnswer": "Needs your answer",
       "couldNotFinish": "Couldn't finish",
-      "taskSteps": "Agent task: {text}"
+      "taskSteps": "Agent task: {text}",
+      "actor": "{name}: {task}, {status}",
+      "credits": "{count} credit | {count} credits",
+      "openThread": "Open thread",
+      "subagents": "Subagents",
+      "locate": "Show {name}'s nodes",
+      "roster": {
+        "working": "{count} working",
+        "waiting": "{count} needs you | {count} need you",
+        "failed": "{count} failed",
+        "done": "{count} done"
+      },
+      "rosterStatus": {
+        "working": "Working",
+        "waiting": "Needs you",
+        "failed": "Failed",
+        "done": "Done",
+        "seen": "Done"
+      }
     },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",

@@ -2,6 +2,8 @@ import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import {
   options,
@@ -9,8 +11,15 @@ import {
   panelChatId,
   pendingPanelDraft,
   reply,
+  scopeOf,
   startPanelChat
 } from '@/workbench/extensions/agent/proto/des1270'
+import {
+  orchestrate,
+  replyToActor
+} from '@/workbench/extensions/agent/proto/des1270Orchestra'
+
+import { toPlanNodes } from './canvasAgentActors'
 
 const NODE_TOKEN = /@\[Node: [^\]]*\]\s*/g
 
@@ -50,12 +59,36 @@ export function usePanelChatSend() {
     { immediate: true }
   )
 
+  const workflowStore = useWorkflowStore()
+
+  function sendToLead(question: string): boolean {
+    const scope = scopeOf(workflowStore.activeWorkflow)
+    const shown = panelChat.value?.scope === scope ? panelChat.value : undefined
+    if (shown?.actor) replyToActor(shown.id, question)
+    else {
+      const graphNodes = useCanvasStore().getCanvas().graph?.nodes ?? []
+      const lead =
+        scope &&
+        orchestrate(
+          scope,
+          question,
+          toPlanNodes(graphNodes),
+          shown?.subtaskIds ? shown.id : null
+        )
+      if (!lead) return false
+      panelChatId.value = lead.id
+    }
+    composer.clearDraft()
+    return true
+  }
+
   function sendInPanelChat(
     text: string,
     landingScope?: string | null
   ): boolean {
     const nodes = composer.nodes
     const question = text.replace(NODE_TOKEN, '').trim()
+    if (options.value.orchestration === 'actors') return sendToLead(question)
     if (landingScope) {
       panelChatId.value = startPanelChat(
         landingScope,

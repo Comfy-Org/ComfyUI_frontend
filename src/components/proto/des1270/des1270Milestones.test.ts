@@ -23,7 +23,8 @@ const OLD_M1: Des1270Options = {
   chatLanding: 'hybrid',
   historyTiles: 'tiles',
   cardComposer: 'mini',
-  threadSurface: 'pills'
+  threadSurface: 'pills',
+  orchestration: 'off'
 }
 
 const preset = (id: string) =>
@@ -36,10 +37,17 @@ function changedKeys(a: Des1270Options, b: Des1270Options): string[] {
 }
 
 describe('tune milestones', () => {
-  it('lists the MVP, then Agent threads, with M3 hidden', () => {
+  it('lists the MVP, Agent threads, then Orchestrated, with M3 hidden', () => {
     expect(MILESTONES.map((milestone) => milestone.label)).toEqual([
       '1 · MVP (today)',
-      '2 · Agent threads'
+      '2 · Agent threads',
+      '3 · Orchestrated'
+    ])
+  })
+
+  it('makes Orchestrated Agent threads with a lead and subagents', () => {
+    expect(changedKeys(preset('orchestrated')!, OLD_M1)).toEqual([
+      'orchestration'
     ])
   })
 
@@ -101,7 +109,8 @@ describe('tune milestones', () => {
       ])
     ).toEqual([
       ['mvp', 'off', 'rows'],
-      ['threads', 'hybrid', 'tiles']
+      ['threads', 'hybrid', 'tiles'],
+      ['orchestrated', 'hybrid', 'tiles']
     ])
   })
 })

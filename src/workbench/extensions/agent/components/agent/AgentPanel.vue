@@ -238,7 +238,8 @@ const workflowStore = useWorkflowStore()
 const canvasScope = computed(() => scopeOf(workflowStore.activeWorkflow))
 const canvasChats = computed(() => chatsIn(canvasScope.value))
 const canvasSessions = computed(() =>
-  [...canvasChats.value]
+  canvasChats.value
+    .filter((chat) => !chat.actor)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .map((chat) => ({
       id: chat.id,

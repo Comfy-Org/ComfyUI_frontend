@@ -26,7 +26,17 @@ import {
   seedChat,
   seedMockChats
 } from '@/workbench/extensions/agent/proto/des1270'
+import {
+  askActor,
+  failActor,
+  finishActor,
+  holdLead,
+  orchestrate,
+  subtasksOf
+} from '@/workbench/extensions/agent/proto/des1270Orchestra'
 
+import { ACTOR_TONE, toPlanNodes } from './canvasAgentActors'
+import { animateToNodes } from './canvasAgentFocus'
 import type { Milestone } from './des1270Milestones'
 import { MILESTONES, currentMilestone } from './des1270Milestones'
 import { inapplicable } from './tuneRules'
@@ -37,6 +47,8 @@ const COPY = {
   title: 'DES-1270 tune',
   scenario: 'Scenario',
   taskStates: 'Task states (pills)',
+  orchestrated: 'Orchestrated',
+  actors: 'Fake agent (per actor)',
   reset: 'Reset',
   agent: 'Fake agent (latest chat)',
   milestone: 'Milestone',
@@ -182,6 +194,52 @@ const TASK_SCENARIOS: { label: string; run: () => void }[] = [
   { label: 'Failed pill', run: () => seedTask('pill', 'failed') }
 ]
 
+const ORCHESTRA_ASK = 'Make this sharper and cleaner'
+type OrchestraState = 'running' | 'needsYou' | 'done'
+
+function seedOrchestra(state: OrchestraState): void {
+  const here = scope.value
+  const nodes = canvas().graph?.nodes ?? []
+  if (!here || !nodes.length) return
+  resetChats(here)
+  const lead = orchestrate(here, ORCHESTRA_ASK, toPlanNodes(nodes))
+  if (!lead) return
+  holdLead(lead.id)
+  const subs = subtasksOf(lead.id)
+  if (state === 'needsYou') {
+    const asker = subs.find((s) => s.actor?.kind === 'upscaler') ?? subs[0]
+    askActor(asker.id)
+  }
+  if (state === 'done') for (const sub of subs) finishActor(sub.id)
+  canvas().deselectAll()
+  const worked = new Set(subs.flatMap((sub) => sub.nodeIds))
+  animateToNodes(
+    canvas(),
+    nodes.filter((node) => worked.has(String(node.id)))
+  )
+}
+
+const ORCHESTRA_SCENARIOS: { label: string; run: () => void }[] = [
+  { label: '3 tasks running', run: () => seedOrchestra('running') },
+  { label: '…one needs you', run: () => seedOrchestra('needsYou') },
+  { label: '…all done', run: () => seedOrchestra('done') }
+]
+
+const orchestrated = computed(() => options.value.orchestration === 'actors')
+const liveActors = computed(() =>
+  chatsIn(scope.value).flatMap((chat) =>
+    chat.actor && ['working', 'waiting'].includes(chat.status)
+      ? [{ id: chat.id, actor: chat.actor }]
+      : []
+  )
+)
+
+const ACTOR_AGENT: { label: string; run: (id: string) => void }[] = [
+  { label: 'Finish', run: finishActor },
+  { label: 'Ask', run: askActor },
+  { label: 'Fail', run: failActor }
+]
+
 const AGENT: { label: string; run: () => void }[] = [
   { label: 'Finish now', run: () => finish(scope.value) },
   { label: 'Ask a question', run: () => forceWaiting(scope.value) },
@@ -241,6 +299,14 @@ const GROUPS = [
     choices: [
       { value: 'off', label: 'Off' },
       { value: 'list', label: 'List below' }
+    ]
+  },
+  {
+    key: 'orchestration',
+    label: 'Agent work',
+    choices: [
+      { value: 'off', label: 'One chat per task' },
+      { value: 'actors', label: 'Lead + subagents' }
     ]
   },
   {
@@ -485,7 +551,46 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           >
         </div>
       </section>
-      <section class="flex flex-col gap-1">
+      <section v-if="orchestrated" class="flex flex-col gap-1">
+        <span class="text-muted-foreground">{{ COPY.orchestrated }}</span>
+        <div class="flex flex-wrap gap-1">
+          <Button
+            v-for="s in ORCHESTRA_SCENARIOS"
+            :key="s.label"
+            size="sm"
+            variant="secondary"
+            :data-scenario="`Orchestrated: ${s.label}`"
+            @click="s.run"
+            >{{ s.label }}</Button
+          >
+        </div>
+      </section>
+      <section v-if="orchestrated" class="flex flex-col gap-1">
+        <span class="text-muted-foreground">{{ COPY.actors }}</span>
+        <div
+          v-for="{ id, actor } in liveActors"
+          :key="id"
+          class="flex items-center gap-1"
+        >
+          <span
+            aria-hidden="true"
+            :class="
+              cn('size-2 shrink-0 rounded-full', ACTOR_TONE[actor.tone].tag)
+            "
+          />
+          <span class="min-w-0 flex-1 truncate">{{ actor.name }}</span>
+          <Button
+            v-for="a in ACTOR_AGENT"
+            :key="a.label"
+            size="sm"
+            variant="secondary"
+            :data-actor-agent="`${actor.name}:${a.label}`"
+            @click="a.run(id)"
+            >{{ a.label }}</Button
+          >
+        </div>
+      </section>
+      <section v-else class="flex flex-col gap-1">
         <span class="text-muted-foreground">{{ COPY.agent }}</span>
         <div class="flex flex-wrap gap-1">
           <Button

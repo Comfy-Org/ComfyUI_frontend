@@ -26,7 +26,8 @@ const PRD_M1: Des1270Options = {
   chatLanding: 'hybrid',
   historyTiles: 'tiles',
   cardComposer: 'mini',
-  threadSurface: 'pills'
+  threadSurface: 'pills',
+  orchestration: 'off'
 }
 
 /** Hidden milestones stay defined but don't show in the tune panel. */
@@ -37,6 +38,11 @@ interface MilestoneEntry extends Milestone {
 const ALL: readonly MilestoneEntry[] = [
   { id: 'mvp', label: '1 · MVP (today)', preset: MVP_OPTIONS },
   { id: 'threads', label: '2 · Agent threads', preset: PRD_M1 },
+  {
+    id: 'orchestrated',
+    label: '3 · Orchestrated',
+    preset: { ...PRD_M1, orchestration: 'actors' }
+  },
   {
     id: 'm3',
     label: '3 · M3 (PRD)',

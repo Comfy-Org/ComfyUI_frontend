@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { useElementBounding, useEventListener } from '@vueuse/core'
+import { cn } from '@comfyorg/tailwind-utils'
+import {
+  useElementBounding,
+  useEventListener,
+  useIntervalFn
+} from '@vueuse/core'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -36,13 +41,29 @@ import {
   surfaceSize,
   undo
 } from '@/workbench/extensions/agent/proto/des1270'
+import {
+  actorOnCanvas,
+  answerActor,
+  replyToActor,
+  retryActor,
+  stopActor
+} from '@/workbench/extensions/agent/proto/des1270Orchestra'
 
+import CanvasAgentActor from './CanvasAgentActor.vue'
+import CanvasAgentActorCard from './CanvasAgentActorCard.vue'
 import CanvasAgentBottomComposer from './CanvasAgentBottomComposer.vue'
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
 import CanvasAgentTaskPill from './CanvasAgentTaskPill.vue'
 import CanvasAgentTaskStrip from './CanvasAgentTaskStrip.vue'
+import {
+  ACTOR_TONE,
+  GLIDE_MS,
+  glide,
+  groupBox,
+  stackPills
+} from './canvasAgentActors'
 import { animateToNodes } from './canvasAgentFocus'
 import { useWheelToCanvas } from './canvasAgentWheel'
 import { useCanvasClickOutside } from './useCanvasClickOutside'
@@ -222,11 +243,15 @@ watch(triggerIds, (ids) => {
   if (inToolbar.value && open && !sameNodes(ids, open.ids)) close()
 })
 
+const orchestrated = computed(() => options.value.orchestration === 'actors')
+const onStage = (chat: CanvasChat) => orchestrated.value && actorOnCanvas(chat)
+
 const pins = computed(() => {
   void tick.value
   if (options.value.canvasPins === 'off') return []
   const hidden = settingStore.get('Comfy.Agent.CanvasPinsHidden')
   return scopedChats.value.flatMap((chat) => {
+    if (onStage(chat)) return []
     if (!pinShows(chat, { hidden, openId: openCardId.value })) return []
     const box = taskAnchor(nodesFor(chat.nodeIds))
     return box ? [{ chat, box }] : []
@@ -286,7 +311,8 @@ const selectionKey = computed(() => triggerIds.value.join())
 watch(selectionKey, () => {
   const ids = triggerIds.value
   if (!pills.value) return
-  const chat = ids.length ? chatForNodes(scope.value, ids) : undefined
+  const match = ids.length ? chatForNodes(scope.value, ids) : undefined
+  const chat = match && !onStage(match) ? match : undefined
   if (chat && openCardId.value !== chat.id && !composerFor.value) {
     openSurface(chat.id, 'pill')
     markSeen(chat.id)
@@ -309,9 +335,107 @@ const card = computed(() => {
 
 function replyInCard(text: string, attachments?: ReplyAttachments): void {
   if (!card.value) return
-  reply(card.value.chat.id, text, attachments)
-  if (surfaceSize.value === 'strip') openSurface(card.value.chat.id, 'pill')
+  const { chat } = card.value
+  if (chat.actor) replyToActor(chat.id, text)
+  else reply(chat.id, text, attachments)
+  if (surfaceSize.value === 'strip') openSurface(chat.id, 'pill')
 }
+
+function stopChat(chat: CanvasChat): void {
+  if (chat.actor) stopActor(chat.id)
+  else stop(chat.id)
+}
+
+const now = ref(Date.now())
+useIntervalFn(() => {
+  const at = Date.now()
+  const gliding = scopedChats.value.some(
+    (chat) => chat.actor && at - chat.actor.startedAt < GLIDE_MS + 50
+  )
+  if (gliding) now.value = at
+}, 16)
+
+function launchPoint(): ScreenPoint {
+  return {
+    x: canvasLeft.value + lg.canvas.clientWidth / 2,
+    y: canvasTop.value + lg.canvas.clientHeight - 96
+  }
+}
+
+const actors = computed(() => {
+  void tick.value
+  if (!orchestrated.value) return []
+  const at = view()
+  const from = launchPoint()
+  return scopedChats.value.flatMap((chat) => {
+    const actor = chat.actor
+    if (!actor || !actorOnCanvas(chat)) return []
+    const ring = groupBox(
+      nodesFor(chat.nodeIds).map((node) => node.boundingRect),
+      at
+    )
+    if (!ring) return []
+    const point = glide(
+      from,
+      { x: ring.left, y: ring.top },
+      now.value - actor.startedAt
+    )
+    return [{ chat, actor, ring, point }]
+  })
+})
+
+const openActorId = ref<string | null>(null)
+const actorCard = computed(() =>
+  actors.value.find((placed) => placed.chat.id === openActorId.value)
+)
+
+function toggleActor(id: string): void {
+  openActorId.value = openActorId.value === id ? null : id
+  closeSurface()
+}
+
+function answerOpen(choice: string): void {
+  if (!actorCard.value) return
+  answerActor(actorCard.value.chat.id, choice)
+  openActorId.value = null
+}
+
+const freshPills = computed(() => {
+  void tick.value
+  if (!orchestrated.value) return []
+  const at = view()
+  return scopedChats.value.flatMap((chat) => {
+    if (!chat.actor?.fresh || chat.id === openCardId.value) return []
+    const ring = groupBox(
+      nodesFor(chat.nodeIds).map((node) => node.boundingRect),
+      at
+    )
+    return ring ? [{ chat, point: { x: ring.left, y: ring.top } }] : []
+  })
+})
+
+const PILL_MAX = 280
+const pillWidths = new Map<string, number>()
+
+function measurePill(id: string, el: unknown): void {
+  if (el instanceof HTMLElement && el.offsetWidth)
+    pillWidths.set(id, el.offsetWidth)
+}
+
+const stackedPills = computed(() => {
+  const bottoms = stackPills(
+    freshPills.value.map(({ chat, point }) => ({
+      id: chat.id,
+      x: point.x,
+      y: point.y,
+      width: pillWidths.get(chat.id) ?? PILL_MAX
+    }))
+  )
+  return freshPills.value.map(({ chat, point }) => ({
+    chat,
+    point: { x: point.x, y: bottoms.get(chat.id) ?? point.y }
+  }))
+})
 
 function openInPanel(chat: CanvasChat): void {
   panelChatId.value = chat.id
@@ -330,6 +454,12 @@ const composerEl = useTemplateRef<HTMLElement>('composerEl')
 useCanvasClickOutside(composerEl, close)
 useKeepInCanvas(() => composerEl.value)
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
+const actorCardEl = useTemplateRef<HTMLElement>('actorCardEl')
+useCanvasClickOutside(
+  actorCardEl,
+  () => (openActorId.value = null),
+  '[data-testid="canvas-agent-actor"]'
+)
 useCanvasClickOutside(
   cardEl,
   () => {
@@ -341,6 +471,25 @@ useCanvasClickOutside(
 
 const at = (box: Box) => ({
   transform: `translate(${box.left}px, ${box.top}px)`
+})
+
+const ACTOR_GAP = 36
+const STEP_INSET = 80
+const STEP_MIN = 96
+const CARD_ROOM = 320
+
+function actorCardStyle({ x, y }: ScreenPoint) {
+  const above = y - canvasTop.value > CARD_ROOM
+  return {
+    ...at(pointBox({ x, y: above ? y - ACTOR_GAP : y + 4 })),
+    translate: above ? '0 -100%' : undefined
+  }
+}
+const pointBox = ({ x, y }: ScreenPoint): Box => ({
+  left: x,
+  top: y,
+  width: 0,
+  height: 0
 })
 </script>
 
@@ -382,6 +531,78 @@ const at = (box: Box) => ({
     </div>
 
     <div
+      v-for="{ chat, point } in stackedPills"
+      :key="`fresh-${chat.id}`"
+      :ref="(el) => measurePill(chat.id, el)"
+      class="absolute top-0 left-0 w-max"
+      :style="at(pointBox(point))"
+    >
+      <CanvasAgentTaskPill
+        class="-translate-y-full"
+        :style="{ maxWidth: `${PILL_MAX}px` }"
+        :chat
+        @undo="undo(chat.id)"
+        @run="runWorkflow"
+        @follow-up="openSurface(chat.id, 'strip')"
+        @expand="openSurface(chat.id, 'card')"
+      />
+    </div>
+
+    <TransitionGroup
+      leave-active-class="transition-opacity duration-500"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-for="placed in actors"
+        :key="`ring-${placed.chat.id}`"
+        data-testid="canvas-agent-actor-ring"
+        :class="
+          cn(
+            'absolute top-0 left-0 rounded-lg outline-2 transition-opacity outline-dashed',
+            ACTOR_TONE[placed.actor.tone].ring,
+            placed.chat.status === 'working' ? 'opacity-60' : 'opacity-100'
+          )
+        "
+        :style="{
+          ...at(placed.ring),
+          width: `${placed.ring.width}px`,
+          height: `${placed.ring.height}px`
+        }"
+      />
+      <div
+        v-for="placed in actors"
+        :key="placed.chat.id"
+        class="absolute top-0 left-0"
+        :style="at(pointBox(placed.point))"
+      >
+        <CanvasAgentActor
+          :chat="placed.chat"
+          :actor="placed.actor"
+          :expanded="openActorId === placed.chat.id"
+          :room="Math.max(placed.ring.width - STEP_INSET, STEP_MIN)"
+          @open="toggleActor(placed.chat.id)"
+        />
+      </div>
+    </TransitionGroup>
+
+    <div
+      v-if="actorCard"
+      ref="actorCardEl"
+      class="absolute top-0 left-0"
+      :style="actorCardStyle(actorCard.point)"
+    >
+      <CanvasAgentActorCard
+        :chat="actorCard.chat"
+        :actor="actorCard.actor"
+        @answer="answerOpen"
+        @stop="stopActor(actorCard.chat.id)"
+        @retry="retryActor(actorCard.chat.id)"
+        @open-thread="openInPanel(actorCard.chat)"
+        @close="openActorId = null"
+      />
+    </div>
+
+    <div
       v-if="composerFor && composerHere && composerAnchor"
       ref="composerEl"
       class="absolute top-0 left-0"
@@ -399,7 +620,7 @@ const at = (box: Box) => ({
       <CanvasAgentTaskPill
         v-if="surfaceSize === 'pill'"
         :chat="card.chat"
-        @stop="stop(card.chat.id)"
+        @stop="stopChat(card.chat)"
         @undo="undo(card.chat.id)"
         @run="runWorkflow"
         @follow-up="openSurface(card.chat.id, 'strip')"
@@ -409,7 +630,7 @@ const at = (box: Box) => ({
         v-else-if="surfaceSize === 'strip'"
         :chat="card.chat"
         @reply="replyInCard"
-        @stop="stop(card.chat.id)"
+        @stop="stopChat(card.chat)"
         @expand="openSurface(card.chat.id, 'card')"
         @close="closeSurface"
       />
@@ -419,7 +640,7 @@ const at = (box: Box) => ({
         @close="closeSurface"
         @open-in-panel="openInPanel(card.chat)"
         @reply="replyInCard"
-        @stop="stop(card.chat.id)"
+        @stop="stopChat(card.chat)"
         @collapse="openSurface(card.chat.id, 'strip')"
       />
     </div>

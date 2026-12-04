@@ -11,6 +11,8 @@ import {
   relativeTime
 } from '@/components/proto/des1270/chatHistoryMenu'
 import type { ChatRowMeta } from '@/components/proto/des1270/chatHistoryMenu'
+import CanvasAgentRoster from '@/components/proto/des1270/CanvasAgentRoster.vue'
+import { subtasksOf } from '@/workbench/extensions/agent/proto/des1270Orchestra'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 
@@ -132,6 +134,11 @@ function nodesOf(meta: ChatRowMeta | undefined) {
             :status="rowMeta?.(chat.id)?.status"
             :loading="landing.openingId === chat.id"
             @select="emit('select', chat.id)"
+          />
+          <CanvasAgentRoster
+            v-if="subtasksOf(chat.id).length"
+            :lead-id="chat.id"
+            @select="emit('select', $event)"
           />
         </li>
       </ul>

@@ -18,7 +18,9 @@ import {
   panelChatId,
   scopeOf
 } from '@/workbench/extensions/agent/proto/des1270'
+import { orchestrate } from '@/workbench/extensions/agent/proto/des1270Orchestra'
 
+import { toPlanNodes } from './canvasAgentActors'
 import { shiftIntoView } from './canvasAgentGeometry'
 
 /** How a message was sent: `action` for an example prompt that builds or edits. */
@@ -70,6 +72,12 @@ export function useCanvasAgentComposer() {
     const target = composerFor.value
     const scope = scopeOf(workflowStore.activeWorkflow)
     if (!target || !scope) return
+    if (options.value.orchestration === 'actors') {
+      composerFor.value = null
+      const nodes = useCanvasStore().getCanvas().graph?.nodes ?? []
+      orchestrate(scope, text, toPlanNodes(nodes))
+      return
+    }
     if (options.value.sendTo === 'panelChat')
       return sendToPanel(target, scope, text)
     const chat = ask(scope, target.ids, target.titles, text)

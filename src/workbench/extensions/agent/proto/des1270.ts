@@ -24,6 +24,7 @@ export interface Des1270Options {
   historyTiles: 'rows' | 'tiles'
   cardComposer: 'plain' | 'mini'
   threadSurface: 'card' | 'pills'
+  orchestration: 'off' | 'actors'
 }
 
 /** The shipped MVP: the tune panel's first milestone and the first-load default. */
@@ -45,7 +46,8 @@ export const MVP_OPTIONS: Des1270Options = {
   chatLanding: 'off',
   historyTiles: 'rows',
   cardComposer: 'plain',
-  threadSurface: 'card'
+  threadSurface: 'card',
+  orchestration: 'off'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -94,6 +96,41 @@ export interface CanvasChat {
   removedIds?: string[]
   held?: boolean
   change?: TaskChange
+  actor?: ChatActor
+  subtaskIds?: string[]
+}
+
+/** A subagent's colour; each actor on the canvas has its own. */
+export type ActorTone = 'azure' | 'plum' | 'magenta'
+
+/** The kind of fake subtask an actor runs, which decides its lines. */
+export type SubtaskKind = 'prompt' | 'sampler' | 'upscaler' | 'settings'
+
+/** One answer to an actor's question; the cost is in credits. */
+interface ActorChoice {
+  label: string
+  hint?: string
+  cost?: number
+}
+
+/** What an actor asks before it can go on. */
+export interface ActorQuestion {
+  text: string
+  choices: ActorChoice[]
+}
+
+/** The subagent side of a subtask chat: who works on it, for which lead, and what it is doing now. */
+export interface ChatActor {
+  leadId: string
+  name: string
+  tone: ActorTone
+  kind: SubtaskKind
+  task: string
+  step: string
+  startedAt: number
+  question?: ActorQuestion
+  answer?: string
+  fresh?: boolean
 }
 
 /** What a finished task changed, in one line, and whether it was undone. */
@@ -204,7 +241,8 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 const setKey = (nodeIds: readonly string[]) => [...nodeIds].sort().join(',')
 
-function titleFor(text: string): string {
+/** A short chat title made from the first words of a request. */
+export function titleFor(text: string): string {
   if (/blur/i.test(text)) return 'Blurry faces'
   const words = text.trim().split(/\s+/).slice(0, 4).join(' ')
   return words.length > 32 ? `${words.slice(0, 31)}…` : words
