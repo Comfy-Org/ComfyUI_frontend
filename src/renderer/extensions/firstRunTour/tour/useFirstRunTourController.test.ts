@@ -1307,10 +1307,6 @@ describe('useFirstRunTourController', () => {
       vi.mocked(useOnboardingTourStore().startTour).mockImplementation(
         async () => {
           await resolveRegisteredTour()
-          // The store requests the run, resolves no steps and returns to idle,
-          // so nothing ever calls `finish()` and no ending is recorded. The run
-          // did start, which is why this ending arms the nudge and a
-          // reservation given back does not.
           tourStarts('firstRun')
           await nextTick()
           tourIsOver()
