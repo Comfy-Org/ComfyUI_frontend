@@ -1508,13 +1508,13 @@ describe('LGraphCanvas selection', () => {
         redraws: true
       },
       {
-        name: 'a held key repeat on a node whose onKeyDown removes itself',
+        name: 'a self-removing onKeyDown on a held key repeat',
         event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
         arrange: selectNodeWithOneShotKeyHandler,
         redraws: true
       },
       {
-        name: 'a held key repeat on a node whose onKeyDown getter throws',
+        name: 'a throwing onKeyDown getter on a held key repeat',
         event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
         arrange: selectNodeWithThrowingKeyHandlerGetter,
         redraws: true
