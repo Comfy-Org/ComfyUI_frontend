@@ -5,11 +5,17 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import {
+  guestReturnPending,
+  isSignedOutPreview
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
   chooseLandingInputs,
+  holdSplashForLanding,
   openSharedAppLanding,
+  releaseSplash,
   saveLandingDraft,
+  splashHeldForLanding,
   useSharedAppLanding,
   workflowExample
 } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
@@ -34,7 +40,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
-  isSignedOutPreview: vi.fn(() => true)
+  isSignedOutPreview: vi.fn(() => true),
+  guestReturnPending: vi.fn(() => false)
 }))
 
 const GRAPH_ID = '11111111-1111-4111-8111-111111111111'
@@ -109,7 +116,9 @@ beforeEach(() => {
   graph.nodes = []
   useAppModeStore().selectedInputs = []
   vi.mocked(isSignedOutPreview).mockReturnValue(true)
+  vi.mocked(guestReturnPending).mockReturnValue(false)
   useSharedAppLanding().value = null
+  releaseSplash()
 })
 
 describe('chooseLandingInputs', () => {
@@ -282,5 +291,36 @@ describe('the draft kept across sign-up', () => {
     })
 
     expect(promptWidget(again)?.value).toBe('a mouse')
+  })
+})
+
+describe('the loading logo held for the landing', () => {
+  it.for([
+    { guest: true, returning: false, narrowScreen: true, held: true },
+    { guest: false, returning: true, narrowScreen: true, held: true },
+    { guest: true, returning: false, narrowScreen: false, held: false },
+    { guest: false, returning: false, narrowScreen: true, held: false }
+  ])(
+    'guest $guest, back from sign-up $returning, phone $narrowScreen: held $held',
+    ({ guest, returning, narrowScreen, held }) => {
+      vi.mocked(isSignedOutPreview).mockReturnValue(guest)
+      vi.mocked(guestReturnPending).mockReturnValue(returning)
+
+      holdSplashForLanding(narrowScreen)
+
+      expect(splashHeldForLanding()).toBe(held)
+    }
+  )
+
+  it('removes the logo and the hold on release', () => {
+    const splash = document.createElement('div')
+    splash.id = 'splash-loader'
+    document.body.append(splash)
+    holdSplashForLanding(true)
+
+    releaseSplash()
+
+    expect(document.getElementById('splash-loader')).toBeNull()
+    expect(splashHeldForLanding()).toBe(false)
   })
 })

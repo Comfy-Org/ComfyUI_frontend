@@ -23,6 +23,7 @@ import { createAskAgentPort } from '@/workbench/extensions/agent/composables/age
 import config from '@/config'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import SessionReconnecting from '@/platform/auth/session/components/SessionReconnecting.vue'
+import { splashHeldForLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import {
   reportPreloadError,
@@ -53,7 +54,7 @@ const isLoading = computed<boolean>(() => workspaceStore.spinner)
 watch(
   isLoading,
   (loading, prevLoading) => {
-    if (prevLoading && !loading) {
+    if (prevLoading && !loading && !splashHeldForLanding()) {
       document.getElementById('splash-loader')?.remove()
     }
   },

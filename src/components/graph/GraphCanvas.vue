@@ -125,7 +125,12 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener } from '@vueuse/core'
+import {
+  breakpointsTailwind,
+  until,
+  useBreakpoints,
+  useEventListener
+} from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -194,6 +199,10 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
+import {
+  holdSplashForLanding,
+  releaseSplash
+} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -535,6 +544,7 @@ useEventListener(
 
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
+const narrowScreen = useBreakpoints(breakpointsTailwind).smaller('md')
 const { runUrlActionLoaders } = useUrlActionLoaders()
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
@@ -690,11 +700,17 @@ onMounted(async () => {
   } finally {
     if (!disposed) {
       workflowStore.markTabsRestored()
+      if (bootstrapOutcome === 'completed')
+        holdSplashForLanding(narrowScreen.value)
       finishStartup(bootstrapOutcome, startupError)
     }
   }
-  const sharedStatus =
-    await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
+  const sharedStatus = await workflowPersistence
+    .loadSharedWorkflowFromUrlIfPresent()
+    .finally(async () => {
+      await nextTick()
+      releaseSplash()
+    })
 
   await runUrlActionLoaders()
 

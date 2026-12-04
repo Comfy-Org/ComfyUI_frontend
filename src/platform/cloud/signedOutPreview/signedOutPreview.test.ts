@@ -517,6 +517,15 @@ describe('takeGuestReturn', () => {
 
     expect(preview.takeGuestReturn('abc')).toBe(false)
   })
+
+  it('is pending from leaving the guest view until taken', async () => {
+    await leaveGuestView('leaveForSignUp')
+    const signedIn = await load()
+
+    expect(signedIn.guestReturnPending()).toBe(true)
+    signedIn.takeGuestReturn('abc')
+    expect(signedIn.guestReturnPending()).toBe(false)
+  })
 })
 
 describe('guestShareFileUrl', () => {

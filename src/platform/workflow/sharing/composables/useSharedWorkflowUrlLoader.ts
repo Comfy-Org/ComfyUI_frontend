@@ -24,7 +24,10 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import {
+  openSharedAppLanding,
+  releaseSplash
+} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -94,6 +97,7 @@ export function useSharedWorkflowUrlLoader() {
       })
     }
 
+    releaseSplash()
     return new Promise<DialogResult>((resolve) => {
       dialogService.showLayoutDialog({
         key: OPEN_SHARED_WORKFLOW_DIALOG_KEY,

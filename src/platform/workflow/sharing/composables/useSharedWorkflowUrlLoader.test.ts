@@ -19,7 +19,10 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import {
+  openSharedAppLanding,
+  releaseSplash
+} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -278,6 +281,19 @@ describe('useSharedWorkflowUrlLoader', () => {
       is_app_mode: false
     })
     expect(preservedQueryMocks.capturePreservedQuery).not.toHaveBeenCalled()
+  })
+
+  it('drops the held loading logo before the dialog opens', async () => {
+    setRouteQuery({ share: 'share-id-1' })
+    mockShowLayoutDialog.mockImplementation(() => {
+      expect(releaseSplash).toHaveBeenCalledOnce()
+      resolveDialogWithConfirm(makePayload())
+    })
+
+    const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+    await loadSharedWorkflowFromUrl()
+
+    expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
   })
 
   it('hides template selector when user confirms opening shared workflow', async () => {

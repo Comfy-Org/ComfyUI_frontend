@@ -155,6 +155,10 @@ export function leaveForSignedInShare(): boolean {
   return leaveGuestViewFor(sharePath)
 }
 
+export function guestReturnPending(): boolean {
+  return safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== null
+}
+
 export function takeGuestReturn(shareId: string): boolean {
   if (isSignedOutPreview()) return false
   if (safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== shareId) return false

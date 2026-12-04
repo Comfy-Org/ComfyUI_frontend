@@ -8,7 +8,10 @@ import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import {
+  guestReturnPending,
+  isSignedOutPreview
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import { api } from '@/scripts/api'
@@ -54,6 +57,21 @@ const landing = ref<Landing | null>(null)
 
 export function useSharedAppLanding() {
   return landing
+}
+
+let splashHeld = false
+
+export function holdSplashForLanding(narrowScreen: boolean) {
+  splashHeld = narrowScreen && (isSignedOutPreview() || guestReturnPending())
+}
+
+export function splashHeldForLanding(): boolean {
+  return splashHeld
+}
+
+export function releaseSplash() {
+  splashHeld = false
+  document.getElementById('splash-loader')?.remove()
 }
 
 export function workflowExample(
