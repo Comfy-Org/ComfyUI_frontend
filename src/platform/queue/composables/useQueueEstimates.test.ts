@@ -36,6 +36,7 @@ const createQueueStore = (data?: Partial<QueueStore>): QueueStore =>
 const createExecutionStore = (data?: Partial<ExecutionStore>): ExecutionStore =>
   ({
     runningWorkflowCount: 1,
+    queuedJobs: {},
     ...data
   }) as ExecutionStore
 
