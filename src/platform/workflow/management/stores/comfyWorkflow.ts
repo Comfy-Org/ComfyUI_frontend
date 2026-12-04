@@ -73,6 +73,8 @@ export interface WorkflowChangeTracker {
   readonly hasPreview: boolean
   _restoringState: boolean
   ds?: { scale: number; offset: [number, number] }
+  /** Whether the graph had no nodes when the view was last stored. */
+  leftEmpty: boolean
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   reset(state?: ComfyWorkflowJSON): void
   store(): void

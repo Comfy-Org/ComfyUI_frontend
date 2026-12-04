@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs'
-import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
+import {
+  applyOps,
+  mint,
+  nodesMap,
+  NODE_INCARNATION_KEY,
+  OPAQUE_WIDGETS_KEY,
+  project,
+  WIDGET_FORM_KEY
+} from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,7 +55,12 @@ import {
 import type { DocOpMinter, DocOpMinterDeps } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
-import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
+import { followedDoc } from './__fixtures__/followedDoc'
+import {
+  LiveGraphApplier,
+  readDocSlotNames,
+  readDocWidgetValue
+} from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
 
 class TestSource extends LGraphNode {
@@ -2233,13 +2246,14 @@ describe('attachDocOpMinter', () => {
     })
     graph.subgraphs.set(subgraph.id, subgraph)
     const host = createTestSubgraphNode(subgraph)
+    const [prefixInput, textInput] = subgraph.inputs
     withGraphIntentSource('load', () => {
       graph.add(host)
-      for (const index of [0, 1]) {
+      for (const input of [prefixInput, textInput]) {
         const interior = LiteGraph.createNode('TestPrompt')
         assert.exists(interior)
         subgraph.add(interior)
-        subgraph.inputNode.slots[index].connect(interior.inputs[0], interior)
+        input.connect(interior.inputs[0], interior)
       }
     })
     const serialized = graph.serialize() as unknown as WorkflowJSON
@@ -2271,7 +2285,7 @@ describe('attachDocOpMinter', () => {
     expect(refusals).toEqual([])
   })
 
-  it('does not grow a promoted input the subgraph host doc lacks, reporting it instead', async () => {
+  it('3KB: grows a promoted input the subgraph host doc lacks as a promoted claim', async () => {
     const { host, doc } = seedPromotedHost()
     expect(host.inputs[1].widget).toEqual({ name: 'text' })
     const source = new LGraphNode('Text Source')
@@ -2279,13 +2293,20 @@ describe('attachDocOpMinter', () => {
     withGraphIntentSource('load', () => graph.add(source))
     docInputNames = (nodeId) => (nodeId === host.id ? [] : null)
 
-    source.connect(0, host, 1)
+    const link = source.connect(0, host, 1)
+    assert.exists(link)
     await afterFlush()
 
-    expect(minted).toEqual([])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-    ).toEqual(['agent_crdt_link_slot_not_in_doc'])
+    expect(minted).toEqual([
+      expect.objectContaining({
+        op: 'connect',
+        link_id: link.id,
+        to_node: host.id,
+        to_slot: null,
+        grow: { name: 'text', type: 'STRING', widget: 'text', promoted: true }
+      })
+    ])
+    expect(reportError).not.toHaveBeenCalled()
     doc.destroy()
   })
 
@@ -3324,9 +3345,16 @@ describe('attachDocOpMinter', () => {
     const interior = outer.nodes.find((node) => node.type === 'TestPrompt')
     assert.exists(interior)
     interior.configure(
-      Object.assign(interior.serialize(), { __incarnation: '0' })
+      Object.assign(interior.serialize(), { [NODE_INCARNATION_KEY]: '0' })
     )
-    expect(interior.serialize()).toHaveProperty('__incarnation')
+    const serialize = interior.serialize.bind(interior)
+    interior.serialize = () => ({
+      ...serialize(),
+      [OPAQUE_WIDGETS_KEY]: [37],
+      [WIDGET_FORM_KEY]: { kind: 'positional' },
+      extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' }
+    })
+    expect(interior.serialize()).toHaveProperty(NODE_INCARNATION_KEY)
     await afterFlush()
 
     const definitions = minted.filter((op) => op.op === 'define_subgraph')
@@ -3334,9 +3362,19 @@ describe('attachDocOpMinter', () => {
       inner.id,
       outer.id
     ])
-    for (const op of definitions)
-      for (const node of op.subgraph_definition.nodes)
-        expect(node).not.toHaveProperty('__incarnation')
+    expect(definitions[1].subgraph_definition.nodes).toContainEqual(
+      expect.objectContaining({
+        type: 'TestPrompt',
+        extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' }
+      })
+    )
+    const nodeKeys = z
+      .array(z.record(z.string(), z.unknown()))
+      .parse(definitions.flatMap((op) => op.subgraph_definition.nodes))
+      .flatMap(Object.keys)
+    expect(nodeKeys).not.toContain(NODE_INCARNATION_KEY)
+    expect(nodeKeys).not.toContain(OPAQUE_WIDGETS_KEY)
+    expect(nodeKeys).not.toContain(WIDGET_FORM_KEY)
     expect(applyMinted(doc, minted)).toEqual(['applied', 'applied', 'applied'])
   })
 
@@ -3696,29 +3734,90 @@ describe('attachDocOpMinter', () => {
     expect(wireNodeSnapshot(source)?.widgets_values).toEqual({})
   })
 
-  it('omits doc-internal incarnation storage from an imported missing-node snapshot', () => {
-    const node = new LGraphNode('Missing ImageScaleToTotalPixels')
-    const imported: ISerialisedNode = {
-      id: 41,
-      type: 'ImageScaleToTotalPixels',
-      pos: [10, 20],
-      size: [240, 120],
-      flags: {},
-      order: 0,
-      mode: 0
-    }
-    node.last_serialization = Object.assign(imported, {
-      __incarnation: '0',
-      extension_payload: { owner: 'custom-node' }
-    })
+  it.for(['ImageScaleToTotalPixels', 'TestSource'])(
+    'keeps document bookkeeping out of live and minted %s nodes',
+    async (type) => {
+      const properties = { [NODE_INCARNATION_KEY]: 'user-owned', label: 'kept' }
+      const { doc, collector } = followedDoc(
+        {
+          nodes: [
+            {
+              id: 41,
+              type,
+              pos: [10, 20],
+              size: [240, 120],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties,
+              extension_payload: { owner: 'custom-node' }
+            }
+          ],
+          links: []
+        },
+        CATALOG
+      )
+      const stored = nodesMap(doc).get('41')
+      assert.exists(stored)
+      stored.set(NODE_INCARNATION_KEY, '0')
+      stored.set(OPAQUE_WIDGETS_KEY, [37])
+      stored.set(WIDGET_FORM_KEY, { kind: 'positional' })
+      const applier = new LiveGraphApplier({ getGraph: () => graph })
+      expect(
+        applier.applyChanges(doc, collector.take(), {
+          actor: 'agent:test',
+          opIds: []
+        }).failureCount
+      ).toBe(0)
+      const node = graph.getNodeById(toNodeId(41))
+      assert.exists(node)
+      const serialized = node.serialize()
+      expect(serialized).not.toHaveProperty(NODE_INCARNATION_KEY)
+      expect(serialized).not.toHaveProperty(OPAQUE_WIDGETS_KEY)
+      expect(serialized).not.toHaveProperty(WIDGET_FORM_KEY)
+      expect(node).not.toHaveProperty(NODE_INCARNATION_KEY)
+      expect(node).not.toHaveProperty(WIDGET_FORM_KEY)
+      expect(node.properties).toEqual(properties)
 
-    expect(wireNodeSnapshot(node)).toEqual(
-      expect.objectContaining({
-        type: 'ImageScaleToTotalPixels',
+      emitGraphIntent({ type: 'add_node', graph, node })
+      await afterFlush()
+      expect(minted).toHaveLength(1)
+      const [operation] = minted
+      assert(operation.op === 'add_node')
+      expect(operation.node).toMatchObject({
+        type,
+        properties,
         extension_payload: { owner: 'custom-node' }
       })
-    )
-    expect(wireNodeSnapshot(node)).not.toHaveProperty('__incarnation')
+      expect(operation.node).not.toHaveProperty(NODE_INCARNATION_KEY)
+      expect(operation.node).not.toHaveProperty(OPAQUE_WIDGETS_KEY)
+      expect(operation.node).not.toHaveProperty(WIDGET_FORM_KEY)
+    }
+  )
+
+  it('omits bookkeeping supplied by a custom node serializer when minting', async () => {
+    const node = new TestSource()
+    const serialize = node.serialize.bind(node)
+    node.serialize = () => ({
+      ...serialize(),
+      [NODE_INCARNATION_KEY]: '0',
+      [OPAQUE_WIDGETS_KEY]: [37],
+      [WIDGET_FORM_KEY]: { kind: 'positional' },
+      extension_payload: { owner: 'custom-node' }
+    })
+    graph.add(node)
+    await afterFlush()
+
+    expect(minted).toHaveLength(1)
+    const [operation] = minted
+    assert(operation.op === 'add_node')
+    expect(operation.node).toMatchObject({
+      type: 'TestSource',
+      extension_payload: { owner: 'custom-node' }
+    })
+    expect(operation.node).not.toHaveProperty(NODE_INCARNATION_KEY)
+    expect(operation.node).not.toHaveProperty(OPAQUE_WIDGETS_KEY)
+    expect(operation.node).not.toHaveProperty(WIDGET_FORM_KEY)
   })
 
   it('does not mint an active-graph widget write without a live widget', async () => {
