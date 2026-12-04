@@ -8,6 +8,7 @@ import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -601,14 +602,17 @@ function disownsWorkflow(error: unknown): boolean {
   return (
     error instanceof AgentApiError &&
     error.status === 403 &&
-    zDisownedWorkflowError.safeParse(error.body).success
+    zDisownedWorkflowError.safeParse(pendingServerFact('BE-20403', error.body))
+      .success
   )
 }
 
 function parseTurnInProgress(error: unknown) {
   if (!(error instanceof AgentApiError) || error.status !== 409)
     return undefined
-  const parsed = zTurnInProgressError.safeParse(error.body)
+  const parsed = zTurnInProgressError.safeParse(
+    pendingServerFact('BE-20403', error.body)
+  )
   return parsed.success ? parsed.data : undefined
 }
 
@@ -2310,7 +2314,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const startsThread = conversationStore.threadId === null
     conversationStore.setThreadId(ack.thread_id)
     let adoptWorkflow: (() => void) | undefined
-    const workflowId = ack.workflow_id
+    const { workflow_id: workflowId } = pendingServerFact('BE-20403', ack)
     if (workflowId !== undefined) {
       const boundAtAck = boundWorkflowId.value
       bindWorkflow(workflowId)

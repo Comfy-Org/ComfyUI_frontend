@@ -76,6 +76,7 @@ const runApproval = (
       thread_id: 'th',
       ask_id: askId,
       kind: 'run_approval',
+      context: { workflow_id: 'workflow-1' },
       prompt: 'Run workflow?',
       options: [
         { id: 'run', label: 'Run' },
@@ -4865,8 +4866,7 @@ describe('useAgentConversationStore', () => {
           seq: 1,
           role: 'user',
           content: { text: 'Build background' },
-          status: 'complete',
-          created_at: '2026-11-18T00:00:00Z'
+          status: 'complete'
         }
       ])
       store.resumeBackgroundTurn()
