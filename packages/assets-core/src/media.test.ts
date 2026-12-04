@@ -4,11 +4,60 @@ import { describe, expect, it } from 'vitest'
 import type { MediaAssetDateFilter, MediaAssetSortOption } from './media'
 import {
   filterMediaAssets,
+  getAssetMediaType,
   getAssetTime,
   getDateThreshold,
   sortMediaAssets
 } from './media'
 import type { AssetItem } from './schema'
+
+describe('asset media classification', () => {
+  it.for([
+    { mime_type: 'image/png', name: 'video.mp4', expected: 'image' },
+    { mime_type: 'video/mp4', name: 'photo.png', expected: 'video' },
+    { mime_type: 'audio/wav', name: 'photo.png', expected: 'audio' },
+    { mime_type: 'model/gltf-binary', name: 'photo.png', expected: '3D' },
+    { mime_type: 'text/plain', name: 'photo.png', expected: 'text' },
+    {
+      mime_type: 'application/octet-stream',
+      name: 'photo.png',
+      expected: 'other'
+    },
+    {
+      metadata: { content_type: 'video/webm' },
+      name: 'photo.png',
+      expected: 'video'
+    },
+    {
+      mime_type: 'audio/wav',
+      metadata: { content_type: 'image/png' },
+      name: 'photo.png',
+      expected: 'audio'
+    },
+    {
+      name: 'photo.png',
+      expected: 'other'
+    },
+    {
+      metadata: { kind: 'video' },
+      name: 'opaque-id',
+      expected: 'video'
+    },
+    {
+      metadata: { kind: 'mesh' },
+      name: 'opaque-id',
+      expected: '3D'
+    },
+    {
+      mime_type: 'audio/wav',
+      metadata: { kind: 'image' },
+      name: 'photo.png',
+      expected: 'audio'
+    }
+  ])('classifies asset metadata for $name', ({ expected, ...asset }) => {
+    expect(getAssetMediaType(asset)).toBe(expected)
+  })
+})
 
 describe('media filtering and sorting', () => {
   it.for([
@@ -77,22 +126,26 @@ describe('media filtering and sorting', () => {
     const assets: AssetItem[] = [
       fromPartial({
         id: 'old',
-        name: 'old.glb',
+        name: 'old.png',
+        mime_type: 'model/gltf-binary',
         user_metadata: { create_time: boundary - 1 }
       }),
       fromPartial({
         id: 'boundary',
-        name: 'boundary.glb',
+        name: 'boundary.png',
+        mime_type: 'model/gltf-binary',
         user_metadata: { create_time: boundary }
       }),
       fromPartial({
         id: 'recent',
-        name: 'recent.glb',
+        name: 'recent.png',
+        mime_type: 'model/gltf-binary',
         user_metadata: { create_time: now }
       }),
       fromPartial({
         id: 'video',
-        name: 'clip.mp4',
+        name: 'clip.glb',
+        mime_type: 'video/mp4',
         user_metadata: { create_time: now }
       })
     ]

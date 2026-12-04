@@ -12,7 +12,6 @@ import {
   findServerPreviewUrl,
   isAssetPreviewSupported
 } from '@/platform/assets/utils/assetPreviewUtil'
-import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
 import type { FormDropdownMenuItemProps } from './types'
 
@@ -26,6 +25,12 @@ const emit = defineEmits<{
 }>()
 
 const actualDimensions = ref<string | null>(null)
+const dimensions = computed(() => {
+  const size = props.preview.dimensions
+  if (size === 'unknown') return undefined
+  if (size) return `${size.width} x ${size.height}`
+  return actualDimensions.value
+})
 
 function toLookupName(name: string): string {
   const stripped = name.replace(/ \[output\]$/, '')
@@ -33,9 +38,7 @@ function toLookupName(name: string): string {
   return slash === -1 ? stripped : stripped.substring(slash + 1)
 }
 
-const isMesh = computed(
-  () => getMediaTypeFromFilename(toLookupName(props.name)) === '3D'
-)
+const isMesh = computed(() => props.preview.mediaType === '3D')
 
 const mediaContainerRef = ref<HTMLElement>()
 const resolvedMeshPreview = ref<string | null>(null)
@@ -64,7 +67,7 @@ watch(
 )
 
 const displayedSrc = computed(() => {
-  const src = resolvedMeshPreview.value ?? props.thumbnail.src
+  const src = resolvedMeshPreview.value ?? props.preview.src
   return src && src !== failedSrc.value ? src : undefined
 })
 
@@ -103,7 +106,6 @@ function handleVideoLoad(event: Event) {
             layout === 'list',
           'flex-row rounded-lg text-left hover:bg-muted':
             layout === 'list-small',
-          // selection
           'ring-2 ring-muted-foreground': layout === 'list' && selected
         },
         candidate && !selected && layout !== 'grid' && 'bg-muted'
@@ -111,7 +113,6 @@ function handleVideoLoad(event: Event) {
     "
     @click="handleClick"
   >
-    <!-- Image -->
     <div
       v-if="layout !== 'list-small'"
       ref="mediaContainerRef"
@@ -124,14 +125,12 @@ function handleVideoLoad(event: Event) {
             'w-16 shrink-0 rounded-l-lg': layout === 'list',
             'rounded-sm group-hover/item:scale-108 group-active/item:scale-95':
               layout === 'grid',
-            // selection
             'ring-2 ring-muted-foreground':
               layout === 'grid' && (selected || candidate)
           }
         )
       "
     >
-      <!-- Selected Icon -->
       <div
         v-if="selected"
         :aria-label="t('g.selected')"
@@ -144,7 +143,7 @@ function handleVideoLoad(event: Event) {
         />
       </div>
       <video
-        v-if="displayedSrc && thumbnail.isVideo"
+        v-if="displayedSrc && preview.mediaType === 'video'"
         :src="displayedSrc"
         :aria-label="label ?? name"
         class="size-full object-cover"
@@ -167,10 +166,9 @@ function handleVideoLoad(event: Event) {
         data-testid="dropdown-item-media-placeholder"
         class="flex size-full items-center justify-center bg-muted"
       >
-        <i :class="cn(thumbnail.icon, 'size-8 text-muted-foreground')" />
+        <i :class="cn(preview.icon, 'size-8 text-muted-foreground')" />
       </div>
     </div>
-    <!-- Name -->
     <div
       :class="
         cn('flex gap-1', {
@@ -188,7 +186,6 @@ function handleVideoLoad(event: Event) {
               cn(
                 'line-clamp-2 block overflow-hidden text-xs wrap-break-word',
                 'transition-colors duration-150',
-                // selection
                 !!selected && 'text-foreground'
               )
             "
@@ -198,9 +195,8 @@ function handleVideoLoad(event: Event) {
         </TooltipTrigger>
         <TooltipContent>{{ label ?? name }}</TooltipContent>
       </Tooltip>
-      <!-- Meta Data -->
-      <span v-if="actualDimensions" class="block text-xs text-muted-foreground">
-        {{ actualDimensions }}
+      <span v-if="dimensions" class="block text-xs text-muted-foreground">
+        {{ dimensions }}
       </span>
     </div>
   </div>

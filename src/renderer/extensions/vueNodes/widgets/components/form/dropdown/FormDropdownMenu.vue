@@ -187,7 +187,7 @@ const onWheel = (event: WheelEvent) => {
           :index
           :candidate="index === candidateIndex"
           :selected="isSelected(item, index)"
-          :thumbnail="item.thumbnail"
+          :preview="item.preview"
           :name="item.name"
           :label="item.label"
           :layout="layoutMode"

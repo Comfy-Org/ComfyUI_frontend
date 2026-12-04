@@ -3,6 +3,7 @@ import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import { t } from '@/i18n'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
@@ -18,7 +19,10 @@ import {
   getAssetFilename,
   getOutputSubfolder
 } from '@comfyorg/assets-core/metadata'
-import { assetThumbnail } from '@/platform/assets/utils/assetThumbnailUtil'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
+import { getAssetInlineMediaUrl } from '@/platform/assets/utils/assetUrlUtil'
+import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import type {
   FilterOption,
   OwnershipOption
@@ -33,7 +37,6 @@ import {
   parseAnnotatedPath
 } from '@/utils/createAnnotatedPath'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { pagedItems, WrappedList } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
@@ -47,16 +50,6 @@ function getDisplayLabel(value: string, getLabel?: (v: string) => string) {
   }
 }
 
-function getMediaUrl(
-  filename: string,
-  type: string,
-  subfolder?: string
-): string {
-  const params = new URLSearchParams({ filename, type })
-  if (subfolder) params.set('subfolder', subfolder)
-  appendCloudResParam(params, filename)
-  return `/api/view?${params}`
-}
 function assetRoot(asset: AssetItem): 'input' | 'output' | 'temp' | undefined {
   if (isGeneratedTempOutput(asset)) return 'temp'
   for (const testTag of ['input', 'output', 'temp'] as const) {
@@ -64,17 +57,20 @@ function assetRoot(asset: AssetItem): 'input' | 'output' | 'temp' | undefined {
   }
 }
 
-function getAnnotatedValueMediaUrl(value: string): string {
+function getAnnotatedValueMedia(value: string) {
   const { filepath } = parseAnnotatedPath(value)
+  const { filename, subfolder, type } = parseImageWidgetValue(value)
   if (
     /^[^\\/]:/.test(filepath) ||
     filepath
       .split(/[\\/]/)
       .some((part) => part === '' || part === '.' || part === '..')
   )
-    return ''
-  const { filename, subfolder, type } = parseImageWidgetValue(value)
-  return getMediaUrl(filename, type, subfolder)
+    return { filename, url: '' }
+  const params = new URLSearchParams({ filename, type })
+  if (subfolder) params.set('subfolder', subfolder)
+  appendCloudResParam(params, filename)
+  return { filename, url: `/api/view?${params}` }
 }
 
 export interface UseWidgetSelectItemsOptions {
@@ -90,6 +86,7 @@ export interface UseWidgetSelectItemsOptions {
 
 export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   const { modelValue, assetData } = options
+  const { flags } = useFeatureFlags()
 
   const missingMediaStore = useMissingMediaStore()
   const missingMediaValues = computed<ReadonlySet<string>>(
@@ -141,15 +138,21 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     if (availableItems.value.some((item) => item.name === currentValue))
       return undefined
 
+    const media =
+      !toValue(options.isAssetMode) && !flags.assetsEnabled
+        ? getAnnotatedValueMedia(currentValue)
+        : undefined
+    const mediaType = media ? getMediaTypeFromFilename(media.filename) : 'other'
     return {
       id: `missing-${currentValue}`,
-      thumbnail: assetThumbnail({
-        name: parseImageWidgetValue(currentValue).filename,
-        preview_url:
-          toValue(options.isAssetMode) && assetData
-            ? undefined
-            : getAnnotatedValueMediaUrl(currentValue)
-      }),
+      preview: {
+        mediaType,
+        icon: iconForMediaType(mediaType),
+        src:
+          media && (mediaType === 'image' || mediaType === 'video')
+            ? media.url || undefined
+            : undefined
+      },
       name: currentValue,
       label: getDisplayLabel(currentValue, labelFn)
     }
@@ -171,11 +174,20 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   }
 
   function assetToForm(asset: AssetItem): FormDropdownItem {
+    const name = itemNameFor(asset)
+    const preview = assetPreview(asset)
     return {
       id: asset.id,
-      name: itemNameFor(asset),
+      name,
       label: getAssetDisplayName(asset),
-      thumbnail: assetThumbnail(asset),
+      preview: {
+        ...preview,
+        src:
+          preview.src ??
+          (preview.mediaType === 'video'
+            ? getAssetInlineMediaUrl(asset)
+            : undefined)
+      },
       is_immutable: asset.is_immutable,
       base_models: getAssetBaseModels(asset)
     }
@@ -204,9 +216,7 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     const targetKind = toValue(options.assetKind)
     const targetMediaType = targetKind === 'mesh' ? '3D' : targetKind
     const kindFilter = (asset: AssetItem) =>
-      asset.metadata?.kind === targetKind ||
-      (targetKind === 'image' && isHdrImageFilename(asset.name)) ||
-      getMediaTypeFromFilename(asset.name) === targetMediaType
+      getAssetMediaType(asset) === targetMediaType
 
     return pagedItems(baseAssets.value)
       .filter(kindFilter)

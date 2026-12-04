@@ -1,22 +1,14 @@
 import type { ComputedRef, InjectionKey } from 'vue'
 
-import type { Thumbnail } from '@/platform/assets/utils/assetThumbnailUtil'
+import type { MediaPreview } from '@/platform/assets/utils/mediaPreviewUtil'
 import type { AssetKind } from '@/types/widgetTypes'
 
-/**
- * Minimal interface for items in FormDropdown.
- * Both AssetItem (from cloud API) and local file items satisfy this contract.
- */
 export interface FormDropdownItem {
   id: string
-  /** Display name shown in the dropdown */
   name: string
-  /** Original/alternate label (e.g., original filename) */
   label?: string
-  thumbnail: Thumbnail
-  /** Whether the item is immutable (public model) - used for ownership filtering */
+  preview: MediaPreview
   is_immutable?: boolean
-  /** Base models this item is compatible with - used for base model filtering */
   base_models?: string[]
 }
 
@@ -46,7 +38,7 @@ export interface FormDropdownMenuItemProps {
   index: number
   selected: boolean
   candidate?: boolean
-  thumbnail: Thumbnail
+  preview: MediaPreview
   name: string
   label?: string
   layout?: LayoutMode

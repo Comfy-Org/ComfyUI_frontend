@@ -5,7 +5,7 @@ import { iconForMediaType } from './mediaIconUtil'
 describe('iconForMediaType', () => {
   it('maps text and misc fallbacks correctly', () => {
     expect(iconForMediaType('text')).toBe('icon-[lucide--text]')
-    expect(iconForMediaType('other')).toBe('icon-[lucide--check-check]')
+    expect(iconForMediaType('other')).toBe('icon-[lucide--file]')
   })
 
   it('preserves existing mappings for core media types', () => {

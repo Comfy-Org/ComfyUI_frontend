@@ -11,6 +11,7 @@ import {
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
+import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
 const storedOutputIdentityKey = Symbol('storedOutputIdentity')
 
@@ -65,19 +66,6 @@ function shouldLoadFullOutputs(
   )
 }
 
-/**
- * Maps a job's outputs to AssetItems with ids derived from the composite
- * `[nodeId, subfolder, filename]` key. Records sharing a composite key are
- * dropped after the first to keep `:key` unique in VirtualGrid — colliding
- * ids cause Vue to reuse one DOM node and visibly duplicate the asset on
- * scroll.
- *
- * The dedupe key ignores `type`/`mediaType`/`format`/`frame_rate` because
- * those fields don't appear in `AssetItem.id`, so widening the key would
- * just let the collision propagate. The kept copy is the first one seen;
- * callers that reverse the input (e.g. `resolveOutputAssetItems`) retain
- * the last record in the API's original order.
- */
 function mapOutputsToAssetItems({
   jobId,
   outputs,
@@ -107,6 +95,7 @@ function mapOutputsToAssetItems({
       created_at: createdAtValue,
       updated_at: createdAtValue,
       tags: ['output'],
+      metadata: { kind: getMediaTypeFromFilename(output.filename) },
       thumbnail_url: resultItemPreviewUrl(output),
       preview_url: resultItemUrl(output),
       user_metadata: {
