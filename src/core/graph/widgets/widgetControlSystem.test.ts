@@ -112,6 +112,16 @@ describe('value control queue hooks', () => {
     expect(seed.value).toBe(10)
   })
 
+  it('leaves a widget whose control holds an unknown mode', () => {
+    const { seed, control, onSeedChange } = addSeedNode(new LGraph())
+    control.value = 'shuffle'
+
+    runAfterQueue(control)
+
+    expect(seed.value).toBe(10)
+    expect(onSeedChange).not.toHaveBeenCalled()
+  })
+
   it('advances the host value of a promoted widget, not the interior one', () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
