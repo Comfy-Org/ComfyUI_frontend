@@ -8452,6 +8452,43 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.boundWorkflowId.value).toBe('wf-1')
   })
 
+  it.for(['foreground', 'background'] as const)(
+    'adopts without a result turn when a %s send was stopped before acceptance',
+    async (placement) => {
+      let accept: (ack: AgentTurnAccepted) => void = () => undefined
+      const accepted = new Promise<AgentTurnAccepted>((resolve) => {
+        accept = resolve
+      })
+      const rest = fakeRest({ postMessage: vi.fn(() => accepted) })
+      const { source } = fakeEvents()
+      const adopted = vi.fn()
+      const session = useAgentSession({
+        rest,
+        events: source,
+        workflow: { current: () => undefined, adopted }
+      })
+      session.start()
+
+      const sent = session.sendMessage('hello')
+      await session.stopTurn('button')
+      if (placement === 'background') session.newChat()
+      accept({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+      await sent
+
+      expect(adopted).toHaveBeenCalledExactlyOnceWith(
+        'wf-1',
+        undefined,
+        null,
+        undefined
+      )
+      session.stop()
+    }
+  )
+
   it('(h5) a workflow.draft() snapshot is forwarded on the turn (PM-813/ecw-128)', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',

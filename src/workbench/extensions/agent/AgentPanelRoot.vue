@@ -1128,6 +1128,10 @@ function onWorkflowAdopted(
   turnId?: TurnId
 ): void {
   if (sent === undefined) return
+  if (isUnshownResultWorkflow(workflowId, sent)) {
+    openResultTab(workflowId, turnId)
+    return
+  }
   const tab = originWorkflow(sent)
   if (tab === undefined) return
   const reboundTo = bindingStore.workflowIdFor(tab.path)
@@ -1153,26 +1157,13 @@ function onWorkflowAdopted(
       previousWorkflowId,
       sent.id === undefined ? 'minted' : 'active_tab'
     )
-    return
   }
-  openUnshownResultTab(workflowId, sent, turnId)
 }
 
-// A bound tab sent the turn, but the server ran it on another workflow that
-// no tab or saved workflow holds: an attached workflow JSON imported as its
-// own draft (the bound canvas stays untouched). Without a tab for it the
-// agent's edits land where the user cannot see them, so open it as the turn's
-// result tab, the same way an agent_active_tab focus signal would.
-function openUnshownResultTab(
-  workflowId: string,
-  sent: WorkflowTurnContext,
-  turnId: TurnId | undefined
-): void {
-  if (turnId === undefined || !isUnshownResultWorkflow(workflowId, sent)) return
-  // Only the foreground turn's tab may take the panel's target; a background
-  // turn opens its result without moving the panel.
+function openResultTab(workflowId: string, turnId: TurnId | undefined): void {
+  if (turnId === undefined) return
   const foreground = turnId === conversationTurnId.value
-  void enqueueActiveTab({
+  void enqueueResultTab({
     workflow_id: workflowId,
     thread_id: foreground ? (threadId.value ?? undefined) : undefined,
     message_id: turnId
@@ -1808,10 +1799,30 @@ watch(
 )
 
 let activeTabGeneration = 0
+let activeTabsDisposed = false
 let activeTabChain: Promise<void> = Promise.resolve()
 
 function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
   const generation = ++activeTabGeneration
+  return chainActiveTab(data, {
+    stale: () => generation !== activeTabGeneration,
+    ownsSession: () => true
+  })
+}
+
+function enqueueResultTab(data: AgentActiveTabData): Promise<boolean> {
+  return chainActiveTab(data, {
+    stale: () => activeTabsDisposed,
+    ownsSession: () =>
+      data.message_id === conversationTurnId.value ||
+      (data.thread_id !== undefined && data.thread_id === threadId.value)
+  })
+}
+
+function chainActiveTab(
+  data: AgentActiveTabData,
+  lifetime: Pick<ActiveTabActivation, 'stale' | 'ownsSession'>
+): Promise<boolean> {
   const turnId =
     data.message_id === undefined
       ? conversationTurnId.value
@@ -1826,7 +1837,14 @@ function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
       agentPanelStore.setWorkflowTarget(tab)
   }
   const result = activeTabChain.then(() =>
-    onAgentActiveTab(data, generation, turnId, takeTarget)
+    onAgentActiveTab(data, {
+      ...lifetime,
+      showTurnOn: (tab) => {
+        if (turnId !== null)
+          conversationStore.moveTurnToTab(turnId, tab.instanceId)
+      },
+      takeTarget
+    })
   )
   activeTabChain = result.then(() => undefined)
   return result
@@ -1900,27 +1918,18 @@ function agentTabFilename(name: string | undefined): string | undefined {
 
 interface ActiveTabActivation {
   stale: () => boolean
+  ownsSession: () => boolean
   showTurnOn: (tab: ComfyWorkflow) => void
   takeTarget: (tab: ComfyWorkflow) => void
 }
 
 async function onAgentActiveTab(
   data: AgentActiveTabData,
-  generation: number,
-  turnId: TurnId | null,
-  takeTarget: (tab: ComfyWorkflow) => void
+  activation: ActiveTabActivation
 ): Promise<boolean> {
   const previousWorkflowId = boundWorkflowId.value
-  const stale = () => generation !== activeTabGeneration
+  const { stale, ownsSession } = activation
   if (stale()) return false
-  const activation: ActiveTabActivation = {
-    stale,
-    showTurnOn: (tab) => {
-      if (turnId !== null)
-        conversationStore.moveTurnToTab(turnId, tab.instanceId)
-    },
-    takeTarget
-  }
   try {
     const bound = boundOrOpenWorkflowFor(data.workflow_id)
     return bound
@@ -1933,7 +1942,7 @@ async function onAgentActiveTab(
       : await createAndActivateAgentTab(data, previousWorkflowId, activation)
   } catch (error) {
     if (stale()) return false
-    bindWorkflow(data.workflow_id)
+    if (ownsSession()) bindWorkflow(data.workflow_id)
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_workflow_open_failed'
@@ -1953,7 +1962,7 @@ async function activateExistingAgentTab(
   data: AgentActiveTabData,
   bound: ComfyWorkflow,
   previousWorkflowId: string | null,
-  { stale, showTurnOn, takeTarget }: ActiveTabActivation
+  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
   const opened = await workflowService.openWorkflow(bound)
   if (stale()) return false
@@ -1965,8 +1974,10 @@ async function activateExistingAgentTab(
   bindingStore.bind(data.workflow_id, bound.path)
   takeTarget(bound)
   showTurnOn(bound)
-  bindWorkflow(data.workflow_id)
-  reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  if (ownsSession()) {
+    bindWorkflow(data.workflow_id)
+    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  }
   useTelemetry()?.trackAgentWorkflowApplied({
     workflow_id: data.workflow_id,
     target: 'active_tab_switch'
@@ -1977,7 +1988,7 @@ async function activateExistingAgentTab(
 async function createAndActivateAgentTab(
   data: AgentActiveTabData,
   previousWorkflowId: string | null,
-  { stale, showTurnOn, takeTarget }: ActiveTabActivation
+  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
   const creatingStartedAt = Date.now()
   tabActivity.setCreating(true)
@@ -2009,8 +2020,10 @@ async function createAndActivateAgentTab(
   showTurnOn(tab)
   bindingStore.bind(data.workflow_id, tab.path)
   takeTarget(tab)
-  bindWorkflow(data.workflow_id)
-  reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  if (ownsSession()) {
+    bindWorkflow(data.workflow_id)
+    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  }
   useTelemetry()?.trackAgentWorkflowApplied({
     workflow_id: data.workflow_id,
     target: 'active_tab_open'
@@ -2157,6 +2170,7 @@ onBeforeUnmount(() => {
     },
     invalidateActiveTabGeneration: () => {
       ++activeTabGeneration
+      activeTabsDisposed = true
     },
     clearAgentTurnTabs: () => {
       clearTurnSignals()

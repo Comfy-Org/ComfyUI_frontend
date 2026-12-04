@@ -17084,13 +17084,123 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
+  async function sendThenStartNewChat(): Promise<{
+    releaseFirstAck: () => void
+    current: LoadedComfyWorkflow
+  }> {
+    const current = makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    let releaseFirstAck: () => void = () => undefined
+    const firstAck = new Promise<void>((resolve) => {
+      releaseFirstAck = resolve
+    })
+    let posts = 0
+    respondToFetch(
+      { method: 'POST', url: /\/agent\/threads\/[^/]+\/messages$/ },
+      async () => {
+        const post = ++posts
+        if (post === 1) await firstAck
+        return json(202, {
+          thread_id: `th-${post}`,
+          message_id: `m-${post}`,
+          workflow_id: `wf-imported-${post}`
+        })
+      }
+    )
+    renderWithSelectedTarget()
+    agentSocket.open()
+    await sendFromComposer('edit the first attachment')
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+    )
+    return { releaseFirstAck, current }
+  }
+
+  function subscribedDocumentIds(): unknown[] {
+    return socketSend.mock.calls
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: unknown }
+          }
+      )
+      .filter(({ type }) => type === 'doc_subscribe')
+      .map(({ data }) => data.workflow_id)
+  }
+
+  it('opens a background result tab without rebinding the foreground session', async () => {
+    const { releaseFirstAck } = await sendThenStartNewChat()
+
+    releaseFirstAck()
+
+    await vi.waitFor(
+      () =>
+        expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+          workflow_id: 'wf-imported-1',
+          target: 'active_tab_open'
+        }),
+      { timeout: 3000 }
+    )
+    await settleFollow()
+    expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
+    expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
+      expect.objectContaining({ workflow_id: 'wf-imported-1' })
+    )
+  })
+
+  it('keeps both result tabs when a second result arrives while the first is being created', async () => {
+    const { releaseFirstAck } = await sendThenStartNewChat()
+    await sendFromComposer('edit the second attachment')
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().activeTurnId).toBe('m-2')
+    )
+
+    releaseFirstAck()
+
+    await vi.waitFor(
+      () => {
+        const bindings = useAgentWorkflowTabBindingStore()
+        expect(bindings.tabPathFor('wf-imported-2')).toBeDefined()
+        expect(bindings.tabPathFor('wf-imported-1')).toBeDefined()
+      },
+      { timeout: 4000 }
+    )
+    await settleFollow()
+    expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
+  })
+
+  it.for(['closed', 'rebound'] as const)(
+    'opens the result tab when the sending tab is %s before acceptance',
+    async (fate) => {
+      addTab('workflows/other.json')
+      const { releaseFirstAck, current } = await sendThenStartNewChat()
+      if (fate === 'closed') await useWorkflowService().closeWorkflow(current)
+      else useAgentWorkflowTabBindingStore().bind('wf-other', current.path)
+
+      releaseFirstAck()
+
+      await vi.waitFor(
+        () =>
+          expect(
+            useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1')
+          ).toBeDefined(),
+        { timeout: 3000 }
+      )
+    }
+  )
+
   it('does not open a result tab when the turn runs on the sending tab workflow', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
     const mint = vi.spyOn(workflowStore, 'createNewTemporary')
 
     await renderAndSend('work here')
-    await new Promise((resolve) => setTimeout(resolve, 700))
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().activeTurnId).toBe('m-1')
+    )
+    await vi.advanceTimersByTimeAsync(1000)
 
     expect(mint).not.toHaveBeenCalled()
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()

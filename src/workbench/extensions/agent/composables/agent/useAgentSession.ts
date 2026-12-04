@@ -2323,7 +2323,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
             workflowId,
             wfContext,
             boundAtAck,
-            toTurnId(ack.message_id)
+            stopped === undefined ? toTurnId(ack.message_id) : undefined
           )
     }
     const turnId = toTurnId(ack.message_id)
@@ -2409,7 +2409,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workflowId: string | undefined,
     wfContext: WorkflowTurnContext | undefined,
     boundAtSend: string | null,
-    turnId: TurnId
+    turnId: TurnId | undefined
   ): void {
     if (
       workflowId !== undefined &&
@@ -2473,7 +2473,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     transcripts.touch(ack.thread_id)
     const turnId = toTurnId(ack.message_id)
     const workflowId = ack.workflow_id
-    adoptBackgroundWorkflow(workflowId, wfContext, boundAtSend, turnId)
+    adoptBackgroundWorkflow(
+      workflowId,
+      wfContext,
+      boundAtSend,
+      stopped === undefined ? turnId : undefined
+    )
     const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
     notifyBlankSendAccepted(origin, ack.thread_id)
     const userAttachments = toUserAttachments(attachments)
