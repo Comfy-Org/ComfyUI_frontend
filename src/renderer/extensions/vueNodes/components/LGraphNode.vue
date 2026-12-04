@@ -304,6 +304,7 @@
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import {
@@ -934,25 +935,44 @@ const fitsMedia = computed(
     )
 )
 
+const pendingMediaFitId = computed(() => {
+  const id = previewRegionId(ownRegionName.value)
+  return id && fitsMedia.value && isPreviewMediaFitPending(id) ? id : undefined
+})
+
+function fitPendingPreview(id: string) {
+  const element = nodeRef.value
+  const fitted =
+    element &&
+    fitOwnPreview({
+      width: element.offsetWidth,
+      height: element.offsetHeight
+    })
+  if (!fitted) return false
+  settlePreviewMediaFit(id)
+  resizeNodeTo(fitted.height, fitted.width)
+  return true
+}
+
 watch(
-  () => {
-    const id = previewRegionId(ownRegionName.value)
-    return id && isPreviewMediaFitPending(id) ? id : undefined
-  },
+  pendingMediaFitId,
   (id) => {
     if (!id) return
-    settlePreviewMediaFit(id)
-    const element = nodeRef.value
-    const fitted =
-      element &&
-      fitOwnPreview({
-        width: element.offsetWidth,
-        height: element.offsetHeight
-      })
-    if (fitted) resizeNodeTo(fitted.height, fitted.width)
+    fitPendingPreview(id)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   },
   { flush: 'post' }
+)
+
+useEventListener(
+  nodeRef,
+  ['load', 'loadedmetadata'],
+  () => {
+    const id = pendingMediaFitId.value
+    if (id && fitPendingPreview(id))
+      useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  },
+  { capture: true }
 )
 
 const activityParts = computed(() => {
