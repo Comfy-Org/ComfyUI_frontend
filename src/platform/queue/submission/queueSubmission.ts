@@ -56,6 +56,7 @@ import {
   handledReleaseChange,
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
+import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
@@ -532,7 +533,10 @@ export class QueueSubmission {
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
             }
-            if (handledReleaseChange(error)) {
+            if (
+              handledReleaseChange(error) ||
+              handledNotRunningDeployment(error)
+            ) {
               queueResultOverride = false
               break
             }

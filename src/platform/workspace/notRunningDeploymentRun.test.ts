@@ -1,0 +1,218 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+
+import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
+import type {
+  WorkspaceDeployment,
+  WorkspaceDeploymentList
+} from '@/platform/workspace/api/workspaceApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+import {
+  handledNotRunningDeployment,
+  notRunningRefusal
+} from './notRunningDeploymentRun'
+
+vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  },
+  isDesktop: false,
+  isNightly: false
+}))
+
+const PICKED = 'dep-8bdb0000-0000-4000-8000-000000000001'
+const OTHER = 'dep-c3c3c3c3-0000-4000-8000-000000000003'
+
+function refusal(
+  message: string,
+  { status = 400, type = 'PLATFORM_REFUSED' } = {}
+): PromptExecutionError {
+  return new PromptExecutionError(
+    { error: { type, message, details: '' }, node_errors: {} },
+    status
+  )
+}
+
+const stoppedRefusal = (deploymentId = PICKED, status = 'stopped') =>
+  refusal(
+    `deployment ${deploymentId} is not running (status ${status}) and takes no jobs until it is started again on platform.comfy.org`
+  )
+
+function listingWith(
+  status: WorkspaceDeployment['status']
+): WorkspaceDeploymentList {
+  return {
+    builds_visible: true,
+    picked_deployment_id: PICKED,
+    items: [
+      {
+        deployment_id: PICKED,
+        deployment_name: 'production',
+        build_name: 'Studio Build',
+        release_id: 'r-1',
+        status,
+        can_start: status === 'stopped' || status === 'failed',
+        created_at: '2026-10-01T00:00:00Z'
+      }
+    ]
+  }
+}
+
+async function loadListing(status: WorkspaceDeployment['status']) {
+  vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
+    listingWith(status)
+  )
+  await useDeploymentPickStore().load()
+}
+
+describe('notRunningRefusal', () => {
+  it.for<{ name: string; error: unknown; expected: unknown }>([
+    {
+      name: 'a stopped deployment',
+      error: stoppedRefusal(),
+      expected: { deploymentId: PICKED, status: 'stopped' }
+    },
+    {
+      name: 'a failed deployment',
+      error: stoppedRefusal(PICKED, 'failed'),
+      expected: { deploymentId: PICKED, status: 'failed' }
+    },
+    {
+      name: 'a status the editor does not know',
+      error: stoppedRefusal(PICKED, 'unknown'),
+      expected: null
+    },
+    {
+      name: 'another platform refusal',
+      error: refusal('deployment is outside this project'),
+      expected: null
+    },
+    {
+      name: 'a refusal that is not the platform',
+      error: refusal(`deployment ${PICKED} is not running (status stopped)`, {
+        type: 'QUEUE_LIMIT'
+      }),
+      expected: null
+    },
+    {
+      name: 'a refusal with another status code',
+      error: refusal(`deployment ${PICKED} is not running (status stopped)`, {
+        status: 429
+      }),
+      expected: null
+    },
+    { name: 'a network error', error: new Error('offline'), expected: null }
+  ])('reads $name', ({ error, expected }) => {
+    expect(notRunningRefusal(error)).toEqual(expected)
+  })
+})
+
+describe('handledNotRunningDeployment', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    distribution.isCloud = true
+    Object.assign(useCurrentUser(), { isApiKeyLogin: computed(() => false) })
+    Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
+    useDeploymentPickStore().switcherMounts = 1
+    vi.spyOn(workspaceApi, 'getReleaseUnsupportedPacks').mockResolvedValue({
+      release_id: 'r-1',
+      packs: []
+    })
+  })
+
+  it('shows the picked deployment as stopped with Start and opens Run on in place of the raw error', async () => {
+    await loadListing('ready')
+    const store = useDeploymentPickStore()
+    const asksBefore = store.switcherOpenAsks
+
+    expect(handledNotRunningDeployment(stoppedRefusal())).toBe(true)
+
+    expect(store.pickedDeployment).toMatchObject({
+      status: 'stopped',
+      can_start: true
+    })
+    expect(store.switcherOpenAsks).toBe(asksBefore + 1)
+  })
+
+  it('keeps the deployment stopped while the listing could still be cached from before the stop', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+
+    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS - 1)
+    await loadListing('ready')
+
+    expect(useDeploymentPickStore().pickedDeployment?.status).toBe('stopped')
+  })
+
+  it('trusts a ready listing asked for after the cache window', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+
+    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS)
+    await loadListing('ready')
+
+    expect(useDeploymentPickStore().pickedDeployment?.status).toBe('ready')
+  })
+
+  it('follows the listing once it shows the deployment is not ready', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+
+    await loadListing('starting')
+    await loadListing('ready')
+
+    expect(useDeploymentPickStore().pickedDeployment?.status).toBe('ready')
+  })
+
+  it('shows the deployment as starting once its Start is taken, while the cached listing still says ready', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
+      deployment_id: PICKED,
+      status: 'queued'
+    })
+
+    await useDeploymentStartStore().start(PICKED)
+
+    expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
+      status: 'starting',
+      can_start: false
+    })
+  })
+
+  it('leaves the raw error to the error dialog when the refused deployment is not the picked one', async () => {
+    await loadListing('ready')
+    const store = useDeploymentPickStore()
+    const asksBefore = store.switcherOpenAsks
+
+    expect(handledNotRunningDeployment(stoppedRefusal(OTHER))).toBe(false)
+    expect(store.pickedDeployment?.status).toBe('ready')
+    expect(store.switcherOpenAsks).toBe(asksBefore)
+  })
+
+  it('leaves the raw error to the error dialog when Run on is not on screen', async () => {
+    await loadListing('ready')
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 0
+
+    expect(handledNotRunningDeployment(stoppedRefusal())).toBe(false)
+  })
+
+  it('does nothing outside Cloud', async () => {
+    await loadListing('ready')
+    distribution.isCloud = false
+
+    expect(handledNotRunningDeployment(stoppedRefusal())).toBe(false)
+    expect(useDeploymentPickStore().pickedDeployment?.status).toBe('ready')
+  })
+})

@@ -28,6 +28,12 @@ import {
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
+import type { HeldStatuses } from '@/platform/workspace/heldDeploymentStatus'
+import {
+  holdStatus as withHeldStatus,
+  releaseHeldStatuses,
+  withHeldStatuses
+} from '@/platform/workspace/heldDeploymentStatus'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 type LinkPickOutcome =
@@ -55,9 +61,28 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     state.value = reduceDeploymentPick(state.value, event)
   }
 
+  const heldStatuses = shallowRef<HeldStatuses>(new Map())
   const deployments = computed(() =>
-    'deployments' in state.value ? state.value.deployments : []
+    'deployments' in state.value
+      ? withHeldStatuses(state.value.deployments, heldStatuses.value)
+      : []
   )
+
+  function holdStatus(
+    deploymentId: string,
+    status: WorkspaceDeployment['status']
+  ) {
+    heldStatuses.value = withHeldStatus(
+      heldStatuses.value,
+      deploymentId,
+      status,
+      Date.now()
+    )
+  }
+
+  function isHeld(deploymentId: string): boolean {
+    return heldStatuses.value.has(deploymentId)
+  }
   const pickedDeploymentId = computed(() =>
     'pickedDeploymentId' in state.value ? state.value.pickedDeploymentId : null
   )
@@ -231,6 +256,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     const id = workspaceStore.workspaceId
     if (!id) return
     const request = ++latestRequest
+    const requestedAt = Date.now()
     const event = await listingEvent(
       id,
       [...requestBeforeStart.keys()],
@@ -240,7 +266,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     )
     const workspaceChangedMeanwhile = workspaceStore.workspaceId !== id
     if (workspaceChangedMeanwhile) return
-    if (event.type === 'loaded') forgetSettledStarts(request, event.deployments)
+    if (event.type === 'loaded') {
+      forgetSettledStarts(request, event.deployments)
+      heldStatuses.value = releaseHeldStatuses(
+        heldStatuses.value,
+        event.deployments,
+        requestedAt
+      )
+    }
     applyAnswer(id, request, event)
   }
 
@@ -378,6 +411,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     () => workspaceStore.workspaceId,
     () => {
       dispatch({ type: 'workspaceChanged' })
+      heldStatuses.value = new Map()
       forgettingGonePick?.abort()
       sawPickGone.value = false
       listingRefused.value = false
@@ -618,6 +652,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     load,
     loadOnce,
     followStart,
+    holdStatus,
+    isHeld,
     bootOnComfyCloud,
     forgetGonePick,
     pick,
