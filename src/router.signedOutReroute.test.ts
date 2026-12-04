@@ -228,11 +228,6 @@ describe('a signed-out preview guest', () => {
       useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out'
     )
     vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 200 }))
-    const remoteConfigStore = useRemoteConfigStore()
-    remoteConfigStore.acceptConfig(
-      { ...remoteConfigStore.config, signed_out_share_preview: true },
-      false
-    )
     useAuthStore().isInitialized = true
     expect(await admitSignedOutPreview({ share: 'abc', preview: '1' })).toBe(
       true
@@ -252,11 +247,6 @@ describe('a signed-out preview guest', () => {
       useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out'
     )
     vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 200 }))
-    const remoteConfigStore = useRemoteConfigStore()
-    remoteConfigStore.acceptConfig(
-      { ...remoteConfigStore.config, signed_out_share_preview: true },
-      false
-    )
     useAuthStore().isInitialized = true
     const router = await createAppRouter()
     await router.push('/cloud/login')
