@@ -62,9 +62,12 @@ function createPixelCanvas() {
             data.pixels[(sy + row) * data.width + sx + col] ?? 0
     }
   })
-  Object.defineProperty(canvas, 'getContext', {
-    value: (kind: string) => (kind === '2d' ? context : null)
-  })
+  vi.spyOn<
+    { getContext(kind: '2d'): CanvasRenderingContext2D | null },
+    'getContext'
+  >(canvas, 'getContext').mockImplementation((kind: string) =>
+    kind === '2d' ? context : null
+  )
   vi.spyOn(canvas, 'toBlob').mockImplementation((done) => {
     const png = new Blob(['png'])
     encoded.set(png, {
