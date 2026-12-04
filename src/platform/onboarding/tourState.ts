@@ -9,16 +9,6 @@ export const IDLE = { phase: 'idle' } as const
  */
 export type RunId = number & { readonly __brand: 'RunId' }
 
-/**
- * `entering` is separate from `showing` because `onEnter` runs between them.
- *
- * `committed` is separate from `resolving` because a tour is decided on before
- * it is asked for: its definition is registered and its intro preview already
- * owns the canvas while nothing of it is on screen. Without a phase for that
- * window the only record of the decision is a local variable inside whoever
- * made it, and every observer that asks "is a tour running" is told no over a
- * screen the tour already has.
- */
 export type TourState =
   | typeof IDLE
   | { phase: 'committed'; tour: EntryPath; run: RunId }
