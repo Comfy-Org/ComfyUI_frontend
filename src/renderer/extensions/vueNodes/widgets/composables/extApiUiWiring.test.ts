@@ -1,13 +1,17 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { registerConnectionValidator } from '@/lib/litegraph/src/connectivitySystem'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
 import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
+import { abortPrompt } from '@/platform/extApi/promptPipeline'
 import {
+  canExtDropOnNode,
   collectExtMenuActionsForActiveDoc,
   dispatchExtNodeDoubleClick,
   documentUidForGraphId,
+  evaluateExtConnectionRules,
   evaluateExtNodePresentationForNode,
   executeExtTextCommand,
   extOverlayVersion,
@@ -16,13 +20,22 @@ import {
   getExtCustomTypeColor,
   getExtNodeBadgesForNode,
   getExtNodeOverlayForNode,
+  getExtNodePreviewsForNode,
   getExtWidgetType,
+  handleExtNodeDrop,
   hasExtAssetMetadataProviders,
   hasExtCompletionProviders,
   listExtAttachedWidgets,
+  listExtCustomTypeColors,
+  normalizeExtWidgetValue,
+  notifyExtQueueAfterRun,
+  notifyExtQueueRejected,
+  onExtQueueAfterRun,
+  onExtQueueRejected,
   queryExtCompletions,
   resolveExtAssetMetadata,
-  setActiveExtensionRuntime
+  setActiveExtensionRuntime,
+  tryExtImportWorkflow
 } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
 import { t } from '@/platform/extApi/schema'
@@ -30,6 +43,7 @@ import { defineNodeSpec } from '@/platform/extApi/tokens'
 import type {
   DocumentInfo,
   GraphScopeId,
+  JsonValue,
   NodeId,
   NodeRecord,
   PackId,
@@ -42,6 +56,7 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { computeBadges } from '@/systems/badgeSystem'
 import { NodeBadgeMode } from '@/types/nodeSource'
+import { graphToPrompt } from '@/utils/executionUtil'
 
 function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
   const docInfo: DocumentInfo = {
@@ -444,6 +459,261 @@ describe('extApi UI consumer wiring', () => {
     dispatchExtNodeDoubleClick(graph, node)
     expect(doubleClicked).toEqual([extNodeId])
     expect(getExtCustomTypeColor('CUSTOM_BUS')).toBe('#f59e0b')
+    expect(listExtCustomTypeColors()).toEqual({ CUSTOM_BUS: '#f59e0b' })
     expect(listExtAttachedWidgets('VideoExport')).toHaveLength(1)
+  })
+
+  it('runs Proposal H prompt transforms, aborts, and legacy virtual resolvers inside graphToPrompt()', async () => {
+    const graph = new LGraph()
+    const promptNode = new LGraphNode('CLIPTextEncode')
+    promptNode.id = toNodeId(1)
+    promptNode.type = 'CLIPTextEncode'
+    promptNode.comfyClass = 'CLIPTextEncode'
+    promptNode.addWidget('text', 'text', 'hello __mood__', () => {})
+    graph.add(promptNode)
+
+    const virtualNode = new LGraphNode('LegacyVirtual')
+    virtualNode.id = toNodeId(2)
+    virtualNode.type = 'LegacyVirtual'
+    virtualNode.comfyClass = 'LegacyVirtual'
+    graph.add(virtualNode)
+
+    const promptExtId = getExtensionNodeId(graph, promptNode)
+    const virtualExtId = getExtensionNodeId(graph, virtualNode)
+    const records = new Map<NodeId, NodeRecord>([
+      [
+        promptExtId,
+        {
+          id: promptExtId,
+          graphId: graph.id as GraphScopeId,
+          type: 'CLIPTextEncode',
+          title: 'CLIPTextEncode',
+          mode: 'always',
+          collapsed: false,
+          pinned: false,
+          color: undefined,
+          bgColor: undefined,
+          position: { x: 0, y: 0 },
+          size: { width: 200, height: 100 },
+          inputs: [],
+          outputs: [],
+          widgets: [
+            {
+              id: 'w:text' as WidgetId,
+              name: 'text',
+              type: 'text',
+              label: undefined,
+              value: 'hello __mood__',
+              disabled: false,
+              hidden: false
+            }
+          ]
+        }
+      ],
+      [
+        virtualExtId,
+        {
+          id: virtualExtId,
+          graphId: graph.id as GraphScopeId,
+          type: 'LegacyVirtual',
+          title: 'LegacyVirtual',
+          mode: 'always',
+          collapsed: false,
+          pinned: false,
+          color: undefined,
+          bgColor: undefined,
+          position: { x: 0, y: 0 },
+          size: { width: 200, height: 100 },
+          inputs: [],
+          outputs: [],
+          widgets: []
+        }
+      ]
+    ])
+
+    const host = createMinimalHost(graph.id)
+    const backend = host.documents.active()!
+    backend.getNode = (id) => records.get(id)
+    backend.getAllNodes = () => [...records.values()]
+
+    const runtime = createExtensionRuntime(host)
+    setActiveExtensionRuntime(runtime)
+
+    await runtime.activatePack('prompt-pipe-pack', (ctx) => {
+      ctx.queue.registerPromptTransform({
+        id: 'expand-mood',
+        stage: 'expand',
+        transform: ({ value }) =>
+          typeof value === 'string'
+            ? value.replace('__mood__', 'golden hour')
+            : value
+      })
+      ctx.queue.registerPromptTransform({
+        id: 'template-suffix',
+        stage: 'template',
+        transform: ({ value }) =>
+          typeof value === 'string' ? `${value} [ok]` : value
+      })
+      ctx.queue.registerLegacyVirtualResolver({
+        id: 'omit-legacy',
+        nodeTypes: ['LegacyVirtual'],
+        resolve: () => ({ omitFromPrompt: true })
+      })
+    })
+
+    const { output } = await graphToPrompt(graph)
+    expect(output['1']?.inputs.text).toBe('hello golden hour [ok]')
+    expect(output['2']).toBeUndefined()
+
+    // Register an aborting transform and verify graphToPrompt rejects cleanly
+    await runtime.activatePack('abort-pack', (ctx) => {
+      ctx.queue.registerPromptTransform({
+        id: 'block-empty',
+        stage: 'prepare',
+        transform: () => abortPrompt('camera offline')
+      })
+    })
+    await expect(graphToPrompt(graph)).rejects.toThrow(/camera offline/)
+  })
+
+  it('enforces connection rules, node drops, importers, widget normalizers, previews, and queue notifications', async () => {
+    const graph = new LGraph()
+    const nodeA = new LGraphNode('NodeA')
+    nodeA.id = toNodeId(10)
+    nodeA.type = 'NodeA'
+    nodeA.addOutput('OUT', 'LATENT')
+    nodeA.addInput('IN', 'LATENT')
+    graph.add(nodeA)
+
+    const extIdA = getExtensionNodeId(graph, nodeA)
+    const recordA: NodeRecord = {
+      id: extIdA,
+      graphId: graph.id as GraphScopeId,
+      type: 'NodeA',
+      title: 'NodeA',
+      mode: 'always',
+      collapsed: false,
+      pinned: false,
+      color: undefined,
+      bgColor: undefined,
+      position: { x: 0, y: 0 },
+      size: { width: 200, height: 100 },
+      inputs: [
+        {
+          index: 0,
+          name: 'IN',
+          label: 'IN',
+          occurrence: 0,
+          type: 'LATENT',
+          isWidgetInput: false,
+          isConnected: false
+        }
+      ],
+      outputs: [
+        {
+          index: 0,
+          name: 'OUT',
+          label: 'OUT',
+          occurrence: 0,
+          type: 'LATENT',
+          isWidgetInput: false,
+          isConnected: false
+        }
+      ],
+      widgets: []
+    }
+
+    const host = createMinimalHost(graph.id)
+    const backend = host.documents.active()!
+    backend.getNode = (id) => (id === extIdA ? recordA : undefined)
+
+    const runtime = createExtensionRuntime(host)
+    setActiveExtensionRuntime(runtime)
+
+    const droppedNames: string[] = []
+    await runtime.activatePack('wiring-pack', (ctx) => {
+      ctx.rules.registerConnectionRule(
+        (candidate) => candidate.source.nodeId !== candidate.target.nodeId
+      )
+      ctx.rules.registerNodeDropHandler({
+        nodeTypes: ['NodeA'],
+        canDrop: (file) => Boolean(file.name?.endsWith('.preset')),
+        onDrop: (_doc, _nodeId, file) => {
+          droppedNames.push(file.name)
+          return true
+        }
+      })
+      ctx.rules.registerWidgetNormalizer(({ widgetName, value }) =>
+        widgetName === 'width' && typeof value === 'number'
+          ? Math.round(value / 8) * 8
+          : undefined
+      )
+      ctx.documents.registerImporter({
+        id: 'custom-sidecar',
+        extensions: ['.custom.json'],
+        maxBytes: 65_536,
+        parse: async (bytes) => ({
+          workflow: JSON.parse(new TextDecoder().decode(bytes)) as Record<
+            string,
+            JsonValue
+          >
+        })
+      })
+    })
+
+    const unsubValidator = registerConnectionValidator(
+      (g, outNode, outIdx, inNode, inIdx) =>
+        evaluateExtConnectionRules(g, outNode, outIdx, inNode, inIdx)
+    )
+    try {
+      expect(nodeA.connect(0, nodeA, 0)).toBeNull()
+    } finally {
+      unsubValidator()
+    }
+
+    const presetFile = new File(['{}'], 'look.preset', {
+      type: 'application/octet-stream'
+    })
+    expect(canExtDropOnNode(nodeA, [presetFile])).toBe(true)
+    expect(await handleExtNodeDrop(graph, nodeA, presetFile)).toBe(true)
+    expect(droppedNames).toEqual(['look.preset'])
+
+    expect(normalizeExtWidgetValue(graph, nodeA, 'width', 517)).toBe(520)
+
+    const imported = await tryExtImportWorkflow(
+      new File([JSON.stringify({ version: 1 })], 'demo.custom.json', {
+        type: 'application/json'
+      })
+    )
+    expect(imported).toEqual({ workflow: { version: 1 } })
+
+    const writer = runtime.presentation.createEphemeralWriter(
+      'wiring-pack' as PackId,
+      documentUidForGraphId(graph.id),
+      {
+        setStatus: () => {},
+        setProgress: () => {},
+        setEphemeralComponent: () => false,
+        onAuditedEdit: () => {}
+      }
+    )
+    writer.setPreview(extIdA, [{ kind: 'image', url: '/view?filename=a.png' }])
+    expect(getExtNodePreviewsForNode(graph, nodeA)).toEqual([
+      { kind: 'image', url: '/view?filename=a.png' }
+    ])
+
+    const afterRuns: (readonly string[])[] = []
+    const rejected: string[] = []
+    const offAfter = onExtQueueAfterRun((e) => afterRuns.push(e.promptIds))
+    const offRej = onExtQueueRejected((uid) => rejected.push(uid))
+    try {
+      notifyExtQueueAfterRun(graph.id, ['p-1'])
+      notifyExtQueueRejected(graph.id)
+    } finally {
+      offAfter()
+      offRej()
+    }
+    expect(afterRuns).toEqual([['p-1']])
+    expect(rejected).toEqual([documentUidForGraphId(graph.id)])
   })
 })

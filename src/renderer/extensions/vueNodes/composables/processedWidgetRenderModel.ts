@@ -3,8 +3,11 @@ import { computed } from 'vue'
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { evaluateExtNodePresentationForNode } from '@/platform/extApi/registryAccess'
-import type { WidgetStateDirective } from '@/platform/extApi/types'
+import {
+  evaluateExtNodePresentationForNode,
+  normalizeExtWidgetValue
+} from '@/platform/extApi/registryAccess'
+import type { JsonValue, WidgetStateDirective } from '@/platform/extApi/types'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type {
@@ -147,6 +150,7 @@ function resolveWidgetIds(
 
 interface WidgetProcessingContext {
   nodeData: NodeState
+  hostNode: LGraphNode | null
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   extWidgetDirectives: Readonly<
@@ -259,7 +263,17 @@ function processWidget(
     spec: widgetSpec(id, renderState, ctx.nodeData.type),
     visible: extDirective?.state === 'hidden' ? false : baseVisible,
     suppressedByConnection: visibility?.suppression.byConnection ?? false,
-    updateHandler: (next) => setWidgetValue(id, next),
+    updateHandler: (next) => {
+      const normalized = ctx.hostNode?.graph
+        ? (normalizeExtWidgetValue(
+            ctx.hostNode.graph,
+            ctx.hostNode,
+            name,
+            next as JsonValue
+          ) as WidgetValue)
+        : next
+      setWidgetValue(id, normalized)
+    },
     get tooltipText() {
       const base = tooltipText.value
       return extDirective?.reason
@@ -312,6 +326,7 @@ export function computeProcessedWidgets({
     : {}
   const ctx: WidgetProcessingContext = {
     nodeData,
+    hostNode,
     showAdvanced,
     slotMetadata,
     extWidgetDirectives,

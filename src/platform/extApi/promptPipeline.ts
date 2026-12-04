@@ -78,6 +78,8 @@ export interface PromptPipelineRegistry {
     readonly id: string
     readonly nodeTypes: readonly string[]
   }[]
+  hasTransforms(): boolean
+  hasLegacyVirtualResolvers(): boolean
 }
 
 function bindDispose(signal: AbortSignal, cleanup: () => void): Unsubscribe {
@@ -270,6 +272,10 @@ export function createPromptPipelineRegistry(
         id: entry.def.id,
         nodeTypes: entry.def.nodeTypes
       }))
-    }
+    },
+
+    hasTransforms: () => transforms.length > 0,
+
+    hasLegacyVirtualResolvers: () => legacyResolvers.length > 0
   }
 }

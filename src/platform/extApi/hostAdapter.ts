@@ -1,4 +1,4 @@
-import { defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { parseLinkId } from '@comfyorg/graph-model/linkId'
@@ -11,6 +11,7 @@ import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { registerConnectionValidator } from '@/lib/litegraph/src/connectivitySystem'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   getLegacyExtensionSnapshot,
@@ -47,7 +48,15 @@ import {
   getExtensionNodeId,
   resolveExtensionNode as findNodeInRoot
 } from './nodeIdentity'
-import { documentUidForGraphId } from './registryAccess'
+import {
+  dispatchExtNodeDoubleClick,
+  documentUidForGraphId,
+  evaluateExtConnectionRules,
+  extRegistryVersion,
+  listExtCustomTypeColors,
+  onExtQueueAfterRun,
+  onExtQueueRejected
+} from './registryAccess'
 import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
 import type {
   Bounds,
@@ -744,9 +753,73 @@ export function createComfyExtApiHost(): ExtApiHost {
     }
   }
 
+  registerConnectionValidator(
+    (graph, outputNode, outputIndex, inputNode, inputIndex) =>
+      evaluateExtConnectionRules(
+        graph,
+        outputNode,
+        outputIndex,
+        inputNode,
+        inputIndex
+      )
+  )
+
+  const syncedCustomColorTypes = new Set<string>()
+  watch(
+    extRegistryVersion,
+    () => {
+      try {
+        const canvas = useApp().canvas
+        const colors = listExtCustomTypeColors()
+        for (const prevType of syncedCustomColorTypes) {
+          if (!(prevType in colors)) {
+            delete canvas.default_connection_color_byType[prevType]
+            syncedCustomColorTypes.delete(prevType)
+          }
+        }
+        for (const [slotType, color] of Object.entries(colors)) {
+          canvas.default_connection_color_byType[slotType] = color
+          syncedCustomColorTypes.add(slotType)
+        }
+        canvas.setDirty(true, true)
+      } catch {
+        // App canvas not yet initialized during early boot or headless tests.
+      }
+    },
+    { flush: 'sync' }
+  )
+
+  let attachedCanvasEl: HTMLCanvasElement | undefined
+  const handleClassicCanvasEvent: EventListener = (rawEvent) => {
+    const detail = (
+      rawEvent as CustomEvent<
+        { subType?: string; node?: LGraphNode } | undefined
+      >
+    ).detail
+    if (detail?.subType !== 'node-double-click' || !detail.node?.graph) return
+    dispatchExtNodeDoubleClick(detail.node.graph, detail.node)
+  }
+
+  function ensureClassicDoubleClickHook(): void {
+    try {
+      const canvasEl = useApp().canvas.canvas
+      if (canvasEl === attachedCanvasEl) return
+      attachedCanvasEl?.removeEventListener(
+        'litegraph:canvas',
+        handleClassicCanvasEvent
+      )
+      attachedCanvasEl = canvasEl
+      canvasEl.addEventListener('litegraph:canvas', handleClassicCanvasEvent)
+    } catch {
+      // Canvas not mounted yet.
+    }
+  }
+  ensureClassicDoubleClickHook()
+
   return {
     documents: {
       active() {
+        ensureClassicDoubleClickHook()
         const root = getActiveRootGraph()
         return root ? createHostDocumentBackend(root) : undefined
       },
@@ -776,8 +849,70 @@ export function createComfyExtApiHost(): ExtApiHost {
           return undefined
         }
       },
-      onLifecycle() {
-        return () => {}
+      onLifecycle(listener) {
+        const workflowStore = useWorkflowStore()
+        const knownOpen = new Map<string, DocumentInfo>()
+        const buildDocInfo = (
+          wf: (typeof workflowStore.openWorkflows)[number]
+        ): DocumentInfo => {
+          const graph = wf.graph
+          const rootGraphId = (graph?.id ?? wf.instanceId) as GraphScopeId
+          const uid = graph
+            ? getOrCreateDocumentUid(graph)
+            : documentUidForGraphId(rootGraphId)
+          return {
+            uid,
+            name: wf.filename || wf.key || undefined,
+            path: wf.path,
+            rootGraphId
+          }
+        }
+        for (const wf of workflowStore.openWorkflows) {
+          knownOpen.set(wf.key, buildDocInfo(wf))
+        }
+        let previousActiveInfo = workflowStore.activeWorkflow
+          ? buildDocInfo(workflowStore.activeWorkflow)
+          : undefined
+        const stopOpenWatch = watch(
+          () => workflowStore.openWorkflows.map((wf) => wf.key),
+          () => {
+            const currentKeys = new Set<string>()
+            for (const wf of workflowStore.openWorkflows) {
+              currentKeys.add(wf.key)
+              if (!knownOpen.has(wf.key)) {
+                const info = buildDocInfo(wf)
+                knownOpen.set(wf.key, info)
+                listener({ phase: 'open', doc: info })
+              }
+            }
+            for (const [key, info] of knownOpen) {
+              if (!currentKeys.has(key)) {
+                knownOpen.delete(key)
+                listener({ phase: 'close', doc: info })
+              }
+            }
+          }
+        )
+        const stopActiveWatch = watch(
+          () => workflowStore.activeWorkflow?.key,
+          () => {
+            if (previousActiveInfo) {
+              listener({ phase: 'deactivate', doc: previousActiveInfo })
+            }
+            const active = workflowStore.activeWorkflow
+            if (!active) {
+              previousActiveInfo = undefined
+              return
+            }
+            const info = buildDocInfo(active)
+            previousActiveInfo = info
+            listener({ phase: 'activate', doc: info })
+          }
+        )
+        return () => {
+          stopOpenWatch()
+          stopActiveWatch()
+        }
       }
     },
 
@@ -845,11 +980,11 @@ export function createComfyExtApiHost(): ExtApiHost {
         await api.interrupt(null)
       },
       pending: () => useQueuePendingTaskCountStore().count,
-      onAfterRun() {
-        return () => {}
+      onAfterRun(listener) {
+        return onExtQueueAfterRun(listener)
       },
-      onRejected() {
-        return () => {}
+      onRejected(listener) {
+        return onExtQueueRejected(listener)
       },
       onPendingChanged(listener) {
         const handler = (

@@ -9,19 +9,26 @@ import type {
   ResolvedMenuAction
 } from './registries'
 import type { ExtensionRuntime } from './runtime'
+import { slotRefFromSlot } from './slotRef'
 import type {
   AssetMetadata,
   CompletionItem,
   CompletionQuery,
+  ConnectionCandidate,
   DocumentUid,
+  EphemeralPreviewItem,
+  JsonValue,
   MenuContext,
   MenuTarget,
   MergedNodePresentation,
   NodeBadgeSpec,
   NodeId,
   PackId,
+  PromptPipelineAbort,
+  PromptPipelineResult,
   TextCommandEdit,
-  TextCommandInput
+  TextCommandInput,
+  Unsubscribe
 } from './types'
 
 let activeRuntime: ExtensionRuntime | undefined
@@ -123,6 +130,11 @@ export function getExtCustomTypeColor(slotType: string): string | undefined {
   return activeRuntime?.registries.getCustomTypeColor(slotType)
 }
 
+export function listExtCustomTypeColors(): Readonly<Record<string, string>> {
+  void extRegistryVersion.value
+  return activeRuntime?.registries.listCustomTypeColors() ?? {}
+}
+
 export function getExtNodeOverlayForNode(
   graph: LGraph,
   node: LGraphNode
@@ -181,6 +193,217 @@ export function dispatchExtNodeDoubleClick(
   if (!doc) return
   const extNodeId = getExtensionNodeId(graph, node)
   activeRuntime.registries.dispatchNodeDoubleClick(doc, extNodeId)
+}
+
+export function getExtNodePreviewsForNode(
+  graph: LGraph,
+  node: LGraphNode
+): readonly EphemeralPreviewItem[] {
+  void extPresentationVersion.value
+  if (!activeRuntime) return []
+  const extNodeId = peekExtensionNodeId(graph, node)
+  if (!extNodeId) return []
+  return activeRuntime.presentation.getNodePreviews(
+    documentUidForGraphId(graph.rootGraph.id),
+    extNodeId
+  )
+}
+
+export function normalizeExtWidgetValue(
+  graph: LGraph,
+  node: LGraphNode,
+  widgetName: string,
+  value: JsonValue
+): JsonValue {
+  if (!activeRuntime || !activeRuntime.registries.hasWidgetNormalizers()) {
+    return value
+  }
+  const doc = activeRuntime.getActiveDocumentReader()
+  if (!doc) return value
+  return activeRuntime.registries.normalizeWidgetValue({
+    doc,
+    nodeId: getExtensionNodeId(graph, node),
+    nodeType: node.type,
+    widgetName,
+    value
+  })
+}
+
+export function evaluateExtConnectionRules(
+  graph: LGraph,
+  outputNode: LGraphNode,
+  outputIndex: number,
+  inputNode: LGraphNode,
+  inputIndex: number
+): boolean {
+  if (!activeRuntime || !activeRuntime.registries.hasConnectionRules()) {
+    return true
+  }
+  const doc = activeRuntime.getActiveDocumentReader()
+  if (!doc) return true
+  const sourceId = getExtensionNodeId(graph, outputNode)
+  const targetId = getExtensionNodeId(graph, inputNode)
+  const sourceRecord = doc.getNode(sourceId)
+  const targetRecord = doc.getNode(targetId)
+  const sourceSlot = sourceRecord?.outputs[outputIndex]
+  const targetSlot = targetRecord?.inputs[inputIndex]
+  if (!sourceRecord || !targetRecord || !sourceSlot || !targetSlot) return true
+  const candidate: ConnectionCandidate = {
+    doc,
+    source: {
+      nodeId: sourceId,
+      type: sourceRecord.type,
+      slot: slotRefFromSlot(sourceRecord.outputs, sourceSlot),
+      slotType: sourceSlot.type
+    },
+    target: {
+      nodeId: targetId,
+      type: targetRecord.type,
+      slot: slotRefFromSlot(targetRecord.inputs, targetSlot),
+      slotType: targetSlot.type
+    }
+  }
+  return activeRuntime.registries.evaluateConnectionRules(candidate)
+}
+
+export function canExtDropOnNode(
+  node: LGraphNode,
+  files: readonly { readonly name?: string; readonly type: string }[]
+): boolean {
+  if (!activeRuntime || files.length === 0) return false
+  return files.some((file) =>
+    activeRuntime!.registries.canDropOnNode(node.type, file)
+  )
+}
+
+export async function handleExtNodeDrop(
+  graph: LGraph,
+  node: LGraphNode,
+  file: File
+): Promise<boolean> {
+  if (!activeRuntime) return false
+  const doc = activeRuntime.getActiveDocumentReader()
+  if (!doc) return false
+  return activeRuntime.registries.dispatchNodeDrop(
+    doc,
+    getExtensionNodeId(graph, node),
+    node.type,
+    file
+  )
+}
+
+export async function tryExtImportWorkflow(
+  file: File
+): Promise<
+  | { readonly workflow: Record<string, unknown> | string }
+  | { readonly prompt: Record<string, unknown> | string }
+  | undefined
+> {
+  if (!activeRuntime || !activeRuntime.registries.hasImporters()) {
+    return undefined
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  return activeRuntime.registries.runWorkflowImporters(bytes, {
+    name: file.name,
+    type: file.type
+  })
+}
+
+export function resolveExtLegacyVirtualNode(
+  graph: LGraph,
+  node: LGraphNode
+): {
+  readonly omitFromPrompt: boolean
+  readonly overrides: Readonly<Record<string, JsonValue>>
+} {
+  if (
+    !activeRuntime ||
+    !activeRuntime.promptPipeline.hasLegacyVirtualResolvers()
+  ) {
+    return { omitFromPrompt: false, overrides: {} }
+  }
+  const doc = activeRuntime.getActiveDocumentReader()
+  if (!doc) return { omitFromPrompt: false, overrides: {} }
+  const record = doc.getNode(getExtensionNodeId(graph, node))
+  if (!record) return { omitFromPrompt: false, overrides: {} }
+  return activeRuntime.promptPipeline.resolveLegacyVirtualNode(doc, record)
+}
+
+export async function runExtPromptWidgetTransforms(
+  graph: LGraph,
+  node: LGraphNode,
+  widgetName: string,
+  value: JsonValue,
+  signal?: AbortSignal
+): Promise<PromptPipelineResult | PromptPipelineAbort> {
+  if (!activeRuntime || !activeRuntime.promptPipeline.hasTransforms()) {
+    return { ok: true, value }
+  }
+  const doc = activeRuntime.getActiveDocumentReader()
+  if (!doc) return { ok: true, value }
+  const record = doc.getNode(getExtensionNodeId(graph, node))
+  const widgetRecord = record?.widgets.find((w) => w.name === widgetName)
+  if (!record || !widgetRecord) return { ok: true, value }
+  const controller = signal ? undefined : new AbortController()
+  const effectiveSignal = signal ?? controller!.signal
+  const docUid = documentUidForGraphId(graph.rootGraph.id)
+  return activeRuntime.promptPipeline.runWidgetTransforms(
+    {
+      doc,
+      node: record,
+      widget: widgetRecord,
+      widgetMeta: {},
+      value
+    },
+    (packId) =>
+      activeRuntime!.createPromptTransformContext(
+        packId,
+        docUid,
+        effectiveSignal
+      )
+  )
+}
+
+type QueueAfterRunListener = (event: {
+  readonly docUid: DocumentUid
+  readonly promptIds: readonly string[]
+}) => void
+type QueueRejectedListener = (docUid: DocumentUid) => void
+
+const queueAfterRunListeners = new Set<QueueAfterRunListener>()
+const queueRejectedListeners = new Set<QueueRejectedListener>()
+
+export function onExtQueueAfterRun(
+  listener: QueueAfterRunListener
+): Unsubscribe {
+  queueAfterRunListeners.add(listener)
+  return () => queueAfterRunListeners.delete(listener)
+}
+
+export function onExtQueueRejected(
+  listener: QueueRejectedListener
+): Unsubscribe {
+  queueRejectedListeners.add(listener)
+  return () => queueRejectedListeners.delete(listener)
+}
+
+export function notifyExtQueueAfterRun(
+  graphId: string,
+  promptIds: readonly string[]
+): void {
+  if (queueAfterRunListeners.size === 0 || promptIds.length === 0) return
+  const docUid = documentUidForGraphId(graphId)
+  for (const listener of queueAfterRunListeners) {
+    listener({ docUid, promptIds })
+  }
+}
+
+export function notifyExtQueueRejected(graphId: string): void {
+  if (queueRejectedListeners.size === 0) return
+  const docUid = documentUidForGraphId(graphId)
+  for (const listener of queueRejectedListeners) {
+    listener(docUid)
+  }
 }
 
 export function collectExtMenuActionsForActiveDoc(
