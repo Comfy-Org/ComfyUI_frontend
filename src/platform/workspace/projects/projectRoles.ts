@@ -1,15 +1,17 @@
 import type { ProjectRole } from '@comfyorg/ingest-types'
 
-export const projectRoles = [
-  'project_admin',
-  'builder',
-  'runner'
-] as const satisfies ProjectRole[]
+import { projectRoles } from '@/platform/workspace/api/__fixtures__/projects'
 
-export const DEFAULT_PROJECT_ROLE: ProjectRole = 'runner'
+export const projectRoleOptions = [
+  { key: 'admin', value: projectRoles.admin },
+  { key: 'editor', value: projectRoles.editor },
+  { key: 'viewer', value: projectRoles.viewer }
+] as const satisfies { key: keyof typeof projectRoles; value: ProjectRole }[]
+
+export const DEFAULT_PROJECT_ROLE: ProjectRole = projectRoles.viewer
 
 export function toProjectRole(
   value: string | number | undefined
 ): ProjectRole | undefined {
-  return projectRoles.find((role) => role === value)
+  return projectRoleOptions.find((option) => option.value === value)?.value
 }

@@ -10,6 +10,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   frozenProject,
+  projectRoles,
   projectAsOwner
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -137,7 +138,7 @@ describe('ProjectFormDialogContent create', () => {
         name: 'Product shots',
         description: '',
         shared_cloud_allowed: false,
-        members: [{ user_id: 'u-ben', role: 'runner' }]
+        members: [{ user_id: 'u-ben', role: projectRoles.viewer }]
       })
     )
     expect(onSaved).toHaveBeenCalledWith(

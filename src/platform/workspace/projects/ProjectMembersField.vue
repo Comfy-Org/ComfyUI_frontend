@@ -124,7 +124,7 @@ import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import MemberIdentity from '@/platform/workspace/projects/MemberIdentity.vue'
 import {
   DEFAULT_PROJECT_ROLE,
-  projectRoles,
+  projectRoleOptions,
   toProjectRole
 } from '@/platform/workspace/projects/projectRoles'
 
@@ -143,9 +143,9 @@ const stagedIds = ref<string[]>([])
 const inviteRole = ref<ProjectRole>(DEFAULT_PROJECT_ROLE)
 
 const roleOptions = computed(() =>
-  projectRoles.map((role) => ({
-    name: t(`projects.members.roles.${role}`),
-    value: role
+  projectRoleOptions.map(({ key, value }) => ({
+    name: t(`projects.members.roles.${key}`),
+    value
   }))
 )
 

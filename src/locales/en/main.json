@@ -4450,9 +4450,9 @@
       "inviteRole": "Role for invited members",
       "removeStaged": "Remove {name} from the invite",
       "roles": {
-        "project_admin": "Project admin",
-        "builder": "Editor",
-        "runner": "Runner"
+        "admin": "Project admin",
+        "editor": "Editor",
+        "viewer": "Viewer"
       }
     },
     "limit": {
