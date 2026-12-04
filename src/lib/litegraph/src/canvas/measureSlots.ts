@@ -6,6 +6,7 @@ import type {
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
 import { isInRectangle } from '@/lib/litegraph/src/measure'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 
 export function getNodeInputOnPos(
   node: LGraphNode,
@@ -15,6 +16,7 @@ export function getNodeInputOnPos(
   const { inputs } = node
 
   for (const [index, input] of inputs.entries()) {
+    if (isHiddenAutogrowGroupInput(node, input)) continue
     const pos = node.getInputPos(index)
 
     // TODO: Find a cheap way to measure text, and do it on node label change instead of here
