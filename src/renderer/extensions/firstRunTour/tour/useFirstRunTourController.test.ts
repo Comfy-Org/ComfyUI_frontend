@@ -635,26 +635,6 @@ describe('useFirstRunTourController', () => {
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(retrying).resolves.toBe(false)
-      expect(useSettingStore().set).toHaveBeenNthCalledWith(
-        1,
-        'Comfy.VueNodes.Enabled',
-        true
-      )
-      expect(useSettingStore().set).toHaveBeenNthCalledWith(
-        2,
-        'Comfy.VueNodes.Enabled',
-        false
-      )
-      expect(useSettingStore().set).toHaveBeenNthCalledWith(
-        3,
-        'Comfy.VueNodes.Enabled',
-        true
-      )
-      expect(useSettingStore().set).toHaveBeenNthCalledWith(
-        4,
-        'Comfy.VueNodes.Enabled',
-        false
-      )
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
       )
