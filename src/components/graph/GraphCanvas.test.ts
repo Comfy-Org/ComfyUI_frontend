@@ -15,7 +15,7 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { Toast } from '@/components/ui/toast/toastStore'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'

@@ -21,12 +21,13 @@ import type { LGraph } from '#/LGraph'
 import type { LGraphNode } from '#/LGraphNode'
 import { LLink } from '#/LLink'
 import { Reroute } from '#/Reroute'
+import { Subgraph } from '#/subgraph/Subgraph'
 import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 import { inputLink, nodeLinkIds, outputLinks } from '#/node/slotLinks'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { getLinkEnd, linkEndTop } from './linkGeometry'
 import type { LinkEnd } from './linkGeometry'
-import { deleteLinks, hideLinks, showLinks } from './linkVisibility'
+import { hideLinks, mutateLink, showLinks } from './linkVisibility'
 import type { LinkMutationHost } from './linkVisibility'
 
 interface LinkSelectionHost extends LinkMutationHost {
@@ -363,4 +364,24 @@ export function deleteSelectedLinks(host: LinkSelectionHost): boolean {
   deleteLinks(host, graph, links)
   clearLinkSelection()
   return true
+}
+
+function deleteLinks(
+  host: LinkMutationHost,
+  graph: LGraph,
+  links: Iterable<LLink>
+): void {
+  mutateLink(host, () => {
+    for (const link of links) {
+      const outputSlot =
+        link.targetIsIoNode && graph instanceof Subgraph
+          ? graph.outputNode.slots[link.target_slot]
+          : undefined
+      if (outputSlot?.linkIds.includes(link.id)) {
+        outputSlot.disconnect()
+      } else {
+        graph.removeLink(link.id)
+      }
+    }
+  })
 }

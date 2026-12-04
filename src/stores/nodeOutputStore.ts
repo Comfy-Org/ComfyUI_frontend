@@ -13,7 +13,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
-import { parseNodeOutput } from '@/stores/resultItemParsing'
+import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'

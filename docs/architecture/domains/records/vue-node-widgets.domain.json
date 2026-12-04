@@ -142,9 +142,6 @@
       "path": "src/stores/widgetStore.ts"
     },
     {
-      "path": "src/types/simplifiedWidget.ts"
-    },
-    {
       "path": "src/types/widgetConstructor.ts"
     },
     {

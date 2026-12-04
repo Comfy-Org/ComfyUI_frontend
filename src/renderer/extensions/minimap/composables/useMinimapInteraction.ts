@@ -2,6 +2,10 @@ import type { MinBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { ref } from 'vue'
 import type { Ref, ShallowRef } from 'vue'
 
+import {
+  DEFAULT_MAX_SCALE,
+  DEFAULT_MIN_SCALE
+} from '@comfyorg/litegraph/DragAndScale'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 
 export function useMinimapInteraction(
@@ -94,10 +98,7 @@ export function useMinimapInteraction(
 
     const newScale = ds.scale * delta
 
-    const MIN_SCALE = 0.1
-    const MAX_SCALE = 10
-
-    if (newScale < MIN_SCALE || newScale > MAX_SCALE) return
+    if (newScale < DEFAULT_MIN_SCALE || newScale > DEFAULT_MAX_SCALE) return
 
     const x = e.clientX - containerRect.value.left
     const y = e.clientY - containerRect.value.top

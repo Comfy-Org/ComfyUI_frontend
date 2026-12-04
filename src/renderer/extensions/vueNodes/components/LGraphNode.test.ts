@@ -81,21 +81,30 @@ vi.mock(
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'),
   () => ({
-    useMountedNodeSize: vi.fn(),
-    useWidgetGridResizeTracking: vi.fn()
+    useMountedNodeSize: vi.fn()
   })
 )
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    rootGraph: { id: 'graph-test', getNodeById: vi.fn() },
-    canvas: { setDirty: vi.fn() },
-    nodeOutputs: {},
-    nodePreviewImages: {},
-    getPreviewFormatParam: () => '',
-    getRandParam: () => ''
+vi.mock<unknown>(import('@/scripts/app'), () => {
+  const rootGraph: Record<string, unknown> = {
+    id: 'graph-test',
+    getNodeById: vi.fn(),
+    nodes: [],
+    subgraphs: new Map()
   }
-}))
+  rootGraph.rootGraph = rootGraph
+  return {
+    app: {
+      rootGraph,
+      rootGraphOrUndefined: rootGraph,
+      canvas: { setDirty: vi.fn() },
+      nodeOutputs: {},
+      nodePreviewImages: {},
+      getPreviewFormatParam: () => '',
+      getRandParam: () => ''
+    }
+  }
+})
 
 vi.mock(import('@/composables/useErrorHandling'))
 

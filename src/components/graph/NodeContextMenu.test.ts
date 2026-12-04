@@ -1,21 +1,32 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   showNodeOptions,
   toggleNodeOptions
 } from '@/composables/graph/useMoreOptionsMenu'
-import { LGraph, LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphGroup,
+  LGraphNode
+} from '@comfyorg/litegraph/litegraph'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
 import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import NodeContextMenu from './NodeContextMenu.vue'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const i18n = createI18n({ legacy: false, locale: 'en' })
 
@@ -66,6 +77,7 @@ describe('NodeContextMenu', () => {
         .getAllByRole('menuitem')
         .map((item) => item.getAttribute('aria-label'))
     ).toEqual([
+      'Copier',
       'Renommer',
       'Copier',
       'Dupliquer',
@@ -75,8 +87,6 @@ describe('NodeContextMenu', () => {
       'Réduire le nœud',
       'Forme',
       'Couleur',
-      'Extensions',
-      'Copier',
       'Supprimer'
     ])
     expect(screen.getByRole('menuitem', { name: 'Supprimer' })).toHaveAttribute(
@@ -84,9 +94,86 @@ describe('NodeContextMenu', () => {
       'true'
     )
     await userEvent.click(
-      screen.getAllByRole('menuitem', { name: 'Copier' })[1]
+      screen.getAllByRole('menuitem', { name: 'Copier' })[0]
     )
     expect(node.title).toBe('Extension executed')
+  })
+
+  it('hides every link leaving the right-clicked output slot', async () => {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const source = new LGraphNode('Source')
+    source.addOutput('out', 'MODEL')
+    graph.add(source)
+    const links = ['First', 'Second'].map((title) => {
+      const target = new LGraphNode(title)
+      target.addInput('in', 'MODEL')
+      graph.add(target)
+      return createTestLink(graph, source, 0, target, 0)
+    })
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(source)
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      {
+        nodeId: source.id,
+        slot: { graphId: graph.id, direction: 'output', index: 0 }
+      }
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Hide Links' })
+    )
+
+    const store = useLinkPresentationStore()
+    expect(
+      links.map(
+        (link) => store.getPresentation(graphScopeOf(graph), link.id)?.hidden
+      )
+    ).toEqual([true, true])
+  })
+
+  it('offers no slot action when the graph changed since the slot was right-clicked', async () => {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const source = new LGraphNode('Source')
+    source.addOutput('out', 'MODEL')
+    graph.add(source)
+    const target = new LGraphNode('Target')
+    target.addInput('in', 'MODEL')
+    graph.add(target)
+    createTestLink(graph, source, 0, target, 0)
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(source)
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      {
+        nodeId: source.id,
+        slot: {
+          graphId: '00000000-0000-4000-8000-000000000000',
+          direction: 'output',
+          index: 0
+        }
+      }
+    )
+    await screen.findByRole('menu')
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'Hide Links' })
+    ).not.toBeInTheDocument()
   })
 
   it('opens through the registered instance', async () => {
@@ -175,6 +262,124 @@ describe('NodeContextMenu', () => {
     await user.click(screen.getByRole('button', { name: 'More options' }))
 
     expect(await screen.findByRole('menu')).toBeVisible()
+  })
+
+  describe('legacy extension actions', () => {
+    beforeEach(async () => {
+      const graph = new LGraph()
+      const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+        skip_events: true,
+        skip_render: true
+      })
+      const node = new LGraphNode('Extension node')
+      node.getExtraMenuOptions = () => [
+        {
+          content: 'Native action',
+          callback(_value, _options, _event, _menu, extra) {
+            if (extra instanceof LGraphNode) extra.title = 'Legacy executed'
+          }
+        }
+      ]
+      graph.add(node)
+      const store = useCanvasStore()
+      store.canvas = canvas
+      store.currentGraph = graph
+      canvas.selectNode(node)
+      await nextTick()
+    })
+
+    it('stays closed after a second click and reopens on the next click', async () => {
+      renderWithControls()
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      const button = screen.getByRole('button', { name: 'More options' })
+      await user.click(button)
+      expect(
+        await screen.findByRole('menuitem', { name: 'Native action' })
+      ).toBeVisible()
+      await user.click(button)
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menuitem', { name: 'Native action' })
+        ).not.toBeInTheDocument()
+      )
+      await user.click(button)
+      expect(
+        await screen.findByRole('menuitem', { name: 'Native action' })
+      ).toBeVisible()
+    })
+
+    it('runs an undeclared callback with its node when chosen in the Vue menu', async () => {
+      renderWithControls()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Native action' })
+      )
+      expect(useCanvasStore().currentGraph?.nodes[0]?.title).toBe(
+        'Legacy executed'
+      )
+    })
+
+    it('keeps selection actions for a node selected with a group', async () => {
+      const store = useCanvasStore()
+      const canvas = store.getCanvas()
+      const group = new LGraphGroup()
+      store.currentGraph?.add(group)
+      canvas.selectedItems.add(group)
+      await nextTick()
+      renderWithControls()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        await screen.findByRole('menuitem', { name: 'contextMenu.Copy' })
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('menuitem', { name: 'Native action' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('keeps a node-owned menu replacement authoritative', async () => {
+      const node = useCanvasStore().currentGraph?.nodes[0]
+      assert(node)
+      node.getMenuOptions = () => [{ content: 'Node-owned replacement' }]
+      renderWithControls()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        await screen.findByRole('menuitem', { name: 'Node-owned replacement' })
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('menuitem', { name: 'contextMenu.Copy' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('opens pristine core actions when an extension mutates its menu then throws', async () => {
+      const canvas = useCanvasStore().getCanvas()
+      const previous = canvas.getNodeMenuOptions
+      const error = new Error('Extension menu failed')
+      canvas.getNodeMenuOptions = function (node) {
+        const items = previous.call(this, node)
+        items.length = 0
+        throw error
+      }
+      renderWithControls()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        await screen.findByRole('menuitem', { name: 'contextMenu.Copy' })
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('menuitem', { name: 'Native action' })
+      ).not.toBeInTheDocument()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+        surface: 'graph',
+        errorType: 'error_collecting_node_menu'
+      })
+    })
   })
 })
 

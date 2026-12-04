@@ -718,7 +718,6 @@ describe('LGraphCanvas selection', () => {
         addNode(graph, `Bulk ${index}`, 200 + index * 10, 200)
       )
       canvas.selectItems(nodes)
-      LGraphCanvas.active_canvas = canvas
       graph._version++
       const selectedKeys = vi.spyOn(useSelectionStore(), 'selectedKeys')
 

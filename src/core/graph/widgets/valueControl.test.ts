@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import {
   computeNextControlledValue,
   isValueControlWidget

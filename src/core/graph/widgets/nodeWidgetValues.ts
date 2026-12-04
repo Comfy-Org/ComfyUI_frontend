@@ -1,6 +1,6 @@
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 

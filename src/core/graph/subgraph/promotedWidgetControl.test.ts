@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import {

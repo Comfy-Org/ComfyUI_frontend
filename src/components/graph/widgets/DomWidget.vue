@@ -13,6 +13,7 @@
       class="size-full"
       :model-value="widget.value"
       :widget="widget"
+      :widget-id="widget.widgetId"
       :node-id="widget.node.id"
       v-bind="widget.props"
       @update:model-value="emit('update:widgetValue', $event)"
@@ -27,6 +28,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 import { findFirstNode } from '@comfyorg/litegraph/utils/collections'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -168,7 +170,7 @@ onMounted(() => {
   )
 })
 
-const inputSpec = widget.node.constructor.nodeData
+const inputSpec = nodeDefinition(widget.node)
 const tooltip = inputSpec?.inputs?.[widget.name]?.tooltip
 
 // Mount DOM element when widget is or becomes visible

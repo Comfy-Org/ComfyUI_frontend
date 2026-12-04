@@ -21,10 +21,12 @@ import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { AgentInputMethod } from '@comfyorg/telemetry/types'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { NodeAskInputMethod } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
+  ComposerCaretRequest,
   ComposerInsertionPoint,
   ComposerPrompt,
   ComposerReference
@@ -40,6 +42,7 @@ import {
   insertComposerReference
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
@@ -62,23 +65,6 @@ function resetTextWhenReferencesCleared(
   return references.length === 0 && text.trim() === '' ? '' : text
 }
 
-function reusesErrorChipSlot(
-  existing: ComposerReference,
-  references: ComposerReference[],
-  text: string,
-  insertion: ComposerInsertionPoint
-): boolean {
-  const index = references.indexOf(existing)
-  return (
-    insertion.textOffset === existing.textOffset + 1 &&
-    insertion.referenceIndex > index &&
-    references
-      .slice(index + 1, insertion.referenceIndex)
-      .every((item) => item.textOffset === existing.textOffset) &&
-    text[existing.textOffset] === ' '
-  )
-}
-
 function composerReferencePosition(reference: ComposerReference): string {
   return `${composerReferenceKey(reference)}@${reference.textOffset}`
 }
@@ -98,6 +84,17 @@ const zSavedDraft = z.object({
 })
 
 type SavedDraft = z.infer<typeof zSavedDraft>
+
+/** The chat a saved draft belongs to: a thread, or a workflow tab's new chat. */
+type SavedDraftOwner =
+  | { threadId: string }
+  | { threadId: null; tabPath: string | undefined }
+
+// One saved draft per chat. Older builds stored a single draft object.
+const zSavedDrafts = z.union([
+  z.array(zSavedDraft),
+  zSavedDraft.transform((draft) => [draft])
+])
 
 const zPendingSendBackup = z.object({
   clientMessageId: z.string(),
@@ -130,6 +127,7 @@ export interface GateHoldSnapshot {
   targetInstanceId: string | null
   promptOrigin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
+  external?: boolean
 }
 
 interface GateHold {
@@ -144,6 +142,7 @@ interface KeptDraft {
   attachmentIds: string[]
   origin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
+  prefill: PrefillState
 }
 
 interface CapturedReferenceInsertion {
@@ -205,20 +204,97 @@ function applyWorkflowReferenceToPrompt(
 const MAX_KEPT_DRAFTS = 20
 const MAX_ACTIVE_CAPTURES = 32
 const MAX_PENDING_SEND_BACKUPS = 32
+const MAX_SAVED_DRAFTS = 20
+// Draft key used before any chat has activated a draft.
+const NO_DRAFT_KEY = ''
 
 function emptyKeptDraft(): KeptDraft {
   return {
     prompt: { text: '', references: [] },
     attachmentIds: [],
     origin: 'typed',
-    starterPrompt: null
+    starterPrompt: null,
+    prefill: NO_PREFILL
   }
+}
+
+type PrefillState =
+  | { status: 'none' }
+  | { status: 'prefilled'; text: string; chipId: string; askSuffix: string }
+
+const NO_PREFILL: PrefillState = { status: 'none' }
+
+function isUntouchedPrefill(
+  state: PrefillState,
+  current: ComposerPrompt
+): boolean {
+  return (
+    state.status === 'prefilled' &&
+    current.text === state.text &&
+    current.references.some(
+      (item) => item.kind === 'error' && item.id === state.chipId
+    )
+  )
+}
+
+function withoutPrefilledAsk(
+  state: Extract<PrefillState, { status: 'prefilled' }>,
+  current: ComposerPrompt
+): ComposerPrompt {
+  const text = current.text.slice(
+    0,
+    current.text.length - state.askSuffix.length
+  )
+  return {
+    text,
+    references: current.references.map((item) => ({
+      ...item,
+      textOffset: Math.min(item.textOffset, text.length)
+    }))
+  }
+}
+
+function isBlankDraft(current: ComposerPrompt): boolean {
+  return (
+    current.text.trim() === '' &&
+    current.references.every((item) => item.kind === 'error')
+  )
+}
+
+function placeErrorChip(
+  current: ComposerPrompt,
+  chip: Extract<ComposerReference, { kind: 'error' }>
+): ComposerPrompt {
+  const index = current.references.findIndex((item) => item.kind === 'error')
+  if (index === -1)
+    return insertComposerReference(current, chip, {
+      textOffset: 0,
+      referenceIndex: 0
+    }).prompt
+  return {
+    text: current.text,
+    references: current.references.flatMap(
+      (item, itemIndex): ComposerReference[] => {
+        if (itemIndex === index)
+          return [{ ...chip, textOffset: item.textOffset }]
+        return item.kind === 'error' ? [] : [item]
+      }
+    )
+  }
+}
+
+function withAsk(prompt: ComposerPrompt, ask: string): ComposerPrompt {
+  const separator = prompt.text.endsWith(' ') ? '' : ' '
+  return { ...prompt, text: `${prompt.text}${separator}${ask}` }
 }
 
 export const useAgentComposerStore = defineStore('agentComposer', () => {
   const keptDrafts = new Map<string, KeptDraft>()
   const activeCaptures = new Set<CapturedReferenceInsertion>()
   let activeDraftKey: string | null = null
+  function currentDraftKey(): string {
+    return activeDraftKey ?? NO_DRAFT_KEY
+  }
   let draftActivationCount = 0
   const draftState = shallowRef<ComposerPrompt>({ text: '', references: [] })
   const prompt = computed(() => draftState.value)
@@ -270,7 +346,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     textOffset: 0,
     referenceIndex: 0
   })
-  const pendingCaret = shallowRef<ComposerInsertionPoint | null>(null)
+  const pendingCaret = shallowRef<ComposerCaretRequest | null>(null)
+  const prefill = shallowRef<PrefillState>(NO_PREFILL)
   const retiredAssets = new Set<string>()
   const thumbnailJobs = new Map<
     string,
@@ -414,7 +491,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (
       !next.text.trim() &&
       references.length === 0 &&
-      promptOrigin.value === 'suggestion'
+      (promptOrigin.value === 'suggestion' ||
+        promptOrigin.value === 'selection_toolbox' ||
+        promptOrigin.value === 'selection_toolbox_suggestion')
     ) {
       promptOrigin.value = 'typed'
       starterPrompt.value = null
@@ -452,52 +531,49 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = source ?? null
   }
 
-  function setErrorContext(context: AgentErrorContext): void {
-    const existing = prompt.value.references.find(
-      (item) => item.kind === 'error'
-    )
-    const references = prompt.value.references.filter(
-      (item) => item.kind !== 'error'
-    )
-    const text = draft.value
-    const reusedSlot =
-      existing !== undefined &&
-      reusesErrorChipSlot(
-        existing,
-        prompt.value.references,
-        text,
-        insertionPoint.value
-      )
-        ? existing
-        : undefined
-    const insertion = reusedSlot
+  function setErrorContext(context: AgentErrorContext, ask?: string): void {
+    const owned = prefill.value
+    const current: ComposerPrompt =
+      owned.status === 'prefilled' && isUntouchedPrefill(owned, prompt.value)
+        ? withoutPrefilledAsk(owned, prompt.value)
+        : isBlankDraft(prompt.value)
+          ? { text: '', references: [] }
+          : prompt.value
+    const chip = {
+      kind: 'error' as const,
+      id: uuidv4(),
+      context,
+      textOffset: 0
+    }
+    const placed = placeErrorChip(current, chip)
+    const prefills = ask !== undefined && current.text.trim() === ''
+    const next = prefills ? withAsk(placed, ask) : placed
+    prefill.value = prefills
       ? {
-          textOffset: reusedSlot.textOffset,
-          referenceIndex: prompt.value.references
-            .slice(0, prompt.value.references.indexOf(reusedSlot))
-            .filter((item) => item.kind !== 'error').length
+          status: 'prefilled',
+          text: next.text,
+          chipId: chip.id,
+          askSuffix: next.text.slice(placed.text.length)
         }
-      : {
-          textOffset: insertionPoint.value.textOffset,
-          referenceIndex: prompt.value.references
-            .slice(0, insertionPoint.value.referenceIndex)
-            .filter((item) => item.kind !== 'error').length
-        }
-    const inserted = insertComposerReference(
-      { text, references },
-      { kind: 'error', id: uuidv4(), context, textOffset: 0 },
-      insertion
-    )
-    insertionPoint.value = inserted.insertion
+      : NO_PREFILL
+    const end = {
+      textOffset: next.text.length,
+      referenceIndex: next.references.length
+    }
+    insertionPoint.value = end
     promptOrigin.value = 'error_context'
     starterPrompt.value = null
     resetPromptHistory()
-    pendingCaret.value = inserted.insertion
-    updateDraft(inserted.prompt)
+    pendingCaret.value = end
+    updateDraft(next)
   }
 
   function clearPendingCaret(): void {
     pendingCaret.value = null
+  }
+
+  function focusAtEnd(): void {
+    pendingCaret.value = 'end'
   }
 
   function clearErrorContext(): void {
@@ -505,6 +581,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       (item) => item.kind !== 'error'
     )
     if (references.length === prompt.value.references.length) return
+    prefill.value = NO_PREFILL
     if (promptOrigin.value === 'error_context') promptOrigin.value = 'typed'
     resetPromptHistory()
     updateDraft({
@@ -872,6 +949,22 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       }
   }
 
+  function markNodeAskPrompt(origin: NodeAskInputMethod): void {
+    promptOrigin.value = origin
+    starterPrompt.value = null
+  }
+
+  function startExternalGateHold(
+    clientMessageId: string,
+    snapshot: GateHoldSnapshot,
+    backup: PendingSendBackupInput = {}
+  ): number {
+    holdPendingSendDraft(clientMessageId, backup)
+    const id = ++nextGateHoldId
+    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
+    return id
+  }
+
   function startGateHold(
     clientMessageId: string,
     snapshot: GateHoldSnapshot = {
@@ -928,6 +1021,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     rejectedDraft.value = null
     promptOrigin.value = 'typed'
     starterPrompt.value = null
+    prefill.value = NO_PREFILL
     attachmentIds.value = []
     updateDraft({ text: '', references: [] })
     insertionPoint.value = { textOffset: 0, referenceIndex: 0 }
@@ -967,7 +1061,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       prompt: keptPrompt,
       attachmentIds: ids,
       origin: promptOrigin.value,
-      starterPrompt: starterPrompt.value
+      starterPrompt: starterPrompt.value,
+      prefill: prefill.value
     })
     trimKeptDrafts(preserveAssetIds)
   }
@@ -980,6 +1075,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
     promptOrigin.value = kept.origin
     starterPrompt.value = kept.starterPrompt
+    prefill.value = kept.prefill
     insertionPoint.value = {
       textOffset: prompt.value.text.length,
       referenceIndex: prompt.value.references.length
@@ -990,6 +1086,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (key === activeDraftKey) return
     draftActivationCount += 1
     const adoptsCurrentContent = activeDraftKey === null
+    persistDraft(currentDraftKey())
+    if (adoptsCurrentContent) draftOwners.delete(NO_DRAFT_KEY)
     const kept = adoptsCurrentContent ? undefined : keptDrafts.get(key)
     if (kept !== undefined) keptDrafts.delete(key)
     keepActiveDraft(kept?.attachmentIds)
@@ -1022,9 +1120,11 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       prompt: toKeptPrompt(snapshot.prompt),
       attachmentIds: snapshot.attachments.map(({ id }) => id),
       origin: snapshot.promptOrigin,
-      starterPrompt: snapshot.starterPrompt
+      starterPrompt: snapshot.starterPrompt,
+      prefill: NO_PREFILL
     })
     trimKeptDrafts()
+    persistDraft(key)
   }
 
   function captureReferenceInsertion(
@@ -1084,6 +1184,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       prompt: applyWorkflowReferenceToPrompt(kept.prompt, reference, captured)
     })
     trimKeptDrafts()
+    persistDraft(key)
   }
 
   function discardDraft(key: string): void {
@@ -1091,7 +1192,11 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       if (captured.draftKey === key) activeCaptures.delete(captured)
     }
     if (key === activeDraftKey) clearDraft()
-    else if (keptDrafts.delete(key)) releaseUnusedAssets()
+    else {
+      const owner = draftOwners.get(key)
+      if (owner !== undefined) writeSavedDraftFor(owner, null)
+      if (keptDrafts.delete(key)) releaseUnusedAssets()
+    }
   }
 
   const savedDraft = useSafeLocalStorage<unknown>(
@@ -1110,7 +1215,117 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   )
   const draftThreadId = ref<string | null>()
   const draftTabPath = ref<string | null>()
-  let deferredSavedBlankDraft: SavedDraft | null = null
+
+  function readSavedDrafts(): SavedDraft[] {
+    if (savedDraft.value === null) return []
+    const parsed = zSavedDrafts.safeParse(savedDraft.value)
+    if (parsed.success) return parsed.data
+    savedDraft.value = null
+    return []
+  }
+
+  function writeSavedDrafts(drafts: SavedDraft[]): void {
+    savedDraft.value =
+      drafts.length > 0 ? drafts.slice(-MAX_SAVED_DRAFTS) : null
+  }
+
+  // The owner of each in-memory draft, by draft key. A workflow tab's new
+  // chat is owned by the newest draft key shown on that tab.
+  const draftOwners = new Map<string, SavedDraftOwner>()
+  // Chats whose draft this page already holds in memory; storage only seeds
+  // a chat the first time it is shown after a reload.
+  const restoredDraftChats = new Set<string>()
+
+  function ownerChatKey(owner: SavedDraftOwner): string {
+    return owner.threadId === null
+      ? `tab:${owner.tabPath ?? ''}`
+      : `thread:${owner.threadId}`
+  }
+
+  function isSavedDraftFor(draft: SavedDraft, owner: SavedDraftOwner): boolean {
+    if (owner.threadId !== null) return draft.threadId === owner.threadId
+    return draft.threadId === null && draft.tabPath === owner.tabPath
+  }
+
+  function writeSavedDraftFor(
+    owner: SavedDraftOwner,
+    content: Pick<SavedDraft, 'text' | 'workflowReferences'> | null
+  ): void {
+    const drafts = readSavedDrafts()
+    const others = drafts.filter((entry) => !isSavedDraftFor(entry, owner))
+    if (content === null) {
+      if (others.length !== drafts.length) writeSavedDrafts(others)
+      return
+    }
+    const entry: SavedDraft =
+      owner.threadId === null && owner.tabPath !== undefined
+        ? { threadId: null, tabPath: owner.tabPath, ...content }
+        : { threadId: owner.threadId, ...content }
+    writeSavedDrafts([...others, entry])
+  }
+
+  function savedContentFor(
+    key: string
+  ): Pick<SavedDraft, 'text' | 'workflowReferences'> | null {
+    const isCurrent = key === currentDraftKey()
+    const kept = isCurrent ? undefined : keptDrafts.get(key)
+    const held = isCurrent ? prompt.value : kept?.prompt
+    if (held === undefined) return null
+    const ownPrefill = isCurrent ? prefill.value : kept?.prefill
+    const source =
+      ownPrefill?.status === 'prefilled' && isUntouchedPrefill(ownPrefill, held)
+        ? withoutPrefilledAsk(ownPrefill, held)
+        : held
+    const references = source.references.flatMap((item) => {
+      if (item.kind !== 'workflow') return []
+      const { kind: _kind, ...reference } = item
+      return [reference]
+    })
+    if (source.text.trim() === '' && references.length === 0) return null
+    return { text: source.text, workflowReferences: references }
+  }
+
+  /** Writes the draft held under `key` through to storage, or removes it. */
+  function persistDraft(key: string): void {
+    const owner = draftOwners.get(key)
+    if (owner !== undefined) writeSavedDraftFor(owner, savedContentFor(key))
+  }
+
+  function claimDraftOwner(
+    key: string,
+    threadId: string | null,
+    tabPath?: string | null
+  ): void {
+    const next: SavedDraftOwner | null =
+      threadId !== null
+        ? { threadId }
+        : tabPath === null
+          ? null
+          : { threadId: null, tabPath }
+    const previous = draftOwners.get(key)
+    if (
+      previous?.threadId === null &&
+      !(next?.threadId === null && next.tabPath === previous.tabPath)
+    )
+      // The tab was saved or renamed: its old path no longer has this chat.
+      writeSavedDraftFor(previous, null)
+    if (next === null) {
+      draftOwners.delete(key)
+      return
+    }
+    if (next.threadId === null) {
+      for (const [other, owner] of draftOwners) {
+        if (
+          other !== key &&
+          owner.threadId === null &&
+          owner.tabPath === next.tabPath
+        )
+          draftOwners.delete(other)
+      }
+    }
+    draftOwners.set(key, next)
+  }
+
   const deferredReloadBackups = shallowRef<PendingSendBackup[]>([])
 
   function readPendingSendBackups(): PendingSendBackup[] {
@@ -1289,24 +1504,30 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
   }
 
-  watch(
-    [draftState, draftThreadId, draftTabPath],
-    ([state, threadId, tabPath]) => {
-      if (threadId === undefined) return
-      if (threadId === null && tabPath === null) return
-      const references = workflowReferences.value
-      const hasContent = state.text.trim() !== '' || references.length > 0
-      if (!hasContent && deferredSavedBlankDraft !== null) return
-      savedDraft.value = hasContent
-        ? {
-            threadId,
-            ...(threadId === null && tabPath !== undefined ? { tabPath } : {}),
-            text: state.text,
-            workflowReferences: references
-          }
-        : null
-    }
-  )
+  watch(draftState, () => persistDraft(currentDraftKey()))
+
+  function discardSavedDraftForThread(threadId: string): void {
+    const drafts = readSavedDrafts()
+    const next = drafts.filter((entry) => entry.threadId !== threadId)
+    if (next.length !== drafts.length) writeSavedDrafts(next)
+  }
+
+  /** Moves a new chat's saved draft to the thread that chat became. */
+  function rekeySavedDraft(
+    blankDraftKey: string,
+    threadDraftKey: string,
+    threadId: string
+  ): void {
+    const previous = draftOwners.get(blankDraftKey)
+    draftOwners.delete(blankDraftKey)
+    // Only while this chat still owns its tab: a newer new chat on the same
+    // tab keeps its own saved draft.
+    if (previous?.threadId === null) writeSavedDraftFor(previous, null)
+    const owner: SavedDraftOwner = { threadId }
+    draftOwners.set(threadDraftKey, owner)
+    restoredDraftChats.add(ownerChatKey(owner))
+    persistDraft(threadDraftKey)
+  }
 
   function discardPendingSendBackupsForThread(threadId: string): void {
     deferredReloadBackups.value = deferredReloadBackups.value.filter(
@@ -1365,63 +1586,39 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (threadId === null) restoreDeferredBlankBackup(activeTabPath)
   }
 
-  function restoreDeferredSavedBlankDraft(activeTabPath?: string | null): void {
-    if (!activeTabPath || deferredSavedBlankDraft?.tabPath !== activeTabPath)
-      return
-    const saved = deferredSavedBlankDraft
-    deferredSavedBlankDraft = null
-    if (!hasDraft.value)
-      replaceDraft({
-        text: saved.text,
-        workflowReferences: saved.workflowReferences,
-        attachments: []
-      })
-  }
-
-  function restoreInitialSavedDraft(
-    threadId: string | null,
-    activeTabPath?: string | null
-  ): void {
-    const saved = zSavedDraft.nullable().safeParse(savedDraft.value)
-    if (!saved.success) {
-      savedDraft.value = null
-      return
-    }
-    const data = saved.data
-    if (data === null) return
-    if (data.threadId !== null) {
-      if (data.threadId === threadId && !hasDraft.value)
-        replaceDraft({
-          text: data.text,
-          workflowReferences: data.workflowReferences,
-          attachments: []
-        })
-      return
-    }
-    if (activeTabPath === undefined) {
-      if (data.tabPath === undefined && threadId === null && !hasDraft.value)
-        replaceDraft({
-          text: data.text,
-          workflowReferences: data.workflowReferences,
-          attachments: []
-        })
-      return
-    }
-    if (data.tabPath === undefined) return
-    deferredSavedBlankDraft = data
-    if (threadId === null) restoreDeferredSavedBlankDraft(activeTabPath)
+  function restoreSavedDraft(owner: SavedDraftOwner): void {
+    const chatKey = ownerChatKey(owner)
+    if (restoredDraftChats.has(chatKey)) return
+    restoredDraftChats.add(chatKey)
+    if (hasDraft.value) return
+    const saved = findLast(readSavedDrafts(), (entry) =>
+      isSavedDraftFor(entry, owner)
+    )
+    if (saved === undefined) return
+    replaceDraft({
+      text: saved.text,
+      workflowReferences: saved.workflowReferences,
+      attachments: []
+    })
   }
 
   function trackDraftThread(
     threadId: string | null,
     activeTabPath?: string | null
   ): void {
+    const key = currentDraftKey()
+    claimDraftOwner(key, threadId, activeTabPath)
+    const owner = draftOwners.get(key)
+    if (owner !== undefined) {
+      restoreSavedDraft(owner)
+      persistDraft(key)
+    }
+    const chatChanged =
+      threadId !== draftThreadId.value || activeTabPath !== draftTabPath.value
     if (draftThreadId.value === undefined) {
-      restoreInitialSavedDraft(threadId, activeTabPath)
       if (savedPendingBackups.value !== null)
         restoreInitialPendingBackups(threadId, activeTabPath)
-    } else if (threadId === null) {
-      restoreDeferredSavedBlankDraft(activeTabPath)
+    } else if (threadId === null && chatChanged) {
       restoreDeferredBlankBackup(activeTabPath)
     }
     draftThreadId.value = threadId
@@ -1446,6 +1643,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     gateHold,
     draftRevision: computed(() => revision.value),
     pendingCaret,
+    focusAtEnd,
     clearPendingCaret,
     rejectedDraftUnchanged,
     markRejectedDraft,
@@ -1458,6 +1656,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     applyEditorPrompt,
     resolveSkillMetadata,
     markSuggestedPrompt,
+    markNodeAskPrompt,
     replacePrompt,
     restorePrompt,
     replaceDraft,
@@ -1480,6 +1679,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     onAssetPreviewUpdated: assetPreviewUpdated.on,
     releaseUnusedAssets,
     startGateHold,
+    startExternalGateHold,
     releaseGateHold,
     cancelGateHold,
     restoreSubmissionMeta,
@@ -1490,6 +1690,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     rebindPendingSendDrafts,
     clearPendingSendDraft,
     discardPendingSendBackupsForThread,
+    discardSavedDraftForThread,
+    rekeySavedDraft,
     reconcilePendingSendDraft,
     activateDraft,
     rekeyDraft,

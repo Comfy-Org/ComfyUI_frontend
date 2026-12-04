@@ -220,16 +220,6 @@
       "count": 1
     }
   },
-  "packages/litegraph/src/utils/arrange.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "packages/litegraph/src/utils/namedValuesShadowDiffTelemetry.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
   "packages/litegraph/src/widgets/widgetMap.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
@@ -325,11 +315,6 @@
       "count": 3
     }
   },
-  "src/composables/queue/useJobList.ts": {
-    "comfy/no-reexports": {
-      "count": 1
-    }
-  },
   "src/composables/useCoreCommands.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
@@ -366,11 +351,6 @@
     }
   },
   "src/extensions/core/load3d/composables/useCameraInfo.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/extensions/core/load3d/exportMenuHelper.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
@@ -585,6 +565,11 @@
       "count": 6
     }
   },
+  "src/platform/queue/services/jobOutputCache.test.ts": {
+    "comfy/prefer-array-containing": {
+      "count": 1
+    }
+  },
   "src/platform/serverFacts/serverFact.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
@@ -727,11 +712,6 @@
   },
   "src/renderer/core/layout/slots/slotIdentifier.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/renderer/core/layout/slots/syncSlotOffsets.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
   },
@@ -923,16 +903,6 @@
       "count": 1
     }
   },
-  "src/services/jobOutputCache.test.ts": {
-    "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/services/litegraphService.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 2
-    }
-  },
   "src/services/nodeHelpService.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
@@ -941,11 +911,6 @@
   "src/services/nodeOrganizationService.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
-    }
-  },
-  "src/services/useNewUserService.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
     }
   },
   "src/stores/apiKeyAuthStore.ts": {
@@ -1014,11 +979,6 @@
     }
   },
   "src/utils/missingResourceAbsorption.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/utils/queueUtil.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
     }

@@ -374,6 +374,29 @@ describe('useSubscriptionDialog', () => {
       }
     )
 
+    it.for([true, false])(
+      'says free runs need Google sign-in for that refusal (new UX %s)',
+      async (newUx) => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = newUx
+        const { showPricingTable } = useSubscriptionDialog()
+
+        await expect(
+          showPricingTable({
+            reason: 'subscription_required',
+            runRefused: true,
+            googleSignInRequired: true
+          })
+        ).resolves.toBe(true)
+
+        expect(openBillingUrl).not.toHaveBeenCalled()
+        expect(shownDialogProps()).toMatchObject({
+          title: 'Free runs need Google sign-in',
+          body: 'Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.',
+          linkLabel: 'Choose a plan'
+        })
+      }
+    )
+
     it('still shows the read-only member dialog for a refused run', async () => {
       useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
       useBillingUI().permissions.value.canManageSubscription =
@@ -399,17 +422,6 @@ describe('useSubscriptionDialog', () => {
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
     })
 
-    it('falls back to the pricing table for a blocked tab while the fallback flag is on', async () => {
-      vi.mocked(openBillingUrl).mockReturnValue(false)
-      vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
-      const { showPricingTable } = useSubscriptionDialog()
-
-      await showPricingTable({ reason: 'subscribe_to_run', runRefused: true })
-
-      expect(openBillingUrl).toHaveBeenCalledOnce()
-      expect(shownDialogProps()).not.toHaveProperty('title')
-    })
-
     it('opens nothing off Cloud', async () => {
       mockIsCloud.value = false
       const { showPricingTable } = useSubscriptionDialog()
@@ -422,7 +434,7 @@ describe('useSubscriptionDialog', () => {
 
   describe('showPricingTable', () => {
     beforeEach(() => {
-      vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
     })
 
     it('does not open dialog on non-cloud', async () => {
@@ -1168,19 +1180,6 @@ describe('useSubscriptionDialog', () => {
           title: "Your checkout didn't finish",
           body: 'Open the Plans page to try again. Your browser blocked it from opening on its own.',
           linkLabel: 'Open Plans page'
-        })
-      })
-
-      it('still reopens the pricing table while the fallback flag is on', async () => {
-        vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
-
-        await resumeFailedCheckout()
-
-        expect(openBillingUrl).not.toHaveBeenCalled()
-        expect(shownDialogProps()).toHaveProperty('initialCheckout', {
-          planMode: 'personal',
-          tierKey: 'creator',
-          billingCycle: 'monthly'
         })
       })
     })

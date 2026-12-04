@@ -16,6 +16,7 @@ import { LLink } from './LLink'
 import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -99,6 +100,118 @@ describe('LGraphCanvas link visibility interactions', () => {
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
         ?.hidden
     ).toBeFalsy()
+  })
+
+  describe('slot context menu', () => {
+    function createFanOut() {
+      const { graph, canvas, link } = createFixture()
+      const source = graph.getNodeById(link.origin_id)
+      const target = graph.getNodeById(link.target_id)
+      assert.exists(source)
+      assert.exists(target)
+      const otherTarget = new LGraphNode('Other target')
+      otherTarget.addInput('in', 'MODEL')
+      graph.add(otherTarget)
+      const sibling = createTestLink(graph, source, 0, otherTarget, 0)
+      const menu = vi
+        .spyOn(LiteGraph, 'ContextMenu')
+        .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+      const hiddenIds = () =>
+        [link.id, sibling.id].filter(
+          (id) =>
+            useLinkPresentationStore().getPresentation(graphScopeOf(graph), id)
+              ?.hidden
+        )
+      return { graph, canvas, source, target, link, sibling, menu, hiddenIds }
+    }
+
+    function clickSlotMenuItem(
+      canvas: LGraphCanvas,
+      node: LGraphNode,
+      menu: ReturnType<typeof vi.spyOn<typeof LiteGraph, 'ContextMenu'>>,
+      slot: IFoundSlot,
+      content: string
+    ) {
+      vi.spyOn(node, 'getSlotInPosition').mockReturnValue(slot)
+      canvas.processContextMenu(node, event)
+      const item = menu.mock.lastCall?.[0].find(
+        (option) => typeof option === 'object' && option?.content === content
+      )
+      assert(typeof item === 'object' && item)
+      void item.callback?.call(fromPartial({}))
+    }
+
+    it('hides every link leaving an output slot', () => {
+      const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
+
+      clickSlotMenuItem(
+        canvas,
+        source,
+        menu,
+        { slot: 0, output: source.outputs[0], link_pos: [0, 0] },
+        'Hide Links'
+      )
+
+      expect(hiddenIds()).toEqual([link.id, sibling.id])
+    })
+
+    it('hides only the link satisfying an input slot', () => {
+      const { canvas, target, link, menu, hiddenIds } = createFanOut()
+
+      clickSlotMenuItem(
+        canvas,
+        target,
+        menu,
+        { slot: 0, input: target.inputs[0], link_pos: [0, 0] },
+        'Hide Link'
+      )
+
+      expect(hiddenIds()).toEqual([link.id])
+    })
+
+    it('hides the links a slot has when the item is clicked, not when the menu opened', () => {
+      const { graph, canvas, source, menu } = createFanOut()
+      vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        output: source.outputs[0],
+        link_pos: [0, 0]
+      })
+      canvas.processContextMenu(source, event)
+      const late = new LGraphNode('Late target')
+      late.addInput('in', 'MODEL')
+      graph.add(late)
+      const lateLink = createTestLink(graph, source, 0, late, 0)
+
+      const item = menu.mock.lastCall?.[0].find(
+        (option) =>
+          typeof option === 'object' && option?.content === 'Hide Links'
+      )
+      assert(typeof item === 'object' && item)
+      void item.callback?.call(fromPartial({}))
+
+      expect(
+        useLinkPresentationStore().getPresentation(
+          graphScopeOf(graph),
+          lateLink.id
+        )?.hidden
+      ).toBe(true)
+    })
+
+    it('omits the hide action once every slot link is hidden', () => {
+      const { canvas, target, menu } = createFanOut()
+      const slot: IFoundSlot = {
+        slot: 0,
+        input: target.inputs[0],
+        link_pos: [0, 0]
+      }
+      clickSlotMenuItem(canvas, target, menu, slot, 'Hide Link')
+
+      canvas.processContextMenu(target, event)
+
+      expect(menu.mock.lastCall?.[0]).not.toContainEqual(
+        expect.objectContaining({ content: 'Hide Link' })
+      )
+    })
   })
 
   it('does not add visibility actions for a floating link', () => {

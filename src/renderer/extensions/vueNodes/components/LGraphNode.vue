@@ -56,7 +56,8 @@
     />
     <AppOutput
       v-if="
-        lgraphNode?.constructor?.nodeData?.output_node &&
+        lgraphNode &&
+        nodeDefinition(lgraphNode)?.output_node &&
         isSelectOutputsMode &&
         nodeData.mode === LGraphEventMode.ALWAYS &&
         !hasAnyError
@@ -145,18 +146,17 @@
         </template>
 
         <template v-else-if="!isCollapsed">
-          <div class="relative">
-            <NodeProgressBar
-              v-if="executing && progress !== undefined"
-              :progress
-            />
+          <div v-if="executing && progress !== undefined" class="relative">
+            <NodeProgressBar :progress />
           </div>
 
           <div
-            :class="
-              cn('flex flex-1 flex-col bg-node pt-1 pb-3', bodyRoundingClass)
-            "
-            :style="{ rowGap: `${NODE_CONTENT_GAP}px` }"
+            :class="cn('flex flex-1 flex-col bg-node', bodyRoundingClass)"
+            :style="{
+              rowGap: `${VUE_NODE_BODY.gap}px`,
+              paddingTop: `${VUE_NODE_BODY.paddingTop}px`,
+              paddingBottom: `${VUE_NODE_BODY.paddingBottom}px`
+            }"
             :data-testid="`node-body-${nodeData.id}`"
             data-part="node-body"
           >
@@ -196,13 +196,18 @@
                   : { gridTemplateRows: userHeightTrack(region.height) }
               "
             >
-              <div class="flex min-h-0 flex-1 flex-col">
-                <LivePreview
-                  v-if="region.media.type === 'preview'"
-                  :image-url="region.media.url"
-                />
-                <NodeContent v-else :node-data :media="region.media" />
+              <div
+                v-if="region.media.type === 'preview'"
+                class="flex min-h-0 flex-1 flex-col"
+              >
+                <LivePreview :image-url="region.media.url" />
               </div>
+              <NodeContent
+                v-else
+                :node-id
+                :media="region.media"
+                :full-resolution
+              />
               <GrowableRegionHandle
                 :name="region.name"
                 :label="
@@ -253,12 +258,15 @@
 </template>
 
 <script setup lang="ts">
+import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import {
   computed,
   onErrorCaptured,
   provide,
   ref,
+  shallowReactive,
+  shallowRef,
   useTemplateRef,
   watch
 } from 'vue'
@@ -272,12 +280,15 @@ import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { LGraphEventMode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 import { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
@@ -302,6 +313,15 @@ import {
   userHeightTrack
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
+import type {
+  BodyItem,
+  VueNodeBodyLayout
+} from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
+import {
+  layoutVueNodeBody,
+  VUE_NODE_BODY
+} from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
+import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { useNodePreviewState } from '@/renderer/extensions/vueNodes/preview/useNodePreviewState'
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
@@ -316,7 +336,7 @@ import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/wi
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isVideoResult } from '@/utils/resultItem'
+import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import {
   stripGraphPrefix,
   useWidgetValueStore
@@ -334,6 +354,7 @@ import {
 import { cn } from '@comfyorg/tailwind-utils'
 import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 
+import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
 import { resizeNodeLayout } from '@comfyorg/litegraph/layout/graphLayoutAttachment'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 
@@ -353,8 +374,9 @@ import {
   NODE_CONTENT_GAP
 } from './imagePreviewLayout'
 
-const { nodeData } = defineProps<{
+const { nodeData, autoFullResolution = false } = defineProps<{
   nodeData: NodeState
+  autoFullResolution?: boolean
 }>()
 
 const { t } = useI18n()
@@ -391,6 +413,13 @@ const showErrorsTabEnabled = computed(() =>
 )
 
 const displayHeader = computed(() => nodeData.titleMode !== TitleMode.NO_TITLE)
+const themeTokens = computed(() => themeStore.activeTheme.cssTokens)
+const bodyTop = computed(
+  () =>
+    (displayHeader.value
+      ? themePx(themeTokens.value, 'node-header-height')
+      : 0) - LiteGraph.NODE_TITLE_HEIGHT
+)
 
 const isRerouteNode = computed(() => nodeData.type === 'Reroute')
 
@@ -430,7 +459,8 @@ const nodeOpacity = computed(() => {
 const hasInputs = computed(() => nonWidgetedInputs(nodeData.inputs).length > 0)
 
 // Use canvas interactions for proper wheel event handling and pointer event capture control
-const { handleWheel, shouldHandleNodePointerEvents } = useCanvasInteractions()
+const { handleWheel, forwardEventToCanvas, shouldHandleNodePointerEvents } =
+  useCanvasInteractions()
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)
@@ -553,8 +583,27 @@ provide(growableRegionsKey, {
 function handleResizeDoubleClick(event: MouseEvent) {
   if (!canResizeNode.value) return
   const widget = soleGrowableWidget.value
-  if (widget) growable.resetWidget(event, widget)
-  else growable.fitNode(event)
+  const layout = bodyLayout.value
+  if (widget) growable.resetWidget(event, widget, soleGrowableMinHeight(widget))
+  else if (layout && !mediaRegions.value.length && !fillsWithUnsizedRow()) {
+    resizeNodeTo(
+      layout.minBodyHeight +
+        bodyTop.value +
+        footerOverhang.value +
+        LiteGraph.NODE_TITLE_HEIGHT
+    )
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  } else growable.fitNode(event)
+}
+
+function fillsWithUnsizedRow() {
+  return (widgetItems.value?.() ?? []).some(
+    (item) =>
+      item.kind === 'control' &&
+      item.growable &&
+      !item.sizing &&
+      item.userHeight === undefined
+  )
 }
 
 const { startResize } = useNodeResize((result) => {
@@ -571,8 +620,18 @@ const handleResizePointerDown = (
   corner: CompassCorners
 ) => {
   if (event.button !== 0 || !canResizeNode.value) return
+  if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
+    forwardEventToCanvas(event)
+    return
+  }
   const element = nodeRef.value
-  if (element) startResize(event, corner, { element, position: position.value })
+  if (element)
+    startResize(event, corner, {
+      element,
+      position: position.value,
+      rowSlack: () => bodyLayout.value?.slack ?? 0,
+      snapItem: resolveLGraphNode() ?? undefined
+    })
 }
 
 const mediaRegions = computed(() => [
@@ -595,6 +654,17 @@ const mediaRegions = computed(() => [
     growsIntoLeftover: false
   }))
 ])
+
+const fullResolution = computed(
+  () =>
+    nodeData.flags.fullResolutionPreview ||
+    (autoFullResolution &&
+      mediaRegions.value.reduce(
+        (count, { media }) =>
+          count + (media.type === 'image' ? media.items.length : 0),
+        0
+      ) === 1)
+)
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
   () => nodeData.id,
@@ -726,9 +796,10 @@ const nodeOutputs = useNodeOutputStore()
 
 function resolveLGraphNode() {
   const locatorId = nodeLocatorId.value
-  if (!locatorId) return null
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!locatorId || !rootGraph) return null
 
-  return getNodeByLocatorId(useApp().rootGraph, locatorId)
+  return getNodeByLocatorId(rootGraph, locatorId)
 }
 
 const lgraphNode = computed(resolveLGraphNode)
@@ -775,10 +846,7 @@ const measuredLabelsKey = computed(() =>
     ),
     ...processedWidgets.value
       .filter(({ visible }) => visible)
-      .map(
-        ({ widgetId, simplified }) =>
-          `${widgetId}:${simplified.displayLabel ?? simplified.name}`
-      )
+      .map(({ widgetId, name }) => `${widgetId}:${name}`)
   ].join('\n')
 )
 
@@ -800,8 +868,7 @@ const processedWidgetModel = computed(() => ({
 }))
 const hasExpandingWidget = computed(() =>
   processedWidgets.value.some(
-    (widget) =>
-      widget.visible && shouldExpand(widget.simplified.type, widget.sizing)
+    (widget) => widget.visible && shouldExpand(widget.type, widget.sizing)
   )
 )
 
@@ -809,19 +876,25 @@ const soleGrowableWidget = computed(() => {
   if (nodeMedia.value?.items.length || promotedPreviews.value.length) return
   const visible = processedWidgets.value.filter(({ visible }) => visible)
   const [widget] = visible
-  return visible.length === 1 &&
-    shouldExpand(widget.simplified.type, widget.sizing)
-    ? widget.simplified.name
+  return visible.length === 1 && shouldExpand(widget.type, widget.sizing)
+    ? widget.name
     : undefined
 })
 
+function soleGrowableMinHeight(name: string) {
+  const sizing = processedWidgets.value.find(
+    (widget) => widget.name === name
+  )?.sizing
+  return sizing && minRowHeight(sizing)
+}
+
 const widgetTakesSpareHeight = computed(() =>
   processedWidgets.value.some(
-    ({ visible, simplified, sizing }) =>
+    ({ visible, name, type, sizing }) =>
       visible &&
-      shouldExpand(simplified.type, sizing) &&
+      shouldExpand(type, sizing) &&
       (sizing?.kind !== 'growable' || sizing.maxHeight === undefined) &&
-      growable.heightOf(simplified.name) === undefined
+      growable.heightOf(name) === undefined
   )
 )
 
@@ -914,4 +987,93 @@ function handleDrop(event: DragEvent) {
   isDraggingOver.value = false
   useApp().dragOverNode = event.defaultPrevented ? null : resolveLGraphNode()
 }
+
+const FOOTER_TAB_OVERHANG = 24
+const ERROR_FOOTER_OVERHANG = 20
+
+const footerOverhang = computed(() => {
+  if (isRerouteNode.value) return 0
+  if (hasAnyError.value && showErrorsTabEnabled.value)
+    return ERROR_FOOTER_OVERHANG
+  const hasTab =
+    !!lgraphNode.value?.isSubgraphNode() ||
+    showAdvancedInputsButton.value ||
+    !!nodeData.showAdvanced
+  if (!hasTab) return 0
+  return hasAnyError.value ? ERROR_FOOTER_OVERHANG : FOOTER_TAB_OVERHANG
+})
+
+const slotItems = shallowRef<(() => BodyItem[]) | undefined>()
+const widgetItems = shallowRef<(() => BodyItem[]) | undefined>()
+const contentHeights = shallowReactive(new Map<string, number>())
+
+const bodyWidth = computed(() => Math.max(size.value.width, minNodeWidth.value))
+const bodyHeight = computed(
+  () => size.value.height - bodyTop.value - footerOverhang.value
+)
+
+const bodyLayout = computed<VueNodeBodyLayout | undefined>((previous) => {
+  if (isCollapsed.value || isRerouteNode.value) return undefined
+  const items = [
+    ...(slotItems.value?.() ?? []),
+    ...(widgetItems.value?.() ?? []),
+    ...mediaRegions.value
+      .filter((region) => region.fills)
+      .map((region): BodyItem => ({
+        kind: 'media',
+        key: region.name,
+        userHeight: region.height
+      }))
+  ].map((item) =>
+    item.kind === 'control'
+      ? { ...item, contentHeight: contentHeights.get(item.key) }
+      : item
+  )
+  const next = layoutVueNodeBody(
+    bodyWidth.value,
+    bodyHeight.value,
+    items,
+    themeTokens.value
+  )
+  return previous && isEqual(previous, next) ? previous : next
+})
+
+function offsetFromBody(points: ReadonlyMap<number, { x: number; y: number }>) {
+  return new Map(
+    [...points].map(([index, { x, y }]) => [index, { x, y: y + bodyTop.value }])
+  )
+}
+
+const slotAnchors = computed(() => {
+  const layout = bodyLayout.value
+  return (
+    layout && {
+      input: offsetFromBody(layout.inputs),
+      output: offsetFromBody(layout.outputs)
+    }
+  )
+})
+
+provide(vueNodeBodyKey, {
+  slotItems,
+  widgetItems,
+  rowOf: (key) => bodyLayout.value?.rows.get(key),
+  reportContentHeight: (key, height) => {
+    if (Math.abs((contentHeights.get(key) ?? 0) - height) > 0.5)
+      contentHeights.set(key, height)
+  }
+})
+
+watch(
+  [() => canvasStore.rootGraphId, () => nodeData.id, slotAnchors],
+  ([rootGraphId, id, anchors], _, onCleanup) => {
+    if (!rootGraphId) return
+    layoutStore.setDerivedSlotAnchors(rootGraphId, id, anchors)
+    onCleanup(() =>
+      layoutStore.setDerivedSlotAnchors(rootGraphId, id, undefined)
+    )
+  },
+  { immediate: true }
+)
+watch(bodyLayout, () => canvasStore.canvas?.setDirty(true, true))
 </script>

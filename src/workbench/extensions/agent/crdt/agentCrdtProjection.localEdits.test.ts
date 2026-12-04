@@ -389,7 +389,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const steps = source.widgets![0]
 
     steps.value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
     expect(steps.value).toBe(25)
 
@@ -408,9 +408,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const steps = source.widgets![0]
 
     steps.value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     steps.value = 30
-    projection.noteLocalWrites([setStepsOp(source, 30)])
+    projection.noteLocalWrites([setStepsOp(source, 30)], WORKFLOW_ID)
     hostEchoes([setStepsOp(source, 25)])
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
     expect(steps.value).toBe(30)
@@ -430,7 +430,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const steps = source.widgets![0]
 
     steps.value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     hostRejects([setStepsOp(source, 25)])
     expect(steps.value).toBe(20)
 
@@ -453,7 +453,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
 
     const localWrite = setStepsOp(source, 25)
     steps.value = 25
-    projection.noteLocalWrites([localWrite])
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
     expect(canvasSteps()).toEqual({ live: 25, serialized: [25] })
 
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
@@ -474,9 +474,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     const olderWrite = setStepsOp(source, 25)
 
     steps.value = 25
-    projection.noteLocalWrites([olderWrite])
+    projection.noteLocalWrites([olderWrite], WORKFLOW_ID)
     steps.value = 30
-    projection.noteLocalWrites([setStepsOp(source, 30)])
+    projection.noteLocalWrites([setStepsOp(source, 30)], WORKFLOW_ID)
     hostApplies([setStepsOp(source, 40, AGENT_ACTOR)])
     hostRejects([olderWrite])
 
@@ -497,7 +497,7 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     )
 
     source.widgets![0].value = 25
-    projection.noteLocalWrites([setStepsOp(source, 25)])
+    projection.noteLocalWrites([setStepsOp(source, 25)], WORKFLOW_ID)
     hostApplies([setStepsOp(other, 40, AGENT_ACTOR)])
     expect(other.widgets![0].value).toBe(40)
     expect(source.widgets![0].value).toBe(25)

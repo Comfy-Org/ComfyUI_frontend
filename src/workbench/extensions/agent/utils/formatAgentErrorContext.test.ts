@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
+
 import { formatAgentErrorContext } from './formatAgentErrorContext'
 
 function context(
@@ -25,6 +28,37 @@ function context(
 }
 
 describe('formatAgentErrorContext', () => {
+  it('opens with the entry point intro instead of the issue count', () => {
+    const block = formatAgentErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'Query: ipadapter' }]
+      })
+    )
+
+    expect(block.split('\n')[0]).toBe(ENTRY_POINTS.node_search.intro)
+    expect(block).not.toContain('workflow issue')
+    expect(block).toContain('1. [No search results]')
+  })
+
+  it('keeps the issue count opening for the workflow issues entry point', () => {
+    const block = formatAgentErrorContext(
+      context({ entryPoint: 'workflow_issues' })
+    )
+
+    expect(block.startsWith('I need help with 1 workflow issue')).toBe(true)
+  })
+
+  it('labels a failed download', () => {
+    const block = formatAgentErrorContext(
+      context({
+        problems: [{ category: 'download_failure', message: 'HTTP 403' }]
+      })
+    )
+
+    expect(block).toContain('1. [Download failure]')
+  })
+
   it('includes scope, count, workflow, node reference, and the message', () => {
     const block = formatAgentErrorContext(
       context({ workflowName: 'My Workflow' })

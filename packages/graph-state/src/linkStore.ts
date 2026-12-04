@@ -13,6 +13,7 @@ import type {
 } from '@comfyorg/graph-model/linkTopology'
 import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { pureRead } from './pureRead'
 
 export interface EndpointUpdate {
   topology: LinkTopology
@@ -477,7 +478,7 @@ export const useLinkStore = defineStore('link', () => {
     validateEndpointUpdates,
     deleteLink,
     isInputSlotConnected,
-    getInputSlotLink,
+    getInputSlotLink: pureRead(getInputSlotLink),
     isOutputSlotConnected,
     getOutputSlotLinks,
     getTopology,

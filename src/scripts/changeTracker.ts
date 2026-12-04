@@ -6,6 +6,13 @@ import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layer
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import type { CanvasPointerEvent, LGraph } from '@comfyorg/litegraph/litegraph'
 import { LGraphCanvas, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  observeGroupId,
+  observeLinkId,
+  observeNodeId,
+  observeRerouteId
+} from '@comfyorg/litegraph/idAllocation'
+import type { LGraphState } from '@comfyorg/graph-model/lgraphState'
 import type {
   ComfyWorkflow,
   WorkflowChangeTracker
@@ -27,10 +34,12 @@ import {
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
@@ -116,6 +125,30 @@ function keepingLiveNodeHistoryValues(
   if (!widgets.size) return target
   const live = clone(rootGraph.serialize()) as ComfyWorkflowJSON
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
+}
+
+function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
+  if (!graph || !issued) return
+  const { state } = graph
+  observeNodeId(state, toNodeId(issued.lastNodeId))
+  observeLinkId(state, issued.lastLinkId)
+  observeGroupId(state, toGroupId(issued.lastGroupId))
+  observeRerouteId(state, issued.lastRerouteId)
+}
+
+function withoutSubgraphIdCounters(
+  definitions:
+    | Partial<NonNullable<ComfyWorkflowJSON['definitions']>>
+    | undefined
+) {
+  return (
+    definitions && {
+      ...definitions,
+      subgraphs: definitions.subgraphs?.map((subgraph) =>
+        _.omit(subgraph, ['state'])
+      )
+    }
+  )
 }
 
 function forgetRemovedNodeHistories(
@@ -395,6 +428,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   ds?: { scale: number; offset: [number, number] }
+  /** Whether the graph had no nodes when this tracker last stored its view. */
+  leftEmpty = false
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
 
   private subgraphState?: {
@@ -432,6 +467,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       graph && app.hasPendingCamera(graph)
         ? undefined
         : { scale: ds.scale, offset: [ds.offset[0], ds.offset[1]] }
+    this.leftEmpty = graph ? graph.nodes.length === 0 : false
     this.nodeOutputs = useNodeOutputStore().snapshotOutputs()
     const navigation = useSubgraphNavigationStore().exportState()
     // Always store the navigation state, even if empty (root level)
@@ -675,6 +711,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
           targetState,
           this.initialState
         )
+        const issuedIds = this.workflow.graph && {
+          ...this.workflow.graph.state
+        }
         let restored = false
         this._restoringState = true
         try {
@@ -701,7 +740,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
           } else {
             source.push(prevState)
           }
-          if (restored) this.finishRestore(previousState)
+          if (restored) {
+            keepIssuedIds(this.workflow.graph, issuedIds)
+            this.finishRestore(previousState)
+          }
         }
       }
     }
@@ -821,8 +863,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
     })
 
+    const isExpandedTextEditorOpen = () =>
+      dialogStore.isDialogOpen(TEXT_EDITOR_DIALOG_KEY) ||
+      usePromptPanelStore().isEditorFocused
+
     window.addEventListener('mouseup', () => {
-      if (dialogStore.isDialogOpen(TEXT_EDITOR_DIALOG_KEY)) return
+      if (isExpandedTextEditorOpen()) return
       captureState()
     })
 
@@ -947,13 +993,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return false
 
-    // Compare other properties normally
     for (const key of [
       'links',
       'floatingLinks',
       'reroutes',
       'groups',
-      'definitions',
       'subgraphs'
     ]) {
       if (!_.isEqual(a[key], b[key])) {
@@ -961,6 +1005,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
     }
 
-    return true
+    return _.isEqual(
+      withoutSubgraphIdCounters(a.definitions),
+      withoutSubgraphIdCounters(b.definitions)
+    )
   }
 }

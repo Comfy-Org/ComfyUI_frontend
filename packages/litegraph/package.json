@@ -30,6 +30,7 @@
     "@comfyorg/object-info-parser": "workspace:*",
     "@comfyorg/shared-frontend-utils": "workspace:*",
     "@comfyorg/telemetry": "workspace:*",
+    "@comfyorg/theme-core": "workspace:*",
     "@vueuse/core": "catalog:",
     "dompurify": "catalog:",
     "es-toolkit": "catalog:",

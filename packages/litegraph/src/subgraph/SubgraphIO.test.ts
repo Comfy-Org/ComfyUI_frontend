@@ -1,13 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { CanvasPointer } from '#/CanvasPointer'
 import { pointerEvent } from '#/__fixtures__/canvasHarness'
 import { LinkConnector } from '#/canvas/LinkConnector'
-import { LGraphNode } from '#/litegraph'
+import { LGraphNode, LiteGraph } from '#/litegraph'
 import { ToInputFromIoNodeLink } from '#/canvas/ToInputFromIoNodeLink'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas
+} from '#/__fixtures__/canvasTestUtils'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
@@ -486,6 +493,50 @@ describe('SubgraphIO - Advanced Scenarios', () => {
       expect(ioNode.slots[0].linkIds).toEqual([])
     }
   )
+
+  it('hides every link leaving a subgraph input from its slot menu', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'in', type: 'INT' }]
+    })
+    const first = new LGraphNode('First')
+    first.addInput('value', 'INT')
+    subgraph.add(first)
+    const second = new LGraphNode('Second')
+    second.addInput('value', 'INT')
+    subgraph.add(second)
+    subgraph.inputs[0].connect(first.inputs[0], first)
+    subgraph.inputs[0].connect(second.inputs[0], second)
+    createTestCanvas(subgraph, createMockCanvasRenderingContext2D())
+    const menu = vi
+      .spyOn(LiteGraph, 'ContextMenu')
+      .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+    const ioNode = subgraph.inputNode
+    ioNode.arrange()
+    const [x, y, width, height] = ioNode.slots[0].boundingRect
+    const press = pointerEvent('pointerdown', x + width / 2, y + height / 2, {
+      button: 2
+    })
+
+    ioNode.onPointerDown(
+      press,
+      new CanvasPointer(document.createElement('canvas')),
+      new LinkConnector(() => {})
+    )
+    const [items, options] = menu.mock.calls[0]
+    const hide = items.find(
+      (item) => typeof item === 'object' && item?.content === 'Hide Links'
+    )
+    assert(typeof hide === 'object' && hide)
+    void options?.callback?.call(fromPartial({}), hide)
+
+    const store = useLinkPresentationStore()
+    expect(
+      subgraph.inputs[0].linkIds.map(
+        (linkId) =>
+          store.getPresentation(graphScopeOf(subgraph), linkId)?.hidden
+      )
+    ).toEqual([true, true])
+  })
 
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()

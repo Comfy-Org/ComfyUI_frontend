@@ -58,8 +58,10 @@ export const imageCompositorExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     const { nodeToNodeLocatorId } = useWorkflowStore()
-    for (const node of collectAllNodes(useApp().rootGraph, isImageCompositor)) {
+    for (const node of collectAllNodes(rootGraph, isImageCompositor)) {
       applyCompositorLayers(node, nodeOutputs[nodeToNodeLocatorId(node)])
     }
   },

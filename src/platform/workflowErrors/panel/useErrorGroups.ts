@@ -12,7 +12,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { useApp } from '@/scripts/appInstance'
 import { isCloud } from '@/platform/distribution/types'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { SubgraphNode } from '@comfyorg/litegraph/litegraph'
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
@@ -308,6 +311,7 @@ export function useErrorGroups(
 
   const errorClassification = useErrorClassification()
   const deploymentLabel = isCloud ? useBootDeploymentLabel() : undefined
+  const buildLabel = isCloud ? useBootBuildName() : undefined
 
   const selectedNodeInfo = computed(() => {
     const rootGraph = useApp().rootGraphOrUndefined
@@ -773,7 +777,8 @@ export function useErrorGroups(
           nodeTypes: error.nodeTypes,
           count: packCount,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       })
     }
@@ -804,7 +809,8 @@ export function useErrorGroups(
           groups: missingModelGroups.value,
           count,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       }
     ]
@@ -918,7 +924,8 @@ export function useErrorGroups(
           groups: missingModelGroupsForSelection.value,
           count,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       }
     ]

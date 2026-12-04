@@ -10,6 +10,7 @@ import {
 } from '#/litegraph'
 import { ToInputFromIoNodeLink } from './ToInputFromIoNodeLink'
 import type { CanvasPointerEvent, NodeInputSlot } from '#/litegraph'
+import { SUBGRAPH_INPUT_ID } from '#/constants'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -321,6 +322,58 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         subgraph.inputs[0],
         connector.events
       )
+    })
+  })
+
+  describe('dropping moved output links on the empty subgraph input', () => {
+    it('connects every same-type link to the one widgetless input it creates', () => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'seed', type: 'STRING' }]
+      })
+      const widgetNode = new LGraphNode('WidgetNode')
+      const widgetSlot = widgetNode.addInput('text', 'STRING')
+      widgetSlot.widget = {
+        name: widgetNode.addWidget('text', 'text', '', () => {}).name
+      }
+      subgraph.add(widgetNode)
+      subgraph.inputs[0].connect(widgetSlot, widgetNode)
+
+      const source = new LGraphNode('Source')
+      source.addOutput('image', 'IMAGE')
+      subgraph.add(source)
+      const targets = ['A', 'B'].map((title) => {
+        const node = new LGraphNode(title)
+        node.addInput('image', 'IMAGE')
+        subgraph.add(node)
+        source.connect(0, node, 0)
+        return node
+      })
+
+      connector.moveOutputLink(subgraph, source, source.outputs[0])
+      vi.spyOn(subgraph.inputNode, 'getSlotInPosition').mockReturnValue(
+        subgraph.inputNode.emptySlot
+      )
+      connector.dropOnIoNode(
+        subgraph.inputNode,
+        createMockCanvasPointerEvent(0, 0)
+      )
+
+      const imageIndex = subgraph.inputs.findIndex(
+        (input) => input.name === 'image'
+      )
+      expect(subgraph.inputs.map((input) => input.name)).toEqual([
+        'image',
+        'seed'
+      ])
+      expect(
+        targets.map((node) => {
+          const link = subgraph.getLink(node.inputs[0].link)
+          return [link?.origin_id, link?.origin_slot]
+        })
+      ).toEqual([
+        [SUBGRAPH_INPUT_ID, imageIndex],
+        [SUBGRAPH_INPUT_ID, imageIndex]
+      ])
     })
   })
 

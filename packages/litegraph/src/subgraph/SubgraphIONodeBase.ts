@@ -34,6 +34,7 @@ import type {
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
 import { isBreakLinkClick } from '#/canvas/breakLinkClick'
+import { getSlotLinksToHide, hideLinks } from '#/canvas/linkVisibility'
 import { LiteGraph } from '#/litegraphInstance'
 import type { CanvasPointer } from '#/CanvasPointer'
 import {
@@ -322,6 +323,9 @@ export abstract class SubgraphIONodeBase<
       options.push({ content: 'Disconnect Links', value: 'disconnect' })
     }
 
+    const toHide = this._getSlotLinksToHide(slot)
+    if (toHide) options.push({ content: toHide.label, value: 'hide' })
+
     // Rename slot option (except for the empty slot)
     if (slot !== this.emptySlot) {
       options.push({ content: 'Rename Slot', value: 'rename' })
@@ -337,6 +341,15 @@ export abstract class SubgraphIONodeBase<
     }
 
     return options
+  }
+
+  private _getSlotLinksToHide(slot: TSlot) {
+    if (slot === this.emptySlot) return
+    return getSlotLinksToHide(
+      graphScopeOf(this.subgraph),
+      this.slotDirection,
+      slot.linkIds
+    )
   }
 
   /**
@@ -355,6 +368,15 @@ export abstract class SubgraphIONodeBase<
       case 'disconnect':
         slot.disconnect()
         break
+
+      case 'hide': {
+        const toHide = this._getSlotLinksToHide(slot)
+        if (toHide) {
+          const scope = graphScopeOf(this.subgraph)
+          this.subgraph.canvasAction((c) => hideLinks(c, scope, toHide.linkIds))
+        }
+        break
+      }
 
       // Remove the slot
       case 'remove':
@@ -408,8 +430,7 @@ export abstract class SubgraphIONodeBase<
         this.subgraph.id,
         this.id,
         index,
-        slotDirection,
-        'expanded'
+        slotDirection
       )
       if (port) {
         anchorX = x + port.x + (port.width + anchorSide * slotHeight) / 2

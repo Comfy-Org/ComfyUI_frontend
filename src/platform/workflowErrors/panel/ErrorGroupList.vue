@@ -35,7 +35,7 @@
       >
         <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
-          <div role="status" class="flex items-center gap-2 p-2">
+          <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
               {{
                 t('rightSidePanel.severityCountsStatus', {
@@ -44,29 +44,60 @@
                 })
               }}
             </span>
-            <span
-              :class="
-                cn(
-                  'flex h-12 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
-                  hero.countClass
-                )
-              "
-            >
-              {{ hero.count }}
-            </span>
-            <span aria-hidden="true" class="h-9 w-px shrink-0 bg-border" />
-            <div class="flex min-w-0 flex-1 flex-col gap-1 px-2 text-xs/tight">
-              <span class="font-semibold">
+            <div class="flex items-center gap-2">
+              <span
+                :class="
+                  cn(
+                    'flex h-9 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
+                    hero.countClass
+                  )
+                "
+              >
+                {{ hero.count }}
+              </span>
+              <span aria-hidden="true" class="h-6 w-px shrink-0 bg-border" />
+              <span
+                data-testid="errors-summary-title"
+                class="min-w-0 flex-1 px-1 text-xs/tight font-semibold"
+              >
                 {{ hero.title }}
               </span>
-              <span class="text-muted-foreground">
-                {{ hero.description }}
-              </span>
+              <Button
+                v-if="canAskAgent && !offersCustomDeployment"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                data-testid="error-card-ask-agent"
+                :aria-label="askAgentLabel"
+                @click="handleAskAgent"
+              >
+                {{ t('rightSidePanel.askAgent') }}
+              </Button>
             </div>
+            <p
+              data-testid="errors-summary-description"
+              class="m-0 text-xs/tight text-pretty text-muted-foreground"
+            >
+              {{ hero.description }}
+            </p>
+          </div>
+          <div
+            v-if="offersCustomDeployment"
+            data-testid="errors-summary-custom-deployment"
+            class="flex flex-wrap items-center gap-2 px-2 pb-2"
+          >
+            <Button
+              variant="inverted"
+              size="md"
+              class="flex-1"
+              @click="customDeploymentSetup?.setUp()"
+            >
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
+            </Button>
             <Button
               v-if="canAskAgent"
               variant="outline"
-              size="sm"
+              size="md"
               class="shrink-0"
               data-testid="error-card-ask-agent"
               :aria-label="askAgentLabel"
@@ -454,8 +485,12 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
 import {
   buildAllErrorContext,
   buildGroupErrorContext
@@ -641,6 +676,7 @@ const { bootDeployment, changeSinceBoot } = storeToRefs(
   useDeploymentPickStore()
 )
 const bootDeploymentLabel = useBootDeploymentLabel()
+const bootBuildName = useBootBuildName()
 const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value)
 const buildDeployment = computed(() => {
   if (!runsOnDeployment.value || !bootDeployment.value) return undefined
@@ -656,6 +692,21 @@ const buildFixesAllSetup = computed(
     filteredGroups.value.every(
       (group) =>
         group.severity !== 'missing' || BUILD_FIXABLE_TYPES.has(group.type)
+    )
+)
+
+const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
+const offersCustomDeployment = computed(
+  () =>
+    (customDeploymentSetup?.offered.value ?? false) &&
+    filteredGroups.value.some((group) => group.type === 'missing_node')
+)
+const customDeploymentFixesAllSetup = computed(
+  () =>
+    offersCustomDeployment.value &&
+    (customDeploymentSetup?.coversEveryMissingNode.value ?? false) &&
+    allErrorGroups.value.every(
+      (group) => group.severity !== 'missing' || group.type === 'missing_node'
     )
 )
 
@@ -776,6 +827,24 @@ watch(selectionEmphasisSignature, () => {
   if (selectionHasHiddenSeverity) severityFilter.value = null
 })
 
+function setupDescription(): string {
+  if (buildFixesAllSetup.value && bootBuildName.value)
+    return t(
+      'rightSidePanel.addToBuild',
+      { build: bootBuildName.value },
+      { escapeParameter: false }
+    )
+  if (buildFixesAllSetup.value)
+    return t(
+      'rightSidePanel.addToDeploymentBuild',
+      { deployment: bootDeploymentLabel.value },
+      { escapeParameter: false }
+    )
+  if (customDeploymentFixesAllSetup.value)
+    return t('rightSidePanel.cloudLacksCustomNodes')
+  return t('rightSidePanel.finishSetupBeforeRun')
+}
+
 const hero = computed(() => {
   if (hasMixedSeverity.value) {
     const total = errorCount.value + missingCount.value
@@ -791,13 +860,7 @@ const hero = computed(() => {
       count: missingCount.value,
       countClass: 'text-warning',
       title: t('rightSidePanel.setupRequired'),
-      description: buildFixesAllSetup.value
-        ? t(
-            'rightSidePanel.addToDeploymentBuild',
-            { deployment: bootDeploymentLabel.value },
-            { escapeParameter: false }
-          )
-        : t('rightSidePanel.finishSetupBeforeRun')
+      description: setupDescription()
     }
   }
   return {

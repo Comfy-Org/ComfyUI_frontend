@@ -1,12 +1,20 @@
 import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-utils/geometry'
 import { clamp } from 'es-toolkit'
 
+import {
+  DEFAULT_MAX_SCALE,
+  DEFAULT_MIN_SCALE
+} from '@comfyorg/litegraph/DragAndScale'
+
 interface CameraScaleRange {
   readonly minScale: number
   readonly maxScale: number
 }
 
-const defaultScaleRange: CameraScaleRange = { minScale: 0.1, maxScale: 10 }
+const defaultScaleRange: CameraScaleRange = {
+  minScale: DEFAULT_MIN_SCALE,
+  maxScale: DEFAULT_MAX_SCALE
+}
 
 export function normalizeCameraState(
   value: unknown,

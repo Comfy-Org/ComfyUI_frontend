@@ -24,7 +24,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -477,8 +477,10 @@ async function copyReport() {
 function collectCurrentMediaUiDiagnostics() {
   try {
     const nodeOutputStore = useNodeOutputStore()
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return undefined
     return collectMediaUiDiagnostics({
-      nodes: collectAllNodes(useApp().rootGraph),
+      nodes: collectAllNodes(rootGraph),
       getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
       getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
       root: document
@@ -523,8 +525,10 @@ function serializeActiveWorkflow(): Pick<
   CrdtDebugReportInput,
   'workflow' | 'workflowError'
 > {
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return { workflowError: 'No workflow loaded' }
   try {
-    return { workflow: useApp().rootGraph.serialize() }
+    return { workflow: rootGraph.serialize() }
   } catch (error) {
     return { workflowError: String(error) }
   }

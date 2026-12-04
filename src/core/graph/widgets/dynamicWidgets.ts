@@ -7,6 +7,7 @@ import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 import type { LLink } from '@comfyorg/litegraph/LLink'
 import { isSubgraphInput } from '@comfyorg/litegraph/subgraph/subgraphTypeGuards'
 import { commonType } from '@comfyorg/litegraph/utils/type'
@@ -35,9 +36,10 @@ import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useWidgetComponents } from '@comfyorg/graph-state/widgetComponents'
 import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { dynamicGroupWidget } from './dynamicGroupWidget'
+import { findLastIndex } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import { realignInputLinkSlots } from '@comfyorg/litegraph/linkDeduplication'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
@@ -408,7 +410,7 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
   node.comfyDynamic ??= {}
   node.comfyDynamic.matchType = {}
 
-  const outputGroups = node.constructor.nodeData?.output_matchtypes
+  const outputGroups = nodeDefinition(node)?.output_matchtypes
   node.onConnectionsChange = useChainCallback(
     node.onConnectionsChange,
     function (
@@ -431,7 +433,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const connectingType = (output ?? subgraphInput)?.type
         if (connectingType) linf.type = connectingType
       }
-      //NOTE: inputs contains input
       const groupInputs: INodeInputSlot[] = node.inputs.filter(
         (inp) => inp.name in matchGroup
       )
@@ -441,11 +442,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const { output, subgraphInput } = link.resolve(graph)
         return (output ?? subgraphInput)?.type ?? '*'
       })
-      //An input slot can accept a connection that is
-      // - Compatible with original type
-      // - Compatible with all other input types
-      //An output slot can output
-      // - Only what every input can output
       groupInputs.forEach((input, idx) => {
         const otherConnected = [
           ...connectedTypes.slice(0, idx),
@@ -566,7 +562,8 @@ function addAutogrowGroup(
     groupName,
     node
   ).name
-  const lastIndex = node.inputs.findLastIndex(
+  const lastIndex = findLastIndex(
+    node.inputs,
     (inp) => inp.name.startsWith(targetName) || inp.name === groupName
   )
   const insertionIndex =

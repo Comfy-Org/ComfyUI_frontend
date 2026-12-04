@@ -6,6 +6,11 @@
   "keywords": [],
   "type": "module",
   "exports": {
+    "./arrayUtil": {
+      "@comfyorg/shared-frontend-utils": "./src/arrayUtil.ts",
+      "types": "./dist-types/arrayUtil.d.ts",
+      "default": "./src/arrayUtil.ts"
+    },
     "./assert": {
       "types": "./dist-types/assert.d.ts",
       "default": "./src/assert.ts"

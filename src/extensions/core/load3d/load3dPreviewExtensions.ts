@@ -81,11 +81,13 @@ function createPreview3DExtension(
     onNodeOutputsUpdated(
       nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
     ) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return
       for (const [locatorId, output] of Object.entries(nodeOutputs)) {
         const reported = readModel3DOutput(output)
         if (!reported) continue
 
-        const node = getNodeByLocatorId(useApp().rootGraph, locatorId)
+        const node = getNodeByLocatorId(rootGraph, locatorId)
         if (!node || node.constructor.comfyClass !== comfyClass) continue
 
         applyPreviewOutput(node, reported)

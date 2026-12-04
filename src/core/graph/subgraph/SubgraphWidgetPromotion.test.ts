@@ -10,7 +10,7 @@ import type {
   TWidgetType
 } from '@comfyorg/litegraph/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import {
@@ -27,7 +27,7 @@ import {
 } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { reorderSubgraphInputsByName } from '@/core/graph/subgraph/promotionUtils'
 import type { SerializedProxyWidgetTuple } from '@comfyorg/litegraph/subgraph/promotion/promotionSchema'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
@@ -261,6 +261,7 @@ describe('SubgraphWidgetPromotion', () => {
           { name: 'toggleInput', type: 'boolean' }
         ]
       })
+      const slots = [...subgraph.inputNode.slots]
 
       // Create nodes with different widget types
       const { node: numberNode } = createNodeWithWidget(
@@ -286,9 +287,9 @@ describe('SubgraphWidgetPromotion', () => {
       subgraph.add(stringNode)
       subgraph.add(toggleNode)
 
-      subgraph.inputNode.slots[0].connect(numberNode.inputs[0], numberNode)
-      subgraph.inputNode.slots[1].connect(stringNode.inputs[0], stringNode)
-      subgraph.inputNode.slots[2].connect(toggleNode.inputs[0], toggleNode)
+      slots[0].connect(numberNode.inputs[0], numberNode)
+      slots[1].connect(stringNode.inputs[0], stringNode)
+      slots[2].connect(toggleNode.inputs[0], toggleNode)
 
       const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -329,6 +330,7 @@ describe('SubgraphWidgetPromotion', () => {
           { name: 'input2', type: 'string' }
         ]
       })
+      const slots = [...subgraph.inputNode.slots]
 
       // Create node with multiple widgets
       const multiWidgetNode = new LGraphNode('Multi Widget Node')
@@ -359,14 +361,8 @@ describe('SubgraphWidgetPromotion', () => {
       subgraph.add(multiWidgetNode)
 
       // Connect both inputs
-      subgraph.inputNode.slots[0].connect(
-        multiWidgetNode.inputs[0],
-        multiWidgetNode
-      )
-      subgraph.inputNode.slots[1].connect(
-        multiWidgetNode.inputs[1],
-        multiWidgetNode
-      )
+      slots[0].connect(multiWidgetNode.inputs[0], multiWidgetNode)
+      slots[1].connect(multiWidgetNode.inputs[1], multiWidgetNode)
 
       // Create SubgraphNode
       const subgraphNode = createTestSubgraphNode(subgraph)
@@ -448,6 +444,27 @@ describe('SubgraphWidgetPromotion', () => {
         promotedInputs(subgraphNode).length
       )
       expect(promotedInputs(subgraphNode)).toHaveLength(0)
+      expect(
+        useWidgetValueStore().getNodeWidgetIds(
+          subgraphNode.rootGraph.id,
+          subgraphNode.id
+        )
+      ).toEqual([])
+    })
+
+    it('drops the promoted widget from the host widget order when its subgraph input is removed', () => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'input', type: 'number' }]
+      })
+      const { node } = createNodeWithWidget('Test Node')
+      const subgraphNode = setupPromotedWidget(subgraph, node)
+      const store = useWidgetValueStore()
+      const graphId = subgraphNode.rootGraph.id
+      expect(store.getNodeWidgetIds(graphId, subgraphNode.id)).toHaveLength(1)
+
+      subgraph.removeInput(subgraph.inputs[0])
+
+      expect(store.getNodeWidgetIds(graphId, subgraphNode.id)).toEqual([])
     })
 
     it('keeps the host value and adopts the new target constraints when a disconnected input is reconnected', async () => {
@@ -474,6 +491,26 @@ describe('SubgraphWidgetPromotion', () => {
       expect(widget()).toBeUndefined()
       slot.connect(b.input, b.node)
       expect(widget()).toMatchObject({ value: 77, options: { max: 500 } })
+      expect(
+        useWidgetValueStore().getNodeWidgetIds(host.rootGraph.id, host.id)
+      ).toEqual([widgetId(host.rootGraph.id, host.id, 'number')])
+    })
+
+    it('keeps the host value when the same source is reconnected after a disconnect', async () => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'value', type: 'number' }]
+      })
+      const { node: interior } = createNodeWithWidget('InteriorNode')
+      const hostNode = setupPromotedWidget(subgraph, interior)
+      writePromotedWidgetValue(hostNode, 0, 99)
+
+      interior.disconnectInput(0, true)
+      await Promise.resolve()
+
+      expect(hostNode.widgets).toHaveLength(0)
+      subgraph.inputNode.slots[0].connect(interior.inputs[0], interior)
+
+      expect(promotedWidgetStateByName(hostNode, 'value').value).toBe(99)
     })
 
     it('keeps the host widget promoted while another interior widget is still connected', async () => {
@@ -787,6 +824,7 @@ describe('SubgraphWidgetPromotion', () => {
           { name: 'input2', type: 'string' }
         ]
       })
+      const slots = [...subgraph.inputNode.slots]
 
       // Create node with multiple widgets with different tooltips
       const multiWidgetNode = new LGraphNode('Multi Widget Node')
@@ -819,14 +857,8 @@ describe('SubgraphWidgetPromotion', () => {
       subgraph.add(multiWidgetNode)
 
       // Connect both inputs
-      subgraph.inputNode.slots[0].connect(
-        multiWidgetNode.inputs[0],
-        multiWidgetNode
-      )
-      subgraph.inputNode.slots[1].connect(
-        multiWidgetNode.inputs[1],
-        multiWidgetNode
-      )
+      slots[0].connect(multiWidgetNode.inputs[0], multiWidgetNode)
+      slots[1].connect(multiWidgetNode.inputs[1], multiWidgetNode)
 
       const eventCapture = createEventCapture(subgraph.events, [
         'widget-promoted'
@@ -1640,6 +1672,7 @@ describe('SubgraphWidgetPromotion', () => {
             { name: 'steps', type: 'INT' }
           ]
         })
+        const slots = [...subgraph.inputNode.slots]
 
         const unetNode = new LGraphNode('UNETLoader')
         const unetInput = unetNode.addInput('unet_name', 'COMBO')
@@ -1652,7 +1685,7 @@ describe('SubgraphWidgetPromotion', () => {
         )
         unetInput.widget = { name: 'unet_name' }
         subgraph.add(unetNode)
-        subgraph.inputNode.slots[0].connect(unetNode.inputs[0], unetNode)
+        slots[0].connect(unetNode.inputs[0], unetNode)
 
         const clipNode = new LGraphNode('CLIPLoader')
         const clipInput = clipNode.addInput('clip_name', 'COMBO')
@@ -1665,14 +1698,14 @@ describe('SubgraphWidgetPromotion', () => {
         )
         clipInput.widget = { name: 'clip_name' }
         subgraph.add(clipNode)
-        subgraph.inputNode.slots[1].connect(clipNode.inputs[0], clipNode)
+        slots[1].connect(clipNode.inputs[0], clipNode)
 
         const samplerNode = new LGraphNode('KSampler')
         const stepsInput = samplerNode.addInput('steps', 'INT')
         samplerNode.addWidget('number', 'steps', 8, () => {})
         stepsInput.widget = { name: 'steps' }
         subgraph.add(samplerNode)
-        subgraph.inputNode.slots[2].connect(samplerNode.inputs[0], samplerNode)
+        slots[2].connect(samplerNode.inputs[0], samplerNode)
 
         const hostNode = createTestSubgraphNode(subgraph)
         const serialized = hostNode.serialize()
@@ -1800,6 +1833,7 @@ describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
         { name: 'height', type: 'number' }
       ]
     })
+    const slots = [...subgraph.inputNode.slots]
 
     const textNode = makeInteriorNode('TextNode')
     const seedNode = makeInteriorNode('SeedNode')
@@ -1812,10 +1846,10 @@ describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
     subgraph.add(heightNode)
     subgraph.add(replacementTextNode)
 
-    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
-    subgraph.inputNode.slots[1].connect(seedNode.inputs[0], seedNode)
-    subgraph.inputNode.slots[2].connect(widthNode.inputs[0], widthNode)
-    subgraph.inputNode.slots[3].connect(heightNode.inputs[0], heightNode)
+    slots[0].connect(textNode.inputs[0], textNode)
+    slots[1].connect(seedNode.inputs[0], seedNode)
+    slots[2].connect(widthNode.inputs[0], widthNode)
+    slots[3].connect(heightNode.inputs[0], heightNode)
 
     const hostNode = createTestSubgraphNode(subgraph)
     expect(hostNode.widgets).toHaveLength(4)
@@ -1830,10 +1864,7 @@ describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
     // rewired one itself -- must never disappear mid-rewire.
     expect(hostNode.widgets).toHaveLength(4)
 
-    subgraph.inputNode.slots[0].connect(
-      replacementTextNode.inputs[0],
-      replacementTextNode
-    )
+    slots[0].connect(replacementTextNode.inputs[0], replacementTextNode)
     await Promise.resolve()
 
     expect(hostNode.widgets).toHaveLength(4)

@@ -13,7 +13,10 @@
       "path": "src/core/graph/widgets/comboWidgetInventory.ts"
     },
     {
-      "path": "src/core/graph/widgets/controlWidgetMarker.ts"
+      "path": "src/core/graph/widgets/controlWidget.ts"
+    },
+    {
+      "path": "packages/graph-model/src/controlWidgetMarker.ts"
     },
     {
       "path": "src/core/graph/widgets/dynamicGroupWidget.ts"

@@ -10,19 +10,15 @@
     :data-slot-type="slotData.type"
     @pointerenter="revealLinks"
     @pointerleave="unrevealLinks"
+    @contextmenu="onContextMenu"
   >
-    <div
-      class="relative flex h-full min-w-0 items-center"
-      data-part="slot-label"
-    >
-      <span v-if="!props.dotOnly && !hasNoLabel" class="truncate">
-        {{
-          slotData.label ||
-          slotData.localized_name ||
-          (slotData.name ?? `Output ${index}`)
-        }}
-      </span>
-    </div>
+    <span v-if="!effectiveDotOnly" class="truncate" data-part="slot-label">
+      {{
+        slotData.label ||
+        slotData.localized_name ||
+        (slotData.name ?? `Output ${index}`)
+      }}
+    </span>
     <SlotConnectionDot
       :slot-key
       class="w-3 translate-x-1/2"
@@ -40,6 +36,7 @@ import type { INodeSlot } from '@comfyorg/litegraph/litegraph'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
+import { useSlotContextMenu } from '@/renderer/extensions/vueNodes/composables/useSlotContextMenu'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -76,6 +73,12 @@ const tooltipText = computed(() =>
   getOutputSlotTooltip(props.slotData, props.index)
 )
 
+const { onContextMenu } = useSlotContextMenu({
+  nodeId: props.nodeId,
+  index: props.index,
+  direction: 'output'
+})
+
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,
   index: props.index,
@@ -100,7 +103,7 @@ const shouldDim = computed(() => {
 
 const slotWrapperClass = computed(() =>
   cn(
-    'lg-slot lg-slot--output group flex h-5 items-center justify-end rounded-l-lg',
+    'lg-slot lg-slot--output group flex h-5 items-center justify-end rounded-l-lg pr-(--node-slot-inset) group-data-collapsed/node:pr-0',
     'cursor-crosshair',
     effectiveDotOnly.value ? 'lg-slot--dot-only justify-center' : 'pl-2',
     {

@@ -3,7 +3,7 @@ import type { Object3D } from 'three'
 
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { adoptClonedModel } from '@comfyorg/viewport3d/load3d/quadWireframe/adoptClonedModel'
-import { cloneObject3DResources } from '@comfyorg/viewport3d/load3d/SceneModelManager'
+import { shareObject3DResources } from '@comfyorg/viewport3d/load3d/SceneModelManager'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
@@ -95,7 +95,7 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
         sourceModel,
         source.getModelManager().originalMaterials
       )
-      cloneObject3DResources(modelClone)
+      shareObject3DResources(modelClone)
       target.getModelManager().materialMode = 'original'
 
       target.getModelManager().currentModel = modelClone

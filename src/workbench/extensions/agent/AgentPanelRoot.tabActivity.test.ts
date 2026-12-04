@@ -275,6 +275,10 @@ function emitAskUser(): void {
   })
 }
 
+function leaveTabSoTheTurnEndsInTheBackground(): void {
+  workflowStore.activeWorkflow = addTab('workflows/elsewhere.json')
+}
+
 function emitDone(): void {
   agentSocket.receive('agent_message_done', {
     message_id: 'm-1',
@@ -699,6 +703,49 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(useAgentComposerStore().errorContext?.workflowPath).toBe(runningTab)
   })
 
+  it('stays on the tab chat it is already on and puts the chip in front of the draft, even while that chat has no workflow target', async () => {
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    await send('add an upscaler')
+    const threadId = useAgentConversationStore().threadId
+    expect(threadId).not.toBeNull()
+    useAgentComposerStore().setText('my notes')
+    useAgentPanelStore().setWorkflowTarget(null)
+    await nextTick()
+
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: runningTab
+    }
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toMatchObject({
+        label: errorContext.label
+      })
+    )
+    expect(useToast().toasts).toHaveLength(0)
+    expect(useAgentConversationStore().threadId).toBe(threadId)
+    expect(useAgentComposerStore().prompt.text).toBe(' my notes')
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
+  })
+
+  it('pre-fills the plural issues ask for several issues', async () => {
+    renderPanel()
+    await nextTick()
+
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      count: 2,
+      entryPoint: 'workflow_issues'
+    }
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().prompt.text).toBe(' Fix these issues.')
+    )
+  })
+
   it('starts a new chat on the errored workflow when it has none', async () => {
     const other = addBoundTab(otherTab, 'wf-other')
     respondWithChats([
@@ -1007,6 +1054,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
         runningTab
       ])
 
+      leaveTabSoTheTurnEndsInTheBackground()
       agentSocket.receive('agent_message_done', message)
       await nextTick()
 
@@ -1030,6 +1078,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
       useWorkflowTabActivityStore().unseenModifiedPaths.has(runningTab)
     ).toBe(false)
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -1054,6 +1103,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
       runningTab
     ])
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -1096,6 +1146,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
     await nextTick()
     expect(useWorkflowTabActivityStore().editingPaths.has(otherTab)).toBe(true)
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -1377,6 +1428,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
       'workflows/renamed.json'
     ])
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -1486,6 +1538,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
     )
     const markModified = vi.spyOn(useWorkflowTabActivityStore(), 'markModified')
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
 
     expect(markModified.mock.calls).toEqual([[runningTab]])

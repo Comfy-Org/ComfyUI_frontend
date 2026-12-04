@@ -9,6 +9,8 @@ import { setAssertReporter } from '@comfyorg/shared-frontend-utils/assert'
 import { flushProxyWidgetMigration } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph } from '@comfyorg/litegraph/litegraph'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { provideThemeTokens } from '@comfyorg/litegraph/themeTokens'
 import { provideTranslator } from '@comfyorg/litegraph/translate'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
@@ -228,6 +230,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   installSubgraphGraphHooks()
   provideTranslator(st)
+  provideThemeTokens(() => useThemeStore(pinia).activeTheme.cssTokens)
 
   void useBootstrapStore(pinia).startStoreBootstrap()
 

@@ -55,10 +55,11 @@ function devEvents(): { kind: string; detail: unknown }[] {
 
 function refuseWithDelays(
   lifecycle: AgentCrdtDocLifecycle,
-  delays: readonly number[]
+  delays: readonly number[],
+  code?: string
 ): void {
   for (const delay of delays) {
-    lifecycle.onSubscribeRefused()
+    lifecycle.onSubscribeRefused(code)
     vi.advanceTimersByTime(delay)
   }
 }
@@ -521,6 +522,7 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
     lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeRefused()
 
     vi.advanceTimersByTime(499)
@@ -675,6 +677,95 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     lifecycle.onSubscribeRefused('doc_not_found')
     vi.advanceTimersByTime(10 * SUBSCRIBE_ACK_TIMEOUT_MS)
     expect(resubscribe).not.toHaveBeenCalled()
+  })
+
+  it('reports the refusal code and keeps elapsed seconds in context', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.runOnlyPendingTimers()
+    }
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted')
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized'
+      },
+      context: { since_confirm_s: expect.any(Number) }
+    })
+    const context = vi.mocked(reportError).mock.calls[0][1].context
+    expect(context?.since_confirm_s).toBeGreaterThanOrEqual(3600)
+  })
+
+  it.for(['clearForRetarget', 'clearForNewDocument'] as const)(
+    'drops the previous document diagnostics on %s',
+    (reset) => {
+      const { lifecycle, onGaveUp } = wire()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeConfirmed()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.setSystemTime(Date.now() + 3_600_000)
+
+      lifecycle[reset]()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+        lifecycle.onSubscribeRefused()
+        vi.runOnlyPendingTimers()
+      }
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        ...GAVE_UP_REPORT,
+        tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'none' }
+      })
+    }
+  )
+
+  it('keeps the previous document diagnostics across an activity reset', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeRefused('unauthorized')
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.resetForActivityChange()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    vi.advanceTimersByTime(3 * SUBSCRIBE_ACK_TIMEOUT_MS)
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout')
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized'
+      },
+      context: { since_confirm_s: expect.any(Number) }
+    })
+  })
+
+  it('maps an unrecognized refusal code to a bounded telemetry value', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+    refuseWithDelays(
+      lifecycle,
+      [500, 1_000, 2_000, 4_000, 8_000, 16_000],
+      'workspace-secret-123'
+    )
+    lifecycle.onSubscribeRefused('workspace-secret-123')
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'other' }
+    })
   })
 
   it('a different refusal code still retries with backoff', () => {

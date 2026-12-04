@@ -9,8 +9,8 @@ import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentation
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import { Subgraph } from '#/subgraph/Subgraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { cancelPendingLinkBadgeStackExpansion } from './linkBadges'
 import {
@@ -33,7 +33,7 @@ interface LinkRenameHost extends LinkMutationHost {
   ): unknown
 }
 
-function mutateLink(host: LinkMutationHost, mutation: () => void): void {
+export function mutateLink(host: LinkMutationHost, mutation: () => void): void {
   host.emitBeforeChange()
   try {
     mutation()
@@ -80,24 +80,19 @@ export function showLinks(
   })
 }
 
-export function deleteLinks(
-  host: LinkMutationHost,
-  graph: LGraph,
-  links: Iterable<LLink>
-): void {
-  mutateLink(host, () => {
-    for (const link of links) {
-      const outputSlot =
-        link.targetIsIoNode && graph instanceof Subgraph
-          ? graph.outputNode.slots[link.target_slot]
-          : undefined
-      if (outputSlot?.linkIds.includes(link.id)) {
-        outputSlot.disconnect()
-      } else {
-        graph.removeLink(link.id)
-      }
-    }
-  })
+/** The visible links among a slot's links, with the menu label that hides them; undefined when none is visible. */
+export function getSlotLinksToHide(
+  scope: GraphScope,
+  direction: SlotDirection,
+  slotLinkIds: readonly LinkId[]
+): { label: string; linkIds: LinkId[] } | undefined {
+  const store = useLinkPresentationStore()
+  const linkIds = slotLinkIds.filter(
+    (linkId) => store.getPresentation(scope, linkId)?.hidden !== true
+  )
+  if (!linkIds.length) return
+  const label = direction === 'output' ? 'Hide Links' : 'Hide Link'
+  return { label: translate(`contextMenu.${label}`, label), linkIds }
 }
 
 export function getLinkStackMenuOptions(): IContextMenuValue<string>[] {
