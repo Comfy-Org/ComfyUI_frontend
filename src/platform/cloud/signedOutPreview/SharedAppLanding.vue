@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppModeWidgetList from '@/components/builder/AppModeWidgetList.vue'
@@ -7,12 +7,13 @@ import Loader from '@/components/loader/Loader.vue'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   saveLandingDraft,
-  shareExample,
   useSharedAppLanding
 } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
+import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -20,11 +21,18 @@ const { t } = useI18n()
 const landing = useSharedAppLanding()
 const commandStore = useCommandStore()
 const queueStore = useQueueStore()
-
-const example = computed(() =>
-  landing.value ? shareExample(landing.value.shareId) : undefined
-)
 const guest = isSignedOutPreview()
+const history = guest ? null : useOutputHistory()
+
+const example = computed(() => landing.value?.example)
+const result = computed(() => {
+  if (!history) return undefined
+  for (const asset of toValue(history.outputs.items)) {
+    const output = history.allOutputs(asset).at(0)
+    if (output) return output
+  }
+  return undefined
+})
 const starting = ref(false)
 const running = computed(() => queueStore.runningTasks.length > 0)
 const waiting = computed(() => queueStore.pendingTasks.length > 0)
@@ -67,19 +75,28 @@ async function run() {
         :class="
           cn(
             'relative overflow-hidden rounded-2xl bg-black',
-            example ? 'mx-auto aspect-square w-3/4' : 'mx-4 aspect-video'
+            example || result
+              ? 'mx-auto aspect-square w-3/4'
+              : 'mx-4 aspect-video'
           )
         "
       >
+        <MediaOutputPreview
+          v-if="result"
+          :output="result"
+          mobile
+          class="size-full object-contain"
+          data-testid="shared-app-landing-result"
+        />
         <img
-          v-if="example"
+          v-else-if="example"
           :src="example.src"
           alt=""
           class="size-full object-contain"
           data-testid="shared-app-landing-example"
         />
         <span
-          v-if="example"
+          v-if="example && !result"
           class="absolute top-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white"
           v-text="t('sharedAppLanding.example', { model: example.model })"
         />

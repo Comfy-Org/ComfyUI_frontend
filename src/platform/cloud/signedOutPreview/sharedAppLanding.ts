@@ -22,10 +22,13 @@ const SETTING_NAMES = ['duration', 'aspect_ratio', 'ratio', 'resolution']
 const MAX_SETTINGS = 2
 const UPLOAD_NODE = /^Load(Image|Video)/
 
-const SHARE_EXAMPLES: Readonly<
+const WORKFLOW_EXAMPLES: Readonly<
   Record<string, { template: string; model: string }>
 > = {
-  a781503cf508: { template: 'video_minimax_h3_i2v', model: 'MiniMax H3' }
+  'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e': {
+    template: 'video_minimax_h3_i2v',
+    model: 'MiniMax H3'
+  }
 }
 
 const zDraft = z.object({
@@ -35,15 +38,16 @@ const zDraft = z.object({
 
 type Draft = z.infer<typeof zDraft>
 
+export interface WorkflowExample {
+  src: string
+  model: string
+}
+
 interface Landing {
   shareId: string
   title: string
   inputs: LinearInput[]
-}
-
-export interface ShareExample {
-  src: string
-  model: string
+  example?: WorkflowExample
 }
 
 const landing = ref<Landing | null>(null)
@@ -52,8 +56,10 @@ export function useSharedAppLanding() {
   return landing
 }
 
-export function shareExample(shareId: string): ShareExample | undefined {
-  const example = SHARE_EXAMPLES[shareId]
+export function workflowExample(
+  workflowId: string | undefined
+): WorkflowExample | undefined {
+  const example = workflowId ? WORKFLOW_EXAMPLES[workflowId] : undefined
   if (!example) return undefined
   return {
     src: api.fileURL(`/templates/${example.template}-1.webp`),
@@ -161,7 +167,8 @@ export function openSharedAppLanding(
     title: payload.name,
     inputs: authorInputs.length
       ? authorInputs
-      : chooseLandingInputs(useApp().rootGraph.nodes)
+      : chooseLandingInputs(useApp().rootGraph.nodes),
+    example: workflowExample(payload.workflowJson.id)
   }
   return true
 }
