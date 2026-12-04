@@ -1,5 +1,6 @@
 import { markRaw } from 'vue'
 
+import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyExtension } from '@/types/comfy'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
@@ -13,7 +14,8 @@ export const chatExtension: ComfyExtension = {
     useChatSessionStore()
   },
   nodeCreated(node) {
-    if (node.comfyClass !== 'Chat') return
+    if (node.comfyClass !== 'Chat' || !isEmbeddedChatNode(node.comfyClass))
+      return
     const widget = new ComponentWidgetImpl({
       type: 'chat',
       node,

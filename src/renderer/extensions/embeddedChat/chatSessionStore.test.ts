@@ -1,10 +1,13 @@
 import { render } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
+import * as appInstance from '@/scripts/appInstance'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { QueuePromptOptions } from '@/types/comfy'
 
 import type { ChatController } from './chatSessionStore'
@@ -12,53 +15,53 @@ import { useChatSessionStore } from './chatSessionStore'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-const mocks = vi.hoisted(() => {
-  const state: { graph: LGraph | null } = { graph: null }
-  return {
-    bus: new EventTarget(),
-    state,
-    fetchApi: vi.fn(),
-    queuePrompt: vi.fn(),
-    enqueue: vi.fn(),
-    cancelJob: vi.fn()
-  }
-})
-vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
-  useApp: () => ({
-    get rootGraph() {
-      return mocks.state.graph
-    },
-    configuringGraph: false,
-    queuePrompt: mocks.enqueue
-  })
-}))
-vi.mock<unknown>(import('@/scripts/api'), () => {
-  const { bus } = mocks
-  return {
-    api: {
-      clientId: 'rattus',
-      addEventListener: bus.addEventListener.bind(bus),
-      addCustomEventListener: bus.addEventListener.bind(bus),
-      dispatchCustomEvent: (name: string, detail: unknown) =>
-        bus.dispatchEvent(new CustomEvent(name, { detail })),
-      fetchApi: mocks.fetchApi,
-      cancelJob: mocks.cancelJob
-    }
-  }
-})
+const mocks = {
+  fetchApi: vi.fn<typeof api.fetchApi>(),
+  queuePrompt: vi.fn(),
+  cancelJob: vi.fn<typeof api.cancelJob>()
+}
 
 function emit(name: string, detail: unknown) {
-  mocks.bus.dispatchEvent(new CustomEvent(name, { detail }))
+  EventTarget.prototype.dispatchEvent.call(
+    api,
+    new CustomEvent(name, { detail })
+  )
 }
 
 beforeEach(() => {
+  useNodeDefStore().updateNodeDefs([
+    {
+      name: 'Chat',
+      display_name: 'Chat',
+      category: 'test',
+      python_module: 'comfy_extras.nodes_chat',
+      description: '',
+      output: [],
+      output_node: true,
+      input: {}
+    }
+  ])
   mocks.fetchApi.mockImplementation(async () => Response.json([]))
-  mocks.enqueue.mockImplementation(
-    async (_number, _batch, options: QueuePromptOptions) => {
-      const submission = options.submission
+  vi.spyOn(api, 'fetchApi').mockImplementation(mocks.fetchApi)
+  vi.spyOn(api, 'cancelJob').mockImplementation(mocks.cancelJob)
+  const originalClientId = api.clientId
+  api.clientId = 'rattus'
+  return () => {
+    api.clientId = originalClientId
+  }
+})
+
+function setup() {
+  const graph = new LGraph()
+  const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
+    rootGraph: graph,
+    configuringGraph: false,
+    queuePrompt: async (_number, _batch, options?: QueuePromptOptions) => {
+      const submission = options?.submission
       if (!submission) throw new Error('Missing chat submission')
-      const [inputId, generatorId, chatId] =
-        mocks.state.graph?.nodes.map(({ id }) => String(id)) ?? []
+      const [inputId, generatorId, chatId] = graph.nodes.map(({ id }) =>
+        String(id)
+      )
       const output = submission.prepare({
         [inputId]: { class_type: 'ChatInput', inputs: {} },
         [generatorId]: {
@@ -86,12 +89,8 @@ beforeEach(() => {
       submission.settle(output ? 'accepted' : 'rejected')
       return !!output
     }
-  )
-})
-
-function setup() {
-  const graph = new LGraph()
-  mocks.state.graph = graph
+  })
+  const appSpy = vi.spyOn(appInstance, 'useApp').mockReturnValue(app)
   const source = new LGraphNode('Chat Input')
   source.type = 'ChatInput'
   source.addOutput('text', 'STRING')
@@ -136,14 +135,14 @@ function setup() {
     }
   )
   if (!session) throw new Error('Chat did not mount')
-  return { session, wrapper, filename, chat, generator, source, graph }
+  return { session, wrapper, filename, chat, generator, source, graph, appSpy }
 }
 
 describe('embedded Chat lifecycle', () => {
   it.for(['background workflow', 'lost acknowledgment'] as const)(
     'answers and completes the original turn after %s',
     async (scenario) => {
-      const { session, chat, source, generator, wrapper } = setup()
+      const { session, chat, source, generator, wrapper, appSpy } = setup()
       await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
       if (scenario === 'lost acknowledgment')
         mocks.queuePrompt.mockRejectedValueOnce(new Error('Connection lost'))
@@ -151,7 +150,7 @@ describe('embedded Chat lifecycle', () => {
       await session.send()
       if (scenario === 'background workflow') {
         wrapper.unmount()
-        mocks.state.graph = new LGraph()
+        appSpy.mockReturnValue(fromPartial({ rootGraph: new LGraph() }))
       }
       const promptId: string = mocks.queuePrompt.mock.calls[0][0]
       emit('chat.waiting', {
@@ -183,12 +182,12 @@ describe('embedded Chat lifecycle', () => {
   )
 
   it('ignores a late history response after changing files and clears history and draft on Reset', async () => {
-    let resolveOld: ((value: Response) => void) | undefined
+    let resolveOld!: (value: Response) => void
+    const oldResponse = new Promise<Response>((resolve) => {
+      resolveOld = resolve
+    })
     mocks.fetchApi.mockImplementation((url: string) => {
-      if (url.includes('filename=chat'))
-        return new Promise<Response>((resolve) => {
-          resolveOld = resolve
-        })
+      if (url.includes('filename=chat')) return oldResponse
       if (url.includes('filename=other'))
         return Promise.resolve(
           Response.json([
@@ -198,9 +197,19 @@ describe('embedded Chat lifecycle', () => {
       return Promise.resolve(Response.json({ filename: 'other' }))
     })
     const { session, wrapper, filename } = setup()
+    await vi.waitFor(() =>
+      expect(mocks.fetchApi).toHaveBeenCalledWith(
+        '/chat/history?filename=chat',
+        undefined
+      )
+    )
     filename.value = 'other'
-    await flushPromises()
-    resolveOld?.(
+    await vi.waitFor(() =>
+      expect(session.messages.value.map(({ text }) => text)).toEqual([
+        'other chat'
+      ])
+    )
+    resolveOld(
       Response.json([
         { message_id: 'stale', kind: 'assistant', text: 'old chat' }
       ])
@@ -220,6 +229,23 @@ describe('embedded Chat lifecycle', () => {
       })
     )
     wrapper.unmount()
+  })
+
+  it('keeps a newer draft with the same text while Reset is pending', async () => {
+    const { session } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    let confirm!: (response: Response) => void
+    const resetResponse = new Promise<Response>((resolve) => {
+      confirm = resolve
+    })
+    mocks.fetchApi.mockReturnValueOnce(resetResponse)
+    session.draft.value = 'keep this'
+    const resetting = session.reset()
+    session.draft.value = ''
+    session.draft.value = 'keep this'
+    confirm(Response.json({ filename: 'chat' }))
+    await resetting
+    expect(session.draft.value).toBe('keep this')
   })
 
   it('submits a queued message once, filters previews by generator and prompt, and preserves final inline media', async () => {
@@ -491,48 +517,72 @@ describe('embedded Chat lifecycle', () => {
     expect(session.draft.value).toBe('keep this draft')
   })
 
-  it('ignores a reconnect snapshot that arrives after the waiter has closed', async () => {
-    const { session, chat, generator, source, filename } = setup()
-    await flushPromises()
-    let respond: ((response: Response) => void) | undefined
-    mocks.fetchApi.mockImplementation((url: string) => {
-      if (!url.startsWith('/chat/waiting?'))
-        return Promise.resolve(Response.json([]))
-      return new Promise<Response>((resolve) => {
+  it.for(['closed request', 'unseen request'] as const)(
+    'handles a reconnect snapshot with a %s',
+    async (scenario) => {
+      const { session, chat, generator, source, filename } = setup()
+      await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+      let respond!: (response: Response) => void
+      const snapshot = new Promise<Response>((resolve) => {
         respond = resolve
       })
-    })
-    mocks.queuePrompt.mockResolvedValue(undefined)
-    session.draft.value = 'first'
-    await session.send()
-    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
-    const waiter = {
-      prompt_id: promptId,
-      request_id: 'waiting',
-      node_id: String(chat.id),
-      input_node_id: String(source.id),
-      generator_node_id: String(generator.id),
-      filename: 'chat',
-      history: []
+      mocks.fetchApi.mockImplementation((url: string) => {
+        if (url.startsWith('/chat/waiting?')) return snapshot
+        if (url === '/chat/input')
+          return Promise.resolve(Response.json({ request_id: 'waiting' }))
+        return Promise.resolve(Response.json([]))
+      })
+      mocks.queuePrompt.mockResolvedValue(undefined)
+      session.draft.value = 'first'
+      await session.send()
+      const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+      const waiter = {
+        prompt_id: promptId,
+        request_id: 'waiting',
+        node_id: String(chat.id),
+        input_node_id: String(source.id),
+        generator_node_id: String(generator.id),
+        filename: 'chat',
+        history: []
+      }
+      filename.value = 'next-conversation'
+      void session.loadHistory(true)
+      emit('chat.input_closed', waiter)
+      emit('reconnected', null)
+      await vi.waitFor(() =>
+        expect(mocks.fetchApi).toHaveBeenCalledWith(
+          '/chat/waiting?client_id=rattus',
+          undefined
+        )
+      )
+      const requestId = scenario === 'closed request' ? 'waiting' : 'unseen'
+      respond(
+        Response.json([
+          {
+            ...waiter,
+            request_id: requestId,
+            history: [
+              {
+                message_id: 'from-snapshot',
+                kind: 'assistant',
+                text: 'snapshot reply'
+              }
+            ]
+          }
+        ])
+      )
+      if (scenario === 'unseen request') {
+        await vi.waitFor(() => expect(session.draft.value).toBe(''))
+        expect(session.messages.value.map(({ text }) => text)).toEqual([
+          'snapshot reply'
+        ])
+      } else {
+        await flushPromises()
+        expect(session.draft.value).toBe('first')
+        expect(session.messages.value).toEqual([])
+      }
     }
-    filename.value = 'next-conversation'
-    void session.loadHistory(true)
-    emit('reconnected', null)
-    emit('chat.waiting', waiter)
-    await flushPromises()
-    expect(
-      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
-    ).toHaveLength(1)
-    emit('chat.input_closed', waiter)
-    respond?.(Response.json([waiter]))
-    await flushPromises()
-    session.draft.value = 'second'
-    expect(session.canSend.value).toBe(false)
-    await session.send()
-    expect(
-      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
-    ).toHaveLength(1)
-  })
+  )
 
   it('retires a missed waiter on reconnect and picks up completion on the next queue update', async () => {
     const { session, chat, generator, source } = setup()

@@ -24,6 +24,7 @@ import {
 import { t } from '@/i18n'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
@@ -274,6 +275,8 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
   }
 
   function attachNode(node: LGraphNode) {
+    if (node.comfyClass !== 'Chat' || !isEmbeddedChatNode(node.comfyClass))
+      return
     const root = node.graph?.rootGraph
     if (!root) return
     const session = openSession(root, node.id)
@@ -816,14 +819,14 @@ function createChatSession(
   function reset() {
     if (detached || run.value.phase !== 'idle') return
     const name = filename()
-    const confirmedDraft = draft.value
+    const confirmedRevision = draftRevision
     run.value = { phase: 'resetting' }
     error.value = ''
     return postChat('/chat/reset', { filename: name }).then((result) => {
       if (detached) return
       if (result.ok) {
         restoreHistory(name, [])
-        if (draft.value === confirmedDraft) draft.value = ''
+        if (draftRevision === confirmedRevision) draft.value = ''
         historyRequest++
       } else {
         reportFailure(

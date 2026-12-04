@@ -9,6 +9,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { api } from '@/scripts/api'
 import * as appInstance from '@/scripts/appInstance'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { graphToPrompt } from '@/utils/executionUtil'
 
 import { chatTurn, connectChat } from './chatGraph'
@@ -47,7 +48,21 @@ function addChat(graph: LGraph) {
 }
 
 describe('chat graph', () => {
-  beforeEach(() => LiteGraph.registerNodeType('ChatInput', ChatInputNode))
+  beforeEach(() => {
+    LiteGraph.registerNodeType('ChatInput', ChatInputNode)
+    useNodeDefStore().updateNodeDefs([
+      {
+        name: 'Chat',
+        display_name: 'Chat',
+        category: 'test',
+        python_module: 'comfy_extras.nodes_chat',
+        description: '',
+        output: [],
+        output_node: true,
+        input: {}
+      }
+    ])
+  })
 
   it('keeps the Chat dependencies and inline-media branch, not unrelated outputs', () => {
     const output: ComfyApiWorkflow = {

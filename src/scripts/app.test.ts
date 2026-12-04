@@ -3304,18 +3304,18 @@ describe('ComfyApp', () => {
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()
-      useNodeDefStore().updateNodeDefs([
-        {
-          name: 'SaveImage',
-          display_name: 'Save Image',
+      useNodeDefStore().updateNodeDefs(
+        ['Chat', 'ChatInput'].map((name) => ({
+          name,
+          display_name: name,
           category: 'test',
-          python_module: 'test',
+          python_module: 'comfy_extras.nodes_chat',
           description: '',
           output: [],
-          output_node: true,
+          output_node: name === 'Chat',
           input: {}
-        }
-      ])
+        }))
+      )
       vi.mocked(app.graphToPrompt).mockResolvedValue({
         workflow: createWorkflowGraphData(),
         output: {
@@ -3337,7 +3337,7 @@ describe('ComfyApp', () => {
           workflow: expect.anything(),
           output: { '5': { class_type: 'SaveImage', inputs: {} } }
         }),
-        expect.objectContaining({ partialExecutionTargets: ['5'] })
+        expect.objectContaining({ partialExecutionTargets: undefined })
       )
 
       await expect(
@@ -3348,28 +3348,92 @@ describe('ComfyApp', () => {
       expect(post).toHaveBeenCalledOnce()
     })
 
-    it('reports an unacknowledged Chat POST once without retrying', async () => {
+    it('keeps an unrelated custom Chat output in an ordinary run', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          python_module: 'custom_nodes.example',
+          category: 'test',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const output = { '1': { class_type: 'Chat', inputs: {} } }
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledWith(
+        0,
+        expect.objectContaining({ output }),
+        expect.objectContaining({ partialExecutionTargets: undefined })
+      )
+    })
+
+    it.for([
+      { status: undefined, outcome: 'unknown' },
+      { status: 400, outcome: 'rejected' },
+      { status: 503, outcome: 'unknown' }
+    ])(
+      'settles a failed Chat POST with status $status as $outcome without retrying',
+      async ({ status, outcome }) => {
+        prepareEmptyPromptQueue()
+        const clientId = api.clientId
+        api.clientId = 'chat-client'
+        onTestFinished(() => {
+          api.clientId = clientId
+        })
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockRejectedValue(
+            status === undefined
+              ? new TypeError('Connection lost')
+              : new PromptExecutionError({ error: null }, status)
+          )
+        const settle = vi.fn()
+
+        await app.queuePrompt(0, 1, {
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+
+        expect(settle).toHaveBeenCalledExactlyOnceWith(outcome)
+        expect(post).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('rejects Chat without posting when preparation declines', async () => {
       prepareEmptyPromptQueue()
       const clientId = api.clientId
       api.clientId = 'chat-client'
       onTestFinished(() => {
         api.clientId = clientId
       })
-      const post = vi
-        .spyOn(api, 'queuePrompt')
-        .mockRejectedValue(new TypeError('Connection lost'))
+      const post = vi.spyOn(api, 'queuePrompt')
       const settle = vi.fn()
 
       await app.queuePrompt(0, 1, {
         submission: {
           promptId: 'chat-job',
-          prepare: (output) => output,
+          prepare: () => undefined,
           settle
         }
       })
 
-      expect(settle).toHaveBeenCalledExactlyOnceWith('unknown')
-      expect(post).toHaveBeenCalledOnce()
+      expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
+      expect(post).not.toHaveBeenCalled()
     })
 
     it('submits a targeted Chat run after the current Run finishes posting', async () => {

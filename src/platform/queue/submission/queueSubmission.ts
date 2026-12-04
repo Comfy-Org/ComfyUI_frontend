@@ -1,7 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type { PromptError } from '@comfyorg/api-client/types'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { isNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -38,6 +37,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
+import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -76,7 +76,7 @@ function ordinaryRunWithoutChat(
 ) {
   const blocked = new Set(
     Object.keys(output).filter((id) =>
-      ['Chat', 'ChatInput'].includes(output[id].class_type)
+      isEmbeddedChatNode(output[id].class_type)
     )
   )
   if (!blocked.size) return undefined
@@ -97,19 +97,19 @@ function ordinaryRunWithoutChat(
   }
   for (const id of blocked)
     for (const consumer of consumers.get(id) ?? []) blocked.add(consumer)
-  const definitions = useNodeDefStore().nodeDefsByName
-  const targets = (
-    requested?.length
-      ? requested
-      : Object.keys(output)
-          .filter(isNodeExecutionId)
-          .filter((id) => definitions[output[id].class_type]?.output_node)
-  ).filter((id) => !blocked.has(id))
+  const remaining = Object.entries(output).filter(([id]) => !blocked.has(id))
+  const targets = requested?.length
+    ? requested.filter((id) => !blocked.has(id))
+    : undefined
+  const { getNodeDefByName } = useNodeDefStore()
   return {
     targets,
-    output: Object.fromEntries(
-      Object.entries(output).filter(([id]) => !blocked.has(id))
-    )
+    output: Object.fromEntries(remaining),
+    hasOutputs: targets
+      ? targets.length > 0
+      : remaining.some(
+          ([, node]) => getNodeDefByName(node.class_type)?.output_node !== false
+        )
   }
 }
 
@@ -436,7 +436,7 @@ export class QueueSubmission {
             : (ordinaryRun?.output ?? p.output)
           if (!output) break
           const targets = ordinaryRun?.targets
-          if (targets?.length === 0) {
+          if (ordinaryRun && !ordinaryRun.hasOutputs) {
             useToast().warning(t('chat.useSend'))
             queueResultOverride = false
             break
@@ -451,7 +451,7 @@ export class QueueSubmission {
               number,
               { ...p, output },
               {
-                partialExecutionTargets: targets ?? queueNodeIds,
+                partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
                 promptId: submission?.promptId
               }
