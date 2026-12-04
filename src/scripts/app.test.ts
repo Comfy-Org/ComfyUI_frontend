@@ -1,6 +1,9 @@
+import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
+import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
+import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -23,7 +26,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope, markRaw, ref } from 'vue'
+import { effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -55,6 +58,7 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
@@ -99,6 +103,7 @@ import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMe
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
@@ -113,9 +118,11 @@ import { useApp as useAppInstance } from '@/scripts/appInstance'
 import { useApp } from '@/scripts/appRegistry'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -126,20 +133,21 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { extractFilesFromDragEvent } from '@/utils/eventUtils'
-import { MIME_ASSET_INFO } from '@/platform/assets/schemas/mediaAssetSchema'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
+import { markAltDropUsed, showAltDropHint } from './altDropHint'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/scripts/altDropHint'))
 
 const {
   mockExtensionService,
@@ -164,6 +172,21 @@ const {
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
+  spy: true
+})
+
+const distribution = vi.hoisted(() => ({
+  isCloud: undefined as boolean | undefined
+}))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: __DISTRIBUTION__,
+  isDesktop: __DISTRIBUTION__ === 'desktop',
+  isNightly: __IS_NIGHTLY__,
+  get isCloud() {
+    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
+  }
+}))
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -191,7 +214,7 @@ vi.mock(import('@/scripts/metadata/parser'), () => ({
   getWorkflowDataFromFile: vi.fn()
 }))
 
-vi.mock(import('@/utils/eventUtils'), { spy: true })
+vi.mock(import('@/platform/assets/integration/assetDrop'), { spy: true })
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
@@ -200,6 +223,9 @@ vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111
 }))
 
+vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
+  spy: true
+})
 vi.mock(import('@/platform/workflow/core/services/workflowService'), {
   spy: true
 })
@@ -249,7 +275,8 @@ function createMockCanvas(): Partial<LGraphCanvas> {
     draw: vi.fn(),
     selectItems: vi.fn(),
     setDirty: vi.fn(),
-    setGraph: vi.fn()
+    setGraph: vi.fn(),
+    finalizeGhostPlacement: vi.fn()
   }
 }
 
@@ -280,6 +307,16 @@ async function useRealWorkflowService(): Promise<WorkflowService> {
     real.restoreRetainedWorkflow
   )
   return real
+}
+
+function useRealWorkflowLifecycle() {
+  const workflowStore = useWorkflowStore()
+  workflowStore.provideChangeTracker(ChangeTracker)
+  vi.mocked(workflowStore.createNewTemporary).mockRestore()
+  vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
+  vi.mocked(workflowStore.isActive).mockRestore()
+  vi.mocked(workflowStore.openWorkflow).mockRestore()
+  return workflowStore
 }
 
 interface ShowGraph {
@@ -472,6 +509,145 @@ describe('ComfyApp', () => {
   })
 
   describe('loadGraphData', () => {
+    it.for([
+      {
+        name: 'keeps invalid combo values',
+        resetInvalidValues: false,
+        loadInput: (workflow: ComfyWorkflowJSON) => workflow,
+        scheduler: 'invalid'
+      },
+      {
+        name: 'resets invalid combo values',
+        resetInvalidValues: true,
+        loadInput: () => undefined,
+        scheduler: 'normal'
+      }
+    ])(
+      'matches individual node loading: $name',
+      async ({ resetInvalidValues, loadInput, scheduler }) => {
+        const alwaysSnapToGrid = LiteGraph.alwaysSnapToGrid
+        LiteGraph.alwaysSnapToGrid = true
+        onTestFinished(() => {
+          LiteGraph.alwaysSnapToGrid = alwaysSnapToGrid
+        })
+        class KSampler extends LGraphNode {
+          constructor(title = 'KSampler') {
+            super(title)
+            this.serialize_widgets = true
+            this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
+              values: ['euler', 'heun']
+            })
+            this.addWidget(
+              'combo',
+              'control_after_generate',
+              'fixed',
+              () => {},
+              {
+                values: ['fixed', 'randomize']
+              }
+            )
+            this.addWidget('combo', 'scheduler', 'normal', () => {}, {
+              values: ['normal', 'karras']
+            })
+          }
+        }
+        LiteGraph.registerNodeType('KSampler', KSampler)
+        const fixture = {
+          ...createWorkflowGraphData(),
+          last_node_id: 3,
+          nodes: [
+            {
+              id: 1,
+              type: 'KSampler',
+              pos: [13, 27],
+              size: [200, 100],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties: {},
+              widgets_values: ['sample_heun', true, 'invalid']
+            },
+            {
+              id: 2,
+              type: 'KSampler',
+              pos: [313, 27],
+              size: [200, 100],
+              flags: {},
+              order: 1,
+              mode: 0,
+              properties: { configuredByWorkflow: true },
+              widgets_values: ['sample_euler', false, null]
+            },
+            {
+              id: 3,
+              type: 'MissingParityNode',
+              title: 'Unavailable node',
+              pos: [413, 57],
+              size: [237, 119],
+              flags: {},
+              order: 2,
+              mode: 0,
+              properties: { preserved: 'value' },
+              widgets_values: ['unknown']
+            }
+          ]
+        } satisfies ComfyWorkflowJSON
+        useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
+        mockValidateWorkflow.mockResolvedValue({ graphData: fixture })
+        app.canvasElRef.value = document.createElement('canvas')
+        Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+        const peerConfigurations: unknown[] = []
+        mockExtensionService.invokeExtensions.mockImplementation(
+          (method: string, node?: LGraphNode) => {
+            if (method === 'loadedGraphNode' && node?.id === toNodeId(1)) {
+              peerConfigurations.push(
+                app.rootGraph.getNodeById(toNodeId(2))?.properties
+                  .configuredByWorkflow
+              )
+            }
+            return []
+          }
+        )
+        await app.loadGraphData(loadInput(fixture), false, true, null)
+        expect(peerConfigurations).toEqual([true])
+        mockExtensionService.invokeExtensions.mockReturnValue([])
+        const graph = new LGraph()
+        const individuallyLoaded = withGraphConfiguring(() =>
+          fixture.nodes.map((info) =>
+            loadSerialisedNode(graph, structuredClone(info), {
+              resetInvalidValues
+            })
+          )
+        )
+
+        expect(individuallyLoaded.map((node) => node.serialize())).toEqual(
+          app.rootGraph.nodes.map((node) => node.serialize())
+        )
+        expect(
+          individuallyLoaded.map((node) => node.serialize().widgets_values)
+        ).toEqual([
+          ['heun', 'randomize', scheduler],
+          ['euler', 'fixed', 'normal'],
+          ['unknown']
+        ])
+        expect(individuallyLoaded[2].has_errors).toBe(true)
+      }
+    )
+
+    it('keeps configuring state through nested callbacks and clears it after failure', () => {
+      const failure = new Error('extension failed')
+      expect(() =>
+        withGraphConfiguring(() => {
+          expect(app.configuringGraph).toBe(true)
+          withGraphConfiguring(() => expect(app.configuringGraph).toBe(true))
+          expect(app.configuringGraph).toBe(true)
+          throw failure
+        })
+      ).toThrow(failure)
+      expect(app.configuringGraph).toBe(false)
+    })
+
     function prepareResourceReload() {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -1752,6 +1928,90 @@ describe('ComfyApp', () => {
       )
     })
 
+    it("keeps the default workflow's model selection when the server does not list it", async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      class VAELoader extends LGraphNode {
+        constructor(title = 'VAELoader') {
+          super(title)
+          this.addWidget('combo', 'vae_name', 'taesd', () => {}, {
+            values: ['pixel_space', 'taesd']
+          })
+          this.serialize_widgets = true
+        }
+      }
+      LiteGraph.registerNodeType('VAELoader', VAELoader)
+      vi.mocked(getDefaultWorkflow).mockReturnValueOnce({
+        ...createWorkflowGraphData(),
+        last_node_id: 1,
+        nodes: [
+          {
+            id: 1,
+            type: 'VAELoader',
+            pos: [0, 0],
+            size: [200, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            properties: {},
+            widgets_values: ['ae.safetensors']
+          }
+        ]
+      })
+
+      try {
+        await app.loadGraphData()
+      } finally {
+        LiteGraph.unregisterNodeType('VAELoader')
+      }
+
+      expect(app.rootGraph.getNodeById(toNodeId(1))?.widgets?.[0]?.value).toBe(
+        'ae.safetensors'
+      )
+    })
+
+    it('replaces a default workflow option the server does not offer when it is not a model file', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      class KSampler extends LGraphNode {
+        constructor(title = 'KSampler') {
+          super(title)
+          this.addWidget('combo', 'sampler_name', 'dpm_2', () => {}, {
+            values: ['euler', 'dpm_2']
+          })
+          this.serialize_widgets = true
+        }
+      }
+      LiteGraph.registerNodeType('KSampler', KSampler)
+      vi.mocked(getDefaultWorkflow).mockReturnValueOnce({
+        ...createWorkflowGraphData(),
+        last_node_id: 1,
+        nodes: [
+          {
+            id: 1,
+            type: 'KSampler',
+            pos: [0, 0],
+            size: [200, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            properties: {},
+            widgets_values: ['res_multistep']
+          }
+        ]
+      })
+
+      try {
+        await app.loadGraphData()
+      } finally {
+        LiteGraph.unregisterNodeType('KSampler')
+      }
+
+      expect(app.rootGraph.getNodeById(toNodeId(1))?.widgets?.[0]?.value).toBe(
+        'euler'
+      )
+    })
+
     it('applies synchronous afterConfigureGraph widget writes as load provenance', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -2285,6 +2545,76 @@ describe('ComfyApp', () => {
       }
     })
 
+    it('holds a missing model re-check queued by a finished download until the load has scanned its graph', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const missingModelStore = useMissingModelStore()
+      const recheck = vi
+        .spyOn(missingModelStore, 'refreshMissingModels')
+        .mockResolvedValue(undefined)
+      const progressListeners: ((progress: ComfyDownloadProgress) => void)[] =
+        []
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        downloadModel: async () => true,
+        onDownloadProgress: (listener) => {
+          progressListeners.push(listener)
+          return () => {}
+        }
+      }
+      missingModelStore.setMissingModels([
+        fromPartial<MissingModelCandidate>({
+          name: 'model.safetensors',
+          directory: 'checkpoints',
+          isMissing: true
+        })
+      ])
+      const stopTracking = useMissingModelDownloadStore().startTracking()
+      missingModelStore.isRefreshingMissingModels = true
+      for (const listener of progressListeners) {
+        listener({
+          id: 'job-1',
+          url: 'https://huggingface.co/comfy/test/resolve/main/model.safetensors',
+          filename: 'model.safetensors',
+          directory: 'checkpoints',
+          progress: 1,
+          status: 'completed'
+        })
+      }
+      await nextTick()
+      let finishScan!: () => void
+      let scanStarted!: () => void
+      const loadScanning = new Promise<void>((resolve) => {
+        scanStarted = resolve
+      })
+      vi.mocked(runMissingModelPipeline).mockImplementationOnce(async () => {
+        scanStarted()
+        await new Promise<void>((resolve) => {
+          finishScan = resolve
+        })
+        return {
+          missingModels: [],
+          confirmedCandidates: [],
+          surfaced: Promise.resolve()
+        }
+      })
+      try {
+        const load = app.loadGraphData(createWorkflowGraphData(), false, false)
+        missingModelStore.isRefreshingMissingModels = false
+        await loadScanning
+        await nextTick()
+
+        expect(recheck).not.toHaveBeenCalled()
+
+        finishScan()
+        await load
+        await vi.waitFor(() => expect(recheck).toHaveBeenCalledOnce())
+      } finally {
+        stopTracking()
+        delete window.__comfyDesktop2
+      }
+    })
+
     it('lets a queued root graph switch run ahead of pending asset scans and drops their warnings', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -2316,6 +2646,20 @@ describe('ComfyApp', () => {
       }
 
       expect(mockWorkflowService.showPendingWarnings).not.toHaveBeenCalled()
+    })
+
+    it('tells the warnings how a loaded workflow was opened', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+      await app.loadGraphData(createWorkflowGraphData(), false, false, null, {
+        opening: 'reopened'
+      })
+
+      expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ opening: 'reopened' })
+      )
     })
 
     it('keeps a configured load when the next queued configure fails without clearing it', async () => {
@@ -2560,6 +2904,29 @@ describe('ComfyApp', () => {
       assert(node && 'subgraph' in node)
       expect(node.subgraph).toBe(firstSubgraph)
       expect(node.subgraph).not.toBe(secondSubgraph)
+    })
+
+    it('cancels framing an empty workflow once the user leaves it', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      const left = new LGraph()
+      left.add(new LGraphNode('Note'))
+      Reflect.set(app, 'rootGraphInternal', left)
+      Reflect.set(mockCanvas, 'graph', left)
+      const schedule = vi.spyOn(useCanvasScheduler(), 'schedule')
+      onTestFinished(() => schedule.mockRestore())
+
+      app.frameNodesArrivingInEmptyWorkflow(left)
+      app.activateRootGraph(new LGraph())
+      app.activateRootGraph(left)
+      Reflect.set(mockCanvas, 'graph', left)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      const framing = schedule.mock.calls
+        .map(([task]) => task)
+        .filter((task) => task.key === 'empty-workflow-return-camera')
+      expect(framing).toHaveLength(1)
+      expect(framing[0].isCurrent?.()).toBe(false)
     })
 
     it('lets the set-graph hash publish when an API import replaces an owned root', async () => {
@@ -2942,22 +3309,486 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
-    function prepareEmptyPromptQueue() {
+    function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
         modified: 0,
         size: 0
       })
-      const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
-      onTestFinished(attachLegacyUI(app))
+      Reflect.set(target, 'rootGraphInternal', graph)
+      onTestFinished(attachLegacyUI(target))
+      workflow.adoptGraph(graph)
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
-      vi.spyOn(app, 'graphToPrompt').mockResolvedValue({
+      vi.spyOn(target, 'graphToPrompt').mockResolvedValue({
         output: {},
         workflow: createWorkflowGraphData()
       })
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
+      return workflow
     }
+
+    it('only runs independent outputs when the workflow also contains Chat', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs(
+        ['Chat', 'ChatInput'].map((name) => ({
+          name,
+          display_name: name,
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: name === 'Chat',
+          input: {}
+        }))
+      )
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          '1': { class_type: 'ChatInput', inputs: {} },
+          '2': { class_type: 'TextGenerateV2', inputs: { prompt: ['1', 0] } },
+          '3': { class_type: 'Chat', inputs: { text: ['2', 0] } },
+          '4': { class_type: 'SaveImage', inputs: { images: ['2', 0] } },
+          '5': { class_type: 'SaveImage', inputs: {} }
+        }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        0,
+        expect.objectContaining({
+          workflow: expect.anything(),
+          output: { '5': { class_type: 'SaveImage', inputs: {} } }
+        }),
+        expect.objectContaining({ partialExecutionTargets: undefined })
+      )
+
+      await expect(
+        app.queuePrompt(0, 1, {
+          queueNodeIds: [createNodeExecutionId([toNodeId(4)])]
+        })
+      ).resolves.toBe(false)
+      expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('keeps an unrelated custom Chat output in an ordinary run', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          python_module: 'custom_nodes.example',
+          category: 'test',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const output = { '1': { class_type: 'Chat', inputs: {} } }
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledWith(
+        0,
+        expect.objectContaining({ output }),
+        expect.objectContaining({ partialExecutionTargets: undefined })
+      )
+    })
+
+    it.for([
+      { status: undefined, outcome: 'unknown' },
+      { status: 400, outcome: 'rejected' },
+      { status: 503, outcome: 'unknown' }
+    ])(
+      'settles a failed Chat POST with status $status as $outcome without retrying',
+      async ({ status, outcome }) => {
+        prepareEmptyPromptQueue()
+        const clientId = api.clientId
+        api.clientId = 'chat-client'
+        onTestFinished(() => {
+          api.clientId = clientId
+        })
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockRejectedValue(
+            status === undefined
+              ? new TypeError('Connection lost')
+              : new PromptExecutionError({ error: null }, status)
+          )
+        const settle = vi.fn()
+
+        await app.queuePrompt(0, 1, {
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+
+        expect(settle).toHaveBeenCalledExactlyOnceWith(outcome)
+        expect(post).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('rejects Chat without posting when preparation declines', async () => {
+      prepareEmptyPromptQueue()
+      const clientId = api.clientId
+      api.clientId = 'chat-client'
+      onTestFinished(() => {
+        api.clientId = clientId
+      })
+      const post = vi.spyOn(api, 'queuePrompt')
+      const settle = vi.fn()
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'chat-job',
+          prepare: () => undefined,
+          settle
+        }
+      })
+
+      expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('submits a targeted Chat run after the current Run finishes posting', async () => {
+      prepareEmptyPromptQueue()
+      const clientId = api.clientId
+      api.clientId = 'chat-client'
+      onTestFinished(() => {
+        api.clientId = clientId
+      })
+      let resolveFirst!: (response: { prompt_id: string }) => void
+      const first = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(first)
+        .mockResolvedValueOnce({ prompt_id: 'chat-job' })
+      const ordinary = app.queuePrompt(0)
+      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce())
+      const target = createNodeExecutionId([toNodeId(3)])
+      const settle = vi.fn()
+      await expect(
+        app.queuePrompt(0, 1, {
+          queueNodeIds: [target],
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+      ).resolves.toBe(false)
+      expect(post).toHaveBeenCalledOnce()
+      resolveFirst({ prompt_id: 'ordinary-job' })
+      await ordinary
+      expect(post).toHaveBeenCalledTimes(2)
+      expect(post).toHaveBeenLastCalledWith(
+        0,
+        expect.anything(),
+        expect.objectContaining({
+          promptId: 'chat-job',
+          partialExecutionTargets: [target]
+        })
+      )
+      expect(settle).toHaveBeenCalledExactlyOnceWith('accepted')
+    })
+
+    it('submits concurrent requests in LIFO order while enqueueing callers return false', async () => {
+      prepareEmptyPromptQueue()
+      let resolveFirst!: (value: { prompt_id: string }) => void
+      const firstResponse = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(firstResponse)
+        .mockResolvedValue({ prompt_id: 'job-next' })
+
+      const submission = app.queuePrompt(11)
+      await vi.waitFor(() => expect(queuePrompt).toHaveBeenCalledOnce())
+      await expect(app.queuePrompt(22)).resolves.toBe(false)
+      await expect(app.queuePrompt(33)).resolves.toBe(false)
+      expect(queuePrompt).toHaveBeenCalledOnce()
+
+      resolveFirst({ prompt_id: 'job-first' })
+      await expect(submission).resolves.toBe(true)
+
+      expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([
+        11, 33, 22
+      ])
+      expect(
+        vi
+          .mocked(api.dispatchCustomEvent)
+          .mock.calls.filter(([event]) => event === 'promptQueued')
+      ).toEqual([
+        ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
+        ['promptQueued', { number: 33, batchCount: 1, requestId: 3 }],
+        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
+      ])
+    })
+
+    it('keeps pending submissions and request IDs independent for each app instance', async () => {
+      prepareEmptyPromptQueue()
+      const secondApp = new ComfyApp()
+      secondApp.canvas = mockCanvas
+      prepareEmptyPromptQueue(secondApp, app.rootGraph)
+      let resolveFirst!: (value: { prompt_id: string }) => void
+      const firstResponse = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(firstResponse)
+        .mockResolvedValue({ prompt_id: 'job-next' })
+
+      const submission = app.queuePrompt(11)
+      await vi.waitFor(() => expect(queuePrompt).toHaveBeenCalledOnce())
+      await expect(app.queuePrompt(22)).resolves.toBe(false)
+      await expect(secondApp.queuePrompt(33)).resolves.toBe(true)
+      expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([11, 33])
+
+      resolveFirst({ prompt_id: 'job-first' })
+      await expect(submission).resolves.toBe(true)
+
+      expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([
+        11, 33, 22
+      ])
+      expect(
+        vi
+          .mocked(api.dispatchCustomEvent)
+          .mock.calls.filter(([event]) => event === 'promptQueued')
+      ).toEqual([
+        ['promptQueued', { number: 33, batchCount: 1, requestId: 1 }],
+        ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
+        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
+      ])
+    })
+
+    function addSeedNode(graph: LGraph) {
+      vi.mocked(executeWidgetsCallback).mockReset()
+      const node = new LGraphNode('Seed')
+      node.comfyClass = 'Seed'
+      const seed = node.addWidget('number', 'seed', 0, () => {})
+      seed.afterQueued = () => {
+        seed.value = Number(seed.value) + 1
+      }
+      graph.add(node)
+      return { node, seed }
+    }
+
+    function queueBatchStoppedToast(queued: number, requested: number) {
+      return t('toastMessages.batchStoppedOnWorkflowChange', {
+        queued,
+        requested
+      })
+    }
+
+    it('stops a batch when the active workflow changes mid-batch, after submitting each item with its own widget values', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const { node } = addSeedNode(app.rootGraph)
+      const otherWorkflow = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0
+      })
+      const seeds: unknown[] = []
+      vi.spyOn(api, 'queuePrompt').mockImplementation((_number, data) => {
+        seeds.push(data.output[String(node.id)].inputs.seed)
+        if (seeds.length === 2) {
+          useWorkflowStore().activeWorkflow = markLoaded(otherWorkflow)
+        }
+        return Promise.resolve({ prompt_id: `job-${seeds.length}` })
+      })
+
+      await expect(app.queuePrompt(0, 3)).resolves.toBe(true)
+
+      expect(seeds).toEqual([0, 1])
+    })
+
+    it('advances widgets of the submitted workflow when another graph is shown during serialization', async () => {
+      prepareEmptyPromptQueue()
+      const queued = addSeedNode(app.rootGraph)
+      const otherGraph = new LGraph()
+      const other = addSeedNode(otherGraph)
+      vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
+        Reflect.set(app, 'rootGraphInternal', otherGraph)
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await expect(app.queuePrompt(0, 2)).resolves.toBe(true)
+
+      expect(queuePrompt).toHaveBeenCalledOnce()
+      expect(queued.seed.value).toBe(1)
+      expect(other.seed.value).toBe(0)
+    })
+
+    it('pins a queued batch to the workflow active when it was queued, not the one active once authentication resolves', async () => {
+      prepareEmptyPromptQueue()
+      let serialised = 0
+      vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
+        serialised++
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+
+      const otherWorkflow = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0
+      })
+      let resolveToken: (token: string) => void = () => {}
+      vi.mocked(useAuthStore().getWorkspaceAuthToken).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveToken = resolve
+        })
+      )
+      const submitted: string[] = []
+      vi.spyOn(api, 'queuePrompt').mockImplementation(() => {
+        submitted.push(`job-${submitted.length + 1}`)
+        return Promise.resolve({ prompt_id: submitted[submitted.length - 1] })
+      })
+
+      const submission = app.queuePrompt(0, 2)
+      await vi.waitFor(() =>
+        expect(useAuthStore().getWorkspaceAuthToken).toHaveBeenCalledOnce()
+      )
+      useWorkflowStore().activeWorkflow = markLoaded(otherWorkflow)
+      resolveToken('workspace-token')
+
+      await expect(submission).resolves.toBe(true)
+
+      expect(submitted).toEqual([])
+      expect(serialised).toBe(0)
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('toastMessages.batchStoppedOnWorkflowChange', {
+          queued: 0,
+          requested: 2
+        })
+      )
+    })
+
+    it.for([
+      {
+        load: 'an in-place reload of the queueing workflow',
+        start: (workflow: ComfyWorkflow) =>
+          app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
+      },
+      {
+        load: 'an API JSON import',
+        start: () => app.loadApiJson({}, 'imported.json')
+      }
+    ])('stops a batch while $load has not finished', async ({ start }) => {
+      const workflow = prepareEmptyPromptQueue()
+      useWorkflowStore().attachWorkflow(workflow)
+      app.canvasElRef.value = document.createElement('canvas')
+      let releaseHook!: () => void
+      const hookHeld = new Promise<void>((resolve) => {
+        releaseHook = resolve
+      })
+      let hookReached = false
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook: string) => {
+          if (hook !== 'afterConfigureGraph') return
+          hookReached = true
+          await hookHeld
+        }
+      )
+      let load: Promise<unknown> | undefined
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockImplementation(async () => {
+          load ??= start(workflow)
+          await vi.waitFor(() => expect(hookReached).toBe(true))
+          return { prompt_id: 'job-1' }
+        })
+
+      await expect(app.queuePrompt(0, 2)).resolves.toBe(true)
+
+      try {
+        expect(queuePrompt).toHaveBeenCalledOnce()
+        expect(useToast().warning).toHaveBeenCalledWith(
+          queueBatchStoppedToast(1, 2)
+        )
+      } finally {
+        releaseHook()
+        await load
+      }
+    })
+
+    it('stops a batch when its queueing graph is reconfigured in place by a load that finishes before the next iteration runs', async () => {
+      const workflow = prepareEmptyPromptQueue()
+      useWorkflowStore().attachWorkflow(workflow)
+      app.canvasElRef.value = document.createElement('canvas')
+      let calls = 0
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockImplementation(async () => {
+          calls++
+          if (calls === 1) {
+            await app.loadGraphData(
+              createWorkflowGraphData(),
+              false,
+              true,
+              null
+            )
+          }
+          return { prompt_id: `job-${calls}` }
+        })
+
+      await expect(app.queuePrompt(0, 2)).resolves.toBe(true)
+
+      expect(queuePrompt).toHaveBeenCalledOnce()
+      expect(isGraphLoading(app.rootGraph)).toBe(false)
+      expect(useToast().warning).toHaveBeenCalledWith(
+        queueBatchStoppedToast(1, 2)
+      )
+    })
+
+    it('refuses a prompt whose queueing graph reloads while widget serialization is suspended', async () => {
+      const workflow = prepareEmptyPromptQueue()
+      useWorkflowStore().attachWorkflow(workflow)
+      app.canvasElRef.value = document.createElement('canvas')
+      const queued = addSeedNode(app.rootGraph)
+      let releaseSerialization!: () => void
+      const serializationHeld = new Promise<void>((resolve) => {
+        releaseSerialization = resolve
+      })
+      let serializationStarted = false
+      vi.spyOn(app, 'graphToPrompt').mockImplementation(async () => {
+        serializationStarted = true
+        await serializationHeld
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const queuePrompt = vi.spyOn(api, 'queuePrompt')
+
+      const submission = app.queuePrompt(0, 2)
+      await vi.waitFor(() => expect(serializationStarted).toBe(true))
+      await app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+      releaseSerialization()
+
+      await expect(submission).resolves.toBe(true)
+
+      expect(queuePrompt).not.toHaveBeenCalled()
+      expect(queued.seed.value).toBe(0)
+      expect(useToast().warning).toHaveBeenCalledWith(
+        queueBatchStoppedToast(0, 2)
+      )
+    })
 
     it('waits for workspace authentication before submitting the prompt', async () => {
       prepareEmptyPromptQueue()
@@ -3541,7 +4372,7 @@ describe('ComfyApp', () => {
       }
     })
 
-    it('tracks a resolved prompt rejection at the submission stage', async () => {
+    it('tracks a missing prompt acknowledgment as a submission failure', async () => {
       prepareEmptyPromptQueue()
       const trackExecutionOutcome = vi.fn()
       const registry = new TelemetryRegistry()
@@ -3560,7 +4391,7 @@ describe('ComfyApp', () => {
           startTime: 42,
           endTime: 62,
           success: false,
-          failureReason: 'submission_rejected',
+          failureReason: 'submission_failed',
           trigger_source: 'unknown',
           workflowContext: {
             workflow_type: 'custom',
@@ -3653,6 +4484,77 @@ describe('ComfyApp', () => {
       })
     })
 
+    it.for([
+      { enabled: true, dialogCount: 1 },
+      { enabled: false, dialogCount: 0 }
+    ])(
+      'routes a served subscription refusal with new billing UX enabled=$enabled',
+      async ({ enabled, dialogCount }) => {
+        prepareEmptyPromptQueue()
+        useRemoteConfigStore().acceptConfig(
+          { billing_new_ux_enabled: enabled },
+          false
+        )
+        const refusal = {
+          type: 'PAYMENT_REQUIRED',
+          message: 'Run refused',
+          details: '',
+          reason: 'subscription_inactive'
+        }
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError({ error: refusal, node_errors: {} })
+        )
+        vi.mocked(
+          useBillingDialogs().showSubscriptionRequiredDialog
+        ).mockResolvedValueOnce(true)
+
+        await app.queuePrompt(0)
+
+        expect(
+          useBillingDialogs().showSubscriptionRequiredDialog
+        ).toHaveBeenCalledTimes(dialogCount)
+      }
+    )
+
+    it.for([
+      { cloud: true, enabled: true, reason: 'manual_block' },
+      { cloud: true, enabled: false, reason: undefined },
+      { cloud: false, enabled: true, reason: undefined }
+    ])(
+      'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
+      async ({ cloud, enabled, reason }) => {
+        distribution.isCloud = cloud
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
+        prepareEmptyPromptQueue()
+        useRemoteConfigStore().acceptConfig(
+          { billing_new_ux_enabled: enabled },
+          false
+        )
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError({
+            error: {
+              type: 'PAYMENT_REQUIRED',
+              message: 'Run refused',
+              details: '',
+              reason: 'manual_block'
+            },
+            node_errors: {}
+          })
+        )
+
+        await app.queuePrompt(0)
+
+        expect(useExecutionErrorStore().lastPromptError).toEqual({
+          type: 'PAYMENT_REQUIRED',
+          message: 'Run refused',
+          details: '',
+          reason
+        })
+      }
+    )
+
     it('reports no refusal type when the server sent none', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
@@ -3704,6 +4606,35 @@ describe('ComfyApp', () => {
       })
     })
 
+    it('tells the subscription dialog when free runs need Google sign-in', async () => {
+      prepareEmptyPromptQueue()
+      const refusal = {
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        message: 'A cloud subscription is required to queue workflows.',
+        details: '',
+        credits_locked: false,
+        reason: 'google_sign_in_required'
+      }
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError({ error: refusal, node_errors: {} })
+      )
+      vi.mocked(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).mockResolvedValueOnce(true)
+
+      await app.queuePrompt(0)
+
+      expect(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).toHaveBeenCalledExactlyOnceWith({
+        reason: 'subscription_required',
+        runRefused: true,
+        creditsLocked: false,
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        googleSignInRequired: true
+      })
+    })
+
     it('still reports a rejected submission once the dialog takes over', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
@@ -3732,6 +4663,74 @@ describe('ComfyApp', () => {
       })
       expect(useExecutionErrorStore().lastPromptError).toBeNull()
     })
+
+    it('asks for a reload instead of an error when the deployment moved to another release', async () => {
+      prepareEmptyPromptQueue()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: {
+              type: 'RELEASE_CHANGED',
+              message: 'The deployment moved to another release.',
+              release_id: 'r-3'
+            }
+          },
+          409
+        )
+      )
+
+      await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+      expect(useToast().toasts.map((toast) => toast.title)).toEqual([
+        'Runs now go to a different version. Reload to run on it.'
+      ])
+      expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    })
+
+    it('handles any other 409 as before', async () => {
+      prepareEmptyPromptQueue()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: { type: 'conflict', message: 'Busy', details: '' },
+            node_errors: {}
+          },
+          409
+        )
+      )
+
+      await app.queuePrompt(0)
+
+      expect(useToast().toasts).toEqual([])
+      expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+        type: 'conflict'
+      })
+    })
+
+    it.for([
+      {
+        name: 'a top-level message',
+        response: { message: 'failed to process user authentication' },
+        expected: 'failed to process user authentication'
+      },
+      { name: 'an empty body', response: {}, expected: 'HTTP 500' }
+    ])(
+      'surfaces a refused run whose body has $name instead of dropping it',
+      async ({ response, expected }) => {
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError(response, 500)
+        )
+
+        await app.queuePrompt(0)
+
+        expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+          type: 'server_error',
+          message: expected
+        })
+      }
+    )
 
     it('records a rejected submission on the workflow that queued it', async () => {
       prepareEmptyPromptQueue()
@@ -4089,6 +5088,399 @@ describe('ComfyApp', () => {
 
       await expect(firstQueue).resolves.toBe(true)
       expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    })
+
+    describe('a hard-cap budget refusal', () => {
+      const ownerCapRefusal = {
+        error_type: 'budget_exceeded',
+        denied_reason: 'workspace_cap_exceeded',
+        error: {
+          type: 'PAYMENT_REQUIRED',
+          message: 'A workspace budget has been reached.',
+          details: '',
+          reason: 'budget_exceeded'
+        },
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-15T12:00:00Z',
+          set_by: 'u1',
+          spent_credits: 50000,
+          limit_credits: 50000
+        },
+        node_errors: {}
+      }
+
+      function refuseRun(
+        response: Record<string, unknown>,
+        {
+          onCloud,
+          hardCapsEnabled,
+          newUxEnabled = true
+        }: {
+          onCloud: boolean
+          hardCapsEnabled: boolean
+          newUxEnabled?: boolean
+        },
+        status = 402
+      ) {
+        distribution.isCloud = onCloud
+        vi.mocked(useBillingCapabilities).mockClear()
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
+        useRemoteConfigStore().acceptConfig(
+          {
+            billing_new_ux_enabled: newUxEnabled,
+            workspace_budgets_hard_caps_enabled: hardCapsEnabled
+          },
+          false
+        )
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError(response, status)
+        )
+      }
+
+      const budgetRefusalDialogOpen = () =>
+        useDialogStore().isDialogOpen('budget-refusal')
+
+      function recordBillingEvents() {
+        const trackBillingEvent = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackBillingEvent })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+        return trackBillingEvent
+      }
+
+      const memberCapRefusal = { ...ownerCapRefusal, budget: undefined }
+
+      it('opens the Owner budget dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      const unchangedRunError = {
+        type: 'PAYMENT_REQUIRED',
+        message: 'A workspace budget has been reached.',
+        details: ''
+      }
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false },
+          { ...unchangedRunError, reason: 'budget_exceeded' }
+        ],
+        [
+          'off Cloud',
+          { onCloud: false, hardCapsEnabled: true },
+          unchangedRunError
+        ]
+      ] as const)(
+        'keeps an Owner refusal in the unchanged run error %s',
+        async ([, gate, runError]) => {
+          refuseRun(ownerCapRefusal, gate)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useBillingCapabilities).not.toHaveBeenCalled()
+          expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
+            runError
+          )
+        }
+      )
+
+      const budgetCheckOutage = {
+        error_type: 'budget_check_unavailable',
+        denied_reason: 'budget_check_unavailable',
+        error: {
+          type: 'SERVICE_UNAVAILABLE',
+          message: 'Budget check unavailable',
+          details: ''
+        },
+        node_errors: {}
+      }
+
+      it('rejects a Chat run when Cloud could not check the budget', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        const clientId = api.clientId
+        api.clientId = 'chat-client'
+        onTestFinished(() => {
+          api.clientId = clientId
+        })
+        const settle = vi.fn()
+        await app.queuePrompt(0, 1, {
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+        expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
+      })
+
+      it('opens the budget check outage dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      it('leaves the Owner refusal view to the dialog and reports no member view', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      })
+
+      it('reports the member refusal viewed when Cloud serves no budget amounts', async () => {
+        refuseRun(memberCapRefusal, { onCloud: true, hardCapsEnabled: true })
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(false)
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'budget_refusal',
+          stage: 'viewed',
+          outcome: 'pending',
+          reason: 'workspace_cap_exceeded',
+          view: 'member',
+          has_reset_date: false
+        })
+      })
+
+      it('reports a budget check outage viewed on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'budget_check_unavailable',
+          stage: 'viewed',
+          outcome: 'pending'
+        })
+      })
+
+      it.for(
+        (
+          [
+            [
+              'with the hard-caps flag off',
+              { onCloud: true, hardCapsEnabled: false }
+            ],
+            ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+          ] as const
+        ).flatMap(([gateName, gate]) =>
+          (
+            [
+              ['an Owner refusal', ownerCapRefusal, 402],
+              ['a member refusal', memberCapRefusal, 402],
+              ['a budget check outage', budgetCheckOutage, 503]
+            ] as const
+          ).map(
+            ([refusalName, response, status]) =>
+              [`${refusalName} ${gateName}`, gate, response, status] as const
+          )
+        )
+      )(
+        'reports no billing event for %s',
+        async ([, gate, response, status]) => {
+          refuseRun(response, gate, status)
+          const trackBillingEvent = recordBillingEvents()
+
+          await app.queuePrompt(0)
+
+          expect(trackBillingEvent).not.toHaveBeenCalled()
+        }
+      )
+
+      const budgetCheckOutageReport = {
+        surface: 'billing',
+        errorType: 'error_checking_workspace_budget'
+      }
+
+      it('reports the budget check outage once on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(PromptExecutionError),
+          budgetCheckOutageReport
+        )
+      })
+
+      const queueNodeIds = [createNodeExecutionId([7])]
+
+      function clickTryAgain() {
+        const onTryAgain = useDialogStore().dialogStack.find(
+          (dialog) => dialog.key === 'budget-refusal'
+        )?.contentProps.onTryAgain
+        if (typeof onTryAgain !== 'function')
+          throw new Error('The outage dialog offers no Try again')
+        onTryAgain()
+      }
+
+      it('retries only the runs the outage refused, with the original intent, on Try again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        vi.mocked(api.queuePrompt).mockResolvedValueOnce({
+          prompt_id: 'accepted-run',
+          node_errors: {}
+        })
+        const intent = { trigger_source: 'keybinding' } as const
+        await app.queuePrompt(0, 3, { queueNodeIds, intent })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
+
+        clickTryAgain()
+
+        expect(retry).toHaveBeenCalledExactlyOnceWith(0, 2, {
+          queueNodeIds,
+          intent
+        })
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ stage: 'retried', result: 'resubmitted' })
+        )
+      })
+
+      it('does not retry on Try again after the signed-in identity changed', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0, 3, { queueNodeIds })
+        Object.assign(useTeamWorkspaceStore(), {
+          workspaceTransitionGeneration: 1
+        })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+      })
+
+      it('shows a failed retry once without reporting it again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0)
+        vi.mocked(reportError).mockClear()
+        vi.spyOn(app, 'queuePrompt').mockRejectedValue(
+          new Error('Prompt build failed')
+        )
+
+        clickTryAgain()
+
+        await vi.waitFor(() =>
+          expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
+            expect.any(String),
+            { description: 'Prompt build failed' }
+          )
+        )
+        expect(reportError).not.toHaveBeenCalled()
+      })
+
+      it('does not run another workflow on Try again after switching away while the refused request was pending', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        let refuseWorkflowA!: (reason: unknown) => void
+        vi.mocked(api.queuePrompt).mockImplementationOnce(
+          () =>
+            new Promise((_, reject) => {
+              refuseWorkflowA = reject
+            })
+        )
+        const runWorkflowA = app.queuePrompt(0, 3, { queueNodeIds })
+        await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+        useWorkflowStore().activeWorkflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/b.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        refuseWorkflowA(new PromptExecutionError(budgetCheckOutage, 503))
+        await runWorkflowA
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            stage: 'retried',
+            result: 'workflow_changed'
+          })
+        )
+      })
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false }
+        ],
+        ['off Cloud', { onCloud: false, hardCapsEnabled: true }],
+        [
+          'with the new billing UX off',
+          { onCloud: true, hardCapsEnabled: true, newUxEnabled: false }
+        ]
+      ] as const)(
+        'keeps a budget check outage in the run error %s',
+        async ([, gate]) => {
+          refuseRun(budgetCheckOutage, gate, 503)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+            type: 'SERVICE_UNAVAILABLE'
+          })
+          expect(reportError).not.toHaveBeenCalledWith(
+            expect.anything(),
+            budgetCheckOutageReport
+          )
+        }
+      )
     })
   })
 
@@ -5560,16 +6952,6 @@ describe('ComfyApp', () => {
             prompt_id: 'job-b',
             timestamp: 0
           })
-      },
-      {
-        event: 'executed',
-        dispatch: () =>
-          api.dispatchCustomEvent('executed', {
-            node: '1',
-            display_node: '1',
-            prompt_id: 'job-b',
-            output: { text: ['background result'] }
-          })
       }
     ])(
       'routes $event callbacks to the background job graph',
@@ -5673,6 +7055,7 @@ describe('ComfyApp', () => {
         })
       }
 
+      useExecutionStore().activeJobId = 'job-a'
       handlerFor('executed')?.(executedEvent('job-a'))
       handlerFor('b_preview_with_metadata')?.(previewEvent('job-a', 'a'))
       handlerFor('executed')?.(executedEvent('job-b'))
@@ -5743,11 +7126,16 @@ describe('ComfyApp', () => {
         })
       }
 
+      const executionStore = useExecutionStore()
+      executionStore.activeJobId = 'job-own-output'
       handlerFor('executed')(executedEvent('job-own-output', workflowAId))
+      executionStore.activeJobId = 'job-own-preview'
       handlerFor('b_preview_with_metadata')(
         previewEvent('job-own-preview', 'a', workflowAId)
       )
+      executionStore.activeJobId = 'job-foreign-output'
       handlerFor('executed')(executedEvent('job-foreign-output', workflowBId))
+      executionStore.activeJobId = 'job-foreign-preview'
       handlerFor('b_preview_with_metadata')(
         previewEvent('job-foreign-preview', 'bb', workflowBId)
       )
@@ -6058,16 +7446,13 @@ describe('ComfyApp', () => {
       )
 
       it.for(importPaths)(
-        'fits an import through $path whose nodes land only under the agent panel into the uncovered canvas',
+        'fits an import through $path whose nodes land only under a side panel into the uncovered canvas',
         async ({ importFile }) => {
-          const panel = useAgentPanelStore()
-          panel.enabled = true
-          panel.consentAccepted = true
-          panel.isOpen = true
-          panel.setWidth(420)
-          onTestFinished(() => {
-            panel.isOpen = false
-          })
+          const sidePanel = document.createElement('div')
+          sidePanel.id = 'last-side-panel'
+          sidePanel.getBoundingClientRect = () => new DOMRect(380, 0, 420, 600)
+          document.body.append(sidePanel)
+          onTestFinished(() => sidePanel.remove())
           mockCanvas.ds.offset = [400, 0]
           mockCanvas.ds.scale = 1
 
@@ -6502,15 +7887,10 @@ describe('ComfyApp', () => {
 
   describe('refreshMissingModels', () => {
     it('delegates to the app-independent missing model refresh pipeline', async () => {
-      const graph = {
-        nodes: [],
-        serialize: vi.fn(() => createWorkflowGraphData())
-      }
       const result = {
         missingModels: [],
         confirmedCandidates: []
       }
-      Reflect.set(app, 'rootGraphInternal', graph)
       vi.spyOn(app, 'reloadNodeDefs').mockResolvedValue(true)
       mockRefreshMissingModelPipeline.mockResolvedValue(result)
 
@@ -6519,7 +7899,6 @@ describe('ComfyApp', () => {
       )
 
       expect(mockRefreshMissingModelPipeline).toHaveBeenCalledWith({
-        graph,
         reloadNodeDefs: expect.any(Function),
         missingModelStore: useMissingModelStore(),
         silent: false
@@ -6530,11 +7909,6 @@ describe('ComfyApp', () => {
     })
 
     it('omits the node definition reload when reloadDefs is false', async () => {
-      const graph = {
-        nodes: [],
-        serialize: vi.fn(() => createWorkflowGraphData())
-      }
-      Reflect.set(app, 'rootGraphInternal', graph)
       vi.spyOn(app, 'reloadNodeDefs').mockResolvedValue(true)
       mockRefreshMissingModelPipeline.mockResolvedValue({
         missingModels: [],
@@ -6544,7 +7918,6 @@ describe('ComfyApp', () => {
       await app.refreshMissingModels({ reloadDefs: false })
 
       expect(mockRefreshMissingModelPipeline).toHaveBeenCalledWith({
-        graph,
         reloadNodeDefs: undefined,
         missingModelStore: useMissingModelStore(),
         silent: true
@@ -7033,6 +8406,10 @@ describe('ComfyApp', () => {
   })
 
   describe('drop handler', () => {
+    function createDropEvent({ altKey }: { altKey: boolean }): DragEvent {
+      return Object.assign(new DragEvent('drop'), { altKey })
+    }
+
     function addScopedDropHandler() {
       const scope = effectScope()
       scope.run(() => app['addDropHandler']())
@@ -7118,6 +8495,212 @@ describe('ComfyApp', () => {
       } finally {
         releaseOpenWorkflow()
       }
+    })
+
+    it('tells the warnings a dropped workflow was brought in', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      await useRealWorkflowService()
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        prompt: { '1': { class_type: 'test/DroppedNode', inputs: {} } }
+      })
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('workflow.json', 'application/json')
+      ])
+      vi.mocked(useWorkflowStore().openWorkflow).mockImplementation(
+        async (workflow: ComfyWorkflow) => {
+          useWorkflowStore().activeWorkflow = markLoaded(workflow)
+          return markLoaded(workflow)
+        }
+      )
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => {
+        expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
+          undefined,
+          { opening: 'brought_in' }
+        )
+      })
+    })
+
+    it.for([
+      { altKey: false, loads: 'the embedded workflow' },
+      { altKey: true, loads: 'the media into a Load node' }
+    ])(
+      'opens $loads when a ComfyUI output is dropped with altKey=$altKey',
+      async ({ altKey }) => {
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn()
+        })
+        const file = createTestFile('ComfyUI_00001_.png', 'image/png')
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+        const handleFileList = vi
+          .spyOn(app, 'handleFileList')
+          .mockResolvedValue()
+        addScopedDropHandler()
+
+        document.dispatchEvent(createDropEvent({ altKey }))
+
+        if (altKey) {
+          await vi.waitFor(() => {
+            expect(handleFileList).toHaveBeenCalledWith([file])
+          })
+          expect(handleFile).not.toHaveBeenCalled()
+        } else {
+          await vi.waitFor(() => {
+            expect(handleFile).toHaveBeenCalledWith(
+              file,
+              'file_drop',
+              expect.anything()
+            )
+          })
+          expect(handleFileList).not.toHaveBeenCalled()
+        }
+      }
+    )
+
+    it('still opens a dropped workflow JSON while Alt is held', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const file = createTestFile('workflow.json', 'application/json')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+      const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+      const handleFileList = vi.spyOn(app, 'handleFileList').mockResolvedValue()
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => {
+        expect(handleFile).toHaveBeenCalledWith(
+          file,
+          'file_drop',
+          expect.anything()
+        )
+      })
+      expect(handleFileList).not.toHaveBeenCalled()
+    })
+
+    it('loads a dropped workflow before adding Alt-dropped media to it', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const workflowFile = createTestFile('workflow.json', 'application/json')
+      const imageFile = createTestFile('plain.png', 'image/png')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        imageFile,
+        workflowFile
+      ])
+      const calls: string[] = []
+      vi.spyOn(app, 'handleFile').mockImplementation(async (file) => {
+        calls.push(`file:${file.name}`)
+      })
+      vi.spyOn(app, 'handleFileList').mockImplementation(async (list) => {
+        calls.push(`media:${list.map((f) => f.name).join(',')}`)
+      })
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => {
+        expect(calls).toEqual(['file:workflow.json', 'media:plain.png'])
+      })
+    })
+
+    describe('Alt-drop hint', () => {
+      function openWorkflowFromDrop() {
+        return vi
+          .spyOn(app, 'handleFile')
+          .mockImplementation(async (_file, _source, options) => {
+            const collect = Object.getOwnPropertySymbols(options ?? {})
+              .map((key) => Reflect.get(options ?? {}, key))
+              .find((value) => typeof value === 'function')
+            collect?.(
+              new ComfyWorkflow({
+                path: 'workflows/ComfyUI_00001_.json',
+                modified: 0,
+                size: 0
+              })
+            )
+          })
+      }
+
+      beforeEach(() => {
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn()
+        })
+        vi.spyOn(app, 'handleFileList').mockResolvedValue()
+        addScopedDropHandler()
+      })
+
+      it('hints at Alt after a dropped image opens its workflow', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('ComfyUI_00001_.png', 'image/png')
+        ])
+        const handleFile = openWorkflowFromDrop()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(showAltDropHint).toHaveBeenCalledOnce())
+        expect(handleFile).toHaveBeenCalledOnce()
+        expect(markAltDropUsed).not.toHaveBeenCalled()
+      })
+
+      it('does not hint when a dropped workflow JSON opens', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('workflow.json', 'application/json')
+        ])
+        const handleFile = openWorkflowFromDrop()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+        )
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('does not hint when a plain image becomes a Load node', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('photo.png', 'image/png')
+        ])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+        )
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('retires the hint once the user Alt-drops', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('ComfyUI_00001_.png', 'image/png')
+        ])
+
+        document.dispatchEvent(createDropEvent({ altKey: true }))
+
+        await vi.waitFor(() => expect(markAltDropUsed).toHaveBeenCalledOnce())
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
     })
 
     it('claims but ignores a drop while the canvas is select-only', async () => {
@@ -7254,6 +8837,320 @@ describe('ComfyApp', () => {
         expect(droppedFileWarnings()).toHaveLength(expectedWarnings)
       }
     )
+
+    it('reports user activation only once for the final active tab when multiple workflow files are dropped', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        ds: createTestDragAndScale(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      const firstFile = createTestFile('first.json', 'application/json')
+      const secondFile = createTestFile('second.json', 'application/json')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        firstFile,
+        secondFile
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockImplementation(async () => ({
+        workflow: JSON.stringify(createWorkflowGraphData())
+      }))
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() =>
+        expect(workflowStore.activeWorkflow?.path).toBe('workflows/second.json')
+      )
+      await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+      expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual([
+        'workflows/second.json'
+      ])
+    })
+
+    it('keeps the first dropped workflow activation when a trailing plain image adds a node', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        ds: createTestDragAndScale(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      const workflowFile = createTestFile('dropped.json', 'application/json')
+      const plainImage = createTestFile('photo.png', 'image/png')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        workflowFile,
+        plainImage
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockImplementation(async (file) =>
+        file === workflowFile
+          ? { workflow: JSON.stringify(createWorkflowGraphData()) }
+          : undefined
+      )
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+      expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual([
+        'workflows/dropped.json'
+      ])
+    })
+
+    it('does not report user activation when dropping media without a workflow', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowStore = useWorkflowStore()
+      vi.mocked(workflowStore.isActive).mockRestore()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('plain.png', 'image/png')
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
+      expect(activated).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('user activation reporting', () => {
+    it.for([
+      {
+        name: 'reports when loadGraphData has initiator user and stays active',
+        options: { initiator: 'user' as const },
+        expectedPaths: ['workflows/user-open.json']
+      },
+      {
+        name: 'does not report programmatic loadGraphData without initiator',
+        options: {},
+        expectedPaths: []
+      }
+    ])('$name', async ({ options, expectedPaths }) => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'user-open',
+        options
+      )
+
+      expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual(expectedPaths)
+    })
+
+    it('does not report loadGraphData user activation when another tab becomes active before completion', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const other = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/other.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      vi.mocked(runMissingModelPipeline).mockImplementationOnce(async () => {
+        workflowStore.activeWorkflow = other
+        return {
+          missingModels: [],
+          confirmedCandidates: [],
+          surfaced: Promise.resolve()
+        }
+      })
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'late-open',
+        { initiator: 'user' }
+      )
+
+      expect(activated).not.toHaveBeenCalled()
+    })
+
+    it('reports user activation when replacing the active temporary tab in place', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'same-temp'
+      )
+      const activeTemp = workflowStore.activeWorkflow
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'same-temp',
+        { initiator: 'user' }
+      )
+
+      expect(workflowStore.activeWorkflow).toBe(activeTemp)
+      expect(activated.mock.calls).toEqual([[activeTemp]])
+    })
+
+    it('reports user activation for the reused unloaded saved tab when names match', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/saved-match.json',
+        modified: 0,
+        size: 10
+      })
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json(createWorkflowGraphData())
+      )
+      vi.spyOn(workflowStore, 'getWorkflowByPath').mockImplementation((path) =>
+        path === saved.path ? saved : null
+      )
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'saved-match',
+        { initiator: 'user' }
+      )
+
+      expect(activated.mock.calls).toEqual([[saved]])
+    })
+
+    it.for([
+      {
+        name: 'reports API JSON import with initiator user',
+        initiator: 'user' as const,
+        expectedCount: 1
+      },
+      {
+        name: 'does not report API JSON import without initiator',
+        initiator: undefined,
+        expectedCount: 0
+      }
+    ])('$name', async ({ initiator, expectedCount }) => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadApiJson({}, 'api-import', { initiator })
+
+      expect(activated).toHaveBeenCalledTimes(expectedCount)
+    })
+
+    it.for<{
+      name: string
+      file: File
+      metadata: Record<string, string>
+      initiator: 'user' | undefined
+      expectedCount: number
+    }>([
+      {
+        name: 'reports A1111 import when handleFile has initiator user',
+        file: createTestFile('a1111.png', 'image/png'),
+        metadata: {
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        },
+        initiator: 'user',
+        expectedCount: 1
+      },
+      {
+        name: 'does not report A1111 import without initiator',
+        file: createTestFile('a1111.png', 'image/png'),
+        metadata: {
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        },
+        initiator: undefined,
+        expectedCount: 0
+      },
+      {
+        name: 'reports API-format JSON file when handleFile has initiator user',
+        file: createTestFile('api-workflow.json', 'application/json'),
+        metadata: {
+          prompt: JSON.stringify({
+            '1': { class_type: 'KSampler', inputs: {} }
+          })
+        },
+        initiator: 'user',
+        expectedCount: 1
+      },
+      {
+        name: 'does not report API-format JSON file without initiator',
+        file: createTestFile('api-workflow.json', 'application/json'),
+        metadata: {
+          prompt: JSON.stringify({
+            '1': { class_type: 'KSampler', inputs: {} }
+          })
+        },
+        initiator: undefined,
+        expectedCount: 0
+      }
+    ])('$name', async ({ file, metadata, initiator, expectedCount }) => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(metadata)
+      mockImportA1111.mockResolvedValue('imported')
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.handleFile(file, 'file_button', { initiator })
+
+      expect(activated).toHaveBeenCalledTimes(expectedCount)
+    })
   })
 
   describe('canvas keybindings', () => {

@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import {
+  entryPointAskDistribution,
+  entryPointAskKey
+} from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -15,11 +20,13 @@ import {
   onMounted,
   provide,
   ref,
+  toRaw,
   watch
 } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { v4 as uuidv4 } from 'uuid'
+import { useI18n } from 'vue-i18n'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -46,14 +53,15 @@ import {
 } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAppMode } from '@/composables/useAppMode'
-import { MIME_ASSET_INFO } from '@/platform/assets/schemas/mediaAssetSchema'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
 import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
-import { fetchDroppedAsset, getDroppedAsset } from '@/utils/eventUtils'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
-import type { DroppedAsset } from '@/utils/eventUtils'
-import { useAssetsStore } from '@/stores/assetsStore'
+import type { DroppedAsset } from '@/platform/assets/integration/assetDrop'
+import { fetchDroppedFile } from '@/utils/eventUtils'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   AGENT_ATTACH_ACCEPT,
   agentAttachRefVerdict,
@@ -64,8 +72,6 @@ import type { AgentAttachVerdict } from './utils/attachableFiles'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { MinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
-import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 // The composition root injects the renderer-owned layout port; follower core
 // stays independent of renderer and LiteGraph runtime values.
 // oxlint-disable-next-line comfy/no-restricted-paths
@@ -80,14 +86,12 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
+import { createToastId } from '@/types/toastId'
+import type { ToastId } from '@/types/toastId'
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  toOwningGraphId,
-  toRootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
@@ -108,8 +112,10 @@ import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
-import RunNoticeBanner from './components/agent/RunNoticeBanner.vue'
-import { agentBoundWorkflowIdKey } from './components/agent/agentBoundWorkflowId'
+import {
+  agentBoundWorkflowActiveKey,
+  agentBoundWorkflowIdKey
+} from './components/agent/agentBoundWorkflowId'
 import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
 import {
@@ -120,7 +126,11 @@ import {
 import type { ActiveTab } from './types/activeTab'
 import type { SelectedNode } from './composables/agent/useCanvasSelection'
 import type { ComposerAttachment } from './types/composerAttachment'
-import type { WorkflowReference } from './types/workflowReference'
+import type {
+  WorkflowReference,
+  WorkflowReferenceMetadata,
+  WorkflowReferenceOption
+} from './types/workflowReference'
 import {
   selectedNodeKey,
   useCanvasSelection
@@ -133,11 +143,15 @@ import type {
 import { toTurnId } from './schemas/agentApiSchema'
 import type {
   ConversationEntry,
+  PendingSendFailure,
   TurnTab
 } from './stores/agent/agentConversationStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
+import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
+import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
 import { useAgentRunModeStore } from './stores/agent/agentRunModeStore'
 import type {
+  OffscreenBlankSendFailure,
   TurnOrigin,
   WorkflowTurnContext
 } from './composables/agent/useAgentSession'
@@ -152,8 +166,15 @@ import {
   trackAgentError,
   useAgentSession
 } from './composables/agent/useAgentSession'
-import type { SubmissionMeta } from './composables/agent/useAgentDraftSubmission'
-import { useAgentDraftSubmission } from './composables/agent/useAgentDraftSubmission'
+import type {
+  DraftSendOutcome,
+  SubmissionMeta
+} from './composables/agent/useAgentDraftSubmission'
+import {
+  pendingAssetOwnerKey,
+  useAgentDraftSubmission
+} from './composables/agent/useAgentDraftSubmission'
+import { promptSkillCount } from './utils/composerPrompt'
 import { useAgentPromptQueue } from './composables/agent/useAgentPromptQueue'
 import { useAutoModeRunApprovals } from './composables/agent/useAutoModeRunApprovals'
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
@@ -169,14 +190,20 @@ import {
   createAgentRestClient,
   isLoopbackOnlyRefusal
 } from './services/agent/agentRestClient'
+import { useAgentChatDeletion } from './composables/agent/useAgentChatDeletion'
 import { useAgentChatHistoryRefresh } from './composables/agent/useAgentChatHistoryRefresh'
+import {
+  draftKeyForOrigin,
+  useAgentChatDrafts
+} from './composables/agent/useAgentChatDrafts'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
+import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
 import { ensureSignedIn, hasAgentCredential } from './services/agent/agentAuth'
-import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type { DraftSnapshot } from './services/agent/agentRestClient'
 import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
+  UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
   toAgentPaywallReason
@@ -185,30 +212,37 @@ import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { CanvasConfirmation } from './services/agent/agentEventTransport'
 import { toolCanClaimCanvasContent } from './services/agent/agentToolClassification'
 import { areAgentWorkflowIdsEquivalent } from './services/agent/agentWorkflowId'
-import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import { toSocketIdentity, useAgentPageSession } from './agentPageSession'
 import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
+import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
 import { useAgentNodeDefinitionRefreshStore } from './stores/agent/agentNodeDefinitionRefreshStore'
 import { agentMessageText } from './utils/agentMessageText'
+import { parseSkillReferenceText } from './utils/skillReferenceText'
 import {
   deriveSessionTitle,
   withCurrentSessionTitle
 } from './utils/sessionTitle'
 import { useAgentComposerStore } from './stores/agent/agentComposerStore'
 import { useAgentConsentStore } from './stores/agent/agentConsentStore'
-import { isCreditTransitionNoticeShown } from './stores/agent/creditTransitionNoticeState'
+import {
+  isCreditTransitionNoticeShown,
+  isInitialNoGrant
+} from './stores/agent/creditTransitionNoticeState'
 import { useAgentPanelStore } from './stores/agent/agentPanelStore'
 import { useAgentPanelRenderStore } from './stores/agent/agentPanelRenderStore'
 import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
 import { startCrdtLog } from './crdt/crdtLog'
 import type { CrdtLogLevel } from './crdt/crdtLogLevel'
 import { attachAgentWriteOverwriteWatch } from './crdt/agentWriteOverwrites'
-import { attachDocOpMinter } from './crdt/docOpMinter'
-import { attachRestoreOpMinter } from './crdt/restoreOpMinter'
-import { useAgentCrdtFollower } from './crdt/useAgentCrdtFollower'
+import { retainDocOpMinterForPage } from './agentPageOpMinter'
+import {
+  retainAgentFollowerSessionsForPage,
+  useAgentCrdtFollower
+} from './crdt/useAgentCrdtFollower'
+import { findLast } from '@/utils/arrayUtil'
 
 const CrdtDevPanel = defineAsyncComponent(
   () => import('./crdt/CrdtDevPanel.vue')
@@ -221,8 +255,18 @@ const { proactiveAssignment } = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
+let nodeAskScope = 0
+const nodeAskQueue: AgentNodeAsk[] = []
+let drainingNodeAsks = false
+
+function invalidateNodeAsks(): void {
+  nodeAskScope++
+  nodeAskQueue.length = 0
+}
+
 onBeforeUnmount(() => {
   errorAttachRun++
+  invalidateNodeAsks()
 })
 const { open: openAccountPrecondition } = useAccountPreconditionDialog()
 const { workspaceRole } = useWorkspaceUI()
@@ -236,6 +280,7 @@ const {
 } = useBillingContext()
 const conversationStore = useAgentConversationStore()
 const history = useAgentChatHistoryStore()
+const openChats = useAgentOpenChatsStore()
 const { accepted: consentAccepted, identity: consentIdentity } = storeToRefs(
   useAgentConsentStore()
 )
@@ -256,7 +301,9 @@ const {
 const planCreditLine = usePlanCreditLine()
 const paywallPresentation = computed(() => {
   if (isCloud && !hasResolvedCapabilities.value && !canTopUp.value) {
-    return DEFAULT_AGENT_PAYWALL_PRESENTATION
+    return capabilityReadSettled.value
+      ? DEFAULT_AGENT_PAYWALL_PRESENTATION
+      : UNRESOLVED_AGENT_PAYWALL_PRESENTATION
   }
   return resolveAgentPaywallPresentation({
     distribution: isCloud ? 'cloud' : 'local',
@@ -282,7 +329,13 @@ const rest = createAgentRestClient()
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
 const teamWorkspaceStore = useTeamWorkspaceStore()
-const { events, docTransport, onIdentityChange } = useAgentPageSession(() =>
+const {
+  events,
+  docTransport,
+  onIdentityChange,
+  retainIdentity,
+  userId: agentUserId
+} = useAgentPageSession(() =>
   toSocketIdentity(
     authStore.userId,
     apiKeyAuthStore.currentUser?.id,
@@ -291,9 +344,8 @@ const { events, docTransport, onIdentityChange } = useAgentPageSession(() =>
   )
 )
 
-const agentIdentity = resolveAgentIdentity({
+retainIdentity({
   getIdentity: () => rest.getIdentity(),
-  onSocketOpen: (listener) => docTransport.onSocketOpen(listener),
   isRetryable: (error) => isRetryableRequestFailure(error, false),
   onFailure: (error) =>
     reportError(error, {
@@ -302,11 +354,6 @@ const agentIdentity = resolveAgentIdentity({
       level: 'warning'
     })
 })
-onBeforeUnmount(() => agentIdentity.stop())
-
-onBeforeUnmount(onIdentityChange(() => agentIdentity.reset()))
-onBeforeUnmount(onIdentityChange(() => captureOutgoingCredentialForHandoff()))
-
 function onPaywallAction(
   action: AgentPaywallAction,
   surface: AgentPaywallSurface
@@ -341,14 +388,24 @@ watch(
     // still renders, an owner still gets the fallback Add credits CTA, and its
     // click is still reported, so the funnel saw CTAs with no impression.
     capabilityReadSettled.value
-      ? conversationMessages.value
-          .filter((message) => message.parts.some(isCreditsStopPart))
-          .map((message) => ({
-            id: message.id,
-            surface: message.parts.some((part) => part.type === 'paywall')
-              ? ('refused_send' as const)
-              : ('credits_exhausted' as const)
-          }))
+      ? [
+          ...conversationMessages.value
+            .filter((message) => message.parts.some(isCreditsStopPart))
+            .map((message) => ({
+              id: message.id,
+              surface: message.parts.some((part) => part.type === 'paywall')
+                ? ('refused_send' as const)
+                : ('credits_exhausted' as const)
+            })),
+          ...conversationEntries.value.flatMap((entry) =>
+            entry.role === 'user' &&
+            entry.pending?.status === 'failed' &&
+            entry.pending.failure?.kind === 'paywall' &&
+            !entry.pending.paywallResolved
+              ? [{ id: entry.id, surface: 'refused_send' as const }]
+              : []
+          )
+        ]
       : [],
   (creditsStops) => {
     const telemetry = useTelemetry()
@@ -414,8 +471,12 @@ const creditsExhausted = computed(() => {
 const unresolvedPaywallPending = computed(() =>
   conversationEntries.value.some(
     (entry) =>
-      entry.role === 'assistant' &&
-      entry.parts.some((part) => part.type === 'paywall')
+      (entry.role === 'assistant' &&
+        entry.parts.some((part) => part.type === 'paywall')) ||
+      (entry.role === 'user' &&
+        entry.pending?.status === 'failed' &&
+        entry.pending.failure?.kind === 'paywall' &&
+        !entry.pending.paywallResolved)
   )
 )
 
@@ -426,9 +487,13 @@ const unresolvedPaywallPending = computed(() =>
  */
 const latestEntryHasPaywall = computed(() => {
   const latestEntry = conversationEntries.value.at(-1)
+  if (!latestEntry) return false
+  if (latestEntry.role === 'assistant')
+    return latestEntry.parts.some(isCreditsStopPart)
   return (
-    latestEntry?.role === 'assistant' &&
-    latestEntry.parts.some(isCreditsStopPart)
+    latestEntry.pending?.status === 'failed' &&
+    latestEntry.pending.failure?.kind === 'paywall' &&
+    !latestEntry.pending.paywallResolved
   )
 })
 const threadHasUserMessage = computed(() =>
@@ -498,9 +563,25 @@ const showCreditTransitionNotice = computed(
     agentHasFunds.value === true
 )
 
+const showAgentCostNotice = computed(
+  () =>
+    isInitialNoGrant(
+      agentPanelStore.creditTransitionNotice,
+      billingIdentity.value
+    ) &&
+    consentAccepted.value &&
+    capabilityReadSettled.value &&
+    subscription.value?.agentScopedHasFundsAuthoritative === true &&
+    agentScopedHasFunds.value === false &&
+    agentHasFunds.value !== undefined &&
+    !unresolvedPaywallPending.value &&
+    !showStandingPaywall.value
+)
+
 function onDismissCreditTransitionNotice(): void {
+  if (!agentPanelStore.dismissCreditTransitionNotice(billingIdentity.value))
+    return
   useTelemetry()?.trackAgentCreditTransitionNotice({ action: 'dismissed' })
-  agentPanelStore.dismissCreditTransitionNotice(billingIdentity.value)
 }
 
 function onCreditTransitionNoticeShown(): void {
@@ -537,6 +618,37 @@ const workflowService = useWorkflowService()
 const bindingStore = useAgentWorkflowTabBindingStore()
 const composerStore = useAgentComposerStore()
 const promptQueueStore = useAgentPromptQueueStore()
+onBeforeUnmount(
+  composerStore.onAssetPreviewUpdated(({ id, previewUrl }) =>
+    conversationStore.updatePendingAttachmentPreview(id, previewUrl)
+  ).off
+)
+onBeforeUnmount(
+  conversationStore.onPendingSendsReconciled((clientMessageIds) => {
+    for (const clientMessageId of clientMessageIds) {
+      composerStore.clearPendingSendDraft(clientMessageId)
+      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    }
+  }).off
+)
+onBeforeUnmount(
+  conversationStore.onTranscriptHydrated(
+    ({ threadId: hydratedThreadId, userTurns }) => {
+      composerStore.reconcilePendingSendDraft(hydratedThreadId, userTurns)
+    }
+  ).off
+)
+onBeforeUnmount(
+  conversationStore.onBlankChatFailuresBound(
+    ({ clientMessageIds, threadId: boundThreadId, acceptedTurnId }) => {
+      composerStore.rebindPendingSendDrafts(
+        clientMessageIds,
+        boundThreadId,
+        acceptedTurnId
+      )
+    }
+  ).off
+)
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
 const { dismissedSelectionSignature, enabled: agentEnabled } =
   storeToRefs(agentPanelStore)
@@ -545,13 +657,20 @@ const workflowResolver = useAgentWorkflowResolver({
   bindings: bindingStore,
   listCloudWorkflows: () => rest.listCloudWorkflows(),
   getCloudWorkflow: (workflowId) => rest.getCloudWorkflow(workflowId),
+  getWorkflowDraft: (workflowId) => rest.getWorkflowDraft(workflowId),
+  getWorkflowContent: (workflowId) => rest.getWorkflowContent(workflowId),
   getWorkflowSidebarFile: (workflowId) =>
     rest.getWorkflowSidebarFile(workflowId)
 })
 const {
   refreshCloudWorkflowIds,
+  refreshCloudWorkflowListing,
   forgetCloudWorkflowId,
   cloudIdFor,
+  authoritativeCloudIdFor,
+  nonStaleBoundCloudIdFor,
+  cloudIdAmbiguous,
+  persistedCloudIdFor,
   boundOrOpenWorkflowFor,
   storedWorkflowFor,
   openWorkflowFor,
@@ -559,24 +678,25 @@ const {
   openTabsSnapshot
 } = workflowResolver
 const {
-  isSelecting: workflowSelecting,
-  selectingTarget,
-  savingReference,
-  onVisibleWorkflowChanged,
-  selectTarget: onSelectWorkflowTarget,
-  selectReference: onSelectWorkflowReference,
+  savingReferenceFor,
+  rekeySavingReference,
+  selectReference: selectWorkflowReference,
   restoreTarget: onWorkflowRestored,
   adoptTarget: adoptWorkflowTarget,
   requestReferences: onRequestWorkflowReferences,
   cancelSelection: cancelWorkflowSelection
 } = useAgentWorkflowSelection({
   resolver: workflowResolver,
-  canSelectTarget: () => !isSending.value && status.value === 'idle',
   warnWorkflowUnavailable,
   warnRestoreFailed,
   onTargetBound: (workflowId, previousWorkflowId, source) =>
     reportWorkflowBound(workflowId, previousWorkflowId, source)
 })
+function onSelectWorkflowReference(
+  option: WorkflowReferenceOption
+): Promise<WorkflowReferenceMetadata | undefined> {
+  return selectWorkflowReference(option, chatDrafts.draftKey.value)
+}
 const tabActivity = useWorkflowTabActivityStore()
 const CREATING_TAB_MIN_DURATION_MS = 500
 // Opens at the template's view so the follower's first nodes land on screen.
@@ -587,14 +707,16 @@ const agentTabGraph: ComfyWorkflowJSON = {
 
 const canvasStore = useCanvasStore()
 const graphActivity = useAgentGraphActivityStore()
+useAgentGraphActivityPresentation({
+  graph: () => canvasStore.currentGraph
+})
 const settingStore = useSettingStore()
 const crdtLogLevel = computed({
   get: () => settingStore.get('Comfy.Agent.CrdtDebug.Level'),
   set: (level: CrdtLogLevel) => {
-    try {
-      localStorage.setItem('Comfy.Agent.CrdtDebug.level', level)
-    } catch (error) {
-      reportError(error, {
+    const outcome = safeLocalStorage.write('Comfy.Agent.CrdtDebug.level', level)
+    if (outcome.result !== 'ok') {
+      reportError(outcome.error, {
         surface: 'agent',
         errorType: 'failure_saving_crdt_debug_level_mirror',
         level: 'warning'
@@ -610,51 +732,6 @@ const crdtLogLevel = computed({
   }
 })
 const dialogStore = useDialogStore()
-watch(
-  () => canvasStore.canvas?.graph,
-  (graph, _previous, onCleanup) => {
-    if (!graph?.events) return
-    const events = graph.events as EventTarget
-    const onNodeRemoved: EventListener = (event) => {
-      if (!(event instanceof CustomEvent)) return
-      const nodeId = parseNodeId(String(event.detail.node?.id))
-      if (nodeId) graphActivity.removeNodes([nodeId])
-    }
-    events.addEventListener('node:removed', onNodeRemoved)
-    onCleanup(() => events.removeEventListener('node:removed', onNodeRemoved))
-  },
-  { immediate: true }
-)
-// Claimed on mount rather than in setup so a setup failure cannot leave the id
-// registered with no unmount to release it.
-let agentMinimapLayer: MinimapDecorationLayer | undefined
-function syncAgentMinimapLayer(activity: typeof graphActivity.state): void {
-  if (activity.phase === 'idle') {
-    agentMinimapLayer?.replace([])
-    return
-  }
-  const rootGraphId = toRootGraphId(activity.rootGraphId)
-  agentMinimapLayer?.replace(
-    activity.nodeIds.map((nodeId) => ({
-      target: {
-        rootGraphId,
-        owningGraphId: toOwningGraphId(activity.rootGraphId),
-        nodeId
-      },
-      enter: 'pop'
-    }))
-  )
-  if (
-    activity.phase === 'running' &&
-    !settingStore.get('Comfy.Minimap.Visible')
-  )
-    void settingStore.set('Comfy.Minimap.Visible', true)
-}
-watch(() => graphActivity.state, syncAgentMinimapLayer, { immediate: true })
-onMounted(() => {
-  agentMinimapLayer = registerMinimapDecorationLayer('agent.graph-activity')
-  syncAgentMinimapLayer(graphActivity.state)
-})
 // Teardown must be total. Nothing is re-thrown: an error escaping an unmount
 // hook reaches Vue's logError, which re-throws outside production builds (this
 // app registers no app.config.errorHandler) and aborts both the steps after it
@@ -686,13 +763,6 @@ function runPanelTeardown(
     }
   }
 }
-onBeforeUnmount(() =>
-  runPanelTeardown({
-    disposeMinimapLayer: () => {
-      agentMinimapLayer?.dispose()
-    }
-  })
-)
 const { withConsent } = useAgentConsent()
 const workspaceStore = teamWorkspaceStore
 const onboardingKey = computed(() =>
@@ -863,6 +933,28 @@ const {
   }
 })
 
+let suppressPickTelemetry = false
+let pendingPickCount = 0
+function reportPlusMenuPicks(count: number): void {
+  if (pendingPickCount === 0)
+    queueMicrotask(() => {
+      const nodeCount = pendingPickCount
+      pendingPickCount = 0
+      useTelemetry()?.trackAgentNodeTagged({
+        source: 'plus_menu',
+        node_count: nodeCount
+      })
+    })
+  pendingPickCount += count
+}
+function withoutPickTelemetry(stage: () => void): void {
+  suppressPickTelemetry = true
+  try {
+    stage()
+  } finally {
+    suppressPickTelemetry = false
+  }
+}
 watch(
   selectionTags,
   (tags, previousTags) => {
@@ -875,10 +967,16 @@ watch(
     if (canvasStore.isPickingNodes) {
       const previousKeys = new Set(previousTags.map(selectedNodeKey))
       const selectedKeys = new Set(selectedNodes.value.map(selectedNodeKey))
+      let pickedCount = 0
       for (const tag of tags) {
         const key = selectedNodeKey(tag)
-        if (!previousKeys.has(key) && selectedKeys.has(key)) nextKeys.add(key)
+        if (!previousKeys.has(key) && selectedKeys.has(key)) {
+          nextKeys.add(key)
+          pickedCount++
+        }
       }
+      if (pickedCount && !suppressPickTelemetry)
+        reportPlusMenuPicks(pickedCount)
     }
     composerStore.setSelectionModeNodeKeys(nextKeys)
   },
@@ -918,32 +1016,33 @@ watch(
 
 const workflowDetached = computed(() => selectedTarget.value === null)
 
-// Resolves the tab a turn is attributed to. `null` (the send had no origin
-// tab) resolves to nothing rather than falling back to the selected target, so
-// re-attaching during prepare() cannot pull a later tab into this turn.
 function originWorkflow(origin?: TurnOrigin): ComfyWorkflow | undefined {
   if (origin === null) return undefined
-  return (
-    (origin === undefined
-      ? selectedTarget.value
-      : workflowStore.openWorkflows.find(
-          (workflow) => workflow.path === origin.tabPath
-        )) ?? undefined
+  if (origin === undefined) return selectedTarget.value ?? undefined
+  if (origin.tabInstanceId !== undefined)
+    return workflowStore.openWorkflows.find(
+      (workflow) => workflow.instanceId === origin.tabInstanceId
+    )
+  return workflowStore.openWorkflows.find(
+    (workflow) => workflow.path === origin.tabPath
   )
 }
 
 function targetWorkflowTurnContext(
   origin?: TurnOrigin
 ): WorkflowTurnContext | undefined {
-  if (workflowDetached.value) return undefined
+  if (origin === undefined && workflowDetached.value) return undefined
   const target = originWorkflow(origin)
   if (!target) return undefined
   const id = cloudIdFor(target)
-  if (id === undefined && !target.isTemporary && origin !== undefined)
-    return undefined
+  const pinned = {
+    tabPath: target.path,
+    tabInstanceId: target.instanceId,
+    boundIdAtSend: bindingStore.workflowIdFor(target.path)
+  }
   return id === undefined
-    ? { tabPath: target.path }
-    : { id, tabPath: target.path }
+    ? { ...pinned, canMint: target.isTemporary }
+    : { id, ...pinned }
 }
 
 function serializedCanvas(target: ComfyWorkflow) {
@@ -952,8 +1051,14 @@ function serializedCanvas(target: ComfyWorkflow) {
   return target.activeState
 }
 
+function targetWorkflowAmbiguous(origin?: TurnOrigin): boolean {
+  if (origin === undefined && workflowDetached.value) return false
+  const target = originWorkflow(origin)
+  return target !== undefined && cloudIdAmbiguous(target)
+}
+
 function targetWorkflowDraft(origin?: TurnOrigin): DraftSnapshot | undefined {
-  if (workflowDetached.value) return undefined
+  if (origin === undefined && workflowDetached.value) return undefined
   const target = originWorkflow(origin)
   if (!target) return undefined
   const documentId = cloudIdFor(target)
@@ -1015,28 +1120,32 @@ const editableWorkflowId = computed(() => {
   return target ? cloudIdFor(target) : undefined
 })
 
-const workflowTabs = computed<ActiveTab[]>(() =>
-  workflowStore.openWorkflows.map((tab) => ({
-    path: tab.path,
-    name: tab.filename,
-    isPersisted: tab.isPersisted,
-    modified: tab.isModified
-  }))
-)
-
 function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
   previousWorkflowId: string | null
 ): void {
   if (sent === undefined) return
+  const tab = originWorkflow(sent)
+  if (tab === undefined) return
+  const reboundTo = bindingStore.workflowIdFor(tab.path)
+  if (
+    reboundTo !== undefined &&
+    reboundTo !== workflowId &&
+    reboundTo !== sent.boundIdAtSend
+  )
+    return
+  const tabWorkflowId = cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
-      ? bindingStore.tabPathFor(workflowId) === undefined &&
+      ? tabWorkflowId === undefined &&
+        bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
-      : sent.id === workflowId
+      : sent.id === workflowId &&
+        (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
+        (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
   if (adoptable) {
-    bindingStore.bind(workflowId, sent.tabPath)
+    bindingStore.bind(workflowId, tab.path)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1059,7 +1168,8 @@ async function onWorkflowRestoredAndBound(
 }
 
 function bindRestoredWorkflow(workflowId: string): void {
-  if (hasUnsyncedHumanOps(workflowId)) return
+  if (hasUnsyncedHumanOps(workflowId) && !canResumeHeldWorkflow(workflowId))
+    return
   if (boundWorkflowId.value !== workflowId) bindWorkflow(workflowId)
 }
 
@@ -1090,34 +1200,19 @@ function trackWorkflowOpenFailure(
   })
 }
 
-/**
- * The sent message, held from the moment the user sends until the cloud ids
- * are refreshed, alongside the turn's origin. Scoped to one `sendMessage`
- * call, so a send never hands these fields to the next one.
- */
-let pendingSend: {
-  metadata: AgentMessageSentMetadata
-  origin: TurnOrigin
-} | null = null
+const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
-/**
- * A freshly opened tab has no cloud id until `refreshCloudWorkflowIds()` lands,
- * and the turn is posted with the id resolved by that refresh (QAF-19).
- * Reporting before it would file the first send of a session — the one the
- * activation funnel is measuring — against no workflow at all.
- *
- * Resolved through the turn's own origin rather than the live selection,
- * because `performSend` posts the origin tab's id: switching target or
- * starting a new chat while the refresh is in flight must not retarget the
- * report at a workflow the turn was never sent against.
- */
-function reportPendingSend(): void {
-  const sent = pendingSend
-  if (!sent) return
-  pendingSend = null
+function reportDispatchedSend(
+  clientMessageId: string | undefined,
+  workflowId: string | null
+): void {
+  if (clientMessageId === undefined) return
+  const metadata = pendingTelemetry.get(clientMessageId)
+  if (!metadata) return
+  pendingTelemetry.delete(clientMessageId)
   useTelemetry()?.trackAgentMessageSent({
-    ...sent.metadata,
-    workflow_id: targetWorkflowTurnContext(sent.origin)?.id ?? null
+    ...metadata,
+    workflow_id: workflowId
   })
 }
 
@@ -1136,12 +1231,29 @@ function observeAgentEvent(event: AgentWsEvent): void {
   registerAgentRunJobOwner(event)
 }
 
+const pendingSendChatVersions = new Map<string, number>()
+
+function recordSendChatVersion(
+  clientMessageId: string,
+  workflow: ComfyWorkflow | undefined
+): void {
+  const workflowId = workflow ? cloudIdFor(workflow) : undefined
+  pendingSendChatVersions.set(
+    clientMessageId,
+    workflowId === undefined ? 0 : openChats.versionFor(workflowId)
+  )
+}
+
+const modelSelectionStore = useAgentModelSelectionStore()
+
 const {
   sendMessage,
   stopTurn,
   isSending: sessionIsSending,
+  isHydrating,
   isTranscriptReady,
   newChat,
+  openBlankChat: reopenBlankChat,
   start,
   stop,
   entries,
@@ -1151,6 +1263,9 @@ const {
   notices,
   threadId,
   loadThread,
+  isThreadDeleted,
+  forgetChat,
+  discardThread,
   boundWorkflowId,
   bindWorkflow,
   reportWorkflowBound,
@@ -1159,32 +1274,101 @@ const {
 } = useAgentSession({
   rest,
   events,
+  modelSelection: (targetThreadId) =>
+    modelSelectionStore.turnModelSelectionForThread(targetThreadId),
+  onModelUnavailable: ({
+    threadId: failedThreadId,
+    workspaceId: failedWorkspaceId,
+    modelSelection: failedModelSelection
+  }) => {
+    if (failedWorkspaceId !== (workspaceStore.activeWorkspaceId ?? null)) return
+    if (
+      normalizeModelThreadId(failedThreadId) !==
+      normalizeModelThreadId(threadId.value)
+    )
+      return
+    return modelSelectionStore.handleTurnModelUnavailable(
+      failedThreadId,
+      failedModelSelection
+    )
+  },
   onThreadStarted: (source) =>
     useTelemetry()?.trackAgentThreadStarted({ source }),
+  onBlankSendAccepted: (blankChatId, acceptedThreadId) => {
+    if (
+      threadId.value === null &&
+      conversationStore.activeBlankChatId === blankChatId
+    ) {
+      modelSelectionStore.adoptThread(acceptedThreadId)
+    }
+    chatDrafts.rekeyBlankDraft(blankChatId, acceptedThreadId)
+    rekeySavingReference(
+      blankChatId,
+      draftKeyForOrigin({ kind: 'thread', threadId: acceptedThreadId })
+    )
+  },
+  onBackgroundTurnAccepted: (ack, text, workflowId, sendId) => {
+    if (history.isDeleted(ack.thread_id)) return
+    if (workflowId !== undefined) {
+      const expectedVersion = pendingSendChatVersions.get(sendId)
+      if (expectedVersion === undefined)
+        openChats.remember(workflowId, ack.thread_id)
+      else
+        openChats.rememberIfCurrent(workflowId, ack.thread_id, expectedVersion)
+    }
+    history.rememberSession({
+      id: ack.thread_id,
+      title:
+        deriveSessionTitle([
+          { id: toTurnId(ack.message_id), role: 'user', text }
+        ]) || t('agent.untitledChat'),
+      updatedAt: Date.now(),
+      titleSource: 'fallback',
+      workflowId: ack.workflow_id
+    })
+    void refreshHistory('none')
+  },
+  onBlankTurnAccepted: (ack, blankChatId) => {
+    if (history.isDeleted(ack.thread_id)) return
+    const title = provisionalTitles.value.get(blankChatId)
+    if (title !== undefined) {
+      history.rename(ack.thread_id, title)
+      provisionalTitles.value.delete(blankChatId)
+    }
+  },
+  onOffscreenBlankSendFailed: notifyOffscreenBlankSendFailed,
+  onTurnDispatched: reportDispatchedSend,
+  isDeletedThread: history.isDeleted,
   onAgentEvent: observeAgentEvent,
   onThreadActivated: (id) => history.setActive(id),
   onAskResolved: forgetApproval,
   refreshCredentialDuringTurns: !isCloud,
+  workspaceId: () => workspaceStore.activeWorkspaceId ?? null,
   workflow: {
     initialize: agentPanelStore.initializeTargetTracking,
     current: targetWorkflowTurnContext,
+    ambiguousTarget: targetWorkflowAmbiguous,
     adopted: onWorkflowAdopted,
+    liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
-    prepare: async () => {
-      try {
-        await refreshCloudWorkflowIds()
-      } finally {
-        // In `finally` so a refresh that fails still reports the send, with
-        // whichever id the client already had, rather than losing the event.
-        reportPendingSend()
-      }
-    },
+    prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
     disowned: forgetCloudWorkflowId,
+    ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
     activeTab: enqueueActiveTab,
     draft: targetWorkflowDraft,
-    canvasSelection: () =>
-      canReferenceNodes.value ? selectedNodes.value.map((node) => node.id) : []
+    turnTab: (origin, workflowId) => turnTabForOrigin(origin, workflowId),
+    canvasSelection: (origin) => {
+      if (!canReferenceNodes.value) return []
+      const active = workflowStore.activeWorkflow
+      const matchesActive =
+        origin === undefined ||
+        (origin !== null &&
+          active !== null &&
+          (originWorkflow(origin)?.path ?? origin.tabPath) === active.path)
+      return matchesActive ? selectedNodes.value.map((node) => node.id) : []
+    },
+    hasTab: (origin) => originWorkflow(origin) !== undefined
   }
 })
 
@@ -1193,8 +1377,42 @@ provide(
   computed(() => boundWorkflowId.value ?? undefined)
 )
 
+function blankChatIdFor(workflow: ComfyWorkflow | null): string {
+  return conversationStore.blankChatIdForTab(workflow?.instanceId ?? null)
+}
+
+const gateHoldOnCurrentChat = computed(() => {
+  const held = composerStore.gateHold
+  if (held === null) return false
+  const pending = conversationStore.getPendingSend(held.clientMessageId)
+  return (
+    pending !== undefined && conversationStore.isOriginOnScreen(pending.origin)
+  )
+})
+
 const isSending = computed(
-  () => sessionIsSending.value || composerStore.submission?.phase === 'pending'
+  () => sessionIsSending.value || gateHoldOnCurrentChat.value
+)
+
+conversationStore.adoptInitialBlankTab(
+  workflowStore.activeWorkflow?.instanceId ?? null
+)
+const chatDrafts = useAgentChatDrafts({
+  threadId,
+  activeBlankChatId: computed(() => conversationStore.activeBlankChatId)
+})
+const activeBlankChatTabPath = computed(() => {
+  const tabKey = conversationStore.tabKeyForBlankChat(
+    conversationStore.activeBlankChatId
+  )
+  if (tabKey === null) return workflowStore.activeWorkflow?.path ?? null
+  return (
+    workflowStore.openWorkflows.find((wf) => wf.instanceId === tabKey)?.path ??
+    null
+  )
+})
+const savingReferenceForCurrentDraft = computed(() =>
+  savingReferenceFor(chatDrafts.draftKey.value)
 )
 
 const isBoundWorkflowActive = computed(() => {
@@ -1207,49 +1425,38 @@ const isBoundWorkflowActive = computed(() => {
   )
 })
 
+provide(agentBoundWorkflowActiveKey, isBoundWorkflowActive)
+
 // The CRDT follower is the inbound content channel: subscribes to the
 // session's bound workflow while its tab is active. Suspending the background
 // subscription makes reopening pull state-vector catch-up only after the
 // workflow's serialized activeState has hydrated the transient stores.
-const agentUserId = computed(() => {
-  const identity = agentIdentity.state.value
-  return identity.status === 'resolved' ? identity.userId : null
-})
-
-const isFollowerActive = computed(
-  () => isBoundWorkflowActive.value && agentUserId.value !== null
-)
-
 const {
   status: crdtStatus,
   debugSnapshot: crdtDebugSnapshot,
-  enqueueHumanOperations,
-  noteUnboundLocalIntent,
   retrySubscription,
-  docInputNames,
-  docWidgetValue,
-  docPromotedWidgets,
-  mayWritePromotedHost,
-  docHasSubgraphDefinition,
-  notifyWidgetWriteRefused,
-  subscriptionSent
+  canResumeHeldWorkflow
 } = useAgentCrdtFollower(boundWorkflowId, {
   transport: docTransport,
   userId: () => agentUserId.value,
-  isTargetActive: isFollowerActive,
+  identityReady: () => agentUserId.value !== null,
+  isTargetActive: isBoundWorkflowActive,
   // `app.isGraphReady` is a plain getter; reading `canvasStore.canvas` (set
   // right after `app.setup()`) makes the follower's graph watch fire once the
   // root graph exists.
   getGraph: () =>
-    canvasStore.canvas && useApp().isGraphReady ? useApp().rootGraph : null,
+    canvasStore.canvas && useApp().isGraphReady
+      ? (useApp().rootGraphOrUndefined ?? null)
+      : null,
   events: {
     onAppliedUpdate({ workflowId, opIds, isLive }) {
       conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
     },
     onMaterialized({ workflowId, nodeIds }) {
-      if (useApp().isGraphReady) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (rootGraph) {
         graphActivity.recordMaterialized(
-          { workflowId, rootGraphId: toRootGraphId(useApp().rootGraph.id) },
+          { workflowId, rootGraphId: toRootGraphId(rootGraph.id) },
           nodeIds,
           conversationTurnId.value
         )
@@ -1288,6 +1495,7 @@ const {
     return lineage?.workflowId === workflowId ? lineage.lineageSeq : null
   }
 })
+retainAgentFollowerSessionsForPage(docTransport)
 // The bound document's serialized root graph id, independent of what is
 // currently on the canvas: `beforeLoadNewGraph` persists the outgoing
 // workflow's `activeState` before the shared renderer graph is rewritten, so
@@ -1299,58 +1507,31 @@ function boundRootGraphId(): RootGraphId | null {
   const id = boundOrOpenWorkflowFor(bound)?.activeState?.id
   return id === undefined ? null : toRootGraphId(id)
 }
-function followerCanDeliver(): boolean {
-  return isFollowerActive.value && subscriptionSent()
+function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
+  return bindingStore.workflowIdForGraph(rootGraph) ?? null
 }
-function noteUnboundVisibleIntent(): void {
-  const visible = workflowStore.activeWorkflow
-  const workflowId = visible
-    ? bindingStore.workflowIdFor(visible.path)
-    : undefined
-  if (workflowId !== undefined) noteUnboundLocalIntent(workflowId)
-}
-const docOpMinter = attachDocOpMinter({
+const docOpMinter = retainDocOpMinterForPage(docTransport, {
   isEnabled: () => agentPanelStore.enabled,
-  isDocBound: followerCanDeliver,
-  onUnboundLocalIntent: noteUnboundLocalIntent,
-  onUnboundVisibleIntent: noteUnboundVisibleIntent,
-  enqueue: enqueueHumanOperations,
-  getGraph: () => (useApp().isGraphReady ? useApp().rootGraph : null),
-  boundRootGraphId,
-  docInputNames,
-  docWidgetValue,
-  docPromotedWidgets,
-  mayWritePromotedHost,
-  docHasSubgraphDefinition,
-  onWidgetWriteRefused: notifyWidgetWriteRefused
-})
-const isChangeTrackerRestoring = () =>
-  workflowStore.activeWorkflow?.changeTracker?._restoringState === true
-const restoreOpMinter = attachRestoreOpMinter({
-  isEnabled: () => agentPanelStore.enabled,
-  isDocBound: followerCanDeliver,
+  isTargetActive: () =>
+    isBoundWorkflowActive.value && agentUserId.value !== null,
+  visibleWorkflowIdFor,
   isBoundWorkflow: (workflow) => {
     const bound = boundWorkflowId.value
     return (
       bound !== null && boundOrOpenWorkflowFor(bound)?.path === workflow.path
     )
   },
-  enqueue: enqueueHumanOperations,
-  onUnboundLocalIntent: () =>
-    noteUnboundLocalIntent(boundWorkflowId.value ?? undefined),
-  docInputNames: (nodeId) => {
-    const parsed = parseNodeId(nodeId)
-    return parsed === null ? null : docInputNames(parsed)
-  },
-  isRestoringState: (workflow) =>
-    workflow.changeTracker?._restoringState === true
+  getGraph: () =>
+    useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
+  boundRootGraphId
 })
 watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
-  restoreOpMinter.deliverHeld()
+  docOpMinter.deliverHeldRestores()
 )
 const agentWriteOverwriteWatch = attachAgentWriteOverwriteWatch({
   isEnabled: () => agentPanelStore.enabled,
-  isRestoringState: isChangeTrackerRestoring
+  isRestoringState: () =>
+    workflowStore.activeWorkflow?.changeTracker?._restoringState === true
 })
 const { flags } = useFeatureFlags()
 const isCrdtDevPanelEnabled = computed(
@@ -1404,6 +1585,19 @@ function turnTab(): TurnTab {
   )
 }
 
+function turnTabForOrigin(origin?: TurnOrigin, workflowId?: string): TurnTab {
+  if (origin === undefined) return turnTab()
+  if (origin === null && workflowId === undefined) return { status: 'none' }
+  const context = targetWorkflowTurnContext(origin)
+  if (workflowId !== undefined)
+    return tabAt(
+      bindingStore.tabPathFor(workflowId) ??
+        (context?.id === workflowId ? context.tabPath : undefined),
+      'known'
+    )
+  return tabAt(context?.tabPath, 'guessed')
+}
+
 function adoptRestoredWorkflowTab(workflowId: string): void {
   const restored = selectedTarget.value
   const threadId = conversationStore.threadId
@@ -1411,8 +1605,10 @@ function adoptRestoredWorkflowTab(workflowId: string): void {
     restored !== null &&
     threadId !== null &&
     bindingStore.tabPathFor(workflowId) === restored.path
-  )
+  ) {
     conversationStore.adoptThreadTab(threadId, restored.instanceId)
+    openChats.remember(workflowId, threadId)
+  }
 }
 
 async function restoreThreadWorkflow(
@@ -1476,15 +1672,17 @@ const proactive = useProactiveGreeting({
 
 const completedTurnClaimedCanvasContent = ref(false)
 function completedTurnCanClaimCanvasContent(): boolean {
-  const lastCanvasTool = conversationMessages.value
-    .at(-1)
-    ?.parts.findLast(
-      (part) =>
-        part.type === 'tool' &&
-        (part.name === 'clear_canvas'
-          ? part.ok === true
-          : part.ok !== false && toolCanClaimCanvasContent(part.name))
-    )
+  const lastParts = conversationMessages.value.at(-1)?.parts
+  const lastCanvasTool = lastParts
+    ? findLast(
+        lastParts,
+        (part) =>
+          part.type === 'tool' &&
+          (part.name === 'clear_canvas'
+            ? part.ok === true
+            : part.ok !== false && toolCanClaimCanvasContent(part.name))
+      )
+    : undefined
   return (
     lastCanvasTool?.type === 'tool' && lastCanvasTool.name !== 'clear_canvas'
   )
@@ -1533,6 +1731,23 @@ watch(
 watch([threadId, boundWorkflowId], () => {
   completedTurnClaimedCanvasContent.value = false
 })
+let hasObservedModelWorkspace = false
+let lastObservedModelWorkspaceId: string | null | undefined
+watch(
+  [threadId, () => workspaceStore.activeWorkspaceId],
+  ([nextThreadId, nextWorkspaceId]) => {
+    const workspaceChanged =
+      hasObservedModelWorkspace &&
+      nextWorkspaceId !== lastObservedModelWorkspaceId
+    hasObservedModelWorkspace = true
+    lastObservedModelWorkspaceId = nextWorkspaceId
+    if (workspaceChanged) modelSelectionStore.reset()
+    void modelSelectionStore.load(nextThreadId, {
+      force: workspaceChanged
+    })
+  },
+  { immediate: true }
+)
 
 const executionErrorStore = useExecutionErrorStore()
 
@@ -1564,8 +1779,17 @@ function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
     data.message_id === undefined
       ? conversationTurnId.value
       : toTurnId(data.message_id)
+  const tracking = toRaw(agentPanelStore.targetTracking)
+  const takeTarget = (tab: ComfyWorkflow) => {
+    if (
+      tracking.mode === 'retained' &&
+      data.thread_id === threadId.value &&
+      toRaw(agentPanelStore.targetTracking) === tracking
+    )
+      agentPanelStore.setWorkflowTarget(tab)
+  }
   const result = activeTabChain.then(() =>
-    onAgentActiveTab(data, generation, turnId)
+    onAgentActiveTab(data, generation, turnId, takeTarget)
   )
   activeTabChain = result.then(() => undefined)
   return result
@@ -1640,12 +1864,14 @@ function agentTabFilename(name: string | undefined): string | undefined {
 interface ActiveTabActivation {
   stale: () => boolean
   showTurnOn: (tab: ComfyWorkflow) => void
+  takeTarget: (tab: ComfyWorkflow) => void
 }
 
 async function onAgentActiveTab(
   data: AgentActiveTabData,
   generation: number,
-  turnId: TurnId | null
+  turnId: TurnId | null,
+  takeTarget: (tab: ComfyWorkflow) => void
 ): Promise<boolean> {
   const previousWorkflowId = boundWorkflowId.value
   const stale = () => generation !== activeTabGeneration
@@ -1655,7 +1881,8 @@ async function onAgentActiveTab(
     showTurnOn: (tab) => {
       if (turnId !== null)
         conversationStore.moveTurnToTab(turnId, tab.instanceId)
-    }
+    },
+    takeTarget
   }
   try {
     const bound = boundOrOpenWorkflowFor(data.workflow_id)
@@ -1689,7 +1916,7 @@ async function activateExistingAgentTab(
   data: AgentActiveTabData,
   bound: ComfyWorkflow,
   previousWorkflowId: string | null,
-  { stale, showTurnOn }: ActiveTabActivation
+  { stale, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
   const opened = await workflowService.openWorkflow(bound)
   if (stale()) return false
@@ -1699,6 +1926,7 @@ async function activateExistingAgentTab(
     return false
   }
   bindingStore.bind(data.workflow_id, bound.path)
+  takeTarget(bound)
   showTurnOn(bound)
   bindWorkflow(data.workflow_id)
   reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
@@ -1712,7 +1940,7 @@ async function activateExistingAgentTab(
 async function createAndActivateAgentTab(
   data: AgentActiveTabData,
   previousWorkflowId: string | null,
-  { stale, showTurnOn }: ActiveTabActivation
+  { stale, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
   const creatingStartedAt = Date.now()
   tabActivity.setCreating(true)
@@ -1743,6 +1971,7 @@ async function createAndActivateAgentTab(
   }
   showTurnOn(tab)
   bindingStore.bind(data.workflow_id, tab.path)
+  takeTarget(tab)
   bindWorkflow(data.workflow_id)
   reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
   useTelemetry()?.trackAgentWorkflowApplied({
@@ -1757,8 +1986,9 @@ function onApprovalShown(
   turnId: string,
   workflowId: string | null
 ): void {
-  if (!conversationStore.recordApprovalShown(askId, Date.now())) return
+  if (!conversationStore.recordApprovalShown(askId, turnId, Date.now())) return
   useTelemetry()?.trackAgentRunApprovalShown({
+    ask_id: askId,
     turn_id: turnId,
     workflow_id: workflowId
   })
@@ -1768,12 +1998,15 @@ function trackApprovalResolved(
   askId: string,
   decision: AgentRunApprovalDecision,
   decidedAt = Date.now(),
-  shownAt = conversationStore.approvalShownAt(askId)
+  shownAt = conversationStore.approvalShownAt(askId),
+  turnId = conversationStore.approvalTurnId(askId)
 ): void {
-  if (shownAt === undefined) return
+  if (shownAt === undefined || turnId === undefined) return
   if (decision !== 'open_workflow')
     conversationStore.forgetApprovalTiming(askId)
   useTelemetry()?.trackAgentRunApprovalResolved({
+    ask_id: askId,
+    turn_id: turnId,
     decision,
     time_to_decide_ms: Math.max(0, decidedAt - shownAt)
   })
@@ -1788,10 +2021,31 @@ async function onAnswerAsk(
   answer: AgentAnswerRequest
 ): Promise<void> {
   const shownAt = conversationStore.approvalShownAt(askId)
+  const turnId = conversationStore.approvalTurnId(askId)
+  const isRunApproval = conversationStore.askKind(askId) === 'runApproval'
   const decidedAt = Date.now()
   const decision = runApprovalDecision(answer)
-  if ((await answerAsk(askId, answer)) && decision)
-    trackApprovalResolved(askId, decision, decidedAt, shownAt)
+  if (
+    await answerAsk(askId, answer, () =>
+      trackRunApprovalAnswerFailure(askId, turnId, isRunApproval)
+    )
+  ) {
+    if (decision)
+      trackApprovalResolved(askId, decision, decidedAt, shownAt, turnId)
+    return
+  }
+}
+
+function trackRunApprovalAnswerFailure(
+  askId: string,
+  turnId: string | undefined,
+  isRunApproval = true
+): void {
+  if (!isRunApproval) return
+  useTelemetry()?.trackAgentRunApprovalAnswerFailed({
+    ask_id: askId,
+    turn_id: turnId ?? null
+  })
 }
 
 function runApprovalDecision(
@@ -1811,8 +2065,11 @@ useAutoModeRunApprovals({
       (askId) => conversationStore.askKind(askId) === 'runApproval'
     ),
   approve: (askId) => {
+    const turnId = conversationStore.approvalTurnId(askId)
     conversationStore.forgetApprovalTiming(askId)
-    void answerAsk(askId, { selected: ['run'] })
+    void answerAsk(askId, { selected: ['run'] }, () =>
+      trackRunApprovalAnswerFailure(askId, turnId)
+    )
   }
 })
 
@@ -1838,21 +2095,21 @@ onBeforeUnmount(() => {
       if (
         !sendHeldByCoach.value &&
         (coachDeferredBy.value === null || !agentPanelStore.isVisible) &&
-        composerStore.submission?.id === consentHeldSubmissionId
+        composerStore.gateHold?.id === consentHeldSubmissionId
       ) {
         sendGates.end({
           gate: 'consent',
           outcome: 'dropped',
           reason: 'panel_closed'
         })
-        composerStore.invalidateSubmission()
+        const cancelled = composerStore.cancelGateHold()
+        if (cancelled !== null)
+          withdrawSubmission(
+            cancelled.clientMessageId,
+            cancelled.snapshot,
+            cancelled.revision
+          )
       }
-    },
-    detachDocOpMinter: () => {
-      docOpMinter.detach()
-    },
-    detachRestoreOpMinter: () => {
-      restoreOpMinter.detach()
     },
     detachAgentWriteOverwriteWatch: () => {
       agentWriteOverwriteWatch.detach()
@@ -1941,46 +2198,47 @@ const hostFenced = computed(() => hostFenceMessage.value !== undefined)
 let startedRefreshes = 0
 let fencedAtRefresh = 0
 
-const { refreshHistory: runHistoryRefresh } = useAgentChatHistoryRefresh({
-  listThreads: rest.listThreads,
-  history,
-  untitledChat: () => t('agent.untitledChat'),
-  onFailure: (failure, uiTreatment) => {
-    if (failure.status === 'incomplete') {
-      warnIncompleteHistory(failure.reason, uiTreatment === 'error_overlay')
-      return
-    }
-    const error = failure.cause
-    const diagnostics = describeAgentRequestFailure(error)
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'agent_thread_list_load_failed',
-      tags: diagnostics,
-      fingerprint: agentRequestFailureFingerprint(
-        'agent_thread_list_load_failed',
-        diagnostics
-      )
-    })
-    const loopbackOnly = isLoopbackOnlyRefusal(error)
-    if (loopbackOnly) {
-      hostFenceMessage.value = error.message
-      fencedAtRefresh = startedRefreshes
-    } else if (uiTreatment === 'error_overlay')
-      surfaceAgentError(
-        'agent_api_failed',
-        error instanceof Error ? error.message : String(error)
-      )
-    trackAgentError(
-      'thread_list_load_failed',
-      'pre_acceptance',
-      loopbackOnly ? 'inline_notice' : uiTreatment,
-      {
-        retryable: isRetryableRequestFailure(error, false),
-        diagnostics
+const { refreshHistory: runHistoryRefresh, hasCompleteCoverage } =
+  useAgentChatHistoryRefresh({
+    listThreads: rest.listThreads,
+    history,
+    untitledChat: () => t('agent.untitledChat'),
+    onFailure: (failure, uiTreatment) => {
+      if (failure.status === 'incomplete') {
+        warnIncompleteHistory(failure.reason, uiTreatment === 'error_overlay')
+        return
       }
-    )
-  }
-})
+      const error = failure.cause
+      const diagnostics = describeAgentRequestFailure(error)
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_thread_list_load_failed',
+        tags: diagnostics,
+        fingerprint: agentRequestFailureFingerprint(
+          'agent_thread_list_load_failed',
+          diagnostics
+        )
+      })
+      const loopbackOnly = isLoopbackOnlyRefusal(error)
+      if (loopbackOnly) {
+        hostFenceMessage.value = error.message
+        fencedAtRefresh = startedRefreshes
+      } else if (uiTreatment === 'error_overlay')
+        surfaceAgentError(
+          'agent_api_failed',
+          error instanceof Error ? error.message : String(error)
+        )
+      trackAgentError(
+        'thread_list_load_failed',
+        'pre_acceptance',
+        loopbackOnly ? 'inline_notice' : uiTreatment,
+        {
+          retryable: isRetryableRequestFailure(error, false),
+          diagnostics
+        }
+      )
+    }
+  })
 
 async function refreshHistory(
   ...args: Parameters<typeof runHistoryRefresh>
@@ -1995,7 +2253,11 @@ async function refreshHistory(
   return outcome
 }
 
-const provisionalTitle = ref<string>()
+const provisionalTitles = ref(new Map<string, string>())
+const offscreenFailureToasts = new Map<
+  ToastId,
+  { clientMessageId: string; workspaceId: string | null }
+>()
 
 void refreshHistory()
 
@@ -2016,19 +2278,68 @@ const historyGroups = computed(() => {
   )
 })
 
+function openBlankChat(source?: Parameters<typeof newChat>[0]): void {
+  newChat(source, blankChatIdFor(workflowStore.activeWorkflow))
+}
+
+function showBlankChatForVisibleWorkflow(): void {
+  const visibleBlankId = blankChatIdFor(workflowStore.activeWorkflow)
+  const alreadyShowsIt =
+    threadId.value === null &&
+    agentPanelStore.followsVisibleWorkflow &&
+    conversationStore.activeBlankChatId === visibleBlankId
+  if (alreadyShowsIt) return
+  openBlankChat()
+  agentPanelStore.startFollowingVisibleWorkflow()
+}
+
+function rememberedOpenChatFor(workflowId: string): string | undefined {
+  const id = openChats.recall(workflowId)
+  return id !== undefined && !history.isDeleted(id) ? id : undefined
+}
+
+function hasChatFor(workflowId: string): boolean {
+  return (
+    rememberedOpenChatFor(workflowId) !== undefined ||
+    history.sessionsFor(workflowId).length > 0
+  )
+}
+
+function followedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+  const authoritative = authoritativeCloudIdFor(workflow)
+  const bound = nonStaleBoundCloudIdFor(workflow)
+  if (
+    authoritative !== undefined &&
+    bound !== undefined &&
+    bound !== authoritative &&
+    !hasChatFor(authoritative) &&
+    hasChatFor(bound)
+  )
+    return bound
+  return authoritative
+}
+
 const workflowChatFollow = useAgentWorkflowChatFollow({
   activeWorkflow: () => workflowStore.activeWorkflow,
   selectedTarget: () => selectedTarget.value,
   currentThreadId: () => threadId.value,
-  sessions: () => history.sessions,
+  chatsFor: history.sessionsFor,
+  openChatFor: rememberedOpenChatFor,
+  forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
-  hasDraft: () => composerStore.hasDraft,
   userEngaged,
-  cloudIdFor,
-  refreshCloudWorkflowIds,
+  hasBlankPendingSend: (workflow) =>
+    conversationStore.hasPendingSendForOrigin({
+      kind: 'blank',
+      blankChatId: blankChatIdFor(workflow)
+    }),
+  cloudIdFor: followedCloudIdFor,
+  refreshCloudWorkflowListing,
   refreshHistory,
+  isHistoryComplete: (workflowId) => hasCompleteCoverage(workflowId),
   loadThread,
-  clearDraft: () => composerStore.setText(''),
+  isThreadMissing: (id) => isThreadDeleted(id) || history.isDeleted(id),
+  showBlankChat: showBlankChatForVisibleWorkflow,
   trackThreadStarted: () =>
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' }),
   restoreThreadWorkflow,
@@ -2037,7 +2348,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
 })
 
 const {
-  failure: followFailure,
+  landing,
   openingWorkflowName,
   followTab,
   retireFollow,
@@ -2045,17 +2356,30 @@ const {
 } = workflowChatFollow
 
 watch(
+  [threadId, boundWorkflowId, editableWorkflowId],
+  ([id, workflowId, targetWorkflowId]) => {
+    if (
+      id !== null &&
+      workflowId !== null &&
+      (workflowId === targetWorkflowId ||
+        (selectedTarget.value !== null &&
+          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId))
+    )
+      openChats.remember(workflowId, id)
+  },
+  { immediate: true, flush: 'sync' }
+)
+
+watch(
   threadId,
   (id, previousId) => {
-    if (
-      id === null ||
-      previousId !== null ||
-      provisionalTitle.value === undefined
+    if (id === null || previousId !== null) return
+    const title = provisionalTitles.value.get(
+      conversationStore.activeBlankChatId
     )
-      return
-    if (!workflowChatFollow.isOpeningThread(id))
-      history.rename(id, provisionalTitle.value)
-    provisionalTitle.value = undefined
+    if (title === undefined) return
+    if (!workflowChatFollow.isOpeningThread(id)) history.rename(id, title)
+    provisionalTitles.value.delete(conversationStore.activeBlankChatId)
   },
   { immediate: true, flush: 'sync' }
 )
@@ -2069,13 +2393,25 @@ async function onSelectHistory(
   id: string,
   isCurrent: () => boolean
 ): Promise<boolean> {
+  offscreenShowGeneration += 1
   retireFollow()
-  provisionalTitle.value = undefined
+  if (
+    !conversationStore.hasPendingSendForBlankChat(
+      conversationStore.activeBlankChatId
+    )
+  )
+    provisionalTitles.value.delete(conversationStore.activeBlankChatId)
   if (currentChatReady.value && id === threadId.value)
     return onShowTarget(isCurrent, warnRestoreFailed)
-  promptQueueStore.clear()
-  composerStore.invalidateSubmission()
+  const cancelled = composerStore.cancelGateHold()
+  if (cancelled !== null)
+    withdrawSubmission(
+      cancelled.clientMessageId,
+      cancelled.snapshot,
+      cancelled.revision
+    )
   errorAttachRun++
+  invalidateNodeAsks()
   composerStore.clearErrorContext()
   cancelWorkflowSelection()
   agentPanelStore.beginWorkflowRestoration()
@@ -2091,7 +2427,7 @@ function userEngaged(): boolean {
   return (
     composerStore.hasDraft ||
     isSending.value ||
-    workflowSelecting.value ||
+    savingReferenceForCurrentDraft.value ||
     promptQueueStore.hasWaiting
   )
 }
@@ -2110,15 +2446,29 @@ watch(
   workflowChatFollow.activeWorkflowChanged
 )
 
-workflowStore.onUserActivation((workflow) => void followTab(workflow))
+workflowStore.onUserActivation((workflow) => {
+  if (workflow.instanceId !== pendingShowTabInstanceId)
+    offscreenShowGeneration += 1
+  void followTab(workflow)
+})
 
 watch(userEngaged, workflowChatFollow.userEngagementChanged)
+
+watch(
+  threadId,
+  (id) => {
+    if (id !== null && !workflowChatFollow.isOpeningThread(id)) retireFollow()
+  },
+  { flush: 'sync' }
+)
 
 const mountedOn = workflowStore.activeWorkflow
 if (
   mountedOn !== null &&
   selectedTarget.value !== null &&
-  selectedTarget.value.path !== mountedOn.path
+  (selectedTarget.value.path !== mountedOn.path ||
+    (threadId.value === null &&
+      conversationStore.activeBlankChatId !== blankChatIdFor(mountedOn)))
 )
   void followTab(mountedOn)
 
@@ -2141,12 +2491,21 @@ async function openChatForErroredWorkflow(
     return false
   }
   if (selectedTarget.value?.path === workflow.path) return true
-  if (composerStore.hasDraft) {
-    toast.warning(t('agent.errorContext.draftBlocked'), { duration: 5000 })
-    return false
+  if (showsRememberedChatOf(workflow)) {
+    agentPanelStore.setWorkflowTarget(workflow)
+    return true
   }
   onNewChat('new_chat_button')
   return true
+}
+
+function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
+  const workflowId = authoritativeCloudIdFor(workflow)
+  return (
+    workflowId !== undefined &&
+    threadId.value !== null &&
+    openChats.recall(workflowId) === threadId.value
+  )
 }
 
 async function attachErrorContext(context: AgentErrorContext): Promise<void> {
@@ -2162,7 +2521,18 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
   const run = ++errorAttachRun
   if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(context)
+  composerStore.setErrorContext(
+    context,
+    context.entryPoint
+      ? t(
+          entryPointAskKey(
+            context.entryPoint,
+            entryPointAskDistribution(context, { isCloud })
+          ),
+          context.count
+        )
+      : undefined
+  )
 }
 
 watch(
@@ -2274,7 +2644,7 @@ async function consentAllowsSubmission(
       consentHeldSubmissionId = undefined
   }
   return (
-    composerStore.submission?.id === submissionId &&
+    composerStore.gateHold?.id === submissionId &&
     hasConsent &&
     coachReleased &&
     consentAccepted.value &&
@@ -2304,32 +2674,52 @@ async function signedInForSend(
   if (!(await ensureSignedIn())) return false
   return (
     isCurrent() &&
-    composerStore.submission?.id === submissionId &&
+    composerStore.gateHold?.id === submissionId &&
     consentAccepted.value &&
     consentIdentity.value === identityBeforeSignIn
   )
 }
 
-function armPendingSend(
-  attachments: ComposerAttachment[],
-  nodes: SelectedNode[],
+function recordSendTelemetry(
+  originThreadId: string | null,
+  attachmentsCount: number,
+  nodesCount: number,
   meta: SubmissionMeta
 ): void {
-  const originContext = targetWorkflowTurnContext()
-  pendingSend = {
-    metadata: {
-      attachment_count: attachments.length,
-      node_tag_count: nodes.length,
-      thread_id: threadId.value,
-      workflow_id: originContext?.id ?? null,
-      client_message_id: meta.clientMessageId,
-      input_method: meta.inputMethod,
-      starter_prompt_id: meta.starterPrompt?.id ?? null,
-      starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
-    },
-    origin:
-      originContext === undefined ? null : { tabPath: originContext.tabPath }
-  }
+  pendingTelemetry.set(meta.clientMessageId, {
+    attachment_count: attachmentsCount,
+    node_tag_count: nodesCount,
+    skill_count: meta.skillCount,
+    thread_id: originThreadId,
+    workflow_id: null,
+    client_message_id: meta.clientMessageId,
+    input_method: meta.inputMethod,
+    starter_prompt_id: meta.starterPrompt?.id ?? null,
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
+  })
+}
+
+function resolveSendSelection(
+  nodes: SelectedNode[] | ((target: ComfyWorkflow | null) => SelectedNode[]),
+  capturedWorkflow: ComfyWorkflow | undefined,
+  stagedTarget?: ComfyWorkflow
+): {
+  selectionWorkflow: ComfyWorkflow | null | undefined
+  sentNodes: SelectedNode[]
+} | null {
+  const selectionWorkflow =
+    typeof nodes !== 'function' && nodes.length > 0 && stagedTarget
+      ? stagedTarget
+      : capturedWorkflow
+  const sentNodes =
+    typeof nodes === 'function' ? nodes(selectionWorkflow ?? null) : nodes
+  if (
+    stagedTarget !== undefined &&
+    sentNodes.length > 0 &&
+    selectedTarget.value?.instanceId !== stagedTarget.instanceId
+  )
+    return null
+  return { selectionWorkflow, sentNodes }
 }
 
 async function sendTurn(
@@ -2338,81 +2728,189 @@ async function sendTurn(
   nodes: SelectedNode[] | ((target: ComfyWorkflow | null) => SelectedNode[]),
   references: WorkflowReference[],
   meta: SubmissionMeta,
-  isCurrent: () => boolean = () => true
-): Promise<boolean> {
-  const submissionId = composerStore.submission?.id
-  if (!(await ensureSendAllowed(submissionId, meta.clientMessageId, isCurrent)))
-    return false
-  const selectionWorkflow = selectedTarget.value
-  const sentNodes =
-    typeof nodes === 'function' ? nodes(selectionWorkflow) : nodes
-  armPendingSend(attachments, sentNodes, meta)
-  const sentUsageScope = proactive.scope.value
+  releaseGate?: () => void,
+  isCurrent: () => boolean = () => true,
+  stagedTarget?: ComfyWorkflow
+): Promise<DraftSendOutcome> {
+  const submissionId = composerStore.gateHold?.id
   try {
-    return await sendWithFundsRecheck((onAccepted) =>
-      sendMessage(
-        text,
-        attachments,
-        sentNodes,
-        references,
-        () => (selectionWorkflow ? cloudIdFor(selectionWorkflow) : undefined),
-        meta.clientMessageId,
-        () => {
-          proactive.accepted(sentUsageScope)
-          onAccepted()
-        }
-      )
+    if (
+      !(await ensureSendAllowed(submissionId, meta.clientMessageId, isCurrent))
     )
+      return 'withdrawn'
+    const originThreadId = threadId.value
+    const targetWorkflow = stagedTarget ?? selectedTarget.value ?? null
+    const targetTabPath = targetWorkflow?.path ?? null
+    const targetTabInstanceId = targetWorkflow?.instanceId ?? null
+    const turnOrigin: TurnOrigin =
+      targetTabPath === null
+        ? null
+        : {
+            tabPath: targetTabPath,
+            tabInstanceId: targetTabInstanceId ?? undefined
+          }
+    const selection = resolveSendSelection(
+      nodes,
+      originWorkflow(turnOrigin),
+      stagedTarget
+    )
+    if (selection === null) return 'withdrawn'
+    const { selectionWorkflow, sentNodes } = selection
+    recordSendChatVersion(
+      meta.clientMessageId,
+      stagedTarget ?? selectionWorkflow ?? undefined
+    )
+    recordSendTelemetry(
+      originThreadId,
+      attachments.length,
+      sentNodes.length,
+      meta
+    )
+    releaseGate?.()
+    const sentUsageScope = proactive.scope.value
+    try {
+      const sent = await sendWithFundsRecheck((onAccepted) =>
+        sendMessage(
+          text,
+          attachments,
+          sentNodes,
+          references,
+          () => (selectionWorkflow ? cloudIdFor(selectionWorkflow) : undefined),
+          meta.clientMessageId,
+          () => {
+            composerStore.clearPendingSendDraft(meta.clientMessageId)
+            proactive.accepted(sentUsageScope)
+            onAccepted()
+          },
+          targetTabPath,
+          targetTabInstanceId
+        )
+      )
+      return sent ? 'sent' : 'failed'
+    } finally {
+      if (proactive.scope.value === sentUsageScope) void proactive.refresh()
+    }
   } finally {
-    if (proactive.scope.value === sentUsageScope) void proactive.refresh()
-    reportPendingSend()
+    pendingTelemetry.delete(meta.clientMessageId)
+    pendingSendChatVersions.delete(meta.clientMessageId)
   }
 }
 
-const { submit: submitDraft } = useAgentDraftSubmission({
+const {
+  submit: submitDraft,
+  submitDirect: onSendDirect,
+  withdrawSubmission
+} = useAgentDraftSubmission({
   canSubmit: () =>
-    !workflowSelecting.value &&
+    !savingReferenceForCurrentDraft.value &&
     !isSending.value &&
-    !attachment.derivingWorkflow.value,
+    !attachment.derivingWorkflow.value &&
+    composerStore.gateHold === null,
   onSubmit: agentPanelStore.retainWorkflowTarget,
   onRejected: sendGates.rejectDraft,
   target: () => selectedTarget.value,
+  activeTabPath: () =>
+    activeBlankChatTabPath.value ?? workflowStore.activeWorkflow?.path ?? null,
   editableWorkflowId: () => editableWorkflowId.value,
+  workspaceId: () => workspaceStore.activeWorkspaceId ?? null,
   selection: {
     staged: selectionTags,
     workflow: () => nodeReferenceWorkflow,
     consume: consumeSelection,
-    replace: replaceSelectionTags,
+    replace: (nodes) => withoutPickTelemetry(() => replaceSelectionTags(nodes)),
     exit: canvasStore.stopNodePicking
   },
-  send: sendTurn
+  send: (
+    text,
+    attachments,
+    nodes,
+    references,
+    meta,
+    releaseGate,
+    stagedTarget
+  ) =>
+    sendTurn(
+      text,
+      attachments,
+      nodes,
+      references,
+      meta,
+      releaseGate,
+      undefined,
+      stagedTarget
+    )
 })
 
+const promptQueueBusy = computed(
+  () => isHydrating.value || isStreaming.value || isSending.value
+)
+
 const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
-  isBusy: () => isStreaming.value || isSending.value,
+  isBusy: () => promptQueueBusy.value,
   submitDraft,
-  sendItem: (item) =>
-    sendTurn(
-      item.text,
-      item.attachments,
-      (target) => queuedNodesFor(item, target),
-      item.references,
-      {
-        clientMessageId: uuidv4(),
-        inputMethod: 'typed',
-        starterPrompt: null
-      },
-      () => promptQueueStore.runningId === item.id
-    ),
+  sendItem: async (item) => {
+    const startGeneration = chatDrafts.draftGeneration.value
+    const clientMessageId = uuidv4()
+    const assetIds = item.attachments.map(({ id }) => id)
+    if (assetIds.length > 0)
+      composerStore.retainAssets(
+        pendingAssetOwnerKey(clientMessageId),
+        assetIds
+      )
+    const parsed = parseSkillReferenceText(item.text, item.references)
+    composerStore.holdPendingSendDraft(clientMessageId, {
+      tabPath:
+        activeBlankChatTabPath.value ??
+        workflowStore.activeWorkflow?.path ??
+        item.target?.path ??
+        selectedTarget.value?.path,
+      text: item.text,
+      workflowReferences: item.references,
+      expectedText: parsed.text,
+      expectedSkillName: parsed.skillReference?.name,
+      knownTurnIds: conversationStore.knownUserTurnIds()
+    })
+    try {
+      const outcome = await sendTurn(
+        item.text,
+        item.attachments,
+        (target) => queuedNodesFor(item, target),
+        item.references,
+        {
+          clientMessageId,
+          inputMethod: 'typed',
+          starterPrompt: null,
+          skillCount: promptSkillCount(item.prompt)
+        },
+        undefined,
+        () =>
+          promptQueueStore.runningId === item.id &&
+          chatDrafts.draftGeneration.value === startGeneration
+      )
+      if (
+        outcome === 'withdrawn' &&
+        chatDrafts.draftGeneration.value !== startGeneration
+      )
+        return 'deferred'
+      return outcome === 'sent'
+    } finally {
+      if (!conversationStore.getPendingSend(clientMessageId)) {
+        composerStore.clearPendingSendDraft(clientMessageId)
+        composerStore.releaseRetainedAssets(
+          pendingAssetOwnerKey(clientMessageId)
+        )
+      }
+    }
+  },
   deferCapture: () => {
     canvasStore.stopNodePicking()
     consumeSelection()
   }
 })
 watch(
-  () => isStreaming.value || isSending.value,
-  (busy, wasBusy) => {
-    if (wasBusy && !busy) void settleActiveAndPump()
+  [promptQueueBusy, chatDrafts.draftKey],
+  ([busy, key], [wasBusy, previousKey]) => {
+    if (!busy && (wasBusy || key !== previousKey)) void settleActiveAndPump()
   }
 )
 void until(currentChatReady)
@@ -2422,14 +2920,279 @@ void until(currentChatReady)
     if (promptQueueStore.runningId) void settleActiveAndPump()
   })
 
-// The session owns the acknowledgement boundary: a stop that lands before the
-// POST acks is remembered there and committed at ack (see stopPendingAck).
+function onDeletePendingSend(clientMessageId: string): void {
+  conversationStore.takePendingSend(clientMessageId)
+  composerStore.clearPendingSendDraft(clientMessageId)
+  composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+}
+
+function canRetryPendingFailure(
+  failure: PendingSendFailure | undefined
+): boolean {
+  if (!failure || failure.retryable === false) return false
+  if (failure.kind === 'disowned' || failure.kind === 'target_unavailable')
+    return false
+  if (failure.kind !== 'retry_after') return true
+  return failure.retryAtMs === undefined || failure.retryAtMs <= Date.now()
+}
+
+function retryablePendingSend(clientMessageId: string) {
+  const pending = conversationStore.getPendingSend(clientMessageId)
+  if (!pending || pending.status !== 'failed') return null
+  if (
+    (pending.workspaceId ?? null) !== (workspaceStore.activeWorkspaceId ?? null)
+  )
+    return null
+  if (!canRetryPendingFailure(pending.failure)) return null
+  if (
+    savingReferenceFor(draftKeyForOrigin(pending.origin)) ||
+    conversationStore.isOriginBusy(pending.origin)
+  )
+    return null
+  return pending
+}
+
+function buildRetryMetadata(
+  retryClientMessageId: string,
+  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
+): AgentMessageSentMetadata {
+  const starter = retried.starterPrompt
+  return {
+    attachment_count: retried.sentAttachments.length,
+    node_tag_count: retried.sentTags.length,
+    skill_count: retried.skillReference ? 1 : 0,
+    thread_id:
+      retried.origin.kind === 'thread' ? retried.origin.threadId : null,
+    workflow_id: null,
+    client_message_id: retryClientMessageId,
+    input_method: retried.inputMethod ?? 'typed',
+    starter_prompt_id: starter ? starter.id : null,
+    starter_prompt_click_id: starter ? starter.clickId : null
+  }
+}
+
+function pendingSendTurnOrigin(
+  retried: Pick<
+    NonNullable<ReturnType<typeof conversationStore.getPendingSend>>,
+    'targetTabPath' | 'targetTabInstanceId'
+  >
+): TurnOrigin {
+  if (retried.targetTabPath)
+    return {
+      tabPath: retried.targetTabPath,
+      tabInstanceId: retried.targetTabInstanceId ?? undefined
+    }
+  if (retried.targetTabInstanceId)
+    return { tabPath: '', tabInstanceId: retried.targetTabInstanceId }
+  return null
+}
+
+function recordRetryTelemetry(
+  retryClientMessageId: string,
+  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
+): void {
+  pendingTelemetry.set(
+    retryClientMessageId,
+    buildRetryMetadata(retryClientMessageId, retried)
+  )
+}
+
+async function dispatchRetryPendingSend(
+  retryClientMessageId: string,
+  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
+): Promise<void> {
+  const selectionWorkflow = originWorkflow(pendingSendTurnOrigin(retried))
+  const sentUsageScope = proactive.scope.value
+  recordSendChatVersion(retryClientMessageId, selectionWorkflow)
+  try {
+    await sendWithFundsRecheck((onAccepted) =>
+      sendMessage(
+        retried.rawText,
+        retried.sentAttachments,
+        retried.sentTags,
+        retried.workflowReferences,
+        () => (selectionWorkflow ? cloudIdFor(selectionWorkflow) : undefined),
+        retryClientMessageId,
+        () => {
+          composerStore.clearPendingSendDraft(retryClientMessageId)
+          proactive.accepted(sentUsageScope)
+          onAccepted()
+        },
+        retried.targetTabPath ?? null,
+        retried.targetTabInstanceId ?? null
+      )
+    )
+  } finally {
+    pendingTelemetry.delete(retryClientMessageId)
+    pendingSendChatVersions.delete(retryClientMessageId)
+    if (proactive.scope.value === sentUsageScope) void proactive.refresh()
+    if (!conversationStore.getPendingSend(retryClientMessageId))
+      composerStore.releaseRetainedAssets(
+        pendingAssetOwnerKey(retryClientMessageId)
+      )
+  }
+}
+
+async function onRetryPendingSend(clientMessageId: string): Promise<void> {
+  if (!retryablePendingSend(clientMessageId)) return
+  if (!hasAgentCredential() && !(await ensureSignedIn())) return
+
+  const retryClientMessageId = uuidv4()
+  const retried = conversationStore.retryPendingSend(
+    clientMessageId,
+    retryClientMessageId
+  )
+  if (!retried) return
+  composerStore.transferPendingSendDraft(
+    clientMessageId,
+    retryClientMessageId,
+    retried.origin.kind === 'thread' ? retried.origin.threadId : null
+  )
+  composerStore.transferRetainedAssets(
+    pendingAssetOwnerKey(clientMessageId),
+    pendingAssetOwnerKey(retryClientMessageId)
+  )
+  recordRetryTelemetry(retryClientMessageId, retried)
+  await dispatchRetryPendingSend(retryClientMessageId, retried)
+}
+
+function matchesNodeAskWorkflow(
+  workflow: ComfyWorkflow | null,
+  ask: AgentNodeAsk
+): boolean {
+  const pathMatches = workflow?.path === ask.workflowPath
+  const instanceMatches =
+    ask.workflowInstanceId === undefined ||
+    workflow?.instanceId === ask.workflowInstanceId
+  return pathMatches && instanceMatches
+}
+
+function nodeAskWorkflowOpen(ask: AgentNodeAsk): boolean {
+  if (matchesNodeAskWorkflow(workflowStore.activeWorkflow, ask)) return true
+  toast.warning(t('agent.nodeAsk.workflowChanged'), { duration: 5000 })
+  return false
+}
+
+function holdNodeAsk(
+  ask: AgentNodeAsk,
+  warningKey:
+    | 'agent.nodeAsk.busy'
+    | 'agent.nodeAsk.notSent' = 'agent.nodeAsk.busy'
+): void {
+  if (composerStore.hasDraft) {
+    toast.warning(t(warningKey), { duration: 5000 })
+    return
+  }
+  replaceSelectionTags(ask.nodes)
+  const staged = composerStore.prompt
+  const gap = !staged.text || staged.text.endsWith(' ') ? '' : ' '
+  composerStore.restorePrompt(
+    { text: `${staged.text}${gap}${ask.text}`, references: staged.references },
+    []
+  )
+  composerStore.markNodeAskPrompt(ask.inputMethod)
+}
+
+function nodeAskTargetMismatch(ask: AgentNodeAsk): boolean {
+  if (ask.workflowPath === undefined && ask.workflowInstanceId === undefined)
+    return false
+  if (matchesNodeAskWorkflow(selectedTarget.value, ask)) return false
+  toast.warning(t('agent.nodeAsk.workflowChanged'), { duration: 5000 })
+  return true
+}
+
+function isChatBusyForNodeAsk(): boolean {
+  return isStreaming.value || isSending.value || status.value === 'thinking'
+}
+
+function needsNodeAskFollow(workflow: ComfyWorkflow | null): boolean {
+  if (workflow === null) return false
+  if (
+    selectedTarget.value?.path !== workflow.path ||
+    selectedTarget.value?.instanceId !== workflow.instanceId
+  )
+    return true
+  return (
+    threadId.value === null &&
+    conversationStore.activeBlankChatId !== blankChatIdFor(workflow)
+  )
+}
+
+function isNodeAskScopeCurrent(ask: AgentNodeAsk, scope: number): boolean {
+  if (scope !== nodeAskScope) return false
+  if (!matchesNodeAskWorkflow(workflowStore.activeWorkflow, ask)) return false
+  return (
+    (ask.workflowPath === undefined && ask.workflowInstanceId === undefined) ||
+    matchesNodeAskWorkflow(selectedTarget.value, ask)
+  )
+}
+
+async function submitPreparedNodeAsk(
+  ask: AgentNodeAsk,
+  scope: number
+): Promise<void> {
+  const outcome = await onSendDirect({
+    text: ask.text,
+    nodes: ask.nodes,
+    inputMethod: ask.inputMethod
+  })
+  if (!isNodeAskScopeCurrent(ask, scope)) return
+  if (outcome === 'rejected') holdNodeAsk(ask)
+  else if (outcome === 'withdrawn_unrestored')
+    holdNodeAsk(ask, 'agent.nodeAsk.notSent')
+}
+
+async function sendNodeAsk(ask: AgentNodeAsk, scope: number): Promise<void> {
+  const workflow = workflowStore.activeWorkflow
+  if (!nodeAskWorkflowOpen(ask)) return
+  if (needsNodeAskFollow(workflow) && workflow !== null)
+    await followTab(workflow)
+  if (isHydrating.value) await until(isHydrating).toBe(false)
+  if (scope !== nodeAskScope || !nodeAskWorkflowOpen(ask)) return
+  agentPanelStore.retainWorkflowTarget()
+  if (nodeAskTargetMismatch(ask)) return
+  if (isChatBusyForNodeAsk()) {
+    holdNodeAsk(ask)
+    return
+  }
+  void submitPreparedNodeAsk(ask, scope)
+}
+
+async function drainNodeAskQueue(): Promise<void> {
+  if (drainingNodeAsks) return
+  drainingNodeAsks = true
+  try {
+    while (nodeAskQueue.length > 0) {
+      const ask = nodeAskQueue.shift()
+      if (!ask) continue
+      await sendNodeAsk(ask, nodeAskScope)
+    }
+  } finally {
+    drainingNodeAsks = false
+  }
+}
 function onStop(method: AgentStopMethod): void {
+  if (gateHoldOnCurrentChat.value) {
+    const cancelled = composerStore.cancelGateHold()
+    if (sendHeldByCoach.value)
+      releaseCoachCompletionWaiters(
+        { outcome: 'released', reason: 'elsewhere' },
+        false
+      )
+    if (cancelled !== null)
+      withdrawSubmission(
+        cancelled.clientMessageId,
+        cancelled.snapshot,
+        cancelled.revision
+      )
+    return
+  }
   void stopTurn(method)
 }
 
 function onRenameChat(title: string): void {
-  if (threadId.value === null) provisionalTitle.value = title
+  if (threadId.value === null)
+    provisionalTitles.value.set(conversationStore.activeBlankChatId, title)
   else history.rename(threadId.value, title)
 }
 
@@ -2437,35 +3200,342 @@ function onRenameHistory(id: string, title: string): void {
   history.rename(id, title)
 }
 
+const deleteFailureToastIds = new Map<string, ToastId>()
+
+function dismissDeleteFailureToast(id: string): void {
+  const failureToastId = deleteFailureToastIds.get(id)
+  if (failureToastId === undefined) return
+  deleteFailureToastIds.delete(id)
+  toast.dismiss(failureToastId)
+}
+
+function forgetChatLocally(
+  id: string,
+  { discardLiveThread = true }: { discardLiveThread?: boolean } = {}
+): void {
+  dismissDeleteFailureToast(id)
+  forgetChat(id)
+  if (discardLiveThread) {
+    for (const clientMessageId of discardThread(id)) {
+      composerStore.clearPendingSendDraft(clientMessageId)
+      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    }
+  }
+  openChats.forget(id)
+  chatDrafts.discardChatDraft(id)
+}
+
+onBeforeUnmount(() => {
+  for (const toastId of deleteFailureToastIds.values()) toast.dismiss(toastId)
+  deleteFailureToastIds.clear()
+})
+
+const { deleteChat } = useAgentChatDeletion({
+  deleteThread: (id) => rest.deleteThread(id),
+  history,
+  onOptimisticDelete: (id, { previousActiveId }) => {
+    dismissDeleteFailureToast(id)
+    const isCurrent =
+      id === previousActiveId ||
+      (previousActiveId === null && id === threadId.value)
+    if (isCurrent) onNewChat('history_delete')
+  },
+  onCommitDelete: (id) => {
+    forgetChatLocally(id)
+  },
+  onDeleteFailed: (id, retry, error) => {
+    const diagnostics = describeAgentRequestFailure(error)
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_thread_delete_failed',
+      tags: diagnostics,
+      fingerprint: agentRequestFailureFingerprint(
+        'agent_thread_delete_failed',
+        diagnostics
+      )
+    })
+    notifyDeleteChatFailed(id, retry)
+  },
+  onFallbackRefresh: () => {
+    void refreshHistory('none')
+  }
+})
+
+function notifyDeleteChatFailed(id: string, retry: () => void): void {
+  const previous = deleteFailureToastIds.get(id)
+  if (previous !== undefined) toast.dismiss(previous)
+  const toastId = createToastId()
+  deleteFailureToastIds.set(id, toastId)
+  toast.error(t('agent.deleteFailed'), {
+    id: toastId,
+    action: {
+      label: t('g.retry'),
+      onClick: () => {
+        const isCurrentToast = deleteFailureToastIds.get(id) === toastId
+        if (isCurrentToast) deleteFailureToastIds.delete(id)
+        toast.dismiss(toastId)
+        if (!isCurrentToast || history.isDeleted(id)) return
+        retry()
+      }
+    }
+  })
+}
+
 function onDeleteHistory(id: string): void {
-  const isCurrent =
-    id === history.activeId ||
-    (history.activeId === null && id === threadId.value)
-  history.remove(id)
-  // Deleting the open chat also ends it; a dead thread must not stay editable.
-  if (isCurrent) onNewChat('history_delete')
+  void deleteChat(id)
+}
+
+onBeforeUnmount(
+  workflowStore.$onAction(({ name, args, after }) => {
+    if (name !== 'deleteWorkflow') return
+    const [workflow] = args
+    if (workflow.isTemporary) return
+    const deletedWorkflowId =
+      persistedCloudIdFor(workflow) ??
+      (agentPanelStore.isRetainedTarget(workflow)
+        ? (boundWorkflowId.value ?? undefined)
+        : undefined)
+    if (deletedWorkflowId === undefined) return
+    after(() => {
+      forgetCloudWorkflowId(deletedWorkflowId)
+      bindingStore.unbindWorkflow(deletedWorkflowId)
+      for (const session of history.dropByWorkflow(deletedWorkflowId)) {
+        forgetChatLocally(session.id, {
+          discardLiveThread: session.id !== threadId.value
+        })
+      }
+      const remembered = openChats.recall(deletedWorkflowId)
+      if (remembered !== undefined) {
+        forgetChatLocally(remembered, {
+          discardLiveThread: remembered !== threadId.value
+        })
+      }
+    })
+  })
+)
+
+function resetComposerForChatSwitch(): void {
+  if (
+    !conversationStore.hasPendingSendForBlankChat(
+      conversationStore.activeBlankChatId
+    )
+  )
+    provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+  const cancelled = composerStore.cancelGateHold()
+  if (cancelled !== null)
+    withdrawSubmission(
+      cancelled.clientMessageId,
+      cancelled.snapshot,
+      cancelled.revision
+    )
+  cancelWorkflowSelection()
+  canvasStore.stopNodePicking()
+  replaceSelectionTags([])
+  dismissedSelectionSignature.value = null
+  errorAttachRun++
+  invalidateNodeAsks()
+}
+
+function openFailedBlankTab(blankChatId: string): ComfyWorkflow | undefined {
+  const tabKey = conversationStore.tabKeyForBlankChat(blankChatId)
+  if (tabKey === null) return undefined
+  return workflowStore.openWorkflows.find(
+    (workflow) => workflow.instanceId === tabKey
+  )
+}
+
+function dismissOffscreenFailureToast(toastId: ToastId): void {
+  toast.dismiss(toastId)
+  offscreenFailureToasts.delete(toastId)
+}
+
+function isOffscreenBlankSendCurrent(
+  blankChatId: string,
+  originWorkspaceId: string | null
+): boolean {
+  const activeWorkspace = workspaceStore.activeWorkspaceId ?? null
+  return (
+    activeWorkspace === originWorkspaceId &&
+    conversationStore.hasPendingSendForBlankChat(blankChatId, activeWorkspace)
+  )
+}
+
+function reopenOffscreenBlankFallback(
+  blankChatId: string,
+  toastId: ToastId
+): void {
+  if (!reopenBlankChat(blankChatId)) return
+  void proactive.refresh()
+  agentPanelStore.startFollowingVisibleWorkflow()
+  dismissOffscreenFailureToast(toastId)
+}
+
+let offscreenShowGeneration = 0
+let pendingShowTabInstanceId: string | null = null
+
+async function activateAndShowFailedBlankTab(
+  originTab: ComfyWorkflow,
+  blankChatId: string,
+  toastId: ToastId,
+  originWorkspaceId: string | null,
+  showGeneration: number
+): Promise<void> {
+  const isShowCurrent = () =>
+    showGeneration === offscreenShowGeneration &&
+    isOffscreenBlankSendCurrent(blankChatId, originWorkspaceId)
+  let activated: boolean
+  pendingShowTabInstanceId = originTab.instanceId
+  try {
+    activated = await workflowService.openWorkflow(originTab, {
+      initiator: 'user',
+      isCurrent: isShowCurrent
+    })
+  } catch {
+    activated = false
+  } finally {
+    if (showGeneration === offscreenShowGeneration)
+      pendingShowTabInstanceId = null
+  }
+  if (showGeneration !== offscreenShowGeneration) return
+  if (!isOffscreenBlankSendCurrent(blankChatId, originWorkspaceId)) {
+    dismissOffscreenFailureToast(toastId)
+    return
+  }
+  if (activated) {
+    retireFollow()
+    conversationStore.setBlankChatIdForTab(originTab.instanceId, blankChatId)
+    if (
+      threadId.value !== null ||
+      conversationStore.activeBlankChatId !== blankChatId
+    )
+      reopenBlankChat(blankChatId)
+    agentPanelStore.startFollowingVisibleWorkflow()
+    dismissOffscreenFailureToast(toastId)
+    return
+  }
+  reopenOffscreenBlankFallback(blankChatId, toastId)
+}
+
+function showOffscreenBlankSend(
+  blankChatId: string,
+  toastId: ToastId,
+  originWorkspaceId: string | null
+): void {
+  const showGeneration = ++offscreenShowGeneration
+  if (!isOffscreenBlankSendCurrent(blankChatId, originWorkspaceId)) {
+    dismissOffscreenFailureToast(toastId)
+    return
+  }
+  agentPanelStore.open()
+  agentPanelStore.view = { screen: 'chat' }
+  retireFollow()
+  resetComposerForChatSwitch()
+  const originTab = openFailedBlankTab(blankChatId)
+  if (originTab === undefined) {
+    reopenOffscreenBlankFallback(blankChatId, toastId)
+    return
+  }
+  if (workflowStore.activeWorkflow?.path === originTab.path) {
+    conversationStore.setBlankChatIdForTab(originTab.instanceId, blankChatId)
+    reopenOffscreenBlankFallback(blankChatId, toastId)
+    return
+  }
+  if (selectedTarget.value?.path === originTab.path)
+    agentPanelStore.startFollowingVisibleWorkflow()
+  void activateAndShowFailedBlankTab(
+    originTab,
+    blankChatId,
+    toastId,
+    originWorkspaceId,
+    showGeneration
+  )
+}
+
+function notifyOffscreenBlankSendFailed({
+  clientMessageId,
+  blankChatId
+}: OffscreenBlankSendFailure): void {
+  const activeWorkspace = workspaceStore.activeWorkspaceId ?? null
+  const originWorkspaceId =
+    conversationStore.getPendingSend(clientMessageId)?.workspaceId ??
+    activeWorkspace
+  if (activeWorkspace !== originWorkspaceId) {
+    conversationStore.takePendingSend(clientMessageId)
+    composerStore.clearPendingSendDraft(clientMessageId)
+    composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    return
+  }
+  const toastId = createToastId()
+  offscreenFailureToasts.set(toastId, {
+    clientMessageId,
+    workspaceId: originWorkspaceId
+  })
+  toast.error(t('agent.sendFailedOffscreen'), {
+    id: toastId,
+    action: {
+      label: t('agent.sendFailedOffscreenShow'),
+      onClick: () =>
+        showOffscreenBlankSend(blankChatId, toastId, originWorkspaceId)
+    }
+  })
+}
+
+function discardBlankComposerBeforeNewChat(): void {
+  const targetBlankOrigin = {
+    kind: 'blank' as const,
+    blankChatId: blankChatIdFor(workflowStore.activeWorkflow)
+  }
+  if (
+    threadId.value !== null ||
+    conversationStore.activeBlankChatId !== targetBlankOrigin.blankChatId
+  )
+    return
+  for (const discardedId of conversationStore.discardFailedPendingSends(
+    targetBlankOrigin,
+    workspaceStore.activeWorkspaceId ?? null
+  )) {
+    composerStore.clearPendingSendDraft(discardedId)
+    composerStore.releaseRetainedAssets(pendingAssetOwnerKey(discardedId))
+  }
+  for (const { id } of composerStore.attachments) attachment.cancelUpload(id)
+  chatDrafts.resetUploadScope(targetBlankOrigin.blankChatId)
+}
+
+function advanceBlankTabIfPending(): void {
+  const targetBlankOrigin = {
+    kind: 'blank' as const,
+    blankChatId: blankChatIdFor(workflowStore.activeWorkflow)
+  }
+  if (conversationStore.hasPendingSendForOrigin(targetBlankOrigin))
+    conversationStore.advanceBlankChatIdForTab(
+      workflowStore.activeWorkflow?.instanceId ?? null
+    )
 }
 
 function onNewChat(
   source: 'new_chat_button' | 'history_back' | 'history_delete'
 ): void {
+  offscreenShowGeneration += 1
   retireFollow()
   if (source === 'history_back') {
-    newChat()
+    openBlankChat()
     agentPanelStore.startFollowingVisibleWorkflow()
     return
   }
-  provisionalTitle.value = undefined
-  promptQueueStore.clear()
-  composerStore.invalidateSubmission()
-  cancelWorkflowSelection()
-  canvasStore.stopNodePicking()
-  attachment.cancelAllUploads()
-  replaceSelectionTags([])
-  dismissedSelectionSignature.value = null
-  errorAttachRun++
+  if (source === 'history_delete') {
+    resetComposerForChatSwitch()
+    advanceBlankTabIfPending()
+    openBlankChat(source)
+    void proactive.refresh()
+    agentPanelStore.startFollowingVisibleWorkflow()
+    return
+  }
+  discardBlankComposerBeforeNewChat()
+  resetComposerForChatSwitch()
+  advanceBlankTabIfPending()
+  openBlankChat(source)
   composerStore.clearDraft()
-  newChat(source)
+  promptQueueStore.clear()
   void proactive.refresh()
   agentPanelStore.startFollowingVisibleWorkflow()
 }
@@ -2488,7 +3558,6 @@ watch(
   () => workflowStore.activeWorkflow,
   () => {
     canvasStore.stopNodePicking()
-    onVisibleWorkflowChanged()
   },
   { flush: 'sync' }
 )
@@ -2501,10 +3570,13 @@ start({
     (agentPanelStore.view.selection.status === 'idle' &&
       threadId.value === agentPanelStore.view.previousThreadId)
 })
-watch(threadId, composerStore.trackDraftThread, {
-  immediate: true,
-  flush: 'sync'
-})
+// The draft key joins the trigger so a new chat that replaces a pending one
+// on the same tab (same thread id and path) still claims its saved draft.
+watch(
+  [threadId, activeBlankChatTabPath, chatDrafts.draftKey],
+  ([id, tabPath]) => composerStore.trackDraftThread(id, tabPath),
+  { immediate: true, flush: 'sync' }
+)
 
 watch(
   () => agentPanelStore.pendingCloudHandoff,
@@ -2532,9 +3604,10 @@ function onSelectNodes(): void {
       .filter(isLGraphNode)
       .map((node) => [workflowStore.nodeToNodeLocatorId(node), node] as const)
   )
+  const rootGraph = useApp().rootGraphOrUndefined
   for (const tag of selectionTags.value) {
     const key = selectedNodeKey(tag)
-    const node = getNodeByLocatorId(useApp().rootGraph, key)
+    const node = rootGraph && getNodeByLocatorId(rootGraph, key)
     if (node) merged.set(key, node)
   }
   if (merged.size) {
@@ -2580,8 +3653,11 @@ const attachment = useAttachment({
   maxBytes: () => flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
   onError: warnAttachment,
   onDuplicate: notifyDuplicateAttachments,
+  draftScope: () => chatDrafts.uploadScope(),
   staged: () => composerStore.attachments,
   stage: composerStore.addAttachment,
+  stagedForSource: composerStore.attachmentsOwning,
+  stageForSource: composerStore.addAttachmentForSource,
   update: composerStore.updateAttachment,
   remove: composerStore.removeAttachment
 })
@@ -2593,6 +3669,25 @@ watch(
     () => assetsStore.deletingAssetIds.size
   ],
   attachment.forgetUploads
+)
+
+watch(
+  () => workspaceStore.activeWorkspaceId,
+  (nextWorkspaceId) => {
+    const activeWorkspace = nextWorkspaceId ?? null
+    for (const [toastId, entry] of offscreenFailureToasts) {
+      if (entry.workspaceId === activeWorkspace) continue
+      toast.dismiss(toastId)
+      offscreenFailureToasts.delete(toastId)
+    }
+    for (const clientMessageId of conversationStore.discardPendingSendsOutsideWorkspace(
+      activeWorkspace,
+      composerStore.gateHold?.clientMessageId
+    )) {
+      composerStore.clearPendingSendDraft(clientMessageId)
+      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    }
+  }
 )
 
 function notifyDuplicateAttachments(names: string[]): void {
@@ -2633,9 +3728,12 @@ function onOpenAssets(): void {
 function onMentionPick(node: SelectedNode): void {
   if (!canReferenceNodes.value) return
   const stagedBefore = selectionTags.value.length
-  addSelectionTag(node)
+  withoutPickTelemetry(() => addSelectionTag(node))
   if (selectionTags.value.length > stagedBefore)
-    useTelemetry()?.trackAgentNodeTagged({ source: 'mention_picker' })
+    useTelemetry()?.trackAgentNodeTagged({
+      source: 'mention_picker',
+      node_count: 1
+    })
 }
 
 function onRemoveSelectionTag(id: string): void {
@@ -2747,7 +3845,7 @@ async function attachDroppedAsset(event: DragEvent): Promise<boolean> {
 
   const result = await attachment.addDeferredFile(
     asset.name,
-    (signal) => fetchDroppedAsset(asset, { signal, nameFromSource: true }),
+    (signal) => fetchDroppedFile(asset, { signal, nameFromSource: true }),
     sourceKey
   )
   if (result === 'fetch_failed')
@@ -2783,13 +3881,27 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
 
 const agentPanelRenderStore = useAgentPanelRenderStore()
 onMounted(() => agentPanelRenderStore.reach('drawn'))
+
+watch(
+  () => agentPanelStore.pendingNodeAsk,
+  (ask) => {
+    if (!ask) return
+    agentPanelStore.pendingNodeAsk = null
+    nodeAskQueue.push(ask)
+    void drainNodeAskQueue()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
-  <AgentGraphActivityBar :canvas="canvasStore.canvas" />
+  <AgentGraphActivityBar
+    :canvas="canvasStore.canvas"
+    :graph="canvasStore.currentGraph"
+  />
   <div
     id="agent-panel-root"
-    class="relative size-full"
+    class="agent-scope relative size-full"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"
@@ -2819,27 +3931,31 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
       :select-history="onSelectHistory"
       :current-chat-ready="currentChatReady"
       :opening-workflow-name="openingWorkflowName"
+      :landing="landing"
       :session-id="threadId"
+      :chat-key="chatDrafts.draftKey.value"
       :custom-title="
         history.titleFor(threadId) ??
         historyGroups.current.find((session) => session.id === threadId)
           ?.title ??
-        provisionalTitle
+        (threadId === null
+          ? provisionalTitles.get(conversationStore.activeBlankChatId)
+          : undefined)
       "
       :selection-tags="selectionTags"
       :has-node-selection-mode-addition="hasNodeSelectionModeAddition"
       :node-reference-disabled-reason="nodeReferenceDisabledReason"
       :select-workflow-reference="onSelectWorkflowReference"
-      :saving-reference="savingReference"
+      :saving-reference="savingReferenceForCurrentDraft"
       :available-workflows="availableWorkflowReferences"
       :editable-workflow-id="editableWorkflowId"
       :active-tab="selectedTargetTab"
-      :workflow-tabs="workflowTabs"
       :visible-tab-path="workflowStore.activeWorkflow?.path ?? null"
-      :follows-visible-workflow="agentPanelStore.followsVisibleWorkflow"
-      :selecting-tab-path="selectingTarget?.path ?? null"
-      :select-tab="onSelectWorkflowTarget"
       :workflow-detached="workflowDetached"
+      :target-restoring="
+        agentPanelStore.canRestoreWorkflow ||
+        (threadId !== null && history.activeId !== threadId)
+      "
       :target-unavailable="agentPanelStore.targetUnavailable"
       :canvas-empty-after-turn="canvasEmptyAfterTurn"
       :deriving-workflow="attachment.derivingWorkflow.value"
@@ -2851,7 +3967,9 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
         crdtStatus.terminal === 'retry_exhausted' ||
         crdtStatus.terminal === 'timeout'
       "
+      :retry-blocked="savingReferenceForCurrentDraft"
       :free-use-placement="freeUsePlacement"
+      :show-agent-cost-notice="showAgentCostNotice"
       @free-use-notice="onFreeUseNotice"
       @send="handleComposerSend"
       @stop="onStop"
@@ -2871,9 +3989,12 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
       @open-reference-workflow="onNavigateToReferenceWorkflow"
       @show-target="onShowTarget"
       @paywall-action="onPaywallAction"
+      @retry-pending="onRetryPendingSend"
+      @delete-pending="onDeletePendingSend"
       @standing-paywall-shown="onStandingPaywallShown"
       @retry-sync="retrySubscription"
       @new-chat="onNewChat"
+      @retry-landing="onRetryFollow"
       @start-tour="restartCoach"
       @toggle-size="agentPanelStore.toggleMaximize()"
       @close="onClosePanel"
@@ -2898,12 +4019,6 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
         />
       </template>
       <template #composerNotice>
-        <RunNoticeBanner
-          v-if="followFailure"
-          context="followFailed"
-          :workflow-name="followFailure.filename"
-          @retry="onRetryFollow"
-        />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
           data-testid="agent-credit-transition-notice"

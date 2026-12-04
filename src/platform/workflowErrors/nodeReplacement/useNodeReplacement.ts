@@ -3,6 +3,7 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -24,10 +25,6 @@ import type {
   NodeReplacement
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  removePendingMissingNodeTypesByType,
-  updatePendingWarnings
-} from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { sanitizeNodeName } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
@@ -465,22 +462,13 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 
 function removeReplacedMissingNodeTypes(types: string[]): void {
   useMissingNodesErrorStore().removeMissingNodesByType(types)
   useDeprecatedNodesStore().removeByType(types)
-
-  const activeWorkflow = useWorkflowStore().activeWorkflow
-  if (!activeWorkflow) return
-
-  updatePendingWarnings(activeWorkflow, {
-    missingNodeTypes: removePendingMissingNodeTypesByType(
-      activeWorkflow.pendingWarnings?.missingNodeTypes,
-      types
-    )
-  })
 }
 
 function replacePlaceholder(

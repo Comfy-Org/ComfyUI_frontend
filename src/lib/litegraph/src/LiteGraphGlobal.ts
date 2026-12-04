@@ -103,15 +103,15 @@ export class LiteGraphGlobal {
   NODE_DEFAULT_SHAPE = RenderShape.ROUND
   NODE_BOX_OUTLINE_COLOR = '#FFF'
   NODE_ERROR_COLOUR = '#E00'
-  NODE_FONT = 'Inter'
+  NODE_FONT = 'Inter, sans-serif'
   NODE_DEFAULT_BYPASS_COLOR = '#FF00FF'
   NODE_OPACITY = 0.9
 
-  DEFAULT_FONT = 'Inter'
+  DEFAULT_FONT = 'Inter, sans-serif'
   DEFAULT_SHADOW_COLOR = 'rgba(0,0,0,0.5)'
 
   GROUP_TEXT_SIZE = 20
-  GROUP_FONT = 'Inter'
+  GROUP_FONT = 'Inter, sans-serif'
 
   WIDGET_BGCOLOR = '#222'
   WIDGET_OUTLINE_COLOR = '#666'
@@ -452,6 +452,7 @@ export class LiteGraphGlobal {
   // Special Rendering Values pulled out of app.ts patches
   nodeOpacity = 1
   nodeLightness: number | undefined = undefined
+  linkStyle: 'solid' | 'chalk' | undefined = undefined
 
   // TODO: Remove legacy accessors
   LGraph = LGraph

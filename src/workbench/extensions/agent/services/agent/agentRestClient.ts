@@ -1,5 +1,6 @@
 import type {
   AgentAnswerRequest,
+  AgentModelSelection,
   AgentUsageStatusResponse,
   AgentPostMessageRequest,
   PaginationInfo,
@@ -7,7 +8,9 @@ import type {
   WorkflowResponse
 } from '@comfyorg/ingest-types'
 import {
+  zAgentGetDraftResponse,
   zAgentUsageStatusResponse,
+  zGetWorkflowContentResponse,
   zUploadImageResponse,
   zWorkflowSidebarFileResponse,
   zWorkflowResponse
@@ -51,17 +54,29 @@ import {
   zCredentialNotOwnerError,
   zLoopbackOnlyRefusal
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import {
+  zAgentModelFeatures,
+  zAgentModelSelection,
+  zAgentModelSelectionDisabled,
+  zAgentModelSelectionSaved,
+  zAgentModelUnavailable
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
+import type {
+  AgentModelFeatures,
+  AgentModelSelectionSaved
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import type {
   AgentAnswerReceipt,
   AgentCancelAccepted,
   AgentMessages,
   AgentRunModePreference,
   AgentThreadSummary,
-  AgentTurnAccepted,
+  AgentTurnReceipt,
   CloudWorkflowEntry
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const LIST_PAGE_SIZE = 100
+const POST_MESSAGE_TIMEOUT_MS = 60_000
 
 /**
  * PM-1658: tightens `fetchApi`'s shared 60s header deadline for the one
@@ -92,17 +107,23 @@ const ANSWER_ASK_TIMEOUT_MS = 15_000
 type AgentApiOperation =
   | 'answer_thread_ask'
   | 'cancel_thread_message'
+  | 'delete_thread'
   | 'get_agent_identity'
   | 'get_usage_status'
   | 'get_cloud_workflow'
+  | 'get_workflow_content'
+  | 'get_workflow_draft'
   | 'get_workflow_sidebar_file'
+  | 'get_model_features'
   | 'get_run_mode'
   | 'get_thread_messages'
   | 'hand_off_owner'
   | 'list_cloud_workflows'
   | 'list_threads'
   | 'post_thread_message'
+  | 'put_model_preference'
   | 'put_run_mode'
+  | 'put_thread_model_selection'
   | 'refresh_credential'
   | 'upload_image'
 
@@ -214,6 +235,47 @@ export function isCredentialNotOwnerRefusal(
   )
 }
 
+export function isModelUnavailableRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 422 &&
+    zAgentModelUnavailable.safeParse(error.body).success
+  )
+}
+
+export function isModelSelectionDisabledRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 422 &&
+    zAgentModelSelectionDisabled.safeParse(error.body).success
+  )
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
+
+export function isRetryableHttpFeaturesError(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    (error.status >= 500 || error.status === 429)
+  )
+}
+
+export function isInvalidFeaturesResponseError(error: unknown): boolean {
+  return (
+    error instanceof AgentResponseUnreadableError || error instanceof z.ZodError
+  )
+}
+
+export function isNetworkFeaturesError(error: unknown): boolean {
+  if (isAbortError(error)) return false
+  if (error instanceof AgentApiError || isInvalidFeaturesResponseError(error)) {
+    return false
+  }
+  return true
+}
+
 /**
  * The handoff this request attempted (`POST /agent/owner`, triggered by a
  * `credential_not_owner` refusal) was itself refused. The previous account's
@@ -266,6 +328,9 @@ export type ThreadListing =
   | { status: 'failed'; cause: unknown }
   | { status: 'aborted' }
 
+/** One cloud workflow row, as `GET /api/workflows/{id}` returns it. */
+export type CloudWorkflowRecord = WorkflowResponse
+
 /** A workflow index and whether pagination reached its last page. */
 export interface CloudWorkflowListing {
   entries: CloudWorkflowEntry[]
@@ -317,6 +382,7 @@ export interface PostMessageInput {
    * gap in the funnel read, never a failed send.
    */
   clientMessageId?: string
+  modelSelection?: AgentModelSelection
 }
 
 const CLIENT_VERSION = `${__COMFYUI_FRONTEND_VERSION__}+${__COMFYUI_FRONTEND_COMMIT__}`
@@ -620,6 +686,15 @@ function getNextPageCursor(
 }
 
 export function createAgentRestClient() {
+  async function readOptionalErrorText(response: Response): Promise<string> {
+    try {
+      return await response.text()
+    } catch (error) {
+      if (isAbortError(error)) throw error
+      return ''
+    }
+  }
+
   async function toApiError(
     response: Response,
     operation: AgentApiOperation,
@@ -627,7 +702,7 @@ export function createAgentRestClient() {
     authScheme: ReportedAuthScheme,
     credential: ReportedAuthCredential
   ): Promise<AgentApiError> {
-    const body = parseErrorBody(await response.text())
+    const body = parseErrorBody(await readOptionalErrorText(response))
     const backendMessage = getBackendErrorMessage(body)
     const message = getErrorMessage(
       body,
@@ -680,13 +755,12 @@ export function createAgentRestClient() {
    * captured for this switch. Returns `undefined` when none of that applies,
    * so the caller falls through to `apiError` unchanged (BE-25360).
    */
-  async function tryOwnerHandoffRetry<T>(
+  async function tryOwnerHandoffRetry(
     apiError: AgentApiError,
     operation: AgentApiOperation,
     route: string,
-    init: Parameters<typeof api.fetchApi>[1],
-    schema: z.ZodType<T>
-  ): Promise<RequestResult<T> | undefined> {
+    init: Parameters<typeof api.fetchApi>[1]
+  ): Promise<RequestResult<Response> | undefined> {
     if (
       operation === 'hand_off_owner' ||
       !isCredentialNotOwnerRefusal(apiError)
@@ -699,17 +773,18 @@ export function createAgentRestClient() {
       '/agent/owner',
       jsonInit('POST', { previous_credential: previousCredential }),
       z.void(),
-      false
+      { allowOwnerHandoff: false }
     )
     return handoff.ok
-      ? requestResult(operation, route, init, schema, false)
+      ? fetchAuthorized(operation, route, init, false)
       : { ok: false, cause: new AgentOwnerHandoffFailedError(handoff.cause) }
   }
 
   /** The 204 the handoff route answers with on success never carries a JSON body. */
   function parseResponseBody<T>(
     response: Response,
-    schema: z.ZodType<T>
+    schema: z.ZodType<T>,
+    treatBodyFailureAsUnreadable = false
   ): Promise<RequestResult<T>> {
     return response.status === 204
       ? Promise.resolve(parseAgainst(schema, undefined))
@@ -719,7 +794,7 @@ export function createAgentRestClient() {
           .catch((cause: unknown) => ({
             ok: false,
             cause:
-              cause instanceof SyntaxError
+              cause instanceof SyntaxError || treatBodyFailureAsUnreadable
                 ? new AgentResponseUnreadableError(cause)
                 : cause
           }))
@@ -735,18 +810,17 @@ export function createAgentRestClient() {
       : { ok: false, cause: parsed.error }
   }
 
-  async function requestResult<T>(
+  async function fetchAuthorized(
     operation: AgentApiOperation,
     route: string,
     init: Parameters<typeof api.fetchApi>[1],
-    schema: z.ZodType<T>,
     /**
      * False only on the retried call after a successful handoff, and on the
      * handoff call itself - both must surface their own refusal rather than
      * recursing again (BE-25360).
      */
     allowOwnerHandoff = true
-  ): Promise<RequestResult<T>> {
+  ): Promise<RequestResult<Response>> {
     let authScheme: ReportedAuthScheme = 'unreported'
     let credential: ReportedAuthCredential = 'unreported'
     let response: Response
@@ -784,23 +858,78 @@ export function createAgentRestClient() {
           apiError,
           operation,
           route,
-          init,
-          schema
+          init
         )
         if (retried) return retried
       }
       return { ok: false, cause: apiError }
     }
-    return parseResponseBody(response, schema)
+    return { ok: true, value: response }
+  }
+
+  async function requestResult<T>(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1],
+    schema: z.ZodType<T>,
+    {
+      allowOwnerHandoff = true,
+      treatBodyFailureAsUnreadable = false
+    }: {
+      allowOwnerHandoff?: boolean
+      treatBodyFailureAsUnreadable?: boolean
+    } = {}
+  ): Promise<RequestResult<T>> {
+    const responseResult = await fetchAuthorized(
+      operation,
+      route,
+      init,
+      allowOwnerHandoff
+    )
+    if (!responseResult.ok) return responseResult
+    return parseResponseBody(
+      responseResult.value,
+      schema,
+      treatBodyFailureAsUnreadable
+    )
+  }
+
+  async function requestEmpty(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1]
+  ): Promise<void> {
+    const responseResult = await fetchAuthorized(operation, route, init)
+    if (!responseResult.ok)
+      throw rememberAgentRequestFailure(responseResult.cause, route)
+  }
+
+  async function requestOutcome<T>(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1],
+    schema: z.ZodType<T>
+  ): Promise<RequestResult<T>> {
+    const result = await requestResult(operation, route, init, schema)
+    if (!result.ok) {
+      return {
+        ok: false,
+        cause: rememberAgentRequestFailure(result.cause, route)
+      }
+    }
+    return result
   }
 
   async function request<T>(
     operation: AgentApiOperation,
     route: string,
     init: Parameters<typeof api.fetchApi>[1],
-    schema: z.ZodType<T>
+    schema: z.ZodType<T>,
+    treatBodyFailureAsUnreadable = false
   ): Promise<T> {
-    const result = await requestResult(operation, route, init, schema)
+    const result = await requestResult(operation, route, init, schema, {
+      treatBodyFailureAsUnreadable
+    })
     if (!result.ok) throw rememberAgentRequestFailure(result.cause, route)
     return result.value
   }
@@ -867,7 +996,7 @@ export function createAgentRestClient() {
   async function postMessage(
     threadId: string,
     req: PostMessageInput
-  ): Promise<AgentTurnAccepted> {
+  ): Promise<AgentTurnReceipt> {
     const body = withoutUndefined<PostMessageBody>({
       content: req.content,
       ask_kinds: [...RENDERED_ASK_KINDS],
@@ -881,6 +1010,7 @@ export function createAgentRestClient() {
       draft: req.draft && { content: req.draft.content },
       current_tab_unbound: req.currentTabUnbound,
       client_message_id: req.clientMessageId,
+      model_selection: req.modelSelection,
       // Not `client_message_id`'s sibling: this is THIS TAB's ComfyUI socket
       // id, which local agent runs are submitted under so their execution
       // events reach this canvas (PM-1875). Read ambiently rather than taken
@@ -888,12 +1018,25 @@ export function createAgentRestClient() {
       client_id: api.clientId,
       client_version: CLIENT_VERSION
     })
-    return request(
-      'post_thread_message',
-      `/agent/threads/${encodeURIComponent(threadId)}/messages`,
-      jsonInit('POST', body),
-      zAgentTurnAccepted
+    const controller = new AbortController()
+    const timeoutId = setTimeout(
+      () =>
+        controller.abort(
+          new DOMException('Agent post message timeout', 'TimeoutError')
+        ),
+      POST_MESSAGE_TIMEOUT_MS
     )
+    try {
+      return await request(
+        'post_thread_message',
+        `/agent/threads/${encodeURIComponent(threadId)}/messages`,
+        { ...jsonInit('POST', body), signal: controller.signal },
+        zAgentTurnAccepted,
+        true
+      )
+    } finally {
+      clearTimeout(timeoutId)
+    }
   }
 
   async function getUsageStatus(
@@ -979,6 +1122,48 @@ export function createAgentRestClient() {
     )
   }
 
+  async function getModelFeatures(
+    options: { threadId?: string; signal?: AbortSignal } = {}
+  ): Promise<RequestResult<AgentModelFeatures>> {
+    const threadQuery =
+      options.threadId === undefined
+        ? ''
+        : `?thread_id=${encodeURIComponent(options.threadId)}`
+    return requestOutcome(
+      'get_model_features',
+      `/agent/features${threadQuery}`,
+      { method: 'GET', signal: options.signal },
+      zAgentModelFeatures
+    )
+  }
+
+  async function putModelPreference(
+    selection: AgentModelSelection
+  ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    const parsed = zAgentModelSelection.safeParse(selection)
+    if (!parsed.success) return { ok: false, cause: parsed.error }
+    return requestOutcome(
+      'put_model_preference',
+      '/agent/model-preference',
+      jsonInit('PUT', parsed.data),
+      zAgentModelSelectionSaved
+    )
+  }
+
+  async function putThreadModelSelection(
+    threadId: string,
+    selection: AgentModelSelection
+  ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    const parsed = zAgentModelSelection.safeParse(selection)
+    if (!parsed.success) return { ok: false, cause: parsed.error }
+    return requestOutcome(
+      'put_thread_model_selection',
+      `/agent/threads/${encodeURIComponent(threadId)}/model-selection`,
+      jsonInit('PUT', parsed.data),
+      zAgentModelSelectionSaved
+    )
+  }
+
   async function listCloudWorkflows(): Promise<CloudWorkflowListing> {
     const result = await listAllPages(
       'list_cloud_workflows',
@@ -1000,6 +1185,30 @@ export function createAgentRestClient() {
       { method: 'GET' },
       zWorkflowResponse
     )
+  }
+
+  async function getWorkflowDraft(
+    workflowId: string
+  ): Promise<Record<string, unknown>> {
+    const { content } = await request(
+      'get_workflow_draft',
+      `/agent/draft?workflow_id=${encodeURIComponent(workflowId)}`,
+      { method: 'GET' },
+      zAgentGetDraftResponse
+    )
+    return content
+  }
+
+  async function getWorkflowContent(
+    workflowId: string
+  ): Promise<Record<string, unknown>> {
+    const { workflow_json } = await request(
+      'get_workflow_content',
+      `/workflows/${encodeURIComponent(workflowId)}/content`,
+      { method: 'GET' },
+      zGetWorkflowContentResponse
+    )
+    return workflow_json
   }
 
   async function getWorkflowSidebarFile(
@@ -1036,6 +1245,14 @@ export function createAgentRestClient() {
       `/agent/threads/${encodeURIComponent(threadId)}/asks/${encodeURIComponent(askId)}/answer`,
       { ...jsonInit('POST', answer), timeoutMs: ANSWER_ASK_TIMEOUT_MS },
       zAgentAnswerReceipt
+    )
+  }
+
+  async function deleteThread(threadId: string): Promise<void> {
+    await requestEmpty(
+      'delete_thread',
+      `/agent/threads/${encodeURIComponent(threadId)}`,
+      { method: 'DELETE' }
     )
   }
 
@@ -1076,11 +1293,17 @@ export function createAgentRestClient() {
     getIdentity,
     getRunMode,
     putRunMode,
+    getModelFeatures,
+    putModelPreference,
+    putThreadModelSelection,
     listCloudWorkflows,
     getCloudWorkflow,
+    getWorkflowDraft,
+    getWorkflowContent,
     getWorkflowSidebarFile,
     cancelMessage,
     answerAsk,
+    deleteThread,
     refreshCredential,
     uploadImage
   }

@@ -221,6 +221,13 @@ export function useFeatureFlags() {
         served
       )
     },
+    get openOnCloudModelUploadEnabled(): boolean {
+      return (
+        this.openOnCloudEnabled &&
+        localOpenOnCloudRollout.value?.open_on_cloud_model_upload_enabled ===
+          true
+      )
+    },
     get openOnCloudUseLocalAgentEnabled() {
       const served = isCloud
         ? remoteConfig().open_on_cloud_use_local_agent_enabled
@@ -284,6 +291,12 @@ export function useFeatureFlags() {
         false
       )
     },
+    get customDeploymentsEditorEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED,
+        remoteConfig().custom_deployments_editor_enabled
+      )
+    },
     get hostedBillingDestination() {
       return hostedBillingDestination()
     },
@@ -320,6 +333,15 @@ export function useFeatureFlags() {
         remoteConfig().local_web_sso
       )
     },
+    /** Comfy MCP connect surface; local installs only, off unless served true. */
+    get localMcpConnectEnabled() {
+      if (isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.LOCAL_MCP_CONNECT,
+        remoteConfig().local_mcp_connect
+      )
+    },
     get billingControlEnabled() {
       return resolveAuthGatedFlag(
         remoteConfigStore(),
@@ -332,6 +354,12 @@ export function useFeatureFlags() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED,
         remoteConfig().member_credit_limits_enabled
+      )
+    },
+    get workspaceBudgetsHardCapsEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED,
+        remoteConfig().workspace_budgets_hard_caps_enabled
       )
     },
     get billingNewUxEnabled() {
@@ -357,12 +385,6 @@ export function useFeatureFlags() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.UNIFIED_BILLING_SETTINGS,
         remoteConfig().unified_billing_settings
-      )
-    },
-    get pricingTableFallback() {
-      return resolveStrictBooleanFlag(
-        ServerFeatureFlag.PRICING_TABLE_FALLBACK,
-        remoteConfig().pricing_table_fallback
       )
     },
     get oauthConsentSwitchAccountEnabled() {
@@ -446,6 +468,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.USER_SECRETS_ENABLED]: flags.userSecretsEnabled,
       [ServerFeatureFlag.NODE_REPLACEMENTS]: flags.nodeReplacementsEnabled,
       [ServerFeatureFlag.OPEN_ON_CLOUD_ENABLED]: flags.openOnCloudEnabled,
+      [ServerFeatureFlag.OPEN_ON_CLOUD_MODEL_UPLOAD_ENABLED]:
+        flags.openOnCloudModelUploadEnabled,
       [ServerFeatureFlag.OPEN_ON_CLOUD_USE_LOCAL_AGENT_ENABLED]:
         flags.openOnCloudUseLocalAgentEnabled,
       [ServerFeatureFlag.NODE_LIBRARY_ESSENTIALS_ENABLED]:
@@ -453,6 +477,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.COMFYHUB_UPLOAD_ENABLED]: flags.comfyHubUploadEnabled,
       [ServerFeatureFlag.COMFYHUB_PROFILE_GATE_ENABLED]:
         flags.comfyHubProfileGateEnabled,
+      [ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED]:
+        flags.customDeploymentsEditorEnabled,
       [ServerFeatureFlag.HOSTED_BILLING_DESTINATION]:
         flags.hostedBillingDestination,
       [ServerFeatureFlag.SHOW_SIGNIN_BUTTON]: flags.showSignInButton,
@@ -462,12 +488,13 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.BILLING_CONTROL_ENABLED]: flags.billingControlEnabled,
       [ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED]:
         flags.memberCreditLimitsEnabled,
+      [ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED]:
+        flags.workspaceBudgetsHardCapsEnabled,
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
-      [ServerFeatureFlag.PRICING_TABLE_FALLBACK]: flags.pricingTableFallback,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:
         flags.oauthConsentSwitchAccountEnabled,
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,

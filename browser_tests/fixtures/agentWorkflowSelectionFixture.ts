@@ -9,14 +9,21 @@ import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
 import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { WorkspaceStore } from '@e2e/types/globals'
 
 type WorkflowSelection = {
   savedPaths: string[]
+  savedWorkflowId: (name: string) => string | undefined
+  addListedWorkflow: (workflow: CloudWorkflowEntry) => void
   postedMessages: string[]
   finishSave: (success: boolean) => void
+  pauseMessagePosts: () => void
+  resumeMessagePosts: () => void
   pauseWorkflowLookups: () => void
   resumeWorkflowLookups: () => void
   workflowLookups: () => number
+  openTemporaryTab: (filename: string) => Promise<void>
+  suppressActivationNudge: () => Promise<void>
 }
 
 function moveSavedWorkflow(
@@ -68,6 +75,8 @@ export const workflowSelectionTest = base.extend<{
     let finishSave = (_success: boolean) => {}
     let pendingLookup: Promise<void> | undefined
     let resumeWorkflowLookups = () => {}
+    let pendingPost: Promise<void> | undefined
+    let resumeMessagePosts = () => {}
     let lookupCount = 0
     function forgetSavedWorkflow(path: string): void {
       const name = path.slice('workflows/'.length, -'.json'.length)
@@ -112,9 +121,11 @@ export const workflowSelectionTest = base.extend<{
       }
       return route.fulfill(jsonRoute(sidebarFile))
     })
-    await page.route('**/api/agent/threads**', (route) => {
-      if (route.request().method() === 'POST')
+    await page.route('**/api/agent/threads**', async (route) => {
+      if (route.request().method() === 'POST') {
         postedMessages.push(route.request().postData() ?? '')
+        await pendingPost
+      }
       return route.fulfill(jsonRoute(emptyAgentThreadList()))
     })
     await page.route('**/api/userdata?*', (route) => {
@@ -192,17 +203,42 @@ export const workflowSelectionTest = base.extend<{
     })
     await use({
       savedPaths,
+      savedWorkflowId: (name) =>
+        workflows.find((entry) => entry.name === name)?.id,
+      addListedWorkflow: (workflow) => {
+        workflows.push(workflow)
+      },
       postedMessages,
       finishSave: (success) => finishSave(success),
+      pauseMessagePosts: () => {
+        pendingPost = new Promise<void>((resolve) => {
+          resumeMessagePosts = resolve
+        })
+      },
+      resumeMessagePosts: () => resumeMessagePosts(),
       pauseWorkflowLookups: () => {
         pendingLookup = new Promise<void>((resolve) => {
           resumeWorkflowLookups = resolve
         })
       },
       resumeWorkflowLookups: () => resumeWorkflowLookups(),
-      workflowLookups: () => lookupCount
+      workflowLookups: () => lookupCount,
+      openTemporaryTab: async (filename: string) => {
+        await page.evaluate(async (name) => {
+          const store = (window.app!.extensionManager as WorkspaceStore)
+            .workflow
+          const blank = store.createTemporary(name)
+          await store.openWorkflow(blank)
+        }, filename)
+      },
+      suppressActivationNudge: async () => {
+        await page.evaluate(() =>
+          localStorage.setItem('Comfy.AgentPanel.activationVisits', '2')
+        )
+      }
     })
     finishSave(false)
     resumeWorkflowLookups()
+    resumeMessagePosts()
   }
 })

@@ -130,7 +130,8 @@ export function createAgentEventTransport(
     data: AgentAskEvent['data'],
     reason: UndeliverableAskReason,
     context?: UndeliverableAskContext
-  ) => void = createUndeliverableAskReporter().report
+  ) => void = createUndeliverableAskReporter().report,
+  initialCanvasSyncOutcomeCount?: number
 ): AgentEventTransport {
   let openText: TextPart | null = null
   let draft: TextPart | null = null
@@ -147,7 +148,8 @@ export function createAgentEventTransport(
   let lastTabTargetKey: string | undefined
   const pendingCanvasSync = new Map<ToolPart, PendingCanvasSync>()
   const observedCanvasOps = new Map<string, Set<string>>()
-  const canvasSyncOutcomeAtStart = getCanvasSyncOutcomeCount()
+  const canvasSyncOutcomeAtStart =
+    initialCanvasSyncOutcomeCount ?? getCanvasSyncOutcomeCount()
   const canvasSyncBaseline = new Map<ToolPart, number>()
 
   function clearPendingCanvasSyncTimer(part: ToolPart): void {
@@ -282,7 +284,13 @@ export function createAgentEventTransport(
     durationMs: number | undefined,
     data: AgentToolCallEvent['data']
   ): void {
+    const approvalBlocked =
+      status === 'error' &&
+      part.name === 'run' &&
+      data.error_code === 'approval_required'
+    if (approvalBlocked) part.runApprovalBlocked = true
     if (part.state === 'done' && part.ok === (status === 'success')) return
+    part.runApprovalBlocked = approvalBlocked || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)

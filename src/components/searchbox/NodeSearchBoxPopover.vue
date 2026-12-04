@@ -31,6 +31,7 @@
               @remove-filter="removeFilter"
               @add-node="addNode"
               @hover-node="hoveredNodeDef = $event"
+              @ask-agent="askAgentAboutSearch"
             />
             <NodePreviewCard
               v-if="hoveredNodeDef && enableNodePreview"
@@ -75,6 +76,11 @@ import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from './nodeSearchAgentContext'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -140,6 +146,17 @@ function clearFilters() {
 
 function closeDialog() {
   visible.value = false
+}
+
+const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
+function askAgentAboutSearch(query: string) {
+  closeDialog()
+  void askAgentPort.askAgentAboutIssues(
+    nodeSearchAgentContext(query, 'node search', {
+      canInstallPacks: canInstallPacks.value
+    })
+  )
 }
 const canvasStore = useCanvasStore()
 

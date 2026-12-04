@@ -10,6 +10,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import {
   createMockCanvasRenderingContext2D,
@@ -85,6 +86,43 @@ describe('useLitegraphService().getCanvasCenter', () => {
       expect(useLitegraphService().getCanvasCenter()).toEqual(center)
     }
   )
+})
+
+describe('useLitegraphService().addNodeOnGraph', () => {
+  const nodeName = 'TestAddNodeOnGraph'
+  const nodeDef = createNodeDefV1({
+    name: nodeName,
+    display_name: 'Test Add Node On Graph'
+  })
+
+  let announced: string[]
+
+  beforeEach(async () => {
+    await useLitegraphService().registerNodeDef(nodeName, nodeDef)
+    announced = []
+    useExtensionStore().registerExtension({
+      name: 'Test.AddNodeOnGraph',
+      nodeCreated: (node) => void announced.push(node.title)
+    })
+  })
+
+  it('adds the node to the root graph and announces it', () => {
+    const rootGraph = app.rootGraph
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef)
+
+    expect(rootGraph.nodes).toContain(node)
+    expect(announced).toEqual([nodeDef.display_name])
+  })
+
+  it('does not construct or announce a node when there is no destination graph', () => {
+    Reflect.set(app, 'rootGraphOrUndefined', undefined)
+    const createNode = vi.spyOn(LiteGraph, 'createNode')
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(createNode).not.toHaveBeenCalled()
+    expect(announced).toEqual([])
+  })
 })
 
 describe('useLitegraphService().registerNodeDef slot text', () => {
@@ -321,9 +359,9 @@ describe('canvas Copy Image action', () => {
     const original = document.createElement('img')
     original.width = 4096
     original.height = 2048
+    vi.spyOn(original, 'decode').mockResolvedValue(undefined)
     vi.stubGlobal('createImageBitmap', undefined)
     vi.spyOn(globalThis, 'Image').mockImplementation(function () {
-      queueMicrotask(() => original.dispatchEvent(new Event('load')))
       return original
     })
     const context = createMockCanvasRenderingContext2D()
@@ -341,7 +379,6 @@ describe('canvas Copy Image action', () => {
     )
     const write = vi
       .spyOn(navigator.clipboard, 'write')
-      .mockRejectedValueOnce(new Error('Unsupported image/webp'))
       .mockResolvedValue(undefined)
     const options: (IContextMenuValue | null)[] = []
     node.getExtraMenuOptions?.(app.canvas, options)
@@ -354,9 +391,42 @@ describe('canvas Copy Image action', () => {
       new URL('http://localhost/view?filename=original.webp')
     )
     expect(bounds).toEqual([4096, 2048])
-    expect(context.drawImage).toHaveBeenCalledWith(original, 0, 0)
-    expect(write).toHaveBeenCalledTimes(2)
-    expect(await write.mock.calls[1][0][0].getType('image/png')).toBe(png)
+    expect(write).toHaveBeenCalledOnce()
+    const copied = await write.mock.calls[0][0][0].getType('image/png')
+    expect(await copied.text()).toBe('original pixels')
+  })
+})
+
+describe('automatic value control opt-out for custom nodes', () => {
+  it('keeps the seed and other widget values when a workflow reloads', async () => {
+    const nodeName = 'TestCustomNodeWithoutValueControl'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({
+        name: nodeName,
+        python_module: 'custom_nodes.test',
+        input: {
+          required: {
+            seed: ['INT', { default: 0, control_after_generate: false }],
+            steps: ['INT', { default: 20 }]
+          }
+        }
+      })
+    )
+    const node = LiteGraph.createNode(nodeName)!
+    expect(node.widgets?.map(({ name }) => name)).toEqual(['seed', 'steps'])
+    node.widgets![0].value = 12345
+    node.widgets![1].value = 30
+
+    const saved = node.serialize()
+    expect(saved.widgets_values).toEqual([12345, 30])
+
+    const reloaded = LiteGraph.createNode(nodeName)!
+    reloaded.configure(saved)
+    expect(reloaded.widgets?.map(({ name, value }) => [name, value])).toEqual([
+      ['seed', 12345],
+      ['steps', 30]
+    ])
   })
 })
 

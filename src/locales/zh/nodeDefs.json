@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "使用 ByteDance Seed Audio 1.5，根据一个提示词生成语音、多说话人对话和带歌词的歌曲，并添加环境音、音效和音乐。可从片段中克隆最多 6 种声音、使用预设声音，或让角色图像选择声音。音频最长 6 分钟。",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "pitch_rate": {
+        "name": "音高调节",
+        "tooltip": "以半音为单位调整音高。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "请将要说或唱的确切文字写在引号内；模型会拒绝不含口语文字的提示词，因此仅含音效或音乐的提示词会失败。在引号外描述声音、情绪和音响。按插槽顺序将声音片段称为 @Audio1、@Audio2、...。如需指定时长，请使用 [0.0s:5.0s] 这样的时间戳，或说明其余时长填充什么内容（例如“音乐持续到结束”），否则模型可能会胡言乱语。最长 6 分钟。"
+      },
+      "reference_mode": {
+        "name": "参考模式"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      },
+      "speech_rate": {
+        "name": "语速",
+        "tooltip": "加快（正值）或减慢（负值）成品语音的速度。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "使用 ByteDance Seed Audio 1.5 将音频（2 秒至 6 分钟）分离为人声、音效和音乐。最适用于对话、电影和视频；歌曲经常会被 ByteDance 的内容过滤器拒绝。",
+    "display_name": "ByteDance Seed Audio 1.5 音轨分离",
+    "inputs": {
+      "audio": {
+        "name": "音频"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "人声",
+        "tooltip": null
+      },
+      "1": {
+        "name": "效果",
+        "tooltip": null
+      },
+      "2": {
+        "name": "音乐",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "使用 ByteDance Seed Audio 1.5 为视频配音：使语音与画面同步，并配以匹配的环境音、音效和音乐。可从片段中克隆最多 6 种声音，或使用预设声音。返回带有新音轨的视频、单独的音轨和字幕。",
+    "display_name": "ByteDance Seed Audio 1.5 视频转音频",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "pitch_rate": {
+        "name": "音高调节",
+        "tooltip": "以半音为单位调整音高。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "请将要说或唱的确切文字写在引号内；模型会拒绝不含口语文字的提示词，因此仅含音效或音乐的提示词会失败。在引号外描述声音、情绪和音响。按插槽顺序将声音片段称为 @Audio1、@Audio2、...。对于有人说话的视频，请写出该人所说的话；该人将保留自己的声音。音频时长与视频相同。"
+      },
+      "reference_mode": {
+        "name": "参考模式"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "4 秒至 6 分钟。大于 1920x1080 的视频会被缩小，输出视频将保持该尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "使用 ByteDance Seed Audio 1.5 将视频中的语音翻译为另一种语言，同时保留说话人的声音、背景音乐和音效。返回配音后的视频、新音轨，以及目标语言和原始语言的字幕。",
+    "display_name": "ByteDance Seed Audio 1.5 视频翻译",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "dialogue_enhancement": {
+        "name": "dialogue_enhancement",
+        "tooltip": "提高背景音乐之上的配音音量。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed 控制节点是否应重新运行；无论 seed 为何，结果均不具确定性。"
+      },
+      "target_language": {
+        "name": "目标语言"
+      },
+      "translation": {
+        "name": "翻译"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "4 秒至 6 分钟，且须包含可听见的语音。大于 1920x1080 的视频会被缩小，输出视频将保持该尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      },
+      "3": {
+        "name": "原始字幕",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "使用字节跳动的 Seed 2.0 模型生成文本回复。请提供文本提示，并可选地添加一张或多张图像或视频以实现多模态上下文。",
     "display_name": "字节跳动 Seed",
@@ -14769,6 +14919,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "将首帧制作成动画，或从首帧过渡到末帧，生成 4 至 30 秒、带原生音频的 1080p 视频。",
+    "display_name": "MAGI-2 图像转视频",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "自动选择最接近首帧的比例。MAGI-2 会将帧拉伸至所选比例。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "更改 seed 会重新运行节点；即使使用相同的 seed，MAGI-2 的结果也会有所不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "根据参考图像、视频和音频生成 4 至 30 秒、带原生音频的 1080p 视频，以保持角色、地点、镜头运动或声音的一致性。",
+    "display_name": "MAGI-2 参考转视频",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "在提示词中以 @Image1、@Video1、@Audio1 的形式引用参考内容（按类型分别编号，并按输入顺序排列；批次中的每张图像均计入）。"
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "时长超过 30 秒的片段将裁剪为前 30 秒，且每种类型的总时长也会裁剪至 30 秒。时长不足 2 秒的音频会补充静音；视频时长必须至少为 2 秒。"
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "总共最多 10 张图像。"
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "时长超过 30 秒的片段将裁剪为前 30 秒，且每种类型的总时长也会裁剪至 30 秒。时长不足 2 秒的音频会补充静音；视频时长必须至少为 2 秒。"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "更改 seed 会重新运行节点；即使使用相同的 seed，MAGI-2 的结果也会有所不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "根据文本提示词生成 4 至 30 秒、带原生音频的 1080p 视频。",
+    "display_name": "MAGI-2 文本转视频",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "更改 seed 会重新运行节点；即使使用相同的 seed，MAGI-2 的结果也会有所不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "通过光照调整和可选的参考光照迁移对图像进行重光照。",
     "display_name": "Magnific图像重光照",
@@ -15470,6 +15739,91 @@
       }
     }
   },
+  "MeshyImageToReliefNode": {
+    "description": "将照片转换为用于 3D 打印、激光雕刻和 CNC 雕刻的浅浮雕模型及 16 位深度图。仅会生成并下载已连接的输出；如果未连接模型输出，任务将仅返回深度图。",
+    "display_name": "Meshy：图像转浮雕",
+    "inputs": {
+      "base": {
+        "name": "base",
+        "tooltip": "none 会移除背景且不创建底板。"
+      },
+      "base_base_thickness_mm": {
+        "name": "base_thickness_mm"
+      },
+      "bend": {
+        "name": "bend",
+        "tooltip": "convex 会使正面向外鼓起，concave 会使其向内弯曲。"
+      },
+      "carving_mode": {
+        "name": "carving_mode",
+        "tooltip": "emboss 会使照片中较近的部分凸起，engrave 会将其刻入。"
+      },
+      "color_mapping": {
+        "name": "color_mapping",
+        "tooltip": "使用照片为 GLB、OBJ、FBX 和 USDZ 文件着色。STL 和 3MF 保持白色。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "浅色背景上的深色图案会凸起。上传前会丢弃透明度，因此请先将透明徽标平铺到白色背景上。"
+      },
+      "mesh_resolution": {
+        "name": "mesh_resolution",
+        "tooltip": "沿照片较长边的网格点数。1024 时，GLB 约为 50 MB，STL 约为 105 MB；2048 时约为 200 MB 和 420 MB；弯曲会使其大小翻倍。"
+      },
+      "relief_type": {
+        "name": "relief_type",
+        "tooltip": "low：适用于激光雕刻、CNC 和铭牌的浅雕刻。high：适用于 3D 打印件的较深雕刻。"
+      },
+      "relief_type_carving_depth_mm": {
+        "name": "carving_depth_mm"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具有确定性。更改它可请求在上次运行后连接的输出。"
+      },
+      "size_mm": {
+        "name": "size_mm",
+        "tooltip": "模型上照片较长边的长度，在任何弯曲之前以平面状态测量。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "STL",
+        "tooltip": null
+      },
+      "2": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "3": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "4": {
+        "name": "USDZ",
+        "tooltip": null
+      },
+      "5": {
+        "name": "3MF",
+        "tooltip": null
+      },
+      "6": {
+        "name": "depth_map",
+        "tooltip": "具有完整 16 位范围的深度图；保存图像（高级）会将其写入为 16 位 PNG。"
+      },
+      "7": {
+        "name": "预览",
+        "tooltip": null
+      }
+    }
+  },
   "MeshyMultiImageToModelNode": {
     "display_name": "Meshy：多图像转模型",
     "inputs": {
@@ -15765,6 +16119,44 @@
         "tooltip": null
       },
       "3": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyTextureN1Node": {
+    "description": "使用 Meshy N1，根据同一对象的 1 至 4 个参考视图为先前创建的模型生成纹理。",
+    "display_name": "Meshy：模型纹理（N1）",
+    "inputs": {
+      "enable_original_uv": {
+        "name": "enable_original_uv",
+        "tooltip": "使用模型原始的 UV，而不是生成新的 UV。启用后，Meshy 会保留上传模型中的现有纹理。如果模型没有原始 UV，输出质量可能不会很好。"
+      },
+      "extra_views": {
+        "name": "额外视图",
+        "tooltip": "同一对象的更多视图，顺序不限。与 front_view 合计最多 4 张图像。"
+      },
+      "front_view": {
+        "name": "front_view",
+        "tooltip": "Meshy 视为正面的视图。一张图像会为正面生成纹理，而背面保持空白；请在 extra_views 中添加背面和侧面视图，以获得真实的背面效果。"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id"
+      },
+      "model": {
+        "name": "model"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Meshy 任务 ID",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "2": {
         "name": "FBX",
         "tooltip": null
       }
@@ -19904,6 +20296,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "使用 OpenAI 的 GPT 模型生成文本回复。提供文本提示词，并可选择提供图像或文件作为上下文。",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "用于生成回复的模型。"
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "通过 OpenAI 的 GPT Image 2 端点同步生成图像。",
     "display_name": "OpenAI GPT Image 2",
@@ -19917,11 +20342,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "仅当 `size` 为“自定义”时使用。（仅限 GPT Image 2）必须为 16 的倍数。"
+        "tooltip": "仅在 `size` 为“自定义”时使用。必须为 16 的倍数。"
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "仅当 `size` 为“自定义”时使用。（仅限 GPT Image 2）必须为 16 的倍数。"
+        "tooltip": "仅在 `size` 为“自定义”时使用。必须为 16 的倍数。"
       },
       "image": {
         "name": "参考图像",
@@ -19952,7 +20377,7 @@
       },
       "size": {
         "name": "尺寸",
-        "tooltip": "图像尺寸"
+        "tooltip": "图像尺寸。选择“自定义”以使用自定义宽度和高度。"
       }
     },
     "outputs": {
@@ -21995,7 +22420,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "输出帧率。“source”会保持视频帧率，最高 60。更高帧率将通过插帧生成。输出超过 30 fps 的费用为两倍。"
+        "tooltip": "输出帧率。“source”会保持视频的帧率，最高为 60。更高的帧率将通过插帧生成。除 turbo 外，输出超过 30 fps 的费用会加倍。"
       },
       "target": {
         "name": "目标",
@@ -22003,7 +22428,7 @@
       },
       "turbo": {
         "name": "极速",
-        "tooltip": "以相同价格更快地放大，但细节会更柔和。"
+        "tooltip": "以更低的价格更快地放大，但细节会更柔和。"
       },
       "video": {
         "name": "视频",
@@ -22970,7 +23395,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "用于生成的模型。recraftv4_styles 模型专为风格一致的生成而构建，并且始终需要 style_id 或 style_references；recraftv4_1_flash 是最快且最便宜的模型，完全不支持任何风格。"
+        "tooltip": "用于生成的模型。recraftv4_styles 模型专为风格一致的生成而构建，且始终需要 style_id 或 style_references；recraftv4_1_flash 运行 Recraft V4.1 Flash V2，这是速度最快且成本最低的模型，并且完全不支持任何风格。"
       },
       "model_size": {
         "name": "size"
@@ -23081,6 +23506,14 @@
     "inputs": {
       "image": {
         "name": "图像"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical 会将形状分层叠放；cut_out 会生成永不重叠的形状，适用于绘图仪、乙烯基切割机和丝网印刷。"
+      },
+      "version": {
+        "name": "version",
+        "tooltip": "v1_pro（Vectorizer Pro）可生成更干净的 SVG，具有平滑曲线、直线和锐利的角，最适合文字和复杂形状。"
       }
     },
     "outputs": {
@@ -27512,6 +27945,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6：图像转模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "近似目标；结果可能有所不同。"
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry 仅返回无纹理网格，且仅提供 GLB 格式。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "image": {
+        "name": "图像",
+        "tooltip": "正视图。"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed 控制节点是否应重新运行；无论 seed 为何，结果均不具确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "金属度",
+        "tooltip": null
+      },
+      "4": {
+        "name": "法线",
+        "tooltip": null
+      },
+      "5": {
+        "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6：文本转模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "近似目标；结果可能有所不同。"
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "几何模式仅返回无纹理网格，且仅提供 GLB 格式。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "最多 1024 个字符。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed 控制节点是否应重新运行；无论 seed 为何，结果均不具确定性。"
+      },
+      "style": {
+        "name": "风格",
+        "tooltip": "qinghuaci 是青花瓷。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "使用腾讯的 Hy4 模型生成文本回复。提供文本提示词，并可选择提供一张或多张图像作为上下文。",
     "display_name": "腾讯 HY",
@@ -29133,7 +29697,7 @@
       },
       "face_limit": {
         "name": "面数限制",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x standard 约 140 万面，detailed 约 200 万面）。Tripo 会静默限制：v2.5 为 500,000，四边形网格为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -29180,6 +29744,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -29210,7 +29778,7 @@
       },
       "face_limit": {
         "name": "面数上限",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准模式约 140 万面，详细模式约 200 万面）。Tripo 会静默限制：v2.5 为 500,000，四边形网格为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -29253,6 +29821,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -29353,7 +29925,7 @@
       },
       "face_limit": {
         "name": "面数限制",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x standard 约 140 万面，detailed 约 200 万面）。Tripo 会静默限制：v2.5 为 500,000，四边形网格为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -29405,6 +29977,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30125,7 +30701,7 @@
       },
       "face_limit": {
         "name": "面数限制",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x standard 约 140 万面，detailed 约 200 万面）。Tripo 会静默限制：v2.5 为 500,000，四边形网格为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -30172,6 +30748,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30202,7 +30782,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准版约 140 万面，详细版约 200 万面）。Tripo 会静默限制：v2.5 为 500,000，四边形网格为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30245,6 +30825,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30269,8 +30853,7 @@
         "name": "模型任务ID"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "纹理模型：v3.0 用于由 v3.x 生成的网格，v2.5 用于由 v2.5 生成的网格。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30333,8 +30916,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "纹理模型：v3.0 用于由 v3.x 生成的网格，v2.5 用于由 v2.5 生成的网格。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
