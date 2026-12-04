@@ -76,11 +76,7 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 }
 
 /**
- * Which of the workspace's deployments, and Comfy Cloud, can run the open
- * workflow. Off, it loads nothing, asks nothing and marks nothing.
- * isChecking holds from each new check until every deployment it could not
- * check has had a re-check, the check fails with no re-check left, or a
- * sent check goes CHECKING_BACKSTOP_MS without an answer.
+ * Which deployments, and Comfy Cloud, can run the open workflow, and isChecking while that is still being settled.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
