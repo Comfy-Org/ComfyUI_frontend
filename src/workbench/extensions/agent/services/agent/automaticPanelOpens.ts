@@ -3,11 +3,12 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2
+const AUTOMATIC_OPENS_ENDED_STORAGE_KEY = 'Comfy.AgentPanel.autoOpenEnded'
 let reportedEndNotSaved = false
 
 /** Spends one of the visits on which the Agent panel may open by itself. */
 export function claimAutomaticActivationVisit(): boolean {
-  if (safeLocalStorage.backend !== 'localStorage') return false
+  if (automaticPanelOpensEnded()) return false
   const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
   if (!stored.ok) return false
   const storedVisits = Number(stored.value ?? 0)
@@ -23,8 +24,14 @@ export function claimAutomaticActivationVisit(): boolean {
   )
 }
 
-export function automaticActivationVisitsComplete(): boolean {
+function automaticPanelOpensEnded(): boolean {
   if (safeLocalStorage.backend !== 'localStorage') return true
+  const stored = safeLocalStorage.read(AUTOMATIC_OPENS_ENDED_STORAGE_KEY)
+  return !stored.ok || stored.value !== null
+}
+
+export function automaticActivationVisitsComplete(): boolean {
+  if (automaticPanelOpensEnded()) return true
   const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
   if (!stored.ok) return true
   const storedVisits = Number(stored.value ?? 0)
@@ -36,21 +43,18 @@ export function automaticActivationVisitsComplete(): boolean {
 /**
  * Closing the panel or declining the Agent is an answer: the panel never
  * opens by itself again. The user can still open it from the top bar.
- * Returns false when the answer could not be saved.
+ * A failed save is reported once.
  */
-export function endAutomaticActivationVisits(): boolean {
-  if (safeLocalStorage.backend !== 'localStorage') return true
-  const result = safeLocalStorage.setItem(
-    ACTIVATION_VISITS_STORAGE_KEY,
-    String(AUTOMATIC_ACTIVATION_VISITS)
+export function endAutomaticActivationVisits(): void {
+  if (safeLocalStorage.backend !== 'localStorage') return
+  const outcome = safeLocalStorage.write(
+    AUTOMATIC_OPENS_ENDED_STORAGE_KEY,
+    'true'
   )
-  if (result === 'ok') return true
-  if (!reportedEndNotSaved) {
-    reportedEndNotSaved = true
-    reportError(new Error(`Agent panel auto-open end not saved: ${result}`), {
-      surface: 'agent',
-      errorType: 'agent_panel_auto_open_end_not_saved'
-    })
-  }
-  return false
+  if (outcome.result === 'ok' || reportedEndNotSaved) return
+  reportedEndNotSaved = true
+  reportError(outcome.error, {
+    surface: 'agent',
+    errorType: 'agent_panel_auto_open_end_not_saved'
+  })
 }

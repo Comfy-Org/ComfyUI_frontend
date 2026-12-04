@@ -4,6 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   automaticActivationVisitsComplete,
+  claimAutomaticActivationVisit,
   endAutomaticActivationVisits
 } from './automaticPanelOpens'
 
@@ -17,18 +18,23 @@ describe('endAutomaticActivationVisits', () => {
   it('ends the automatic opens', () => {
     localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
 
-    expect(endAutomaticActivationVisits()).toBe(true)
+    endAutomaticActivationVisits()
+
     expect(automaticActivationVisitsComplete()).toBe(true)
+    expect(claimAutomaticActivationVisit()).toBe(false)
+    expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe('1')
   })
 
-  it('reports once and returns false when the answer cannot be saved', () => {
+  it('reports the storage error once when the answer cannot be saved', () => {
+    const denied = new DOMException('denied', 'SecurityError')
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('denied')
+      throw denied
     })
 
-    expect(endAutomaticActivationVisits()).toBe(false)
-    expect(endAutomaticActivationVisits()).toBe(false)
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+    endAutomaticActivationVisits()
+    endAutomaticActivationVisits()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(denied, {
       surface: 'agent',
       errorType: 'agent_panel_auto_open_end_not_saved'
     })

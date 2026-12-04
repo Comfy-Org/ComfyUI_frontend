@@ -249,7 +249,7 @@ describe('useAgentConsent', () => {
     await clickCardAction('reject')
     await request
 
-    expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe('2')
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe('true')
   })
 
   it('keeps the automatic opens when the card is dismissed without a decision', async () => {
@@ -261,7 +261,7 @@ describe('useAgentConsent', () => {
     useDialogStore().closeDialog({ key: 'agent-consent' })
     await request
 
-    expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe('1')
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('reports a rejection as the resolved decision', async () => {

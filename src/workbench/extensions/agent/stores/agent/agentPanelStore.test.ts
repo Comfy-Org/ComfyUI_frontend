@@ -125,8 +125,8 @@ describe('agentPanelStore engagement telemetry', () => {
 
       store.close(source)
 
-      expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe(
-        '2'
+      expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
+        'true'
       )
     }
   )
@@ -138,7 +138,7 @@ describe('agentPanelStore engagement telemetry', () => {
 
     window.dispatchEvent(new PageTransitionEvent('pagehide'))
 
-    expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe('1')
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('emits a restored open only once the rehydrated panel actually docks', async () => {
