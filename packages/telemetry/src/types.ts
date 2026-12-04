@@ -888,6 +888,7 @@ export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
   | 'tour_active'
   | 'dialog_open'
+  | 'shared_app_landing'
   | 'boot_undecided'
   | 'storage_unavailable'
   /** A new local user's first session: the Agent waits for the next launch. */

@@ -1,143 +1,286 @@
-import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
-import { ref } from 'vue'
-import { createI18n } from 'vue-i18n'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { fromAny } from '@total-typescript/shoehorn'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import {
+  chooseLandingInputs,
+  openSharedAppLanding,
+  saveLandingDraft,
+  useSharedAppLanding,
+  workflowExample
+} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import { api } from '@/scripts/api'
+import { useAppModeStore } from '@/stores/appModeStore'
 
-import SharedAppLanding from '@/platform/cloud/signedOutPreview/SharedAppLanding.vue'
-import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+const graph = vi.hoisted(() => ({ nodes: [] as LGraphNode[] }))
 
-const state = vi.hoisted(() => ({
-  guest: false,
-  historyCalls: 0,
-  assets: [] as unknown[],
-  outputsByAsset: new Map<string, unknown[]>()
-}))
-
-vi.mock(import('@/scripts/app'))
-
-vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
-  isSignedOutPreview: () => state.guest
-}))
-
-vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
-  blockForSignUp: () => false
-}))
-
-vi.mock<unknown>(
-  import('@/renderer/extensions/linearMode/useOutputHistory'),
-  () => ({
-    useOutputHistory: () => {
-      state.historyCalls += 1
+vi.mock<unknown>(import('@/scripts/app'), () => ({
+  app: {
+    get rootGraph() {
       return {
-        outputs: { items: ref(state.assets) },
-        allOutputs: (asset?: { id: string }) =>
-          (asset && state.outputsByAsset.get(asset.id)) ?? []
-      }
-    }
-  })
-)
-
-const i18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  messages: {
-    en: {
-      menu: { run: 'Run' },
-      sharedAppLanding: {
-        example: 'Made with {model}',
-        starting: 'Starting your run',
-        queued: 'Your run is in the queue',
-        running: 'Running now'
+        nodes: graph.nodes,
+        getNodeById: (id: unknown) =>
+          graph.nodes.find((node) => String(node.id) === String(id)) ?? null
       }
     }
   }
-})
+}))
 
-const video = fromAny<AugmentedResultItem, unknown>({
-  filename: 'MiniMax_H3_00001_.mp4',
-  type: 'output',
-  nodeId: '9'
-})
+vi.mock(import('@/scripts/api'))
 
-function renderLanding() {
-  return render(SharedAppLanding, {
-    global: {
-      plugins: [getActivePinia()!, i18n],
-      stubs: {
-        AppModeWidgetList: { template: '<div />' },
-        MediaOutputPreview: {
-          props: ['output'],
-          template:
-            '<div data-testid="shared-app-landing-result" :data-file="output.filename" />'
-        }
-      }
-    }
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
+  isSignedOutPreview: vi.fn(() => true)
+}))
+
+const GRAPH_ID = '11111111-1111-4111-8111-111111111111'
+
+interface WidgetSpec {
+  name: string
+  type: string
+  value?: string | number
+  label?: string
+}
+
+function makeNode(
+  id: number,
+  type: string,
+  widgets: WidgetSpec[],
+  mode = LGraphEventMode.ALWAYS
+): LGraphNode {
+  return fromAny<LGraphNode, unknown>({
+    id,
+    type,
+    mode,
+    widgets: widgets.map((widget) => ({
+      ...widget,
+      widgetId: `${GRAPH_ID}:${id}:${widget.name}` as WidgetId
+    }))
   })
 }
 
-describe('SharedAppLanding', () => {
-  beforeEach(() => {
-    state.guest = false
-    state.historyCalls = 0
-    state.assets = []
-    state.outputsByAsset = new Map()
-    useSharedAppLanding().value = {
+function idOf(nodeId: number, name: string): WidgetId {
+  return `${GRAPH_ID}:${nodeId}:${name}` as WidgetId
+}
+
+const MINIMAX_H3_TEMPLATE_ID = 'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e'
+
+function payload(
+  shareId = 'share1',
+  workflowJsonId?: string
+): SharedWorkflowPayload {
+  return {
+    assets: [],
+    listed: true,
+    name: 'Mouse to video',
+    publishedAt: null,
+    shareId,
+    workflowId: fromAny('workflow1'),
+    workflowJson: fromPartial<ComfyWorkflowJSON>({ id: workflowJsonId })
+  }
+}
+
+const prompt = { name: 'prompt', type: 'customtext', value: 'a mouse' }
+const loadImage = makeNode(1, 'LoadImage', [
+  { name: 'image', type: 'combo', value: 'mouse.png' },
+  { name: 'upload', type: 'button' }
+])
+const generator = makeNode(2, 'MiniMaxH3ImageToVideo', [
+  prompt,
+  { name: 'seed', type: 'number', value: 1 },
+  { name: 'resolution', type: 'combo', value: '768P' },
+  { name: 'duration', type: 'combo', value: 6 },
+  { name: 'aspect_ratio', type: 'combo', value: '1:1' }
+])
+const note = makeNode(3, 'Note', [{ name: 'text', type: 'textarea' }])
+const muted = makeNode(
+  4,
+  'CLIPTextEncode',
+  [{ name: 'text', type: 'textarea' }],
+  LGraphEventMode.NEVER
+)
+
+beforeEach(() => {
+  vi.mocked(api.fileURL).mockImplementation((route) => `/base${route}`)
+  graph.nodes = []
+  useAppModeStore().selectedInputs = []
+  vi.mocked(isSignedOutPreview).mockReturnValue(true)
+  useSharedAppLanding().value = null
+})
+
+describe('chooseLandingInputs', () => {
+  it.for([
+    {
+      title: 'prompt, two settings of its node, then the file pickers',
+      nodes: [loadImage, generator],
+      want: [
+        idOf(2, 'prompt'),
+        idOf(2, 'duration'),
+        idOf(2, 'aspect_ratio'),
+        idOf(1, 'image')
+      ]
+    },
+    {
+      title: 'nothing from notes or muted nodes',
+      nodes: [note, muted],
+      want: []
+    },
+    {
+      title: 'only file pickers when there is no prompt',
+      nodes: [loadImage],
+      want: [idOf(1, 'image')]
+    }
+  ])('picks $title', ({ nodes, want }) => {
+    expect(chooseLandingInputs(nodes).map(([id]) => id)).toEqual(want)
+  })
+
+  it("labels an input by the widget's label, then its name", () => {
+    const labelled = makeNode(5, 'CLIPTextEncode', [
+      { name: 'text', type: 'textarea', label: 'Describe it' }
+    ])
+    expect(chooseLandingInputs([labelled, loadImage])).toEqual([
+      [idOf(5, 'text'), 'Describe it'],
+      [idOf(1, 'image'), 'image']
+    ])
+  })
+})
+
+describe('workflowExample', () => {
+  it("serves a mapped workflow's example from the template's own preview", () => {
+    expect(workflowExample(MINIMAX_H3_TEMPLATE_ID)).toEqual({
+      src: '/base/templates/video_minimax_h3_i2v-1.webp',
+      model: 'MiniMax H3'
+    })
+  })
+
+  it.for(['22222222-2222-4222-8222-222222222222', undefined])(
+    'has no example for workflow %s',
+    (workflowId) => {
+      expect(workflowExample(workflowId)).toBeUndefined()
+    }
+  )
+})
+
+describe('openSharedAppLanding', () => {
+  it.for([
+    { guest: true, narrowScreen: true, returningGuest: false, opens: true },
+    { guest: true, narrowScreen: false, returningGuest: false, opens: false },
+    { guest: false, narrowScreen: true, returningGuest: true, opens: true },
+    { guest: false, narrowScreen: true, returningGuest: false, opens: false },
+    { guest: false, narrowScreen: false, returningGuest: true, opens: false }
+  ])(
+    'guest $guest, phone $narrowScreen, back from sign-up $returningGuest: opens $opens',
+    ({ guest, narrowScreen, returningGuest, opens }) => {
+      vi.mocked(isSignedOutPreview).mockReturnValue(guest)
+      graph.nodes = [generator]
+
+      expect(
+        openSharedAppLanding(payload(), { narrowScreen, returningGuest })
+      ).toBe(opens)
+      expect(useSharedAppLanding().value !== null).toBe(opens)
+    }
+  )
+
+  it("shows the author's app inputs when the share has them", () => {
+    graph.nodes = [loadImage, generator]
+    useAppModeStore().selectedInputs = [[idOf(2, 'prompt'), 'Prompt']]
+
+    openSharedAppLanding(payload(), { narrowScreen: true })
+
+    expect(useSharedAppLanding().value).toEqual({
       shareId: 'share1',
       title: 'Mouse to video',
-      inputs: [],
-      example: {
-        src: '/templates/video_minimax_h3_i2v-1.webp',
+      inputs: [[idOf(2, 'prompt'), 'Prompt']]
+    })
+  })
+
+  it.for(['a781503cf508', 'any-other-share'])(
+    'shows the template example on share %s of the MiniMax H3 workflow',
+    (shareId) => {
+      graph.nodes = [generator]
+
+      openSharedAppLanding(payload(shareId, MINIMAX_H3_TEMPLATE_ID), {
+        narrowScreen: true
+      })
+
+      expect(useSharedAppLanding().value?.example).toEqual({
+        src: '/base/templates/video_minimax_h3_i2v-1.webp',
         model: 'MiniMax H3'
-      }
+      })
     }
+  )
+
+  it('closes a landing left from an earlier share when it does not apply', () => {
+    graph.nodes = [generator]
+    openSharedAppLanding(payload(), { narrowScreen: true })
+
+    openSharedAppLanding(payload('share2'), { narrowScreen: false })
+
+    expect(useSharedAppLanding().value).toBeNull()
   })
+})
 
-  it('shows the workflow example before anything has run', () => {
-    renderLanding()
+describe('the draft kept across sign-up', () => {
+  function promptWidget(node: LGraphNode) {
+    return node.widgets?.find((widget) => widget.name === 'prompt')
+  }
 
-    expect(screen.getByTestId('shared-app-landing-example')).toBeTruthy()
-    expect(screen.getByText('Made with MiniMax H3')).toBeTruthy()
-    expect(screen.queryByTestId('shared-app-landing-result')).toBeNull()
-  })
+  function editPrompt(node: LGraphNode, value: string) {
+    const widget = promptWidget(node)
+    if (widget) widget.value = value
+  }
 
-  it("replaces the example with the visitor's finished video", () => {
-    state.assets = [fromAny<AssetItem, unknown>({ id: 'asset1' })]
-    state.outputsByAsset.set('asset1', [video])
+  it.for([
+    { shareId: 'share1', returningGuest: true, kept: true },
+    { shareId: 'share1', returningGuest: false, kept: false },
+    { shareId: 'share2', returningGuest: true, kept: false }
+  ])(
+    'restores the guest edit for $shareId when back from sign-up is $returningGuest: $kept',
+    ({ shareId, returningGuest, kept }) => {
+      const guestNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+      graph.nodes = [guestNode]
+      openSharedAppLanding(payload(), { narrowScreen: true })
+      editPrompt(guestNode, 'a glowing mouse')
+      saveLandingDraft()
 
-    renderLanding()
+      vi.mocked(isSignedOutPreview).mockReturnValue(false)
+      const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+      graph.nodes = [signedInNode]
+      openSharedAppLanding(payload(shareId), {
+        narrowScreen: true,
+        returningGuest
+      })
 
-    expect(screen.getByTestId('shared-app-landing-result').dataset.file).toBe(
-      'MiniMax_H3_00001_.mp4'
-    )
-    expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
-    expect(screen.queryByText('Made with MiniMax H3')).toBeNull()
-  })
+      expect(promptWidget(signedInNode)?.value).toBe(
+        kept ? 'a glowing mouse' : 'a mouse'
+      )
+    }
+  )
 
-  it('skips a newer run with no outputs yet and shows the latest finished one', () => {
-    state.assets = [
-      fromAny<AssetItem, unknown>({ id: 'pending' }),
-      fromAny<AssetItem, unknown>({ id: 'done' })
-    ]
-    state.outputsByAsset.set('done', [video])
+  it('restores the edit once', () => {
+    const guestNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+    graph.nodes = [guestNode]
+    openSharedAppLanding(payload(), { narrowScreen: true })
+    editPrompt(guestNode, 'a glowing mouse')
+    saveLandingDraft()
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    graph.nodes = [makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])]
+    openSharedAppLanding(payload(), {
+      narrowScreen: true,
+      returningGuest: true
+    })
 
-    renderLanding()
+    const again = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+    graph.nodes = [again]
+    openSharedAppLanding(payload(), {
+      narrowScreen: true,
+      returningGuest: true
+    })
 
-    expect(screen.getByTestId('shared-app-landing-result').dataset.file).toBe(
-      'MiniMax_H3_00001_.mp4'
-    )
-  })
-
-  it('never reads job history for a signed-out guest', () => {
-    state.guest = true
-
-    renderLanding()
-
-    expect(state.historyCalls).toBe(0)
-    expect(screen.getByTestId('shared-app-landing-example')).toBeTruthy()
+    expect(promptWidget(again)?.value).toBe('a mouse')
   })
 })

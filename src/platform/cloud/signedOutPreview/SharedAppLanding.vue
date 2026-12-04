@@ -13,9 +13,11 @@ import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutP
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
+import { getMediaType } from '@/renderer/extensions/linearMode/mediaTypes'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const { t } = useI18n()
 const landing = useSharedAppLanding()
@@ -33,6 +35,11 @@ const result = computed(() => {
   }
   return undefined
 })
+const resultVideoSrc = computed(() =>
+  result.value && getMediaType(result.value) === 'video'
+    ? resultItemUrl(result.value)
+    : undefined
+)
 const starting = ref(false)
 const running = computed(() => queueStore.runningTasks.length > 0)
 const waiting = computed(() => queueStore.pendingTasks.length > 0)
@@ -81,8 +88,19 @@ async function run() {
           )
         "
       >
+        <video
+          v-if="resultVideoSrc"
+          :src="resultVideoSrc"
+          autoplay
+          muted
+          loop
+          playsinline
+          controls
+          class="size-full object-contain"
+          data-testid="shared-app-landing-result-video"
+        />
         <MediaOutputPreview
-          v-if="result"
+          v-else-if="result"
           :output="result"
           mobile
           class="size-full object-contain"

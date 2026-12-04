@@ -20,6 +20,7 @@ import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent
 
 import type { ComfyExtension } from '@/types/comfy'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import type { EntryPath } from '@/platform/onboarding/onboardingTours'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
@@ -258,6 +259,7 @@ describe('AgentPanel extension flag gate', () => {
     releaseFirstRunScreen()
     isLocalFirstRun.value = false
     activeTour.value = null
+    useSharedAppLanding().value = null
     startupDecision = Promise.resolve(true)
     vi.spyOn(useOnboardingTourStore(), 'activeTour', 'get').mockImplementation(
       () => activeTour.value
@@ -1458,6 +1460,16 @@ describe('AgentPanel extension flag gate', () => {
         reason: 'dialog_open',
         arrange: () => {
           openDialog()
+        }
+      },
+      {
+        reason: 'shared_app_landing',
+        arrange: () => {
+          useSharedAppLanding().value = {
+            shareId: 'share1',
+            title: 'Mouse to video',
+            inputs: []
+          }
         }
       },
       {
