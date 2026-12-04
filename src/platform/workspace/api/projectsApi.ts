@@ -5,6 +5,7 @@ import type {
   ListProjectMemberCandidatesResponse,
   ListProjectMembersResponse,
   ListProjectsResponse,
+  ListWorkspaceAccessEventsData,
   Member,
   Project,
   ProjectMember,
@@ -20,8 +21,6 @@ import {
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 
-// Returns undefined for an id that would change the request path; callers
-// reject with invalidPathId() before any auth call.
 function pathId(id: string): string | undefined {
   if (id === '' || id === '.' || id === '..') return undefined
   return encodeURIComponent(id)
@@ -159,7 +158,7 @@ export const projectsApi = {
     }
   },
   async listAccessEvents(
-    params: { project_id?: string; after?: string; limit?: number } = {}
+    params: ListWorkspaceAccessEventsData['query'] = {}
   ): Promise<ListAccessEventsResponse> {
     const auth = await requestAuth()
     try {
