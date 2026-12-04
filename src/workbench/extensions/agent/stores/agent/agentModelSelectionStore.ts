@@ -241,8 +241,12 @@ export const useAgentModelSelectionStore = defineStore(
       if (state.value.threadId !== null) return
       regionDefaultChecked = true
       if (!needsRegionDefault()) return
+      const revisionBeforeProbe = saveRevision
       const inChina = await isInChina().catch(() => false)
-      if (!inChina || !needsRegionDefault()) return
+      // A pick made while the probe ran wins, and a turn already sending
+      // started on the server default, so leave its thread alone.
+      if (!inChina || saveRevision !== revisionBeforeProbe) return
+      if (useAgentSendGateStore().isSending || !needsRegionDefault()) return
       await save(CHINA_DEFAULT_SELECTION_ID)
     }
 

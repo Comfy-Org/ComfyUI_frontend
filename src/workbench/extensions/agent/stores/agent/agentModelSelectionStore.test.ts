@@ -12,9 +12,12 @@ import {
 } from './modelSelectionState'
 
 vi.mock(import('@/scripts/api'))
-const region = vi.hoisted(() => ({ inChina: false }))
+const region = vi.hoisted(() => ({
+  inChina: false,
+  pending: undefined as Promise<boolean> | undefined
+}))
 vi.mock(import('@comfyorg/account-ui/auth/regionProbe'), () => ({
-  isInChina: vi.fn(async () => region.inChina)
+  isInChina: vi.fn(() => region.pending ?? Promise.resolve(region.inChina))
 }))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
@@ -148,6 +151,7 @@ describe('agentModelSelectionStore', () => {
     vi.useRealTimers()
     fetchApi.mockReset()
     region.inChina = false
+    region.pending = undefined
   })
 
   it('loads features for a blank chat and defaults to server default_selection with no turn override', async () => {
@@ -487,6 +491,48 @@ describe('agentModelSelectionStore', () => {
         option_id: 'fast'
       })
       expect(preferencePuts()).toHaveLength(1)
+    })
+
+    it('keeps a pick the user made while the region probe was pending', async () => {
+      let resolveProbe!: (inChina: boolean) => void
+      region.pending = new Promise<boolean>((resolve) => {
+        resolveProbe = resolve
+      })
+      mockPreferenceRoutes(dialFeatures())
+      const store = useAgentModelSelectionStore()
+
+      await store.load(null)
+      const userPick = store.save('sonnet-5-5')
+      resolveProbe(true)
+
+      expect(await userPick).toEqual({ status: 'saved' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(store.selectedId).toBe('sonnet-5-5')
+      expect(
+        preferencePuts().map(
+          ([, init]) =>
+            (JSON.parse(String(init?.body)) as { option_id: string }).option_id
+        )
+      ).toEqual(['sonnet-5-5'])
+    })
+
+    it('does not save Fast while a turn is already sending', async () => {
+      let resolveProbe!: (inChina: boolean) => void
+      region.pending = new Promise<boolean>((resolve) => {
+        resolveProbe = resolve
+      })
+      mockPreferenceRoutes(dialFeatures())
+      const store = useAgentModelSelectionStore()
+
+      await store.load(null)
+      const releaseSend = useAgentSendGateStore().begin()
+      resolveProbe(true)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      releaseSend()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.selectedId).toBe('default')
+      expect(preferencePuts()).toHaveLength(0)
     })
 
     it('keeps a saved choice for a China caller', async () => {
