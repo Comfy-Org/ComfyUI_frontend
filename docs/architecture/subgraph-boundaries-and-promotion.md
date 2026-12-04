@@ -309,7 +309,7 @@ must choose before Phase 3 of the migration.
 
 The legacy system had three layers:
 
-1. **PromotionStore** (removed; formerly `src/stores/promotionStore.ts`): A
+1. **PromotionStore** (removed; formerly src/stores/promotionStore.ts): A
    ref-counted Pinia store mapping
    `graphId → subgraphNodeId → PromotedWidgetSource[]`. Tracked which interior
    widgets were promoted and provided O(1) `isPromotedByAny()` queries.
