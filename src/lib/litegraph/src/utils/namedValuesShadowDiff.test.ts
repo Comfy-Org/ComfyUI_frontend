@@ -63,7 +63,11 @@ describe('computeLegacyWidgetShadow', () => {
   )
 
   it('truncates a fractional array-like length, like configure()', () => {
-    const widgets = [makeWidget('steps'), makeWidget('seed')]
+    const widgets = [
+      makeWidget('steps'),
+      makeWidget('seed'),
+      makeWidget('prompt')
+    ]
     const shadow = computeLegacyWidgetShadow(widgets, {
       0: 30,
       1: 12345,
