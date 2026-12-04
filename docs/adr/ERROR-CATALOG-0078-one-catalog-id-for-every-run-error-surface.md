@@ -63,9 +63,10 @@ and a new rule, and no existing rule may match it.
 every surface says so. A hypothesis is labelled as one. No surface promises
 that the next run will work.
 
-**Agent knowledge lives outside this repo.** Agent hints, charge semantics and
-diagnosis steps are private and keyed by the same ids. This repo owns identity
-and user copy, and the agent's knowledge base owns prose for the model.
+**Agent prose lives outside this repo.** Agent hints and diagnosis prose are
+private and keyed by the same ids. This repo owns identity, semantic policy
+(including charge policy) and user copy. The agent's knowledge base owns prose
+for the model and renders the catalog's record without overriding its policy.
 
 ## Consequences
 
@@ -97,8 +98,8 @@ report reaches the agent. This ADR decides what the error is.
 - There is no exported, versioned catalog JSON for other consumers to vendor,
   and no `catalog_version` on envelopes.
 - There is no golden corpus of real error strings run through every production
-  matcher (frontend, cloud, MCP) in CI. Matcher semantics (case-insensitive,
-  first match in file order) are not yet pinned by a shared test.
+  matcher (frontend, cloud, MCP) in CI. Matcher semantics (including each rule's
+  case sensitivity and first-match ordering) are not yet pinned by a shared test.
 
 ## Alternatives considered
 
