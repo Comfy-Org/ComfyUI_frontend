@@ -63,10 +63,14 @@ const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
     : missingModelsOf(missingModelStore.visibleMissingModelCandidates ?? [])
 )
 
-const offer = workflowDeploymentOffer(
-  useDeploymentPickStore().deployments,
-  markFor,
-  openWorkflowForCheck(missingNodes)
+const deploymentPickStore = useDeploymentPickStore()
+const checkedWorkflow = openWorkflowForCheck(missingNodes)
+const offer = computed(() =>
+  workflowDeploymentOffer(
+    deploymentPickStore.deployments,
+    markFor,
+    checkedWorkflow
+  )
 )
 
 function row(key: string, names: readonly string[]): MissingItemsRow[] {
