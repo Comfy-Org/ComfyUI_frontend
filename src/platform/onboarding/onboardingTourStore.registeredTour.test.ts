@@ -1,3 +1,4 @@
+import { useAppMode } from '@/composables/useAppMode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { assert, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
@@ -327,5 +328,21 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     store.skip()
 
     expect(signal?.aborted).toBe(true)
+  })
+
+  it('starts an automatic tour it had blocked once its own context is lost', async () => {
+    const holds = ref(true)
+    registerTour('firstRun', () => Promise.resolve([step('run')]), holds)
+    const store = mountStore()
+    await store.startTour('firstRun')
+    useAppMode().setMode('app')
+    Object.assign(useAppModeStore(), { hasOutputs: true })
+    await nextTick()
+    expect(store.activeTour).toBe('firstRun')
+
+    holds.value = false
+    await nextTick()
+
+    expect(store.activeTour).toBe('appMode')
   })
 })

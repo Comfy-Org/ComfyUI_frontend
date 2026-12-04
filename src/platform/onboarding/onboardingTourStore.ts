@@ -330,8 +330,9 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     watch(
       () => tourHolds(entryPath),
       (holding) => {
-        if (!holding && activeTour.value === entryPath)
-          finish('skipped', { markSeen: false, skipReason: 'trigger_lost' })
+        if (holding || activeTour.value !== entryPath) return
+        finish('skipped', { markSeen: false, skipReason: 'trigger_lost' })
+        startEligibleTours()
       }
     )
   }
