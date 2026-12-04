@@ -1,7 +1,9 @@
+import { isSavableJsonValue } from './schema'
 import type {
   AssetMetadata,
   AssetMetadataProvider,
   AssetsService,
+  AttachedWidgetDefinition,
   CompletionItem,
   CompletionProvider,
   CompletionQuery,
@@ -10,6 +12,7 @@ import type {
   DocumentUid,
   EditorsService,
   InteractionRulesService,
+  JsonValue,
   MenuActionDefinition,
   MenuContext,
   MenusService,
@@ -20,7 +23,12 @@ import type {
   NodeRecord,
   NodeStatusOverlay,
   PackId,
+  PromptAssetsHelper,
+  TextCommandDefinition,
+  TextCommandEdit,
+  TextCommandInput,
   Unsubscribe,
+  WidgetNormalizeEvent,
   WidgetPresentation,
   WidgetRecord,
   WidgetTypeDefinition,
@@ -28,10 +36,48 @@ import type {
   WorkflowImporter
 } from './types'
 
+const PROTECTED_CORE_SLOT_TYPES = new Set([
+  'MODEL',
+  'CLIP',
+  'VAE',
+  'CONDITIONING',
+  'LATENT',
+  'IMAGE',
+  'MASK',
+  'CONTROL_NET',
+  'STYLE_MODEL',
+  'CLIP_VISION',
+  'CLIP_VISION_OUTPUT',
+  'UPSCALE_MODEL',
+  'GLIGEN',
+  'AUDIO',
+  'VIDEO',
+  'STRING',
+  'INT',
+  'FLOAT',
+  'BOOLEAN',
+  'COMBO',
+  '*'
+])
+
 export interface RegisteredWidgetType {
   readonly packId: PackId
   readonly type: string
   readonly definition: WidgetTypeDefinition
+}
+
+interface RegisteredAttachedWidget {
+  readonly packId: PackId
+  readonly nodeTypes: readonly string[]
+  readonly definition: AttachedWidgetDefinition
+}
+
+interface KeymapConflict {
+  readonly keybinding: string
+  readonly winnerPackId: PackId
+  readonly winnerCommandId: string
+  readonly shadowedPackId: PackId
+  readonly shadowedCommandId: string
 }
 
 export interface ResolvedMenuAction {
@@ -112,7 +158,11 @@ function bindAutoDispose(
 export interface ExtensionRegistries {
   createWidgetsService(packId: PackId, signal: AbortSignal): WidgetsService
   createEditorsService(packId: PackId, signal: AbortSignal): EditorsService
-  createAssetsService(packId: PackId, signal: AbortSignal): AssetsService
+  createAssetsService(
+    packId: PackId,
+    signal: AbortSignal,
+    uploader?: PromptAssetsHelper
+  ): AssetsService
   createMenusService(packId: PackId, signal: AbortSignal): MenusService
   createRulesService(
     packId: PackId,
@@ -124,9 +174,23 @@ export interface ExtensionRegistries {
     importer: WorkflowImporter,
     signal: AbortSignal
   ): Unsubscribe
+  setCustomTypeColor(
+    packId: PackId,
+    slotType: string,
+    color: string,
+    signal: AbortSignal
+  ): Unsubscribe
+  getCustomTypeColor(slotType: string): string | undefined
 
   getWidgetType(type: string): RegisteredWidgetType | undefined
   listWidgetTypes(): readonly RegisteredWidgetType[]
+  listAttachedWidgets(nodeType: string): readonly RegisteredAttachedWidget[]
+  executeTextCommand(
+    keybinding: string,
+    input: TextCommandInput,
+    options?: { readonly inputType?: string }
+  ): TextCommandEdit | undefined
+  getKeymapConflicts(): readonly KeymapConflict[]
   hasCompletionProviders(): boolean
   hasAssetMetadataProviders(): boolean
   onRegistryChange(listener: () => void): Unsubscribe
@@ -148,6 +212,8 @@ export interface ExtensionRegistries {
     node: NodeRecord,
     widget: WidgetRecord
   ): WidgetPresentation
+  dispatchNodeDoubleClick(doc: DocumentReader, nodeId: NodeId): void
+  normalizeWidgetValue(event: WidgetNormalizeEvent): JsonValue
   dispatchNodeDrop(
     doc: DocumentReader,
     nodeId: NodeId,
@@ -180,7 +246,10 @@ export function createExtensionRegistries(
   reportFailure: (packId: PackId, area: string, error: unknown) => void
 ): ExtensionRegistries {
   const widgetTypes = new Map<string, RegisteredWidgetType>()
+  const attachedWidgets: RegisteredAttachedWidget[] = []
   const completionProviders: OwnedEntry<CompletionProvider>[] = []
+  const textCommands: OwnedEntry<TextCommandDefinition>[] = []
+  const keymapConflicts: KeymapConflict[] = []
   const metadataProviders: OwnedEntry<AssetMetadataProvider>[] = []
   const menuActions: OwnedEntry<MenuActionDefinition>[] = []
   const connectionRules: OwnedEntry<
@@ -190,6 +259,16 @@ export function createExtensionRegistries(
   const presentationRules: OwnedEntry<
     (node: NodeRecord, widget: WidgetRecord) => WidgetPresentation | undefined
   >[] = []
+  const doubleClickListeners: OwnedEntry<
+    (event: { readonly doc: DocumentReader; readonly nodeId: NodeId }) => void
+  >[] = []
+  const widgetNormalizers: OwnedEntry<
+    (event: WidgetNormalizeEvent) => JsonValue | undefined
+  >[] = []
+  const customTypeColors = new Map<
+    string,
+    { readonly packId: PackId; readonly color: string }
+  >()
   const importers: OwnedEntry<WorkflowImporter>[] = []
   const overlays = new Map<string, OverlayEntry[]>()
   const overlayListeners = new Set<
@@ -263,6 +342,23 @@ export function createExtensionRegistries(
             notifyRegistryChange()
           }
         })
+      },
+      attachToNodeTypes(nodeTypes, definition) {
+        if (signal.aborted) return () => {}
+        const registered: RegisteredAttachedWidget = {
+          packId,
+          nodeTypes: [...nodeTypes],
+          definition: { ...definition, serialize: false }
+        }
+        attachedWidgets.push(registered)
+        notifyRegistryChange()
+        return bindAutoDispose(signal, () => {
+          const idx = attachedWidgets.indexOf(registered)
+          if (idx !== -1) {
+            attachedWidgets.splice(idx, 1)
+            notifyRegistryChange()
+          }
+        })
       }
     }
   }
@@ -283,13 +379,45 @@ export function createExtensionRegistries(
         return bindAutoDispose(signal, () =>
           removeOwned(completionProviders, entry)
         )
+      },
+      registerTextCommand(command) {
+        if (signal.aborted) return () => {}
+        const normalizedKey = command.keybinding.trim().toLowerCase()
+        const existingWinner = textCommands.find(
+          (item) => item.value.keybinding.trim().toLowerCase() === normalizedKey
+        )
+        const entry: OwnedEntry<TextCommandDefinition> = {
+          packId,
+          value: command
+        }
+        if (existingWinner) {
+          const conflict: KeymapConflict = {
+            keybinding: command.keybinding,
+            winnerPackId: existingWinner.packId,
+            winnerCommandId: existingWinner.value.id,
+            shadowedPackId: packId,
+            shadowedCommandId: command.id
+          }
+          keymapConflicts.push(conflict)
+          reportFailure(
+            packId,
+            `editors.textCommand.conflict:${command.keybinding}`,
+            new Error(
+              `Keybinding "${command.keybinding}" already claimed by "${existingWinner.packId}:${existingWinner.value.id}"`
+            )
+          )
+        }
+        textCommands.push(entry)
+        notifyRegistryChange()
+        return bindAutoDispose(signal, () => removeOwned(textCommands, entry))
       }
     }
   }
 
   function createAssetsService(
     packId: PackId,
-    signal: AbortSignal
+    signal: AbortSignal,
+    uploader?: PromptAssetsHelper
   ): AssetsService {
     return {
       registerMetadataProvider(provider) {
@@ -303,6 +431,17 @@ export function createExtensionRegistries(
         return bindAutoDispose(signal, () =>
           removeOwned(metadataProviders, entry)
         )
+      },
+      async upload(blob, options) {
+        if (!uploader) {
+          reportFailure(
+            packId,
+            'assets.upload',
+            new Error('Asset upload is not available in this host')
+          )
+          return undefined
+        }
+        return uploader.upload(blob, options)
       }
     }
   }
@@ -359,6 +498,29 @@ export function createExtensionRegistries(
         notifyRegistryChange()
         return bindAutoDispose(signal, () =>
           removeOwned(presentationRules, entry)
+        )
+      },
+      onNodeDoubleClick(listener) {
+        if (signal.aborted) return () => {}
+        const entry: OwnedEntry<
+          (event: {
+            readonly doc: DocumentReader
+            readonly nodeId: NodeId
+          }) => void
+        > = { packId, value: listener }
+        doubleClickListeners.push(entry)
+        return bindAutoDispose(signal, () =>
+          removeOwned(doubleClickListeners, entry)
+        )
+      },
+      registerWidgetNormalizer(rule) {
+        if (signal.aborted) return () => {}
+        const entry: OwnedEntry<
+          (event: WidgetNormalizeEvent) => JsonValue | undefined
+        > = { packId, value: rule }
+        widgetNormalizers.push(entry)
+        return bindAutoDispose(signal, () =>
+          removeOwned(widgetNormalizers, entry)
         )
       }
     }
@@ -508,35 +670,44 @@ export function createExtensionRegistries(
     return undefined
   }
 
+  function wrapMenuActionRun(
+    packId: PackId,
+    actionId: string,
+    runFn: MenuActionDefinition['run'],
+    ctx: MenuContext
+  ): (() => Promise<void>) | undefined {
+    if (!runFn) return undefined
+    return async () => {
+      try {
+        await runFn(ctx)
+      } catch (error) {
+        reportFailure(packId, `menus.run:${actionId}`, error)
+      }
+    }
+  }
+
   function resolveMenuAction(
     entry: OwnedEntry<MenuActionDefinition>,
     ctx: MenuContext
   ): ResolvedMenuAction | undefined {
     const { packId, value } = entry
+    const resolvedId = value.id ?? value.command?.id ?? ''
     try {
       if (value.when && !value.when(ctx)) return undefined
+      const labelSource = value.label ?? value.command?.label ?? resolvedId
       const label =
-        typeof value.label === 'function' ? value.label(ctx) : value.label
-      const children = value.children?.(ctx)
+        typeof labelSource === 'function' ? labelSource(ctx) : labelSource
       return {
         packId,
-        id: value.id,
+        id: resolvedId,
         group: value.group,
         order: value.order ?? 0,
         label,
-        run: value.run
-          ? async () => {
-              try {
-                await value.run?.(ctx)
-              } catch (error) {
-                reportFailure(packId, `menus.run:${value.id}`, error)
-              }
-            }
-          : undefined,
-        children
+        run: wrapMenuActionRun(packId, resolvedId, value.run, ctx),
+        children: value.children?.(ctx)
       }
     } catch (error) {
-      reportFailure(packId, `menus.resolve:${value.id}`, error)
+      reportFailure(packId, `menus.resolve:${resolvedId}`, error)
       return undefined
     }
   }
@@ -640,6 +811,100 @@ export function createExtensionRegistries(
     }
   }
 
+  function setCustomTypeColor(
+    packId: PackId,
+    slotType: string,
+    color: string,
+    signal: AbortSignal
+  ): Unsubscribe {
+    if (signal.aborted) return () => {}
+    const normalized = slotType.trim()
+    if (
+      !normalized ||
+      PROTECTED_CORE_SLOT_TYPES.has(normalized.toUpperCase())
+    ) {
+      reportFailure(
+        packId,
+        `defs.setTypeColor:${slotType}`,
+        new Error(
+          `Cannot override built-in ComfyUI slot type color "${slotType}"`
+        )
+      )
+      return () => {}
+    }
+    const existing = customTypeColors.get(normalized)
+    if (existing && existing.packId !== packId) {
+      reportFailure(
+        packId,
+        `defs.setTypeColor:${slotType}`,
+        new Error(
+          `Slot type color "${slotType}" is already owned by "${existing.packId}"`
+        )
+      )
+      return () => {}
+    }
+    const entry = { packId, color }
+    customTypeColors.set(normalized, entry)
+    notifyRegistryChange()
+    return bindAutoDispose(signal, () => {
+      if (customTypeColors.get(normalized) === entry) {
+        customTypeColors.delete(normalized)
+        notifyRegistryChange()
+      }
+    })
+  }
+
+  function executeTextCommand(
+    keybinding: string,
+    input: TextCommandInput,
+    options?: { readonly inputType?: string }
+  ): TextCommandEdit | undefined {
+    const normalized = keybinding.trim().toLowerCase()
+    // Overlap Rule 5: single-winner host keymap (first registered matching command wins)
+    for (const { packId, value } of textCommands) {
+      if (value.keybinding.trim().toLowerCase() !== normalized) continue
+      if (
+        value.inputTypes &&
+        options?.inputType !== undefined &&
+        !value.inputTypes.includes(options.inputType)
+      ) {
+        continue
+      }
+      try {
+        return value.apply(input)
+      } catch (error) {
+        reportFailure(packId, `editors.textCommand:${value.id}`, error)
+        return undefined
+      }
+    }
+    return undefined
+  }
+
+  function dispatchNodeDoubleClick(doc: DocumentReader, nodeId: NodeId): void {
+    for (const { packId, value } of doubleClickListeners) {
+      try {
+        value({ doc, nodeId })
+      } catch (error) {
+        reportFailure(packId, 'rules.onNodeDoubleClick', error)
+      }
+    }
+  }
+
+  function normalizeWidgetValue(event: WidgetNormalizeEvent): JsonValue {
+    let current = event.value
+    for (const { packId, value } of widgetNormalizers) {
+      try {
+        const next = value({ ...event, value: current })
+        if (next !== undefined && isSavableJsonValue(next)) {
+          current = next
+        }
+      } catch (error) {
+        reportFailure(packId, 'rules.widgetNormalizer', error)
+      }
+    }
+    return current
+  }
+
   return {
     createWidgetsService,
     createEditorsService,
@@ -648,8 +913,15 @@ export function createExtensionRegistries(
     createRulesService,
     createOverlayService,
     registerImporter,
+    setCustomTypeColor,
+    getCustomTypeColor: (slotType) =>
+      customTypeColors.get(slotType.trim())?.color,
     getWidgetType: (type) => widgetTypes.get(type),
     listWidgetTypes: () => [...widgetTypes.values()],
+    listAttachedWidgets: (nodeType) =>
+      attachedWidgets.filter((entry) => entry.nodeTypes.includes(nodeType)),
+    executeTextCommand,
+    getKeymapConflicts: () => [...keymapConflicts],
     hasCompletionProviders: () => completionProviders.length > 0,
     hasAssetMetadataProviders: () => metadataProviders.length > 0,
     onRegistryChange(listener) {
@@ -661,6 +933,8 @@ export function createExtensionRegistries(
     collectMenuActions,
     evaluateConnectionRules,
     evaluateWidgetPresentation,
+    dispatchNodeDoubleClick,
+    normalizeWidgetValue,
     dispatchNodeDrop,
     getNodeOverlay: computeOverlaySnapshot,
     onOverlayChange(listener) {

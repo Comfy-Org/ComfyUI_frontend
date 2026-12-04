@@ -1,13 +1,26 @@
+import type { ComponentsRegistry } from './components'
 import type { ExtApiHost } from './host'
+import type { PresentationRegistry } from './presentation'
+import type { PromptPipelineRegistry } from './promptPipeline'
+import type { ExtensionRegistries } from './registries'
+import { isSavableJsonValue } from './schema'
 import type {
+  AuditedEditRequest,
   BackendService,
   CommandsService,
+  CommandToken,
   DefinitionsService,
+  DocumentUid,
+  EditBuilder,
+  JsonValue,
   ModelsService,
+  NodeOverlayService,
   PackId,
   QueueService,
   SettingsService,
+  SettingToken,
   StorageService,
+  StorageToken,
   UiService,
   Unsubscribe
 } from './types'
@@ -63,6 +76,7 @@ function resolveScopedStorageFolder(
 
 export function createDefinitionsService(
   host: ExtApiHost,
+  registries: ExtensionRegistries,
   packId: PackId,
   signal: AbortSignal
 ): DefinitionsService {
@@ -72,6 +86,9 @@ export function createDefinitionsService(
     all: () => host.defs.all(),
     isTypeCompatible: (outType, inType) =>
       host.defs.isTypeCompatible(outType, inType),
+    setTypeColor: (slotType, color) =>
+      registries.setCustomTypeColor(packId, slotType, color, signal),
+    getTypeColor: (slotType) => registries.getCustomTypeColor(slotType),
     refresh: () => host.defs.refresh(),
     onRefreshed: (listener) =>
       bindAutoDispose(signal, () =>
@@ -88,9 +105,39 @@ export function createDefinitionsService(
 
 export function createQueueService(
   host: ExtApiHost,
+  presentation: PresentationRegistry,
+  promptPipeline: PromptPipelineRegistry,
+  components: ComponentsRegistry,
+  overlays: NodeOverlayService,
+  onAuditedEdit: (
+    req: AuditedEditRequest,
+    build: (tx: EditBuilder) => void
+  ) => void,
   packId: PackId,
   signal: AbortSignal
 ): QueueService {
+  const makePresentWriter = (docUid: DocumentUid) =>
+    presentation.createEphemeralWriter(packId, docUid, {
+      setStatus: (nodeId, status) => overlays.setStatus(docUid, nodeId, status),
+      setProgress: (nodeId, fraction) =>
+        overlays.setProgress(docUid, nodeId, fraction),
+      setEphemeralComponent: (nodeId, token, value) => {
+        const backend = host.documents.get(docUid)
+        if (!backend) return false
+        const validation = components.validateWrite(token.key, value)
+        if (!validation.ok || validation.persist) return false
+        return components.writeComponent(
+          backend,
+          token.key,
+          nodeId,
+          validation.parsed,
+          false,
+          validation.target
+        )
+      },
+      onAuditedEdit
+    })
+
   return {
     run: (docUid, options) => host.queue.run(docUid, options),
     interrupt: () => host.queue.interrupt(),
@@ -125,11 +172,23 @@ export function createQueueService(
           }
         })
       ),
+    onNodeExecuting: (listener) =>
+      host.queue.onNodeExecuting
+        ? bindAutoDispose(signal, () =>
+            host.queue.onNodeExecuting!((event) => {
+              try {
+                listener(event, makePresentWriter(event.docUid))
+              } catch (error) {
+                host.reportFailure(packId, 'queue.onNodeExecuting', error)
+              }
+            })
+          )
+        : () => {},
     onNodeExecuted: (listener) =>
       bindAutoDispose(signal, () =>
         host.queue.onNodeExecuted((event) => {
           try {
-            listener(event)
+            listener(event, makePresentWriter(event.docUid))
           } catch (error) {
             host.reportFailure(packId, 'queue.onNodeExecuted', error)
           }
@@ -144,7 +203,11 @@ export function createQueueService(
             host.reportFailure(packId, 'queue.onNodePreview', error)
           }
         })
-      )
+      ),
+    registerPromptTransform: (def) =>
+      promptPipeline.registerTransform(packId, def, signal),
+    registerLegacyVirtualResolver: (def) =>
+      promptPipeline.registerLegacyVirtualResolver(packId, def, signal)
   }
 }
 
@@ -192,15 +255,70 @@ export function createUiService(
   }
 }
 
+function isCommandToken(value: unknown): value is CommandToken {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '__tokenKind' in value &&
+    value.__tokenKind === 'CommandToken'
+  )
+}
+
+function isSettingToken(
+  value: unknown
+): value is SettingToken<string | number | boolean> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '__tokenKind' in value &&
+    value.__tokenKind === 'SettingToken'
+  )
+}
+
+function isStorageToken(value: unknown): value is StorageToken<JsonValue> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '__tokenKind' in value &&
+    value.__tokenKind === 'StorageToken'
+  )
+}
+
 export function createCommandsService(
   host: ExtApiHost,
   packId: PackId,
   signal: AbortSignal
 ): CommandsService {
+  const register: CommandsService['register'] = (
+    cmdOrToken:
+      | CommandToken
+      | {
+          readonly id: string
+          readonly label: string
+          readonly keybinding?: string
+          readonly scope?: 'global' | 'canvas'
+          run(): void | Promise<void>
+        },
+    runFn?: () => void | Promise<void>
+  ) => {
+    const cmd = isCommandToken(cmdOrToken)
+      ? {
+          id: cmdOrToken.id,
+          label: cmdOrToken.label,
+          keybinding: cmdOrToken.keybinding,
+          scope: cmdOrToken.scope,
+          run: runFn ?? (() => {})
+        }
+      : cmdOrToken
+    return bindAutoDispose(signal, () => host.commands.register(packId, cmd))
+  }
+
   return {
-    register: (cmd) =>
-      bindAutoDispose(signal, () => host.commands.register(packId, cmd)),
-    run: (id) => host.commands.run(id)
+    register,
+    run: (idOrToken) =>
+      host.commands.run(
+        typeof idOrToken === 'string' ? idOrToken : idOrToken.id
+      )
   }
 }
 
@@ -209,22 +327,63 @@ export function createSettingsService(
   packId: PackId,
   signal: AbortSignal
 ): SettingsService {
+  const get = ((
+    idOrToken: string | SettingToken<string | number | boolean>
+  ) => {
+    if (!isSettingToken(idOrToken)) return host.settings.get(idOrToken)
+    const raw = host.settings.get(idOrToken.id)
+    const parsed = idOrToken.schema.parse(raw)
+    return parsed !== undefined ? parsed : idOrToken.defaultValue
+  }) as SettingsService['get']
+
+  const set = (async (
+    idOrToken: string | SettingToken<string | number | boolean>,
+    value: JsonValue
+  ) => {
+    if (!isSettingToken(idOrToken)) {
+      await host.settings.set(idOrToken, value)
+      return
+    }
+    const parsed = idOrToken.schema.parse(value)
+    if (parsed === undefined) {
+      throw new TypeError(`Invalid value for setting "${idOrToken.id}"`)
+    }
+    await host.settings.set(idOrToken.id, parsed)
+  }) as SettingsService['set']
+
+  const onChange = ((
+    idOrToken: string | SettingToken<string | number | boolean>,
+    listener: (value: never, previous: never) => void
+  ) => {
+    const id = isSettingToken(idOrToken) ? idOrToken.id : idOrToken
+    return bindAutoDispose(signal, () =>
+      host.settings.onChange(id, (value, previous) => {
+        try {
+          if (isSettingToken(idOrToken)) {
+            const next = idOrToken.schema.parse(value) ?? idOrToken.defaultValue
+            const prev =
+              idOrToken.schema.parse(previous) ?? idOrToken.defaultValue
+            listener(next as never, prev as never)
+          } else {
+            listener(value as never, previous as never)
+          }
+        } catch (error) {
+          host.reportFailure(packId, `settings.onChange:${id}`, error)
+        }
+      })
+    )
+  }) as SettingsService['onChange']
+
   return {
     declare: (def) => {
       if (!signal.aborted) host.settings.declare(packId, def)
     },
-    get: (id) => host.settings.get(id),
-    set: (id, value) => host.settings.set(id, value),
-    onChange: (id, listener) =>
-      bindAutoDispose(signal, () =>
-        host.settings.onChange(id, (value, previous) => {
-          try {
-            listener(value, previous)
-          } catch (error) {
-            host.reportFailure(packId, `settings.onChange:${id}`, error)
-          }
-        })
-      )
+    register: (token) => {
+      if (!signal.aborted) host.settings.declare(packId, token.definition)
+    },
+    get,
+    set,
+    onChange
   }
 }
 
@@ -232,17 +391,43 @@ export function createStorageService(
   host: ExtApiHost,
   packId: PackId
 ): StorageService {
-  return {
-    async get(relativePath) {
-      const scoped = resolveScopedStoragePath(packId, relativePath)
+  const get = (async (pathOrToken: string | StorageToken<JsonValue>) => {
+    if (!isStorageToken(pathOrToken)) {
+      const scoped = resolveScopedStoragePath(packId, pathOrToken)
       if (!scoped) return undefined
       return host.storage.get(scoped)
-    },
-    async set(relativePath, text) {
-      const scoped = resolveScopedStoragePath(packId, relativePath)
+    }
+    const scoped = resolveScopedStoragePath(packId, pathOrToken.path)
+    if (!scoped) return pathOrToken.defaultValue
+    const rawText = await host.storage.get(scoped)
+    if (rawText === undefined) return pathOrToken.defaultValue
+    try {
+      const parsed = pathOrToken.parse(JSON.parse(rawText))
+      return parsed !== undefined ? parsed : pathOrToken.defaultValue
+    } catch {
+      return pathOrToken.defaultValue
+    }
+  }) as StorageService['get']
+
+  const set = (async (
+    pathOrToken: string | StorageToken<JsonValue>,
+    value: string | JsonValue
+  ) => {
+    if (!isStorageToken(pathOrToken)) {
+      const scoped = resolveScopedStoragePath(packId, pathOrToken)
       if (!scoped) return false
-      return host.storage.set(scoped, text)
-    },
+      return host.storage.set(scoped, String(value))
+    }
+    const scoped = resolveScopedStoragePath(packId, pathOrToken.path)
+    if (!scoped) return false
+    const parsed = pathOrToken.parse(value)
+    if (parsed === undefined || !isSavableJsonValue(parsed)) return false
+    return host.storage.set(scoped, JSON.stringify(parsed))
+  }) as StorageService['set']
+
+  return {
+    get,
+    set,
     async remove(relativePath) {
       const scoped = resolveScopedStoragePath(packId, relativePath)
       if (!scoped) return false

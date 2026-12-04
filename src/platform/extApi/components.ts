@@ -1,8 +1,10 @@
 import type { HostDocumentBackend } from './host'
+import { toFrozenSavable } from './schema'
 import type {
   ComponentRef,
   ComponentsService,
   ComponentTarget,
+  ComponentToken,
   DocumentUid,
   JsonValue,
   NodeId,
@@ -82,7 +84,7 @@ function isPlainJsonValue(
 }
 
 function cloneJson<T extends JsonValue>(value: T): T {
-  return structuredClone(value)
+  return toFrozenSavable(value) ?? structuredClone(value)
 }
 
 function transientStorageKey(
@@ -143,6 +145,35 @@ export function createComponentsRegistry(
           key: def.key,
           target: def.target
         }
+      },
+      register<
+        T extends JsonValue,
+        Target extends ComponentTarget,
+        Persist extends boolean
+      >(
+        token: ComponentToken<T, Target, Persist>
+      ): ComponentToken<T, Target, Persist> {
+        const entry: RegisteredComponentDef = {
+          packId,
+          key: token.key,
+          target: token.target,
+          parse: token.parse,
+          migrateLegacy: token.migrateLegacy,
+          persist: token.persist
+        }
+        if (!signal.aborted) {
+          definitions.set(token.key, entry)
+          signal.addEventListener(
+            'abort',
+            () => {
+              if (definitions.get(token.key) === entry) {
+                definitions.delete(token.key)
+              }
+            },
+            { once: true }
+          )
+        }
+        return token
       }
     }
   }

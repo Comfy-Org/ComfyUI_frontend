@@ -11,9 +11,12 @@ import type {
   JsonValue,
   LinkRecord,
   NodeDefInfo,
+  NodeExecutedEvent,
+  NodeExecutingEvent,
   NodeId,
   NodeRecord,
   PackId,
+  PromptAssetsHelper,
   SettingDefinition,
   TopBarBadgePatch,
   Unsubscribe,
@@ -55,7 +58,7 @@ export interface HostDocumentBackend {
     targetId: NodeId | WidgetId | DocumentUid
   ): Readonly<Record<string, unknown>> | undefined
 
-  runUndoStep<T>(fn: () => T): T
+  runUndoStep<T>(fn: () => T, options?: { readonly coalesceKey?: string }): T
   createNode(
     op: Extract<GraphOp, { op: 'addNode' }>
   ):
@@ -106,13 +109,8 @@ export interface ExtApiHost {
     ): Unsubscribe
     onRejected(listener: (docUid: DocumentUid) => void): Unsubscribe
     onPendingChanged(listener: (pending: number) => void): Unsubscribe
-    onNodeExecuted(
-      listener: (event: {
-        readonly docUid: DocumentUid
-        readonly nodeId: NodeId
-        readonly output: Readonly<Record<string, JsonValue>>
-      }) => void
-    ): Unsubscribe
+    onNodeExecuting?(listener: (event: NodeExecutingEvent) => void): Unsubscribe
+    onNodeExecuted(listener: (event: NodeExecutedEvent) => void): Unsubscribe
     onNodePreview(
       listener: (event: {
         readonly docUid: DocumentUid
@@ -222,6 +220,8 @@ export interface ExtApiHost {
   models: {
     list(folder: string): Promise<readonly string[] | undefined>
   }
+  assets?: PromptAssetsHelper
+  reportDeprecation?(packId: PackId, feature: string, detail: string): void
   reportFailure(
     packId: PackId,
     area: string,
