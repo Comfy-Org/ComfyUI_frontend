@@ -4,6 +4,8 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasSnippetStore } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+import { DEV_CANVAS_SNIPPETS } from '@/workbench/extensions/agent/canvasSnippets/devCanvasSnippets'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type {
@@ -29,6 +31,16 @@ export function useAskAgentAboutNodes() {
   ): Promise<void> {
     const question = text.trim()
     if (!panelStore.enabled || !question || !nodes.length) return
+    if (DEV_CANVAS_SNIPPETS) {
+      useCanvasSnippetStore().ask(
+        question,
+        nodes.map((node) => ({
+          id: String(node.id),
+          title: node.title || node.type
+        }))
+      )
+      return
+    }
     const activeWorkflow = workflowStore.activeWorkflow
     const request: AgentNodeAsk = {
       text: question,

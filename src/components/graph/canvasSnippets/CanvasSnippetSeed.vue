@@ -1,0 +1,61 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+import Button from '@comfyorg/design-system/button/Button'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createBounds } from '@/lib/litegraph/src/litegraph'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { SnippetStatus } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+import { useCanvasSnippetStore } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+
+import { seedGroups } from './snippetSeedGroups'
+
+const { t } = useI18n()
+const store = useCanvasSnippetStore()
+const canvasStore = useCanvasStore()
+
+const SEEDS: { status: SnippetStatus; question: string }[] = [
+  { status: 'working', question: 'Make it sharper' },
+  { status: 'done', question: 'Explain these settings' },
+  { status: 'needsYou', question: 'Upscale this' },
+  { status: 'failed', question: 'Why is this failing?' }
+]
+
+function seedAll(): void {
+  const lg = canvasStore.getCanvas()
+  const nodes: LGraphNode[] = lg.graph?.nodes ?? []
+  const groups = seedGroups(nodes, SEEDS.length)
+  store.clear()
+  groups.forEach((group, i) =>
+    store.seed(
+      SEEDS[i].question,
+      group.map((node) => ({
+        id: String(node.id),
+        title: node.title || node.type
+      })),
+      SEEDS[i].status
+    )
+  )
+  lg.deselectAll()
+  const bounds = createBounds(groups.flat())
+  if (bounds) lg.animateToBounds(bounds)
+}
+</script>
+
+<template>
+  <div
+    data-testid="canvas-snippet-seed"
+    class="pointer-events-auto fixed bottom-14 left-14 flex items-center gap-1 rounded-lg border border-border bg-background p-1 text-xs shadow-md"
+  >
+    <span class="px-1.5 text-muted-foreground">{{
+      t('agent.canvasSnippets.devSeed')
+    }}</span>
+    <Button size="sm" variant="secondary" @click="seedAll">
+      {{ t('agent.canvasSnippets.seedStates') }}
+    </Button>
+    <Button size="sm" variant="muted-textonly" @click="store.clear()">
+      {{ t('agent.canvasSnippets.clear') }}
+    </Button>
+  </div>
+</template>

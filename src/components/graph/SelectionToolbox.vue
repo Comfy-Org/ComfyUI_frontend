@@ -168,6 +168,7 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
+import { DEV_CANVAS_SNIPPETS } from '@/workbench/extensions/agent/canvasSnippets/devCanvasSnippets'
 import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -244,9 +245,11 @@ const showBypass = computed(
 const hasAnyNodeSelected = computed(() =>
   selectedItems.value.some(isLGraphNode)
 )
-// Cloud only for now: the local agent ships it after its own release check.
 const canAskAgent = computed(
-  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
+  () =>
+    (isCloud || DEV_CANVAS_SNIPPETS) &&
+    agentPanelStore.enabled &&
+    hasAnyNodeSelected.value
 )
 
 watch(
