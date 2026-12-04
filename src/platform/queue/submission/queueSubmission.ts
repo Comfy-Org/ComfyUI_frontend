@@ -378,7 +378,6 @@ export class QueueSubmission {
           const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
-          const runSentAt = Date.now()
           const p = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
@@ -444,6 +443,7 @@ export class QueueSubmission {
             break
           }
           if (submission && !api.clientId) break
+          const runSentAt = Date.now()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined

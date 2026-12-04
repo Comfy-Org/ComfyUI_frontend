@@ -76,10 +76,16 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     return startAskedAt.get(deploymentId) ?? null
   }
 
+  function forgetStartAsk(deploymentId: string, askedBefore?: number) {
+    if (askedBefore === undefined) startAskedAt.delete(deploymentId)
+    else startAskedAt.set(deploymentId, askedBefore)
+  }
+
   async function start(deploymentId: string): Promise<void> {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
+    const askedBefore = startAskedAt.get(deploymentId)
     startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
     let answered: string
@@ -92,6 +98,8 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
           surface: 'workspace',
           errorType: 'error_starting_deployment'
         })
+      } else {
+        forgetStartAsk(deploymentId, askedBefore)
       }
       dispatch({ type: 'refused', deploymentId, ...refusalOf(err) })
       return

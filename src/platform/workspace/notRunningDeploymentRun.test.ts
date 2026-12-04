@@ -8,6 +8,7 @@ import type {
   WorkspaceDeployment,
   WorkspaceDeploymentList
 } from '@/platform/workspace/api/workspaceApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
@@ -401,6 +402,20 @@ describe('handledNotRunningDeployment', () => {
     handledNotRunningDeployment(stoppedRefusal(), runSentAt)
 
     expect(statusOf(PICKED)).toBe('ready')
+  })
+
+  it('shows a Run sent before a refused Start as stopped once a ready listing replaced the row', async () => {
+    await loadListing('ready')
+    const runSentAt = Date.now()
+    vi.advanceTimersByTime(1)
+    vi.spyOn(workspaceApi, 'startDeployment').mockRejectedValue(
+      new WorkspaceApiError('Bad request', 409)
+    )
+    await useDeploymentStartStore().start(PICKED)
+
+    expect(handledNotRunningDeployment(stoppedRefusal(), runSentAt)).toBe(true)
+
+    expect(statusOf(PICKED)).toBe('stopped')
   })
 
   it('shows a Run sent after a Start and refused as stopped again', async () => {
