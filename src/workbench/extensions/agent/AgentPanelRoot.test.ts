@@ -319,11 +319,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
 })
 
 import type { ComposerReference } from './types/composerPrompt'
-import type {
-  AgentMessages,
-  CloudWorkflowEntry,
-  TurnId
-} from './schemas/agentApiSchema'
+import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
 import {
@@ -7514,8 +7510,10 @@ describe('AgentPanelRoot history', () => {
       expect(screen.queryByText(mismatchNotice())).toBeNull()
     })
 
-    function respondWithOffsetPagedWorkflows(laterPage: CloudWorkflowEntry[]) {
-      const page = (data: CloudWorkflowEntry[], hasMore: boolean) =>
+    function respondWithOffsetPagedWorkflows(
+      laterPage: { id: string; name: string }[]
+    ) {
+      const page = (data: typeof laterPage, hasMore: boolean) =>
         json(200, {
           data,
           pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
