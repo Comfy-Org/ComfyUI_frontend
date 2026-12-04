@@ -139,9 +139,10 @@ describe('useIssuesToastBuildOffer', () => {
     })
   })
 
-  it('offers nothing once the check settles that Comfy Cloud runs the workflow', () => {
+  it('shows no checking offer once the check finds Comfy Cloud runs the workflow', () => {
     loadDeployments(['Sketch Lab'])
-    marks.value = { cloud: RUNS, 'Sketch Lab': MISSING }
+    checking.value = true
+    marks.value = { cloud: RUNS, 'Sketch Lab': { kind: 'unknown' } }
 
     expect(useIssuesToastBuildOffer().offer.value).toBeNull()
   })

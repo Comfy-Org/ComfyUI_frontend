@@ -42,8 +42,21 @@ export function useIssuesToastBuildOffer() {
       }
     }
     if (workflowOffer.kind === 'noneRunIt') return { kind: 'create' }
-    return isChecking.value ? { kind: 'checking' } : null
+    return isChecking.value && !answeredWithoutOffer(deployments)
+      ? { kind: 'checking' }
+      : null
   })
+
+  function answeredWithoutOffer(
+    deployments: readonly { deployment_id: string }[]
+  ): boolean {
+    return (
+      markFor(null)?.kind === 'runs' ||
+      deployments.some(
+        ({ deployment_id }) => markFor(deployment_id)?.kind === 'runs'
+      )
+    )
+  }
 
   function open() {
     void openWorkflowNeedsDeploymentDialog('issues_toast')

@@ -28,6 +28,7 @@ import * as apiModule from '@/scripts/api'
 import { graphToPrompt } from '@/utils/executionUtil'
 
 import {
+  CHECKING_BACKSTOP_MS,
   useDeploymentCompatibility,
   workflowNodeTypes
 } from './useDeploymentCompatibility'
@@ -636,6 +637,41 @@ describe('useDeploymentCompatibility', () => {
     await failure.catch(() => {})
 
     await vi.waitFor(() => expect(isChecking.value).toBe(false))
+  })
+
+  it('stops checking once a check runs past the backstop without an answer', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    const { isChecking } = setup()
+
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS - 1)
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('is checking again when the same workflow is asked about after its switch turns back on', async () => {
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValueOnce({
+      ...answer,
+      deployments: []
+    })
+    const { isChecking } = setup()
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
+      false
+    await nextTick()
+    vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
+      true
+    await nextTick()
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(true))
   })
 
   it('is checking again when another workflow opens', async () => {
