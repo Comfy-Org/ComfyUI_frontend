@@ -39,7 +39,6 @@ test.describe(
       await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
 
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
       const panel = agentPanel.root
 
       // Type before staging the chip. The composer is a rich editor holding
