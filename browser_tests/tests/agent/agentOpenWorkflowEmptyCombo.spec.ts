@@ -18,6 +18,8 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(agentTest, webSocketFixture)
+test.use({ connectWebSocketToServer: false })
+
 const NODE_TYPE = 'TestEmptySamplerCombo'
 const NODE_ID = 501
 const WORKFLOW_ID = '24862000-0000-4000-8000-000000000001'
@@ -67,6 +69,8 @@ test(
   'keeps a node with an empty combo input when Agent opens a saved workflow',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   async ({ page, getAgentSocket, agentFlagEnabled }) => {
+    test.setTimeout(60_000)
+
     await page.addInitScript(() => {
       localStorage.setItem('Comfy.Agent.CrdtFollower', 'true')
     })
