@@ -660,7 +660,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   ) {
     if (!LiteGraph.vueNodesMode) return
 
-    const node = resolveNode(nodeId)
+    const node = resolveNode(nodeId, useApp().rootGraphOrUndefined)
     if (!node) return
 
     node.imgs = [element]

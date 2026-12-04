@@ -88,6 +88,7 @@ import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import type { TransformGizmoMode } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
 import type { ComponentWidget } from '@/types/domWidget'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useApp } from '@/scripts/appInstance'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const { widget, nodeId } = defineProps<{
@@ -97,7 +98,7 @@ const { widget, nodeId } = defineProps<{
 
 const node = useLiveGraphNode(() => {
   if (widget?.node) return widget.node
-  return nodeId ? resolveNode(nodeId) : null
+  return nodeId ? resolveNode(nodeId, useApp().rootGraphOrUndefined) : null
 })
 
 const { t } = useI18n()

@@ -10,12 +10,15 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
+import { app } from '@/scripts/app'
+
 import { createNode } from './createNode'
 import {
   getWidgetIdForNode,
   mapLiveWidgetsById,
   migrateWidgetsValues,
-  resolveNode
+  resolveNode,
+  resolveNodeWidget
 } from './litegraphUtil'
 
 const mockBringNodeToFront = vi.fn()
@@ -35,6 +38,27 @@ describe('resolveNode', () => {
 
   it('returns undefined when graph is undefined', () => {
     expect(resolveNode(1, undefined)).toBeUndefined()
+  })
+
+  it('does not fall back to rootGraph when graph is explicitly undefined', () => {
+    const rootGraph = new LGraph()
+    const rootNode = new LGraphNode('RootNode')
+    rootGraph.add(rootNode)
+
+    const rootGraphSpy = vi
+      .spyOn(app, 'rootGraph', 'get')
+      .mockReturnValue(rootGraph)
+    const rootGraphOrUndefinedSpy = vi
+      .spyOn(app, 'rootGraphOrUndefined', 'get')
+      .mockReturnValue(rootGraph)
+
+    try {
+      expect(resolveNode(rootNode.id, undefined)).toBeUndefined()
+      expect(resolveNode(rootNode.id, null)).toBeUndefined()
+    } finally {
+      rootGraphSpy.mockRestore()
+      rootGraphOrUndefinedSpy.mockRestore()
+    }
   })
 
   it('finds a node in the root graph', () => {
@@ -89,6 +113,48 @@ describe('resolveNode', () => {
 
     const targetNode = sg2._nodes[0]
     expect(resolveNode(targetNode.id, rootGraph)).toBe(targetNode)
+  })
+})
+
+describe('resolveNodeWidget', () => {
+  it('returns an empty tuple when graph is null', () => {
+    expect(resolveNodeWidget(1, 'w', null)).toEqual([])
+  })
+
+  it('returns an empty tuple when graph is undefined even if rootGraph has a matching node', () => {
+    const rootGraph = new LGraph()
+    const rootNode = new LGraphNode('RootNode')
+    const widget = rootNode.addWidget('text', 'w', 'val', () => {})
+    rootGraph.add(rootNode)
+
+    const rootGraphSpy = vi
+      .spyOn(app, 'rootGraph', 'get')
+      .mockReturnValue(rootGraph)
+    const rootGraphOrUndefinedSpy = vi
+      .spyOn(app, 'rootGraphOrUndefined', 'get')
+      .mockReturnValue(rootGraph)
+
+    try {
+      expect(resolveNodeWidget(rootNode.id, widget.name, undefined)).toEqual([])
+      expect(resolveNodeWidget(rootNode.id, undefined, undefined)).toEqual([])
+      expect(resolveNodeWidget(rootNode.id, widget.name, null)).toEqual([])
+    } finally {
+      rootGraphSpy.mockRestore()
+      rootGraphOrUndefinedSpy.mockRestore()
+    }
+  })
+
+  it('resolves node and widget from an available graph', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('TestNode')
+    const widget = node.addWidget('text', 'w', 'val', () => {})
+    graph.add(node)
+
+    expect(resolveNodeWidget(node.id, widget.name, graph)).toEqual([
+      node,
+      widget
+    ])
+    expect(resolveNodeWidget(node.id, undefined, graph)).toEqual([node])
   })
 })
 

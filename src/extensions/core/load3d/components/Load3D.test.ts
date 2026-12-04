@@ -159,7 +159,7 @@ describe('Load3D', () => {
       vi.mocked(resolveNode).mockReturnValue(createMockNode())
       renderLoad3D({ nodeId })
 
-      expect(resolveNode).toHaveBeenCalledWith(nodeId)
+      expect(resolveNode).toHaveBeenCalledWith(nodeId, undefined)
       expect(await screen.findByTestId('load3d-scene')).toBeInTheDocument()
     })
 
