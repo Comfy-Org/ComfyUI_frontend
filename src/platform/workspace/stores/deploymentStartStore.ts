@@ -75,8 +75,10 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
     dispatch({ type: 'requested', deploymentId })
+    let answered: string
     try {
-      await workspaceApi.startDeployment(workspaceId, deploymentId)
+      answered = (await workspaceApi.startDeployment(workspaceId, deploymentId))
+        .status
     } catch (err) {
       if (isUnanswered(err)) {
         reportError(err, {
@@ -88,12 +90,7 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       return
     }
     pickStore.followStart(deploymentId)
-    if (pickStore.isHeld(deploymentId)) {
-      pickStore.holdStatus(deploymentId, {
-        status: 'starting',
-        canStart: false
-      })
-    }
+    pickStore.holdStarted(deploymentId, answered)
     await pickStore.load()
     dispatch({ type: 'taken', deploymentId })
   }

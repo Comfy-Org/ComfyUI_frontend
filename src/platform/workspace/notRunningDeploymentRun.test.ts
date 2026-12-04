@@ -222,19 +222,44 @@ describe('handledNotRunningDeployment', () => {
     })
   })
 
-  it('stops showing the hold once its window has passed, even when the listing then fails', async () => {
+  it('keeps the deployment stopped when the listing after the window fails', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())
-    expect(statusOf(PICKED)).toBe('stopped')
     vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
       new Error('offline')
     )
 
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_CACHE_MS)
 
-    expect(statusOf(PICKED)).toBe('ready')
-    expect(useDeploymentPickStore().isHeld(PICKED)).toBe(false)
+    expect(statusOf(PICKED)).toBe('stopped')
+  })
+
+  it('follows a listing inside the window that shows the deployment stopped', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal(PICKED, 'stopping', {}))
+    vi.advanceTimersByTime(1)
+
+    await loadListing('stopped')
+
+    expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
+      status: 'stopped',
+      can_start: true
+    })
+    expect(useDeploymentPickStore().heldStatus(PICKED)).toBeNull()
+  })
+
+  it('asks ingest to check the refused deployment while its hold is open', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.advanceTimersByTime(1)
+
+    await loadListing('ready')
+
+    expect(workspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: [PICKED]
+    })
   })
 
   it('starts a new window for a refusal after an earlier hold expired', async () => {
@@ -265,20 +290,68 @@ describe('handledNotRunningDeployment', () => {
     expect(listDeployments).not.toHaveBeenCalled()
   })
 
-  it('shows the deployment as starting once its Start is taken, while the cached listing still says ready', async () => {
+  it('shows the status Start answered until a listing shows where the deployment got to', async () => {
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
       status: 'queued'
     })
+    vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
+      new Error('offline')
+    )
 
     await useDeploymentStartStore().start(PICKED)
 
     expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
-      status: 'starting',
+      status: 'queued',
       can_start: false
     })
+  })
+
+  it('shows the deployment ready once a listing inside the window says so after its Start', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
+      deployment_id: PICKED,
+      status: 'starting'
+    })
+    await useDeploymentStartStore().start(PICKED)
+    vi.advanceTimersByTime(1)
+
+    await loadListing('ready')
+
+    expect(statusOf(PICKED)).toBe('ready')
+  })
+
+  it('drops the hold when Start answers that the deployment is ready', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
+      deployment_id: PICKED,
+      status: 'ready'
+    })
+
+    await useDeploymentStartStore().start(PICKED)
+
+    expect(statusOf(PICKED)).toBe('ready')
+  })
+
+  it('keeps the started status when a Run sent before the Start is refused after it', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
+      deployment_id: PICKED,
+      status: 'starting'
+    })
+    vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
+      new Error('offline')
+    )
+    await useDeploymentStartStore().start(PICKED)
+
+    expect(handledNotRunningDeployment(stoppedRefusal())).toBe(true)
+
+    expect(statusOf(PICKED)).toBe('starting')
   })
 
   it('leaves the raw error and holds nothing when the refused deployment is not the picked one, even while the picked one is unready', async () => {

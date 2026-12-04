@@ -1,5 +1,9 @@
 import type { ReleaseUnsupportedPack } from '@comfyorg/ingest-types'
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
+import type {
+  DeploymentListingRechecks,
+  WorkspaceDeployment
+} from '@/platform/workspace/api/workspaceApi'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 
@@ -37,7 +41,8 @@ import {
   holdStatus as withHeldStatus,
   isHeldAt,
   releaseHeldStatuses,
-  withHeldStatuses
+  withHeldStatuses,
+  withoutHold
 } from '@/platform/workspace/heldDeploymentStatus'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -69,11 +74,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const heldStatuses = shallowRef<HeldStatuses>(new Map())
   const deployments = computed(() =>
     'deployments' in state.value
-      ? withHeldStatuses(
-          state.value.deployments,
-          heldStatuses.value,
-          Date.now()
-        )
+      ? withHeldStatuses(state.value.deployments, heldStatuses.value)
       : []
   )
 
@@ -92,10 +93,21 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       deploymentId,
       setTimeout(() => {
         holdTimers.delete(deploymentId)
-        heldStatuses.value = releaseHeldStatuses(heldStatuses.value, Date.now())
         void load()
       }, DEPLOYMENT_LISTING_CACHE_MS)
     )
+  }
+
+  /** Follows a taken Start on a held row with the status Start answered, since the cached listing may not show it yet. */
+  function holdStarted(deploymentId: string, answered: string) {
+    if (!heldStatuses.value.has(deploymentId)) return
+    const status = zWorkspaceDeployment.shape.status.safeParse(answered)
+    if (!status.success || status.data === 'ready') {
+      heldStatuses.value = withoutHold(heldStatuses.value, deploymentId)
+      clearHoldTimers(heldStatuses.value)
+      return
+    }
+    holdStatus(deploymentId, { status: status.data, canStart: false })
   }
 
   const holdTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -108,8 +120,16 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
   }
 
-  function isHeld(deploymentId: string): boolean {
-    return isHeldAt(heldStatuses.value, deploymentId, Date.now())
+  function openHolds(now: number): string[] {
+    return [...heldStatuses.value.keys()].filter((deploymentId) =>
+      isHeldAt(heldStatuses.value, deploymentId, now)
+    )
+  }
+
+  function heldStatus(
+    deploymentId: string
+  ): WorkspaceDeployment['status'] | null {
+    return heldStatuses.value.get(deploymentId)?.status ?? null
   }
   const pickedDeploymentId = computed(() =>
     'pickedDeploymentId' in state.value ? state.value.pickedDeploymentId : null
@@ -287,7 +307,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     let requestedAt = Date.now()
     const event = await listingEvent(
       id,
-      [...requestBeforeStart.keys()],
+      {
+        startedDeploymentIds: [...requestBeforeStart.keys()],
+        refusedDeploymentIds: openHolds(Date.now())
+      },
       retryDelaysMs,
       () => workspaceStore.workspaceId === id,
       (err) => noteLoadFailure(id, err),
@@ -299,7 +322,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (workspaceChangedMeanwhile) return
     if (event.type === 'loaded') forgetSettledStarts(request, event.deployments)
     if (applyAnswer(id, request, event) && event.type === 'loaded') {
-      heldStatuses.value = releaseHeldStatuses(heldStatuses.value, requestedAt)
+      heldStatuses.value = releaseHeldStatuses(
+        heldStatuses.value,
+        requestedAt,
+        event.deployments
+      )
       clearHoldTimers(heldStatuses.value)
     }
   }
@@ -682,7 +709,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     loadOnce,
     followStart,
     holdStatus,
-    isHeld,
+    heldStatus,
+    holdStarted,
     bootOnComfyCloud,
     forgetGonePick,
     pick,
@@ -697,7 +725,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
 async function listingEvent(
   workspaceId: string,
-  startedDeploymentIds: readonly string[],
+  rechecks: DeploymentListingRechecks,
   retryDelaysMs: readonly number[],
   stillWanted: () => boolean,
   onFailure: (err: unknown) => void,
@@ -707,7 +735,7 @@ async function listingEvent(
     onAttempt()
     try {
       return loadedEvent(
-        await workspaceApi.listDeployments(workspaceId, startedDeploymentIds)
+        await workspaceApi.listDeployments(workspaceId, rechecks)
       )
     } catch (err) {
       const retriesLeft = attempt < retryDelaysMs.length
