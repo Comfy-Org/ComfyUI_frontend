@@ -2305,12 +2305,10 @@ function knownWorkflowIdForChat(id: string): string | undefined {
     (session) => session.id === id
   )?.workflowId
   if (sessionWorkflowId !== undefined) return sessionWorkflowId
-  if (threadId.value === id)
-    return (
-      conversationStore.latestWorkflowId ??
-      conversationStore.recallKnownChat(id)?.latestWorkflowId
-    )
-  return conversationStore.recallKnownChat(id)?.latestWorkflowId
+  const knownWorkflowId =
+    conversationStore.recallKnownChat(id)?.latestWorkflowId
+  if (knownWorkflowId !== undefined) return knownWorkflowId
+  return threadId.value === id ? conversationStore.latestWorkflowId : undefined
 }
 
 function rememberedOpenChatFor(workflowId: string): string | undefined {
@@ -2364,8 +2362,15 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   loadThread,
   isThreadMissing: (id) => isThreadDeleted(id) || history.isDeleted(id),
   showBlankChat: showBlankChatForVisibleWorkflow,
-  trackThreadStarted: () =>
-    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' }),
+  trackThreadStarted: () => {
+    if (
+      !conversationStore.hasPendingSendForBlankChat(
+        conversationStore.activeBlankChatId
+      )
+    )
+      provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
+  },
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -2380,14 +2385,20 @@ const {
 } = workflowChatFollow
 
 watch(
-  [threadId, boundWorkflowId, editableWorkflowId],
+  [
+    threadId,
+    boundWorkflowId,
+    editableWorkflowId,
+    () => conversationStore.latestWorkflowId
+  ],
   ([id, workflowId, targetWorkflowId]) => {
     if (
       id !== null &&
       workflowId !== null &&
       (workflowId === targetWorkflowId ||
         (selectedTarget.value !== null &&
-          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId))
+          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId)) &&
+      knownWorkflowIdForChat(id) === workflowId
     )
       openChats.remember(workflowId, id)
   },
@@ -2398,11 +2409,12 @@ watch(
   threadId,
   (id, previousId) => {
     if (id === null || previousId !== null) return
+    if (workflowChatFollow.isOpeningThread(id)) return
     const title = provisionalTitles.value.get(
       conversationStore.activeBlankChatId
     )
     if (title === undefined) return
-    if (!workflowChatFollow.isOpeningThread(id)) history.rename(id, title)
+    history.rename(id, title)
     provisionalTitles.value.delete(conversationStore.activeBlankChatId)
   },
   { immediate: true, flush: 'sync' }

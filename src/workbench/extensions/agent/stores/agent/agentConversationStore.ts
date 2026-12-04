@@ -3252,6 +3252,8 @@ export const useAgentConversationStore = defineStore(
       tags?: string[]
       workflowReferences?: WorkflowReference[]
     }): void {
+      if (threadId.value === input.threadId && input.workflowId !== undefined)
+        latestWorkflowId.value = input.workflowId
       let known = knownChats.get(input.threadId)
       if (!known && !input.createdHere) return
       known ??= {

@@ -9431,8 +9431,59 @@ describe('AgentPanelRoot history', () => {
           name: 'second'
         })
         await vi.waitFor(() =>
-          expect(useAgentOpenChatsStore().recall('wf-second')).toBe('th-first')
+          expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
         )
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+
+        useAgentOpenChatsStore().remember('wf-second', 'th-first')
+        await useWorkflowService().openWorkflow(first)
+        useAgentPanelStore().setWorkflowTarget(first)
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+      })
+
+      it('does not let a rebound transport poison openChats and pass as confirmed when the current thread has no workflow id', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-legacy-rebind'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-legacy-rebind'
+        })
+        workflowStore.activeWorkflow = first
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-legacy',
+              title: 'Legacy chat',
+              last_message_at: '2026-12-03T19:30:00Z'
+            })
+          ],
+          { 'th-legacy': {} }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await openHistory()
+        await userEvent.click(
+          await screen.findByRole('button', { name: /Legacy chat/ })
+        )
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-legacy')
+        )
+        useAgentPanelStore().setWorkflowTarget(first)
+
+        dispatchApiEvent('agent_active_tab', {
+          thread_id: 'th-legacy',
+          workflow_id: 'wf-second',
+          name: 'second'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
+        )
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
 
         await useWorkflowService().openWorkflow(first)
         useAgentPanelStore().setWorkflowTarget(first)
@@ -9441,6 +9492,43 @@ describe('AgentPanelRoot history', () => {
 
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+      })
+
+      it('preserves a blank chat provisional title when a tentative follow is rejected', async () => {
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-title'
+        })
+        workflowStore.activeWorkflow = second
+        const { loadedThreads } = stubWorkflowBoundHistory([], {
+          'th-unlisted': { workflowId: 'wf-first' }
+        })
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.newChatTitle')
+          })
+        )
+        const renameInput = await screen.findByRole('textbox', {
+          name: i18n.global.t('g.rename')
+        })
+        await userEvent.type(renameInput, 'Planned second chat{Enter}')
+        expect(
+          screen.getByRole('button', { name: 'Planned second chat' })
+        ).toBeVisible()
+
+        useAgentOpenChatsStore().remember('wf-second', 'th-unlisted')
+
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(loadedThreads).toContain('th-unlisted')
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+        expect(
+          screen.getByRole('button', { name: 'Planned second chat' })
+        ).toBeVisible()
       })
 
       it('does not swap a newly saved imported tab onto an older chat from a stale path binding', async () => {
