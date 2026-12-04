@@ -19,8 +19,10 @@ import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import { VUE_NODE_HEADER_HEIGHT } from '@/renderer/core/layout/slots/derivedSlotAnchors'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import type { PxThemeToken } from '@comfyorg/theme-core/themePresetSchema'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import { pointInBounds } from '@/renderer/core/layout/utils/layoutMath'
 
@@ -88,21 +90,31 @@ export function calculateInputSlotPosFromSlot(
   // Default vertical slots
   const offsetX = litegraph().NODE_SLOT_HEIGHT * 0.5
   const nodeOffsetY = context.slotStartY || 0
-  let slotIndex = -1
   const inputIndex = context.inputs.indexOf(input)
   if (inputIndex === -1) return [nodeX, nodeY]
-  if (!input.pos && !(context.widgets?.length && isWidgetInputSlot(input))) {
-    slotIndex = 0
-    for (const [index, slot] of context.inputs.entries()) {
-      if (index >= inputIndex) break
-      if (!slot.pos && !(context.widgets?.length && isWidgetInputSlot(slot))) {
-        slotIndex++
-      }
-    }
-  }
+  const slotIndex = isDefaultVerticalInput(context, input)
+    ? countDefaultVerticalInputsBefore(context, inputIndex)
+    : -1
   const slotY = (slotIndex + 0.7) * litegraph().NODE_SLOT_HEIGHT
 
   return [nodeX + offsetX, nodeY + slotY + nodeOffsetY]
+}
+
+function isDefaultVerticalInput(
+  context: SlotPositionContext,
+  slot: INodeInputSlot
+): boolean {
+  return !slot.pos && !(context.widgets?.length && isWidgetInputSlot(slot))
+}
+
+function countDefaultVerticalInputsBefore(
+  context: SlotPositionContext,
+  inputIndex: number
+): number {
+  const inputs: readonly (INodeInputSlot | undefined)[] = context.inputs
+  return inputs
+    .slice(0, inputIndex)
+    .filter((slot) => slot && isDefaultVerticalInput(context, slot)).length
 }
 
 /**
@@ -198,6 +210,18 @@ function getVueSlotPosition(
   )
 }
 
+function themeLength(name: PxThemeToken) {
+  return themePx(useThemeStore().activeTheme.cssTokens, name)
+}
+
+function headerHeight() {
+  return themeLength('node-header-height')
+}
+
+function slotInset() {
+  return themeLength('node-slot-inset')
+}
+
 function getDerivedSlotAnchor(
   node: LGraphNode,
   slotIndex: number,
@@ -206,7 +230,7 @@ function getDerivedSlotAnchor(
   if (node.flags.collapsed)
     return {
       x: isInput ? 0 : node.renderingSize[0],
-      y: VUE_NODE_HEADER_HEIGHT / 2 - litegraph().NODE_TITLE_HEIGHT
+      y: headerHeight() / 2 - litegraph().NODE_TITLE_HEIGHT
     }
   if (!node.graph) return undefined
   return layoutStore.derivedSlotAnchorOf(
@@ -246,18 +270,17 @@ function calculateVueInputSlotPosition(
   const input = node.inputs.at(slotIndex)
   if (!input) return [nodeX, nodeY]
 
+  const x = nodeX + slotInset()
   const widgetSlotY = getWidgetSlotY(node, input)
   if (widgetSlotY !== undefined) {
-    return [nodeX, getVueNodeContentY(node, nodeY) + widgetSlotY]
+    return [x, getVueNodeContentY(node, nodeY) + widgetSlotY]
   }
 
-  const renderedIndex = node.inputs
+  const inputs: readonly (INodeInputSlot | undefined)[] = node.inputs
+  const renderedIndex = inputs
     .slice(0, slotIndex)
-    .filter((candidate) => !isWidgetInputSlot(candidate)).length
-  return [
-    nodeX,
-    getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)
-  ]
+    .filter((candidate) => candidate && !isWidgetInputSlot(candidate)).length
+  return [x, getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)]
 }
 
 function getWidgetSlotY(
@@ -285,7 +308,7 @@ function calculateVueOutputSlotPosition(
   }
 
   return [
-    nodeX + nodeWidth,
+    nodeX + nodeWidth - slotInset(),
     getVueNodeContentY(node, nodeY) + getVueSlotY(node, slotIndex)
   ]
 }
@@ -298,9 +321,8 @@ function getVueSlotY(node: LGraphNode, slotIndex: number): number {
 }
 
 function getVueNodeContentY(node: LGraphNode, nodeY: number): number {
-  return node.title_mode === TitleMode.NO_TITLE
-    ? nodeY - litegraph().NODE_TITLE_HEIGHT
-    : nodeY + VUE_NODE_HEADER_HEIGHT - litegraph().NODE_TITLE_HEIGHT
+  const header = node.title_mode === TitleMode.NO_TITLE ? 0 : headerHeight()
+  return nodeY + header - litegraph().NODE_TITLE_HEIGHT
 }
 
 export function getSlotLayout(

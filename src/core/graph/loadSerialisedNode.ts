@@ -25,15 +25,14 @@ export function loadSerialisedNode(
   {
     resetInvalidValues = false,
     snapTo = LiteGraph.alwaysSnapToGrid ? graph.getSnapToGridSize() : 0,
+    construct = (info: ISerialisedNode): LGraphNode =>
+      LiteGraph.createNode(info.type, info.title) ??
+      createMissingNode(info.type, '', info),
     configure = (node: LGraphNode, info: ISerialisedNode) =>
       node.configure(info)
   } = {}
 ): LGraphNode {
-  const node =
-    'configuredNode' in info
-      ? info.configuredNode
-      : (LiteGraph.createNode(info.type, info.title) ??
-        createMissingNode(info.type, '', info))
+  const node = 'configuredNode' in info ? info.configuredNode : construct(info)
 
   if (!('configuredNode' in info)) {
     node.id = toNodeId(info.id)
