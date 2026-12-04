@@ -237,6 +237,21 @@ describe('MediaAssetFilterMenu', () => {
     expect(searchInput).toHaveFocus()
   })
 
+  it('divides the media type and date groups when search matches both', async () => {
+    const { user } = renderMenu()
+    await openMenu(user)
+    const searchInput = screen.getByRole('textbox', { name: 'Filter by' })
+
+    await user.type(searchInput, 'e')
+    expect(screen.getByText('Media type')).toBeVisible()
+    expect(screen.getByText('Date')).toBeVisible()
+    expect(screen.getAllByRole('separator')).toHaveLength(2)
+
+    await user.clear(searchInput)
+    await user.type(searchInput, 'past')
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+  })
+
   it('shows an empty state when no filter options match', async () => {
     const { user } = renderMenu()
     await openMenu(user)

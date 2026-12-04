@@ -454,7 +454,7 @@
 </template>
 
 <script setup lang="ts">
-import { useAsyncState } from '@vueuse/core'
+import { useAsyncState, whenever } from '@vueuse/core'
 import {
   computed,
   markRaw,
@@ -627,32 +627,46 @@ const openTutorial = (template: TemplateInfo) => {
   }
 }
 
+const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
+
 // Get navigation items from the store, with skeleton items while loading
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   // Show skeleton navigation items while loading
   if (isLoading.value) {
     return [
       {
-        id: 'skeleton-all',
+        id: 'placeholder:all',
         label: 'All Templates',
         icon: 'icon-[lucide--layout-grid]'
       },
       {
-        id: 'skeleton-basics',
+        id: 'placeholder:basics',
         label: 'Basics',
         icon: 'icon-[lucide--graduation-cap]'
       },
       {
         title: 'Generation Type',
         items: [
-          { id: 'skeleton-1', label: '...', icon: 'icon-[lucide--loader-2]' },
-          { id: 'skeleton-2', label: '...', icon: 'icon-[lucide--loader-2]' }
+          {
+            id: 'placeholder:1',
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          },
+          {
+            id: 'placeholder:2',
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          }
         ]
       },
       {
         title: 'Closed Source Models',
         items: [
-          { id: 'skeleton-3', label: '...', icon: 'icon-[lucide--loader-2]' }
+          {
+            id: 'placeholder:3',
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          }
         ]
       }
     ]
@@ -1379,13 +1393,14 @@ async function resolveTemplateAssetInventory(
     prepared.sourceModule === 'default'
       ? resolveTemplateInputAssets(templateId, () => window.__comfyDesktop2)
       : Promise.resolve<readonly ComfyTemplateInputAsset[]>([])
-  const [availability, folderPaths, inputAssets] = await Promise.all([
+  const [availability, loadedFolderPaths, inputAssets] = await Promise.all([
     resolveModelAvailability(requirements.map(({ model }) => model)),
     requirements.length > 0 && modelDownloadNeedsFolderPaths()
-      ? loadFolderPathsOnce().catch(() => ({}))
+      ? loadFolderPathsOnce()
       : Promise.resolve({}),
     inputAssetsPromise
   ])
+  const folderPaths = loadedFolderPaths ?? {}
   return { requirements, availability, folderPaths, inputAssets }
 }
 
@@ -1620,6 +1635,16 @@ const activeDetailCloudUrl = computed(() => {
   return url.toString()
 })
 
+function categoryForPlaceholder(placeholderId: string) {
+  const basics =
+    placeholderId === 'placeholder:basics'
+      ? workflowTemplatesStore.navGroupedTemplates.find(
+          (item) => 'id' in item && item.id.startsWith('basics-')
+        )
+      : undefined
+  return basics && 'id' in basics ? basics.id : 'all'
+}
+
 // Initialize templates loading with useAsyncState
 const { isLoading } = useAsyncState(
   async () => {
@@ -1633,6 +1658,20 @@ const { isLoading } = useAsyncState(
   {
     immediate: true // Start loading immediately
   }
+)
+
+whenever(
+  () => !isLoading.value && workflowTemplatesStore.isLoaded,
+  () => {
+    const selected = selectedNavItem.value
+    if (selected && PLACEHOLDER_ID.test(selected)) {
+      selectedNavItem.value = categoryForPlaceholder(selected)
+    } else if (selected === initialCategory) {
+      selectedNavItem.value =
+        workflowTemplatesStore.resolveCategoryId(initialCategory)
+    }
+  },
+  { once: true }
 )
 
 onBeforeUnmount(() => {
