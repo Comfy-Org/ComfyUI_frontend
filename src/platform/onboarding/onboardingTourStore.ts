@@ -90,12 +90,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const activeTour = computed<EntryPath | null>(() =>
     state.value.phase === 'idle' ? null : state.value.tour
   )
-  /**
-   * Whether the tour `activeTour` names has begun, as opposed to being
-   * reserved. Anything *tearing a tour down* asks this rather than
-   * `activeTour`: a reservation that is given back never ran, so it has no
-   * ending, nothing to release and nothing to say.
-   */
   const tourStarted = computed(
     () => state.value.phase !== 'idle' && state.value.phase !== 'committed'
   )
