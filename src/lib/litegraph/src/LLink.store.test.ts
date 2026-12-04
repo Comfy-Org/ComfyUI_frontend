@@ -140,6 +140,29 @@ describe('LLink ↔ linkStore integration', () => {
     expect(store.isInputSlotConnected(graphScopeOf(graph), b.id, 0)).toBe(false)
   })
 
+  it('looks up a new link without enumerating the graph links', () => {
+    const graph = new LGraph()
+    const a = new LGraphNode('A')
+    const b = new LGraphNode('B')
+    const c = new LGraphNode('C')
+    a.addOutput('out', 'INT')
+    b.addInput('in', 'INT')
+    c.addInput('in', 'INT')
+    graph.add(a)
+    graph.add(b)
+    graph.add(c)
+    const first = a.connect(0, b, 0)!
+    expect(graph.links.size).toBe(1)
+    const second = a.connect(0, c, 0)!
+    const { graphTopologies } = useLinkStore()
+    vi.mocked(graphTopologies).mockClear()
+
+    expect(graph.links.get(second.id)).toBe(second)
+    expect(graph.links.get(first.id)).toBe(first)
+    expect(graph.floatingLinks.get(second.id)).toBeUndefined()
+    expect(graphTopologies).not.toHaveBeenCalled()
+  })
+
   it('looks up only the links a graph owns', () => {
     const subgraph = createTestSubgraph({ nodeCount: 2 })
     const [first, second] = subgraph.nodes

@@ -717,7 +717,7 @@ export class LGraph
    */
   constructor(o?: ISerialisedGraph | SerialisableGraph) {
     const linkStore = useLinkStore()
-    const findLink = (scope: GraphScope, id: LinkId, floating: boolean) => {
+    function findLink(scope: GraphScope, id: LinkId, floating: boolean) {
       const topology = linkStore.getTopology(scope.rootGraphId, id)
       if (
         topology?.graphId !== scope.owningGraphId ||

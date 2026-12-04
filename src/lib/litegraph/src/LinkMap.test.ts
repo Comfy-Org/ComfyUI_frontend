@@ -1,12 +1,11 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LLink } from '@comfyorg/graph-model/entityRegistry'
 import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { createMockLLink } from '@/utils/__tests__/litegraphTestUtils'
 
 import { LinkMap } from './LinkMap'
 
@@ -17,7 +16,7 @@ const scope = {
 
 function createLinkMap() {
   const state = { revision: 0 }
-  const link = fromPartial<LLink>({ id: toLinkId(1) })
+  const link = createMockLLink()
   const links = vi.fn(() => [link])
   const find = vi.fn(() => link)
   const map = new LinkMap(
