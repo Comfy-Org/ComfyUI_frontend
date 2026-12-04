@@ -222,8 +222,8 @@ export function useMoreOptionsMenu() {
       return picker(
         'connectNamedOutput',
         t('contextMenu.Connect to Named Output'),
-        getNamedOutputPicker(graph, ref, (output, outputGraph) =>
-          connectWithHiddenLink(canvas, graph, output, ref, outputGraph)
+        getNamedOutputPicker(graph, ref, (output) =>
+          connectWithHiddenLink(canvas, graph, output, ref)
         )
       )
     return [

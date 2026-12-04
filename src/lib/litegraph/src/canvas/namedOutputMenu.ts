@@ -47,8 +47,8 @@ export function getNamedLinkSlotMenuOptions(
   if (!slot.output)
     return pickerMenu(
       t('contextMenu.Connect to Named Output'),
-      getNamedOutputPicker(graph, ref, (output, outputGraph) =>
-        connectWithHiddenLink(canvas, graph, output, ref, outputGraph)
+      getNamedOutputPicker(graph, ref, (output) =>
+        connectWithHiddenLink(canvas, graph, output, ref)
       )
     )
   const name = getOutputName(graph, node.id, slot.slot)
