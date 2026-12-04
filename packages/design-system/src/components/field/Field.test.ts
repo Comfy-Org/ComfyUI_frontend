@@ -1,12 +1,11 @@
+import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
+import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
+import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
+import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { expect, it } from 'vitest'
 import { ref } from 'vue'
-
-import InputGroup from '../input-group/InputGroup.vue'
-import InputGroupAddon from '../input-group/InputGroupAddon.vue'
-import InputGroupButton from '../input-group/InputGroupButton.vue'
-import InputGroupInput from '../input-group/InputGroupInput.vue'
 
 import Field from './Field.vue'
 import FieldDescription from './FieldDescription.vue'
