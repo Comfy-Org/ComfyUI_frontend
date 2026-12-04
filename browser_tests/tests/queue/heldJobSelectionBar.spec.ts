@@ -1,6 +1,7 @@
 import { expect, mergeTests } from '@playwright/test'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import {
   createRouteMockJob,
   jobsRouteFixture,
@@ -26,7 +27,10 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
   mockHeldJobs: void
 }>({
   mockHeldJobs: [
-    async ({ jobsRoutes }, use) => {
+    async ({ page, jobsRoutes }, use) => {
+      await new FeatureFlagHelper(page).seedServerFlags({
+        workspace_budgets_hard_caps_enabled: true
+      })
       await jobsRoutes.mockJobsScenario({ history: [], queue: [] })
       await jobsRoutes.mockJobsList({
         statuses: ['held_budget'],
@@ -44,7 +48,11 @@ test.describe('Held job selection bar', { tag: '@ui' }, () => {
       'Comfy.Minimap.Visible': false,
       'Comfy.Queue.QPOV2': false
     },
-    initialFeatureFlags: { workspace_budgets_hard_caps_enabled: true }
+    initialLocalStorage: {
+      'Comfy.Queue.DismissedHeldJobIds': JSON.stringify(
+        HELD_JOBS.map((job) => job.id)
+      )
+    }
   })
 
   test('keeps the last held job selectable above the bar', async ({
@@ -52,7 +60,6 @@ test.describe('Held job selection bar', { tag: '@ui' }, () => {
   }) => {
     const { page } = comfyPage
     await page.getByTestId(TestIds.queue.overlayToggle).click()
-    await page.getByRole('button', { name: 'Dismiss' }).click()
 
     await page
       .locator('[data-job-id="held-1"]')
