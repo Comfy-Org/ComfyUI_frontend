@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type {
   ContextMenu,
@@ -10,9 +10,9 @@ import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 
 function resizeFromMenu(node: LGraphNode, selected: LGraphNode[]) {
-  LGraphCanvas.active_canvas = createMockCanvas({
-    selectedItems: new Set(selected)
-  })
+  vi.spyOn(LGraphCanvas, 'active_canvas', 'get').mockReturnValue(
+    createMockCanvas({ selectedItems: new Set(selected) })
+  )
   LGraphCanvas.onMenuResizeNode(
     fromPartial<IContextMenuValue>({}),
     fromPartial<IContextMenuOptions>({}),
@@ -23,11 +23,6 @@ function resizeFromMenu(node: LGraphNode, selected: LGraphNode[]) {
 }
 
 describe('LGraphCanvas.onMenuResizeNode', () => {
-  const previousCanvas = LGraphCanvas.active_canvas
-  afterEach(() => {
-    LGraphCanvas.active_canvas = previousCanvas
-  })
-
   it('fits free nodes to their contents while preserving pinned and fixed sizes', () => {
     const graph = new LGraph()
     const [free, pinned, fixed] = ['free', 'pinned', 'fixed'].map((title) => {
