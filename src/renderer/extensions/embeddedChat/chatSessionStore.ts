@@ -123,6 +123,12 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     prompts.get(waiter.prompt_id)?.waiting(waiter)
   }
 
+  function reconcileAbandonedWaiters(waiters: ChatWaiter[]) {
+    for (const { prompt_id } of waiters) {
+      if (abandonedPrompts.has(prompt_id)) void cancelAbandoned(prompt_id)
+    }
+  }
+
   async function resume(promptId?: string) {
     if ((!prompts.size && !abandonedPrompts.size) || !api.clientId) return
     const requestedConnection = connection
@@ -144,10 +150,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     const waiters = new Map(
       result.data.map((waiter) => [waiter.prompt_id, waiter])
     )
-    for (const waiter of result.data) {
-      if (abandonedPrompts.has(waiter.prompt_id))
-        void cancelAbandoned(waiter.prompt_id)
-    }
+    reconcileAbandonedWaiters(result.data)
     for (const { protocol, turn } of turns)
       void protocol.reconcileWaiterSnapshot(turn, waiters.get(turn.promptId))
   }
@@ -699,6 +702,31 @@ function createChatSession(
     if (reconcilingPromptId) void reconcileJob(reconcilingPromptId)
   }
 
+  async function applyJobResponse(
+    promptId: string,
+    response: Response,
+    missingIsTerminal: boolean
+  ) {
+    if (response.status === 404) {
+      if (missingIsTerminal && reconcilingPromptId === promptId)
+        await finish(promptId, '', true)
+      return
+    }
+    if (!response.ok)
+      return resumeFailed(
+        promptId,
+        new Error(`Chat job lookup: ${response.status}`)
+      )
+    const { status } = zJobState.parse(await response.json())
+    switch (status) {
+      case 'completed':
+      case 'cancelled':
+        return finish(promptId, '', true)
+      case 'failed':
+        return finish(promptId, t('chat.executionFailed'), true)
+    }
+  }
+
   async function reconcileJob(promptId: string) {
     if (jobLookup === promptId) return
     const missingIsTerminal =
@@ -709,28 +737,7 @@ function createChatSession(
       const response = await api.fetchApi(
         `/jobs/${encodeURIComponent(promptId)}`
       )
-      if (response.status === 404) {
-        if (missingIsTerminal && reconcilingPromptId === promptId)
-          await finish(promptId, '', true)
-        return
-      }
-      if (!response.ok)
-        return resumeFailed(
-          promptId,
-          new Error(`Chat job lookup: ${response.status}`)
-        )
-      const { status } = zJobState.parse(await response.json())
-      if (
-        status === 'completed' ||
-        status === 'cancelled' ||
-        status === 'failed'
-      ) {
-        await finish(
-          promptId,
-          status === 'failed' ? t('chat.executionFailed') : '',
-          true
-        )
-      }
+      await applyJobResponse(promptId, response, missingIsTerminal)
     } catch (problem) {
       resumeFailed(promptId, problem)
     } finally {
