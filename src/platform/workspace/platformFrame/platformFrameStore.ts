@@ -747,7 +747,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     const notice = nextBuildNotice()
-    isHidden.value = true
     if (!showBuildModels(build.value)) noticeBuildStarted(build.value, notice)
     void pickStore.load()
   }
@@ -953,6 +952,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       contentHeight.value = message.height
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
+    else if (message.type === 'dismiss') dismiss()
     else follow(message)
   }
 

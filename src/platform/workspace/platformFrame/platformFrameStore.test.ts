@@ -881,11 +881,12 @@ describe('following a build after the dialog closes', () => {
     return useToast().toasts.map((toast) => toast.title)
   }
 
-  it('keeps the same frame loaded and hidden once the build starts', () => {
+  it('keeps the same frame loaded and open on the progress once the build starts', () => {
     const { store } = startBuild()
 
     expect(store.session).not.toBeNull()
-    expect(store.isHidden).toBe(true)
+    expect(store.isHidden).toBe(false)
+    expect(store.followsBuild).toBe(true)
     expect(store.build).toMatchObject({
       deploymentId: 'dep-1',
       releaseId: 'r-2',
@@ -893,6 +894,17 @@ describe('following a build after the dialog closes', () => {
       previousVersion: 1,
       stage: 'building'
     })
+    expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  it('hides the frame and keeps following when Platform says Keep working', () => {
+    const { store, frame } = startBuild()
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.isHidden).toBe(true)
+    expect(store.session).not.toBeNull()
+    expect(store.followsBuild).toBe(true)
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
   })
 
@@ -1391,7 +1403,10 @@ describe('following a build after the dialog closes', () => {
         step: request.step
       })
       expect(store.followsBuild).toBe(false)
-      expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+      expect(store.build).toMatchObject({
+        releaseId: 'r-2',
+        stage: 'building'
+      })
     }
   )
 
