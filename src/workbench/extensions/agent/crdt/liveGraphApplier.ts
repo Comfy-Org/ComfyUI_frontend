@@ -207,10 +207,15 @@ function syncedFlags(flags: INodeFlags | undefined): INodeFlags {
   return rest
 }
 
+/**
+ * A slot type is a name, a numeric type id, or a combo's option list. The
+ * option list can be empty (a forced combo input whose options are all
+ * gone); the workflow loader accepts that, so the agent canvas does too.
+ */
 const zDocSlot = z
   .object({
     name: z.string(),
-    type: z.union([z.string(), z.array(z.string()).nonempty(), z.number()])
+    type: z.union([z.string(), z.array(z.string()), z.number()])
   })
   .passthrough()
 const zWidgetRecord = z
