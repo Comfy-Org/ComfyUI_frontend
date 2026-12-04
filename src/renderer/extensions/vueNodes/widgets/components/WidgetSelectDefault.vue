@@ -290,7 +290,7 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
 import {
   resolveComboValues,
   useComboOptions
@@ -303,7 +303,7 @@ import {
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { replayComboboxNavigation } from '@/renderer/extensions/vueNodes/widgets/utils/replayComboboxNavigation'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { isWidgetId } from '@comfyorg/graph-model/widgetId'

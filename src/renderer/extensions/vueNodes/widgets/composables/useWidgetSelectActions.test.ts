@@ -10,7 +10,7 @@ import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/compo
 import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'

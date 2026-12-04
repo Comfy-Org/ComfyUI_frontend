@@ -6,8 +6,8 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 
 import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import { i18n } from '@/i18n'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { createTestRootGraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 

@@ -1,5 +1,5 @@
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { WidgetRenderState } from '@comfyorg/graph-state/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'

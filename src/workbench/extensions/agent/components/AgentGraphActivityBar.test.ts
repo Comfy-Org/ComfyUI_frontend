@@ -5,14 +5,14 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
 
 import { i18n } from '@/i18n'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
 import type { ComfyApp } from '@/scripts/app'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { createTestDragAndScale } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
 import AgentGraphActivityBar from './AgentGraphActivityBar.vue'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -75,7 +75,7 @@ vi.mock(import('@/scripts/app'), () => ({
     rootGraphOrUndefined: fromPartial<LGraph>({ id: 'graph-1' })
   })
 }))
-vi.mock(import('@/utils/graphTraversalUtil'))
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'))
 function mount(displayedGraph: LGraph = graph) {
   return render(AgentGraphActivityBar, {
     props: { canvas, graph: displayedGraph },

@@ -22,7 +22,7 @@ import {
   isOpenAskPart,
   toAskOrNoticePart
 } from './agentMessageParts'
-import { findLast } from '@/utils/arrayUtil'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 

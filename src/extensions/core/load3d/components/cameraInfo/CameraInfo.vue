@@ -86,7 +86,7 @@ import { resolveSubjectModelFile } from '@/extensions/core/load3d/cameraInfo/sub
 import { useCameraInfo } from '@/extensions/core/load3d/composables/useCameraInfo'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import type { TransformGizmoMode } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
-import type { ComponentWidget } from '@/types/domWidget'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { resolveNode } from '@/utils/litegraphUtil'
 

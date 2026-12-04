@@ -2,8 +2,8 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
 
 import { projectNodeMenu, toLegacyNodeMenu } from './nodeMenuBoundary'
 

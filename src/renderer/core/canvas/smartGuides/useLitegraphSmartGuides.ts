@@ -2,8 +2,8 @@ import { whenever } from '@vueuse/core'
 import { watch } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { drawSmartGuides } from './drawSmartGuides'

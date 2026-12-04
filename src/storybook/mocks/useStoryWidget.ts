@@ -1,7 +1,7 @@
 import { onScopeDispose, watchEffect } from 'vue'
 
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createUuidv4 } from '@/utils/uuid'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'

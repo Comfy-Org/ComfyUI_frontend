@@ -44,7 +44,7 @@ import {
   widgetType
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { parseComboSpecDescriptor } from '@/renderer/extensions/vueNodes/widgets/utils/comboSpecDescriptor'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'

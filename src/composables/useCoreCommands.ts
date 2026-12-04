@@ -1,7 +1,7 @@
 import {
   copyToCanvasClipboard,
   pasteFromCanvasClipboard
-} from '@/core/graph/clipboard/canvasClipboard'
+} from '@comfyorg/litegraph/clipboard/canvasClipboard'
 import { useAuthActions } from '@/composables/auth/useAuthActions'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
@@ -20,13 +20,13 @@ import {
   LGraphGroup,
   LGraphNode,
   LiteGraph
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   deleteSelectedLinks,
   hideSelectedLinks,
   showSelectedLinks,
   toggleNodeLinks
-} from '@/lib/litegraph/src/canvas/linkSelection'
+} from '@comfyorg/litegraph/canvas/linkSelection'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
 import { isCloud } from '@/platform/distribution/types'
@@ -64,7 +64,7 @@ import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/p
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
-import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
+import { getAllNonIoNodesInSubgraph } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import {
   ManagerUIState,
   useManagerState

@@ -7,18 +7,18 @@ import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import type {
   ExportedSubgraphInstance,
   IContextMenuValue
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   LGraphNode,
   LiteGraph,
   SubgraphNode
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
-import { prepareNodeConstruction } from '@/lib/litegraph/src/nodeConstruction'
+import { prepareNodeConstruction } from '@comfyorg/litegraph/nodeConstruction'
 import {
   createTestRootGraph,
   createTestSubgraphData
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -30,7 +30,7 @@ import { useWidgetStore } from '@/stores/widgetStore'
 import {
   createMockCanvasRenderingContext2D,
   stubCanvasGetContext
-} from '@/utils/__tests__/canvasTestUtils'
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 
 const enMessages = cloneDeep(i18n.global.getLocaleMessage('en'))
 const zhMessages = cloneDeep(i18n.global.getLocaleMessage('zh'))

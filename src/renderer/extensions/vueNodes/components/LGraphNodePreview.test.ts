@@ -1,6 +1,6 @@
 import { getActivePinia } from 'pinia'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 
 import { render, screen } from '@testing-library/vue'
 import { computed } from 'vue'

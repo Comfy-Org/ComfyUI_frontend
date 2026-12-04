@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import type { MinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'

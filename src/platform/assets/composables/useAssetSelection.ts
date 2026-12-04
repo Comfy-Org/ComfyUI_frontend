@@ -7,7 +7,7 @@ import {
   getAssetOutputCount,
   getTotalAssetOutputCount
 } from '@/platform/assets/utils/outputAssetCountUtil'
-import { findLastIndex } from '@/utils/arrayUtil'
+import { findLastIndex } from '@comfyorg/shared-frontend-utils/arrayUtil'
 
 export function useAssetSelection() {
   const selectionStore = useAssetSelectionStore()

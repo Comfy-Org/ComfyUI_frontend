@@ -1,4 +1,4 @@
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { insertItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import type {
   ExportedSubgraphInstance,
@@ -34,7 +34,7 @@ import {
   SubgraphNode,
   createBounds,
   outputAsSerialisable
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import type {
   CreateNodeOptions,
   GraphAddOptions,
@@ -42,13 +42,13 @@ import type {
   INodeInputSlot,
   LGraph,
   Subgraph
-} from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+} from '@comfyorg/litegraph/litegraph'
+import { markNodeMenuCallback } from '@comfyorg/litegraph/types/nodeMenu'
+import { getNodeMenuSource } from '@comfyorg/litegraph/canvas/nodeMenuSource'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import { toConcreteWidget } from '@comfyorg/litegraph/widgets/widgetMap'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
@@ -83,7 +83,7 @@ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
-} from '@/stores/previewExposureStore'
+} from '@comfyorg/graph-state/previewExposureStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -109,8 +109,8 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   NODE_CREATION_GRAPH_FACTORY,
   nodeDefinition
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
+} from '@comfyorg/litegraph/nodeConstruction'
+import type { NodeConstructionCapability } from '@comfyorg/litegraph/nodeConstruction'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode

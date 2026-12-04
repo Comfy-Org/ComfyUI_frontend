@@ -16,7 +16,7 @@ import {
   useAskAgentAboutJob
 } from '@/platform/queue/components/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { api } from '@/scripts/api'
 import { downloadBlob } from '@/scripts/utils'
 import { useDialogService } from '@/services/dialogService'

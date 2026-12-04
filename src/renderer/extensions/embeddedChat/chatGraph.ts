@@ -1,7 +1,7 @@
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
-import type { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode, LLink } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 
 const generators = new Set(['TextGenerate', 'TextGenerateV2'])
 const automaticLinks = new WeakSet<LLink>()

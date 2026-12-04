@@ -1,5 +1,5 @@
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 
 /** Whether a press on `node` acts on the node rather than panning the canvas. */
 export function allowsNodeInteraction(

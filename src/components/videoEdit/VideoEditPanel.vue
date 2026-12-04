@@ -303,7 +303,7 @@ import { DEFAULT_VIDEO_FPS } from '@/composables/video/useVideoFilmstrip'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
 import type { VideoEditFeature } from '@comfyorg/graph-model/widgets'
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
-import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
+import { evaluateInput } from '@comfyorg/litegraph/utils/widget'
 import { frameToTime, timeToFrame } from '@/utils/videoFrameUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 

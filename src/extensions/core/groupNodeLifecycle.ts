@@ -1,10 +1,10 @@
 import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { prepareNodeConstruction } from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
+import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { prepareNodeConstruction } from '@comfyorg/litegraph/nodeConstruction'
+import type { NodeConstructionResult } from '@comfyorg/litegraph/nodeConstruction'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 type GroupEffectPhase = 'links' | 'widgets' | 'reconnect'

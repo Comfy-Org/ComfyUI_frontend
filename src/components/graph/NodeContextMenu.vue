@@ -43,9 +43,9 @@ import {
   toLegacyNodeMenu
 } from '@/composables/graph/nodeMenuBoundary'
 import { useNodeCustomization } from '@/composables/graph/useNodeCustomization'
-import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
-import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { withNodeMenuSource } from '@comfyorg/litegraph/canvas/nodeMenuSource'
+import { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 

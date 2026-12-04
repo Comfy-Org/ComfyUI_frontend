@@ -22,20 +22,20 @@ import {
   isGraphLoading
 } from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
-import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { graphNodeEvents } from '@comfyorg/litegraph/graphNodeEvents'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { useLinkStore } from '@/stores/linkStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId,
   getNodeByState
-} from '@/utils/graphTraversalUtil'
-import { createUuidv4 } from '@/utils/uuid'
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import type { QueuePromptOptions } from '@/types/comfy'
 
 import { chatTurn, connectChat } from './chatGraph'

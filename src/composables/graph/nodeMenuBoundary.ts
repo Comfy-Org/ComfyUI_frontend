@@ -6,12 +6,12 @@ import type {
 } from '@comfyorg/design-system/lib/menu/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
   IContextMenuValue
-} from '@/lib/litegraph/src/types/contextMenu'
+} from '@comfyorg/litegraph/types/contextMenu'
 
 import type { MenuOption } from './menuOption'
 

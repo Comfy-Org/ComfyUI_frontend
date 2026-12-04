@@ -8,7 +8,7 @@ import {
   getJobDetail,
   getPreviewableOutputsFromJobDetail
 } from '@/platform/queue/services/jobOutputCache'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 

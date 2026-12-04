@@ -3,7 +3,7 @@ import type { Pinia } from 'pinia'
 import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
-import { buildPromotedSourceExecutionId } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
+import { buildPromotedSourceExecutionId } from '@comfyorg/litegraph/subgraph/promotion/resolveConcretePromotedWidget'
 import {
   CONTROL_OPTIONS,
   isValueControlMode,
@@ -12,15 +12,15 @@ import {
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { executionIdFromState } from '@/utils/graphTraversalUtil'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { executionIdFromState } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { mapLiveWidgetsById } from '@/utils/litegraphUtil'
 import {
   toOwningGraphId,

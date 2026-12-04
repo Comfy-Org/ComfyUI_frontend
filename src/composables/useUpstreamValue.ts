@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
+import { isBoundsObject } from '@comfyorg/graph-state/layout/geometry'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'

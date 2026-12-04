@@ -1,5 +1,5 @@
 import { useToast } from '@/components/ui/toast/toastStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { t } from '@/i18n'
 import { createToastId } from '@/types/toastId'
 

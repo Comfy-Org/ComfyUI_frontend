@@ -1,7 +1,7 @@
 import _ from 'es-toolkit/compat'
 import { once } from 'es-toolkit'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { getNodeMenuSource } from '@comfyorg/litegraph/canvas/nodeMenuSource'
 
 import { ComfyApp } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
@@ -10,7 +10,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import { useCanvasTransform } from '@comfyorg/mask-editor/useCanvasTransform'
 import { isImageNode } from '@/utils/litegraphUtil'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { selectedCanvasNodes } from '@comfyorg/litegraph/canvas/selectionAdapter'
 import type { ComfyExtension } from '@/types/comfy'
 
 function openMaskEditor(node: LGraphNode): void {

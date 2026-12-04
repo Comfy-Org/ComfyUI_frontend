@@ -6,6 +6,15 @@
   "keywords": [],
   "type": "module",
   "exports": {
+    "./arrayUtil": {
+      "@comfyorg/shared-frontend-utils": "./src/arrayUtil.ts",
+      "types": "./dist-types/arrayUtil.d.ts",
+      "default": "./src/arrayUtil.ts"
+    },
+    "./assert": {
+      "types": "./dist-types/assert.d.ts",
+      "default": "./src/assert.ts"
+    },
     "./colorUtil": {
       "@comfyorg/shared-frontend-utils": "./src/colorUtil.ts",
       "types": "./dist-types/colorUtil.d.ts",
@@ -50,6 +59,14 @@
       "@comfyorg/shared-frontend-utils": "./src/piiUtil.ts",
       "types": "./dist-types/piiUtil.d.ts",
       "default": "./src/piiUtil.ts"
+    },
+    "./pointerUtils": {
+      "types": "./dist-types/pointerUtils.d.ts",
+      "default": "./src/pointerUtils.ts"
+    },
+    "./safeStorage": {
+      "types": "./dist-types/safeStorage.d.ts",
+      "default": "./src/safeStorage.ts"
     },
     "./telemetry": {
       "@comfyorg/shared-frontend-utils": "./src/telemetry.ts",

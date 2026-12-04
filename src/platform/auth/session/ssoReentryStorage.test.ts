@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import {
   hasRecentSsoReentry,
   markSsoReentry

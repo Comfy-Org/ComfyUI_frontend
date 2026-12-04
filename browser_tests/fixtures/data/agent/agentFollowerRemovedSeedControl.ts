@@ -1,7 +1,7 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
 
 export const packSeedNodeType = 'TestPackRemovedSeedControl'

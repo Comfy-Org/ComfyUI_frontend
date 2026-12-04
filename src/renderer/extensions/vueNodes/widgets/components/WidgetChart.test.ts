@@ -4,8 +4,8 @@ import type { ChartData } from 'chart.js'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { stubCanvasGetContext } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as SafeStorageModule from '@/base/storage/safeStorage'
+import type * as SafeStorageModule from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 
@@ -15,7 +15,8 @@ describe('altDropHint', () => {
 
   beforeEach(async () => {
     vi.resetModules()
-    ;({ safeLocalStorage } = await import('@/base/storage/safeStorage'))
+    ;({ safeLocalStorage } =
+      await import('@comfyorg/shared-frontend-utils/safeStorage'))
     safeLocalStorage.removeItem(KEY)
     ;({ showAltDropHint, markAltDropUsed } = await import('./altDropHint'))
   })

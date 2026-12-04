@@ -7,7 +7,7 @@ import { createI18n } from 'vue-i18n'
 import en from '@/locales/en/main.json'
 import { app } from '@/scripts/app'
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetInputNumberGradientSlider from './WidgetInputNumberGradientSlider.vue'

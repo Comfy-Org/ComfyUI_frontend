@@ -42,7 +42,7 @@ import {
   insertComposerReference
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
-import { findLast } from '@/utils/arrayUtil'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'

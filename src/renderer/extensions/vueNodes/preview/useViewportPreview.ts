@@ -6,14 +6,14 @@ import {
   useCanvasViewportObserver,
   visibleCanvasViewport
 } from '@/composables/canvas/visibleCanvasViewport'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { nodesInRenderOrder } from '@comfyorg/litegraph/canvas/arrangeForLegacyRender'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import {
   mountedNodeSizeRevision,
   readMountedNodeSize
-} from '@/renderer/core/layout/store/mountedNodeSizes'
+} from '@comfyorg/graph-state/layout/mountedNodeSizes'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
 import { findViewportPreviewNode } from './viewportPreview'

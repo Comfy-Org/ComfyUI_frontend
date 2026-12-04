@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'

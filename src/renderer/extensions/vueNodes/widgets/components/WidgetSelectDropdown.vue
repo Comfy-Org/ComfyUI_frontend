@@ -14,8 +14,8 @@ import {
   widgetNodeLocatorId,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { AssetKind } from '@/types/widgetTypes'

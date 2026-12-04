@@ -5,7 +5,7 @@ import type { Ref, ShallowRef } from 'vue'
 import {
   DEFAULT_MAX_SCALE,
   DEFAULT_MIN_SCALE
-} from '@/lib/litegraph/src/DragAndScale'
+} from '@comfyorg/litegraph/DragAndScale'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 
 export function useMinimapInteraction(

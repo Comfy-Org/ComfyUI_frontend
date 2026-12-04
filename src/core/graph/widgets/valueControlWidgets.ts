@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isComboWidget } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type {
   IBaseWidget,
   IComboWidget,
@@ -13,7 +13,7 @@ import {
   isValueControlMode
 } from '@/core/graph/widgets/controlWidget'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import { nextValueForLinkedTarget } from './valueControl'
 
 function controlValueRunBefore() {

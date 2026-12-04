@@ -30,7 +30,7 @@ import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
 import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
 import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import {
   clearPreservedQuery,
   getPreservedQueryParam

@@ -1,4 +1,4 @@
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 
 type PlacementCanvas = Partial<
   Pick<LGraphCanvas, 'state' | 'finalizeGhostPlacement'>

@@ -19,7 +19,7 @@ import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useToast } from '@/components/ui/toast/toastStore'
 
 const WIDGET_NAMES = [

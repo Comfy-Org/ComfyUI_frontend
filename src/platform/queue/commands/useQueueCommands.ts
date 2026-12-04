@@ -22,7 +22,7 @@ import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnr
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { getExecutionIdsForSelectedNodes } from '@/utils/graphTraversalUtil'
+import { getExecutionIdsForSelectedNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
 export function useQueueCommands(

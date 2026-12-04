@@ -48,10 +48,10 @@ import {
   classifyCloudValidationError,
   normalizeRelayedNodeErrors
 } from '@/utils/executionErrorUtil'
-import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
+import { executionIdToNodeLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import { createRafCoalescer } from '@/utils/rafBatch'
-import { findLast } from '@/utils/arrayUtil'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { zQueueInfo } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'

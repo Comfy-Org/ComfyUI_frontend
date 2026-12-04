@@ -8,7 +8,7 @@ import { createI18n } from 'vue-i18n'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import { resolveSubjectModelFile } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
-import type { ComponentWidget } from '@/types/domWidget'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
 
 const i18n = createI18n({
   legacy: false,

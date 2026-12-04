@@ -1,19 +1,19 @@
 import { computed } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   arrangePlacements,
   boxesOf,
   lanesAlong
 } from '@comfyorg/graph-model/arrange/arrange'
 import type { AlignAction, Axis } from '@comfyorg/graph-model/arrange/arrange'
-import { placementsOf } from '@/lib/litegraph/src/utils/arrange'
+import { placementsOf } from '@comfyorg/litegraph/utils/arrange'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { LayoutSource } from '@/renderer/core/layout/types'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
 
 const DISTRIBUTE_AXIS: Partial<Record<AlignAction, Axis>> = {
   distributeX: 'x',

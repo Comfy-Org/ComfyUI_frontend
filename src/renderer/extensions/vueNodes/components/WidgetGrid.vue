@@ -127,12 +127,12 @@ import type { FunctionalComponent } from 'vue'
 
 import { useResizeObserver } from '@vueuse/core'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
 import {
   autogrowIoInputDragType,
   hoveredAutogrowGroup
-} from '@/renderer/core/canvas/links/autogrowGroupDropState'
+} from '@comfyorg/litegraph/canvas/autogrowGroupDropState'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
   growableRegionsKey,

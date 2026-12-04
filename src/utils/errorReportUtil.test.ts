@@ -8,7 +8,7 @@ import {
   sanitizeSecrets
 } from '@/platform/telemetry/redact'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerialisedGraph } from '@comfyorg/litegraph/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 
 import type { ErrorReportData } from './errorReportUtil'

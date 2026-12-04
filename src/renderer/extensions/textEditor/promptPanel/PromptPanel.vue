@@ -77,7 +77,7 @@ import {
   useSetWidgetValue
 } from '@/composables/graph/widgetValue'
 import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

@@ -1,4 +1,4 @@
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 

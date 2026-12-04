@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 
 import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
 

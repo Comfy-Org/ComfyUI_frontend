@@ -1,20 +1,20 @@
 import { range, remove } from 'es-toolkit'
 import { shallowReactive } from 'vue'
 
-import { assert } from '@/base/assert'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
-import { commonType } from '@/lib/litegraph/src/utils/type'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import type { LLink } from '@comfyorg/litegraph/LLink'
+import { isSubgraphInput } from '@comfyorg/litegraph/subgraph/subgraphTypeGuards'
+import { commonType } from '@comfyorg/litegraph/utils/type'
 import {
   getWidgetIds,
   resolveNodeRootGraphId
-} from '@/lib/litegraph/src/utils/widget'
+} from '@comfyorg/litegraph/utils/widget'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { ComboInputSpec, InputSpec } from '@comfyorg/object-info-parser'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
@@ -30,17 +30,17 @@ import {
   captureInputLayout,
   inputLink,
   replaceNodeInputs
-} from '@/lib/litegraph/src/node/slotLinks'
-import type { InputLayoutSnapshot } from '@/lib/litegraph/src/node/slotLinks'
-import { useLinkStore } from '@/stores/linkStore'
+} from '@comfyorg/litegraph/node/slotLinks'
+import type { InputLayoutSnapshot } from '@comfyorg/litegraph/node/slotLinks'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { useWidgetComponents } from '@/stores/widgetComponents'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetComponents } from '@comfyorg/graph-state/widgetComponents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { dynamicGroupWidget } from './dynamicGroupWidget'
-import { findLastIndex } from '@/utils/arrayUtil'
-import { realignInputLinkSlots } from '@/lib/litegraph/src/linkDeduplication'
+import { findLastIndex } from '@comfyorg/shared-frontend-utils/arrayUtil'
+import { realignInputLinkSlots } from '@comfyorg/litegraph/linkDeduplication'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
 type MatchTypeNode = LGraphNode &

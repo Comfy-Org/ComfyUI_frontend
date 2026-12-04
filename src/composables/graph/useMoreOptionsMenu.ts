@@ -5,14 +5,14 @@ import { useI18n } from 'vue-i18n'
 import {
   getSlotLinksToHide,
   hideLinks
-} from '@/lib/litegraph/src/canvas/linkVisibility'
-import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/canvas/linkVisibility'
+import { SubgraphNode } from '@comfyorg/litegraph/litegraph'
 import type {
   LGraph,
   LGraphGroup,
   LGraphNode
-} from '@/lib/litegraph/src/litegraph'
-import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
+} from '@comfyorg/litegraph/litegraph'
+import { slotLinkIds } from '@comfyorg/litegraph/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -20,7 +20,7 @@ import {
   shouldHideLinkedCoreMediaInputPreview
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import { getExtraOptionsForWidget } from '@/services/litegraphService'
-import { getNodeMenuCallbackId } from '@/lib/litegraph/src/types/nodeMenu'
+import { getNodeMenuCallbackId } from '@comfyorg/litegraph/types/nodeMenu'
 import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

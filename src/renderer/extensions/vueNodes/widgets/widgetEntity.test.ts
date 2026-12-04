@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watchEffect } from 'vue'
 
-import { BaseWidget, LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { BaseWidget, LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   setupComplexPromotionFixture
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import {
   setWidgetValue,
   widgetControl,
@@ -19,7 +19,7 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import {
   createNodeExecutionId,
   createNodeLocatorId

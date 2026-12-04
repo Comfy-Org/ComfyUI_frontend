@@ -1,9 +1,9 @@
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
+import { isComboWidget } from '@comfyorg/litegraph/litegraph'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
-import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
+import { findComboValueIndex } from '@comfyorg/litegraph/utils/widget'
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 
 export function nextValueForLinkedTarget(params: {
   target: IBaseWidget

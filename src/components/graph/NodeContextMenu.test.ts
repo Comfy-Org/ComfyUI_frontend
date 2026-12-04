@@ -15,13 +15,13 @@ import {
   LGraphCanvas,
   LGraphGroup,
   LGraphNode
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import NodeContextMenu from './NodeContextMenu.vue'

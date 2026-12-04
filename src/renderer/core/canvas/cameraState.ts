@@ -4,7 +4,7 @@ import { clamp } from 'es-toolkit'
 import {
   DEFAULT_MAX_SCALE,
   DEFAULT_MIN_SCALE
-} from '@/lib/litegraph/src/DragAndScale'
+} from '@comfyorg/litegraph/DragAndScale'
 
 interface CameraScaleRange {
   readonly minScale: number

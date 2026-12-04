@@ -111,12 +111,12 @@ import type {
   CameraAngleField,
   CameraAngleViewMode
 } from '@comfyorg/viewport3d/cameraAngle/types'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useApp } from '@/scripts/appInstance'
-import type { ComponentWidget } from '@/types/domWidget'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const { widget, widgetId } = defineProps<{

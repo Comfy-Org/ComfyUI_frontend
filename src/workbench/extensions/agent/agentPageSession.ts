@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { api } from '@/scripts/api'
-import { assert } from '@/base/assert'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 
 import { destroyAgentPageOpMinters } from './agentPageOpMinter'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'

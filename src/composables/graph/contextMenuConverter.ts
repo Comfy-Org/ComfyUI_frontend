@@ -1,5 +1,5 @@
-import { NODE_MENU_SECTIONS } from '@/lib/litegraph/src/types/nodeMenu'
-import type { NodeMenuItemId } from '@/lib/litegraph/src/types/nodeMenu'
+import { NODE_MENU_SECTIONS } from '@comfyorg/litegraph/types/nodeMenu'
+import type { NodeMenuItemId } from '@comfyorg/litegraph/types/nodeMenu'
 
 import type { MenuOption } from './menuOption'
 

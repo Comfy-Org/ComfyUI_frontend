@@ -1,4 +1,4 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { isOutputNode } from '@/utils/nodeFilterUtil'
 
 /** Selection categories that determine the toolbox's example prompts. */

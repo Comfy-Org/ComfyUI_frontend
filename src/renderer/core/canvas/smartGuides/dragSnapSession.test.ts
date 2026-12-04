@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { LGraph, LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { LGraph, LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { createMockCanvas } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 
 import { createSmartGuidesProvider } from './dragSnapSession'
 import type { SmartGuidesConfig } from './dragSnapSession'

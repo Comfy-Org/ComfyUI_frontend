@@ -17,7 +17,7 @@ import {
   parseFilePath
 } from '@/utils/formatUtil'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
-import { findLast } from '@/utils/arrayUtil'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 
 /**
  * Extract asset type from tags array

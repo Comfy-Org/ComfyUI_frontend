@@ -13,7 +13,7 @@ import {
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-import { resultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { resultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import {
   zRelayedNodeErrors,
   zTaskOutput
