@@ -55,7 +55,7 @@ function onDismiss(): void {
           :href="AGENT_COST_DOCS_URL"
           target="_blank"
           rel="noopener noreferrer"
-          class="py-0 underline"
+          class="py-0 text-foreground underline"
           @click="emit('notice', { action: 'learn_more_clicked', placement })"
         >
           {{ $t('g.learnMore') }}
