@@ -1,4 +1,4 @@
-import { useEventListener, whenever } from '@vueuse/core'
+import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -23,7 +23,8 @@ import {
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import {
   automaticActivationVisitsComplete,
-  claimAutomaticActivationVisit
+  claimAutomaticActivationVisit,
+  onAutomaticPanelOpensEnded
 } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import {
   agentConsentErrorTags,
@@ -186,6 +187,18 @@ export function registerAgentPanelExtension(): void {
 
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
+      // A close or Skip on this page answers the startup offer for the scope
+      // it happened in, so a held or late offer for that scope stays closed.
+      // Another account or workspace signing in still gets its own offer.
+      const scopesEndedThisPage = new Set<string | null>()
+      tryOnScopeDispose(
+        onAutomaticPanelOpensEnded(() => {
+          scopesEndedThisPage.add(introductionStore.scope)
+        })
+      )
+      const startupOfferAnswered = (): boolean =>
+        scopesEndedThisPage.has(null) ||
+        scopesEndedThisPage.has(introductionStore.scope)
       whenever(
         () => dialogStore.isDialogOpen(CONSENT_DIALOG_KEY),
         () => {
@@ -286,7 +299,7 @@ export function registerAgentPanelExtension(): void {
           dropHold()
           return false
         }
-        if (!launchInActivationWindow) {
+        if (!launchInActivationWindow || startupOfferAnswered()) {
           reportOfferExit('activation_window_complete', 'startup')
           dropHold()
           return false

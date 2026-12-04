@@ -5,6 +5,16 @@ const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2
 const AUTOMATIC_OPENS_ENDED_STORAGE_KEY = 'Comfy.AgentPanel.autoOpenEnded'
 let reportedEndNotSaved = false
+const endListeners = new Set<() => void>()
+
+/**
+ * Notifies `listener` each time this page ends automatic opens, whether or not
+ * the answer could be saved. Returns the unsubscribe function.
+ */
+export function onAutomaticPanelOpensEnded(listener: () => void): () => void {
+  endListeners.add(listener)
+  return () => endListeners.delete(listener)
+}
 
 /** Spends one of the visits on which the Agent panel may open by itself. */
 export function claimAutomaticActivationVisit(): boolean {
@@ -46,6 +56,7 @@ export function automaticActivationVisitsComplete(): boolean {
  * A failed save is reported once.
  */
 export function endAutomaticActivationVisits(): void {
+  for (const listener of endListeners) listener()
   if (safeLocalStorage.backend !== 'localStorage') return
   const outcome = safeLocalStorage.write(
     AUTOMATIC_OPENS_ENDED_STORAGE_KEY,
