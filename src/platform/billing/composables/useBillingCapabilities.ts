@@ -254,6 +254,12 @@ function useBillingCapabilitiesInternal() {
       resolvedResponse.value?.auto_top_up_member_view ?? null
     )
   )
+  const canSetBudgets = computed(() =>
+    receiveServerFact(
+      'can_set_budgets',
+      capabilities.value?.can_set_budgets ?? false
+    )
+  )
   const canRunWorkflows = computed(
     () => capabilities.value?.can_run_workflows ?? false
   )
@@ -673,6 +679,7 @@ function useBillingCapabilitiesInternal() {
     autoTopUpEnabled,
     autoTopUpSetup,
     autoTopUpMemberView,
+    canSetBudgets,
     canRunWorkflows,
     planKind,
     paymentRecoveryAvailable,

@@ -47,7 +47,13 @@ describe('workflow JSON Schema export', () => {
     }
   })
 
-  it('refuses an export without a versioned $id', () => {
-    expect(() => nextWorkflowJsonSchema({ title: 'not an export' })).toThrow()
+  it.for([
+    { name: 'without a versioned $id', committed: { title: 'not an export' } },
+    {
+      name: 'whose version cannot be increased',
+      committed: { $id: 'urn:comfyorg:schema:workflow:v9007199254740991' }
+    }
+  ])('refuses an export $name', ({ committed }) => {
+    expect(() => nextWorkflowJsonSchema(committed)).toThrow()
   })
 })

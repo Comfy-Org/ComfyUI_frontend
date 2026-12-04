@@ -55,11 +55,9 @@ import { methodKindOf } from '@/checkout/checkoutJourney'
 import { endingOf } from '@/checkout/endingScreen'
 import { platformPlansUrl } from '@/checkout/platformLinks'
 import { createOperationChannel } from '@/checkout/operationChannel'
-import type { Promotion } from '@/checkout/promoAutoApply'
 import {
   createAutoApplyClaim,
-  autoAppliesCode,
-  awaitPromotion
+  autoAppliesCode
 } from '@/checkout/promoAutoApply'
 import type { PromoRemoval } from '@/checkout/promoMemory'
 import { promoEntryLive, promoRejectionOf } from '@/checkout/promoEntry'
@@ -83,7 +81,11 @@ import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
-import { awaitPlanChangeCardChoice } from '@/config/checkoutUi'
+import {
+  awaitPlanChangeCardChoice,
+  awaitServedPromotion
+} from '@/config/checkoutUi'
+import type { ServedPromotion } from '@/config/checkoutUi'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'
 import { useBillingEntry } from '@/entry/billingEntry'
 import type { BillingEntryState } from '@/entry/billingEntry'
@@ -245,8 +247,8 @@ export function useFullPageCheckout() {
   const journey = useCheckoutJourney('full_page')
   journey.enter()
   const planChangeCardChoice = awaitPlanChangeCardChoice()
-  const promotion = awaitPromotion()
-  let servedPromotion: Promotion | null = null
+  const promotion = awaitServedPromotion()
+  let servedPromotion: ServedPromotion | null = null
   void promotion.then((served) => {
     servedPromotion = served
   })
@@ -699,6 +701,7 @@ export function useFullPageCheckout() {
   watch(
     () => {
       const kind = endingOf(page.value)?.kind
+      if (kind === 'amount_above_limit') return 'refused'
       return kind === 'scheduled' ? 'success' : kind
     },
     (kind) => {

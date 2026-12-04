@@ -1,7 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { effectScope, reactive } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -40,8 +40,10 @@ function setup(
     }
   })
   const bindings = useAgentWorkflowTabBindingStore()
-  const listCloudWorkflows = vi.fn(async (): Promise<CloudWorkflowListing> =>
-    listing(cloud)
+  const listCloudWorkflows = vi.fn(
+    async (_options?: {
+      signal?: AbortSignal
+    }): Promise<CloudWorkflowListing> => listing(cloud)
   )
   const getCloudWorkflow = vi.fn(
     async (workflowId: string): Promise<WorkflowResponse> =>
@@ -192,6 +194,68 @@ describe('Agent workflow resolution', () => {
     expect(resolver.boundOrOpenWorkflowFor('cloud-ambiguous-1')).toBeNull()
     expect(resolver.cachedOpenWorkflowFor('cloud-shared')).toBeNull()
     expect(resolver.cachedOpenWorkflowFor('cloud-ambiguous-1')).toBeNull()
+  })
+
+  it('guards persistedCloudIdFor name fallback when multiple saved workflows share a stripped name', async () => {
+    const openShared = workflow('a/shared.json', 'Shared')
+    const closedShared = workflow('b/shared.json', 'Shared')
+    const closedUnique = workflow('workflows/unique.json', 'Unique')
+    const scratch = workflow('workflows/scratch.json', 'Unique', {
+      isTemporary: true
+    })
+    const { resolver, bindings } = setup(
+      [openShared, scratch],
+      [
+        { id: 'cloud-shared', name: 'Shared' },
+        { id: 'cloud-unique', name: 'Unique' }
+      ],
+      [closedShared, closedUnique]
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.persistedCloudIdFor(closedUnique)).toBe('cloud-unique')
+    expect(resolver.persistedCloudIdFor(scratch)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(openShared)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(closedShared)).toBeUndefined()
+
+    bindings.bind('cloud-shared', openShared.path)
+    expect(resolver.persistedCloudIdFor(openShared)).toBe('cloud-shared')
+    expect(resolver.persistedCloudIdFor(closedShared)).toBeUndefined()
+  })
+
+  it('does not use the saved-name fallback in persistedCloudIdFor while the workflow listing is incomplete', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const other = workflow('workflows/other.json', 'Other')
+    const { resolver, bindings, listCloudWorkflows } = setup(
+      [portrait],
+      [],
+      [other]
+    )
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing(
+        [
+          { id: 'cloud-portrait-other', name: 'Portrait' },
+          { id: 'cloud-other', name: 'Other' }
+        ],
+        false
+      )
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.persistedCloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(other)).toBeUndefined()
+
+    bindings.bind('cloud-portrait-right', portrait.path)
+    expect(resolver.persistedCloudIdFor(portrait)).toBe('cloud-portrait-right')
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([
+        { id: 'cloud-portrait-other', name: 'Portrait' },
+        { id: 'cloud-other', name: 'Other' }
+      ])
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.persistedCloudIdFor(other)).toBe('cloud-other')
   })
 
   it('distinguishes open references from stored and explicitly bound closed workflows', async () => {
@@ -358,6 +422,107 @@ describe('Agent workflow resolution', () => {
     expect(await second).toBe('complete')
     resolveFirst(listing([{ id: 'stale', name: 'Current' }], false))
     expect(await first).toBe('complete')
+  })
+
+  it('aborts the page walk of a refresh a newer refresh supersedes', async () => {
+    const { resolver, listCloudWorkflows } = setup([
+      workflow('workflows/current.json', 'Current')
+    ])
+    const signals: (AbortSignal | undefined)[] = []
+    listCloudWorkflows.mockImplementation(async (options) => {
+      signals.push(options?.signal)
+      return listing([{ id: 'latest', name: 'Current' }], true)
+    })
+
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    await Promise.all([first, second])
+
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false])
+  })
+
+  it('stops an in-flight page walk when its scope is disposed, keeping known identities', async () => {
+    const scope = effectScope()
+    const { resolver, listCloudWorkflows } = scope.run(() =>
+      setup(
+        [workflow('workflows/current.json', 'Current')],
+        [{ id: 'known', name: 'Current' }]
+      )
+    )!
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    let signal: AbortSignal | undefined
+    let finishPage!: () => void
+    listCloudWorkflows.mockImplementationOnce(
+      (options) =>
+        new Promise<CloudWorkflowListing>((resolve, reject) => {
+          signal = options?.signal
+          finishPage = () =>
+            signal?.aborted
+              ? reject(signal.reason)
+              : resolve(listing([{ id: 'late', name: 'Current' }]))
+        })
+    )
+    const inFlight = resolver.refreshCloudWorkflowListing()
+    scope.stop()
+    expect(signal?.aborted).toBe(true)
+    finishPage()
+
+    expect(await inFlight).toBe('incomplete')
+    expect(reportError).not.toHaveBeenCalled()
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { id: 'known', name: 'Current' }
+    ])
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+    expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+  })
+
+  it('settles a superseded refresh that is still waiting when its scope is disposed', async () => {
+    const scope = effectScope()
+    const { resolver, listCloudWorkflows } = scope.run(() =>
+      setup([workflow('workflows/current.json', 'Current')])
+    )!
+    const pending: ((value: CloudWorkflowListing) => void)[] = []
+    listCloudWorkflows.mockImplementation(
+      () => new Promise((resolve) => pending.push(resolve))
+    )
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    pending[0](listing([{ id: 'stale', name: 'Current' }]))
+    await Promise.resolve()
+    scope.stop()
+    pending[1](listing([{ id: 'latest', name: 'Current' }]))
+
+    expect(await Promise.all([first, second])).toEqual([
+      'incomplete',
+      'incomplete'
+    ])
+    expect(resolver.availableWorkflowReferences.value).toEqual([])
+  })
+
+  it('lists again from a fresh resolver after the panel reopens', async () => {
+    const closed = effectScope()
+    const first = closed.run(() =>
+      setup([workflow('workflows/current.json', 'Current')])
+    )!
+    first.listCloudWorkflows.mockImplementationOnce(
+      () => new Promise<CloudWorkflowListing>(() => {})
+    )
+    void first.resolver.refreshCloudWorkflowListing()
+    closed.stop()
+
+    const reopened = effectScope()
+    const second = reopened.run(() =>
+      setup(
+        [workflow('workflows/current.json', 'Current')],
+        [{ id: 'reopened', name: 'Current' }]
+      )
+    )!
+    expect(await second.resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(
+      second.resolver.cloudIdFor(workflow('workflows/current.json', 'Current'))
+    ).toBe('reopened')
+    expect(first.listCloudWorkflows).toHaveBeenCalledTimes(1)
+    reopened.stop()
   })
 
   it('preserves known identities on refresh failure and recovers on retry', async () => {
