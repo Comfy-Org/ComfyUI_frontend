@@ -13,7 +13,12 @@ const mocks = vi.hoisted(() => ({
       (key: string, options?: { fresh?: boolean }) => boolean | undefined
     >(),
   onFeatureFlags: vi.fn<(callback: FlagCallback) => void>(),
+  reportError: vi.fn(),
   trackCatalogTemplatesSessionStarted: vi.fn()
+}))
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mocks.reportError
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
@@ -157,8 +162,13 @@ describe('useCatalogTemplateSource', () => {
     const { source, fallBackToStatic } = useCatalogTemplateSource()
 
     expect(source()).toBe('catalog')
-    fallBackToStatic()
+    fallBackToStatic('http', 503)
+    fallBackToStatic('timeout')
     deliverFlag(true)
     expect(source()).toBe('static')
+    expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({ tags: { reason: 'http', http_status: 503 } })
+    )
   })
 })
