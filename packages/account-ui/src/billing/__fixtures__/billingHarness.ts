@@ -122,6 +122,8 @@ export const CAPABILITIES = {
   can_manage_partner_node_access: false,
   can_view_pending_invites: false,
   can_view_team_usage: false,
+  can_view_workspace_usage: false,
+  can_view_unallocated_usage: false,
   can_reactivate: false,
   can_revert_scheduled_change: false,
   can_edit_workspace: false,
@@ -131,6 +133,8 @@ export const CAPABILITIES = {
   can_manage_subscription: false,
   can_open_plans: false,
   can_run_workflows: false,
+  can_set_budgets: false,
+  can_set_hard_caps: false,
   can_upgrade: false,
   can_subscribe_self_serve: true,
   can_top_up: true

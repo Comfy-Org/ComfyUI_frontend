@@ -1,5 +1,11 @@
 import type { operations } from '@comfyorg/registry-types'
 
+export function isHdrImageFilename(filename: string | undefined): boolean {
+  if (!filename) return false
+  const lower = filename.toLowerCase()
+  return ['.exr', '.hdr'].some((ext) => lower.endsWith(ext))
+}
+
 export function formatCamelCase(str: string): string {
   // Check if the string is camel case
   const isCamelCase = /^([A-Z][a-z]*)+$/.test(str)
@@ -298,11 +304,11 @@ function normalizeFilePathSeparators(filepath: string): string {
  * @param filepath The filepath to parse
  * @returns Object containing filename and subfolder
  */
-export function parseFilePath(filepath: string): {
+export function parseFilePath(filepath?: string): {
   filename: string
   subfolder: string
 } {
-  if (!filepath.trim()) return { filename: '', subfolder: '' }
+  if (!filepath?.trim()) return { filename: '', subfolder: '' }
 
   const normalizedPath = normalizeFilePathSeparators(filepath)
     .replace(/^\//, '') // Remove leading slash
@@ -590,16 +596,19 @@ export function formatDuration(milliseconds: number): string {
 }
 
 const IMAGE_EXTENSIONS = [
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'webp',
-  'bmp',
   'avif',
+  'bmp',
+  'exr',
+  'hdr',
+  'ico',
+  'gif',
+  'jpeg',
+  'jpg',
+  'png',
+  'svg',
   'tif',
   'tiff',
-  'svg'
+  'webp'
 ] as const
 const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv'] as const
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'flac', 'opus', 'm4a'] as const
@@ -627,7 +636,14 @@ const TEXT_EXTENSIONS = [
   'log'
 ] as const
 
-const MEDIA_TYPES = ['image', 'video', 'audio', '3D', 'text', 'other'] as const
+export const MEDIA_TYPES = [
+  'image',
+  'video',
+  'audio',
+  '3D',
+  'text',
+  'other'
+] as const
 export type MediaType = (typeof MEDIA_TYPES)[number]
 
 // Type guard helper for checking array membership

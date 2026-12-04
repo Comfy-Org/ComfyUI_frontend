@@ -1,8 +1,7 @@
-import { formatPlanDate } from '@comfyorg/account-core/billing'
+import { CREDITS_PER_USD, formatPlanDate } from '@comfyorg/account-core/billing'
 import type { PlanCreditsState } from '@comfyorg/account-core/billing'
 
-/** Credits bought per US dollar; credit amounts are shown from served cents. */
-export const CREDITS_PER_USD = 211
+export { CREDITS_PER_USD }
 
 /** Host-translated strings for the Credits card. */
 export interface CreditsCardCopy {
@@ -13,6 +12,7 @@ export interface CreditsCardCopy {
   readonly unavailable: string
   readonly tryAgain: string
   readonly overdrawn: (count: string, credits: number) => string
+  readonly pendingUsage?: (count: string, credits: number) => string
   readonly plan: string
   readonly planTooltip: string
   /** Template holding the `{remaining}` and `{total}` placeholders. */
@@ -43,6 +43,18 @@ export function formatWholeCredits(credits: number, locale: string): string {
   return new Intl.NumberFormat(locale, WHOLE).format(credits)
 }
 
+/** Formats the served pending-usage amount as a note for the displayed balance. */
+export function pendingUsageLine(
+  cents: number | undefined,
+  copy: Pick<CreditsCardCopy, 'pendingUsage'>,
+  locale: string
+): string | undefined {
+  const credits = centsToCredits(cents ?? 0)
+  if (credits > 0) {
+    return copy.pendingUsage?.(formatWholeCredits(credits, locale), credits)
+  }
+}
+
 /** The share of the plan pool already spent, or null when usage is not shown. */
 export function planUsedPercent(plan: PlanCreditsState): number | null {
   if (!plan.showUsage || !plan.planPoolCredits) return null
@@ -50,15 +62,35 @@ export function planUsedPercent(plan: PlanCreditsState): number | null {
   return Math.round(Math.min(Math.max(1 - remaining, 0), 1) * 100)
 }
 
-/** The plan pool's refill or availability line. */
+/** Host-translated strings for the credits flyout breakdown. */
+export interface CreditsBreakdownCopy extends Pick<
+  CreditsCardCopy,
+  | 'planOfPool'
+  | 'refills'
+  | 'refillsAfterPayment'
+  | 'availableUntil'
+  | 'unavailable'
+  | 'pendingUsage'
+> {
+  readonly planCredits: string
+  readonly topUpCredits: string
+}
+
+type PlanDateCopy = Pick<
+  CreditsCardCopy,
+  'refills' | 'refillsAfterPayment' | 'availableUntil'
+>
+
+/** The plan pool's refill or availability line; a null cadence keeps the year. */
 export function planDateLine(
   plan: PlanCreditsState,
-  copy: CreditsCardCopy,
-  locale: string
+  copy: PlanDateCopy,
+  locale: string,
+  cadence: 'monthly' | 'yearly' | null = null
 ): string {
   if (plan.planDate.kind === 'afterPayment') return copy.refillsAfterPayment
   const date = plan.planDate.date
-    ? formatPlanDate(plan.planDate.date, locale, null)
+    ? formatPlanDate(plan.planDate.date, locale, cadence)
     : ''
   if (!date) return ''
   return plan.planDate.kind === 'refills'

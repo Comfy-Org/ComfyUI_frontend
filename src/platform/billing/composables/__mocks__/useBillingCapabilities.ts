@@ -20,6 +20,9 @@ const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   ),
   canSubscribeSelfServe: computed(() => false),
   canOpenPlans: computed(() => receiveServerFact('can_open_plans', false)),
+  openPlansDenial: computed(() =>
+    receiveServerFact('denied_reasons.can_open_plans', undefined)
+  ),
   canCancel: computed(() => false),
   canReactivate: computed(() => false),
   canRevertScheduledChange: computed(() =>
@@ -61,6 +64,7 @@ const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   ),
   autoTopUpSetup: computed(() => null),
   autoTopUpMemberView: autoTopUpMemberViewFact(null),
+  canSetBudgets: computed(() => receiveServerFact('can_set_budgets', false)),
   canRunWorkflows: computed(() => false),
   planKind: computed(() => receiveServerFact('plan_kind', null)),
   paymentRecoveryAvailable: computed(() =>

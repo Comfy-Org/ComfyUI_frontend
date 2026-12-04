@@ -10,6 +10,7 @@ import type {
 } from '@comfyorg/graph-model/slots'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -46,6 +47,19 @@ function makeContext(
   }
 }
 
+function publishAnchors(
+  node: LGraphNode,
+  anchors: {
+    input?: [number, { x: number; y: number }][]
+    output?: [number, { x: number; y: number }][]
+  }
+) {
+  layoutStore.setDerivedSlotAnchors('root-graph', node.id, {
+    input: new Map(anchors.input),
+    output: new Map(anchors.output)
+  })
+}
+
 function makeInput(overrides: Partial<INodeInputSlot> = {}): INodeInputSlot {
   return { name: 'input', type: 'INT', ...overrides } as INodeInputSlot
 }
@@ -64,6 +78,7 @@ function makeNode(
     id: number
     position: [number, number]
     size: [number, number]
+    renderingSize: [number, number]
   }> = {}
 ): LGraphNode {
   const position = overrides.position ?? [100, 200]
@@ -72,7 +87,7 @@ function makeNode(
     id: toNodeId(overrides.id ?? 1),
     pos: position,
     size,
-    renderingSize: size,
+    renderingSize: overrides.renderingSize ?? size,
     flags: { collapsed: overrides.collapsed ?? false },
     title_mode: overrides.titleMode ?? TitleMode.NORMAL_TITLE,
     type: overrides.type ?? 'TestNode',
@@ -165,6 +180,31 @@ describe('calculateInputSlotPosFromSlot', () => {
       expect(position).toEqual([100, 200])
     })
 
+    it('skips empty entries in a sparse inputs array', () => {
+      const regular = makeInput({ name: 'regular' })
+      const inputs = [makeInput({ name: 'first' })] as INodeInputSlot[]
+      inputs[2] = regular
+      const ctx = makeContext({ inputs })
+
+      const [, y] = calculateInputSlotPosFromSlot(ctx, regular)
+
+      expect(y).toBeCloseTo(200 + 1.7 * SLOT_HEIGHT)
+    })
+
+    it('does not throw when an earlier input is undefined', () => {
+      const regular = makeInput({ name: 'regular' })
+      const inputs = [
+        undefined as unknown as INodeInputSlot,
+        makeInput({ name: 'second' }),
+        regular
+      ]
+      const ctx = makeContext({ inputs })
+
+      const [, y] = calculateInputSlotPosFromSlot(ctx, regular)
+
+      expect(y).toBeCloseTo(200 + 1.7 * SLOT_HEIGHT)
+    })
+
     it('excludes slots with hard-coded positions from vertical ordering', () => {
       const fixed = makeInput({ name: 'fixed', pos: [0, 50] })
       const regular = makeInput({ name: 'regular' })
@@ -226,18 +266,12 @@ describe('Vue slot geometry', () => {
     layoutStore.resetForTests()
   })
 
-  it('combines measured render offsets with the current node position', () => {
+  it('combines derived slot anchors with the current node position', () => {
     const node = makeNode({
       inputs: [makeInput()],
       position: [300, 400]
     })
-    if (!node.graph) throw new Error('Expected node graph')
-    layoutStore.updateNodeSlotOffsets(
-      node.graph.rootGraph.id,
-      node.id,
-      [{ index: 0, type: 'input', position: { x: 0, y: 73 } }],
-      'expanded'
-    )
+    publishAnchors(node, { input: [[0, { x: 0, y: 73 }]] })
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 473])
     const graph = fromPartial<LGraph>({
@@ -253,7 +287,27 @@ describe('Vue slot geometry', () => {
     expect(getSlotPosition(node, 0, true)).toEqual([450, 573])
   })
 
-  it('derives slot positions from the current node layout', () => {
+  it('skips empty input entries when placing unanchored Vue slots', () => {
+    const inputs = [
+      undefined as unknown as INodeInputSlot,
+      makeInput({ name: 'a' }),
+      makeInput({ name: 'b' })
+    ]
+    const node = makeNode({ inputs, position: [300, 400] })
+    const dense = makeNode({
+      inputs: [makeInput({ name: 'a' }), makeInput({ name: 'b' })],
+      position: [300, 400]
+    })
+
+    expect(getSlotPosition(node, 1, true)).toEqual(
+      getSlotPosition(dense, 0, true)
+    )
+    expect(getSlotPosition(node, 2, true)).toEqual(
+      getSlotPosition(dense, 1, true)
+    )
+  })
+
+  it('places slots below the Vue header before the node publishes anchors', () => {
     const node = makeNode({
       inputs: [makeInput()],
       outputs: [makeOutput()],
@@ -261,26 +315,20 @@ describe('Vue slot geometry', () => {
       size: [240, 160]
     })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 414])
-    expect(getSlotPosition(node, 0, false)).toEqual([540, 414])
+    expect(getSlotPosition(node, 0, true)).toEqual([300, 412])
+    expect(getSlotPosition(node, 0, false)).toEqual([540, 412])
 
     node.pos[0] = 320
     node.pos[1] = 450
     node.size[0] = 300
 
-    expect(getSlotPosition(node, 0, true)).toEqual([320, 464])
-    expect(getSlotPosition(node, 0, false)).toEqual([620, 464])
+    expect(getSlotPosition(node, 0, true)).toEqual([320, 462])
+    expect(getSlotPosition(node, 0, false)).toEqual([620, 462])
   })
 
-  it('finds a measured slot immediately outside node bounds', () => {
+  it('finds an anchored slot immediately outside node bounds', () => {
     const node = makeNode({ inputs: [makeInput()], position: [300, 400] })
-    if (!node.graph) throw new Error('Expected node graph')
-    layoutStore.updateNodeSlotOffsets(
-      node.graph.rootGraph.id,
-      node.id,
-      [{ index: 0, type: 'input', position: { x: -6, y: 14 } }],
-      'expanded'
-    )
+    publishAnchors(node, { input: [[0, { x: -6, y: 14 }]] })
     const graph = fromPartial<LGraph>({
       _nodes: [node],
       rootGraph: { id: 'root-graph' }
@@ -293,13 +341,7 @@ describe('Vue slot geometry', () => {
 
   it('finds protruding slots without relying on nearby node bounds', () => {
     const node = makeNode({ inputs: [makeInput()], position: [300, 400] })
-    if (!node.graph) throw new Error('Expected node graph')
-    layoutStore.updateNodeSlotOffsets(
-      node.graph.rootGraph.id,
-      node.id,
-      [{ index: 0, type: 'input', position: { x: -6, y: 14 } }],
-      'expanded'
-    )
+    publishAnchors(node, { input: [[0, { x: -6, y: 14 }]] })
     const overlappingNode = makeNode({ position: [280, 390] })
     const graph = fromPartial<LGraph>({
       _nodes: [node, overlappingNode],
@@ -356,66 +398,73 @@ describe('Vue slot geometry', () => {
     })
     const graph = fromPartial<LGraph>({ nodes: [node] })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 488])
-    expect(getSlotLayoutAtPoint(graph, { x: 300, y: 488 }, node)).toEqual(
+    expect(getSlotPosition(node, 0, true)).toEqual([300, 486])
+    expect(getSlotLayoutAtPoint(graph, { x: 300, y: 486 }, node)).toEqual(
       getSlotLayout(node, 0, true)
     )
   })
 
-  it('uses collapsed node anchors', () => {
+  it('centres collapsed slots on the Vue header at the rendered collapsed width', () => {
     const node = makeNode({
       inputs: [makeInput()],
       outputs: [makeOutput()],
       collapsed: true,
-      position: [300, 400]
+      position: [300, 400],
+      renderingSize: [80, 28]
     })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 385])
-    expect(getSlotPosition(node, 0, false)).toEqual([380, 385])
+    expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
+    expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
   })
 
-  it('ignores expanded slot offsets after the node collapses', () => {
-    const node = makeNode({
+  it('places collapsed and unanchored slots by the active theme geometry', () => {
+    useThemeStore().activePresetId = 'classic'
+    const collapsed = makeNode({
       inputs: [makeInput()],
-      outputs: [makeOutput()],
       collapsed: true,
-      position: [300, 400]
+      position: [300, 400],
+      renderingSize: [80, 30]
     })
-    if (!node.graph) throw new Error('Expected node graph')
-    layoutStore.updateNodeSlotOffsets(
-      node.graph.rootGraph.id,
-      node.id,
-      [
-        { index: 0, type: 'input', position: { x: 0, y: 73 } },
-        { index: 0, type: 'output', position: { x: 180, y: 73 } }
-      ],
-      'expanded'
-    )
+    const unanchored = makeNode({
+      inputs: [makeInput()],
+      position: [300, 400],
+      size: [240, 160]
+    })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 385])
-    expect(getSlotPosition(node, 0, false)).toEqual([380, 385])
+    expect(getSlotPosition(collapsed, 0, true)).toEqual([300, 385])
+    expect(getSlotPosition(unanchored, 0, true)).toEqual([310, 414])
   })
 
-  it('uses collapsed slot offsets from the rendered node width', () => {
+  it('insets unanchored reroute slots by the active theme slot inset', () => {
+    useThemeStore().activePresetId = 'classic'
+    const reroute = makeNode({
+      inputs: [makeInput()],
+      outputs: [makeOutput()],
+      titleMode: TitleMode.NO_TITLE,
+      type: 'Reroute',
+      position: [300, 400],
+      size: [240, 160]
+    })
+
+    expect(getSlotPosition(reroute, 0, true)).toEqual([310, 380])
+    expect(getSlotPosition(reroute, 0, false)).toEqual([530, 380])
+  })
+
+  it('ignores expanded slot anchors after the node collapses', () => {
     const node = makeNode({
       inputs: [makeInput()],
       outputs: [makeOutput()],
       collapsed: true,
-      position: [300, 400]
+      position: [300, 400],
+      renderingSize: [80, 28]
     })
-    if (!node.graph) throw new Error('Expected node graph')
-    layoutStore.updateNodeSlotOffsets(
-      node.graph.rootGraph.id,
-      node.id,
-      [
-        { index: 0, type: 'input', position: { x: 0, y: -15 } },
-        { index: 0, type: 'output', position: { x: 280, y: -15 } }
-      ],
-      'collapsed'
-    )
+    publishAnchors(node, {
+      input: [[0, { x: 0, y: 73 }]],
+      output: [[0, { x: 180, y: 73 }]]
+    })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 385])
-    expect(getSlotPosition(node, 0, false)).toEqual([580, 385])
+    expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
+    expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
   })
 
   it('accounts for headerless and reroute node structure', () => {

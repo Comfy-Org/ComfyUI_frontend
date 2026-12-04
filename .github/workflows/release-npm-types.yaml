@@ -16,18 +16,6 @@ on:
         description: 'Git ref to checkout (commit SHA, tag, or branch)'
         required: false
         type: string
-  workflow_call:
-    inputs:
-      version:
-        required: true
-        type: string
-      dist_tag:
-        required: false
-        type: string
-        default: latest
-      ref:
-        required: false
-        type: string
 
 concurrency:
   group: publish-frontend-types
@@ -40,12 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Validate inputs
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${{ inputs.version }}"
           SEMVER_REGEX='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+([0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*))?$'
           if [[ ! "$VERSION" =~ $SEMVER_REGEX ]]; then
             echo "::error title=Invalid version::Version '$VERSION' must follow semantic versioning (x.y.z[-suffix][+build])" >&2
@@ -54,11 +44,12 @@ jobs:
 
       - name: Determine ref to checkout
         id: resolve_ref
+        env:
+          REF: ${{ inputs.ref }}
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          REF="${{ inputs.ref }}"
-          VERSION="${{ inputs.version }}"
           if [ -n "$REF" ]; then
             if ! git check-ref-format --allow-onelevel "$REF"; then
               echo "::error title=Invalid ref::Ref '$REF' fails git check-ref-format validation." >&2
@@ -82,8 +73,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: 'pnpm'
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -106,19 +96,21 @@ jobs:
 
       - name: Verify version matches input
         id: verify
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
           TYPES_PKG_VERSION=$(node -p "require('./dist/package.json').version")
-          if [ "$PKG_VERSION" != "${{ inputs.version }}" ]; then
-            echo "Error: package.json version $PKG_VERSION does not match input ${{ inputs.version }}" >&2
+          if [ "$PKG_VERSION" != "$VERSION" ]; then
+            echo "Error: package.json version $PKG_VERSION does not match input $VERSION" >&2
             exit 1
           fi
-          if [ "$TYPES_PKG_VERSION" != "${{ inputs.version }}" ]; then
-            echo "Error: dist/package.json version $TYPES_PKG_VERSION does not match input ${{ inputs.version }}" >&2
+          if [ "$TYPES_PKG_VERSION" != "$VERSION" ]; then
+            echo "Error: dist/package.json version $TYPES_PKG_VERSION does not match input $VERSION" >&2
             exit 1
           fi
-          echo "version=${{ inputs.version }}" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Check if version already on npm
         id: check_npm
@@ -141,6 +133,18 @@ jobs:
             fi
           fi
 
+      - name: Checkout publishing helpers
+        if: steps.check_npm.outputs.exists == 'false'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-scripts
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ci/src/cicd/resolve-npm-dist-tag.ts
+            tools/ci/src/cicd/actions-output.ts
+          sparse-checkout-cone-mode: false
+
       - name: Resolve dist-tag
         id: dist_tag
         if: steps.check_npm.outputs.exists == 'false'
@@ -148,12 +152,19 @@ jobs:
           NAME: '@comfyorg/comfyui-frontend-types'
           VERSION: ${{ inputs.version }}
           DIST_TAG: ${{ inputs.dist_tag }}
-        run: pnpm exec tsx scripts/cicd/resolve-npm-dist-tag.ts
+        run: pnpm exec tsx release-scripts/tools/ci/src/cicd/resolve-npm-dist-tag.ts
+
+      - name: Set up Node.js for npm Trusted Publishing
+        if: steps.check_npm.outputs.exists == 'false'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Publish package
         if: steps.check_npm.outputs.exists == 'false'
-        run: pnpm publish --access public --tag "$DIST_TAG" --no-git-checks
+        run: npm publish --access public --tag "$DIST_TAG" --ignore-scripts --loglevel=verbose
         working-directory: dist
         env:
           DIST_TAG: ${{ steps.dist_tag.outputs.tag }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
