@@ -15,6 +15,10 @@ export interface ReplyAsset {
   filename: string
   kind: ReplyAssetKind
   label?: string
+  /** Set only for `/view` URLs; `''` when the URL names no subfolder. */
+  subfolder?: string
+  /** Set only for `/view` URLs whose `type` is input, output or temp. */
+  type?: ReplyResultItemType
 }
 
 export type ReplyVisualAsset = ReplyAsset & {
@@ -185,7 +189,22 @@ export function classifyAssetUrl(
   if (!filename) return null
   const kind = getMediaTypeFromFilename(filename)
   if (!isReplyAssetKind(kind)) return null
-  return { url: resolveAgentAssetUrl(href), filename, kind }
+  return {
+    url: resolveAgentAssetUrl(href),
+    filename,
+    kind,
+    ...viewLocation(url)
+  }
+}
+
+/** The subfolder and type a `/view` URL addresses, for compare-pair binding. */
+function viewLocation(
+  url: URL
+): Pick<ReplyAsset, 'subfolder' | 'type'> | Record<string, never> {
+  if (!url.pathname.endsWith('/view')) return {}
+  const subfolder = url.searchParams.get('subfolder') ?? ''
+  const type = url.searchParams.get('type')
+  return isResultItemType(type) ? { subfolder, type } : { subfolder }
 }
 
 type InlineToken = {

@@ -200,7 +200,9 @@ describe('resolveAgentAssetUrl', () => {
     expect(classifyAssetUrl(LOOPBACK_VIEW)).toEqual({
       url: `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`,
       filename: 'ComfyUI_00005_.png',
-      kind: 'image'
+      kind: 'image',
+      subfolder: '',
+      type: 'output'
     })
   })
 
@@ -374,8 +376,30 @@ describe('classifyAssetUrl', () => {
     expect(classifyAssetUrl(view(filename))).toEqual({
       url: view(filename),
       filename,
-      kind
+      kind,
+      subfolder: '',
+      type: 'output'
     })
+  })
+
+  it.for([
+    ['/api/view?filename=a.png&subfolder=edits&type=input', 'edits', 'input'],
+    ['/api/view?filename=a.png&type=temp', '', 'temp'],
+    ['/api/view?filename=a.png&type=bogus', '', undefined],
+    ['/api/view?filename=a.png', '', undefined]
+  ] as const)(
+    'keeps the subfolder and type of %s for compare binding',
+    ([url, subfolder, type]) => {
+      const asset = classifyAssetUrl(url)
+      expect(asset?.subfolder).toBe(subfolder)
+      expect(asset?.type).toBe(type)
+    }
+  )
+
+  it('leaves subfolder and type unset on a non-/view url', () => {
+    const asset = classifyAssetUrl('https://x.com/media/a.png?type=output')
+    expect(asset).not.toHaveProperty('subfolder')
+    expect(asset).not.toHaveProperty('type')
   })
 
   it('rejects non-media and extensionless references', () => {
@@ -408,7 +432,9 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Generated asset'
+        label: 'Generated asset',
+        subfolder: '',
+        type: 'output'
       }
     ])
   })

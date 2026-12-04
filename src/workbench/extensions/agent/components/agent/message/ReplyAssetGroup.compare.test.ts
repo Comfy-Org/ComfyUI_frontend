@@ -1,0 +1,175 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { i18n } from '@/i18n'
+import { api } from '@/scripts/api'
+import {
+  AGENT_TURN_COMPARE_PAIRS,
+  resetCompareFreshnessCache
+} from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { classifyAssetUrl } from '@/workbench/extensions/agent/utils/replyAssets'
+
+import ReplyAssetGroup from './ReplyAssetGroup.vue'
+
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
+vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
+  findOutputAsset: vi.fn(async () => undefined),
+  findServerPreviewUrl: vi.fn(async () => null),
+  isAssetPreviewSupported: () => false
+}))
+
+const pair: ComparePair = {
+  v: 1,
+  kind: 'upscale',
+  before: { filename: 'photo.png', subfolder: '', type: 'input' },
+  after: { node_id: '9', filename: 'up.png', subfolder: '', type: 'output' },
+  align: 'exact',
+  job_id: 'job-1',
+  job_started_at: '2026-12-04T10:00:00Z'
+}
+
+function asset(query: string): ReplyAsset {
+  const classified = classifyAssetUrl(`/api/view?${query}`)
+  if (!classified) throw new Error(query)
+  return classified
+}
+
+const upscaled = asset('filename=up.png&subfolder=&type=output')
+const unrelated = asset('filename=other.png&subfolder=&type=output')
+
+function renderGroup(
+  assets: ReplyAsset[],
+  { pairs, provided }: { pairs?: ComparePair[]; provided?: ComparePair[] } = {}
+) {
+  return render(ReplyAssetGroup, {
+    props: { assets, ...(pairs ? { comparePairs: pairs } : {}) },
+    global: {
+      plugins: [i18n],
+      provide: provided ? { [AGENT_TURN_COMPARE_PAIRS]: provided } : {},
+      stubs: {
+        MediaLightbox: { template: '<div data-testid="lightbox" />' },
+        AgentCompareLightbox: {
+          props: ['afterUrl', 'beforeUrl', 'align'],
+          template:
+            '<div data-testid="compare-lightbox" :data-after="afterUrl" :data-before="beforeUrl" />'
+        }
+      }
+    }
+  })
+}
+
+function lastModified(value: string | null) {
+  return vi.spyOn(api, 'fetchApi').mockResolvedValue(
+    new Response(null, {
+      status: 200,
+      headers: value ? { 'Last-Modified': value } : {}
+    })
+  )
+}
+
+describe('ReplyAssetGroup compare pairs', () => {
+  beforeEach(() => {
+    distribution.isCloud = true
+    resetCompareFreshnessCache()
+  })
+
+  it('renders a bound image as a compare tile and leaves the rest plain', () => {
+    renderGroup([upscaled, unrelated], { pairs: [pair] })
+
+    expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(1)
+    expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
+      'src',
+      api.apiURL('/view?filename=photo.png&subfolder=&type=input')
+    )
+    expect(screen.getAllByTestId('reply-image-preview')).toHaveLength(1)
+  })
+
+  it('reads the turn pairs from the injected turn context', () => {
+    renderGroup([upscaled], { provided: [pair] })
+    expect(screen.getByTestId('reply-compare-asset')).toBeInTheDocument()
+  })
+
+  it('renders exactly as today when the turn declared no pairs', () => {
+    const fetchApi = vi.spyOn(api, 'fetchApi')
+    renderGroup([upscaled, unrelated])
+
+    expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+    expect(screen.getAllByTestId('reply-image-preview')).toHaveLength(2)
+    expect(fetchApi).not.toHaveBeenCalled()
+  })
+
+  it('opens the compare lightbox from Inspect', async () => {
+    renderGroup([upscaled], { pairs: [pair] })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Inspect before and after' })
+    )
+
+    const lightbox = screen.getByTestId('compare-lightbox')
+    expect(lightbox).toHaveAttribute('data-after', upscaled.url)
+    expect(screen.queryByTestId('lightbox')).toBeNull()
+  })
+
+  it('falls back to the plain tile when the Before fails to load', async () => {
+    renderGroup([upscaled], { pairs: [pair] })
+
+    await fireEvent.error(screen.getByTestId('reply-compare-before'))
+
+    expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+    expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
+  })
+
+  describe('on Local', () => {
+    beforeEach(() => {
+      distribution.isCloud = false
+    })
+
+    it('shows the slider once the Before predates the job', async () => {
+      const fetchApi = lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
+      renderGroup([upscaled], { pairs: [pair] })
+
+      expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+      expect(
+        await screen.findByTestId('reply-compare-asset')
+      ).toBeInTheDocument()
+      expect(fetchApi).toHaveBeenCalledExactlyOnceWith(
+        '/view?filename=photo.png&subfolder=&type=input',
+        { method: 'HEAD' }
+      )
+    })
+
+    it.for([
+      [
+        'was overwritten after the job started',
+        'Fri, 04 Dec 2026 11:00:00 GMT'
+      ],
+      ['has no Last-Modified header', null]
+    ] as const)(
+      'keeps the plain tile when the Before %s',
+      async ([, value]) => {
+        const fetchApi = lastModified(value)
+        renderGroup([upscaled], { pairs: [pair] })
+
+        await waitFor(() => expect(fetchApi).toHaveBeenCalled())
+        await Promise.resolve()
+        expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+        expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
+      }
+    )
+
+    it('checks each Before once across renders', async () => {
+      const fetchApi = lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
+      renderGroup([upscaled], { pairs: [pair] })
+      renderGroup([upscaled], { pairs: [pair] })
+
+      await waitFor(() =>
+        expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(2)
+      )
+      expect(fetchApi).toHaveBeenCalledOnce()
+    })
+  })
+})
