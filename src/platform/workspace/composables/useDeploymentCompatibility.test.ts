@@ -690,6 +690,28 @@ describe('useDeploymentCompatibility', () => {
     expect(isChecking.value).toBe(false)
   })
 
+  it('checks again when a later re-check first cannot check a deployment, through the long wait for its re-check', async () => {
+    vi.useFakeTimers()
+    const { isChecking } = setup()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(isChecking.value).toBe(false)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: answer.deployments.map((d) =>
+        d.deployment_id === 'dep-rgthree' ? { ...d, unknown: true } : d
+      )
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(19_999)
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(isChecking.value).toBe(false)
+  })
+
   it('stops checking once a check runs past the backstop without an answer', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(

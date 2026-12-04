@@ -66,7 +66,7 @@ function unknownDeploymentIds(
     .map((d) => d.deployment_id)
 }
 
-/** How long a check counts as checking when it neither answers nor fails. */
+/** How long a sent check counts as checking when it neither answers nor fails. */
 export const CHECKING_BACKSTOP_MS = 20_000
 
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
@@ -79,8 +79,8 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
  * Which of the workspace's deployments, and Comfy Cloud, can run the open
  * workflow. Off, it loads nothing, asks nothing and marks nothing.
  * isChecking holds from each new check until every deployment it could not
- * check has had a re-check, the check fails with no re-check left, or
- * CHECKING_BACKSTOP_MS passes with no new answer.
+ * check has had a re-check, the check fails with no re-check left, or a
+ * sent check goes CHECKING_BACKSTOP_MS without an answer.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -176,7 +176,6 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           settledKey.value = key
         }, CHECKING_BACKSTOP_MS)
       }
-      restartBackstop()
       onCleanup(() => {
         latestCheck++
         clearTimeout(recheck)
@@ -200,6 +199,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         )
       }
       const ask = async (attempt: number) => {
+        restartBackstop()
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
             current.workspaceId,
@@ -218,14 +218,15 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           if (unknownNow.every((id) => stillUnknown.has(id))) {
             settledKey.value = key
           } else {
-            restartBackstop()
+            settledKey.value = null
+            clearTimeout(backstop)
           }
           if (unknownNow.length > 0) scheduleRecheck(attempt)
         } catch (error) {
           if (check === latestCheck) {
             if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
               scheduleRecheck(attempt)
-              restartBackstop()
+              clearTimeout(backstop)
             } else {
               countRemainingUnknownsAsRechecked()
               settledKey.value = key
