@@ -1,0 +1,99 @@
+import type {
+  CreateProjectRequest,
+  Project,
+  ProjectQuota,
+  UpdateProjectRequest
+} from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef } from 'vue'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
+import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
+
+export type ProjectOutcome =
+  | { ok: true; project: Project }
+  | { ok: false; failure: ProjectFailure }
+
+export type CreateEntry = 'hidden' | 'allowed' | 'limit_reached' | 'frozen'
+
+export const useProjectsStore = defineStore('projects', () => {
+  const { flags } = useFeatureFlags()
+
+  const projects = shallowRef<Project[]>([])
+  const projectsInUse = ref(false)
+  const quota = shallowRef<ProjectQuota | null>(null)
+
+  const createEntry = computed<CreateEntry>(() => {
+    if (!flags.projectsEnabled || !quota.value) return 'hidden'
+    if (quota.value.can_create) return 'allowed'
+    switch (quota.value.denied_reasons?.can_create) {
+      case 'limit_reached':
+        return 'limit_reached'
+      case 'frozen':
+        return 'frozen'
+      default:
+        return 'hidden'
+    }
+  })
+
+  async function load(): Promise<void> {
+    if (!flags.projectsEnabled) return
+    try {
+      const response = await projectsApi.list()
+      projects.value = response.projects
+      projectsInUse.value = response.projects_in_use
+      quota.value = response.quota
+    } catch (cause) {
+      reportError(cause, {
+        errorType: 'failure_loading_projects',
+        surface: 'workspace'
+      })
+    }
+  }
+
+  async function settle(
+    request: Promise<Project>,
+    refreshQuotaOn: ProjectFailure['kind'][]
+  ): Promise<ProjectOutcome> {
+    try {
+      return { ok: true, project: await request }
+    } catch (cause) {
+      const failure = projectFailureFrom(cause)
+      if (failure.kind === 'unknown') {
+        reportError(cause, {
+          errorType: 'failure_saving_project',
+          surface: 'workspace'
+        })
+      }
+      if (refreshQuotaOn.includes(failure.kind)) await load()
+      return { ok: false, failure }
+    }
+  }
+
+  async function create(
+    payload: CreateProjectRequest
+  ): Promise<ProjectOutcome> {
+    const outcome = await settle(projectsApi.create(payload), [
+      'limit_reached',
+      'not_available'
+    ])
+    if (outcome.ok) await load()
+    return outcome
+  }
+
+  async function update(
+    projectId: string,
+    payload: UpdateProjectRequest
+  ): Promise<ProjectOutcome> {
+    const outcome = await settle(projectsApi.update(projectId, payload), [
+      'project_frozen'
+    ])
+    if (outcome.ok) await load()
+    return outcome
+  }
+
+  return { projects, projectsInUse, quota, createEntry, load, create, update }
+})
