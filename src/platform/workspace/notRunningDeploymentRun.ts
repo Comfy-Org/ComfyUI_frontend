@@ -52,7 +52,6 @@ export function notRunningRefusal(error: unknown): NotRunningRefusal | null {
   }
 }
 
-/** A Start taken or asked for since, which a refusal of an older Run must not undo. */
 function startedSinceRun(deploymentId: string): boolean {
   if (useDeploymentStartStore().starts.get(deploymentId)?.phase === 'requested')
     return true

@@ -324,6 +324,34 @@ describe('handledNotRunningDeployment', () => {
     expect(statusOf(PICKED)).toBe('ready')
   })
 
+  it('keeps the started status against a ready listing asked for before the Start', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    let answerOldListing: (listing: WorkspaceDeploymentList) => void = () => {}
+    vi.spyOn(workspaceApi, 'listDeployments').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerOldListing = resolve
+        })
+    )
+    const oldListing = useDeploymentPickStore().load()
+    vi.advanceTimersByTime(1)
+    vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
+      deployment_id: PICKED,
+      status: 'queued'
+    })
+    vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
+      new Error('offline')
+    )
+    await useDeploymentStartStore().start(PICKED)
+    vi.advanceTimersByTime(1)
+
+    answerOldListing(listingWith('ready'))
+    await oldListing
+
+    expect(statusOf(PICKED)).toBe('queued')
+  })
+
   it('drops the hold when Start answers that the deployment is ready', async () => {
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())

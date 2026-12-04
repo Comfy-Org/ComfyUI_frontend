@@ -98,7 +98,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     )
   }
 
-  /** Follows a taken Start on a held row with the status Start answered, since the cached listing may not show it yet. */
   function holdStarted(deploymentId: string, answered: string) {
     if (!heldStatuses.value.has(deploymentId)) return
     const status = zWorkspaceDeployment.shape.status.safeParse(answered)

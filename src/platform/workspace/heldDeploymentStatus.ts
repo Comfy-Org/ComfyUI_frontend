@@ -10,6 +10,7 @@ export interface LearnedStatus {
 }
 
 interface HeldStatus extends LearnedStatus {
+  learnedAt: number
   heldUntil: number
 }
 
@@ -49,7 +50,11 @@ export function holdStatus(
   const heldUntil = isHeldAt(held, deploymentId, now)
     ? held.get(deploymentId)!.heldUntil
     : now + DEPLOYMENT_LISTING_CACHE_MS
-  return new Map(held).set(deploymentId, { ...learned, heldUntil })
+  return new Map(held).set(deploymentId, {
+    ...learned,
+    learnedAt: now,
+    heldUntil
+  })
 }
 
 export function withoutHold(
@@ -74,7 +79,6 @@ export function withHeldStatuses(
   })
 }
 
-/** Whether a listing shows a step the held status leads to, which no listing cached from before can show. */
 function movedPast(held: DeploymentStatus, listed: DeploymentStatus): boolean {
   if (isStartingStatus(held)) {
     return listed === 'ready' || listed === 'failed'
@@ -82,11 +86,7 @@ function movedPast(held: DeploymentStatus, listed: DeploymentStatus): boolean {
   return SETTLED_STATUSES.has(listed)
 }
 
-/**
- * Keeps each hold until a listing asked for after its window, since any
- * listing inside the window may be cached, or a listing that shows the
- * deployment moved past it.
- */
+/** Drops each hold that a listing asked for after its window, or after it was learned and showing the deployment moved past it, can speak for. */
 export function releaseHeldStatuses(
   held: HeldStatuses,
   requestedAt: number,
@@ -96,6 +96,7 @@ export function releaseHeldStatuses(
   return new Map(
     [...held].filter(([deploymentId, kept]) => {
       if (requestedAt >= kept.heldUntil) return false
+      if (requestedAt <= kept.learnedAt) return true
       const listed = deployments.find((d) => d.deployment_id === deploymentId)
       return !listed || !movedPast(kept.status, listed.status)
     })
