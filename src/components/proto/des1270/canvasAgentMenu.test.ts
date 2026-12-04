@@ -41,6 +41,7 @@ describe('Ask agent in the node menu', () => {
   beforeEach(() => {
     composerFor.value = null
     useAgentPanelStore().enabled = true
+    options.value = { ...options.value, nodeMenuAsk: 'on' }
   })
 
   it('is missing while the ✦ is off on the canvas', () => {

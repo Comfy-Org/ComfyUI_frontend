@@ -272,7 +272,11 @@ describe('DES-1270 hiding canvas pins', () => {
   ] as const)(
     'the $control tune setting puts the control in $place: $shown',
     ({ place, control, shown }) => {
-      options.value = { ...options.value, pinsControl: control }
+      options.value = {
+        ...options.value,
+        canvasPins: 'on',
+        pinsControl: control
+      }
       expect(showsPinsControl(place)).toBe(shown)
     }
   )

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Des1270Options } from '@/workbench/extensions/agent/proto/des1270'
+import { options } from '@/workbench/extensions/agent/proto/des1270'
 
 import { MILESTONES, currentMilestone } from './des1270Milestones'
 
@@ -38,6 +39,10 @@ describe('tune milestones', () => {
       '1 · MVP (today)',
       '2 · Agent threads'
     ])
+  })
+
+  it('opens on the MVP when nothing is saved yet', () => {
+    expect(currentMilestone(options.value)?.id).toBe('mvp')
   })
 
   it('finds the milestone whose preset matches every option', () => {

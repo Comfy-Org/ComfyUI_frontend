@@ -24,26 +24,29 @@ export interface Des1270Options {
   historyTiles: 'rows' | 'tiles'
 }
 
+/** The shipped MVP: the tune panel's first milestone and the first-load default. */
+export const MVP_OPTIONS: Des1270Options = {
+  reveal: 'toolbar',
+  toolbarFill: 'white',
+  composerOpens: 'morph',
+  pinsControl: 'toolbar',
+  chatHistory: 'screen',
+  pinStyle: 'buttonDot',
+  composerNodes: 'none',
+  examplePrompts: 'list',
+  actionPrompts: 'canvas',
+  canvasPins: 'off',
+  nodeMenuAsk: 'off',
+  topbarAgent: 'show',
+  composerNodePick: 'show',
+  sendTo: 'panelChat',
+  chatLanding: 'off',
+  historyTiles: 'rows'
+}
+
 export const options = useLocalStorage<Des1270Options>(
   'proto.des1270.options.v1',
-  {
-    reveal: 'toolbar',
-    toolbarFill: 'white',
-    composerOpens: 'aboveToolbar',
-    pinsControl: 'both',
-    chatHistory: 'screen',
-    pinStyle: 'bubble',
-    composerNodes: 'none',
-    examplePrompts: 'off',
-    actionPrompts: 'canvas',
-    canvasPins: 'on',
-    nodeMenuAsk: 'on',
-    topbarAgent: 'show',
-    composerNodePick: 'show',
-    sendTo: 'canvasChat',
-    chatLanding: 'titleList',
-    historyTiles: 'rows'
-  },
+  { ...MVP_OPTIONS },
   { mergeDefaults: true }
 )
 

@@ -1,4 +1,5 @@
 import type { Des1270Options } from '@/workbench/extensions/agent/proto/des1270'
+import { MVP_OPTIONS } from '@/workbench/extensions/agent/proto/des1270'
 
 /** A tune preset: a milestone and every option it sets. */
 export interface Milestone {
@@ -32,19 +33,7 @@ interface MilestoneEntry extends Milestone {
 }
 
 const ALL: readonly MilestoneEntry[] = [
-  {
-    id: 'mvp',
-    label: '1 · MVP (today)',
-    preset: {
-      ...PRD_M1,
-      composerOpens: 'morph',
-      canvasPins: 'off',
-      nodeMenuAsk: 'off',
-      sendTo: 'panelChat',
-      chatLanding: 'off',
-      historyTiles: 'rows'
-    }
-  },
+  { id: 'mvp', label: '1 · MVP (today)', preset: MVP_OPTIONS },
   { id: 'threads', label: '2 · Agent threads', preset: PRD_M1 },
   {
     id: 'm3',
