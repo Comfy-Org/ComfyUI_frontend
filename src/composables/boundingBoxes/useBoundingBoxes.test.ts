@@ -297,6 +297,24 @@ describe('useBoundingBoxes after the graph is reloaded', () => {
     expect(modelBoxes(c)).toEqual(restored)
     expect(c.regions.value[0]).toMatchObject({ x: 0.5, w: 0.5 })
   })
+
+  it('keeps a saved value that is not a list when the size changes', async () => {
+    const saved = '[{"x":0}]'
+    const c = setup(saved as unknown as BoundingBox[])
+    reloadGraphWithWidth(1024)
+    await flush()
+
+    expect(c.canvasStyle.value).toEqual({ aspectRatio: '1024 / 512' })
+    expect(c.modelValue.value).toBe(saved)
+  })
+
+  it('rewrites a saved list in pixels of the new size', async () => {
+    const c = setup([box({ x: 256, y: 0, width: 256, height: 256 })])
+    reloadGraphWithWidth(1024)
+    await flush()
+
+    expect(modelBoxes(c)[0]).toMatchObject({ x: 512, width: 512 })
+  })
 })
 
 describe('useBoundingBoxes in app mode', () => {

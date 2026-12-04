@@ -729,7 +729,13 @@ export function useBoundingBoxes(
     () => requestDraw()
   )
   watch([isNodeSelected, activeIndex], () => requestDraw())
-  watch([widthValue, heightValue], () => syncState(), { flush: 'post' })
+  watch(
+    [widthValue, heightValue],
+    () => {
+      if (Array.isArray(modelValue.value)) syncState()
+    },
+    { flush: 'post' }
+  )
 
   watch(
     litegraphNode,
