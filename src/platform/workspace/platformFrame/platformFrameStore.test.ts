@@ -857,7 +857,7 @@ describe('following a build after the dialog closes', () => {
     })
   })
 
-  it('forgets the asked height once the build page shows', () => {
+  it('keeps the last asked height until the progress posts its own', () => {
     const pickStore = useDeploymentPickStore()
     pickStore.state = listing([RUNNING])
     vi.spyOn(pickStore, 'load').mockResolvedValue()
@@ -868,19 +868,22 @@ describe('following a build after the dialog closes', () => {
     receive({ type: 'content-height', height: 304 }, frame)
 
     receive(started, frame)
+    expect(store.contentHeight).toBe(304)
 
-    expect(store.contentHeight).toBeNull()
+    receive({ type: 'content-height', height: 276 }, frame)
+    expect(store.contentHeight).toBe(276)
   })
 
   function toastTitles(): string[] {
     return useToast().toasts.map((toast) => toast.title)
   }
 
-  it('keeps the same frame loaded and hidden once the build starts', () => {
+  it('keeps the same frame loaded and open on the progress once the build starts', () => {
     const { store } = startBuild()
 
     expect(store.session).not.toBeNull()
-    expect(store.isHidden).toBe(true)
+    expect(store.isHidden).toBe(false)
+    expect(store.followsBuild).toBe(true)
     expect(store.build).toMatchObject({
       deploymentId: 'dep-1',
       releaseId: 'r-2',
@@ -889,6 +892,29 @@ describe('following a build after the dialog closes', () => {
       stage: 'building'
     })
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  it('hides the frame and keeps following when Platform says Keep working', () => {
+    const { store, frame } = startBuild()
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.isHidden).toBe(true)
+    expect(store.session).not.toBeNull()
+    expect(store.followsBuild).toBe(true)
+    expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  it('ignores Keep working from a frame that follows no build', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.session).not.toBeNull()
+    expect(store.isHidden).toBe(false)
   })
 
   it('follows progress, then deploying, for its own release only', () => {
@@ -1388,7 +1414,10 @@ describe('following a build after the dialog closes', () => {
         step: request.step
       })
       expect(store.followsBuild).toBe(false)
-      expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+      expect(store.build).toMatchObject({
+        releaseId: 'r-2',
+        stage: 'building'
+      })
     }
   )
 
