@@ -46,8 +46,9 @@ export function handledNotRunningDeployment(error: unknown): boolean {
   const refusal = notRunningRefusal(error)
   if (!refusal) return false
   const store = useDeploymentPickStore()
+  if (refusal.deploymentId !== store.pickedDeploymentId) return false
+  if (!useUnreadyDeploymentRun().isSwitcherOnScreen.value) return false
   store.holdStatus(refusal.deploymentId, refusal.status)
-  if (useUnreadyDeploymentRun().unreadyReason.value === null) return false
   store.requestSwitcherOpen()
   return true
 }

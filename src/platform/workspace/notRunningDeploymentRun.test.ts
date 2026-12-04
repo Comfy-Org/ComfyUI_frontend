@@ -48,24 +48,35 @@ const stoppedRefusal = (deploymentId = PICKED, status = 'stopped') =>
     `deployment ${deploymentId} is not running (status ${status}) and takes no jobs until it is started again on platform.comfy.org`
   )
 
+function row(
+  deploymentId: string,
+  status: WorkspaceDeployment['status']
+): WorkspaceDeployment {
+  return {
+    deployment_id: deploymentId,
+    deployment_name: 'production',
+    build_name: 'Studio Build',
+    release_id: 'r-1',
+    status,
+    can_start: status === 'stopped' || status === 'failed',
+    created_at: '2026-10-01T00:00:00Z'
+  }
+}
+
 function listingWith(
   status: WorkspaceDeployment['status']
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
     picked_deployment_id: PICKED,
-    items: [
-      {
-        deployment_id: PICKED,
-        deployment_name: 'production',
-        build_name: 'Studio Build',
-        release_id: 'r-1',
-        status,
-        can_start: status === 'stopped' || status === 'failed',
-        created_at: '2026-10-01T00:00:00Z'
-      }
-    ]
+    items: [row(PICKED, status), row(OTHER, 'ready')]
   }
+}
+
+function statusOf(deploymentId: string) {
+  return useDeploymentPickStore().deployments.find(
+    (d) => d.deployment_id === deploymentId
+  )?.status
 }
 
 async function loadListing(status: WorkspaceDeployment['status']) {
@@ -190,22 +201,73 @@ describe('handledNotRunningDeployment', () => {
     })
   })
 
-  it('leaves the raw error to the error dialog when the refused deployment is not the picked one', async () => {
-    await loadListing('ready')
+  it('leaves the raw error and holds nothing when the refused deployment is not the picked one, even while the picked one is unready', async () => {
+    await loadListing('starting')
     const store = useDeploymentPickStore()
     const asksBefore = store.switcherOpenAsks
 
     expect(handledNotRunningDeployment(stoppedRefusal(OTHER))).toBe(false)
-    expect(store.pickedDeployment?.status).toBe('ready')
+    expect(statusOf(OTHER)).toBe('ready')
     expect(store.switcherOpenAsks).toBe(asksBefore)
   })
 
-  it('leaves the raw error to the error dialog when Run on is not on screen', async () => {
+  it('leaves the raw error and holds nothing when Run on is not on screen', async () => {
     await loadListing('ready')
-    const store = useDeploymentPickStore()
-    store.switcherMounts = 0
+    useDeploymentPickStore().switcherMounts = 0
 
     expect(handledNotRunningDeployment(stoppedRefusal())).toBe(false)
+    expect(statusOf(PICKED)).toBe('ready')
+  })
+
+  it('keeps the hold when an older listing that shows the deployment starting lands after a newer cached one', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    const store = useDeploymentPickStore()
+    let answerOlder: (listing: WorkspaceDeploymentList) => void = () => {}
+    vi.spyOn(workspaceApi, 'listDeployments')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerOlder = resolve
+        })
+      )
+      .mockResolvedValueOnce(listingWith('ready'))
+
+    const older = store.load()
+    await store.load()
+    answerOlder(listingWith('starting'))
+    await older
+
+    expect(statusOf(PICKED)).toBe('stopped')
+  })
+
+  it('keeps the window of the original refusal when a Start re-holds the deployment as starting', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS / 2)
+    vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
+      deployment_id: PICKED,
+      status: 'queued'
+    })
+    await useDeploymentStartStore().start(PICKED)
+
+    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS / 2)
+    await loadListing('ready')
+
+    expect(statusOf(PICKED)).toBe('ready')
+  })
+
+  it('reads the listing again once the cache window has passed', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] })
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+    const listDeployments = vi
+      .spyOn(workspaceApi, 'listDeployments')
+      .mockResolvedValue(listingWith('stopped'))
+
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_CACHE_MS)
+
+    expect(listDeployments).toHaveBeenCalled()
+    expect(statusOf(PICKED)).toBe('stopped')
   })
 
   it('does nothing outside Cloud', async () => {

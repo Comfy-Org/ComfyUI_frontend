@@ -7,6 +7,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
+  DEPLOYMENT_LISTING_CACHE_MS,
   DEPLOYMENT_LISTING_RETRY_DELAYS_MS
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -72,12 +73,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     deploymentId: string,
     status: WorkspaceDeployment['status']
   ) {
+    const isNewHold = !heldStatuses.value.has(deploymentId)
     heldStatuses.value = withHeldStatus(
       heldStatuses.value,
       deploymentId,
       status,
       Date.now()
     )
+    if (isNewHold) setTimeout(() => void load(), DEPLOYMENT_LISTING_CACHE_MS)
   }
 
   function isHeld(deploymentId: string): boolean {
@@ -256,39 +259,41 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     const id = workspaceStore.workspaceId
     if (!id) return
     const request = ++latestRequest
-    const requestedAt = Date.now()
+    let requestedAt = Date.now()
     const event = await listingEvent(
       id,
       [...requestBeforeStart.keys()],
       retryDelaysMs,
       () => workspaceStore.workspaceId === id,
-      (err) => noteLoadFailure(id, err)
+      (err) => noteLoadFailure(id, err),
+      () => {
+        requestedAt = Date.now()
+      }
     )
     const workspaceChangedMeanwhile = workspaceStore.workspaceId !== id
     if (workspaceChangedMeanwhile) return
-    if (event.type === 'loaded') {
-      forgetSettledStarts(request, event.deployments)
+    if (event.type === 'loaded') forgetSettledStarts(request, event.deployments)
+    if (applyAnswer(id, request, event) && event.type === 'loaded') {
       heldStatuses.value = releaseHeldStatuses(
         heldStatuses.value,
         event.deployments,
         requestedAt
       )
     }
-    applyAnswer(id, request, event)
   }
 
   function applyAnswer(
     workspaceId: string,
     request: number,
     event: DeploymentPickEvent
-  ) {
+  ): boolean {
     if (request <= lastApplied) {
       if (event.type === 'loaded') keepPickGone(event.gonePickedDeploymentId)
-      return
+      return false
     }
     if (event.type === 'loadFailed') {
       if (request === latestRequest) dispatch(event)
-      return
+      return false
     }
     lastApplied = request
     dispatch(event)
@@ -298,6 +303,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       bootDeployment.value = null
     }
     rememberBootTarget(workspaceId)
+    return true
   }
 
   function noteLoadFailure(workspaceId: string, err: unknown) {
@@ -671,9 +677,11 @@ async function listingEvent(
   startedDeploymentIds: readonly string[],
   retryDelaysMs: readonly number[],
   stillWanted: () => boolean,
-  onFailure: (err: unknown) => void
+  onFailure: (err: unknown) => void,
+  onAttempt: () => void
 ): Promise<DeploymentPickEvent> {
   for (let attempt = 0; ; attempt++) {
+    onAttempt()
     try {
       return loadedEvent(
         await workspaceApi.listDeployments(workspaceId, startedDeploymentIds)

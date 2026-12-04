@@ -24,7 +24,8 @@ export function holdStatus(
 ): HeldStatuses {
   return new Map(held).set(deploymentId, {
     status,
-    heldUntil: now + DEPLOYMENT_LISTING_CACHE_MS
+    heldUntil:
+      held.get(deploymentId)?.heldUntil ?? now + DEPLOYMENT_LISTING_CACHE_MS
   })
 }
 
