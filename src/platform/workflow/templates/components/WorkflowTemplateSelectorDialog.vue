@@ -642,6 +642,11 @@ const openTutorial = (template: TemplateInfo) => {
 
 const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
 
+const sidebarItems = computed(
+  () =>
+    serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates
+)
+
 // Get navigation items from the store, with skeleton items while loading
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   // Show skeleton navigation items while loading
@@ -684,9 +689,7 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
       }
     ]
   }
-  return (
-    serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates
-  )
+  return sidebarItems.value
 })
 
 // Get enhanced templates for better filtering
@@ -1693,7 +1696,7 @@ const activeDetailCloudUrl = computed(() => {
 function categoryForPlaceholder(placeholderId: string) {
   const basics =
     placeholderId === 'placeholder:basics'
-      ? workflowTemplatesStore.navGroupedTemplates.find(
+      ? sidebarItems.value.find(
           (item) => 'id' in item && item.id.startsWith('basics-')
         )
       : undefined
@@ -1726,8 +1729,10 @@ whenever(
     if (selected && PLACEHOLDER_ID.test(selected)) {
       selectedNavItem.value = categoryForPlaceholder(selected)
     } else if (selected === initialCategory) {
-      selectedNavItem.value =
-        workflowTemplatesStore.resolveCategoryId(initialCategory)
+      selectedNavItem.value = workflowTemplatesStore.resolveCategoryId(
+        initialCategory,
+        sidebarItems.value
+      )
     }
   },
   { once: true }
