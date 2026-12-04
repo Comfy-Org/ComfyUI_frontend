@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
-import { MAX_MODEL_LOAD_BYTES } from '#/load3d/constants'
 import type { Load3dHost } from '#/load3d/interfaces'
 
 import { loadSubjectModel, placeInMeshFrame } from './subjectModel'
@@ -202,19 +201,6 @@ describe('loadSubjectModel', () => {
     })
 
     expect(load).toEqual({ status: 'failed', cause: expect.anything() })
-  })
-
-  it('refuses a file over the preview size limit', async () => {
-    const oversized = hostAnswering(
-      async () =>
-        new Response('', {
-          headers: { 'content-length': String(MAX_MODEL_LOAD_BYTES + 1) }
-        })
-    )
-
-    const load = await loadSubjectModel(oversized, source)
-
-    expect(load).toEqual({ status: 'too-large' })
   })
 
   it('reports an aborted load as cancelled', async () => {

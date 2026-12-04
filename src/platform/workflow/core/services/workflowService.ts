@@ -750,6 +750,8 @@ export const useWorkflowService = () => {
         useExecutionErrorStore().setActiveGraph(graph.id, loaded.path)
         useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
         loaded.changeTracker.restore()
+        if (loaded.changeTracker.leftEmpty)
+          app.frameNodesArrivingInEmptyWorkflow(graph)
         useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         requestAnimationFrame(() => {
@@ -891,7 +893,8 @@ export const useWorkflowService = () => {
           (await switchToWorkflowGraph(
             workflow,
             workflow.graph,
-            navigationIntentId
+            navigationIntentId,
+            options.isCurrent
           ))
         ) {
           completeActivation(workflow, options.initiator, true, options.opening)
