@@ -30,11 +30,20 @@ test.describe(
         await expect(title).toBeFocused({ timeout: 15_000 })
       })
 
-      await test.step('Tab stays inside the offer', async () => {
-        for (let press = 0; press < 4; press++) {
-          await page.keyboard.press('Tab')
-          await expect(dialog.locator(':focus')).toHaveCount(1)
-        }
+      await test.step('Tab walks the offer and wraps back inside it', async () => {
+        const docsLink = dialog.getByRole('link', { name: 'Read the docs' })
+        await page.keyboard.press('Tab')
+        await expect(docsLink).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(
+          dialog.getByRole('link', { name: 'Create a Custom Build' })
+        ).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(
+          dialog.getByRole('button', { name: 'Close' })
+        ).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(docsLink).toBeFocused()
       })
 
       await test.step('Escape hands focus to the toast offer', async () => {
