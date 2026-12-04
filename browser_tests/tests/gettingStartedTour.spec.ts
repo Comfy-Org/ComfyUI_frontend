@@ -339,23 +339,31 @@ test.describe(
           await expect(screen).toBeVisible()
           await expect(popup).toBeHidden()
 
-          await test.step('choose a workflow', async () => {
+          await test.step('choose a workflow and hold the preview', async () => {
+            await page.clock.install()
+            await page.clock.pauseAt(Date.now() + 60_000)
+            const tutorialSaved = page.waitForResponse(
+              '**/api/settings/Comfy.TutorialCompleted'
+            )
             const templateId = await firstPinnedTemplateOnScreen(page)
             await page.getByTestId(`${CARD_TESTID_PREFIX}${templateId}`).click()
+            await tutorialSaved
             await expect(screen).toBeHidden()
           })
 
           await test.step('make the release eligible during the preview', async () => {
-            const firstLayer = Promise.race([
-              popup.waitFor({ state: 'visible' }).then(() => 'release'),
-              spotlight.waitFor({ state: 'visible' }).then(() => 'tour')
-            ])
             await comfyPage.settings.setSetting(
               'Comfy.Release.Status',
               'skipped'
             )
 
-            await expect(firstLayer).resolves.toBe('tour')
+            await expect(spotlight).toBeHidden()
+            await expect(popup).toBeHidden()
+          })
+
+          await test.step('open the tour over the held release', async () => {
+            await page.clock.resume()
+            await expect(spotlight).toBeVisible()
             await expect(popup).toBeHidden()
           })
         })
