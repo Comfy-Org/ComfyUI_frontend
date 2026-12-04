@@ -298,6 +298,7 @@ describe('useFirstRunTourController', () => {
         useSettingStore().settingValues['Comfy.VueNodes.Enabled'],
         'a user who got no tour must not be left migrated by the one that never ran'
       ).toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBeNull()
     })
 
     it('leaves a renderer the user already had switched on', async () => {
@@ -414,6 +415,7 @@ describe('useFirstRunTourController', () => {
         useSettingStore().settingValues['Comfy.VueNodes.Enabled'],
         'the renderer switch thrown for a tour that never opened is handed back'
       ).toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBeNull()
     })
 
     it('cancels before starting when its caller becomes ineligible', async () => {
@@ -700,33 +702,6 @@ describe('useFirstRunTourController', () => {
       finishRendererSetup()
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
       await starting
-    })
-
-    it('gives the reservation back when the engine turns the start down', async () => {
-      mocks.steps = [runStep()]
-      vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
-      const controller = await freshController()
-
-      const starting = controller.beginTour('image_z_image_turbo')
-      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
-      await starting
-
-      expect(
-        useOnboardingTourStore().activeTour,
-        'a reservation nobody gives back is a latch: the screen never reads free again'
-      ).toBeNull()
-    })
-
-    it('gives the reservation back when the context goes during the preview', async () => {
-      mocks.steps = [runStep()]
-      const controller = await freshController()
-
-      const starting = controller.beginTour('image_z_image_turbo')
-      useCanvasStore().linearMode = true
-      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
-
-      expect(await starting).toBe(false)
-      expect(useOnboardingTourStore().activeTour).toBeNull()
     })
 
     it('gives the reservation back when starting the tour throws', async () => {
