@@ -54,7 +54,17 @@ export function workflowNodeTypes(graph: LGraph): string[] {
   return [...types].sort()
 }
 
-const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [5_000, 10_000, 20_000]
+export const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [
+  5_000, 10_000, 20_000
+]
+
+function unknownDeploymentIds(
+  compatibility: DeploymentCompatibility
+): string[] {
+  return compatibility.deployments
+    .filter((d) => d.unknown)
+    .map((d) => d.deployment_id)
+}
 
 function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
   return compatibility.deployments.some((d) => d.unknown)
@@ -142,7 +152,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   const answer = shallowRef<{
     key: string
     compatibility: DeploymentCompatibility
-    rechecked: boolean
+    stillUnknown: ReadonlySet<string>
   } | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
@@ -159,6 +169,14 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         latestCheck++
         clearTimeout(recheck)
       })
+      const unknownBefore = new Set<string>()
+      const scheduleRecheck = (attempt: number) => {
+        if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
+        recheck = setTimeout(
+          () => void ask(attempt + 1),
+          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+        )
+      }
       const ask = async (attempt: number) => {
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
@@ -166,17 +184,18 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             current.nodeTypes
           )
           if (check !== latestCheck) return
-          answer.value = { key, compatibility, rechecked: attempt > 0 }
-          if (
-            hasUnknownDeployment(compatibility) &&
-            attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          ) {
-            recheck = setTimeout(
-              () => void ask(attempt + 1),
-              UNKNOWN_RECHECK_DELAYS_MS[attempt]
+          const unknownNow = unknownDeploymentIds(compatibility)
+          answer.value = {
+            key,
+            compatibility,
+            stillUnknown: new Set(
+              unknownNow.filter((id) => unknownBefore.has(id))
             )
           }
+          for (const id of unknownNow) unknownBefore.add(id)
+          if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
         } catch (error) {
+          if (check === latestCheck && attempt > 0) scheduleRecheck(attempt)
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
@@ -213,7 +232,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
     if (!entry) return null
     if (entry.unknown) {
-      return currentAnswer.value?.rechecked
+      return currentAnswer.value?.stillUnknown.has(deploymentId)
         ? { kind: 'unknown', rechecked: true }
         : { kind: 'unknown' }
     }

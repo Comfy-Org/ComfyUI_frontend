@@ -602,6 +602,53 @@ describe('useDeploymentCompatibility', () => {
     })
   })
 
+  it('gives a deployment that first cannot be checked on a re-check its own re-check before counting it unknown', async () => {
+    vi.useFakeTimers()
+    const { markFor } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: answer.deployments.map((d) =>
+        d.deployment_id === 'dep-rgthree' ? { ...d, unknown: true } : d
+      )
+    })
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(markFor('dep-building')).toEqual({
+      kind: 'unknown',
+      rechecked: true
+    })
+    expect(markFor('dep-rgthree')).toEqual({ kind: 'unknown' })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(markFor('dep-rgthree')).toEqual({
+      kind: 'unknown',
+      rechecked: true
+    })
+  })
+
+  it('keeps rechecking after a re-check fails', async () => {
+    vi.useFakeTimers()
+    const { markFor } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('comfy-builder unavailable')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(3)
+    expect(markFor('dep-building')).toEqual({
+      kind: 'unknown',
+      rechecked: true
+    })
+  })
+
   it('starts the rechecks over for a new request and drops the old request’s pending recheck', async () => {
     vi.useFakeTimers()
     setup()

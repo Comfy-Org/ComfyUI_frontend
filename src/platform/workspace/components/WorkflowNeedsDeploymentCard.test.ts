@@ -298,6 +298,36 @@ describe('WorkflowNeedsDeploymentCard', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps its offer when another workflow opens behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
   it('asks for a Custom Build under the same title when the check finds each deployment lacks nodes', () => {
     renderCard({
       checked: {

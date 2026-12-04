@@ -42,6 +42,7 @@ import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/c
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
+import type { WorkflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
 
 const { entry = 'workflow_dialog' } = defineProps<{
   entry?: CustomDeploymentEntry
@@ -65,13 +66,17 @@ const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
 
 const deploymentPickStore = useDeploymentPickStore()
 const checkedWorkflow = openWorkflowForCheck(missingNodes)
-const offer = computed(() =>
-  workflowDeploymentOffer(
+const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
+  if (shownOffer && workflowStore.activeWorkflow !== openedWorkflow) {
+    return shownOffer
+  }
+  const current = workflowDeploymentOffer(
     deploymentPickStore.deployments,
     markFor,
     checkedWorkflow
   )
-)
+  return current.kind === 'unchecked' && shownOffer ? shownOffer : current
+})
 
 function row(key: string, names: readonly string[]): MissingItemsRow[] {
   const [name, ...rest] = names
