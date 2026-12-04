@@ -67,9 +67,11 @@ test.describe(
         const draft = zDraftContent.parse(posted[0].draft?.content)
         expect(draft.nodes.map(({ type }) => type)).toContain('KSampler')
 
+        await expect(node).toBeVisible()
         const placed = await node.boundingBox()
         await comfyPage.page.mouse.move(position.x + 150, position.y + 150)
         await comfyPage.nextFrame()
+        await expect(node).toBeVisible()
         expect(await node.boundingBox()).toEqual(placed)
       })
     }
