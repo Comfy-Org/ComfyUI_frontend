@@ -128,6 +128,18 @@ describe('LiveGraphApplier malformed node report', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('creates a node whose combo slot type has an empty option list', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [sinkNode({ name: 'sampler', type: [], link: null })],
+      links: []
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))?.inputs[0]?.type).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it.for<unknown>(['tracked', '4', null])(
     'projects a node whose stored mode is %o with the default mode, without a report',
     (mode) => {
@@ -194,7 +206,6 @@ describe('LiveGraphApplier malformed node report', () => {
     [{ name: 'image', type: undefined }, 'invalid_union undefined'],
     [{ name: 'image', type: null }, 'invalid_union null'],
     [{ name: 'image', type: true }, 'invalid_union boolean'],
-    [{ name: 'image', type: [] }, 'too_small array:0[]'],
     [{ name: 'image', type: {} }, 'invalid_union object:0'],
     [{ name: 'image', type: { name: 'IMAGE' } }, 'invalid_union object:1'],
     [{ name: 'image', type: [0, 0] }, 'invalid_union array:2[number,number]'],
@@ -397,12 +408,12 @@ describe('LiveGraphApplier malformed node report', () => {
     }
 
     reslot({ name: 'image', type: 'IMAGE', link: null }, 'repaired')
-    reslot({ name: 'image', type: [], link: null }, 'broken again')
+    reslot({ name: 'image', type: {}, link: null }, 'broken again')
 
     const calls = vi.mocked(reportError).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[1]?.[1]).toMatchObject({
-      context: { valueShapes: 'inputs.0.type too_small array:0[]' }
+      context: { valueShapes: 'inputs.0.type invalid_union object:0' }
     })
   })
 })

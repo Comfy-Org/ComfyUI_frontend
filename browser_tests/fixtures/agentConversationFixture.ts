@@ -49,9 +49,9 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import type {
   AgentConversation,
   AgentConversationTurn,
-  RecordedGraphOperation,
   RecordedWsEvent
 } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import {
   agentHumanAddBlueprint,
@@ -216,6 +216,12 @@ interface ReplayResponseOptions {
   beforeFirstGraphOps?: () => Promise<void>
   beforeGraphOps?: (ops: readonly RecordedGraphOperation[]) => Promise<void>
   waitForGraphOpsDelivery?: (ops: readonly RecordedGraphOperation[]) => boolean
+  /**
+   * Apply graph ops to the host document without sending their frames, as a
+   * host does for a client that is not subscribed. The page then only sees
+   * them through a later subscribe catch-up.
+   */
+  withholdGraphOpsFrames?: boolean
 }
 
 export class AgentConversationHarness {
@@ -344,7 +350,7 @@ export class AgentConversationHarness {
     ).filter((type) => !this.displayNames.has(type))
     if (unregistered.length > 0)
       throw new Error(
-        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/README.md, "Replay coverage for agent bug fixes")`
+        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/fixtures/data/agent/README.md, "Replaying")`
       )
 
     await loadSeedIntoActiveTab(this.page, this.conversation.workflow.seed)
@@ -490,10 +496,12 @@ export class AgentConversationHarness {
         await this.hostSocket.waitForSubscribe()
         if (index === firstGraphOps) await options.beforeFirstGraphOps?.()
         await options.beforeGraphOps?.(entry.ops)
-        await this.sendHostFrame(
-          this.host.apply(entry.ops),
-          options.waitForGraphOpsDelivery?.(entry.ops) === true
-        )
+        if (options.withholdGraphOpsFrames) this.host.apply(entry.ops)
+        else
+          await this.sendHostFrame(
+            this.host.apply(entry.ops),
+            options.waitForGraphOpsDelivery?.(entry.ops) === true
+          )
         for (const id of Object.keys(this.host.graph().nodes))
           this.seenIds.add(id)
       }
@@ -1049,6 +1057,11 @@ export class AgentConversationHarness {
 
   // Rises once per follower subscribe; a tab return re-subscribes and the
   // host answers with the catch-up frame this counter has just sent.
+  /** How many turns the page has posted to the Agent so far. */
+  postedTurnCount(): number {
+    return this.postedTurns
+  }
+
   subscribeCount(workflowId?: string): number {
     return this.hostSocket.subscribeCount(workflowId)
   }

@@ -518,7 +518,17 @@ export interface WorkflowImportMetadata {
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  /**
+   * Kind of file that carried the workflow. Set only for `file_drop` opens.
+   */
+  file_kind?: DroppedFileKind
+  /**
+   * Whether Alt/Option was held during the drop. Set only for `file_drop` opens.
+   */
+  alt_held?: boolean
 }
+
+export type DroppedFileKind = 'json' | 'image' | 'video' | 'audio' | 'other'
 
 export interface EnterLinearMetadata {
   source?: string
