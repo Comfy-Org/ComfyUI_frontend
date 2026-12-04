@@ -9362,6 +9362,87 @@ describe('AgentPanelRoot history', () => {
         )
       })
 
+      it('rejects a poisoned remembered chat after loading its transcript when no workflow id was known beforehand', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-tr'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-tr'
+        })
+        workflowStore.activeWorkflow = first
+        const { loadedThreads } = stubWorkflowBoundHistory([], {
+          'th-unlisted': { workflowId: 'wf-first' }
+        })
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        useAgentOpenChatsStore().remember('wf-second', 'th-unlisted')
+
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(loadedThreads).toContain('th-unlisted')
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-first')).not.toBe(
+          'workflows/second.json'
+        )
+      })
+
+      it('does not confirm the current thread against its transport boundWorkflowId when History omits workflow_id', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-rebind'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-rebind'
+        })
+        workflowStore.activeWorkflow = first
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First tab chat',
+              last_message_at: '2026-12-03T19:30:00Z'
+            })
+          ],
+          { 'th-first': { workflowId: 'wf-first' } },
+          {
+            post: () =>
+              Promise.resolve(
+                json(202, {
+                  thread_id: 'th-first',
+                  message_id: 'msg-first',
+                  workflow_id: 'wf-first'
+                })
+              )
+          }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await sendFromComposer('start on first tab')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-first')
+        )
+
+        dispatchApiEvent('agent_active_tab', {
+          thread_id: 'th-first',
+          workflow_id: 'wf-second',
+          name: 'second'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentOpenChatsStore().recall('wf-second')).toBe('th-first')
+        )
+
+        await useWorkflowService().openWorkflow(first)
+        useAgentPanelStore().setWorkflowTarget(first)
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+      })
+
       it('does not swap a newly saved imported tab onto an older chat from a stale path binding', async () => {
         const importedGraphId = 'imported-graph-uuid-1'
         localStorage.setItem(

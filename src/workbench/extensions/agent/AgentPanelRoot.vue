@@ -2306,7 +2306,10 @@ function knownWorkflowIdForChat(id: string): string | undefined {
   )?.workflowId
   if (sessionWorkflowId !== undefined) return sessionWorkflowId
   if (threadId.value === id)
-    return boundWorkflowId.value ?? conversationStore.latestWorkflowId
+    return (
+      conversationStore.latestWorkflowId ??
+      conversationStore.recallKnownChat(id)?.latestWorkflowId
+    )
   return conversationStore.recallKnownChat(id)?.latestWorkflowId
 }
 
