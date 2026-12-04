@@ -1155,17 +1155,7 @@ function onWorkflowAdopted(
     )
     return
   }
-  if (turnId !== undefined && isUnshownResultWorkflow(workflowId, sent))
-    void enqueueActiveTab({
-      workflow_id: workflowId,
-      // Only the foreground turn's tab may take the panel's target; a
-      // background turn opens its result without moving the panel.
-      thread_id:
-        turnId === conversationTurnId.value
-          ? (threadId.value ?? undefined)
-          : undefined,
-      message_id: turnId
-    })
+  openUnshownResultTab(workflowId, sent, turnId)
 }
 
 // A bound tab sent the turn, but the server ran it on another workflow that
@@ -1173,6 +1163,22 @@ function onWorkflowAdopted(
 // own draft (the bound canvas stays untouched). Without a tab for it the
 // agent's edits land where the user cannot see them, so open it as the turn's
 // result tab, the same way an agent_active_tab focus signal would.
+function openUnshownResultTab(
+  workflowId: string,
+  sent: WorkflowTurnContext,
+  turnId: TurnId | undefined
+): void {
+  if (turnId === undefined || !isUnshownResultWorkflow(workflowId, sent)) return
+  // Only the foreground turn's tab may take the panel's target; a background
+  // turn opens its result without moving the panel.
+  const foreground = turnId === conversationTurnId.value
+  void enqueueActiveTab({
+    workflow_id: workflowId,
+    thread_id: foreground ? (threadId.value ?? undefined) : undefined,
+    message_id: turnId
+  })
+}
+
 function isUnshownResultWorkflow(
   workflowId: string,
   sent: WorkflowTurnContext
