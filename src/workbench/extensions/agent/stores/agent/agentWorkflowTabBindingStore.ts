@@ -310,6 +310,19 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       tabByWorkflow.value = next
     }
 
+    function refuseDestinationRecord(
+      open: OpenTab[],
+      previous: OpenTab[]
+    ): void {
+      for (const { tab, path } of open) {
+        const before = previous.find((entry) => entry.tab === tab)
+        if (before === undefined || before.path === path) continue
+        const workflowId = recordIdFor(path)
+        if (workflowId !== undefined && !isVerifiedOwner(workflowId, tab))
+          refusedInstances.set(workflowId, toRaw(tab))
+      }
+    }
+
     watch(
       (): OpenTab[] =>
         workflows.openWorkflows.map((tab) => ({ tab, path: tab.path })),
@@ -318,6 +331,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           .filter(({ tab }) => !open.some((entry) => entry.tab === tab))
           .forEach(releaseClosedTab)
         followRenamedTabs(open, previous)
+        refuseDestinationRecord(open, previous)
         open.forEach((entry) => adoptOpenTab(entry))
       },
       { immediate: true }

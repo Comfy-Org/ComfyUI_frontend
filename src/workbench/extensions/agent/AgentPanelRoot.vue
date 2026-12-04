@@ -1123,7 +1123,8 @@ const editableWorkflowId = computed(() => {
 function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
-  previousWorkflowId: string | null
+  previousWorkflowId: string | null,
+  adoptedThreadId?: string
 ): void {
   if (sent === undefined) return
   const tab = originWorkflow(sent)
@@ -1149,7 +1150,8 @@ function onWorkflowAdopted(
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
-      sent.id === undefined ? 'minted' : 'active_tab'
+      sent.id === undefined ? 'minted' : 'active_tab',
+      adoptedThreadId
     )
   }
 }
@@ -1231,17 +1233,20 @@ function observeAgentEvent(event: AgentWsEvent): void {
   registerAgentRunJobOwner(event)
 }
 
-const pendingSendChatVersions = new Map<string, number>()
+const pendingSendChatVersions = new Map<
+  string,
+  { workflowId: string | undefined; version: number }
+>()
 
 function recordSendChatVersion(
   clientMessageId: string,
   workflow: ComfyWorkflow | undefined
 ): void {
   const workflowId = workflow ? cloudIdFor(workflow) : undefined
-  pendingSendChatVersions.set(
-    clientMessageId,
-    workflowId === undefined ? 0 : openChats.versionFor(workflowId)
-  )
+  pendingSendChatVersions.set(clientMessageId, {
+    workflowId,
+    version: workflowId === undefined ? 0 : openChats.versionFor(workflowId)
+  })
 }
 
 const modelSelectionStore = useAgentModelSelectionStore()
@@ -1310,11 +1315,13 @@ const {
   onBackgroundTurnAccepted: (ack, text, workflowId, sendId) => {
     if (history.isDeleted(ack.thread_id)) return
     if (workflowId !== undefined) {
-      const expectedVersion = pendingSendChatVersions.get(sendId)
-      if (expectedVersion === undefined)
-        openChats.remember(workflowId, ack.thread_id)
-      else
+      const recorded = pendingSendChatVersions.get(sendId)
+      if (recorded === undefined) openChats.remember(workflowId, ack.thread_id)
+      else {
+        const expectedVersion =
+          recorded.workflowId === workflowId ? recorded.version : 0
         openChats.rememberIfCurrent(workflowId, ack.thread_id, expectedVersion)
+      }
     }
     history.rememberSession({
       id: ack.thread_id,
@@ -2293,15 +2300,28 @@ function showBlankChatForVisibleWorkflow(): void {
   agentPanelStore.startFollowingVisibleWorkflow()
 }
 
+function knownWorkflowIdForChat(id: string): string | undefined {
+  const sessionWorkflowId = history.sessions.find(
+    (session) => session.id === id
+  )?.workflowId
+  if (sessionWorkflowId !== undefined) return sessionWorkflowId
+  if (threadId.value === id)
+    return boundWorkflowId.value ?? conversationStore.latestWorkflowId
+  return conversationStore.recallKnownChat(id)?.latestWorkflowId
+}
+
 function rememberedOpenChatFor(workflowId: string): string | undefined {
   const id = openChats.recall(workflowId)
   return id !== undefined && !history.isDeleted(id) ? id : undefined
 }
 
 function hasChatFor(workflowId: string): boolean {
+  if (history.sessionsFor(workflowId).length > 0) return true
+  const remembered = rememberedOpenChatFor(workflowId)
+  if (remembered === undefined) return false
+  const rememberedWorkflowId = knownWorkflowIdForChat(remembered)
   return (
-    rememberedOpenChatFor(workflowId) !== undefined ||
-    history.sessionsFor(workflowId).length > 0
+    rememberedWorkflowId === undefined || rememberedWorkflowId === workflowId
   )
 }
 
@@ -2325,6 +2345,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   currentThreadId: () => threadId.value,
   chatsFor: history.sessionsFor,
   openChatFor: rememberedOpenChatFor,
+  workflowIdForChat: knownWorkflowIdForChat,
   forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
