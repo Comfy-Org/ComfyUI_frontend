@@ -311,7 +311,9 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   )
 
   const requestedWidth = computed(() =>
-    maximized.value ? maxDockedWidth.value : draggedWidth.value
+    maximized.value
+      ? maxDockedWidth.value
+      : Math.min(draggedWidth.value, maxDockedWidth.value)
   )
   const width = computed(() => Math.min(maxWidth.value, requestedWidth.value))
   const isOverlay = computed(

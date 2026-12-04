@@ -630,7 +630,7 @@ describe('agentPanelStore width', () => {
       requested: 2000,
       windowWidth: 1200,
       reserved: SIDEBAR_OPEN,
-      expected: 832
+      expected: 672
     },
     {
       requested: 2000,
@@ -728,7 +728,25 @@ describe('agentPanelStore width', () => {
 
     store.setReservedWorkspaceWidth(SIDEBAR_OPEN)
 
-    expect(store.width).toBe(832)
+    expect(store.width).toBe(672)
+    expect(store.isOverlay).toBe(false)
+  })
+
+  it('clamps a wide dragged panel to maxDockedWidth when properties opens and restores it when closed', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(369)
+    store.setWidth(800)
+    expect(store.width).toBe(800)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(610)
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(369)
+    expect(store.width).toBe(800)
+    expect(store.isOverlay).toBe(false)
   })
 
   it('follows a window too narrow for the panel minimum instead of leaving it', () => {
@@ -745,9 +763,9 @@ describe('agentPanelStore width', () => {
     resizeWindowTo(1000)
 
     store.setWidth(900)
-    expect(store.width).toBe(632)
+    expect(store.width).toBe(472)
 
-    resizeWindowTo(1400)
+    resizeWindowTo(1500)
     expect(store.width).toBe(900)
   })
 

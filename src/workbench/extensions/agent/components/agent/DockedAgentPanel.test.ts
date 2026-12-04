@@ -365,6 +365,57 @@ describe('DockedAgentPanel', () => {
     }
   )
 
+  it('keeps displayed width and drag limit aligned when properties opens after widening agent', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 1440
+    const store = openPanel()
+    store.setReservedWorkspaceWidth(369)
+    store.setWidth(800)
+    const user = userEvent.setup()
+    renderPanel({ dockSide: 'right' })
+
+    expect(store.width).toBe(800)
+
+    store.setReservedWorkspaceWidth(610)
+    await nextTick()
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    handle.setPointerCapture = () => {}
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 700, y: 10 }
+    })
+    await user.pointer({ coords: { x: 699, y: 10 } })
+    await user.pointer({ keys: '[/MouseLeft]' })
+
+    expect(store.width).toBe(670)
+
+    store.setReservedWorkspaceWidth(369)
+    await nextTick()
+    expect(store.width).toBe(800)
+
+    store.setReservedWorkspaceWidth(610)
+    await nextTick()
+    expect(store.width).toBe(670)
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 700, y: 10 }
+    })
+    await user.pointer({ coords: { x: 720, y: 10 } })
+    await user.pointer({ keys: '[/MouseLeft]' })
+
+    expect(store.width).toBe(650)
+  })
+
   it('allows dragging into viewport overlay at 700px when no outer side panel is open', async () => {
     const realInnerWidth = window.innerWidth
     onTestFinished(() => {
