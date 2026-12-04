@@ -26,7 +26,7 @@ export interface LinkMutationHost {
   setDirty(fgcanvas: boolean, bgcanvas?: boolean): void
 }
 
-interface LinkRenameHost extends LinkMutationHost {
+export interface LinkRenameHost extends LinkMutationHost {
   prompt(
     title: string,
     value: string | number,

@@ -146,22 +146,13 @@ import {
   showLink,
   showLinks
 } from './canvas/linkVisibility'
-import {
-  connectWithHiddenLink,
-  getInputTargetPicker,
-  getNamedOutputPicker,
-  getOutputName,
-  setOutputName
-} from './canvas/namedOutputs'
-import type { SlotPickerEntry } from './canvas/namedOutputs'
+import { getNamedLinkSlotMenuOptions } from './canvas/namedOutputMenu'
 import type {
-  IFoundSlot,
   ConnectingLink,
   INodeInputSlot,
   INodeOutputSlot,
   INodeSlotContextItem
 } from '@comfyorg/graph-model/slots'
-import { t } from '@/i18n'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -8637,62 +8628,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return group.getMenuOptions()
   }
 
-  private getNamedLinkSlotMenuOptions(
-    graph: LGraph,
-    node: LGraphNode,
-    slot: IFoundSlot,
-    event: CanvasPointerEvent
-  ): IContextMenuValue[] {
-    const ref = { nodeId: node.id, slot: slot.slot }
-    const toMenu = (entries: SlotPickerEntry[]): IContextMenuValue[] =>
-      entries.map(({ label, action, children }) =>
-        children
-          ? {
-              content: label,
-              has_submenu: true,
-              submenu: { options: toMenu(children) }
-            }
-          : { content: label, callback: action }
-      )
-    const picker = (content: string, entries: SlotPickerEntry[]) =>
-      entries.length
-        ? [
-            {
-              content,
-              has_submenu: true,
-              submenu: { options: toMenu(entries) }
-            }
-          ]
-        : []
-    if (!slot.output)
-      return picker(
-        t('contextMenu.Connect to Named Output'),
-        getNamedOutputPicker(graph, ref, (output, outputGraph) =>
-          connectWithHiddenLink(this, graph, output, ref, outputGraph)
-        )
-      )
-    const name = getOutputName(graph, node.id, slot.slot)
-    return [
-      {
-        content: t('contextMenu.Name Output'),
-        callback: () => {
-          this.prompt(
-            t('contextMenu.Name Output'),
-            name ?? '',
-            (value) => setOutputName(this, graph, ref, value),
-            event
-          )
-        }
-      },
-      ...picker(
-        t('contextMenu.Connect to Input'),
-        getInputTargetPicker(graph, ref, (input) =>
-          connectWithHiddenLink(this, graph, ref, input)
-        )
-      )
-    ]
-  }
-
   processContextMenu(
     node: LGraphNode | undefined,
     event: CanvasPointerEvent
@@ -8745,7 +8680,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               })
             }
             menu_info.push(
-              ...this.getNamedLinkSlotMenuOptions(graph, node, slot, event)
+              ...getNamedLinkSlotMenuOptions(this, graph, node, slot, event)
             )
           }
 
