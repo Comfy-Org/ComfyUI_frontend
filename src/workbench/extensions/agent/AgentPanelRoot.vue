@@ -52,7 +52,7 @@ import {
   useWorkflowService,
   writeWorkflowDraftLineage
 } from '@/platform/workflow/core/services/workflowService'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAppMode } from '@/composables/useAppMode'
@@ -1917,6 +1917,21 @@ function agentTabFilename(name: string | undefined): string | undefined {
   return cleaned.length === 0 ? undefined : `${cleaned}.json`
 }
 
+const unnamedAgentTabs = new WeakMap<ComfyWorkflow, string>()
+
+async function applyAnnouncedTabName(
+  tab: ComfyWorkflow,
+  name: string | undefined
+): Promise<void> {
+  const filename = agentTabFilename(name)
+  if (filename === undefined || unnamedAgentTabs.get(toRaw(tab)) !== tab.path)
+    return
+  const path = ComfyWorkflow.basePath + filename
+  if (workflowStore.getWorkflowByPath(path)) return
+  unnamedAgentTabs.delete(toRaw(tab))
+  await workflowService.renameWorkflow(tab, path)
+}
+
 interface ActiveTabActivation {
   stale: () => boolean
   ownsSession: () => boolean
@@ -1972,6 +1987,8 @@ async function activateExistingAgentTab(
     trackWorkflowOpenFailure('toast')
     return false
   }
+  await applyAnnouncedTabName(bound, data.name)
+  if (stale()) return false
   bindingStore.bind(data.workflow_id, bound.path)
   takeTarget(bound)
   showTurnOn(bound)
@@ -2018,6 +2035,8 @@ async function createAndActivateAgentTab(
     }
     return false
   }
+  if (agentTabFilename(data.name) === undefined)
+    unnamedAgentTabs.set(toRaw(tab), tab.path)
   showTurnOn(tab)
   bindingStore.bind(data.workflow_id, tab.path)
   takeTarget(tab)

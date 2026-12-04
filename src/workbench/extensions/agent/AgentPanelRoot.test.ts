@@ -17084,6 +17084,36 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
+  it('names the result tab when the agent announces it after the tab opened', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-imported')
+    const bindings = useAgentWorkflowTabBindingStore()
+    vi.mocked(useWorkflowService().renameWorkflow).mockImplementation(
+      async (workflow, path) => {
+        await workflowStore.renameWorkflow(workflow, path)
+        return true
+      }
+    )
+
+    await renderAndSend('edit the attached workflow')
+    await vi.waitFor(
+      () => expect(bindings.tabPathFor('wf-imported')).toBeDefined(),
+      { timeout: 3000 }
+    )
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-imported',
+      name: 'portrait-workflow',
+      thread_id: 'th-1',
+      message_id: 'm-1'
+    })
+
+    await vi.waitFor(() =>
+      expect(bindings.tabPathFor('wf-imported')).toBe(
+        'workflows/portrait-workflow.json'
+      )
+    )
+  })
+
   async function sendThenStartNewChat(): Promise<{
     releaseFirstAck: () => void
     current: LoadedComfyWorkflow
