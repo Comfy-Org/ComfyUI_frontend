@@ -188,44 +188,160 @@ export function classifyAssetUrl(
   return { url: resolveAgentAssetUrl(href), filename, kind }
 }
 
-type InlineToken = { type: string; href?: string; text?: string }
+type InlineToken = {
+  type: string
+  href?: string
+  text?: string
+  tokens?: InlineToken[]
+}
 
 interface InlineScan {
   assets: ReplyAsset[]
-  sawImageSyntax: boolean
+  previewSingleImage: boolean
 }
 
-function scanInline(tokens: InlineToken[] | undefined): InlineScan | null {
-  const scan: InlineScan = { assets: [], sawImageSyntax: false }
+const MAX_LABEL_WORDS = 4
+const MAX_LABEL_LENGTH = 40
+const DISALLOWED_LABEL_PUNCTUATION = /[!?;:]|\.(?:\s|$)/
+
+function isWhitespaceToken(token: InlineToken): boolean {
+  return (
+    token.type === 'space' ||
+    (token.type === 'text' && (token.text ?? '').trim() === '')
+  )
+}
+
+function isAssetToken(token: InlineToken): boolean {
+  return token.type === 'image' || token.type === 'link'
+}
+
+function splitInlineLines(tokens: InlineToken[] | undefined): InlineToken[][] {
+  const lines: InlineToken[][] = []
+  let current: InlineToken[] = []
+
+  const flush = () => {
+    if (current.some((token) => !isWhitespaceToken(token))) {
+      lines.push(current)
+    }
+    current = []
+  }
+
   for (const token of tokens ?? []) {
-    if (token.type === 'image' || token.type === 'link') {
-      const asset = token.href ? classifyAssetUrl(token.href) : null
-      if (!asset) return null
-      if (token.type === 'image') {
-        scan.sawImageSyntax = true
-        if (token.text) asset.label = token.text
-      }
-      scan.assets.push(asset)
-    } else if (token.type === 'br' || token.type === 'space') {
+    if (token.type === 'br') {
+      flush()
       continue
-    } else if (token.type === 'text' && (token.text ?? '').trim() === '') {
+    }
+    if (token.type === 'text' && token.text && /[\r\n]/.test(token.text)) {
+      const parts = token.text.split(/\r?\n/)
+      parts.forEach((part, index) => {
+        if (index > 0) flush()
+        if (part) current.push({ type: 'text', text: part })
+      })
       continue
+    }
+    current.push(token)
+  }
+  flush()
+  return lines
+}
+
+function extractLabelText(tokens: InlineToken[]): string | null {
+  let out = ''
+  for (const token of tokens) {
+    if (
+      token.type === 'text' ||
+      token.type === 'escape' ||
+      token.type === 'space'
+    ) {
+      out += token.text ?? ' '
+    } else if (
+      (token.type === 'strong' || token.type === 'em') &&
+      token.tokens
+    ) {
+      const inner = extractLabelText(token.tokens)
+      if (inner === null) return null
+      out += inner
     } else {
       return null
     }
   }
+  return out
+}
+
+function parseLeadingLabel(tokens: InlineToken[]): string | null {
+  const raw = extractLabelText(tokens)
+  if (!raw || /[\r\n]/.test(raw)) return null
+  const trimmed = raw.trim()
+  if (!trimmed.endsWith(':')) return null
+  const label = trimmed.slice(0, -1).trim().replace(/\s+/g, ' ')
+  if (!label || label.length > MAX_LABEL_LENGTH) return null
+  if (label.split(' ').length > MAX_LABEL_WORDS) return null
+  if (DISALLOWED_LABEL_PUNCTUATION.test(label)) return null
+  return label
+}
+
+function classifyInlineAsset(
+  token: InlineToken,
+  fallbackLabel?: string
+): ReplyAsset | null {
+  const asset = token.href ? classifyAssetUrl(token.href) : null
+  if (!asset) return null
+  if (token.type === 'image' && token.text) {
+    asset.label = token.text
+  } else if (fallbackLabel) {
+    asset.label = fallbackLabel
+  }
+  return asset
+}
+
+function scanBareLine(line: InlineToken[]): InlineScan | null {
+  const scan: InlineScan = { assets: [], previewSingleImage: false }
+  for (const token of line) {
+    if (isWhitespaceToken(token)) continue
+    if (!isAssetToken(token)) return null
+    const asset = classifyInlineAsset(token)
+    if (!asset) return null
+    if (token.type === 'image') scan.previewSingleImage = true
+    scan.assets.push(asset)
+  }
   return scan.assets.length ? scan : null
 }
 
-// A lone image LINK keeps FE-1328's link contract; image syntax, non-image
-// singles, and any multiple become the DES-530 asset treatment.
+function scanLabeledLine(line: InlineToken[]): InlineScan | null {
+  let assetIndex = -1
+  for (let i = 0; i < line.length; i++) {
+    if (!isAssetToken(line[i])) continue
+    if (assetIndex !== -1) return null
+    assetIndex = i
+  }
+  if (assetIndex <= 0) return null
+  if (!line.slice(assetIndex + 1).every(isWhitespaceToken)) return null
+  const label = parseLeadingLabel(line.slice(0, assetIndex))
+  if (!label) return null
+  const asset = classifyInlineAsset(line[assetIndex], label)
+  if (!asset) return null
+  return { assets: [asset], previewSingleImage: true }
+}
+
+function scanInline(tokens: InlineToken[] | undefined): InlineScan | null {
+  const lines = splitInlineLines(tokens)
+  if (!lines.length) return null
+  const combined: InlineScan = { assets: [], previewSingleImage: false }
+  for (const line of lines) {
+    const scan = scanBareLine(line) ?? scanLabeledLine(line)
+    if (!scan) return null
+    combined.assets.push(...scan.assets)
+    combined.previewSingleImage ||= scan.previewSingleImage
+  }
+  return combined.assets.length ? combined : null
+}
+
 function selectAssets(scan: InlineScan): ReplyAsset[] | null {
-  const { assets, sawImageSyntax } = scan
-  if (assets.length > 1 || sawImageSyntax) return assets
+  const { assets, previewSingleImage } = scan
+  if (assets.length > 1 || previewSingleImage) return assets
   return assets[0].kind === 'image' ? null : assets
 }
 
-/* A block is an asset block only when every inline token is a media link. */
 export function tokenReplyAssets(token: Token): ReplyAsset[] | null {
   if (token.type === 'paragraph') {
     const scan = scanInline(token.tokens)
@@ -233,14 +349,14 @@ export function tokenReplyAssets(token: Token): ReplyAsset[] | null {
   }
   if (token.type !== 'list') return null
 
-  const combined: InlineScan = { assets: [], sawImageSyntax: false }
+  const combined: InlineScan = { assets: [], previewSingleImage: false }
   for (const item of token.items) {
     for (const block of item.tokens as InlineToken[]) {
       if (block.type !== 'text' && block.type !== 'paragraph') return null
-      const scan = scanInline((block as { tokens?: InlineToken[] }).tokens)
+      const scan = scanInline(block.tokens)
       if (!scan) return null
       combined.assets.push(...scan.assets)
-      combined.sawImageSyntax ||= scan.sawImageSyntax
+      combined.previewSingleImage ||= scan.previewSingleImage
     }
   }
   return combined.assets.length ? selectAssets(combined) : null
