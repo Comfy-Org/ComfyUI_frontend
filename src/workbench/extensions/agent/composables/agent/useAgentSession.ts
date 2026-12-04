@@ -199,6 +199,7 @@ export interface AgentSessionDeps {
       workflowId: string,
       sent: WorkflowTurnContext | undefined,
       previousWorkflowId: string | null,
+      threadId?: string,
       turnId?: TurnId
     ): void
     /** Where the send's originating tab lives now, if it is still open. */
@@ -726,26 +727,29 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function reportWorkflowBound(
     workflowId: string,
     previousWorkflowId: string | null,
-    source: AgentWorkflowBindSource
+    source: AgentWorkflowBindSource,
+    targetThreadId?: string
   ): void {
-    const currentThreadId = conversationStore.threadId
+    const currentThreadId = targetThreadId ?? conversationStore.threadId
     if (currentThreadId === null) {
       if (source === 'restored')
         pendingWorkflowBind = { workflowId, previousWorkflowId, source }
       return
     }
+    const isForeground = currentThreadId === conversationStore.threadId
     const pending =
-      pendingWorkflowBind?.workflowId === workflowId
+      isForeground && pendingWorkflowBind?.workflowId === workflowId
         ? pendingWorkflowBind
         : null
-    pendingWorkflowBind = null
+    if (isForeground) pendingWorkflowBind = null
     const lastReported = resolveLastReportedWorkflow(
       currentThreadId,
       pending,
       previousWorkflowId
     )
     if (workflowId === lastReported) return
-    reportedWorkflowBind = { threadId: currentThreadId, workflowId }
+    if (isForeground)
+      reportedWorkflowBind = { threadId: currentThreadId, workflowId }
     useTelemetry()?.trackAgentWorkflowBound({
       thread_id: currentThreadId,
       workflow_id: workflowId,
@@ -2323,6 +2327,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
             workflowId,
             wfContext,
             boundAtAck,
+            undefined,
             stopped === undefined ? toTurnId(ack.message_id) : undefined
           )
     }
@@ -2409,6 +2414,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workflowId: string | undefined,
     wfContext: WorkflowTurnContext | undefined,
     boundAtSend: string | null,
+    threadId: string,
     turnId: TurnId | undefined
   ): void {
     if (
@@ -2416,7 +2422,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
       shouldAdoptWorkflow(workflowId, wfContext, boundAtSend)
     )
       runAcceptedTurnSideEffect(
-        () => workflow?.adopted(workflowId, wfContext, boundAtSend, turnId),
+        () =>
+          workflow?.adopted(
+            workflowId,
+            wfContext,
+            boundAtSend,
+            threadId,
+            turnId
+          ),
         'agent_workflow_adoption_callback_failed'
       )
   }
@@ -2477,6 +2490,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       workflowId,
       wfContext,
       boundAtSend,
+      ack.thread_id,
       stopped === undefined ? turnId : undefined
     )
     const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
@@ -2863,7 +2877,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     ) {
       const workflowId = ack.workflow_id
       runAcceptedTurnSideEffect(
-        () => workflow?.adopted(workflowId, wfContext, boundAtSend),
+        () =>
+          workflow?.adopted(workflowId, wfContext, boundAtSend, ack.thread_id),
         'agent_workflow_adoption_callback_failed'
       )
     }
