@@ -969,6 +969,7 @@ export class ComfyApp implements IComfyApp {
       )
     }
     if (previous) unregisterDomWidgets(previous)
+    this.emptyWorkflowReturn?.dispose()
     this.rootGraphInternal = graph
     registerDomWidgets(graph)
     this.canvas.setGraph(graph)
@@ -1017,6 +1018,48 @@ export class ComfyApp implements IComfyApp {
       fit: () => this.fitViewUnlessGraphInView(graph)
     })
     this.scheduleCameraRestore(graph)
+  }
+
+  private emptyWorkflowReturn?: { dispose: () => void }
+
+  /** Frames the first nodes to reach a tab left empty, unless the camera moves. */
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
+    this.emptyWorkflowReturn?.dispose()
+    const { ds } = this.canvas
+    const scale = ds.scale
+    const [x, y] = ds.offset
+    const cameraMoved = () =>
+      ds.scale !== scale || ds.offset[0] !== x || ds.offset[1] !== y
+    const isCurrent = () =>
+      this.emptyWorkflowReturn === armed &&
+      this.rootGraphInternal === graph &&
+      this.canvas.graph === graph
+    const frame = () =>
+      useCanvasScheduler().schedule({
+        key: 'empty-workflow-return-camera',
+        element: this.canvasEl,
+        isCurrent,
+        run: () => {
+          armed.dispose()
+          if (cameraMoved()) return
+          this.fitViewUnlessGraphInView(graph)
+          this.canvas.setDirty(true, true)
+        }
+      })
+    const onNodeAdded = () => {
+      if (!isCurrent()) return armed.dispose()
+      requestAnimationFrame(frame)
+    }
+    const armed = {
+      dispose: () => {
+        graph.events.removeEventListener('node:added', onNodeAdded)
+        if (this.emptyWorkflowReturn === armed)
+          this.emptyWorkflowReturn = undefined
+      }
+    }
+    this.emptyWorkflowReturn = armed
+    graph.events.addEventListener('node:added', onNodeAdded)
+    if (graph.nodes.length > 0) requestAnimationFrame(frame)
   }
 
   private fitViewUnlessGraphInView(graph: LGraph): void {
@@ -1531,9 +1574,7 @@ export class ComfyApp implements IComfyApp {
                 const replacement = nodeReplacementStore.getReplacementFor(
                   n.type
                 )
-                const cnrId = getCnrIdFromProperties(
-                  n.properties as Record<string, unknown> | undefined
-                )
+                const cnrId = getCnrIdFromProperties(n.properties)
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
                   : String(n.id)
@@ -2288,7 +2329,9 @@ export class ComfyApp implements IComfyApp {
         for (const id of ids) {
           const data = apiData[id]
           const nodeId = localNodeIdsByApiId.get(id) ?? toNodeId(id)
-          let node = LiteGraph.createNode(data.class_type)
+          let node = LiteGraph.createNode(data.class_type, undefined, {
+            targetGraph: graph
+          })
           let placeholderEntry:
             | Extract<MissingNodeType, { type: string }>
             | undefined
