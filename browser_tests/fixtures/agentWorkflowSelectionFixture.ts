@@ -13,6 +13,8 @@ import type { WorkspaceStore } from '@e2e/types/globals'
 
 type WorkflowSelection = {
   savedPaths: string[]
+  savedWorkflowId: (name: string) => string | undefined
+  addListedWorkflow: (workflow: CloudWorkflowEntry) => void
   postedMessages: string[]
   finishSave: (success: boolean) => void
   pauseMessagePosts: () => void
@@ -201,6 +203,11 @@ export const workflowSelectionTest = base.extend<{
     })
     await use({
       savedPaths,
+      savedWorkflowId: (name) =>
+        workflows.find((entry) => entry.name === name)?.id,
+      addListedWorkflow: (workflow) => {
+        workflows.push(workflow)
+      },
       postedMessages,
       finishSave: (success) => finishSave(success),
       pauseMessagePosts: () => {

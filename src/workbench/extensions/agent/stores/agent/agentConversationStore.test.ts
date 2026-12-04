@@ -626,6 +626,70 @@ describe('useAgentConversationStore', () => {
     }
   )
 
+  it('keeps the newest inactive retirement when live asks fill the history', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th-A')
+    store.hydrate(parkedApprovalTranscript('th-A'))
+    const liveTurnId = store.activeTurnId
+    assert(liveTurnId !== null)
+    for (let index = 0; index < 129; index++) {
+      store.retireAsk(
+        `live-ask-${index}`,
+        { status: 'retired' },
+        'th-A',
+        true,
+        liveTurnId
+      )
+    }
+
+    store.retireAsk('latest-inactive', { status: 'retired' }, 'th-A')
+
+    expect(store.isAskRetired('latest-inactive', 'th-A')).toBe(true)
+
+    for (let index = 0; index < 128; index++)
+      store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
+
+    expect(store.isAskRetired('latest-inactive', 'th-A')).toBe(false)
+    expect(store.isAskRetired('inactive-ask-127', 'th-A')).toBe(true)
+    expect(store.isAskRetired('live-ask-0', 'th-A')).toBe(true)
+  })
+
+  it.for([{ scope: 'selected' }, { scope: 'background' }])(
+    'keeps an earlier row retirement while its logical turn is live in the $scope thread',
+    ({ scope }) => {
+      const store = useAgentConversationStore()
+      const [row] = parkedApprovalTranscript('th-A').filter(
+        (message) => message.role === 'assistant'
+      )
+      store.setThreadId('th-A')
+      if (scope === 'background') {
+        store.startTurn(toTurnId('latest-row'))
+        store.stashActiveTurn()
+      }
+      store.hydrate([
+        { ...row, id: 'earlier-row' },
+        { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined }
+      ])
+      store.retireAsk(
+        'earlier-ask',
+        { status: 'retired' },
+        'th-A',
+        true,
+        toTurnId('earlier-row')
+      )
+
+      if (scope === 'background') {
+        store.setThreadId('th-B')
+        store.hydrate([])
+      }
+
+      for (let index = 0; index < 128; index++)
+        store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
+
+      expect(store.isAskRetired('earlier-ask', 'th-A')).toBe(true)
+    }
+  )
+
   it('keeps the retirement timer when answer reporting is awaiting a frame', () => {
     vi.useFakeTimers()
     try {

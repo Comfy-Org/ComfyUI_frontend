@@ -296,14 +296,30 @@ export function createAgentEventTransport(
     return baseline !== undefined && getCanvasSyncOutcomeCount() > baseline
   }
 
+  function isRunApprovalBlocked(
+    part: ToolPart,
+    status: 'success' | 'error',
+    data: AgentToolCallEvent['data']
+  ): boolean {
+    return (
+      status === 'error' &&
+      part.name === 'run' &&
+      data.error_code === 'approval_required'
+    )
+  }
+
   function resolveToolCallState(
     part: ToolPart,
     status: 'success' | 'error',
     durationMs: number | undefined,
     data: AgentToolCallEvent['data']
   ): boolean {
+    const approvalBlocked = isRunApprovalBlocked(part, status, data)
+    const markedApprovalBlocked = approvalBlocked && !part.runApprovalBlocked
+    if (markedApprovalBlocked) part.runApprovalBlocked = true
     if (part.state === 'done' && part.ok === (status === 'success'))
-      return false
+      return markedApprovalBlocked
+    part.runApprovalBlocked = approvalBlocked || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)

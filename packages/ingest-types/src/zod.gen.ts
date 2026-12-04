@@ -297,7 +297,7 @@ export const zAgentLlmOpenAiError = z.object({
 })
 
 /**
- * An explicit exact model selection. Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server.
+ * The model for this send. With `option_id` it is a selection's `send` object from GET /api/agent/features, posted verbatim; without it, an exact model id (an eval or a script). Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server. The role name `title` is refused with 422 `model_unavailable`.
  */
 export const zAgentModelSelection = z.object({
   model_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,127}$/),
@@ -343,7 +343,7 @@ export const zAgentFeatures = z.object({
 })
 
 /**
- * The immutable model selection receipt for an accepted turn.
+ * The immutable model selection receipt for an accepted exact-id turn (a `model_selection` with no `option_id`); no other send gets one.
  */
 export const zAgentModelReceipt = z.object({
   contract: z.enum(['v1']),
@@ -729,6 +729,8 @@ export const zAgentToolCallData = z.object({
     .max(255)
     .regex(/^[^\x00\n\r\t]+$/)
     .optional(),
+  download_bytes: z.int().gte(0).optional(),
+  download_total_bytes: z.int().gte(1).optional(),
   duration_ms: z.int().optional(),
   error_code: z.string().optional(),
   job_id: z
@@ -767,7 +769,7 @@ export const zAgentToolCallFrame = z.object({
 })
 
 /**
- * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. The model selection receipt is present when the backend supports its configured wire. A client that requested selection must treat a missing receipt as selection not applied.
+ * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. `model_selection`, the receipt, answers an exact-id request (a `model_selection` with no `option_id`, as an eval sends) and nothing else: the 202 for a send with no `model_selection`, or with an `option_id` (a selection from GET /api/agent/features), has no `model_selection` key. A client that sent an exact-id request must treat a missing receipt as selection not applied (a backend that predates the contract). The frontend needs no receipt: the next features read shows the thread's selection.
  */
 export const zAgentTurnAccepted = z.object({
   message_id: z.string(),
@@ -2086,7 +2088,8 @@ export const zBudgetUpdateRequest = z.object({
 
 export const zBudgetWriteResult = z.object({
   auto_top_up_conflict: z.boolean(),
-  budget: zBudget
+  budget: zBudget,
+  held_jobs_count: z.int().gte(0).optional()
 })
 
 /**
@@ -2224,16 +2227,6 @@ export const zCccAuthoringContext = z.object({
   state: zCccCatalogState
 })
 
-export const zCccCheckedReviewReceipt = z.object({
-  publish_enabled: z.boolean(),
-  receipt_version: z.literal(1),
-  selected_count: z.int().gte(1).lte(5000),
-  selected_versions_digest: z.string().regex(/^[0-9a-f]{64}$/),
-  selection_digest: z.string().regex(/^[0-9a-f]{64}$/),
-  state: zCccCatalogState,
-  unchecked_count: z.int().gte(0).lte(5000)
-})
-
 export const zCccCreatorLink = z.object({
   label: z.string(),
   url: z.url()
@@ -2260,7 +2253,7 @@ export const zCccCreatorsPage = z.object({
 })
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create needs expected_draft_rev equal to the current Draft. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export const zCccjson = z.object({
   catalog_rev: z.coerce
@@ -2295,11 +2288,13 @@ export const zCccjson = z.object({
     })
     .readonly()
     .optional(),
+  first_published_at: z.iso.datetime().readonly().nullish(),
   is_deleted: z.boolean().readonly().optional(),
   owner_uid: z.string().readonly().optional(),
   revision_uid: z.uuid().readonly().optional(),
   saved_at: z.iso.datetime().readonly().optional(),
   saved_by_uid: z.string().readonly().optional(),
+  template_first_published_at: z.iso.datetime().readonly().nullish(),
   uid: z.uuid().readonly().optional()
 })
 
@@ -2332,6 +2327,7 @@ export const zCccLegacyTarget = z.object({
 })
 
 export const zCccMediaConstraint = z.object({
+  exempt_imported: z.boolean().optional(),
   max_bytes: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -2384,6 +2380,8 @@ export const zCccPagePresentation = z.object({
  */
 export const zCccPageRow = z.object({
   author_uid: z.string(),
+  category_key: z.string(),
+  created_by_uid: z.string(),
   description: z.string().max(1000),
   enabled: z.boolean(),
   has_draft_edits: z.boolean(),
@@ -2397,6 +2395,7 @@ export const zCccPageRow = z.object({
   saved_at: z.iso.datetime(),
   saved_by_uid: z.string(),
   slug: z.string().max(200),
+  sort_order: z.number().nullable(),
   status: z.enum([
     'removed',
     'not_live',
@@ -2405,6 +2404,8 @@ export const zCccPageRow = z.object({
     'scheduled',
     'live'
   ]),
+  surfaces: z.array(z.string().max(100)).max(20),
+  template_name: z.string().max(300),
   title: z.string().max(300),
   type: z.enum(['model', 'workflow', 'app']),
   uid: z.uuid(),
@@ -2491,6 +2492,17 @@ export const zCccPublicationRule = z.object({
   media: zCccMediaConstraint.optional(),
   message: z.string(),
   resolves_to: z.string().optional(),
+  surfaces: z
+    .array(
+      z.enum([
+        'hub',
+        'cloud_templates',
+        'local_templates',
+        'desktop_starters',
+        'nvidia_performance_tests'
+      ])
+    )
+    .optional(),
   types: z
     .array(z.enum(['model', 'workflow', 'app', 'template_set']))
     .optional(),
@@ -2569,6 +2581,12 @@ export const zCccStagingMediaUse = z.object({
 })
 
 export const zCccStagingPresentation = z.object({
+  address_owner: z
+    .object({
+      title: z.string().optional(),
+      uid: z.uuid().optional()
+    })
+    .optional(),
   media_name: z.string().optional(),
   preview: z
     .object({
@@ -2619,6 +2637,42 @@ export const zCccStagingReview = z.object({
   unresolved_count: z.int().optional()
 })
 
+/**
+ * One available_surfaces value.
+ */
+export const zCccSurface = z.object({
+  description: z.string(),
+  id: z.enum([
+    'hub',
+    'cloud_templates',
+    'local_templates',
+    'desktop_starters',
+    'nvidia_performance_tests'
+  ]),
+  label: z.string(),
+  template: z.boolean()
+})
+
+/**
+ * How many Live records a publish takes off one template surface.
+ */
+export const zCccSurfaceRemoval = z.object({
+  live: z.int().gte(0),
+  removed: z.int().gte(0),
+  surface: z.enum(['cloud_templates', 'local_templates'])
+})
+
+export const zCccCheckedReviewReceipt = z.object({
+  large_removals: z.array(zCccSurfaceRemoval).max(2).optional(),
+  publish_enabled: z.boolean(),
+  receipt_version: z.literal(1),
+  selected_count: z.int().gte(1).lte(5000),
+  selected_versions_digest: z.string().regex(/^[0-9a-f]{64}$/),
+  selection_digest: z.string().regex(/^[0-9a-f]{64}$/),
+  state: zCccCatalogState,
+  unchecked_count: z.int().gte(0).lte(5000)
+})
+
 export const zCccTypeSchema = z.object({
   contract_version: z.string(),
   environment: z.string(),
@@ -2631,6 +2685,7 @@ export const zCccTypeSchema = z.object({
   schema: z.record(z.string(), z.unknown()),
   schema_version: z.int(),
   server_fields: z.array(z.string()).optional(),
+  surfaces: z.array(zCccSurface).optional(),
   type: z.enum(['model', 'workflow', 'app', 'template_set', 'media'])
 })
 
@@ -2678,7 +2733,8 @@ export const zCccWebsiteModelDirectory = z.object({
 
 export const zCccWebsiteRootPageInfo = z.object({
   has_more: z.boolean(),
-  page_size: z.literal(24)
+  page_size: z.literal(24),
+  total: z.int().gte(0).optional()
 })
 
 export const zCccWebsiteRootTab = z.object({
@@ -2725,6 +2781,131 @@ export const zCatalogProvider = z.object({
   display_name: z.string(),
   node_categories: z.array(z.string()),
   provider_id: z.string()
+})
+
+export const zCatalogTemplateFacetValues = z.array(
+  z.object({
+    count: z.int(),
+    value: z.string()
+  })
+)
+
+/**
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
+ */
+export const zCatalogTemplateFacets = z.object({
+  categories: z.array(
+    z.object({
+      count: z.int(),
+      group: z
+        .object({
+          key: z.string(),
+          title: z.string()
+        })
+        .optional(),
+      icon: z.string().optional(),
+      key: z.string(),
+      title: z.string().optional(),
+      type: z.string().optional()
+    })
+  ),
+  models: zCatalogTemplateFacetValues,
+  runs_on: zCatalogTemplateFacetValues,
+  tags: zCatalogTemplateFacetValues
+})
+
+/**
+ * Sample input file name to its path in catalog media. A file that catalog media cannot store has no entry, and the client keeps its old path.
+ */
+export const zCatalogTemplateFileUrls = z.record(z.string(), z.string())
+
+/**
+ * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
+ */
+export const zCatalogTemplate = z.object({
+  date: z.string().optional(),
+  description: z.string(),
+  includeOnDistributions: z.array(z.string()).optional(),
+  inputSha256: z.record(z.string(), z.string()),
+  inputUrls: zCatalogTemplateFileUrls,
+  io: z.record(z.string(), z.unknown()).optional(),
+  isApp: z.boolean().optional(),
+  logos: z
+    .array(
+      z.object({
+        provider: z.union([z.string(), z.array(z.string())])
+      })
+    )
+    .optional(),
+  mediaSubtype: z.string(),
+  mediaType: z.string(),
+  minComfyUIVersion: z.string().optional(),
+  models: z.array(z.string()).optional(),
+  name: z.string(),
+  openSource: z.boolean().optional(),
+  requiresCustomNodes: z.array(z.string()).optional(),
+  searchRank: z.number().optional(),
+  size: z.int().optional(),
+  tags: z.array(z.string()).optional(),
+  thumbnailUrls: z.array(z.string()).max(2),
+  thumbnailVariant: z.string().optional(),
+  title: z.string(),
+  tutorialUrl: z.string().optional(),
+  usage: z.number().optional(),
+  workflowSha256: z.string(),
+  workflowUrl: z.string()
+})
+
+/**
+ * One category of the static file. A category title is translated one time per group, so a template without a translation cannot create a second category.
+ */
+export const zCatalogTemplateCategory = z.object({
+  category: z.string().optional(),
+  icon: z.string().optional(),
+  isEssential: z.boolean().optional(),
+  moduleName: z.string(),
+  templates: z.array(zCatalogTemplate),
+  title: z.string(),
+  type: z.string().optional()
+})
+
+/**
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ */
+export const zCatalogTemplateLogoUrls = z.record(z.string(), z.string())
+
+/**
+ * One query-mode item. Every field of a full-list template, plus its category key and title.
+ */
+export const zCatalogTemplatePageItem = zCatalogTemplate.and(
+  z.object({
+    category: z.object({
+      key: z.string(),
+      title: z.string()
+    })
+  })
+)
+
+/**
+ * Full-list mode (`view=full`). Every template of the surface and language, grouped by category in the order of the static `/templates/index.json`. Additive only: clients ignore fields they do not know. Its required fields (`categories`) never appear in `CatalogTemplatesPage`, which keeps the 200 `oneOf` exclusive.
+ */
+export const zCatalogTemplatesFullList = z.object({
+  categories: z.array(zCatalogTemplateCategory),
+  logoUrls: zCatalogTemplateLogoUrls,
+  snapshot_id: z.string()
+})
+
+/**
+ * Query mode (the default). One ranked page. Facets and `logoUrls` come on the first page only. Each facet is counted with its own filter removed. Additive only.
+ */
+export const zCatalogTemplatesPage = z.object({
+  facets: zCatalogTemplateFacets.optional(),
+  items: z.array(zCatalogTemplatePageItem),
+  logoUrls: zCatalogTemplateLogoUrls.optional(),
+  next_cursor: z.string().optional(),
+  scope_total: z.int().optional(),
+  snapshot_id: z.string(),
+  total: z.int()
 })
 
 /**
@@ -4607,6 +4788,14 @@ export const zPlanAvailability = z.object({
   reason: zPlanAvailabilityReason.optional()
 })
 
+/**
+ * A project named by a plan change.
+ */
+export const zPlanChangeProject = z.object({
+  id: z.string(),
+  name: z.string()
+})
+
 export const zPlanFeatureItem = z.object({
   key: z.enum([
     'shortRuntime',
@@ -4632,6 +4821,14 @@ export const zPlanFeatureItem = z.object({
     .optional(),
   status: z.enum(['available', 'coming_soon']),
   text: z.string()
+})
+
+/**
+ * What a plan change does to the workspace's projects, judged by the same rule that freezes them. It answers whether the downgrade confirmation must name projects that freeze, or say that nothing freezes and only new projects are blocked. The change applies when the plan change takes effect (effective_at on the preview, the end date for a cancellation). Both fields empty or false means the change does nothing to projects and needs no projects confirmation. It is not a permission: subscribe and cancel do not check it, and it does not say who may manage projects.
+ */
+export const zPlanProjectChange = z.object({
+  freezes_projects: z.array(zPlanChangeProject),
+  over_project_limit: z.boolean()
 })
 
 /**
@@ -4681,6 +4878,30 @@ export const zPreviousPlan = z.object({
 })
 
 /**
+ * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
+ */
+export const zProjectMemberCapabilities = z.object({
+  can_change_role: z.boolean(),
+  can_remove: z.boolean()
+})
+
+/**
+ * `permission_denied`: the caller does not manage the project's members (`project.members` write). `project_frozen`: the project is frozen and takes no role changes; it still takes removals. New values may be added.
+ */
+export const zProjectMemberDenialReason = z.enum([
+  'permission_denied',
+  'project_frozen'
+])
+
+/**
+ * Why a capability is false, keyed by the capability. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export const zProjectMemberDenials = z.object({
+  can_change_role: zProjectMemberDenialReason.optional(),
+  can_remove: zProjectMemberDenialReason.optional()
+})
+
+/**
  * What the caller may do with one kind of thing in a project. `write` includes `read`. On things that belong to one person (runs, assets, usage) the level carries a scope: `_own` covers what the caller created and `_all` covers everyone's, and `_all` includes `_own`.
  */
 export const zProjectPermissionLevel = z.enum([
@@ -4706,11 +4927,28 @@ export const zProjectPermissions = z.object({
 })
 
 /**
+ * Why the caller may not create a project. `permission_denied`: the caller does not hold `workspace.projects` write (only owners and Workspace admins do), whatever the workspace's limit; hide "New project" rather than show a limit. A create answers 403 `permission_denied`. `limit_reached`: the caller may create projects but the workspace has as many as its plan allows; show the project limit and a way to change plans. A create answers 409 `project_limit_reached`. `frozen`: the caller may create projects but the workspace's plan no longer includes Projects, so its projects are read-only and none can be created until the plan includes Projects again. A create answers 403 `projects_not_available`. A caller without permission is answered `permission_denied` even when the workspace is also at its limit or frozen. Treat a value not listed here as "may not create".
+ */
+export const zProjectQuotaCreateDenialReason = z.enum([
+  'permission_denied',
+  'limit_reached',
+  'frozen'
+])
+
+/**
+ * Why a quota fact is false, keyed by the fact. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export const zProjectQuotaDenials = z.object({
+  can_create: zProjectQuotaCreateDenialReason.optional()
+})
+
+/**
  * How many projects the workspace may have and has.
  */
 export const zProjectQuota = z.object({
   active: z.int(),
   can_create: z.boolean(),
+  denied_reasons: zProjectQuotaDenials.optional(),
   max_active: z.int()
 })
 
@@ -4728,6 +4966,7 @@ export const zProject = z.object({
   description: z.string().optional(),
   id: z.string(),
   is_default: z.boolean(),
+  member_count: z.int().gte(0).optional(),
   my_role: zProjectRole.optional(),
   name: z.string(),
   permissions: zProjectPermissions,
@@ -4751,18 +4990,13 @@ export const zListProjectsResponse = z.object({
  */
 export const zProjectMember = z.object({
   added_by_user_id: z.string().optional(),
+  capabilities: zProjectMemberCapabilities.optional(),
   create_time: z.iso.datetime(),
+  denied_reasons: zProjectMemberDenials.optional(),
   email: z.string(),
   name: z.string(),
   role: zProjectRole,
   user_id: z.string()
-})
-
-/**
- * The people in a project.
- */
-export const zListProjectMembersResponse = z.object({
-  members: z.array(zProjectMember)
 })
 
 /**
@@ -4781,6 +5015,50 @@ export const zCreateProjectRequest = z.object({
   members: z.array(zProjectMemberInput).optional(),
   name: z.string().min(1).max(80),
   shared_cloud_allowed: z.boolean().optional().default(true)
+})
+
+/**
+ * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
+ */
+export const zProjectWorkspaceAccess = z.enum([
+  'workspace_owner',
+  'workspace_admin'
+])
+
+/**
+ * A workspace member the caller may add to the project.
+ */
+export const zProjectMemberCandidate = z.object({
+  email: z.string(),
+  name: z.string(),
+  roles: z.array(zProjectRole),
+  user_id: z.string(),
+  workspace_access: zProjectWorkspaceAccess.optional()
+})
+
+/**
+ * The people the caller may add to a project.
+ */
+export const zListProjectMemberCandidatesResponse = z.object({
+  candidates: z.array(zProjectMemberCandidate)
+})
+
+/**
+ * A person who reaches the project through their workspace role.
+ */
+export const zProjectWorkspaceAccessMember = z.object({
+  access: zProjectWorkspaceAccess,
+  email: z.string(),
+  name: z.string(),
+  user_id: z.string()
+})
+
+/**
+ * The people in a project.
+ */
+export const zListProjectMembersResponse = z.object({
+  members: z.array(zProjectMember),
+  workspace_access: z.array(zProjectWorkspaceAccessMember).optional()
 })
 
 /**
@@ -5669,6 +5947,7 @@ export const zPlan = z.object({
     .max(BigInt('9223372036854775807'), {
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
+  project_change: zPlanProjectChange.optional(),
   seat_summary: zPlanSeatSummary,
   slug: z.string(),
   tier: zSubscriptionTier
@@ -5810,6 +6089,7 @@ export const zPreviewSubscribeResponse = z.object({
   is_immediate: z.boolean(),
   new_plan: zPreviewPlanInfo,
   payment_method_configuration_id: z.string().optional(),
+  project_change: zPlanProjectChange.optional(),
   promotion_code: z.string().optional(),
   proration_at: z.iso.datetime().optional(),
   proration_remaining_cents: z.coerce
@@ -5985,7 +6265,8 @@ export const zTeamCreditStopPrice = z.object({
     })
     .max(BigInt('9223372036854775807'), {
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
+    }),
+  project_change: zPlanProjectChange.optional()
 })
 
 /**
@@ -6097,6 +6378,7 @@ export const zTeamCreditStops = z.object({
  * List of available billing plans for subscription.
  */
 export const zBillingPlansResponse = z.object({
+  cancel_project_change: zPlanProjectChange.optional(),
   current_plan_slug: z.string().optional(),
   plans: z.array(zPlan),
   subscription_payment_recovery: zSubscriptionPaymentRecovery.optional(),
@@ -6253,12 +6535,13 @@ export const zBillingOpStatusResponse = z.object({
   retryable: z.boolean().optional(),
   started_at: z.iso.datetime(),
   status: z.enum(['pending', 'succeeded', 'failed', 'reconciliation_needed']),
+  topup_checkout_recovery: zTopUpPurchaseAmount.optional(),
   topup_purchase_amount: zTopUpPurchaseAmount.optional()
 })
 
 /**
  * Turns auto top-up on after this purchase's payment succeeds; the server does it, so never follow with PUT /api/billing/auto-reload. Absent leaves auto top-up unchanged. Owner who may manage auto top-up only. Hosted checkout shows a $0.00 "Auto top-up" line and consent covering future top-ups.
- * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card; 400 AUTO_TOP_UP_NOT_AVAILABLE when first enrollment is outside the rollout.
+ * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card.
  * Auto top-up charges the default card. With none, the paid card is saved off-session and becomes the default; an existing default is kept and a new card is not saved. On the interactive route a new card's confirmation token must use setup_future_usage off_session exactly when there is no default card.
  * A replay with other settings is refused. The outcome is auto_top_up_activation on the checkout read (hosted) or GET /api/billing/ops/{id} (interactive).
  *
@@ -6883,12 +7166,12 @@ export const zBillingCapabilityDenialParams = z.object({
  * Effective billing UI guidance for one authenticated user and workspace.
  */
 export const zBillingCapabilitiesResponse = z.object({
-  billing_web_topup_hosted_methods: z.boolean().optional().default(false),
   auto_top_up_enabled: z.boolean(),
   auto_top_up_member_view: zAutoTopUpMemberView.optional(),
   auto_top_up_setup: zAutoTopUpSetup.optional(),
   billing_notice_audience: z.enum(['none', 'team', 'personal']).optional(),
   billing_web_checkout_ui: z.enum(['embedded', 'full_page']),
+  billing_web_topup_hosted_methods: z.boolean().optional().default(false),
   cancel_takes_effect_immediately: z.boolean().optional(),
   capabilities: zBillingCapabilities,
   denied_reason_params: zBillingCapabilityDenialParams.optional(),
@@ -6896,6 +7179,7 @@ export const zBillingCapabilitiesResponse = z.object({
   ending_notice_starts_at: z.iso.datetime().optional(),
   expires_at: z.iso.datetime(),
   has_parked_billing_operation: z.boolean().optional(),
+  has_resumable_held_jobs: z.boolean().optional(),
   payment_recovery_available: z.boolean().optional(),
   plan_kind: z.enum(['none', 'self_serve', 'sales_managed']).optional(),
   primary_billing_action: z
@@ -8183,6 +8467,19 @@ export const zCreateTopupCheckoutBody = zCreateTopupCheckoutRequest
  */
 export const zCreateTopupCheckoutResponse2 = zCreateTopupCheckoutResponse
 
+export const zRecoverTopupCheckoutBody = zCreateTopupCheckoutRequest.and(
+  z.object({
+    expected_billing_op_id: z.string().min(1),
+    idempotency_key: z.string().optional(),
+    purchase_id: z.string().min(1)
+  })
+)
+
+/**
+ * Checkout session created
+ */
+export const zRecoverTopupCheckoutResponse = zCreateTopupCheckoutResponse
+
 export const zListTopupCheckoutsQuery = z.object({
   cursor: z.string().optional()
 })
@@ -8738,7 +9035,7 @@ export const zGetLegacyObjectInfoByNodeClassPath = z.object({
 })
 
 /**
- * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0` and `can_create: false`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
+ * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0`, `can_create: false` and, for a caller who could otherwise create, `denied_reasons: {can_create: frozen}`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
  */
 export const zListProjectsResponse2 = zListProjectsResponse
 
@@ -8768,6 +9065,16 @@ export const zUpdateProjectPath = z.object({
  * Project updated
  */
 export const zUpdateProjectResponse = zProject
+
+export const zListProjectMemberCandidatesPath = z.object({
+  id: z.string()
+})
+
+/**
+ * The people the caller may add
+ */
+export const zListProjectMemberCandidatesResponse2 =
+  zListProjectMemberCandidatesResponse
 
 export const zListProjectMembersPath = z.object({
   id: z.string()
@@ -9643,11 +9950,34 @@ export const zListCccAdminItemsQuery = z.object({
     .optional(),
   saved_by: z.string().min(1).max(200).optional(),
   enabled: z.boolean().optional(),
+  template: z.boolean().optional(),
   uid: z.array(z.uuid()).max(100).optional(),
   missing: z
     .array(z.enum(['cover']))
     .max(1)
     .optional(),
+  state: z
+    .array(z.enum(['draft', 'published', 'changes']))
+    .max(3)
+    .optional(),
+  surface: z
+    .array(
+      z.enum([
+        'hub',
+        'cloud_templates',
+        'local_templates',
+        'desktop_starters',
+        'nvidia_performance_tests',
+        'none'
+      ])
+    )
+    .max(6)
+    .optional(),
+  audience: z
+    .array(z.enum(['public', 'team']))
+    .max(2)
+    .optional(),
+  created_by: z.string().min(1).max(200).optional(),
   sort: z.enum(['saved_desc', 'title_asc']).optional().default('saved_desc'),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional()
@@ -9790,7 +10120,8 @@ export const zGetCccWebsiteRootPresentationQuery = z.object({
     .max(BigInt('9223372036854775807'), {
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
-    .optional()
+    .optional(),
+  shape: z.enum(['shelves']).optional()
 })
 
 /**
@@ -9799,9 +10130,28 @@ export const zGetCccWebsiteRootPresentationQuery = z.object({
 export const zGetCccWebsiteRootPresentationResponse =
   zCccWebsiteRootPresentation
 
+/**
+ * Current Live revision and the public uids
+ */
+export const zGetCccWebsiteRootPublicUidsResponse = z.object({
+  revision_id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  uids: z.array(z.uuid()).max(200000)
+})
+
 export const zGetCccTypeSchemaPath = z.object({
   type: z.enum(['model', 'workflow', 'app', 'template_set', 'media']),
   schema_version: z.int().gte(1)
+})
+
+export const zGetCccTypeSchemaQuery = z.object({
+  surface_rules: z.boolean().optional().default(false)
 })
 
 /**
@@ -9843,6 +10193,73 @@ export const zGetCccSiteTagsQuery = z.object({
  * Complete tag usage with Draft generation
  */
 export const zGetCccSiteTagsResponse = zCccSiteTagUsage
+
+export const zListCatalogTemplatesHeaders = z.object({
+  'Comfy-Usage-Source': z.string().max(64).optional(),
+  'If-None-Match': z.string().max(512).optional()
+})
+
+export const zListCatalogTemplatesQuery = z.object({
+  surface: z.enum(['cloud_templates', 'local_templates']),
+  view: z.enum(['page', 'full']).optional().default('page'),
+  locale: z
+    .enum([
+      'en',
+      'zh',
+      'zh-TW',
+      'ru',
+      'ja',
+      'ko',
+      'fr',
+      'es',
+      'ar',
+      'tr',
+      'pt-BR',
+      'fa',
+      'he',
+      'it'
+    ])
+    .optional()
+    .default('en'),
+  comfyui_version: z
+    .string()
+    .max(32)
+    .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+    .optional(),
+  distribution: z
+    .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+    .max(4)
+    .optional(),
+  q: z.string().max(200).optional(),
+  category: z.string().max(300).optional(),
+  model: z.array(z.string().max(300)).max(20).optional(),
+  tag: z.array(z.string().max(300)).max(20).optional(),
+  runs_on: z.array(z.string().max(300)).max(20).optional(),
+  media_type: z.array(z.string().max(32)).max(20).optional(),
+  name: z.array(z.string().max(200)).max(50).optional(),
+  is_app: z.boolean().optional(),
+  sort: z
+    .enum([
+      'default',
+      'recommended',
+      'popular',
+      'newest',
+      'alphabetical',
+      'size',
+      'relevance'
+    ])
+    .optional(),
+  limit: z.int().gte(1).lte(100).optional().default(24),
+  cursor: z.string().max(2048).optional()
+})
+
+/**
+ * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
+ */
+export const zListCatalogTemplatesResponse = z.union([
+  zCatalogTemplatesFullList,
+  zCatalogTemplatesPage
+])
 
 export const zGetVhsQueryVideoQuery = z.object({
   filename: z.string(),
