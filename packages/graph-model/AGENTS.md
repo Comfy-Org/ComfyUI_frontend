@@ -1,4 +1,4 @@
-# Type Guidelines
+# Graph Model Guidelines
 
 ## Branded IDs
 
