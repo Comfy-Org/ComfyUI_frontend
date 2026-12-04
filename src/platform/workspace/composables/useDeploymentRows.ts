@@ -354,7 +354,7 @@ export function useDeploymentRows() {
   const buildingValue = computed(() => {
     const build = frames.build
     if (!build || !isInFlight(build)) return undefined
-    return build.deploymentId || listedBuildDeploymentId(build) || build.buildId
+    return build.deploymentId || listedBuildDeploymentId(build)
   })
 
   function unlistedBuildRow(
@@ -380,7 +380,7 @@ export function useDeploymentRows() {
       note: text(REASON_KEYS.notReady, label),
       ...actionFor('none', label),
       problem: null,
-      updatable: Boolean(build.deploymentId)
+      updatable: true
     }
   }
 
