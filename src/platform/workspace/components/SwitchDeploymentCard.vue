@@ -101,6 +101,7 @@
           size="lg"
           class="w-full @xl:w-auto"
           :loading="isSwitching"
+          autofocus
           @click="switchDeployment"
         >
           {{ $t('deploymentSwitcher.workflowNeedsDeployment.switch') }}

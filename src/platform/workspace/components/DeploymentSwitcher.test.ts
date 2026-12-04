@@ -637,6 +637,23 @@ describe('DeploymentSwitcher', () => {
     expect(screen.getByTestId(`deployment-row-${D2}`)).toHaveFocus()
   })
 
+  it.for(['{Tab}', '{Shift>}{Tab}{/Shift}'])(
+    'closes the list back onto its button on %s',
+    async (keys) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      const user = renderSwitcher()
+      const trigger = await screen.findByTestId('deployment-switcher-trigger')
+      trigger.focus()
+      await user.keyboard('{Enter}')
+      await screen.findByRole('menu')
+
+      await user.keyboard(keys)
+
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+      expect(trigger).toHaveFocus()
+    }
+  )
+
   it('links an existing deployment workspace to the Builds page on the Developer Platform in a new tab', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
     const user = renderSwitcher()

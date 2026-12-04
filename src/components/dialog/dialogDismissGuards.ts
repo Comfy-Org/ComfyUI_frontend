@@ -28,6 +28,16 @@ export function onRekaPointerDownOutside(
   }
 }
 
+export function onRekaCloseAutoFocus(
+  options: { returnFocusTo?: () => HTMLElement | null },
+  event: Event
+) {
+  const target = options.returnFocusTo?.()
+  if (!target?.isConnected) return
+  event.preventDefault()
+  target.focus()
+}
+
 export function onRekaEscapeKeyDown(
   options: { closable?: boolean },
   event: KeyboardEvent

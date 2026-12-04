@@ -130,6 +130,14 @@ describe('SwitchDeploymentCard', () => {
     )
   })
 
+  it('marks Switch as where the dialog puts focus', () => {
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toHaveAttribute(
+      'autofocus'
+    )
+  })
+
   it('switches to the chosen deployment once unsaved work is settled', async () => {
     const { pick, user } = renderCard()
 

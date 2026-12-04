@@ -94,6 +94,7 @@
           target="_blank"
           :rel="platformLinkRel()"
           data-testid="custom-deployment-platform"
+          autofocus
           @click="createOnPlatform"
         >
           {{ pitch.platformLabel }}

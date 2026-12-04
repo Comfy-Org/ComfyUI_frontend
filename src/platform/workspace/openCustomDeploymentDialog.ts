@@ -9,8 +9,10 @@ import {
   DEPLOY_VIDEO_SOURCES
 } from '@/platform/workflow/deploy/constants'
 import { CUSTOM_DEPLOYMENT_BRIEF } from '@/platform/workspace/customDeploymentBrief'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 import { customDeploymentPitch } from '@/platform/workspace/customDeploymentPitch'
 import type { CustomDeploymentPitch } from '@/platform/workspace/customDeploymentPitch'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -25,7 +27,8 @@ export async function openCardDialog(
   key: string,
   load: () => Promise<{ default?: Component } | undefined>,
   props: Record<string, unknown>,
-  isStillWanted: () => boolean = () => true
+  isStillWanted: () => boolean = () => true,
+  returnFocusTo?: () => HTMLElement | null
 ): Promise<boolean> {
   const card = await load()
     .then(cardOf)
@@ -42,7 +45,8 @@ export async function openCardDialog(
     props: { ...props, onDone: hide, onDismiss: hide },
     dialogComponentProps: {
       dismissOnPointerDownOutside: true,
-      headless: true
+      headless: true,
+      returnFocusTo
     }
   })
   return true
@@ -118,7 +122,13 @@ export function isWorkflowNeedsDeploymentDialogOpen(): boolean {
   return useDialogStore().isDialogOpen(WORKFLOW_NEEDS_DEPLOYMENT_KEY)
 }
 
-/** Opens the workflow deployment dialog, replacing an earlier one. */
+function issuesToastBuildOfferUnlessFrameShown(): HTMLElement | null {
+  return usePlatformFrameStore().isShown
+    ? null
+    : issuesToastBuildOfferButton.value
+}
+
+/** Opens the workflow deployment dialog, replacing an earlier one. Opened on its own, it hands focus to the issues toast's offer when it closes. */
 export async function openWorkflowNeedsDeploymentDialog(
   entry: CustomDeploymentEntry = 'workflow_dialog'
 ): Promise<boolean> {
@@ -130,6 +140,10 @@ export async function openWorkflowNeedsDeploymentDialog(
   return openCardDialog(
     WORKFLOW_NEEDS_DEPLOYMENT_KEY,
     loadWorkflowNeedsDeploymentCard,
-    { entry }
+    { entry },
+    undefined,
+    entry === 'workflow_dialog'
+      ? issuesToastBuildOfferUnlessFrameShown
+      : undefined
   )
 }

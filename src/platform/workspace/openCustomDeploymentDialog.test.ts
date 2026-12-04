@@ -2,13 +2,22 @@ import { describe, expect, it } from 'vitest'
 
 import { DEPLOY_VIDEO_SOURCES } from '@/platform/workflow/deploy/constants'
 import { CUSTOM_DEPLOYMENT_BRIEF } from '@/platform/workspace/customDeploymentBrief'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import {
   openCreateCustomDeploymentDialog,
-  openDeployCustomNodesDialog
+  openDeployCustomNodesDialog,
+  openWorkflowNeedsDeploymentDialog
 } from './openCustomDeploymentDialog'
+
+function workflowDialogReturnFocus() {
+  return useDialogStore().dialogStack.find(
+    (entry) => entry.key === 'global-workflow-needs-deployment'
+  )?.dialogComponentProps.returnFocusTo
+}
 
 describe('custom deployment dialogs', () => {
   it.for([
@@ -60,5 +69,37 @@ describe('custom deployment dialogs', () => {
       frameRequest: NEW_DEPLOYMENT_FROM_NODES,
       frameEntry: 'overview_dialog'
     })
+  })
+
+  describe('focus when the workflow deployment dialog closes', () => {
+    it('goes to the issues toast offer when the dialog opened on its own', async () => {
+      const toastButton = document.createElement('button')
+      issuesToastBuildOfferButton.value = toastButton
+
+      await openWorkflowNeedsDeploymentDialog()
+
+      expect(workflowDialogReturnFocus()?.()).toBe(toastButton)
+    })
+
+    it('stays with the Platform frame once it is shown', async () => {
+      issuesToastBuildOfferButton.value = document.createElement('button')
+      await openWorkflowNeedsDeploymentDialog()
+
+      const frames = usePlatformFrameStore()
+      frames.session = { id: 1 } as typeof frames.session
+
+      expect(workflowDialogReturnFocus()?.()).toBeNull()
+    })
+
+    it.for(['issues_toast', 'errors_panel'] as const)(
+      'goes back to its opener when opened from %s',
+      async (entry) => {
+        issuesToastBuildOfferButton.value = document.createElement('button')
+
+        await openWorkflowNeedsDeploymentDialog(entry)
+
+        expect(workflowDialogReturnFocus()).toBeUndefined()
+      }
+    )
   })
 })

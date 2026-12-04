@@ -21,6 +21,9 @@
           @escape-key-down="
             (e) => onRekaEscapeKeyDown(item.dialogComponentProps, e)
           "
+          @close-auto-focus="
+            (e) => onRekaCloseAutoFocus(item.dialogComponentProps, e)
+          "
           @pointer-down-outside="
             (e) => onRekaPointerDownOutside(item.dialogComponentProps, e)
           "
@@ -114,6 +117,7 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import {
+  onRekaCloseAutoFocus,
   onRekaEscapeKeyDown,
   onRekaPointerDownOutside
 } from '@/components/dialog/dialogDismissGuards'

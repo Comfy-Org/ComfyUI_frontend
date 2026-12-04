@@ -120,6 +120,17 @@ describe('CustomDeploymentCard', () => {
     ).toEqual(['Deploy your node packs', 'Work on the GPU you choose'])
   })
 
+  it('marks its main action as where the dialog puts focus', () => {
+    renderCard()
+
+    expect(
+      screen.getByRole('link', { name: 'Deploy on Platform' })
+    ).toHaveAttribute('autofocus')
+    expect(screen.getByRole('button', { name: 'Close' })).not.toHaveAttribute(
+      'autofocus'
+    )
+  })
+
   it('links to the platform in a new tab that sends no referrer from a local build, and reports done', async () => {
     const { onDone, user } = renderCard()
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })

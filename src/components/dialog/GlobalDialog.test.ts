@@ -264,6 +264,51 @@ describe('GlobalDialog', () => {
     expect(store.isDialogOpen('reka-esc-default')).toBe(false)
   })
 
+  it('hands focus to returnFocusTo when the dialog closes', async () => {
+    const outside = document.createElement('button')
+    outside.textContent = 'Hand focus here'
+    document.body.append(outside)
+    onTestFinished(() => outside.remove())
+    mountDialog()
+    const store = useDialogStore()
+    const user = userEvent.setup()
+
+    store.showDialog({
+      key: 'reka-return-focus',
+      title: 'Return focus',
+      component: Body,
+      dialogComponentProps: { returnFocusTo: () => outside }
+    })
+
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(outside).toHaveFocus())
+  })
+
+  it('keeps the default focus return when returnFocusTo has nothing on screen', async () => {
+    const opener = document.createElement('button')
+    opener.textContent = 'Opener'
+    document.body.append(opener)
+    onTestFinished(() => opener.remove())
+    opener.focus()
+    mountDialog()
+    const store = useDialogStore()
+    const user = userEvent.setup()
+
+    store.showDialog({
+      key: 'reka-return-focus-gone',
+      title: 'Return focus',
+      component: Body,
+      dialogComponentProps: { returnFocusTo: () => null }
+    })
+
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
   it('closes the top dialog on Escape when dialogs are stacked', async () => {
     mountDialog()
     const store = useDialogStore()
