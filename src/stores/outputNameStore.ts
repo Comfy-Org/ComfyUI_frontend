@@ -1,83 +1,103 @@
-import { defineStore } from 'pinia'
-import { reactive } from 'vue'
+import { z } from 'zod'
 
-import type {
-  GraphScope,
-  OwningGraphId,
-  RootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
+import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { nextUniqueName } from '@/lib/litegraph/src/strings'
+import type { UUID } from '@/utils/uuid'
 
-export interface OutputName {
-  nodeId: NodeId
-  slot: number
-  name: string
+import { defineWidgetComponentStore } from './widgetComponentStore'
+
+/** Names given to output slots, kept in `properties.outputNames` keyed by output name. */
+export const useOutputNameStore = defineWidgetComponentStore({
+  id: 'outputName',
+  wireKey: 'outputNames',
+  schema: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((name) => ({ name })),
+  encode: ({ name }) => name
+})
+
+/** The component key of an output slot. */
+export function outputNameId(
+  rootGraphId: UUID,
+  nodeId: NodeId,
+  outputName: string
+): WidgetId {
+  return widgetId(rootGraphId, nodeId, outputName)
 }
 
-type OwnerNames = Map<string, OutputName>
+function storedName(
+  graph: Pick<LGraph, 'rootGraph'>,
+  node: Pick<LGraphNode, 'id' | 'outputs'>,
+  slot: number
+): string | undefined {
+  const output = node.outputs.at(slot)
+  if (!output) return
+  return useOutputNameStore().get(
+    outputNameId(graph.rootGraph.id, node.id, output.name)
+  )?.name
+}
 
-function outputKey(nodeId: NodeId, slot: number): string {
-  return `${nodeId}:${slot}`
+/** The name stored for an output, if any. */
+export function getStoredOutputName(
+  graph: Pick<LGraph, 'rootGraph' | 'getNodeById'>,
+  nodeId: NodeId,
+  slot: number
+): string | undefined {
+  const node = graph.getNodeById(nodeId)
+  return node ? storedName(graph, node, slot) : undefined
+}
+
+function namesTakenFor(
+  graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
+  node: LGraphNode,
+  slot: number
+): string[] {
+  const type = String(node.outputs.at(slot)?.type)
+  return graph.nodes.flatMap((other) =>
+    other.outputs.flatMap((output, otherSlot) => {
+      if (other === node && otherSlot === slot) return []
+      if (String(output.type) !== type) return []
+      const name = storedName(graph, other, otherSlot)
+      return name ? [name] : []
+    })
+  )
 }
 
 /**
- * Names given to output slots, partitioned by root and owning graph. A named
- * output passes its name to the hidden links it creates. Entries exist only
- * for named outputs (`extra.outputNames` in the wire format).
+ * Names an output, or clears it for a blank name. A name another output of the
+ * same type already holds gets a numeric suffix. Returns the stored name.
  */
-export const useOutputNameStore = defineStore('outputName', () => {
-  const roots = reactive(new Map<RootGraphId, Map<OwningGraphId, OwnerNames>>())
+export function setStoredOutputName(
+  graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
+  node: LGraphNode,
+  slot: number,
+  value: string | undefined
+): string | undefined {
+  const output = node.outputs.at(slot)
+  if (!output) return
+  const trimmed = value?.trim()
+  const name = trimmed
+    ? nextUniqueName(trimmed, namesTakenFor(graph, node, slot))
+    : undefined
+  useOutputNameStore().set(
+    outputNameId(graph.rootGraph.id, node.id, output.name),
+    name === undefined ? undefined : { name }
+  )
+  return name
+}
 
-  function ownerNames(scope: GraphScope): OwnerNames | undefined {
-    return roots.get(scope.rootGraphId)?.get(scope.owningGraphId)
+/** Renames a node's outputs whose names another output of the same type in the graph already holds. */
+export function claimOutputNames(
+  graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
+  node: LGraphNode
+): void {
+  for (const slot of node.outputs.keys()) {
+    const name = storedName(graph, node, slot)
+    if (name) setStoredOutputName(graph, node, slot, name)
   }
-
-  function getName(
-    scope: GraphScope,
-    nodeId: NodeId,
-    slot: number
-  ): string | undefined {
-    return ownerNames(scope)?.get(outputKey(nodeId, slot))?.name
-  }
-
-  /** Sets or, for a blank name, removes an output's name. */
-  function setName(
-    scope: GraphScope,
-    nodeId: NodeId,
-    slot: number,
-    name: string | undefined
-  ): void {
-    const trimmed = name?.trim()
-    const key = outputKey(nodeId, slot)
-    const root = roots.get(scope.rootGraphId)
-    const names = root?.get(scope.owningGraphId)
-    if (!trimmed) {
-      names?.delete(key)
-      if (names?.size === 0) root?.delete(scope.owningGraphId)
-      if (root?.size === 0) roots.delete(scope.rootGraphId)
-      return
-    }
-    const entry = { nodeId, slot, name: trimmed }
-    if (names) names.set(key, entry)
-    else if (root) root.set(scope.owningGraphId, new Map([[key, entry]]))
-    else
-      roots.set(
-        scope.rootGraphId,
-        new Map([[scope.owningGraphId, new Map([[key, entry]])]])
-      )
-  }
-
-  function graphNames(scope: GraphScope): readonly OutputName[] {
-    return [...(ownerNames(scope)?.values() ?? [])]
-  }
-
-  function clearGraph(rootGraphId: RootGraphId): void {
-    roots.delete(rootGraphId)
-  }
-
-  function clearOwner(scope: GraphScope): void {
-    roots.get(scope.rootGraphId)?.delete(scope.owningGraphId)
-  }
-
-  return { getName, setName, graphNames, clearGraph, clearOwner }
-})
+}

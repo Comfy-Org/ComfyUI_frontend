@@ -7,7 +7,8 @@ import { st, t } from '@/i18n'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { useOutputNameStore } from '@/stores/outputNameStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { outputNameId, useOutputNameStore } from '@/stores/outputNameStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -59,11 +60,14 @@ function originOutputName(
 ): string | undefined {
   const topology = useLinkStore().getTopology(scope.rootGraphId, linkId)
   if (!topology || topology.graphId !== scope.owningGraphId) return
-  return useOutputNameStore().getName(
-    scope,
-    topology.originNodeId,
-    topology.originSlot
-  )
+  const output = useNodeDataStore().getNode(
+    scope.rootGraphId,
+    topology.originNodeId
+  )?.outputs[topology.originSlot]
+  if (!output) return
+  return useOutputNameStore().get(
+    outputNameId(scope.rootGraphId, topology.originNodeId, output.name)
+  )?.name
 }
 
 export function hideLinks(

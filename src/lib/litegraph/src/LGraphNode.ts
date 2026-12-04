@@ -52,6 +52,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { claimOutputNames } from '@/stores/outputNameStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
@@ -1428,8 +1429,10 @@ export class LGraphNode
       clearWidgetRestorationSlots(this)
       useWidgetValueStore().clearNodeWidgetRestoration(graphId, this.id)
     }
-    if (info.properties && this.graph?.getNodeById(this.id) === this)
+    if (info.properties && this.graph?.getNodeById(this.id) === this) {
       useWidgetComponents().adoptNode(graphId, this.id, this.properties)
+      claimOutputNames(this.graph, this)
+    }
   }
 
   /**

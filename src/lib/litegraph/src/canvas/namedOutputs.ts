@@ -6,7 +6,10 @@ import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputHasLink, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useOutputNameStore } from '@/stores/outputNameStore'
+import {
+  getStoredOutputName,
+  setStoredOutputName
+} from '@/stores/outputNameStore'
 
 import { mutateLink } from './linkVisibility'
 import type { LinkMutationHost } from './linkVisibility'
@@ -41,9 +44,9 @@ export function getOutputName(
   nodeId: NodeId,
   slot: number
 ): string | undefined {
-  const scope = graphScopeOf(graph)
-  const own = useOutputNameStore().getName(scope, nodeId, slot)
+  const own = getStoredOutputName(graph, nodeId, slot)
   if (own) return own
+  const scope = graphScopeOf(graph)
   const presentations = useLinkPresentationStore()
   for (const linkId of outputLinkIds(graph, nodeId, slot)) {
     const presentation = presentations.getPresentation(scope, linkId)
@@ -66,9 +69,6 @@ export function connectWithHiddenLink(
   if (!outputNode || !inputNode || !outputSlot || !inputSlot) return false
   let connected = false
   mutateLink(host, () => {
-    const name =
-      getOutputName(graph, output.nodeId, output.slot) ??
-      slotDisplayName(outputSlot)
     const link = outputNode.connectSlots(
       outputSlot,
       inputNode,
@@ -76,11 +76,16 @@ export function connectWithHiddenLink(
       undefined
     )
     if (!link) return
-    const scope = graphScopeOf(graph)
-    const names = useOutputNameStore()
-    if (!names.getName(scope, output.nodeId, output.slot))
-      names.setName(scope, output.nodeId, output.slot, name)
-    useLinkPresentationStore().patch(scope, link.id, {
+    const name =
+      getStoredOutputName(graph, output.nodeId, output.slot) ??
+      setStoredOutputName(
+        graph,
+        outputNode,
+        output.slot,
+        getOutputName(graph, output.nodeId, output.slot) ??
+          slotDisplayName(outputSlot)
+      )
+    useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
       hidden: true,
       label: name
     })
@@ -96,10 +101,11 @@ export function setOutputName(
   output: SlotRef,
   value: string
 ): void {
+  const node = graph.getNodeById(output.nodeId)
+  if (!node) return
   const scope = graphScopeOf(graph)
-  const name = value.trim() || undefined
   mutateLink(host, () => {
-    useOutputNameStore().setName(scope, output.nodeId, output.slot, name)
+    const name = setStoredOutputName(graph, node, output.slot, value)
     const presentations = useLinkPresentationStore()
     for (const linkId of outputLinkIds(graph, output.nodeId, output.slot)) {
       if (presentations.getPresentation(scope, linkId)?.hidden)

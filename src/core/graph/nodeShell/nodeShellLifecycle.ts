@@ -11,6 +11,7 @@ import { getWidgetIds } from '@/lib/litegraph/src/utils/widget'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { claimOutputNames } from '@/stores/outputNameStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
 
@@ -104,6 +105,7 @@ export function attachNodeToStores(
   }
 
   useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
+  claimOutputNames(graph, node)
   refuseAmbiguousNodeWidgets(node, (report) =>
     reportWidgetRefusal(node, report)
   )

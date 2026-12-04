@@ -8,7 +8,7 @@ import type {
 import { isWidgetValue } from './widgets'
 import type { TWidgetValue } from './widgets'
 import { parseLinkId, toLinkId } from './linkId'
-import type { LinkPresentation, SerialisedOutputName } from './linkPresentation'
+import type { LinkPresentation } from './linkPresentation'
 import type { NodeProperty } from './nodeProperty'
 import { toRerouteId } from './rerouteId'
 
@@ -109,14 +109,6 @@ const zLinkPresentationFields = {
 } satisfies { [K in keyof LinkPresentation]-?: z.ZodType<LinkPresentation[K]> }
 
 const zComfyLinkPresentation = z.object(zLinkPresentationFields).passthrough()
-
-const zOutputName = z
-  .object({
-    nodeId: zNodeId,
-    slot: z.number().int().nonnegative(),
-    name: z.string()
-  })
-  .passthrough() satisfies z.ZodType<SerialisedOutputName>
 
 const zComfyLinkObject = z
   .object({
@@ -389,7 +381,6 @@ const zExtra = z
         zComfyLinkPresentation
       )
       .optional(),
-    outputNames: z.array(zOutputName).optional(),
     reroutes: z.array(zReroute).optional(),
     workflowRendererVersion: zRendererType.optional(),
     BlueprintDescription: z.string().optional(),

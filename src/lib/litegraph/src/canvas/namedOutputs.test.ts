@@ -4,13 +4,13 @@ import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useOutputNameStore } from '@/stores/outputNameStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import {
   connectWithHiddenLink,
   getInputTargetPicker,
   getNamedOutputPicker,
+  getOutputName,
   setOutputName
 } from './namedOutputs'
 import type { SlotPickerEntry } from './namedOutputs'
@@ -82,15 +82,16 @@ describe('named outputs', () => {
     ).toEqual(['backbone', 'backbone'])
   })
 
-  it('groups same-name outputs by node and offers only type-compatible outputs', () => {
+  it('suffixes a name another output of the same type holds, groups same-name outputs of other types, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
     const second = createTestNode(graph, [], ['MODEL'], 'Loader B')
+    const latent = createTestNode(graph, [], ['LATENT'], 'Latent')
     const any = createTestNode(graph, [], ['*'], 'Anything')
     const clip = createTestNode(graph, [], ['CLIP'], 'Clip')
     const target = createTestNode(graph, ['MODEL,LATENT'], [], 'Sampler')
     const host = createHost()
-    for (const node of [first, second])
+    for (const node of [first, second, latent])
       setOutputName(host, graph, { nodeId: node.id, slot: 0 }, 'model')
     setOutputName(host, graph, { nodeId: any.id, slot: 0 }, 'wild')
     setOutputName(host, graph, { nodeId: clip.id, slot: 0 }, 'text')
@@ -102,7 +103,8 @@ describe('named outputs', () => {
     )
 
     expect(labels(picker)).toEqual([
-      { model: [`Loader A #${first.id}`, `Loader B #${second.id}`] },
+      { model: [`Latent #${latent.id}`, `Loader A #${first.id}`] },
+      `model_1 (Loader B #${second.id})`,
       `wild (Anything #${any.id})`
     ])
   })
@@ -146,9 +148,27 @@ describe('named outputs', () => {
         )
       )
 
-      expect(
-        useOutputNameStore().getName(graphScopeOf(restored), source.id, 0)
-      ).toBe('backbone')
+      expect(getOutputName(restored, source.id, 0)).toBe('backbone')
     }
   )
+
+  it('copies an output name with its node, suffixed when the same type already holds it', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'])
+    setOutputName(
+      createHost(),
+      graph,
+      { nodeId: source.id, slot: 0 },
+      'backbone'
+    )
+    const copy = source.clone()
+    assert.exists(copy)
+
+    graph.add(copy)
+
+    expect([
+      getOutputName(graph, source.id, 0),
+      getOutputName(graph, copy.id, 0)
+    ]).toEqual(['backbone', 'backbone_1'])
+  })
 })
