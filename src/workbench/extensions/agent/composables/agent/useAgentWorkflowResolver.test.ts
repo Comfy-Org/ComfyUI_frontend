@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, reactive } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -474,6 +474,83 @@ describe('Agent workflow resolution', () => {
       expect(walk.signal?.aborted).toBe(false)
       expect(listCloudWorkflows).toHaveBeenCalledTimes(1)
       expect(resolver.cloudIdFor(workflows.openWorkflows[0])).toBe('walked')
+    })
+
+    it.for(['saved', 'refused', 'stalled'])(
+      'restarts right away when the walk is already %s at send time',
+      async (state) => {
+        vi.useFakeTimers()
+        onTestFinished(() => void vi.useRealTimers())
+        const { resolver, listCloudWorkflows, workflows } = setup([
+          workflow('workflows/current.json', 'Current')
+        ])
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+        if (state === 'saved') {
+          const later = workflow('workflows/later.json', 'Later')
+          workflows.openWorkflows.push(later)
+          workflows.workflows.push(later)
+        } else if (state === 'refused')
+          resolver.forgetCloudWorkflowId('refused')
+        else vi.advanceTimersByTime(15_000)
+
+        void resolver.cloudWorkflowListingForSend()
+
+        expect(walk.signal?.aborted).toBe(true)
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      }
+    )
+
+    it('lists again when a refusal lands on a walk that replaced the awaited one', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const first = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const forSend = resolver.cloudWorkflowListingForSend()
+      const second = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      resolver.forgetCloudWorkflowId('refused')
+
+      second.resolve(listing([{ id: 'refused', name: 'Current' }]))
+      first.resolve(listing([]))
+
+      expect(await forSend).toBe('complete')
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(3)
+    })
+
+    it('lists again when two tabs traded paths during the wait', async () => {
+      const first = workflow('workflows/a.json', 'a')
+      const second = workflow('workflows/b.json', 'b')
+      const { resolver, listCloudWorkflows, workflows } = setup([first, second])
+      const walk = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const forSend = resolver.cloudWorkflowListingForSend()
+      const [a, b] = workflows.openWorkflows
+      Object.assign(a, { path: 'workflows/b.json', filename: 'b' })
+      Object.assign(b, { path: 'workflows/a.json', filename: 'a' })
+
+      walk.resolve(listing([]))
+      await forSend
+
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+    })
+
+    it('joins a walk another caller started instead of aborting it', async () => {
+      const { resolver, listCloudWorkflows } = setup([
+        workflow('workflows/current.json', 'Current')
+      ])
+      const failing = holdNextWalk(listCloudWorkflows)
+      void resolver.refreshCloudWorkflowListing()
+      const sends = [
+        resolver.cloudWorkflowListingForSend(),
+        resolver.cloudWorkflowListingForSend()
+      ]
+
+      failing.reject(new Error('Walk failed'))
+
+      expect(await Promise.all(sends)).toEqual(['complete', 'complete'])
+      expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
     })
 
     it('lists again once the earlier walk has finished', async () => {
