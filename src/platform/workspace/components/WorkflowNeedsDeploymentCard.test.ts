@@ -45,7 +45,7 @@ vi.mock(
       useDeploymentCompatibility: () =>
         fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
           markFor: (id: string | null) => marks.get(id ?? '') ?? null,
-          couldNotCheck: computed(() => false)
+          failedCheckNodeTypes: computed(() => null)
         })
     }
   }

@@ -58,7 +58,10 @@ beforeEach(() => {
     compatibility: computed(() => null),
     markFor: (id: string | null) => marks.value[id ?? 'cloud'] ?? null,
     isChecking: computed(() => checking.value),
-    couldNotCheck: computed(() => checkFailed.value),
+    failedCheckNodeTypes: computed(() =>
+      checkFailed.value ? ['ApplyInstantID', 'SaveImage'] : null
+    ),
+    retryPending: computed(() => checkFailed.value && checking.value),
     deploymentsThatRunIt: computed(() => null)
   })
   vi.mocked(openWorkflowForCheck).mockReturnValue({

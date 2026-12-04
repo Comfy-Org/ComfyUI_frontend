@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit'
+
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
@@ -7,16 +9,19 @@ export type MarkFor = (
   deploymentId: string | null
 ) => DeploymentCompatibilityMark | null
 
-/** The compatibility check as the offer reads it: its marks, and whether it could not answer. */
+/** The compatibility check as the offer reads it: its marks, the node types of a check that could not answer, and whether that check is still to be retried. */
 export interface CompatibilityCheck {
   markFor: MarkFor
-  couldNotCheck: () => boolean
+  failedCheckNodeTypes: () => readonly string[] | null
+  retryPending: () => boolean
 }
 
-/** Whether the compatibility check could not answer for the open workflow. */
+/** The node types of a compatibility check that could not answer, or null. */
 export interface CheckOutcome {
-  couldNotCheck: boolean
+  failedCheckNodeTypes: readonly string[] | null
 }
+
+const NO_FAILED_CHECK: CheckOutcome = { failedCheckNodeTypes: null }
 
 /** The open workflow's node types, and the ones the editor found missing, as the check names them. */
 export interface CheckedWorkflow {
@@ -70,14 +75,15 @@ export function canSwitchTo(choice: DeploymentChoice): boolean {
   return runs(choice) && switchableNow(choice.deployment)
 }
 
-/** Whether the offer falls back to the editor's own missing list: the check could not answer, and the editor found nodes Comfy Cloud lacks. */
+/** Whether the offer falls back to the editor's own missing list: the check for this workflow's node types could not answer, and the editor found nodes Comfy Cloud lacks. */
 export function offersFromEditorList(
   markFor: MarkFor,
   workflow: CheckedWorkflow,
-  { couldNotCheck }: CheckOutcome
+  { failedCheckNodeTypes }: CheckOutcome
 ): boolean {
   return (
-    couldNotCheck &&
+    failedCheckNodeTypes !== null &&
+    isEqual(failedCheckNodeTypes, workflow.nodeTypes) &&
     markFor(null) === null &&
     workflow.missingNodeTypes.length > 0
   )
@@ -88,7 +94,7 @@ export function workflowDeploymentOffer(
   deployments: readonly WorkspaceDeployment[],
   markFor: MarkFor,
   workflow: CheckedWorkflow,
-  outcome: CheckOutcome = { couldNotCheck: false }
+  outcome: CheckOutcome = NO_FAILED_CHECK
 ): WorkflowDeploymentOffer {
   if (offersFromEditorList(markFor, workflow, outcome)) {
     return { kind: 'noneRunIt' }

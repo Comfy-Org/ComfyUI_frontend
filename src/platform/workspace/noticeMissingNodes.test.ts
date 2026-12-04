@@ -86,9 +86,12 @@ const deploymentMarks = shallowRef<Record<string, DeploymentCompatibilityMark>>(
 const markFor: MarkFor = (id) =>
   id === null ? cloudMark.value : (deploymentMarks.value[id] ?? null)
 const checkFailed = shallowRef(false)
+const retryPending = shallowRef(false)
 const check: CompatibilityCheck = {
   markFor,
-  couldNotCheck: () => checkFailed.value
+  failedCheckNodeTypes: () =>
+    checkFailed.value ? ['BiRefNet', 'EmptyImage', 'SaveImage'] : null,
+  retryPending: () => retryPending.value
 }
 
 function checkAnswers(marks: Record<string, DeploymentCompatibilityMark>) {
@@ -137,6 +140,7 @@ describe(noticeMissingNodes, () => {
     cloudMark.value = null
     deploymentMarks.value = {}
     checkFailed.value = false
+    retryPending.value = false
     vi.mocked(openWorkflowNeedsDeploymentDialog).mockReset()
     vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValue(true)
   })
@@ -196,7 +200,33 @@ describe(noticeMissingNodes, () => {
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
     })
 
-    it('opens the Create dialog from the editor’s own missing list as soon as the check fails', async () => {
+    it('waits out the wait for a retry of a failed check before it opens the Create dialog from the editor’s own missing list', async () => {
+      checkFailed.value = true
+      retryPending.value = true
+
+      void noticeMissingNodes(UNSUPPORTED, check)
+      await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS - 1)
+      expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
+    })
+
+    it('opens the switch dialog when a retry of a failed check answers within the wait', async () => {
+      checkFailed.value = true
+      retryPending.value = true
+
+      void noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+      await vi.advanceTimersByTimeAsync(5_000)
+      checkFailed.value = false
+      retryPending.value = false
+      checkAnswers({ 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
+    })
+
+    it('opens the Create dialog from the editor’s own missing list as soon as every retry has failed', async () => {
       void noticeMissingNodes(UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(1_000)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()

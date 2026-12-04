@@ -27,6 +27,7 @@ import {
 } from '@/platform/workspace/workflowDeploymentOffer'
 import type {
   CheckedWorkflow,
+  CheckOutcome,
   CompatibilityCheck
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -34,14 +35,17 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 /** How long the dialog waits for the compatibility check to settle what to offer before it stays closed. */
 export const COMPATIBILITY_WAIT_MS = 8000
 
+function checkOutcome(check: CompatibilityCheck): CheckOutcome {
+  return { failedCheckNodeTypes: check.failedCheckNodeTypes() }
+}
+
 function offerSettled(
   check: CompatibilityCheck,
   workflow: CheckedWorkflow
 ): boolean {
   if (
-    offersFromEditorList(check.markFor, workflow, {
-      couldNotCheck: check.couldNotCheck()
-    })
+    !check.retryPending() &&
+    offersFromEditorList(check.markFor, workflow, checkOutcome(check))
   ) {
     return true
   }
@@ -70,7 +74,7 @@ function offerFor(check: CompatibilityCheck, workflow: CheckedWorkflow) {
     useDeploymentPickStore().deployments,
     check.markFor,
     workflow,
-    { couldNotCheck: check.couldNotCheck() }
+    checkOutcome(check)
   )
 }
 

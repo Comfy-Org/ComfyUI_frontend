@@ -308,8 +308,8 @@ async function confirmSwitchTo(
 }
 
 async function choose(deploymentId: string | null) {
-  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
   trackDeploymentSwitchClicked('run_on', deploymentId)
+  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
     t('deploymentSwitcher.failedToSwitch'),

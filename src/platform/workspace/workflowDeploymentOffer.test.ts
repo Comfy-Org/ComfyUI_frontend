@@ -34,7 +34,7 @@ interface OfferCase {
   when: string
   cloud?: DeploymentCompatibilityMark | null
   workflow?: CheckedWorkflow
-  couldNotCheck?: boolean
+  failedCheckNodeTypes?: readonly string[]
   marks: Record<string, DeploymentCompatibilityMark | null>
   offer: { kind: string; ids?: string[] }
 }
@@ -49,14 +49,21 @@ const CASES: OfferCase[] = [
   {
     when: 'the check could not answer, from the editor’s missing list',
     cloud: null,
-    couldNotCheck: true,
+    failedCheckNodeTypes: WORKFLOW.nodeTypes,
     marks: { a: null, b: null },
     offer: { kind: 'noneRunIt' }
   },
   {
+    when: 'the check for another workflow’s nodes could not answer',
+    cloud: null,
+    failedCheckNodeTypes: ['SaveImage'],
+    marks: { a: null, b: null },
+    offer: { kind: 'unchecked' }
+  },
+  {
     when: 'the check could not answer and the editor finds nothing missing',
     cloud: null,
-    couldNotCheck: true,
+    failedCheckNodeTypes: WORKFLOW.nodeTypes,
     workflow: { ...WORKFLOW, missingNodeTypes: [] },
     marks: { a: null },
     offer: { kind: 'unchecked' }
@@ -154,7 +161,7 @@ describe(workflowDeploymentOffer, () => {
     ({
       cloud = MISSING,
       workflow = WORKFLOW,
-      couldNotCheck = false,
+      failedCheckNodeTypes = null,
       marks,
       offer
     }) => {
@@ -162,7 +169,7 @@ describe(workflowDeploymentOffer, () => {
         Object.keys(marks).map(deployment),
         (id) => (id === null ? cloud : (marks[id] ?? null)),
         workflow,
-        { couldNotCheck }
+        { failedCheckNodeTypes }
       )
 
       expect({

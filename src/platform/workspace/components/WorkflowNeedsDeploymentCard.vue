@@ -22,7 +22,7 @@ import type {
   CustomDeploymentEntry,
   CustomDeploymentOfferKind
 } from '@comfyorg/telemetry/types'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -45,25 +45,29 @@ import {
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import {
   trackBuildOfferClicked,
-  trackBuildOfferShown,
   trackDeploymentLinkClicked
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   answersForWorkflow,
   canSwitchTo,
+  offersFromEditorList,
   workflowDeploymentOffer
 } from '@/platform/workspace/workflowDeploymentOffer'
-import type { WorkflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
+import type {
+  CheckOutcome,
+  WorkflowDeploymentOffer
+} from '@/platform/workspace/workflowDeploymentOffer'
 
 const { entry = 'workflow_dialog' } = defineProps<{
   entry?: CustomDeploymentEntry
 }>()
 
 const { t } = useI18n()
-const { markFor, couldNotCheck } = useDeploymentCompatibility()
+const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
 
 const missingNodes = nodesNeedingDeployment(
@@ -85,9 +89,13 @@ const currentOffer = computed<WorkflowDeploymentOffer>(() =>
     deploymentPickStore.deployments,
     markFor,
     checkedWorkflow,
-    { couldNotCheck: couldNotCheck.value }
+    checkOutcome()
   )
 )
+
+function checkOutcome(): CheckOutcome {
+  return { failedCheckNodeTypes: failedCheckNodeTypes.value }
+}
 const savedOffer = computed<WorkflowDeploymentOffer>((saved) => {
   const current = currentOffer.value
   if (!saved) return current
@@ -108,16 +116,14 @@ function shownAs(kind: CustomDeploymentOfferKind): BuildOfferShown {
       ? 'check'
       : deploymentPickStore.deployments.length === 0
         ? 'no_builds'
-        : couldNotCheck.value
+        : offersFromEditorList(markFor, checkedWorkflow, checkOutcome())
           ? 'editor_missing_list'
           : 'check'
   return { surface: 'dialog', offer: kind, basis }
 }
 
-watch(
-  () => (offer.value.kind === 'switch' ? 'switch' : 'create'),
-  (kind) => trackBuildOfferShown(shownAs(kind)),
-  { immediate: true }
+watchBuildOfferShown(() =>
+  shownAs(offer.value.kind === 'switch' ? 'switch' : 'create')
 )
 
 function createClicked() {

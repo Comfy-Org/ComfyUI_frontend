@@ -26,16 +26,13 @@
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import type { IssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
-import {
-  trackBuildOfferClicked,
-  trackBuildOfferShown
-} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { trackBuildOfferClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 
 const { offer } = defineProps<{ offer: IssuesToastBuildOffer }>()
 
@@ -52,14 +49,7 @@ function shown(): BuildOfferShown | null {
   }
 }
 
-watch(
-  () => offer.kind,
-  () => {
-    const current = shown()
-    if (current) trackBuildOfferShown(current)
-  },
-  { immediate: true }
-)
+watchBuildOfferShown(shown)
 
 function open() {
   const current = shown()

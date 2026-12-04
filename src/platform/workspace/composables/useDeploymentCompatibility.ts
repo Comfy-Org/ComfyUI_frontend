@@ -70,7 +70,7 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 }
 
 /**
- * Which deployments, and Comfy Cloud, can run the open workflow, isChecking until the first answer, and couldNotCheck once a check for it failed or ran past the backstop with no answer yet.
+ * Which deployments, and Comfy Cloud, can run the open workflow, isChecking until the first answer, failedCheckNodeTypes (the node types sent) once a check for it failed or ran past the backstop with no answer yet, and retryPending while a retry of that failed check is still to come.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -245,6 +245,14 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       failedKey.value === requestKey.value
   )
 
+  const failedCheckNodeTypes = computed<readonly string[] | null>(() =>
+    couldNotCheck.value ? (request.value?.nodeTypes ?? null) : null
+  )
+
+  const retryPending = computed(
+    () => couldNotCheck.value && settledKey.value !== requestKey.value
+  )
+
   const isChecking = computed(
     () => requestKey.value !== null && settledKey.value !== requestKey.value
   )
@@ -260,7 +268,8 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     compatibility,
     markFor,
     isChecking,
-    couldNotCheck,
+    failedCheckNodeTypes,
+    retryPending,
     deploymentsThatRunIt
   }
 })
