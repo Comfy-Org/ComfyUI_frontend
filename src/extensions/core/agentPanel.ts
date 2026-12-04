@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -20,7 +21,10 @@ import {
   useAgentConsent
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import {
+  agentConsentErrorTags,
+  useAgentConsentStore
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -40,33 +44,30 @@ const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2
 
 function claimAutomaticActivationVisit(): boolean {
-  try {
-    const storedVisits = Number(
-      localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY) ?? 0
-    )
-    const priorVisits =
-      Number.isSafeInteger(storedVisits) && storedVisits >= 0 ? storedVisits : 0
-    if (priorVisits >= AUTOMATIC_ACTIVATION_VISITS) return false
+  if (safeLocalStorage.backend !== 'localStorage') return false
+  const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
+  if (!stored.ok) return false
+  const storedVisits = Number(stored.value ?? 0)
+  const priorVisits =
+    Number.isSafeInteger(storedVisits) && storedVisits >= 0 ? storedVisits : 0
+  if (priorVisits >= AUTOMATIC_ACTIVATION_VISITS) return false
 
-    localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, String(priorVisits + 1))
-    return true
-  } catch {
-    return false
-  }
+  return (
+    safeLocalStorage.setItem(
+      ACTIVATION_VISITS_STORAGE_KEY,
+      String(priorVisits + 1)
+    ) === 'ok'
+  )
 }
 
 function automaticActivationVisitsComplete(): boolean {
-  try {
-    const storedVisits = Number(
-      localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY) ?? 0
-    )
-    return Number.isSafeInteger(storedVisits)
-      ? storedVisits >= AUTOMATIC_ACTIVATION_VISITS
-      : false
-  } catch {
-    // Storage failures must not turn into an unbounded automatic opener.
-    return true
-  }
+  if (safeLocalStorage.backend !== 'localStorage') return true
+  const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
+  if (!stored.ok) return true
+  const storedVisits = Number(stored.value ?? 0)
+  return Number.isSafeInteger(storedVisits)
+    ? storedVisits >= AUTOMATIC_ACTIVATION_VISITS
+    : false
 }
 
 let registered = false
@@ -83,12 +84,11 @@ export function registerAgentPanelExtension(): void {
       const composer = useAgentComposerStore()
       if (composer.nodeScope !== useWorkflowStore().activeWorkflow?.instanceId)
         return
+      const rootGraph = app.rootGraphOrUndefined
+      if (!rootGraph) return
       composer.setNodes(
         composer.nodes.flatMap((reference) => {
-          const node = getNodeByLocatorId(
-            app.rootGraph,
-            selectedNodeKey(reference)
-          )
+          const node = getNodeByLocatorId(rootGraph, selectedNodeKey(reference))
           return node ? [{ ...reference, title: node.title }] : []
         })
       )
@@ -427,7 +427,8 @@ export function registerAgentPanelExtension(): void {
             reportOfferExit('consent_read_failed', 'load')
             reportError(error, {
               surface: 'agent',
-              errorType: 'agent_consent_setting_load_failure'
+              errorType: 'agent_consent_setting_load_failure',
+              tags: agentConsentErrorTags(error)
             })
           })
       }
@@ -488,11 +489,8 @@ const FIRST_SESSION_DEFERRED_STORAGE_KEY =
   'Comfy.AgentPanel.firstSessionDeferred'
 
 function localFirstSessionDeferralScope(accountId?: string): string {
-  try {
-    return localStorage.getItem('Comfy.userId') ?? accountId ?? 'default'
-  } catch {
-    return accountId ?? 'default'
-  }
+  if (safeLocalStorage.backend !== 'localStorage') return accountId ?? 'default'
+  return safeLocalStorage.getItem('Comfy.userId') ?? accountId ?? 'default'
 }
 
 function firstSessionDeferralKey(scope: string): string {
@@ -501,18 +499,13 @@ function firstSessionDeferralKey(scope: string): string {
 
 function claimFirstSessionDeferral(scope: string): boolean {
   if (firstSessionDeferralClaimed(scope)) return false
-  try {
-    localStorage.setItem(firstSessionDeferralKey(scope), 'true')
-    return true
-  } catch {
-    return false
-  }
+  return (
+    safeLocalStorage.setItem(firstSessionDeferralKey(scope), 'true') === 'ok'
+  )
 }
 
 function firstSessionDeferralClaimed(scope: string): boolean {
-  try {
-    return localStorage.getItem(firstSessionDeferralKey(scope)) !== null
-  } catch {
-    return true
-  }
+  if (safeLocalStorage.backend !== 'localStorage') return true
+  const stored = safeLocalStorage.read(firstSessionDeferralKey(scope))
+  return !stored.ok || stored.value !== null
 }

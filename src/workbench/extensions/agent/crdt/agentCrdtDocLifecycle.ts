@@ -1,6 +1,7 @@
 import { once } from 'es-toolkit'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { recordDevEvent } from './crdtLog'
@@ -10,7 +11,11 @@ import {
   SUBSCRIBE_CATCHUP_GRACE_MS
 } from './lifecycleTiming'
 import type { PermanentDocSubscribeRefusalCode } from './docFrameCodes'
-import { isPermanentSubscribeRefusalCode } from './docFrameCodes'
+import {
+  invalidatesConfirmedSubscribe,
+  isPermanentSubscribeRefusalCode,
+  retryableDocSubscribeRefusalTelemetryCode
+} from './docFrameCodes'
 
 // FE-1902: the doc id is otherwise held only in memory (set on turn ack), so a
 // panel remount loses the binding until the NEXT turn ack. Persist it per-tab
@@ -71,14 +76,6 @@ interface PersistedDocIdRecord {
   expiresAt: number
 }
 
-function safeSessionStorage(): Storage | null {
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
-}
-
 function persistDocId(docId: string): void {
   try {
     const record: PersistedDocIdRecord = {
@@ -86,7 +83,7 @@ function persistDocId(docId: string): void {
       nonce: pageSessionNonce(),
       expiresAt: Date.now() + DOC_ID_TTL_MS
     }
-    safeSessionStorage()?.setItem(DOC_ID_SESSION_KEY, JSON.stringify(record))
+    safeSessionStorage.setItem(DOC_ID_SESSION_KEY, JSON.stringify(record))
   } catch {
     return
   }
@@ -94,7 +91,7 @@ function persistDocId(docId: string): void {
 
 function readPersistedDocId(): string | null {
   try {
-    const raw = safeSessionStorage()?.getItem(DOC_ID_SESSION_KEY)
+    const raw = safeSessionStorage.getItem(DOC_ID_SESSION_KEY)
     if (!raw) return null
     const record = JSON.parse(raw) as Partial<PersistedDocIdRecord>
     if (
@@ -114,11 +111,7 @@ function readPersistedDocId(): string | null {
 }
 
 function clearPersistedDocId(): void {
-  try {
-    safeSessionStorage()?.removeItem(DOC_ID_SESSION_KEY)
-  } catch {
-    // Best-effort.
-  }
+  safeSessionStorage.removeItem(DOC_ID_SESSION_KEY)
 }
 
 export class AgentCrdtDocLifecycle {
@@ -151,17 +144,18 @@ export class AgentCrdtDocLifecycle {
   // The workflow id last notified (reportError + onGaveUp) for a permanent
   // refusal. A reconnect to the SAME workflow answered with the SAME
   // permanent code is one unchanged fact, not a new one - re-arm only when
-  // the target actually changes (retarget/doc_reset) or a subscribe for it
+  // the target or lineage changes, the tab activity changes, or a subscribe
   // actually succeeds (`onSubscribeConfirmed`), never on a bare reconnect
   // that never recovers. See `resetNotifiedGiveUp`.
   private lastNotifiedGiveUpWorkflowId: string | null = null
   // Stale-ack race: an ack-timeout resubscribe can leave the OLDER attempt
   // still outstanding at the doc-host while a NEWER one (sent on the same
-  // lineage) confirms first. A confirm and a permanent refusal can never
+  // lineage) confirms first. A confirm and a refusal can never
   // both be the answer to the SAME subscribe, so once this is true, any
-  // permanent refusal that arrives before another subscribe is sent cannot
+  // refusal that arrives before another subscribe is sent cannot
   // be answering the one that just confirmed - it must be the older
-  // attempt's late answer - and `onSubscribeRefused` discards it instead of
+  // attempt's late answer unless it invalidates the active subscription.
+  // `onSubscribeRefused` discards late answers instead of
   // tearing down the confirm's own probe/latch. Cleared by the next actual
   // send (`onSubscribeSent`), which starts a fresh round.
   private confirmedSinceLastSend = false
@@ -170,6 +164,11 @@ export class AgentCrdtDocLifecycle {
   // no more often than DOC_ID_REFRESH_INTERVAL_MS, so a doc that keeps
   // delivering frames keeps its rebind window instead of lapsing mid-session.
   private lastPersistedAt = 0
+  // Diagnostics for a recoverable give-up: the last retryable refusal code
+  // and when the document last confirmed, so a report can tell an idle
+  // credential expiry from a refusal loop on a fresh subscribe.
+  private lastRetryableRefusalCode: string | null = null
+  private lastConfirmedAt: number | null = null
   // PM-1405: caps the fast catch-up probe to one shot per gap episode. Set on
   // the first confirmed subscribe of an episode, cleared when real content
   // arrives (the episode is over) or the episode restarts (bind/reconnect).
@@ -194,6 +193,8 @@ export class AgentCrdtDocLifecycle {
 
   onSubscribeConfirmed(): void {
     this.clearAckTimer()
+    this.lastConfirmedAt = Date.now()
+    this.lastRetryableRefusalCode = null
     this.gaveUp = false
     this.silenceReconnectSpent = false
     this.recoverableGiveUpReason = null
@@ -210,10 +211,15 @@ export class AgentCrdtDocLifecycle {
     if (workflowId !== null) this.persistConfirmedDocId(workflowId)
   }
 
+  isLateSubscribeRefusal(code: unknown): boolean {
+    return this.confirmedSinceLastSend && !invalidatesConfirmedSubscribe(code)
+  }
+
   /** Returns whether this refusal newly triggered a give-up notification. */
   onSubscribeRefused(code?: string): boolean {
+    if (this.isLateSubscribeRefusal(code)) return false
+    this.confirmedSinceLastSend = false
     if (code !== undefined && isPermanentSubscribeRefusalCode(code)) {
-      if (this.confirmedSinceLastSend) return false
       const supersedesRecoverableGiveUp = this.recoverableGiveUpReason !== null
       this.recoverableGiveUpReason = null
       if (supersedesRecoverableGiveUp) this.gaveUp = false
@@ -223,8 +229,14 @@ export class AgentCrdtDocLifecycle {
     }
     this.clearAckTimer()
     this.clearStaleProbe()
+    this.recordRetryableRefusal(code)
     this.scheduleSubscribeRetry()
     return false
+  }
+
+  recordRetryableRefusal(code?: string): void {
+    this.lastRetryableRefusalCode =
+      retryableDocSubscribeRefusalTelemetryCode(code)
   }
 
   refusalIsFinal(): boolean {
@@ -319,9 +331,21 @@ export class AgentCrdtDocLifecycle {
   }
 
   clearForRetarget(): void {
+    this.resetForActivityChange()
+    this.clearForNewDocument()
+  }
+
+  resetForActivityChange(): void {
     this.resetForNewAttempt()
-    this.resetNotifiedGiveUp()
     this.silenceReconnectSpent = false
+    this.resetNotifiedGiveUp()
+  }
+
+  /** Starts a fresh reporting episode when the target or document lineage changes. */
+  clearForNewDocument(): void {
+    this.resetNotifiedGiveUp()
+    this.lastRetryableRefusalCode = null
+    this.lastConfirmedAt = null
   }
 
   /** Re-reads the bound document, deferring to a retry or give-up in progress. */
@@ -343,11 +367,11 @@ export class AgentCrdtDocLifecycle {
   /**
    * Lets a permanent refusal for a different episode of the same workflow
    * id notify again. Called when the subscribed target actually changes
-   * (retarget), its lineage restarts (`doc_reset`), or it actually confirms
-   * (`onSubscribeConfirmed`) - never on a bare reconnect that never
+   * (retarget), its lineage restarts (`doc_reset`), the tab changes activity,
+   * or it confirms (`onSubscribeConfirmed`) - never on a bare reconnect that never
    * recovers, which keeps the same episode and the same unrecoverable fact.
    */
-  resetNotifiedGiveUp(): void {
+  private resetNotifiedGiveUp(): void {
     this.lastNotifiedGiveUpWorkflowId = null
     this.lastReportedRecoverableWorkflowId = null
   }
@@ -469,7 +493,22 @@ export class AgentCrdtDocLifecycle {
           surface: 'agent',
           errorType: 'failure_confirming_agent_doc_subscribe',
           level: 'warning',
-          tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
+          tags: {
+            feature_area: 'agent',
+            operation: 'sync',
+            outcome: 'gave_up',
+            ...(this.lastRetryableRefusalCode !== null && {
+              refusal_code: this.lastRetryableRefusalCode
+            })
+          },
+          ...(this.lastConfirmedAt !== null && {
+            context: {
+              since_confirm_s: Math.max(
+                0,
+                Math.round((Date.now() - this.lastConfirmedAt) / 1000)
+              )
+            }
+          })
         }
       )
     }
