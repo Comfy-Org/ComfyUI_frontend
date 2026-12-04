@@ -79,8 +79,9 @@ function closeLandingWhenWorkflowChanges() {
 
 let splashHeld = false
 
-export function holdSplashForLanding(narrowScreen: boolean) {
+export function holdSplashForLanding(narrowScreen: boolean): boolean {
   splashHeld = narrowScreen && (isSignedOutPreview() || guestReturnPending())
+  return splashHeld
 }
 
 export function splashHeldForLanding(): boolean {

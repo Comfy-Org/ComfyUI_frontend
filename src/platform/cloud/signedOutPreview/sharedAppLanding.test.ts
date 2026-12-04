@@ -329,8 +329,7 @@ describe('the loading logo held for the landing', () => {
       vi.mocked(isSignedOutPreview).mockReturnValue(guest)
       vi.mocked(guestReturnPending).mockReturnValue(returning)
 
-      holdSplashForLanding(narrowScreen)
-
+      expect(holdSplashForLanding(narrowScreen)).toBe(held)
       expect(splashHeldForLanding()).toBe(held)
     }
   )

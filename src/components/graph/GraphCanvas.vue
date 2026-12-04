@@ -619,6 +619,7 @@ onMounted(async () => {
   let urlTemplateId: string | undefined
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
+  let heldSplash = false
   try {
     ChangeTracker.init()
 
@@ -701,13 +702,14 @@ onMounted(async () => {
     if (!disposed) {
       workflowStore.markTabsRestored()
       if (bootstrapOutcome === 'completed')
-        holdSplashForLanding(narrowScreen.value)
+        heldSplash = holdSplashForLanding(narrowScreen.value)
       finishStartup(bootstrapOutcome, startupError)
     }
   }
   const sharedStatus = await workflowPersistence
     .loadSharedWorkflowFromUrlIfPresent()
     .finally(async () => {
+      if (!heldSplash) return
       await nextTick()
       releaseSplash()
     })
