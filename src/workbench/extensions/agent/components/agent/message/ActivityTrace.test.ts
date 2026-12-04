@@ -64,6 +64,20 @@ describe('ActivityTrace', () => {
       ).toBeTruthy()
     })
 
+    it('refreshes an existing streaming row as bytes arrive', async () => {
+      const { rerender } = renderTrace([
+        downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 })
+      ])
+      await rerender({
+        parts: [
+          downloading({ downloadBytes: 7_500, downloadTotalBytes: 10_000 })
+        ]
+      })
+      expect(
+        screen.getByText('Downloading flux1-dev.safetensors (75%)')
+      ).toBeTruthy()
+    })
+
     it('shows the size received instead of 0%', () => {
       renderTrace([
         downloading({
