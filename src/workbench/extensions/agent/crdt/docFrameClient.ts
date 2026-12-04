@@ -24,7 +24,6 @@ import type {
 } from '@comfyorg/api-client/docFrames'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { wireLog } from './crdtLog'
 import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
 
 export type { DocOpFailure } from '@comfyorg/ingest-types'
@@ -377,8 +376,6 @@ export class DocFrameClient extends EventTarget {
   }
 
   private send(frame: PendingIngestClientDocFrame): boolean {
-    const delivered = this.transport.sendDocFrame(frame)
-    wireLog.trace('ws_out', 'outbound frame', { delivered, frame })
-    return delivered
+    return this.transport.sendDocFrame(frame)
   }
 }

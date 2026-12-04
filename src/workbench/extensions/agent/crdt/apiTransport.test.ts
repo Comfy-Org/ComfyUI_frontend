@@ -8,6 +8,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
+import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { DocFrameClient } from './docFrameClient'
 import { clearDevEvents, devEvents, stringifyDevEvents } from './crdtLog'
 
@@ -71,10 +72,8 @@ describe('document frames through api', () => {
   })
 
   it('serializes typed frames and redacts the outbound diagnostic', () => {
-    const api = new ComfyApi(ports)
-    const send = vi.fn()
-    api.socket = fromPartial<WebSocket>({ readyState: WebSocket.OPEN, send })
-    const client = new DocFrameClient(api)
+    const { send, transport } = createFakeAgentSocket()
+    const client = new DocFrameClient(transport)
     setCrdtDebugEnabled(true)
     useSettingStore().settingValues['Comfy.Agent.CrdtDebug.Level'] = 'trace'
 

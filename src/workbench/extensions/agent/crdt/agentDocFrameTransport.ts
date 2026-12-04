@@ -1,5 +1,6 @@
 import type { AgentEventSocket } from '@/workbench/extensions/agent/services/agent/agentEventSource'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { wireLog } from './crdtLog'
 import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
 import type { DocFrameTransport } from './docFrameClient'
 
@@ -42,7 +43,9 @@ export function createAgentDocFrameTransport(
         })
         return false
       }
-      return source.send(serialized)
+      const delivered = source.send(serialized)
+      wireLog.trace('ws_out', 'outbound frame', { delivered, frame })
+      return delivered
     },
     registerFrameHandler(type, handler) {
       tap()
