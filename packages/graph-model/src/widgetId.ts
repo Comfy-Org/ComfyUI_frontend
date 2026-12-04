@@ -82,14 +82,10 @@ export function ensureUniqueWidgetNames(
         continue
       }
 
-      let index = 1
-      while (
-        used.has(`${widget.name}#${index}`) ||
-        reserved.has(`${widget.name}#${index}`)
-      ) {
-        index++
-      }
-      const name = `${widget.name}#${index}`
+      const name = freeSuffixedName(
+        widget.name,
+        (candidate) => used.has(candidate) || reserved.has(candidate)
+      )
       used.add(name)
       renames.push({ widget, name })
     }
@@ -156,7 +152,8 @@ function readableNames(widgets: readonly { name: unknown }[]): Set<string> {
   return names
 }
 
-function freeSuffixedName(
+/** The first `name#n` that `isTaken` rejects, the suffix every name-keyed identity uses to resolve a repeat. */
+export function freeSuffixedName(
   name: string,
   isTaken: (candidate: string) => boolean
 ): string {

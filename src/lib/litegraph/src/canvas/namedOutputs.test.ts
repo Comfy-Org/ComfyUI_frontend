@@ -110,6 +110,25 @@ describe('named outputs', () => {
     expect(getOutputName(graph, reroute.id, 0)).toBeUndefined()
   })
 
+  it('keeps a separate name for each output of a node that repeats a slot name', () => {
+    const graph = new LGraph()
+    const node = createTestNode(graph, [], ['IMAGE', 'IMAGE'])
+    for (const output of node.outputs) output.name = 'IMAGE'
+    const host = createHost()
+
+    setOutputName(host, graph, { nodeId: node.id, slot: 0 }, 'first')
+    setOutputName(host, graph, { nodeId: node.id, slot: 1 }, 'second')
+
+    expect([0, 1].map((slot) => getOutputName(graph, node.id, slot))).toEqual([
+      'first',
+      'second'
+    ])
+    expect(node.serialize().properties?.outputNames).toEqual({
+      IMAGE: { name: 'first', label: 'first' },
+      'IMAGE#1': { name: 'second', label: 'second' }
+    })
+  })
+
   it('shows the current output name on its hidden links, except a link with its own label', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'])
@@ -130,7 +149,7 @@ describe('named outputs', () => {
     expect(badgeTexts(graph)).toEqual(new Set(['backbone', 'custom']))
   })
 
-  it('suffixes a name another output of the same type holds, groups same-name outputs of other types, and offers only type-compatible outputs', () => {
+  it('groups outputs labelled alike under the label, one entry per node, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
     const second = createTestNode(graph, [], ['MODEL'], 'Loader B')
@@ -151,8 +170,13 @@ describe('named outputs', () => {
     )
 
     expect(labels(picker)).toEqual([
-      { model: [`Latent #${latent.id}`, `Loader A #${first.id}`] },
-      `model_1 (Loader B #${second.id})`,
+      {
+        model: [
+          `Latent #${latent.id}`,
+          `Loader A #${first.id}`,
+          `Loader B #${second.id}`
+        ]
+      },
       `wild (Anything #${any.id})`
     ])
   })
@@ -200,7 +224,7 @@ describe('named outputs', () => {
     }
   )
 
-  it('copies output names with their node, suffixed apart from every same-type name including those of the copy', () => {
+  it('copies output names with their node, keeping the label and suffixing the name apart from every same-type name', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL', 'MODEL'])
     const host = createHost()
@@ -212,9 +236,16 @@ describe('named outputs', () => {
     graph.add(copy)
 
     expect(
-      [source, copy].flatMap((node) =>
-        [0, 1].map((slot) => getOutputName(graph, node.id, slot))
-      )
-    ).toEqual(['backbone', 'backbone_1', 'backbone_2', 'backbone_1_1'])
+      [source, copy].map((node) => node.serialize().properties?.outputNames)
+    ).toEqual([
+      {
+        output_0: { name: 'backbone', label: 'backbone' },
+        output_1: { name: 'backbone#1', label: 'backbone' }
+      },
+      {
+        output_0: { name: 'backbone#2', label: 'backbone' },
+        output_1: { name: 'backbone#1#1', label: 'backbone' }
+      }
+    ])
   })
 })

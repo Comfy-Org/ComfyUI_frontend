@@ -2,22 +2,19 @@ import { z } from 'zod'
 
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { freeSuffixedName, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { nextUniqueName } from '@/lib/litegraph/src/strings'
 
 import { defineWidgetComponentStore } from './widgetComponentStore'
 
-/** Names given to output slots, kept in `properties.outputNames` keyed by output name. */
+const outputNameText = z.string().trim().min(1)
+
+/** Names given to output slots, kept in `properties.outputNames` keyed by output name: a unique `name` and the `label` users see. */
 export const useOutputNameStore = defineWidgetComponentStore({
   id: 'outputName',
   wireKey: 'outputNames',
-  schema: z
-    .string()
-    .trim()
-    .min(1)
-    .transform((name) => ({ name })),
-  encode: ({ name }) => name
+  schema: z.object({ name: outputNameText, label: outputNameText }),
+  encode: ({ name, label }) => ({ name, label })
 })
 
 function outputKey(
@@ -25,27 +22,39 @@ function outputKey(
   node: Pick<LGraphNode, 'id' | 'outputs'>,
   slot: number
 ): WidgetId | undefined {
-  const name = node.outputs.at(slot)?.name
+  const name = outputNameKeys(node.outputs).at(slot)
   return name ? widgetId(graph.rootGraph.id, node.id, name) : undefined
+}
+
+function outputNameKeys(outputs: readonly { name: string }[]): string[] {
+  const reserved = new Set(outputs.map(({ name }) => name))
+  const used = new Set<string>()
+  return outputs.map(({ name }) => {
+    const key = used.has(name)
+      ? freeSuffixedName(name, (c) => used.has(c) || reserved.has(c))
+      : name
+    used.add(key)
+    return key
+  })
 }
 
 function storedName(
   graph: Pick<LGraph, 'rootGraph'>,
   node: Pick<LGraphNode, 'id' | 'outputs'>,
   slot: number
-): string | undefined {
+): Readonly<{ name: string; label: string }> | undefined {
   const key = outputKey(graph, node, slot)
-  return key && useOutputNameStore().get(key)?.name
+  return key ? useOutputNameStore().get(key) : undefined
 }
 
-/** The name of an output, which its hidden links show, if any. */
+/** The label of an output's name, which its hidden links and the picker show, if any. */
 export function getOutputName(
   graph: Pick<LGraph, 'rootGraph' | 'getNodeById'>,
   nodeId: NodeId,
   slot: number
 ): string | undefined {
   const node = graph.getNodeById(nodeId)
-  return node ? storedName(graph, node, slot) : undefined
+  return node ? storedName(graph, node, slot)?.label : undefined
 }
 
 function namesTakenFor(
@@ -58,30 +67,39 @@ function namesTakenFor(
     other.outputs.flatMap((output, otherSlot) => {
       if (other === node && otherSlot === slot) return []
       if (String(output.type) !== type) return []
-      const name = storedName(graph, other, otherSlot)
+      const name = storedName(graph, other, otherSlot)?.name
       return name ? [name] : []
     })
   )
 }
 
 /**
- * Names an output, or clears it for a blank name. A name another output of the
- * same type already holds gets a numeric suffix. Returns the stored name.
+ * Labels an output and gives it a unique name, or clears both for a blank
+ * label. A name another output of the same type holds gets the first free `#n` suffix.
  */
 export function setStoredOutputName(
   graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
   node: LGraphNode,
   slot: number,
   value: string | undefined
-): string | undefined {
+): void {
   const key = outputKey(graph, node, slot)
   if (!key) return
   const trimmed = value?.trim()
-  const name = trimmed
-    ? nextUniqueName(trimmed, namesTakenFor(graph, node, slot))
-    : undefined
-  useOutputNameStore().set(key, name === undefined ? undefined : { name })
-  return name
+  if (!trimmed) {
+    useOutputNameStore().set(key, undefined)
+    return
+  }
+  useOutputNameStore().set(key, {
+    name: uniqueOutputName(trimmed, namesTakenFor(graph, node, slot)),
+    label: trimmed
+  })
+}
+
+function uniqueOutputName(name: string, taken: readonly string[]): string {
+  return taken.includes(name)
+    ? freeSuffixedName(name, (candidate) => taken.includes(candidate))
+    : name
 }
 
 /** Renames a node's outputs whose names another output of the same type in the graph already holds. */
@@ -90,7 +108,12 @@ export function claimOutputNames(
   node: LGraphNode
 ): void {
   for (const slot of node.outputs.keys()) {
-    const name = storedName(graph, node, slot)
-    if (name) setStoredOutputName(graph, node, slot, name)
+    const key = outputKey(graph, node, slot)
+    const stored = storedName(graph, node, slot)
+    if (!key || !stored) continue
+    useOutputNameStore().set(key, {
+      ...stored,
+      name: uniqueOutputName(stored.name, namesTakenFor(graph, node, slot))
+    })
   }
 }

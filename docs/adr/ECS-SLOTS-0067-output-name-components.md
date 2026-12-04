@@ -18,17 +18,22 @@ identifies one Set node.
 
 Store an output's name as a component in a dedicated store built on the shared
 widget-component lifecycle (ADR-WIDGET-COMPONENTS-0058). The component is keyed
-by graph, node, and output name, and persists in the node's
-`properties.outputNames`. Node attach, configure, removal, copy, and snapshot
+by graph, node, and output slot name, and persists in the node's
+`properties.outputNames`. Two outputs on one node with the same slot name are
+keyed like duplicate widget names (ADR-ECS-0008): the first keeps the slot name
+and a repeat takes the first free `name#n`, without renaming the slot. Node attach, configure, removal, copy, and snapshot
 restore therefore treat it the same way as widget components.
 
-Within one graph, no two outputs of the same type share a name. Naming an output,
-connecting from an unnamed output, and attaching a copied node each claim a name;
-a name already held by another output of the same type receives the next numeric
-suffix. Outputs of different types may share a name, and the picker groups them
-under it.
+The component separates identity from display, as a widget's `name` and
+`label` do. Its `name` is unique among outputs of the same type within one
+graph; its `label` is the text the user typed. Naming an output, connecting from
+an unnamed output, and attaching a copied node each claim a name, and a name
+another output of the same type already holds takes the first free `name#n`,
+the suffix widget identities use. Labels may repeat: badges and the picker show
+the label, and the picker groups outputs that share a label, one entry per
+node.
 
-A hidden link without a label of its own shows its output's name, read from the
+A hidden link without a label of its own shows its output's label, read from the
 component when the badge is drawn. Renaming or copying an output therefore
 changes what its hidden links show without rewriting each link, and a label a
 user sets on one link still overrides it.
@@ -41,8 +46,12 @@ user sets on one link still overrides it.
   name an output before it had links.
 - Copying the name into each hidden link's label left labels stale after a
   rename while the link was shown, and after paste suffixed the output.
-- Allowing duplicate names of one type would make the picker ambiguous, unlike a
-  single Set per name in KJNodes.
+- Allowing duplicate names of one type would leave no single identity per name,
+  unlike a single Set per name in KJNodes.
+- Showing the suffixed name (`model#1`) exposed the identity key to users, which
+  widgets avoid by displaying their label.
+- A `_n` suffix (`nextUniqueName`) differed from the `#n` suffix every other
+  name-keyed identity uses.
 
 ## Consequences
 
