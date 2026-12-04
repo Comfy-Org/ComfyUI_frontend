@@ -6,7 +6,9 @@
     :aria-label="hasJobRows ? $t('g.jobs') : undefined"
     v-bind="$attrs"
     data-testid="job-assets-list"
-    class="h-full overflow-y-auto pb-4"
+    :class="
+      cn('h-full overflow-y-auto', reserveSelectionBarSpace ? 'pb-18' : 'pb-4')
+    "
     @scroll="onListScroll"
   >
     <div :style="virtualWrapperStyle">
@@ -166,9 +168,14 @@ defineOptions({
   inheritAttrs: false
 })
 
-const { displayedJobGroups, heldJobActions = false } = defineProps<{
+const {
+  displayedJobGroups,
+  heldJobActions = false,
+  reserveSelectionBarSpace = false
+} = defineProps<{
   displayedJobGroups: JobGroup[]
   heldJobActions?: boolean
+  reserveSelectionBarSpace?: boolean
 }>()
 
 const selectedJobIds = defineModel<string[]>('selectedJobIds', {
