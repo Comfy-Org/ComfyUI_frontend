@@ -665,6 +665,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     }
   },
   {
+    id: 'Comfy.Workflow.DefaultGraph',
+    name: 'Graph loaded when no workflow is open',
+    type: 'combo',
+    options: ['Default', 'Empty'],
+    defaultValue: 'Default'
+  },
+  {
     id: 'Comfy.Workflow.WorkflowTabsPosition',
     name: 'Opened workflows position',
     type: 'combo',
