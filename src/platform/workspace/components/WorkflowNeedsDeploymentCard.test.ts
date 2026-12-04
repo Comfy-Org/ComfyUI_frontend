@@ -281,7 +281,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
   it('turns Create into Switch when a later re-check finds a deployment that runs it', async () => {
     renderCard({
       checked: {
-        production: { kind: 'unknown', rechecked: true },
+        production: { kind: 'unknown' },
         experiments: { kind: 'missing', nodeTypes: ['RMBG'] }
       }
     })

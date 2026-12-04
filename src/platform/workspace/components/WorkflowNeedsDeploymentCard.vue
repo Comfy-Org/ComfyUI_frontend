@@ -85,10 +85,9 @@ const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
 
 function checkStillPending(): boolean {
   if (!answersForWorkflow(markFor, checkedWorkflow)) return true
-  return deploymentPickStore.deployments.some((deployment) => {
-    const mark = markFor(deployment.deployment_id)
-    return mark === null || (mark.kind === 'unknown' && !mark.rechecked)
-  })
+  return deploymentPickStore.deployments.some(
+    (deployment) => markFor(deployment.deployment_id) === null
+  )
 }
 
 function row(key: string, names: readonly string[]): MissingItemsRow[] {

@@ -151,11 +151,10 @@ describe(noticeMissingNodes, () => {
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET }
       },
       {
-        finds:
-          'a deployment still unknown after a re-check and none that runs it',
+        finds: 'a deployment it could not check and none that runs it',
         marks: {
           'dep-1': LACKS_BIREFNET,
-          'dep-stopped': { kind: 'unknown', rechecked: true }
+          'dep-stopped': { kind: 'unknown' }
         }
       }
     ] satisfies {
@@ -176,13 +175,6 @@ describe(noticeMissingNodes, () => {
       {
         finds: 'that only a deployment that is not ready runs it',
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS }
-      },
-      {
-        finds: 'a deployment it is still checking again',
-        marks: {
-          'dep-1': LACKS_BIREFNET,
-          'dep-stopped': { kind: 'unknown' }
-        }
       }
     ] satisfies {
       finds: string
@@ -193,24 +185,6 @@ describe(noticeMissingNodes, () => {
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    })
-
-    it('opens the dialog once a deployment the check is still checking again stays unknown after its re-check', async () => {
-      void noticeMissingNodes(UNSUPPORTED, markFor)
-      checkAnswers({
-        'dep-1': LACKS_BIREFNET,
-        'dep-stopped': { kind: 'unknown' }
-      })
-      await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS - 1)
-      expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-
-      checkAnswers({
-        'dep-1': LACKS_BIREFNET,
-        'dep-stopped': { kind: 'unknown', rechecked: true }
-      })
-      await vi.advanceTimersByTimeAsync(0)
-
-      expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
     })
 
     it('opens no dialog when the check answers only after the wait', async () => {
