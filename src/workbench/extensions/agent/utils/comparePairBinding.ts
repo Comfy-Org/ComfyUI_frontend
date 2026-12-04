@@ -40,8 +40,10 @@ export function bindComparePair(
 
 /**
  * Local inputs are mutable paths, so a Before is trusted only when its file
- * was last modified no later than the job started. A missing or unparseable
- * header fails closed. Cloud inputs are content-addressed and skip the check.
+ * was last modified strictly before the job started. Both timestamps have
+ * whole-second precision, so a write in the same second as the job start is
+ * ambiguous and fails closed, as does a missing or unparseable header. Cloud
+ * inputs are content-addressed and skip the check.
  */
 export function isBeforeFresh({
   isCloud,
@@ -57,7 +59,7 @@ export function isBeforeFresh({
   const modified = Date.parse(lastModified)
   const started = Date.parse(jobStartedAt)
   if (Number.isNaN(modified) || Number.isNaN(started)) return false
-  return modified <= started
+  return modified < started
 }
 
 /** The `/view` query for a file a pair names. */

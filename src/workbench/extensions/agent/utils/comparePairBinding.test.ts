@@ -94,7 +94,11 @@ describe('isBeforeFresh', () => {
 
   it.for([
     ['older than the job', 'Fri, 04 Dec 2026 09:59:00 GMT', true],
-    ['in the second the job started', 'Fri, 04 Dec 2026 10:00:00 GMT', true],
+    [
+      'in the second the job started (ambiguous)',
+      'Fri, 04 Dec 2026 10:00:00 GMT',
+      false
+    ],
     ['newer than the job', 'Fri, 04 Dec 2026 10:00:01 GMT', false],
     ['missing', null, false],
     ['unparseable', 'yesterday-ish', false]
