@@ -167,6 +167,31 @@ describe('getExecutionContext', () => {
       expect(context.workflow_name).toBe('flux-dev')
     })
 
+    it('detects a template that came from the catalog', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set()
+      useWorkflowTemplatesStore().rememberCatalogTemplates([
+        {
+          name: 'catalog-only',
+          title: 'Catalog only',
+          description: 'From the catalog',
+          mediaType: 'image',
+          mediaSubtype: 'webp',
+          workflowUrl: '/api/v1/catalog/media/uid/1',
+          workflowSha256: 'sha',
+          thumbnailUrls: [],
+          inputUrls: {},
+          inputSha256: {},
+          category: { key: 'foundation-image', title: 'Image' }
+        }
+      ])
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'catalog-only',
+        fullFilename: 'catalog-only.json'
+      })
+
+      expect(getExecutionContext().is_template).toBe(true)
+    })
+
     it('detects an app mode template whose name ends with .app', () => {
       useWorkflowTemplatesStore().knownTemplateNames = new Set([
         'templates-qwen_multiangle.app'
