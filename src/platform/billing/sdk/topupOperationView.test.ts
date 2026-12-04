@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { WorkspaceApiError } from '@/platform/workspace/api/workspaceApi'
+import {
+  addCreditsRefusalFor,
+  readBillingErrorCode
+} from '@comfyorg/account-core/billing'
+
+import { topupCheckoutFailure } from '@/platform/billing/addCredits/addCreditsFacts'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 import { failedTopup, pendingTopup, settledTopup } from './billingSdkTestUtils'
 import {
@@ -137,6 +143,30 @@ describe('projectTopupResult', () => {
     )
   })
 
+  it('carries the sentence the server wrote for a refused purchase', () => {
+    expect(() =>
+      projectTopupResult(
+        {
+          status: 'error',
+          code: 'REQUEST_FAILED',
+          httpStatus: 429,
+          serverCode: readBillingErrorCode({
+            code: 'TOPUP_RATE_LIMITED',
+            message: 'Too many top-ups in a short time.'
+          }),
+          serverMessage: 'Too many top-ups in a short time.'
+        },
+        1000
+      )
+    ).toThrow(
+      expect.objectContaining({
+        name: 'WorkspaceApiError',
+        code: 'TOPUP_RATE_LIMITED',
+        message: 'Too many top-ups in a short time.'
+      })
+    )
+  })
+
   it('carries the HTTP status of a transport failure', () => {
     let thrown: unknown
     try {
@@ -154,14 +184,43 @@ describe('projectTopupResult', () => {
 })
 
 describe('projectHostedTopupCheckoutResult', () => {
-  it('hands the dialog the hosted Checkout URL', () => {
-    expect(
-      projectHostedTopupCheckoutResult({
-        status: 'ok',
-        url: 'https://checkout.stripe.com/c/pay/cs_1'
+  it.for([
+    {
+      name: 'a local refusal',
+      failure: {
+        status: 'error',
+        code: 'INVALID_AMOUNT',
+        details: { reason: 'above_max' }
+      }
+    },
+    {
+      name: 'a server refusal',
+      failure: {
+        status: 'error',
+        code: 'INVALID_AMOUNT',
+        httpStatus: 400,
+        serverCode: readBillingErrorCode({
+          code: 'INVALID_AMOUNT',
+          message: 'Amount is above the workspace limit.'
+        }),
+        details: { reason: 'above_max' }
+      }
+    }
+  ] as const)(
+    'keeps $name above-max through the SDK-to-Cloud error conversion',
+    ({ failure }) => {
+      let thrown: unknown
+      try {
+        projectHostedTopupCheckoutResult(failure)
+      } catch (error) {
+        thrown = error
+      }
+
+      expect(addCreditsRefusalFor(topupCheckoutFailure(thrown))).toEqual({
+        kind: 'amount_above_max'
       })
-    ).toBe('https://checkout.stripe.com/c/pay/cs_1')
-  })
+    }
+  )
 
   it.for([
     [{ status: 'error', code: 'INVALID_RETURN_URL' }, 'validation'],

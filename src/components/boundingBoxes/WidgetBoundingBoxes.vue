@@ -1,5 +1,5 @@
 <template>
-  <BoundingBoxesEditor v-model="modelValue" :node-id :widget>
+  <BoundingBoxesEditor v-model="modelValue" :node-id :widget-id>
     <template #toolbar-end>
       <Button
         variant="textonly"
@@ -15,20 +15,20 @@
 
 <script setup lang="ts">
 import BoundingBoxesEditor from '@/components/boundingBoxes/BoundingBoxesEditor.vue'
-import Button from '@/components/ui/button/Button.vue'
-import type { BoundingBox } from '@/types/boundingBoxes'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import Button from '@comfyorg/design-system/button/Button'
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const { nodeId, widget } = defineProps<{
+const { nodeId, widgetId } = defineProps<{
   nodeId: NodeId
-  widget: SimplifiedWidget
+  widgetId: WidgetId
 }>()
 const modelValue = defineModel<BoundingBox[]>({ default: () => [] })
 
 async function openFullscreen() {
   const { openBoundingBoxesDialog } =
     await import('@/components/boundingBoxes/boundingBoxesDialog')
-  openBoundingBoxesDialog(nodeId, widget)
+  openBoundingBoxesDialog(nodeId, widgetId)
 }
 </script>

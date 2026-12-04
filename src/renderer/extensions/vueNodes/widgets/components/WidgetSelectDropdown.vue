@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref, toRef, toValue } from 'vue'
+import { computed, provide, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
@@ -7,20 +7,29 @@ import FormDropdown from '@/renderer/extensions/vueNodes/widgets/components/form
 import { AssetKindKey } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import WidgetLayoutField from '@/renderer/extensions/vueNodes/widgets/components/layout/WidgetLayoutField.vue'
-import { useAssetWidgetData } from '@/renderer/extensions/vueNodes/widgets/composables/useAssetWidgetData'
+import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { useWidgetSelectItems } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectItems'
-import type { ResultItemType } from '@/schemas/resultItemTypeSchema'
-import { useAssetsStore } from '@/stores/assetsStore'
-import type { SimplifiedWidget, WidgetValue } from '@/types/simplifiedWidget'
+import {
+  widgetNodeLocatorId,
+  widgetOptions
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { AssetKind } from '@/types/widgetTypes'
+import { pagedItems } from '@/utils/pagedList'
 import {
   PANEL_EXCLUDED_PROPS,
   filterWidgetProps
 } from '@/utils/widgetPropFilter'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 interface Props {
-  widget: SimplifiedWidget<string | undefined>
+  widgetId: WidgetId
+  displayLabel?: string
   nodeType?: string
   assetKind?: AssetKind
   allowUpload?: boolean
@@ -31,6 +40,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const inputId = useId()
 
 provide(
   AssetKindKey,
@@ -39,8 +49,10 @@ provide(
 
 const modelValue = defineModel<WidgetValue>({
   default(modelProps: Record<string, unknown>) {
-    const modelWidget = modelProps.widget as Props['widget'] | undefined
-    const values = modelWidget?.options?.values
+    const id = modelProps.widgetId
+    const values = isWidgetId(id)
+      ? useWidgetValueStore().getWidget(id)?.options.values
+      : undefined
     return (Array.isArray(values) ? values[0] : undefined) ?? ''
   }
 })
@@ -55,58 +67,55 @@ const stringModelValue = computed({
 })
 
 const { t } = useI18n()
-const outputAssets = useAssetsStore().outputAssets
+
+const options = computed(() => widgetOptions(props.widgetId))
 
 const combinedProps = computed(() =>
-  filterWidgetProps(props.widget.options, PANEL_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, PANEL_EXCLUDED_PROPS)
 )
 
 const getAssetData = () => {
-  const nodeType: string | undefined =
-    props.widget.options?.nodeType ?? props.nodeType
+  const nodeType: string | undefined = options.value.nodeType ?? props.nodeType
   if (props.isAssetMode && nodeType) {
     return useAssetWidgetData(toRef(nodeType))
   }
   return null
 }
 const assetData = getAssetData()
+const filterSelected = ref('all')
+const ownershipSelected = ref<OwnershipOption>('all')
+const baseModelSelected = ref<Set<string>>(new Set())
 
 const {
-  dropdownItems,
-  displayItems,
-  filterSelected,
+  dropdownItems: items,
   filterOptions,
-  ownershipSelected,
-  showOwnershipFilter,
   ownershipOptions,
-  baseModelSelected,
-  showBaseModelFilter,
   baseModelOptions,
-  selectedSet
+  selectedSet: selected
 } = useWidgetSelectItems({
-  values: () => props.widget.options?.values as unknown[] | undefined,
-  getOptionLabel: () => props.widget.options?.getOptionLabel,
+  getOptionLabel: () => options.value.getOptionLabel,
   modelValue: stringModelValue,
   assetKind: () => props.assetKind,
-  outputMediaAssets: outputAssets,
   assetData,
-  isAssetMode: () => props.isAssetMode
+  isAssetMode: () => props.isAssetMode ?? false,
+  filterSelected,
+  ownershipSelected,
+  baseModelSelected
 })
 
 const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
-  dropdownItems,
-  locatorId: props.widget.nodeLocatorId,
+  dropdownItems: () => pagedItems(items.value),
+  locatorId: () => widgetNodeLocatorId(props.widgetId),
   modelValue: stringModelValue,
   uploadFolder: () => props.uploadFolder,
   uploadSubfolder: () => props.uploadSubfolder,
-  widget: () => props.widget
+  widgetId: () => props.widgetId,
+  videoOnly: () => props.assetKind === 'video'
 })
 
-const mediaPlaceholder = computed(() => {
-  const options = props.widget.options
-
-  if (options?.placeholder) {
-    return options.placeholder
+const placeholder = computed(() => {
+  if (options.value.placeholder) {
+    return options.value.placeholder
   }
 
   switch (props.assetKind) {
@@ -132,9 +141,7 @@ const uploadable = computed(() => {
   return props.allowUpload === true
 })
 
-const acceptTypes = computed(() => {
-  // Be permissive with accept types because backend uses libraries
-  // that can handle a wide range of formats
+const accept = computed(() => {
   switch (props.assetKind) {
     case 'image':
       return 'image/*,.exr'
@@ -160,29 +167,26 @@ async function updateFiles(files: File[]) {
 </script>
 
 <template>
-  <WidgetLayoutField :widget>
+  <WidgetLayoutField :widget-id :display-label :input-id root-class="h-auto">
     <FormDropdown
       v-model:filter-selected="filterSelected"
       v-model:layout-mode="layoutMode"
       v-model:ownership-selected="ownershipSelected"
       v-model:base-model-selected="baseModelSelected"
-      :selected="selectedSet"
-      :items="dropdownItems"
-      :display-items="displayItems"
-      :placeholder="mediaPlaceholder"
+      :input-id
+      :selected
+      :items
+      :placeholder
       :multiple="false"
       :uploadable
-      :accept="acceptTypes"
+      :accept
       :filter-options
-      :show-ownership-filter
+      :show-ownership-filter="props.isAssetMode"
       :ownership-options
-      :show-base-model-filter
+      :show-base-model-filter="props.isAssetMode"
       :base-model-options
       :is-uploading
       v-bind="combinedProps"
-      :loading-more="toValue(outputAssets.isLoading)"
-      :on-load-more="() => outputAssets.loadMore()"
-      :can-load-more="toValue(outputAssets.hasMore)"
       class="w-full"
       @update:selected="updateSelectedItems"
       @update:files="updateFiles"

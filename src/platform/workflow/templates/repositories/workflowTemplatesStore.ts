@@ -4,17 +4,20 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { i18n, st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import type { NavGroupData, NavItemData } from '@/types/navTypes'
+import type {
+  NavGroupData,
+  NavItemData
+} from '@comfyorg/design-system/lib/navigation/types'
 import { generateCategoryId, getCategoryIcon } from '@/utils/categoryUtil'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
-import { zLogoIndex } from '@/platform/workflow/templates/schemas/templateSchema'
-import type { LogoIndex } from '@/platform/workflow/templates/schemas/templateSchema'
+import { zLogoIndex } from '@comfyorg/api-client/templateSchema'
+import type { LogoIndex } from '@comfyorg/api-client/templateSchema'
 import type {
   TemplateGroup,
   TemplateInfo,
   WorkflowTemplates
-} from '@/platform/workflow/templates/types/template'
+} from '@comfyorg/api-client/templateTypes'
 
 // Enhanced template interface for easier filtering
 interface EnhancedTemplate extends TemplateInfo {
@@ -507,6 +510,14 @@ export const useWorkflowTemplatesStore = defineStore(
       return items
     })
 
+    function resolveCategoryId(categoryId: string) {
+      const categoryIds = navGroupedTemplates.value.flatMap((item) =>
+        'id' in item ? item.id : item.items.map(({ id }) => id)
+      )
+      if (categoryIds.includes(categoryId)) return categoryId
+      return categoryIds.includes('popular') ? 'popular' : 'all'
+    }
+
     async function fetchCoreTemplates() {
       const locale = i18n.global.locale.value
       const [coreResult, englishResult, logoIndexResult] = await Promise.all([
@@ -614,6 +625,7 @@ export const useWorkflowTemplatesStore = defineStore(
       navGroupedTemplates,
       enhancedTemplates,
       filterTemplatesByCategory,
+      resolveCategoryId,
       isLoaded,
       loadWorkflowTemplates,
       loadingTemplateId,

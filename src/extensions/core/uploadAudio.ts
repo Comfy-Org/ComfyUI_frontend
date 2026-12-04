@@ -6,27 +6,25 @@ import { useNodePaste } from '@/composables/node/useNodePaste'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IStringWidget
-} from '@/lib/litegraph/src/types/widgets'
-import { reportError } from '@/platform/telemetry/reportError'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import type { IBaseWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   getResourceURL,
   splitFilePath
 } from '@/renderer/extensions/vueNodes/widgets/utils/audioUtils'
-import type { NodeExecutionOutput } from '@/platform/remote/comfyui/execution/types'
-import type { ComfyNodeDef, InputSpec } from '@/schemas/nodeDefSchema'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { DOMWidget } from '@/types/domWidget'
 import { useAudioService } from '@/services/audioService'
 import type { NodeLocatorId } from '@/types'
-import { widgetId } from '@/types/widgetId'
-import { getErrorMessage } from '@/utils/errorUtil'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -134,17 +132,17 @@ export const audioWidgetExtension: ComfyExtension = {
         audio.setAttribute('name', 'media')
 
         const audioUIWidget: DOMWidget<HTMLAudioElement, string> =
-          node.addDOMWidget(inputName, /* name=*/ 'audioUI', audio)
+          node.addDOMWidget(inputName, 'audioUI', audio, {
+            vueNodeRenderer: 'native'
+          })
         audioUIWidget.serialize = false
         audioUIWidget.options.serialize = false
-        const { nodeData } = node.constructor
+        const nodeData = nodeDefinition(node)
         if (nodeData == null) throw new TypeError('nodeData is null')
 
         const isOutputNode = nodeData.output_node
         if (isOutputNode) {
-          // Hide the audio widget when there is no audio initially.
           audioUIWidget.element.classList.add('empty-audio-widget')
-          // Populate the audio widget UI on node execution.
           const onExecuted = node.onExecuted
           node.onExecuted = function (output: NodeExecutionOutput) {
             onExecuted?.call(this, output)
@@ -160,21 +158,23 @@ export const audioWidgetExtension: ComfyExtension = {
           }
         }
 
+        const storedAudio = () => {
+          const graphId = resolveNodeRootGraphId(
+            node,
+            useApp().rootGraphOrUndefined?.id
+          )
+          return graphId
+            ? useWidgetValueStore().getWidget(
+                widgetId(graphId, node.id, inputName)
+              )
+            : undefined
+        }
         audioUIWidget.options.getValue = () => {
-          const value = useWidgetValueStore().getWidget(
-            widgetId(
-              resolveNodeRootGraphId(node, app.rootGraph.id),
-              node.id,
-              inputName
-            )
-          )?.value
+          const value = storedAudio()?.value
           return typeof value === 'string' ? value : ''
         }
         audioUIWidget.options.setValue = (v) => {
-          const graphId = resolveNodeRootGraphId(node, app.rootGraph.id)
-          const widgetState = useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputName)
-          )
+          const widgetState = storedAudio()
           if (widgetState) widgetState.value = v
         }
 
@@ -185,10 +185,12 @@ export const audioWidgetExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [nodeLocatorId, output] of Object.entries(nodeOutputs)) {
       if (!output.audio?.length) continue
 
-      const node = getNodeByLocatorId(app.rootGraph, nodeLocatorId)
+      const node = getNodeByLocatorId(rootGraph, nodeLocatorId)
       if (!node) continue
 
       const audioUIWidget = node.widgets?.find(
@@ -296,6 +298,7 @@ export const uploadAudioExtension: ComfyExtension = {
           openFileSelection,
           {
             serialize: false,
+            socketless: true,
             surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
           }
         )
@@ -330,7 +333,9 @@ export const recordAudioExtension: ComfyExtension = {
         audio.classList.add('comfy-audio')
         audio.setAttribute('name', 'media')
         const audioUIWidget: DOMWidget<HTMLAudioElement, string> =
-          node.addDOMWidget(inputName, /* name=*/ 'audioUI', audio)
+          node.addDOMWidget(inputName, 'audioUI', audio, {
+            vueNodeRenderer: 'native'
+          })
 
         let mediaRecorder: MediaRecorder | null = null
         let isRecording = false
@@ -490,7 +495,6 @@ export const recordAudioExtension: ComfyExtension = {
         )
 
         recordWidget.label = t('g.startRecording')
-        // Override the type for Vue rendering while keeping 'button' for LiteGraph
         recordWidget.type = 'audiorecord'
 
         const originalOnRemoved = node.onRemoved

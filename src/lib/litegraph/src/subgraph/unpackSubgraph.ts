@@ -1,15 +1,15 @@
-import type { LGraph } from '@/lib/litegraph/src/types/entityRegistry'
+import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
 import type { UUID } from '@/utils/uuid'
 import { createUuidv4 } from '@/utils/uuid'
-import type { NodeId } from '@/types/nodeId'
-import { toNodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { Point } from '@/lib/litegraph/src/interfaces'
-import type { INodeInputSlot } from '@/lib/litegraph/src/types/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import type { ISerialisedNode } from '@/lib/litegraph/src/types/serialisation'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
 export type UnpackedTargetInput =
   | {
@@ -89,51 +89,66 @@ function inputSlotMarkers(
   return markers
 }
 
+function markInputSlots(
+  inputs: ISerialisedNode['inputs'],
+  markerProperty: string
+): void {
+  for (const [index, input] of (inputs ?? []).entries()) {
+    Object.defineProperty(input, markerProperty, {
+      value: index,
+      enumerable: true
+    })
+  }
+}
+
+function cloneNodeForUnpack(
+  node: LGraphNode,
+  markerProperty: string
+): ISerialisedNode {
+  const nodeInfo = structuredClone(node.serialize())
+  markInputSlots(nodeInfo.inputs, markerProperty)
+
+  const clonedNode = LiteGraph.createNode(node.type, undefined, {
+    targetGraph: node.graph ?? undefined
+  })
+  if (!clonedNode) {
+    console.warn('Failed to create node', node.type)
+    return nodeInfo
+  }
+
+  clonedNode.configure(nodeInfo)
+  const serializedNode = clonedNode.serialize()
+  const markers = inputSlotMarkers(
+    clonedNode.inputs,
+    nodeInfo.inputs ?? [],
+    markerProperty
+  )
+  for (const [index, marker] of markers) {
+    const input = serializedNode.inputs?.[index]
+    if (!input) continue
+    Object.defineProperty(input, markerProperty, {
+      value: marker,
+      enumerable: true
+    })
+  }
+  return serializedNode
+}
+
 function cloneNodesForUnpack(
   nodes: Iterable<LGraphNode>,
   markerProperty: string
 ): ISerialisedNode[] {
   const clonedNodes: ISerialisedNode[] = []
-
   for (const node of nodes) {
-    const nodeInfo = structuredClone(node.serialize())
-    for (const [index, input] of (nodeInfo.inputs ?? []).entries()) {
-      Object.defineProperty(input, markerProperty, {
-        value: index,
-        enumerable: true
-      })
-    }
-
-    const clonedNode = LiteGraph.createNode(node.type)
-    if (!clonedNode) {
-      console.warn('Failed to create node', node.type)
-      clonedNodes.push(nodeInfo)
-      continue
-    }
-
-    clonedNode.configure(nodeInfo)
-    const serializedNode = clonedNode.serialize()
-    const markers = inputSlotMarkers(
-      clonedNode.inputs,
-      nodeInfo.inputs ?? [],
-      markerProperty
-    )
-    for (const [index, marker] of markers) {
-      const input = serializedNode.inputs?.[index]
-      if (!input) continue
-      Object.defineProperty(input, markerProperty, {
-        value: marker,
-        enumerable: true
-      })
-    }
-    clonedNodes.push(serializedNode)
+    clonedNodes.push(cloneNodeForUnpack(node, markerProperty))
   }
-
   return clonedNodes
 }
 
-function createNodeForUnpack(nodeInfo: ISerialisedNode) {
-  const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title)
+function createNodeForUnpack(nodeInfo: ISerialisedNode, graph: LGraph) {
+  const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
+    targetGraph: graph
+  })
   if (node) return node
   console.warn(
     `Cannot unpack node of type "${nodeInfo.type}" - node creation failed. Creating placeholder node.`
@@ -200,7 +215,7 @@ export function materializeSubgraphNodes({
   const materializedNodes: LGraphNode[] = []
 
   for (const nodeInfo of nodeInfos) {
-    const node = createNodeForUnpack(nodeInfo)
+    const node = createNodeForUnpack(nodeInfo, graph)
     const oldNodeId = toNodeId(nodeInfo.id)
 
     // Strip links before configure so callbacks cannot resolve subgraph link

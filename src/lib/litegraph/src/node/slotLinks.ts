@@ -2,18 +2,19 @@ import type {
   LGraph,
   LGraphNode,
   LLink
-} from '@/lib/litegraph/src/types/entityRegistry'
+} from '@comfyorg/graph-model/entityRegistry'
 import { useLinkStore } from '@/stores/linkStore'
-import type { EndpointUpdateError } from '@/stores/linkStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
-import type { NodeId } from '@/types/nodeId'
-import type { RerouteId } from '@/types/rerouteId'
+import type { EndpointPatch, EndpointUpdateError } from '@/stores/linkStore'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import type { INodeInputSlot } from '@/lib/litegraph/src/types/slots'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 
-import { NodeSlotType } from '@/lib/litegraph/src/types/globalEnums'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 /**
  * Store-backed reads over the links attached to a node's slots.
  * These replace the `output.links[]` / `input.link` mirrors: the link
@@ -55,6 +56,18 @@ export function outputHasLinks(
   slot: number
 ): boolean {
   return useLinkStore().isOutputSlotConnected(graphScopeOf(graph), nodeId, slot)
+}
+
+/** Ids of the links entering an input slot or leaving an output slot. */
+export function slotLinkIds(
+  graph: Pick<LGraph, 'rootGraph' | 'id'>,
+  nodeId: NodeId,
+  direction: SlotDirection,
+  slot: number
+): LinkId[] {
+  if (direction === 'output') return outputLinkIds(graph, nodeId, slot)
+  const linkId = inputLinkId(graph, nodeId, slot)
+  return linkId === undefined ? [] : [linkId]
 }
 
 /** Ids of the links leaving an output slot, in ascending id order. */
@@ -155,6 +168,19 @@ export function finalizeInputLinkRemoval(
     )
   }
 }
+/** Applies every link endpoint patch at once, or none of them. */
+export function updateLinkEndpoints(
+  graph: Pick<LGraph, 'rootGraph' | 'id'>,
+  updates: readonly { link: LLink; patch: EndpointPatch }[]
+): boolean {
+  const result = useLinkStore().updateEndpoints(
+    graphScopeOf(graph),
+    updates.map(({ link, patch }) => ({ topology: link._state, patch }))
+  )
+  if (!result.ok) console.error('Failed to update link endpoints', result.error)
+  return result.ok
+}
+
 export function captureInputLayout(node: LGraphNode): InputLayoutSnapshot {
   const links = new Map<INodeInputSlot, LLink>()
   if (node.graph) {
