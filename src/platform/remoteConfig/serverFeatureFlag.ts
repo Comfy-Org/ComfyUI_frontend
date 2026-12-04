@@ -31,7 +31,6 @@ export enum ServerFeatureFlag {
   HOSTED_BILLING_DESTINATION = 'hosted_billing_destination',
   SHOW_SIGNIN_BUTTON = 'show_signin_button',
   SSO_ENABLED = 'sso_enabled',
-  SIGNED_OUT_SHARE_PREVIEW = 'signed_out_share_preview',
   WEB_SESSION_LAPSE_RECOVERY_ENABLED = 'web_session_lapse_recovery_enabled',
   LOCAL_WEB_SSO = 'local_web_sso',
   LOCAL_MCP_CONNECT = 'local_mcp_connect',

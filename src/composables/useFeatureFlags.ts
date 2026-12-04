@@ -324,14 +324,6 @@ export function useFeatureFlags() {
         remoteConfig().sso_enabled
       )
     },
-    get signedOutSharePreviewEnabled() {
-      if (!isCloud) return false
-
-      return resolveStrictBooleanFlag(
-        ServerFeatureFlag.SIGNED_OUT_SHARE_PREVIEW,
-        remoteConfig().signed_out_share_preview
-      )
-    },
     /** Browser sign-in for a local ComfyUI that Desktop does not host. */
     get localWebSsoEnabled() {
       if (isCloud) return false
@@ -488,8 +480,6 @@ export function startFeatureFlagTelemetry() {
         flags.hostedBillingDestination,
       [ServerFeatureFlag.SHOW_SIGNIN_BUTTON]: flags.showSignInButton,
       [ServerFeatureFlag.SSO_ENABLED]: flags.ssoEnabled,
-      [ServerFeatureFlag.SIGNED_OUT_SHARE_PREVIEW]:
-        flags.signedOutSharePreviewEnabled,
       [ServerFeatureFlag.WEB_SESSION_LAPSE_RECOVERY_ENABLED]:
         flags.webSessionLapseRecoveryEnabled,
       [ServerFeatureFlag.BILLING_CONTROL_ENABLED]: flags.billingControlEnabled,

@@ -7,8 +7,6 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LocationQuery } from 'vue-router'
 
-const state = vi.hoisted(() => ({ previewOn: true }))
-
 const mockApi = vi.hoisted(() => ({
   apiURL: (route: string) => `/api${route}`,
   fetchApi: vi.fn(),
@@ -17,17 +15,6 @@ const mockApi = vi.hoisted(() => ({
 
 vi.mock(import('@/scripts/api'), () => ({
   api: mockApi as never
-}))
-
-vi.mock(import('@/composables/useFeatureFlags'), () => ({
-  useFeatureFlags: () =>
-    ({
-      flags: {
-        get signedOutSharePreviewEnabled() {
-          return state.previewOn
-        }
-      }
-    }) as never
 }))
 
 const fetchMock = vi.mocked(fetch)
@@ -39,7 +26,6 @@ async function load() {
 
 beforeEach(() => {
   sessionStorage.clear()
-  state.previewOn = true
   mockApi.fetchApi = vi.fn()
   mockApi.init = vi.fn()
   fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
@@ -75,17 +61,6 @@ describe('admitSignedOutPreview', () => {
       signal: expect.any(AbortSignal)
     })
     expect(mockApi.fetchApi).toBe(preview.guestFetchApi)
-  })
-
-  it('sends everyone to sign-in while the flag is off', async () => {
-    state.previewOn = false
-    const preview = await load()
-
-    expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
-    ).toBe(false)
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(preview.isSignedOutPreview()).toBe(false)
   })
 
   it('does not admit a share the server does not list', async () => {
