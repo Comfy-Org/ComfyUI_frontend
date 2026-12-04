@@ -22,7 +22,6 @@ export interface TabStatusSignals {
   awaitingApproval: boolean
   agentWorking: boolean
   agentReplied: boolean
-  /** A hand edit on this tab has not reached the agent yet. */
   editWaiting?: boolean
   workflowStatus?: WorkflowExecutionStatus
   unsaved?: boolean

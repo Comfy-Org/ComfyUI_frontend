@@ -1714,7 +1714,6 @@ function startAgentCrdtFollower(
 
   return {
     status: readonly(status),
-    /** Workflows holding a hand edit the agent has not acknowledged for a while. */
     waitingEditWorkflowIds: waitingEdits.waiting,
     debugSnapshot,
     retrySubscription: () => {

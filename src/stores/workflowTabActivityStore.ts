@@ -35,7 +35,6 @@ export const useWorkflowTabActivityStore = defineStore(
       agentTurnTabs.value = tabs
     }
 
-    /** Tabs holding a hand edit the agent has not acknowledged for a while. */
     function setWaitingEditPaths(paths: Iterable<string>): void {
       waitingEditPaths.value = new Set(paths)
     }

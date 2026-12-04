@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -25,11 +26,6 @@ export interface AgentPanelOpMinterInputs {
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
   /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
-  /**
-   * Show which tabs hold a hand edit the agent has not acknowledged for a
-   * while. Driven by the page-held session, so it keeps updating after the
-   * panel closes, and re-run when a waiting workflow's tab binding changes.
-   */
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
 
@@ -132,11 +128,7 @@ export function retainDocOpMinterForPage(
           .sort()
       },
       (tabPaths, previous: string[] | undefined) => {
-        if (
-          previous?.length === tabPaths.length &&
-          previous.every((path, index) => path === tabPaths[index])
-        )
-          return
+        if (isEqual(previous, tabPaths)) return
         owner.inputs.showWaitingEdits?.(tabPaths)
       },
       { immediate: true }

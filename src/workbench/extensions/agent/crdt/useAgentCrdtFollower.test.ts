@@ -4255,6 +4255,11 @@ describe('useAgentCrdtFollower', () => {
           ackSent(0)
           await returnToTab(writer, 'wf-hc-12')
           dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-12' })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS - 1)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(1)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-12'])
           ackSent(1)
           expect(await settledStates()).toEqual([
             'acknowledged',

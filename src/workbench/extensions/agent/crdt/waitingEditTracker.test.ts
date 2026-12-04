@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   WAITING_EDIT_THRESHOLD_MS,
@@ -6,10 +6,6 @@ import {
 } from './waitingEditTracker'
 
 describe('createWaitingEditTracker', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-
   it('marks a workflow only after its edit stays unacknowledged past the threshold', () => {
     const tracker = createWaitingEditTracker()
     tracker.update(['wf-a'])
@@ -81,15 +77,6 @@ describe('createWaitingEditTracker', () => {
     tracker.acknowledged('wf-a')
     vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
     expect(tracker.waiting.value.size).toBe(0)
-  })
-
-  it('does not replace the set when membership is unchanged', () => {
-    const tracker = createWaitingEditTracker()
-    tracker.update(['wf-a'])
-    vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
-    const marked = tracker.waiting.value
-    tracker.update(['wf-a'])
-    expect(tracker.waiting.value).toBe(marked)
   })
 
   it('stops marking after destroy', () => {

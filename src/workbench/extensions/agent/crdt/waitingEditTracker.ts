@@ -1,11 +1,7 @@
+import { isEqual } from 'es-toolkit'
 import type { Ref } from 'vue'
 import { readonly, shallowRef } from 'vue'
 
-/**
- * How long a hand edit may stay unacknowledged before its workflow is shown as
- * waiting. A healthy send acknowledges well under a second, so only a held or
- * stalled batch crosses it.
- */
 export const WAITING_EDIT_THRESHOLD_MS = 10_000
 
 interface WaitingEditTrackerOptions {
@@ -21,28 +17,12 @@ export interface WaitingEditTracker {
   readonly waiting: Readonly<Ref<ReadonlySet<string>>>
   /** Replace the set of workflows that currently hold unacknowledged hand edits. */
   update(pendingWorkflowIds: Iterable<string>): void
-  /**
-   * The agent acknowledged a batch for `workflowId`: restart its clock, so a
-   * steady stream of edits that each ack quickly is never shown as waiting.
-   */
   acknowledged(workflowId: string): void
   destroy(): void
 }
 
 const EMPTY: ReadonlySet<string> = new Set()
 
-function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
-  if (a.size !== b.size) return false
-  for (const id of a) if (!b.has(id)) return false
-  return true
-}
-
-/**
- * Tracks how long each workflow has held unacknowledged hand edits since the
- * agent last acknowledged one, and exposes the ones past the threshold. A
- * workflow leaves the set on the next acknowledgement, or once its edits all
- * settle (an undeliverable outcome hands over to the lost-edit notice).
- */
 export function createWaitingEditTracker({
   thresholdMs = WAITING_EDIT_THRESHOLD_MS,
   now = Date.now
@@ -68,7 +48,7 @@ export function createWaitingEditTracker({
       if (due <= at) next.add(workflowId)
       else nextDue = Math.min(nextDue, due)
     }
-    if (!sameMembers(waiting.value, next))
+    if (!isEqual(waiting.value, next))
       waiting.value = next.size === 0 ? EMPTY : next
     if (Number.isFinite(nextDue))
       timer = setTimeout(evaluate, Math.max(0, nextDue - at))
