@@ -58,8 +58,6 @@ async function copyTables(): Promise<void> {
   })
 }
 
-// The Expand button is not a registered dialog trigger, so Reka cannot
-// return focus to it on close; do it here for keyboard users.
 function restoreExpandFocus(event: Event): void {
   const button = block.value?.querySelector<HTMLElement>('[data-table-expand]')
   if (!button) return
