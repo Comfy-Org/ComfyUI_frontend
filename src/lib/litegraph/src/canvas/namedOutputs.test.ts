@@ -1,8 +1,13 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
+import {
+  createTestSubgraphData,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useOutputNameStore } from '@/stores/outputNameStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -151,4 +156,82 @@ describe('named outputs', () => {
       ).toBe('backbone')
     }
   )
+
+  describe('inside nested subgraphs', () => {
+    function createNestedGraphs(innerInstances = 1) {
+      const root = new LGraph()
+      const outer = root.createSubgraph(
+        createTestSubgraphData({ name: 'Outer' })
+      )
+      const inner = root.createSubgraph(
+        createTestSubgraphData({ name: 'Inner' })
+      )
+      const outerHost = createTestSubgraphNode(outer, { parentGraph: root })
+      root.add(outerHost)
+      const innerHosts = Array.from({ length: innerInstances }, () => {
+        const innerHost = createTestSubgraphNode(inner, { parentGraph: outer })
+        outer.add(innerHost)
+        return innerHost
+      })
+      const loader = createTestNode(root, [], ['MODEL'], 'Loader')
+      const sampler = createTestNode(inner, ['MODEL'], [], 'Sampler')
+      setOutputName(createHost(), root, { nodeId: loader.id, slot: 0 }, 'model')
+      return { root, outer, inner, outerHost, innerHosts, loader, sampler }
+    }
+
+    it('connects to a root output through one hidden named input per level, in one undo step', () => {
+      const { root, outer, inner, outerHost, innerHosts, loader, sampler } =
+        createNestedGraphs()
+      const events: string[] = []
+      const picker = getNamedOutputPicker(
+        inner,
+        { nodeId: sampler.id, slot: 0 },
+        (output, outputGraph) =>
+          connectWithHiddenLink(
+            createHost(events),
+            inner,
+            output,
+            { nodeId: sampler.id, slot: 0 },
+            outputGraph
+          )
+      )
+
+      expect(picker).toHaveLength(1)
+      picker[0].action?.()
+
+      const presentation = (graph: LGraph, link: LLink | undefined) =>
+        link &&
+        useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      const innerLink = inputLink(inner, sampler.id, 0)
+      const outerLink = inputLink(outer, innerHosts[0].id, 0)
+      const rootLink = inputLink(root, outerHost.id, 0)
+      expect(
+        [inner.inputs, outer.inputs].map((inputs) =>
+          inputs.map(({ name, type }) => ({ name, type }))
+        )
+      ).toEqual([
+        [{ name: 'model', type: 'MODEL' }],
+        [{ name: 'model', type: 'MODEL' }]
+      ])
+      expect(rootLink?.origin_id).toBe(loader.id)
+      expect([
+        presentation(inner, innerLink),
+        presentation(outer, outerLink),
+        presentation(root, rootLink)
+      ]).toEqual(Array(3).fill({ hidden: true, label: 'model' }))
+      expect(events).toEqual(['before', 'after'])
+    })
+
+    it('offers no enclosing-graph outputs when a subgraph has several instances', () => {
+      const { inner, sampler } = createNestedGraphs(2)
+
+      const picker = getNamedOutputPicker(
+        inner,
+        { nodeId: sampler.id, slot: 0 },
+        () => {}
+      )
+
+      expect(picker).toEqual([])
+    })
+  })
 })

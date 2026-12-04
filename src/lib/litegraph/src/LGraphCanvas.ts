@@ -8667,8 +8667,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!slot.output)
       return picker(
         t('contextMenu.Connect to Named Output'),
-        getNamedOutputPicker(graph, ref, (output) =>
-          connectWithHiddenLink(this, graph, output, ref)
+        getNamedOutputPicker(graph, ref, (output, outputGraph) =>
+          connectWithHiddenLink(this, graph, output, ref, outputGraph)
         )
       )
     const name = getOutputName(graph, node.id, slot.slot)
