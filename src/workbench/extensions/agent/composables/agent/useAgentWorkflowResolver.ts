@@ -71,6 +71,11 @@ export function useAgentWorkflowResolver({
   let refreshGeneration = 0
   let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
+  /** The walk still running that a send may wait for, and what it can cover. */
+  let joinableWalk: {
+    run: Promise<CloudWorkflowRefreshOutcome>
+    savedPaths: ReadonlySet<string>
+  } | null = null
   let disposed = false
   const cloudIdsByName = computed(() => {
     const counts = new Map<string, number>()
@@ -138,7 +143,38 @@ export function useAgentWorkflowResolver({
       }
     })()
     latestRefreshPromise = run
+    joinableWalk = {
+      run,
+      savedPaths: new Set(savedPaths(workflows.workflows))
+    }
+    void run.finally(() => {
+      if (joinableWalk?.run === run) joinableWalk = null
+    })
     return run
+  }
+
+  function savedPaths(candidates: ComfyWorkflow[]): string[] {
+    return candidates.flatMap(({ path, isTemporary }) =>
+      isTemporary ? [] : [path]
+    )
+  }
+
+  /**
+   * Restarting a walk that is still paging a large library can push it past the
+   * pre-send wait, so a send waits for it. A walk that began before a tab was
+   * saved or renamed may not list that tab, so it is replaced instead.
+   */
+  async function cloudWorkflowListingForSend(): Promise<CloudWorkflowRefreshOutcome> {
+    const walk = joinableWalk
+    if (
+      walk &&
+      savedPaths(workflows.openWorkflows).every((path) =>
+        walk.savedPaths.has(path)
+      ) &&
+      (await walk.run) === 'complete'
+    )
+      return 'complete'
+    return refreshCloudWorkflowListing()
   }
 
   // Closing the panel cancels its page walk. Known identities stay as they are.
@@ -162,6 +198,8 @@ export function useAgentWorkflowResolver({
    * refused id back to the next turn however often the binding is released.
    */
   function forgetCloudWorkflowId(workflowId: string): void {
+    // A walk already running may still list the refused id.
+    joinableWalk = null
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
   }
 
@@ -464,6 +502,7 @@ export function useAgentWorkflowResolver({
   return {
     refreshCloudWorkflowIds,
     refreshCloudWorkflowListing,
+    cloudWorkflowListingForSend,
     forgetCloudWorkflowId,
     cloudIdFor,
     authoritativeCloudIdFor,

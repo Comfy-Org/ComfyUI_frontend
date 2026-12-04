@@ -5803,6 +5803,48 @@ describe('AgentPanelRoot canvas draft on send', () => {
     expect(prepareForSave).toHaveBeenCalledOnce()
   })
 
+  it('sends the tab workflow id from the listing still being walked at send time (PM-2743)', async () => {
+    const messageBodies: unknown[] = []
+    let answerListing!: () => void
+    const firstListing = new Promise<Response>((resolve) => {
+      answerListing = () =>
+        resolve(
+          json(200, {
+            data: [{ id: 'wf-portrait', name: 'portrait' }],
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          })
+        )
+    })
+    let listings = 0
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (threadListRoute.test(url)) return json(200, agentThreadList())
+        if (/\/api\/workflows\?/.test(url))
+          return ++listings === 1
+            ? firstListing
+            : new Promise<Response>(() => {})
+        if (init?.method !== 'POST') return json(200, {})
+        messageBodies.push(JSON.parse(String(init.body)))
+        return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+      }
+    )
+    workflowStore.activeWorkflow = addTab('workflows/portrait.json')
+
+    renderWithSelectedTarget()
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('hello')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    answerListing()
+
+    // Outlasts the 3 s pre-send wait, so a restarted walk shows up as no id.
+    await vi.waitFor(() => expect(messageBodies).toHaveLength(1), {
+      timeout: 4000
+    })
+    expect(messageBodies[0]).toMatchObject({ workflow_id: 'wf-portrait' })
+  })
+
   it('does not send or clear the prompt when there is no selected target', async () => {
     const messageBodies: unknown[] = []
     vi.mocked(fetch).mockImplementation(
