@@ -17,6 +17,7 @@ import {
   replyAssetResultItem,
   resolveAgentAssetUrl,
   rewriteAgentAssetHtml,
+  splitReplyParagraph,
   tokenReplyAssets
 } from './replyAssets'
 
@@ -25,6 +26,10 @@ const view = (filename: string) =>
 
 function firstTokenAssets(text: string) {
   return tokenReplyAssets(marked.lexer(text)[0])
+}
+
+function firstTokenParts(text: string) {
+  return splitReplyParagraph(marked.lexer(text)[0])
 }
 
 const LOOPBACK_VIEW =
@@ -622,11 +627,242 @@ describe('tokenReplyAssets', () => {
       input: `: ${view('clip.mp4')}`
     },
     {
+      name: 'trailing period after labeled URL',
+      input: `Video: ${view('clip.mp4')}.`
+    },
+    {
+      name: 'code-span label',
+      input: `\`Video\`: ${view('clip.mp4')}`
+    },
+    {
+      name: 'abbreviation label with period',
+      input: `e.g.: ${view('clip.mp4')}`
+    },
+    {
+      name: 'list mixing a labeled asset item and a prose item',
+      input: `- Video: ${view('clip.mp4')}\n- plain words`
+    },
+    {
       name: 'prose line followed by a labeled asset line in the same paragraph',
       input: `Here is your output:\nVideo: ${view('clip.mp4')}`
     }
   ])('keeps $name as prose', ({ input }) => {
     expect(firstTokenAssets(input)).toBeNull()
+  })
+})
+
+describe('splitReplyParagraph', () => {
+  it('splits a single-newline intro above a labeled asset line', () => {
+    expect(
+      firstTokenParts(`Here are your outputs:\nVideo: ${view('clip.mp4')}`)
+    ).toEqual([
+      { type: 'prose', raw: 'Here are your outputs:' },
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      }
+    ])
+  })
+
+  it('splits a single-newline intro above a bare video URL', () => {
+    expect(firstTokenParts(`Here is your video:\n${view('clip.mp4')}`)).toEqual(
+      [
+        { type: 'prose', raw: 'Here is your video:' },
+        {
+          type: 'assets',
+          assets: [
+            {
+              url: view('clip.mp4'),
+              filename: 'clip.mp4',
+              kind: 'video'
+            }
+          ]
+        }
+      ]
+    )
+  })
+
+  it('splits a single-newline intro above a labeled image line', () => {
+    expect(
+      firstTokenParts(`Here are your outputs:\nImage: ${view('a.png')}`)
+    ).toEqual([
+      { type: 'prose', raw: 'Here are your outputs:' },
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('a.png'),
+            filename: 'a.png',
+            kind: 'image',
+            label: 'Image'
+          }
+        ]
+      }
+    ])
+  })
+
+  it('splits a single-newline intro above multiple bare image links', () => {
+    expect(
+      firstTokenParts(
+        `Here are your images:\n${view('a.png')}\n${view('b.png')}`
+      )
+    ).toEqual([
+      { type: 'prose', raw: 'Here are your images:' },
+      {
+        type: 'assets',
+        assets: [
+          { url: view('a.png'), filename: 'a.png', kind: 'image' },
+          { url: view('b.png'), filename: 'b.png', kind: 'image' }
+        ]
+      }
+    ])
+  })
+
+  it('drops a hard line break between split intro prose and asset line', () => {
+    expect(
+      firstTokenParts(`Here are your outputs:  \nVideo: ${view('clip.mp4')}`)
+    ).toEqual([
+      { type: 'prose', raw: 'Here are your outputs:' },
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      }
+    ])
+  })
+
+  it('splits an asset line followed by single-newline prose', () => {
+    expect(
+      firstTokenParts(`Video: ${view('clip.mp4')}\nLet me know what you think.`)
+    ).toEqual([
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      },
+      { type: 'prose', raw: 'Let me know what you think.' }
+    ])
+  })
+
+  it('splits intro, assets, and trailing prose in one paragraph', () => {
+    expect(
+      firstTokenParts(
+        `Here are your outputs:\nVideo: ${view('clip.mp4')}\nLet me know what you think.`
+      )
+    ).toEqual([
+      { type: 'prose', raw: 'Here are your outputs:' },
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      },
+      { type: 'prose', raw: 'Let me know what you think.' }
+    ])
+  })
+
+  it('preserves trailing newlines on trailing prose before a following block', () => {
+    expect(
+      firstTokenParts(`Video: ${view('clip.mp4')}\nSummary below\n# Details`)
+    ).toEqual([
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      },
+      { type: 'prose', raw: 'Summary below\n' }
+    ])
+  })
+
+  it('reverts an isolated bare image link to prose while splitting a later video line', () => {
+    expect(
+      firstTokenParts(
+        `Here is your image:\n${view('a.png')}\nAnd the clip:\nVideo: ${view('clip.mp4')}`
+      )
+    ).toEqual([
+      {
+        type: 'prose',
+        raw: `Here is your image:\n${view('a.png')}\nAnd the clip:`
+      },
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      }
+    ])
+  })
+
+  it.for([
+    {
+      name: 'single-newline intro above a bare lone image link',
+      input: `Here is your image:\n${view('a.png')}`
+    },
+    {
+      name: 'bare lone image link followed by prose',
+      input: `${view('a.png')}\nLet me know what you think.`
+    },
+    {
+      name: 'prose containing a colon and link on the same line',
+      input: `See the result here: ${view('clip.mp4')} and tell me what you think`
+    },
+    {
+      name: 'intro above two links on one labeled line',
+      input: `Here are your outputs:\nVideo: ${view('a.mp4')} ${view('b.mp4')}`
+    },
+    {
+      name: 'intro above a labeled URL with a trailing period',
+      input: `Here is your output:\nVideo: ${view('clip.mp4')}.`
+    },
+    {
+      name: 'intro above a code-span label',
+      input: `Here is your output:\n\`Video\`: ${view('clip.mp4')}`
+    },
+    {
+      name: 'intro above an e.g. label',
+      input: `Here is your output:\ne.g.: ${view('clip.mp4')}`
+    },
+    {
+      name: 'list mixing a labeled item and a prose item',
+      input: `- Video: ${view('clip.mp4')}\n- plain words`
+    }
+  ])('returns null for $name', ({ input }) => {
+    expect(firstTokenParts(input)).toBeNull()
   })
 })
 

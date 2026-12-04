@@ -155,6 +155,99 @@ describe('MarkdownStream', () => {
     expect(screen.queryByTestId('reply-video-preview')).not.toBeInTheDocument()
   })
 
+  it('splits a single-newline intro line above a labeled asset line into prose and preview', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    renderMarkdownStream({
+      props: {
+        text: `Here are your outputs:\nVideo: ${videoUrl}`
+      }
+    })
+
+    expect(screen.getByText('Here are your outputs:')).toBeInTheDocument()
+    expect(screen.getByTestId('reply-video-preview')).toHaveAttribute(
+      'src',
+      videoUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(
+      screen.getByRole('button', { name: 'Open video: Video' })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Video:/)).not.toBeInTheDocument()
+  })
+
+  it('splits a single-newline intro line above a bare video URL into prose and preview', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    renderMarkdownStream({
+      props: {
+        text: `Here is your video:\n${videoUrl}`
+      }
+    })
+
+    expect(screen.getByText('Here is your video:')).toBeInTheDocument()
+    expect(screen.getByTestId('reply-video-preview')).toHaveAttribute(
+      'src',
+      videoUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('keeps a single-newline intro above a bare lone image link as prose', () => {
+    const imageUrl =
+      'https://cloud.comfy.org/api/view?filename=frame.png&type=output'
+    const expectedUrl = imageUrl.replace(
+      'https://cloud.comfy.org',
+      window.location.origin
+    )
+    renderMarkdownStream({
+      props: {
+        text: `Here is your image:\n${imageUrl}`
+      }
+    })
+
+    expect(screen.getByText(/Here is your image:/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: expectedUrl })).toHaveAttribute(
+      'href',
+      expectedUrl
+    )
+    expect(screen.queryByTestId('reply-image-preview')).not.toBeInTheDocument()
+  })
+
+  it('splits an asset line followed by single-newline prose into preview and prose', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    renderMarkdownStream({
+      props: {
+        text: `Video: ${videoUrl}\nLet me know what you think.`
+      }
+    })
+
+    expect(screen.getByTestId('reply-video-preview')).toHaveAttribute(
+      'src',
+      videoUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(screen.getByText('Let me know what you think.')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Video:/)).not.toBeInTheDocument()
+  })
+
+  it('preserves a heading immediately following split trailing prose', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    renderMarkdownStream({
+      props: {
+        text: `Video: ${videoUrl}\nSummary below\n# Details`
+      }
+    })
+
+    expect(screen.getByTestId('reply-video-preview')).toBeInTheDocument()
+    expect(screen.getByText('Summary below')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Details' })
+    ).toBeInTheDocument()
+  })
+
   it('keeps asset previews when the message re-renders', () => {
     const assetUrl = 'https://cloud.comfy.org/api/view?filename=a.png'
     const text = `![gen](${assetUrl})`
