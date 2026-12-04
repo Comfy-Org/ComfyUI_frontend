@@ -190,15 +190,32 @@ export function registerAgentPanelExtension(): void {
       // A close or Skip on this page answers the startup offer for the scope
       // it happened in, so a held or late offer for that scope stays closed.
       // Another account or workspace signing in still gets its own offer.
-      const scopesEndedThisPage = new Set<string | null>()
+      // An answer given while the scope is still resolving belongs to the
+      // scope that resolves next, not to every later scope.
+      const scopesEndedThisPage = new Set<string>()
+      let endedBeforeScopeResolved = false
       tryOnScopeDispose(
         onAutomaticPanelOpensEnded(() => {
-          scopesEndedThisPage.add(introductionStore.scope)
+          const { scope } = introductionStore
+          if (scope === null) endedBeforeScopeResolved = true
+          else scopesEndedThisPage.add(scope)
         })
       )
-      const startupOfferAnswered = (): boolean =>
-        scopesEndedThisPage.has(null) ||
-        scopesEndedThisPage.has(introductionStore.scope)
+      watch(
+        () => introductionStore.scope,
+        (scope) => {
+          if (scope === null || !endedBeforeScopeResolved) return
+          endedBeforeScopeResolved = false
+          scopesEndedThisPage.add(scope)
+        },
+        { flush: 'sync' }
+      )
+      const startupOfferAnswered = (): boolean => {
+        const { scope } = introductionStore
+        return scope === null
+          ? endedBeforeScopeResolved
+          : scopesEndedThisPage.has(scope)
+      }
       whenever(
         () => dialogStore.isDialogOpen(CONSENT_DIALOG_KEY),
         () => {
@@ -273,6 +290,7 @@ export function registerAgentPanelExtension(): void {
         dropHold()
         agentPanelStore.suppressRestoredOpen()
         let shownOverClosedPanel = false
+        let cardShown = false
         void withConsent(
           'first_load',
           () => {
@@ -283,11 +301,20 @@ export function registerAgentPanelExtension(): void {
           },
           {
             canShow: () => {
+              // The panel can be closed while this offer waits on consent.
+              // Later passes are retries of a card the user already saw.
+              if (!cardShown && startupOfferAnswered()) {
+                reportOfferExit('activation_window_complete', 'offer')
+                return false
+              }
               const held = screenHolder()
               if (held) holdOffer(held)
               const showing =
                 held === null && agentPanelStore.enabled && !sessionEnded()
-              if (showing) shownOverClosedPanel = !agentPanelStore.isOpen
+              if (showing) {
+                cardShown = true
+                shownOverClosedPanel = !agentPanelStore.isOpen
+              }
               return showing
             }
           }
