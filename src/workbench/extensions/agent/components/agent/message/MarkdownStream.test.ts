@@ -106,7 +106,7 @@ describe('MarkdownStream', () => {
       imageUrl.replace('https://cloud.comfy.org', window.location.origin)
     )
     expect(
-      screen.getByRole('button', { name: 'Open video Video' })
+      screen.getByRole('button', { name: 'Open video: Video' })
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Image' })).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('MarkdownStream', () => {
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Open video Output' })
+      screen.getByRole('button', { name: 'Open video: Output' })
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Frame' })).toBeInTheDocument()
   })
