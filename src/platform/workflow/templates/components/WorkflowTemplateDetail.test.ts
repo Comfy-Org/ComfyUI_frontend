@@ -321,11 +321,11 @@ describe('WorkflowTemplateDetail', () => {
     await user.click(
       screen.getByRole('button', { name: 'Download downloadable.safetensors' })
     )
-    const retry = screen.getByRole('button', {
-      name: 'Retry download for failed.safetensors'
-    })
-    expect(retry).toHaveTextContent('Retry')
-    await user.click(retry)
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Retry download for failed.safetensors'
+      })
+    )
 
     expect(emitted()['download-model']).toEqual([
       ['download-this-model'],
@@ -537,11 +537,11 @@ describe('WorkflowTemplateDetail', () => {
     expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
   })
   it.for([
-    ['error', true],
-    ['cancelled', false]
+    ['error', 'img', 'Download failed'],
+    ['cancelled', 'text', 'Cancelled']
   ] as const)(
-    'explains a %s download to the control that can act on it',
-    ([reason, explained]) => {
+    'marks a %s download and offers Retry on its row',
+    ([reason, kind, label]) => {
       renderDetail({
         renderedGroups: [
           {
@@ -563,15 +563,16 @@ describe('WorkflowTemplateDetail', () => {
         ]
       })
 
-      const retry = screen.getByRole('button', {
-        name: 'Retry download for failed.safetensors'
-      })
-      // Only Retry can be focused, so it carries the description.
-      expect(retry).toHaveAccessibleDescription(
-        explained
-          ? "The download couldn't be completed. Use Retry to try again."
-          : ''
-      )
+      expect(
+        kind === 'img'
+          ? screen.getByRole('img', { name: label })
+          : screen.getByText(label)
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', {
+          name: 'Retry download for failed.safetensors'
+        })
+      ).toBeInTheDocument()
     }
   )
   it('keeps focus in the row when a download request replaces its button', async () => {
@@ -629,9 +630,12 @@ describe('WorkflowTemplateDetail', () => {
       renderedGroups: [{ id: 'models', label: 'Models', rows: [failed] }]
     })
 
-    const retry = screen.getByRole('button', { name: /^Retry/ })
+    const user = userEvent.setup()
+    const retry = screen.getByRole('button', {
+      name: 'Retry download for model.safetensors'
+    })
     retry.focus()
-    await userEvent.click(retry)
+    await user.click(retry)
 
     await rerender({
       groups: [

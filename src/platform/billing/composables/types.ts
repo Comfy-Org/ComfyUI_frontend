@@ -120,6 +120,7 @@ export interface BalanceInfo {
   currency: string
   effectiveBalanceMicros?: number
   effectiveBalanceAuthoritative?: boolean
+  pendingChargesCents?: number
   prepaidBalanceMicros?: number
   cloudCreditBalanceMicros?: number
   /** Served display-only plan remainder in cents; absent when omitted. */

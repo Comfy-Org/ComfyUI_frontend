@@ -18,6 +18,8 @@ export function useCreditsCardCopy() {
     unavailable: t(`${k}.unavailable`),
     tryAgain: t('workspacePanel.billingTab.tryAgain'),
     overdrawn: (count, credits) => t(`${k}.overdrawn`, { count }, credits),
+    pendingUsage: (count, credits) =>
+      t(`${k}.pendingUsage`, { count }, credits),
     plan: t(`${k}.plan`),
     planTooltip: t(`${k}.planTooltip`),
     planOfPool: t(`${k}.planOfPool`, {
@@ -42,6 +44,8 @@ export function useCreditsBreakdownCopy() {
   return computed<CreditsBreakdownCopy>(() => ({
     planCredits: t('profileMenu.planCredits'),
     topUpCredits: t('profileMenu.topUpCredits'),
+    pendingUsage: (count, credits) =>
+      t(`${k}.pendingUsage`, { count }, credits),
     planOfPool: t(`${k}.planOfPool`, {
       remaining: '{remaining}',
       total: '{total}'
