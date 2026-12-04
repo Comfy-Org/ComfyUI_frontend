@@ -1,6 +1,6 @@
 import type { Rule } from './astTypes'
 
-const DIRECTIVE = /^[/*\s]*@ts-expect-error(?![\w-])(?<description>.*)$/s
+const DIRECTIVE = /^[/*\s]*@ts-expect-error(?<description>.*)$/s
 const TEST_FILE = /\.test\.tsx?$/
 const MINIMUM_DESCRIPTION_LENGTH = 3
 

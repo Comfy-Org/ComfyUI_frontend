@@ -57,6 +57,12 @@ const consumer = '// @ts-expect-error inside generated source'
         errors: [{ messageId: 'outsideTest' }]
       },
       {
+        name: 'directive with a suffix the compiler still honours',
+        filename: 'a.ts',
+        code: `// @ts-expect-error-explanation\nconst n: number = 'x'`,
+        errors: [{ messageId: 'outsideTest' }]
+      },
+      {
         name: 'block comment directive',
         filename: 'a.ts',
         code: `/* @ts-expect-error */\nconst n: number = 'x'`,
