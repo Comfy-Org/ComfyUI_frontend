@@ -9,12 +9,24 @@ import {
   withUserHiddenOverride
 } from '@/types/widgetVisibility'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { WidgetVisibilityComponent } from '@comfyorg/graph-model/widgetVisibility'
 
 export type NodeWidgetsList = Array<{ node: LGraphNode; widget: IBaseWidget }>
 export type NodeWidgetsListList = Array<{
   node: LGraphNode
   widgets: NodeWidgetsList
 }>
+
+/** Panel-facing visibility of a widget, with this node's user Hide applied. */
+export function effectiveWidgetVisibility(
+  node: LGraphNode,
+  widget: IBaseWidget
+): WidgetVisibilityComponent {
+  const visibility = widget.visibility ?? deriveWidgetVisibility(widget)
+  return node.isSubgraphNode() && node.isInputHidden(widget.name)
+    ? withUserHiddenOverride(visibility)
+    : visibility
+}
 
 export function computedSectionDataList(nodes: MaybeRefOrGetter<LGraphNode[]>) {
   const settingStore = useSettingStore()
@@ -29,13 +41,11 @@ export function computedSectionDataList(nodes: MaybeRefOrGetter<LGraphNode[]>) {
       const shownWidgets = widgets
         .filter((w) =>
           isWidgetVisibleOnSurface(
-            node.isSubgraphNode() && node.isInputHidden(w.name)
-              ? withUserHiddenOverride(
-                  w.visibility ?? deriveWidgetVisibility(w)
-                )
-              : (w.visibility ?? deriveWidgetVisibility(w)),
+            effectiveWidgetVisibility(node, w),
             'panel',
-            { showAdvanced: includesAdvanced.value }
+            {
+              showAdvanced: includesAdvanced.value
+            }
           )
         )
         .map((widget) => ({ node, widget }))

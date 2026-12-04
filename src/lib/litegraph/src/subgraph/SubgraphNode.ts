@@ -543,6 +543,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (id && !this.inputs.some((i) => i !== input && i.widgetId === id))
       store.removeNodeWidgetOrder(id)
 
+    this._hiddenInputNames.delete(input.name)
     input.pos = undefined
     input.widget = undefined
     input.widgetId = undefined
@@ -1305,8 +1306,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     }
 
     const hiddenInputs = this.inputs
+      .filter(
+        (input) => input.widgetId && this._hiddenInputNames.has(input.name)
+      )
       .map((input) => input.name)
-      .filter((name) => this._hiddenInputNames.has(name))
     if (hiddenInputs.length === 0) {
       delete serializedProperties.hiddenInputs
     } else {

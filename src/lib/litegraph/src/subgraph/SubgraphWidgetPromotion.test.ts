@@ -399,6 +399,24 @@ describe('Hide input', () => {
     expect(host.isWidgetVisible(widget)).toBe(true)
   })
 
+  it('forgets a hidden input when its promotion is demoted', async () => {
+    const { subgraph, targets } = createTextSubgraph()
+    const { host } = addHost(subgraph, 'edited-73')
+    host.hideInput('value')
+
+    subgraph.inputNode.slots[0].disconnect()
+    await Promise.resolve()
+
+    expect(host.isInputHidden('value')).toBe(false)
+    expect(host.serialize().properties).not.toHaveProperty('hiddenInputs')
+
+    const input = targets[0].node.inputs[0]
+    subgraph.inputNode.slots[0].connect(input, targets[0].node)
+    const widget = host.inputs[0]._widget
+    assert.exists(widget)
+    expect(host.isWidgetVisible(widget)).toBe(true)
+  })
+
   it('does not hide a new socket that reuses a name missing at load', () => {
     const { subgraph } = createTextSubgraph()
     const { host } = addHost(subgraph, 'edited-73')
