@@ -79,6 +79,82 @@ describe('MarkdownStream', () => {
     expect(screen.getByRole('button', { name: 'flux.png' })).toBeInTheDocument()
   })
 
+  it('renders labeled video and image lines as inline previews without stray labels', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    const imageUrl =
+      'https://cloud.comfy.org/api/view?filename=frame.png&type=output'
+    renderMarkdownStream({
+      props: {
+        text: [
+          'Here are your outputs:',
+          '',
+          `Video: ${videoUrl}`,
+          '',
+          `Image: ${imageUrl}`
+        ].join('\n')
+      }
+    })
+
+    expect(screen.getByText('Here are your outputs:')).toBeInTheDocument()
+    expect(screen.getByTestId('reply-video-preview')).toHaveAttribute(
+      'src',
+      videoUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(screen.getByTestId('reply-image-preview')).toHaveAttribute(
+      'src',
+      imageUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(
+      screen.getByRole('button', { name: 'Open video Video' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Image' })).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Video:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Image:/)).not.toBeInTheDocument()
+  })
+
+  it('renders bold and list-item labeled assets as inline previews', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    const imageUrl =
+      'https://cloud.comfy.org/api/view?filename=frame.png&type=output'
+    renderMarkdownStream({
+      props: {
+        text: [`- **Output:** ${videoUrl}`, `- **Frame:** ${imageUrl}`].join(
+          '\n'
+        )
+      }
+    })
+
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Open video Output' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Frame' })).toBeInTheDocument()
+  })
+
+  it('keeps prose containing a colon and an asset URL as a hyperlink', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    const expectedUrl = videoUrl.replace(
+      'https://cloud.comfy.org',
+      window.location.origin
+    )
+    renderMarkdownStream({
+      props: {
+        text: `See the result here: ${videoUrl} and tell me what you think`
+      }
+    })
+
+    expect(screen.getByRole('link', { name: expectedUrl })).toHaveAttribute(
+      'href',
+      expectedUrl
+    )
+    expect(screen.queryByTestId('reply-video-preview')).not.toBeInTheDocument()
+  })
+
   it('keeps asset previews when the message re-renders', () => {
     const assetUrl = 'https://cloud.comfy.org/api/view?filename=a.png'
     const text = `![gen](${assetUrl})`

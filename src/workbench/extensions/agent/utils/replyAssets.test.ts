@@ -434,6 +434,200 @@ describe('tokenReplyAssets', () => {
     const a = view('a.png')
     expect(firstTokenAssets(`- [${a}](${a})\n- plain words`)).toBeNull()
   })
+
+  it.for([
+    {
+      name: 'labeled image bare URL',
+      input: `Image: ${view('a.png')}`,
+      expected: {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Image'
+      }
+    },
+    {
+      name: 'labeled image markdown link',
+      input: `Image: [a.png](${view('a.png')})`,
+      expected: {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Image'
+      }
+    },
+    {
+      name: 'labeled video bare URL',
+      input: `Video: ${view('clip.mp4')}`,
+      expected: {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Video'
+      }
+    },
+    {
+      name: 'bold label with colon inside',
+      input: `**Output:** ${view('clip.mp4')}`,
+      expected: {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Output'
+      }
+    },
+    {
+      name: 'bold label with colon outside',
+      input: `**Output**: ${view('a.png')}`,
+      expected: {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Output'
+      }
+    },
+    {
+      name: 'italic label',
+      input: `*Final preview:* ${view('clip.mp4')}`,
+      expected: {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Final preview'
+      }
+    },
+    {
+      name: 'labeled list item',
+      input: `- Video: ${view('clip.mp4')}`,
+      expected: {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Video'
+      }
+    },
+    {
+      name: '4-word 40-char boundary label',
+      input: `Final generated video clip0123456789abcd: ${view('clip.mp4')}`,
+      expected: {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Final generated video clip0123456789abcd'
+      }
+    },
+    {
+      name: 'labeled image syntax with empty alt',
+      input: `Image: ![](${view('a.png')})`,
+      expected: {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Image'
+      }
+    },
+    {
+      name: 'labeled image syntax with explicit alt',
+      input: `Image: ![Hero frame](${view('a.png')})`,
+      expected: {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Hero frame'
+      }
+    }
+  ])('converts $name to a labeled preview asset', ({ input, expected }) => {
+    expect(firstTokenAssets(input)).toEqual([expected])
+  })
+
+  it('converts consecutive labeled lines in one paragraph', () => {
+    expect(
+      firstTokenAssets(`Image: ${view('a.png')}\nVideo: ${view('clip.mp4')}`)
+    ).toEqual([
+      {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Image'
+      },
+      {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Video'
+      }
+    ])
+  })
+
+  it('converts a list of labeled assets', () => {
+    expect(
+      firstTokenAssets(
+        `- **Video:** ${view('clip.mp4')}\n- **Image:** ${view('a.png')}`
+      )
+    ).toEqual([
+      {
+        url: view('clip.mp4'),
+        filename: 'clip.mp4',
+        kind: 'video',
+        label: 'Video'
+      },
+      {
+        url: view('a.png'),
+        filename: 'a.png',
+        kind: 'image',
+        label: 'Image'
+      }
+    ])
+  })
+
+  it.for([
+    {
+      name: 'prose with trailing text after the URL',
+      input: `See the result here: ${view('clip.mp4')} and tell me what you think`
+    },
+    {
+      name: 'long sentence with a colon',
+      input: `Here is the generated video you asked for: ${view('clip.mp4')}`
+    },
+    {
+      name: 'label with more than four words',
+      input: `One two three four five: ${view('clip.mp4')}`
+    },
+    {
+      name: 'label longer than 40 characters',
+      input: `${'a'.repeat(41)}: ${view('clip.mp4')}`
+    },
+    {
+      name: 'sentence before a colon label',
+      input: `Done. Video: ${view('clip.mp4')}`
+    },
+    {
+      name: 'two links on one labeled line',
+      input: `Video: ${view('a.mp4')} ${view('b.mp4')}`
+    },
+    {
+      name: 'non-asset view URL',
+      input: `Video: ${view('notes.txt')}`
+    },
+    {
+      name: 'non-asset external URL',
+      input: 'Docs: https://docs.comfy.org/getting-started'
+    },
+    {
+      name: 'label without a trailing colon',
+      input: `Video ${view('clip.mp4')}`
+    },
+    {
+      name: 'empty label before a colon',
+      input: `: ${view('clip.mp4')}`
+    },
+    {
+      name: 'prose line followed by a labeled asset line in the same paragraph',
+      input: `Here is your output:\nVideo: ${view('clip.mp4')}`
+    }
+  ])('keeps $name as prose', ({ input }) => {
+    expect(firstTokenAssets(input)).toBeNull()
+  })
 })
 
 describe('replyAssetResultItem', () => {
