@@ -69,6 +69,8 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 /**
  * Which of the workspace's deployments, and Comfy Cloud, can run the open
  * workflow. Off, it loads nothing, asks nothing and marks nothing.
+ * isChecking holds from each new check until it answers with no unknown
+ * deployment, answers its first re-check, or fails.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -144,6 +146,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     compatibility: DeploymentCompatibility
     rechecked: boolean
   } | null>(null)
+  const settledKey = shallowRef<string | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
 
@@ -167,6 +170,9 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           )
           if (check !== latestCheck) return
           answer.value = { key, compatibility, rechecked: attempt > 0 }
+          if (!hasUnknownDeployment(compatibility) || attempt > 0) {
+            settledKey.value = key
+          }
           if (
             hasUnknownDeployment(compatibility) &&
             attempt < UNKNOWN_RECHECK_DELAYS_MS.length
@@ -177,6 +183,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             )
           }
         } catch (error) {
+          if (check === latestCheck) settledKey.value = key
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
@@ -220,6 +227,10 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     return missingMark(entry.missing_node_types)
   }
 
+  const isChecking = computed(
+    () => requestKey.value !== null && settledKey.value !== requestKey.value
+  )
+
   const deploymentsThatRunIt = computed<(string | null)[] | null>(() => {
     if (compatibility.value === null) return null
     return [null, ...deployments.value.map((d) => d.deployment_id)].filter(
@@ -227,5 +238,5 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
   })
 
-  return { compatibility, markFor, deploymentsThatRunIt }
+  return { compatibility, markFor, isChecking, deploymentsThatRunIt }
 })

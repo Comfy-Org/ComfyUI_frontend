@@ -26,6 +26,7 @@ const MISSING: DeploymentCompatibilityMark = {
 
 const needsDeployment = ref(true)
 const marks = ref<Record<string, DeploymentCompatibilityMark | null>>({})
+const checking = ref(false)
 
 function loadDeployments(names: string[]) {
   useDeploymentPickStore().state = reduceDeploymentPick(
@@ -47,12 +48,14 @@ function loadDeployments(names: string[]) {
 beforeEach(() => {
   needsDeployment.value = true
   marks.value = { cloud: MISSING }
+  checking.value = false
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
     computed(() => needsDeployment.value)
   )
   vi.mocked(useDeploymentCompatibility).mockReturnValue({
     compatibility: computed(() => null),
     markFor: (id: string | null) => marks.value[id ?? 'cloud'] ?? null,
+    isChecking: computed(() => checking.value),
     deploymentsThatRunIt: computed(() => null)
   })
   vi.mocked(openWorkflowForCheck).mockReturnValue({
@@ -108,6 +111,37 @@ describe('useIssuesToastBuildOffer', () => {
       'Sketch Lab': MISSING,
       'Portrait Studio': { kind: 'unknown' }
     }
+
+    expect(useIssuesToastBuildOffer().offer.value).toBeNull()
+  })
+
+  it('shows the offer checking while the check has not settled what to offer', () => {
+    loadDeployments(['Sketch Lab', 'Portrait Studio'])
+    checking.value = true
+    marks.value = {
+      ...marks.value,
+      'Sketch Lab': MISSING,
+      'Portrait Studio': { kind: 'unknown' }
+    }
+
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'checking'
+    })
+  })
+
+  it('shows the offer checking before the check first answers', () => {
+    loadDeployments(['Sketch Lab'])
+    checking.value = true
+    marks.value = {}
+
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'checking'
+    })
+  })
+
+  it('offers nothing once the check settles that Comfy Cloud runs the workflow', () => {
+    loadDeployments(['Sketch Lab'])
+    marks.value = { cloud: RUNS, 'Sketch Lab': MISSING }
 
     expect(useIssuesToastBuildOffer().offer.value).toBeNull()
   })

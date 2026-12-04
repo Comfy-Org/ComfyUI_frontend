@@ -13,13 +13,14 @@ import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeployment
 export type IssuesToastBuildOffer =
   | { kind: 'switch'; buildName: string }
   | { kind: 'create' }
+  | { kind: 'checking' }
 
-/** The Custom Build the issues toast offers for the open workflow's missing nodes, or null; open shows the workflow deployment dialog. */
+/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open shows the workflow deployment dialog. */
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
   const missingNodesErrorStore = useMissingNodesErrorStore()
-  const { markFor } = useDeploymentCompatibility()
+  const { markFor, isChecking } = useDeploymentCompatibility()
 
   const offer = computed<IssuesToastBuildOffer | null>(() => {
     if (!needsDeployment.value) return null
@@ -40,7 +41,8 @@ export function useIssuesToastBuildOffer() {
         buildName: fullDeploymentLabel(workflowOffer.choices[0].deployment)
       }
     }
-    return workflowOffer.kind === 'noneRunIt' ? { kind: 'create' } : null
+    if (workflowOffer.kind === 'noneRunIt') return { kind: 'create' }
+    return isChecking.value ? { kind: 'checking' } : null
   })
 
   function open() {

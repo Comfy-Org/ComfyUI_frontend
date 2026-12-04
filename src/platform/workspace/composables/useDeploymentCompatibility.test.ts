@@ -602,6 +602,56 @@ describe('useDeploymentCompatibility', () => {
     })
   })
 
+  it('is checking until a deployment it could not check answers its first re-check', async () => {
+    vi.useFakeTimers()
+    const { isChecking } = setup()
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('stops checking once it answers for every deployment', async () => {
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: answer.deployments.filter(
+        ({ deployment_id }) => deployment_id !== 'dep-building'
+      )
+    })
+    const { isChecking } = setup()
+    expect(isChecking.value).toBe(true)
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+  })
+
+  it('stops checking when the check fails', async () => {
+    const failure = Promise.reject(new Error('503'))
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValueOnce(
+      failure
+    )
+    const { isChecking } = setup()
+    await failure.catch(() => {})
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+  })
+
+  it('is checking again when another workflow opens', async () => {
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: []
+    })
+    const { isChecking } = setup()
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+
+    hoisted.rootGraph = graph({ type: 'KSampler' })
+    __dispatchGraphChanged()
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(true))
+  })
+
   it('starts the rechecks over for a new request and drops the old request’s pending recheck', async () => {
     vi.useFakeTimers()
     setup()
@@ -794,7 +844,7 @@ describe('useDeploymentCompatibility', () => {
       false
     useDeploymentPickStore().state = { phase: 'idle' }
 
-    const { markFor } = setup()
+    const { markFor, isChecking } = setup()
     __dispatchGraphChanged()
     await nextTick()
 
@@ -802,6 +852,7 @@ describe('useDeploymentCompatibility', () => {
     expect(workspaceApi.checkDeploymentCompatibility).not.toHaveBeenCalled()
     expect(hoisted.rootGraphReads).toBe(0)
     expect(markFor(null)).toBeNull()
+    expect(isChecking.value).toBe(false)
   })
 
   it('drops the marks when its switch turns off mid-session', async () => {
