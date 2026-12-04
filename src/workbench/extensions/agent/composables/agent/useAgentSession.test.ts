@@ -58,7 +58,6 @@ import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/a
 import { useAgentSendGateStore } from '@/workbench/extensions/agent/stores/agent/agentSendGateStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
-import { selectedNodeKey } from './useCanvasSelection'
 import type { SelectedNode } from './useCanvasSelection'
 import type {
   AgentEventSource,
@@ -8257,13 +8256,10 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
-  it('(h2b) node_ids match the locator keys the chip UI renders for the same tags', async () => {
-    // Regression guard for PM-680: what the chip UI keys/identifies each tag by
-    // (selectedNodeKey, used for the chip's :key and its remove handler) must be
-    // exactly what rides in the outbound selection.node_ids, so the agent
-    // operates on the same nodes the chips visibly represent.
+  it('(h2b) sends subgraph nodes qualified and root nodes by their raw id', async () => {
     const rest = fakeRest()
     const session = useAgentSession({ rest, events: fakeEvents().source })
+    const remappedId = 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
     const tags: SelectedNode[] = [
       {
         id: '3',
@@ -8271,21 +8267,25 @@ describe('useAgentSession (v1 composition root)', () => {
         title: 'Root node'
       },
       {
-        // Same bare id as a node in a different subgraph instance would carry;
-        // only the locator-qualified key disambiguates them.
         id: '3',
         locatorId: createNodeLocatorId(
           '00000000-0000-0000-0000-000000000002',
           toNodeId('3')
         ),
         title: 'Subgraph node'
+      },
+      {
+        id: remappedId,
+        locatorId: createNodeLocatorId(null, toNodeId(remappedId)),
+        title: 'Inserted node'
       }
     ]
     session.start()
     await session.sendMessage('explain', undefined, tags)
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
-    const renderedChipKeys = tags.map(selectedNodeKey)
-    expect(body.selection).toEqual({ node_ids: renderedChipKeys })
+    expect(body.selection).toEqual({
+      node_ids: ['3', '00000000-0000-0000-0000-000000000002:3', remappedId]
+    })
   })
 
   it('(h2b) identifies the workflow that owns the selected nodes', async () => {
