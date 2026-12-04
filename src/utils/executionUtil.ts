@@ -383,7 +383,6 @@ function removeLinksToMissingNodes(output: ComfyApiWorkflow): void {
   }
 }
 
-/** Judges the prompt's own values, not the live graph. */
 export function dropUnpickedBranches(output: ComfyApiWorkflow): void {
   const nodes = Object.entries(output)
   if (!nodes.some(([, node]) => node.class_type === BRANCH_NODE_TYPE)) return
