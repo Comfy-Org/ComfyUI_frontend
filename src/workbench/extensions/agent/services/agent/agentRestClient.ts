@@ -685,6 +685,18 @@ function getNextPageCursor(
   return { ok: true, cursor }
 }
 
+function reportLaterOffsetPageFailure(
+  pageQuery: string,
+  cause: unknown
+): boolean {
+  if (!pageQuery.startsWith('&offset=')) return false
+  reportError(cause, {
+    surface: 'agent',
+    errorType: 'agent_cloud_workflow_later_page_failed'
+  })
+  return true
+}
+
 function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
   const seenCursors = new Set<string>()
   const offsetIds = new Set<string>()
@@ -1003,7 +1015,8 @@ export function createAgentRestClient() {
             cause: rememberAgentRequestFailure(result.cause, route)
           },
           items,
-          retainItemsOnFailure
+          reportLaterOffsetPageFailure(pageQuery, result.cause) ||
+            retainItemsOnFailure
         )
       const page = result.value
       const pageItems = itemsOf(page)

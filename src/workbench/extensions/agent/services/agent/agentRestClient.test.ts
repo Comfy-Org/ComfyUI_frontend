@@ -498,18 +498,21 @@ describe('agentRestClient route + method', () => {
         pagination: { offset, limit: 100, total: 3, has_more: hasMore }
       })
     respond(page(0, ['wf-1', 'wf-2'], true))
-    respond(page(2, ['wf-2', 'wf-3'], false))
+    respond(page(2, ['wf-2', 'wf-3'], true))
+    respond(page(4, ['wf-4'], false))
 
     const listing = await makeClient().listCloudWorkflows()
 
     expect(vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)).toEqual([
       '/workflows?limit=100',
-      '/workflows?limit=100&offset=2'
+      '/workflows?limit=100&offset=2',
+      '/workflows?limit=100&offset=4'
     ])
     expect(listing.entries.map(({ id }) => id)).toEqual([
       'wf-1',
       'wf-2',
-      'wf-3'
+      'wf-3',
+      'wf-4'
     ])
     expect(listing.complete).toBe(true)
   })
@@ -535,6 +538,26 @@ describe('agentRestClient route + method', () => {
       expect(listing.complete).toBe(false)
     }
   )
+
+  it('keeps the pages already read when a later offset page fails', async () => {
+    respond(
+      jsonResponse(200, {
+        data: [{ id: 'wf-1', name: 'one' }],
+        pagination: { offset: 0, limit: 100, total: 2, has_more: true }
+      })
+    )
+    const cause = new TypeError('Failed to fetch')
+    vi.mocked(api.fetchApi).mockRejectedValueOnce(cause)
+
+    const listing = await makeClient().listCloudWorkflows()
+
+    expect(listing.entries.map(({ id }) => id)).toEqual(['wf-1'])
+    expect(listing.complete).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(cause, {
+      surface: 'agent',
+      errorType: 'agent_cloud_workflow_later_page_failed'
+    })
+  })
 
   it('stops when pagination cycles through previously seen cursors', async () => {
     for (const cursor of ['a', 'b', 'a']) {
