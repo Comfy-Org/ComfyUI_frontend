@@ -12,6 +12,10 @@ import {
 } from './modelSelectionState'
 
 vi.mock(import('@/scripts/api'))
+const region = vi.hoisted(() => ({ inChina: false }))
+vi.mock(import('@comfyorg/account-ui/auth/regionProbe'), () => ({
+  isInChina: vi.fn(async () => region.inChina)
+}))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
 const fetchApi = vi.mocked(api.fetchApi)
@@ -143,6 +147,7 @@ describe('agentModelSelectionStore', () => {
   beforeEach(() => {
     vi.useRealTimers()
     fetchApi.mockReset()
+    region.inChina = false
   })
 
   it('loads features for a blank chat and defaults to server default_selection with no turn override', async () => {
@@ -447,6 +452,89 @@ describe('agentModelSelectionStore', () => {
     expect(await store.save('default')).toEqual({ status: 'saved' })
     expect(store.selectedId).toBe('default')
     expect(store.turnModelSelection).toBeUndefined()
+  })
+
+  describe('mainland China default', () => {
+    function mockPreferenceRoutes(features: AgentModelFeatures) {
+      fetchApi.mockImplementation(async (route, init) => {
+        if (init?.method === 'GET') return jsonResponse(200, features)
+        if (route === '/agent/model-preference' && init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { option_id: string }
+          return jsonResponse(200, { selection: body.option_id })
+        }
+        return jsonResponse(404, { error: 'unexpected route' })
+      })
+    }
+
+    function preferencePuts() {
+      return fetchApi.mock.calls.filter(
+        ([route, init]) =>
+          route === '/agent/model-preference' && init?.method === 'PUT'
+      )
+    }
+
+    it('saves Fast as the visible preference for a China caller with no saved choice', async () => {
+      region.inChina = true
+      mockPreferenceRoutes(dialFeatures())
+      const store = useAgentModelSelectionStore()
+
+      await store.load(null)
+      await vi.waitFor(() => expect(store.selectedId).toBe('fast'))
+
+      expect(store.selectionSource).toBe('saved_default')
+      expect(store.turnModelSelection).toEqual({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      })
+      expect(preferencePuts()).toHaveLength(1)
+    })
+
+    it('keeps a saved choice for a China caller', async () => {
+      region.inChina = true
+      mockPreferenceRoutes(
+        dialFeatures({
+          selected: { selection: 'default', source: 'saved_default' }
+        })
+      )
+      const store = useAgentModelSelectionStore()
+
+      await store.load(null)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.selectedId).toBe('default')
+      expect(preferencePuts()).toHaveLength(0)
+    })
+
+    it('leaves callers outside China on the server default', async () => {
+      mockPreferenceRoutes(dialFeatures())
+      const store = useAgentModelSelectionStore()
+
+      await store.load(null)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.selectedId).toBe('default')
+      expect(preferencePuts()).toHaveLength(0)
+    })
+
+    it('does nothing when Fast is not offered or the load is for a thread', async () => {
+      region.inChina = true
+      const features = dialFeatures()
+      mockPreferenceRoutes({
+        ...features,
+        selections: features.selections?.filter((o) => o.id !== 'fast')
+      })
+      const store = useAgentModelSelectionStore()
+      await store.load(null)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(store.selectedId).toBe('default')
+
+      store.reset()
+      mockPreferenceRoutes(dialFeatures())
+      await store.load('thread-1')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(store.selectedId).toBe('default')
+      expect(preferencePuts()).toHaveLength(0)
+    })
   })
 
   it('re-targets a parked blank-chat pick to the adopted thread without resetting threadId to null', async () => {
