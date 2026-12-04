@@ -15,6 +15,7 @@ import { watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -22,9 +23,10 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
+const { flags } = useFeatureFlags()
 
 watch(
-  () => workspaceStore.activeWorkspaceId,
+  () => [workspaceStore.activeWorkspaceId, flags.projectsEnabled],
   () => void projectsStore.load(),
   { immediate: true }
 )

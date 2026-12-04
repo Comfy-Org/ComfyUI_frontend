@@ -41,6 +41,21 @@ beforeEach(() => {
 })
 
 describe('CreateProjectButton', () => {
+  it('loads the quota when projects is turned on after mount', async () => {
+    const flags = vi.mocked(useFeatureFlags().flags)
+    flags.projectsEnabled = false
+    vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
+    render(CreateProjectButton, { global: { plugins: [i18n] } })
+    expect(projectsApi.list).not.toHaveBeenCalled()
+
+    flags.projectsEnabled = true
+
+    expect(
+      await screen.findByRole('button', { name: 'projects.newProject' })
+    ).toBeTruthy()
+    expect(projectsApi.list).toHaveBeenCalled()
+  })
+
   it('opens the create form when the plan allows another project', async () => {
     vi.mocked(useDialogStore().showDialog).mockReturnValue(undefined!)
     const user = await renderButton()
