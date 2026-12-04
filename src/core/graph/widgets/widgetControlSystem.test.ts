@@ -157,6 +157,19 @@ describe('value control queue hooks', () => {
     expect([promotedSeed(first), promotedSeed(second)]).toEqual([12, 11])
   })
 
+  it('advances a promoted widget whose control was renamed', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, control } = addSeedNode(subgraph)
+    promote(host, node)
+    control.name = 'seed_control'
+
+    runAfterQueue(control)
+
+    expect(promotedSeed(host)).toBe(11)
+  })
+
   it('advances only the outermost host through nested promotion', () => {
     const rootGraph = createTestRootGraph()
     const inner = createTestSubgraph({ rootGraph })

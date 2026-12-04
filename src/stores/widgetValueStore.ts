@@ -565,6 +565,9 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     widgets.delete(oldId)
     entity.state.name = name
     widgets.set(newId, entity)
+    for (const { render } of widgets.values()) {
+      if (render.control === oldId) render.control = newId
+    }
     components.move(oldId, newId)
     if (index === -1) order.push(newId)
     else order.splice(index, 1, newId)
