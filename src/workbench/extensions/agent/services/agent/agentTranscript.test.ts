@@ -88,6 +88,16 @@ describe('normalizeAgentTranscript', () => {
       'wf-a'
     )
   })
+
+  it('restores the latest workflow target from an assistant row when no user row exists', () => {
+    const assistant = {
+      ...row(1, 'assistant', 'turn-agent', 'Want me to wire it up?', 'row-1'),
+      workflow_id: 'wf-agent-started'
+    }
+    expect(normalizeAgentTranscript([assistant]).latestWorkflowId).toBe(
+      'wf-agent-started'
+    )
+  })
   it('orders rows by sequence and groups them by stable turn identity', () => {
     const transcript = normalizeAgentTranscript([
       row(4, 'assistant', 'turn-b', 'Second reply', 'row-4'),
@@ -784,6 +794,22 @@ describe('normalizeAgentTranscript', () => {
     expect(transcript.pending?.messageId).toBe('row-1')
   })
 
+  it('keeps one authoritative card when multiple rows repeat the same ask', () => {
+    const first = row(1, 'assistant', 'turn-a', '', 'row-1')
+    const second = row(2, 'assistant', 'turn-a', '', 'row-2')
+
+    const transcript = normalizeAgentTranscript(
+      zAgentMessages.parse([
+        { ...first, status: 'streaming', pending_ask: pendingAsk('ask_user') },
+        { ...second, status: 'streaming', pending_ask: pendingAsk('ask_user') }
+      ])
+    )
+
+    expect(
+      transcript.messages[0].parts.filter((part) => part.type === 'askUser')
+    ).toHaveLength(1)
+  })
+
   it('drops a pending ask_user card from a streaming row a later turn retired', () => {
     const asked = row(1, 'assistant', 'turn-a', '', 'row-1')
     const transcript = normalizeAgentTranscript([
@@ -865,7 +891,7 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  it('keeps an older available approval when the newest streaming row has none', () => {
+  it('keeps the pending ask attached to an earlier row of the live turn', () => {
     const first = row(1, 'assistant', 'turn-a', '', 'row-1')
     first.status = 'streaming'
     first.pending_ask = {
@@ -883,21 +909,17 @@ describe('normalizeAgentTranscript', () => {
     second.pending_ask = {
       ...first.pending_ask,
       message_id: 'row-2',
-      ask_id: 'ask-retired'
+      ask_id: 'ask-latest'
     }
     const latest = row(3, 'assistant', 'turn-a', '', 'row-3')
     latest.status = 'streaming'
 
-    const transcript = normalizeAgentTranscript(
-      [first, second, latest],
-      (askId) => askId === 'ask-retired',
-      (askId) => askId === 'ask-retired'
-    )
+    const transcript = normalizeAgentTranscript([first, second, latest])
 
     expect(transcript.pending?.message.streaming).toBe(true)
-    expect(transcript.messages[0].parts).toContainEqual(
-      expect.objectContaining({ askId: 'ask-available' })
-    )
+    expect(transcript.messages[0].parts).toEqual([
+      expect.objectContaining({ askId: 'ask-latest' })
+    ])
   })
 
   // Only a transport can resolve an ask, and a demoted row is not getting one.
