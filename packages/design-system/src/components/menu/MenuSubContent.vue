@@ -36,28 +36,11 @@ const forwarded = useForwardPropsEmits(restProps, emits)
         maxHeight === 'available' &&
           'max-h-(--reka-dropdown-menu-content-available-height)',
         maxHeight === 'compact' && 'max-h-64',
-        $slots.footer && 'flex flex-col overflow-hidden p-0',
         className
       )
     "
     @pointermove.stop
   >
-    <template v-if="$slots.footer">
-      <div
-        data-slot="menu-sub-content-body"
-        data-testid="menu-sub-content-body"
-        class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1"
-      >
-        <slot />
-      </div>
-      <div
-        data-slot="menu-sub-content-footer"
-        data-testid="menu-sub-content-footer"
-        class="shrink-0 px-1 pb-1"
-      >
-        <slot name="footer" />
-      </div>
-    </template>
-    <slot v-else />
+    <slot />
   </DropdownMenuSubContent>
 </template>

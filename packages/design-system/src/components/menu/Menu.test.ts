@@ -11,9 +11,6 @@ import MenuGroup from './MenuGroup.vue'
 import MenuItemPrimitive from './MenuItem.vue'
 import MenuLabel from './MenuLabel.vue'
 import MenuSeparator from './MenuSeparator.vue'
-import MenuSub from './MenuSub.vue'
-import MenuSubContent from './MenuSubContent.vue'
-import MenuSubTrigger from './MenuSubTrigger.vue'
 import type { MenuItem } from './types'
 
 describe('Menu', () => {
@@ -631,66 +628,6 @@ describe('Menu', () => {
     await user.keyboard('{Enter}')
     expect(onSelectSecond).toHaveBeenCalledOnce()
     expect(onSelectFirst).not.toHaveBeenCalled()
-  })
-
-  it('keeps MenuSubContent footer outside the scrollable body while preserving keyboard navigation', async () => {
-    const onSelectItem = vi.fn()
-    const onSelectManage = vi.fn()
-    render(Menu, {
-      slots: {
-        trigger: '<button>Open</button>',
-        default: () =>
-          h(MenuSub, null, () => [
-            h(MenuSubTrigger, null, () => 'Skills'),
-            h(
-              MenuSubContent,
-              { width: 'compact', maxHeight: 'compact' },
-              {
-                default: () => [
-                  h(
-                    MenuItemPrimitive,
-                    { onSelect: onSelectItem },
-                    () => 'First skill'
-                  )
-                ],
-                footer: () => [
-                  h(MenuSeparator, { class: 'mt-0' }),
-                  h(
-                    MenuItemPrimitive,
-                    { onSelect: onSelectManage },
-                    () => 'Manage skills'
-                  )
-                ]
-              }
-            )
-          ])
-      }
-    })
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
-
-    await user.click(screen.getByRole('button', { name: 'Open' }))
-    await user.hover(await screen.findByRole('menuitem', { name: 'Skills' }))
-
-    const firstSkill = await screen.findByRole('menuitem', {
-      name: 'First skill'
-    })
-    const manageSkills = screen.getByRole('menuitem', { name: 'Manage skills' })
-    const scrollRegion = screen.getByTestId('menu-sub-content-body')
-    const footerRegion = screen.getByTestId('menu-sub-content-footer')
-
-    expect(scrollRegion).toHaveClass('overflow-y-auto')
-    expect(scrollRegion).toContainElement(firstSkill)
-    expect(scrollRegion).not.toContainElement(manageSkills)
-    expect(footerRegion).toHaveClass('shrink-0')
-    expect(footerRegion).toContainElement(manageSkills)
-
-    firstSkill.focus()
-    await user.keyboard('{ArrowDown}')
-    await waitFor(() => expect(manageSkills).toHaveFocus())
-    await user.keyboard('{Enter}')
-
-    expect(onSelectManage).toHaveBeenCalledOnce()
-    expect(onSelectItem).not.toHaveBeenCalled()
   })
 })
 

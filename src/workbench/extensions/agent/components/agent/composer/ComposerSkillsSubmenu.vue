@@ -61,68 +61,71 @@ watch(open, (isOpen) => {
       :side-offset="4"
       width="compact"
       max-height="compact"
-      class="agent-scope"
+      class="agent-scope flex flex-col overflow-hidden p-0"
     >
-      <MenuItem @select.prevent="open = false">
-        <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
-        <span>{{ t('g.back') }}</span>
-      </MenuItem>
       <div
-        :role="showComfyGroup ? 'group' : undefined"
-        :aria-labelledby="showComfyGroup ? userSkillsLabelId : undefined"
-        :class="showComfyGroup ? undefined : 'contents'"
+        data-testid="skills-submenu-list"
+        class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1"
       >
-        <MenuLabel v-if="showComfyGroup" :id="userSkillsLabelId">
-          {{ t('agent.yourSkills') }}
-        </MenuLabel>
-        <MenuItem
-          v-for="skill in skills"
-          :key="skill.name"
-          :aria-label="skill.name"
-          :aria-description="skill.description"
-          @select="emit('pick', skill)"
-        >
-          <i aria-hidden="true" class="icon-[lucide--book-open-text]" />
-          <span class="flex max-w-64 min-w-0 flex-col">
-            <span class="truncate">{{ skill.name }}</span>
-            <span
-              v-if="skill.description"
-              class="truncate text-xs text-muted-foreground"
-              >{{ skill.description }}</span
-            >
-          </span>
+        <MenuItem @select.prevent="open = false">
+          <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
+          <span>{{ t('g.back') }}</span>
         </MenuItem>
         <div
-          v-if="status"
-          role="status"
-          class="px-2 py-1 text-xs text-muted-foreground"
+          :role="showComfyGroup ? 'group' : undefined"
+          :aria-labelledby="showComfyGroup ? userSkillsLabelId : undefined"
+          :class="showComfyGroup ? undefined : 'contents'"
         >
-          {{ statusMessage ?? t(SKILL_CATALOG_STATUS_LABELS[status]) }}
-        </div>
-        <MenuItem v-if="status === 'failed'" @select.prevent="emit('retry')">
-          <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
-          <span>{{ t('g.retry') }}</span>
-        </MenuItem>
-      </div>
-      <template v-if="showComfyGroup">
-        <MenuSeparator />
-        <ComposerBuiltinSkillsGroup
-          :skills="comfySkills"
-          :status="comfyStatus"
-          :status-message="comfyStatusMessage"
-          @pick="emit('pick', $event)"
-          @retry="emit('retryComfy')"
-        />
-      </template>
-      <template #footer>
-        <div data-testid="skills-submenu-footer">
-          <MenuSeparator class="mt-0" />
-          <MenuItem @select="emit('manage')">
-            <i aria-hidden="true" class="icon-[lucide--settings-2]" />
-            <span>{{ t('agent.manageSkills') }}</span>
+          <MenuLabel v-if="showComfyGroup" :id="userSkillsLabelId">
+            {{ t('agent.yourSkills') }}
+          </MenuLabel>
+          <MenuItem
+            v-for="skill in skills"
+            :key="skill.name"
+            :aria-label="skill.name"
+            :aria-description="skill.description"
+            @select="emit('pick', skill)"
+          >
+            <i aria-hidden="true" class="icon-[lucide--book-open-text]" />
+            <span class="flex max-w-64 min-w-0 flex-col">
+              <span class="truncate">{{ skill.name }}</span>
+              <span
+                v-if="skill.description"
+                class="truncate text-xs text-muted-foreground"
+                >{{ skill.description }}</span
+              >
+            </span>
+          </MenuItem>
+          <div
+            v-if="status"
+            role="status"
+            class="px-2 py-1 text-xs text-muted-foreground"
+          >
+            {{ statusMessage ?? t(SKILL_CATALOG_STATUS_LABELS[status]) }}
+          </div>
+          <MenuItem v-if="status === 'failed'" @select.prevent="emit('retry')">
+            <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
+            <span>{{ t('g.retry') }}</span>
           </MenuItem>
         </div>
-      </template>
+        <template v-if="showComfyGroup">
+          <MenuSeparator />
+          <ComposerBuiltinSkillsGroup
+            :skills="comfySkills"
+            :status="comfyStatus"
+            :status-message="comfyStatusMessage"
+            @pick="emit('pick', $event)"
+            @retry="emit('retryComfy')"
+          />
+        </template>
+      </div>
+      <div data-testid="skills-submenu-footer" class="shrink-0 px-1 pb-1">
+        <MenuSeparator class="mt-0" />
+        <MenuItem @select="emit('manage')">
+          <i aria-hidden="true" class="icon-[lucide--settings-2]" />
+          <span>{{ t('agent.manageSkills') }}</span>
+        </MenuItem>
+      </div>
     </MenuSubContent>
   </MenuSub>
 </template>

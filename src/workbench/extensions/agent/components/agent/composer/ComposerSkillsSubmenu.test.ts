@@ -123,11 +123,12 @@ describe('Composer skills submenu groups', () => {
     expect(screen.getAllByRole('separator')).toHaveLength(2)
 
     const footer = screen.getByTestId('skills-submenu-footer')
-    const scrollRegion = screen.getByTestId('menu-sub-content-body')
+    const scrollRegion = screen.getByTestId('skills-submenu-list')
     expect(scrollRegion).toHaveClass('overflow-y-auto')
     expect(scrollRegion).toContainElement(userGroup)
     expect(scrollRegion).toContainElement(comfyGroup)
     expect(scrollRegion).not.toContainElement(footer)
+    expect(footer).toHaveClass('shrink-0')
     const manage = within(footer).getByRole('menuitem', {
       name: 'Manage skills'
     })
