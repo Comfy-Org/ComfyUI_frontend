@@ -2,8 +2,10 @@ import type { ComponentsRegistry } from './components'
 import { createEdit } from './edits'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
+import { isSavableJsonValue, toFrozenSavable } from './schema'
 import { buildSlotRecords, resolveSlotRef } from './slotRef'
 import type {
+  Bounds,
   CommitEvent,
   ComponentRef,
   ComponentTarget,
@@ -17,6 +19,7 @@ import type {
   GraphOp,
   GraphScopeId,
   JsonValue,
+  LocalCommitEvent,
   NodeId,
   NodeRecord,
   PackId,
@@ -25,6 +28,9 @@ import type {
   Unsubscribe,
   WidgetId
 } from './types'
+
+/** Host re-entry cap for reactive `onLocalCommit` mutators (Overlap Rule 4). */
+const MAX_LOCAL_COMMIT_PASSES = 4
 
 interface PendingNodeInfo {
   readonly type: string
@@ -409,7 +415,48 @@ const OP_VALIDATORS: OpValidatorMap = {
     ),
   setWidgetValues: (ctx, op) => {
     const check = requireEditableNode(ctx, op.nodeId, 'setWidgetValues')
-    return check.ok ? undefined : check.failure
+    if (!check.ok) return check.failure
+    for (const [name, value] of Object.entries(op.values)) {
+      if (!isSavableJsonValue(value)) {
+        return {
+          reason: 'invalid_edit',
+          message: `Widget "${name}" value must be savable JSON`
+        }
+      }
+    }
+    return undefined
+  },
+  addInput: (ctx, op) => {
+    const check = requireEditableNode(ctx, op.nodeId, 'addInput')
+    if (!check.ok) return check.failure
+    if (!op.name.trim()) {
+      return { reason: 'invalid_edit', message: 'Input slot name is required' }
+    }
+    return undefined
+  },
+  removeInput: (ctx, op) => {
+    const check = requireEditableNode(ctx, op.nodeId, 'removeInput')
+    if (!check.ok) return check.failure
+    const resolved = resolveSlotRef(check.node.inputs, op.slot)
+    return resolved.ok
+      ? undefined
+      : { reason: resolved.reason, message: resolved.message }
+  },
+  addOutput: (ctx, op) => {
+    const check = requireEditableNode(ctx, op.nodeId, 'addOutput')
+    if (!check.ok) return check.failure
+    if (!op.name.trim()) {
+      return { reason: 'invalid_edit', message: 'Output slot name is required' }
+    }
+    return undefined
+  },
+  removeOutput: (ctx, op) => {
+    const check = requireEditableNode(ctx, op.nodeId, 'removeOutput')
+    if (!check.ok) return check.failure
+    const resolved = resolveSlotRef(check.node.outputs, op.slot)
+    return resolved.ok
+      ? undefined
+      : { reason: resolved.reason, message: resolved.message }
   },
   connect: (ctx, op) => validateConnect(ctx, op),
   disconnect: (ctx, op) => validateDisconnect(ctx, op),
@@ -546,9 +593,39 @@ function createDocumentReader(
       )
     },
     getGroups: (graphId) => backend.getGroups(graphId),
+    getGroupNodeIds(groupId) {
+      const group = backend.getGroups().find((g) => g.id === groupId)
+      return group ? [...group.nodeIds] : []
+    },
+    measureNodesBounds(nodeIds, options): Bounds | undefined {
+      const padding = options?.padding ?? 0
+      let minX = Number.POSITIVE_INFINITY
+      let minY = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let maxY = Number.NEGATIVE_INFINITY
+      let count = 0
+      for (const id of nodeIds) {
+        const node = backend.getNode(id)
+        if (!node) continue
+        count += 1
+        minX = Math.min(minX, node.position.x)
+        minY = Math.min(minY, node.position.y)
+        maxX = Math.max(maxX, node.position.x + node.size.width)
+        maxY = Math.max(maxY, node.position.y + node.size.height)
+      }
+      if (count === 0) return undefined
+      return {
+        x: minX - padding,
+        y: minY - padding,
+        width: maxX - minX + padding * 2,
+        height: maxY - minY + padding * 2
+      }
+    },
     getSelection: () => backend.getSelection(),
-    getWidgetValue: (nodeId, widgetName) =>
-      backend.getWidgetValue(nodeId, widgetName),
+    getWidgetValue: (nodeId, widgetName) => {
+      const val = backend.getWidgetValue(nodeId, widgetName)
+      return val === undefined ? undefined : (toFrozenSavable(val) ?? val)
+    },
     getComponent<T extends JsonValue>(
       ref: ComponentRef<T>,
       targetId: NodeId | WidgetId | DocumentUid
@@ -559,14 +636,17 @@ function createDocumentReader(
     centerOn: (nodeId) => backend.centerOn(nodeId),
     snapshot: () => backend.snapshot(),
 
-    edit(build) {
+    edit(build, options) {
       const edit = createEdit(build, (cause) =>
         host.reportFailure(packId, 'documents.edit', cause)
       )
-      return edit.ok ? reader.dispatch(edit.ops) : edit
+      return edit.ok ? reader.dispatch(edit.ops, options) : edit
     },
 
-    dispatch(ops: readonly GraphOp[]): DispatchResult {
+    dispatch(
+      ops: readonly GraphOp[],
+      options?: { readonly coalesceKey?: string }
+    ): DispatchResult {
       if (!backend.isOpen()) {
         return fail(0, 'document_closed', 'Document is closed')
       }
@@ -585,50 +665,82 @@ function createDocumentReader(
 
       const resolvedNodes = new Map<string, NodeId>()
 
+      function applyNormalizedWidgetOp(
+        op: Extract<GraphOp, { op: 'setWidgetValues' }>
+      ): void {
+        const targetId = resolvedNodes.get(op.nodeId) ?? (op.nodeId as NodeId)
+        const node = backend.getNode(targetId)
+        if (!node) {
+          backend.applyOp(op, resolvedNodes)
+          return
+        }
+        const normalizedValues: Record<string, JsonValue> = {}
+        for (const [widgetName, rawVal] of Object.entries(op.values)) {
+          normalizedValues[widgetName] = registries.normalizeWidgetValue({
+            doc: reader,
+            nodeId: targetId,
+            nodeType: node.type,
+            widgetName,
+            value: rawVal
+          })
+        }
+        backend.applyOp({ ...op, values: normalizedValues }, resolvedNodes)
+      }
+
+      function executeOp(
+        op: GraphOp,
+        index: number
+      ): DispatchResult | undefined {
+        if (op.op === 'addNode') {
+          const outcome = backend.createNode({
+            ...op,
+            graphId: op.graphId ?? preflight.activeGraphId
+          })
+          if (!outcome.ok) {
+            host.reportFailure(
+              packId,
+              'documents.dispatch',
+              outcome.cause ?? new Error(outcome.message)
+            )
+            return {
+              ok: false,
+              reason: 'node_creation_failed',
+              failedIndex: index,
+              message: outcome.message,
+              createdNodes: Object.fromEntries(resolvedNodes)
+            }
+          }
+          if (op.tempId !== undefined) {
+            resolvedNodes.set(op.tempId, outcome.nodeId)
+          }
+          return undefined
+        }
+        if (op.op === 'setWidgetValues') {
+          applyNormalizedWidgetOp(op)
+          return undefined
+        }
+        if (op.op === 'setComponent') {
+          const failure = applyComponentWrite(
+            preflight,
+            op,
+            index,
+            resolvedNodes
+          )
+          return failure
+            ? fail(index, failure.reason, failure.message)
+            : undefined
+        }
+        backend.applyOp(op, resolvedNodes)
+        return undefined
+      }
+
       return backend.runUndoStep(() => {
         for (let i = 0; i < ops.length; i++) {
-          const op = ops[i]
-          switch (op.op) {
-            case 'addNode': {
-              const outcome = backend.createNode({
-                ...op,
-                graphId: op.graphId ?? preflight.activeGraphId
-              })
-              if (!outcome.ok) {
-                host.reportFailure(
-                  packId,
-                  'documents.dispatch',
-                  outcome.cause ?? new Error(outcome.message)
-                )
-                return {
-                  ok: false,
-                  reason: 'node_creation_failed',
-                  failedIndex: i,
-                  message: outcome.message,
-                  createdNodes: Object.fromEntries(resolvedNodes)
-                }
-              }
-              if (op.tempId !== undefined) {
-                resolvedNodes.set(op.tempId, outcome.nodeId)
-              }
-              break
-            }
-            case 'setComponent': {
-              const failure = applyComponentWrite(
-                preflight,
-                op,
-                i,
-                resolvedNodes
-              )
-              if (failure) return fail(i, failure.reason, failure.message)
-              break
-            }
-            default:
-              backend.applyOp(op, resolvedNodes)
-          }
+          const earlyFailure = executeOp(ops[i], i)
+          if (earlyFailure) return earlyFailure
         }
         return { ok: true, createdNodes: Object.fromEntries(resolvedNodes) }
-      })
+      }, options)
     },
 
     onCommit(listener: (event: CommitEvent) => void): Unsubscribe {
@@ -680,6 +792,78 @@ export function createDocumentsService(
     open: (workflow) => host.documents.open(workflow),
     registerImporter: (importer) =>
       registries.registerImporter(packId, importer, signal),
+    onLocalCommit(listener: (event: LocalCommitEvent) => void): Unsubscribe {
+      const passDepth = new Map<DocumentUid, number>()
+      const docUnsubs = new Map<DocumentUid, Unsubscribe>()
+
+      const attach = (backend: HostDocumentBackend | undefined) => {
+        if (!backend || docUnsubs.has(backend.info.uid)) return
+        const uid = backend.info.uid
+        const docReader = createDocumentReader(
+          backend,
+          host,
+          components,
+          registries,
+          packId,
+          signal
+        )
+        const unsub = backend.onCommit((event) => {
+          // Ben H1: strictly ignore 'undo', 'redo', 'remote', and 'load' commits!
+          if (event.source !== 'local') return
+          const pass = (passDepth.get(uid) ?? 0) + 1
+          // Overlap Rule 4: cap re-entrant follow-up commits at 4 passes
+          if (pass > MAX_LOCAL_COMMIT_PASSES) {
+            host.reportFailure(
+              packId,
+              'documents.onLocalCommit.reentryCap',
+              new Error(
+                `Exceeded ${MAX_LOCAL_COMMIT_PASSES}-pass local commit re-entry cap`
+              )
+            )
+            return
+          }
+          passDepth.set(uid, pass)
+          try {
+            listener({
+              ...event,
+              source: 'local',
+              doc: docReader,
+              pass
+            })
+          } catch (error) {
+            host.reportFailure(packId, 'documents.onLocalCommit', error)
+          } finally {
+            const nextDepth = (passDepth.get(uid) ?? 1) - 1
+            if (nextDepth <= 0) passDepth.delete(uid)
+            else passDepth.set(uid, nextDepth)
+          }
+        })
+        docUnsubs.set(uid, unsub)
+      }
+
+      attach(host.documents.active())
+      for (const info of host.documents.all()) {
+        attach(host.documents.get(info.uid))
+      }
+
+      const stopLifecycle = host.documents.onLifecycle((event) => {
+        if (event.phase === 'open' || event.phase === 'activate') {
+          attach(host.documents.get(event.doc.uid))
+        } else if (event.phase === 'close') {
+          const stop = docUnsubs.get(event.doc.uid)
+          if (stop) {
+            docUnsubs.delete(event.doc.uid)
+            stop()
+          }
+        }
+      })
+
+      return bindScopedUnsubscribe(signal, () => () => {
+        stopLifecycle()
+        for (const stop of docUnsubs.values()) stop()
+        docUnsubs.clear()
+      })
+    },
     onLifecycle(
       listener: (event: {
         readonly phase: DocumentLifecyclePhase

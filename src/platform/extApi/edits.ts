@@ -85,6 +85,30 @@ export function createEdit(
           append({ op: 'setWidgetValues', nodeId, values })
           return draft
         },
+        addInput(slot) {
+          append({ op: 'addInput', nodeId, name: slot.name, type: slot.type })
+          return draft
+        },
+        removeInput(slot) {
+          append({
+            op: 'removeInput',
+            nodeId,
+            slot: typeof slot === 'string' ? { slot } : slot
+          })
+          return draft
+        },
+        addOutput(slot) {
+          append({ op: 'addOutput', nodeId, name: slot.name, type: slot.type })
+          return draft
+        },
+        removeOutput(slot) {
+          append({
+            op: 'removeOutput',
+            nodeId,
+            slot: typeof slot === 'string' ? { slot } : slot
+          })
+          return draft
+        },
         set(ref, value) {
           if (ref.target !== 'node') {
             refuse('Node edits require a node component')

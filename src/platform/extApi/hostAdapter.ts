@@ -318,6 +318,36 @@ const HOST_OP_APPLIERS: OpApplierMap = {
     }
     return {}
   },
+  addInput(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (found) found.node.addInput(op.name, op.type)
+    return {}
+  },
+  removeInput(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (!found) return {}
+    const resolved = resolveSlotRef(
+      buildSlotRecordList(found.node.inputs),
+      op.slot
+    )
+    if (resolved.ok) found.node.removeInput(resolved.slot.index)
+    return {}
+  },
+  addOutput(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (found) found.node.addOutput(op.name, op.type)
+    return {}
+  },
+  removeOutput(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (!found) return {}
+    const resolved = resolveSlotRef(
+      buildSlotRecordList(found.node.outputs),
+      op.slot
+    )
+    if (resolved.ok) found.node.removeOutput(resolved.slot.index)
+    return {}
+  },
   connect(ctx, op) {
     const src = findNodeInRoot(
       ctx.rootGraph,

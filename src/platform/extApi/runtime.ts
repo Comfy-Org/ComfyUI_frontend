@@ -2,6 +2,10 @@ import { createComponentsRegistry } from './components'
 import type { ComponentsRegistry } from './components'
 import { createDocumentsService } from './documents'
 import type { ExtApiHost } from './host'
+import { createPresentationRegistry } from './presentation'
+import type { PresentationRegistry } from './presentation'
+import { createPromptPipelineRegistry } from './promptPipeline'
+import type { PromptPipelineRegistry } from './promptPipeline'
 import { createExtensionRegistries } from './registries'
 import type { ExtensionRegistries } from './registries'
 import {
@@ -16,8 +20,10 @@ import {
 } from './services'
 import { API_VERSION, STABLE } from './types'
 import type {
+  AuditedEditRequest,
   ComfyExtensionContext,
   DocumentReader,
+  EditBuilder,
   ExtensionActivate,
   PackId
 } from './types'
@@ -31,6 +37,9 @@ export interface ExtensionRuntime {
   readonly apiVersion: typeof API_VERSION
   readonly components: ComponentsRegistry
   readonly registries: ExtensionRegistries
+  readonly presentation: PresentationRegistry
+  readonly promptPipeline: PromptPipelineRegistry
+  readonly auditedEdits: readonly AuditedEditRequest[]
   getActiveDocumentReader(): DocumentReader | undefined
   activatePack(
     packId: string,
@@ -54,6 +63,12 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
 
   const components = createComponentsRegistry(reportFailure)
   const registries = createExtensionRegistries(reportFailure)
+  const presentation = createPresentationRegistry(reportFailure)
+  const promptPipeline = createPromptPipelineRegistry(
+    reportFailure,
+    host.reportDeprecation
+  )
+  const auditedEdits: AuditedEditRequest[] = []
   const activeControllers = new Map<PackId, AbortController>()
   const hostReaderController = new AbortController()
   const hostDocuments = createDocumentsService(
@@ -63,6 +78,18 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     'host' as PackId,
     hostReaderController.signal
   )
+
+  function handleAuditedEdit(
+    req: AuditedEditRequest,
+    build: (tx: EditBuilder) => void
+  ): void {
+    auditedEdits.push(req)
+    const doc = hostDocuments.get(req.docUid)
+    if (!doc) return
+    queueMicrotask(() => {
+      doc.edit(build)
+    })
+  }
 
   function deactivatePack(packId: string): boolean {
     const branded = packId as PackId
@@ -99,6 +126,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     }
 
     const { signal } = controller
+    const overlays = registries.createOverlayService(branded, signal)
     const ctx: ComfyExtensionContext = {
       apiVersion: API_VERSION,
       pack: { id: branded, version: options?.version },
@@ -110,15 +138,25 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
         branded,
         signal
       ),
-      defs: createDefinitionsService(host, branded, signal),
+      defs: createDefinitionsService(host, registries, branded, signal),
       components: components.createPackService(branded, signal),
+      present: presentation.createPresentService(branded, signal),
       widgets: registries.createWidgetsService(branded, signal),
       editors: registries.createEditorsService(branded, signal),
-      assets: registries.createAssetsService(branded, signal),
+      assets: registries.createAssetsService(branded, signal, host.assets),
       menus: registries.createMenusService(branded, signal),
       rules: registries.createRulesService(branded, signal),
-      nodes: registries.createOverlayService(branded, signal),
-      queue: createQueueService(host, branded, signal),
+      nodes: overlays,
+      queue: createQueueService(
+        host,
+        presentation,
+        promptPipeline,
+        components,
+        overlays,
+        handleAuditedEdit,
+        branded,
+        signal
+      ),
       ui: createUiService(host, branded, signal),
       commands: createCommandsService(host, branded, signal),
       settings: createSettingsService(host, branded, signal),
@@ -153,6 +191,9 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     apiVersion: API_VERSION,
     components,
     registries,
+    presentation,
+    promptPipeline,
+    auditedEdits,
     getActiveDocumentReader: () => hostDocuments.active(),
     activatePack,
     deactivatePack,
