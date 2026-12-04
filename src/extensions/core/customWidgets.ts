@@ -4,71 +4,40 @@ import { computed, shallowReactive } from 'vue'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-import { app } from '@/scripts/app'
-import { GET_CONFIG } from '@/services/litegraphService'
+import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { useApp } from '@/scripts/appInstance'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
-import { widgetId } from '@/types/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyExtension } from '@/types/comfy'
 
 function applyToGraph(this: LGraphNode, extraLinks: LLink[] = []) {
   applyFirstWidgetValueToGraph(this, extraLinks)
 }
 
-/**
- * `node.resolveInput` only exists on the `ExecutableNodeDTO` used while
- * building the API prompt (see `executionUtil.ts`), not on `LGraphNode`
- * itself. Prompt serialization is the only place that can resolve a
- * promoted widget's per-host value, so this is a runtime duck-type check
- * rather than a static one.
- */
-type LinkedInputResolver = {
-  resolveInput: (
-    slot: number
-  ) => { widgetInfo?: { value: unknown } } | undefined
-}
+type SerializationNode = Parameters<
+  NonNullable<IBaseWidget['serializeValue']>
+>[0]
 
-function hasLinkedInputResolver(
-  node: LGraphNode
-): node is LGraphNode & LinkedInputResolver {
-  return (
-    typeof (node as Partial<LinkedInputResolver>).resolveInput === 'function'
-  )
-}
-
-/**
- * Resolves the choice widget's current effective value.
- *
- * Per ADR-SUBGRAPH-PROMOTION-0009, a promoted widget's host value is not mirrored back onto
- * the interior widget, so `comboWidget.value` is only accurate when
- * `choice` hasn't been converted to a linked subgraph input. When it has,
- * the live value must be resolved the same way prompt serialization
- * resolves any other linked widget input: `resolverNode` is the
- * execution-scoped node passed into `serializeValue`, which is what's
- * actually able to walk the link to the promoted host value.
- */
 function resolveChoiceValue(
   interiorNode: LGraphNode,
   comboWidget: IBaseWidget,
-  resolverNode: LGraphNode = interiorNode
+  resolverNode: SerializationNode = interiorNode
 ) {
   const choiceInputIndex = interiorNode.inputs.findIndex(
     (input) => input.widget?.name === comboWidget.name
   )
-  if (choiceInputIndex < 0 || !hasLinkedInputResolver(resolverNode)) {
+  if (choiceInputIndex < 0 || !('resolveInput' in resolverNode)) {
     return comboWidget.value
   }
 
   const resolved = resolverNode.resolveInput(choiceInputIndex)
-  // `resolved.widgetInfo` is only set when the link resolves back to a
-  // promoted widget. When `choice` is linked to a real node's output
-  // instead, there is no widget to read a value from here -- resolving that
-  // upstream execution-time value is out of scope for this fix, so this
-  // falls back to the (possibly stale) interior widget value.
   return resolved?.widgetInfo ? resolved.widgetInfo.value : comboWidget.value
 }
 
@@ -87,7 +56,7 @@ function onCustomComboCreated(this: LGraphNode) {
         (w) => w.name.startsWith('option') && w.value
       ).map((w) => `${w.value}`)
     )
-    if (app.configuringGraph || !this.graph) return
+    if (useApp().configuringGraph || !this.graph) return
     if (values.includes(`${comboWidget.value}`)) return
     comboWidget.value = values.at(0) ?? ''
     comboWidget.callback?.(comboWidget.value)
@@ -105,20 +74,25 @@ function onCustomComboCreated(this: LGraphNode) {
     const widgetName = `option${newCount}`
     const widget = node.addWidget('string', widgetName, '', () => {})
     let localValue = `${widget.value ?? ''}`
+    const storedWidget = () => {
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id
+      )
+      return graphId
+        ? useWidgetValueStore().getWidget(
+            widgetId(graphId, node.id, widgetName)
+          )
+        : undefined
+    }
 
     Object.defineProperty(widget, 'value', {
       get() {
-        return (
-          useWidgetValueStore().getWidget(
-            widgetId(app.rootGraph.id, node.id, widgetName)
-          )?.value ?? localValue
-        )
+        return storedWidget()?.value ?? localValue
       },
       set(v: string) {
         localValue = v
-        const state = useWidgetValueStore().getWidget(
-          widgetId(app.rootGraph.id, node.id, widgetName)
-        )
+        const state = storedWidget()
         if (state) state.value = v
         updateCombo()
         if (!node.widgets) return
@@ -146,7 +120,7 @@ function onCustomComboCreated(this: LGraphNode) {
     hidden: true,
     options: {},
     y: 0,
-    serializeValue: (resolverNode: LGraphNode, _index: number) =>
+    serializeValue: (resolverNode: SerializationNode) =>
       widgets
         .slice(2)
         .findIndex(
@@ -172,10 +146,10 @@ class StubWidget<T extends WidgetValue> extends BaseWidget {
   }
   override set value(_: T) {}
 }
-function connectedInputsFor(node: LGraphNode, prefix: string = 'autogrow.') {
+function connectedInputsFor(node: LGraphNode) {
   return computed(() =>
     node.inputs
-      .filter((input) => input.name.startsWith(prefix) && input.link)
+      .filter((input) => input.name.startsWith('autogrow.') && input.link)
       .map((input) => input.label ?? input.localized_name ?? input.name)
   )
 }
@@ -301,7 +275,7 @@ function onCustomFloatCreated(this: LGraphNode) {
   })
 }
 
-app.registerExtension({
+export const customWidgetsExtension: ComfyExtension = {
   name: 'Comfy.CustomWidgets',
   beforeRegisterNodeDef(nodeType: typeof LGraphNode, nodeData: ComfyNodeDef) {
     if (nodeData.name === 'CustomCombo')
@@ -339,4 +313,4 @@ app.registerExtension({
       }
     }
   }
-})
+}

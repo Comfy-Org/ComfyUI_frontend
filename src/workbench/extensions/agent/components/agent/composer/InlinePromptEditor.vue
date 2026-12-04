@@ -18,24 +18,28 @@ import {
 import { default as DOMPurify } from 'dompurify'
 import { useI18n } from 'vue-i18n'
 
+import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
-import type { ComposerPrompt } from '../../../types/composerPrompt'
+import type {
+  ComposerCaretRequest,
+  ComposerPrompt
+} from '@/workbench/extensions/agent/types/composerPrompt'
 import {
   composerReferenceKey,
   composerReferenceName
-} from '../../../types/composerPrompt'
-import { attachableClipboardFiles } from '../../../utils/attachableFiles'
-import { sameComposerReferenceOrder } from '../../../utils/composerPrompt'
+} from '@/workbench/extensions/agent/types/composerPrompt'
+import { sameComposerReferenceOrder } from '@/workbench/extensions/agent/utils/composerPrompt'
 import {
   assetReferenceText,
   nodeReferenceText
-} from '../../../utils/agentMessageText'
-import { selectedNodeKey } from '../../../composables/agent/useCanvasSelection'
-import type { PromptEditor } from '../../../types/promptEditor'
-import type { WorkflowReferenceMetadata } from '../../../types/workflowReference'
-import type { SkillReferenceMetadata } from '../../../types/skillReference'
+} from '@/workbench/extensions/agent/utils/agentMessageText'
+import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import type { PromptEditor } from '@/workbench/extensions/agent/types/promptEditor'
+import type { WorkflowReferenceMetadata } from '@/workbench/extensions/agent/types/workflowReference'
+import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import InlineAssetReference from './InlineAssetReference.vue'
+import InlineErrorReference from './InlineErrorReference.vue'
 import {
   inlineReferenceChipClass,
   inlineReferenceRemoveAnchorClass,
@@ -48,6 +52,7 @@ import {
   pastedSkillCommand,
   promptDocument,
   promptDocumentPosition,
+  promptInsertionPosition,
   promptInsertionPoint,
   promptNodeReference,
   promptDraft,
@@ -58,25 +63,30 @@ defineOptions({ inheritAttrs: false })
 const {
   label,
   expanded = false,
+  referenceMenuId,
   activeDescendant,
   historyEpoch = 0,
   editableWorkflowId,
   skillScope = '',
-  searchHint
+  searchHint,
+  caretRequest = null
 } = defineProps<{
   label: string
   expanded?: boolean
+  referenceMenuId?: string
   activeDescendant?: string
   historyEpoch?: number
   editableWorkflowId?: string
   skillScope?: string
   searchHint?: string
+  caretRequest?: ComposerCaretRequest | null
 }>()
 const model = defineModel<ComposerPrompt>({
   default: () => ({ text: '', references: [] })
 })
 const emit = defineEmits<{
   input: []
+  caretRequestHandled: []
   resolveSkillMetadata: [prompt: ComposerPrompt]
   selectionChange: []
   keydown: [event: KeyboardEvent]
@@ -91,6 +101,7 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const skillPacks = useSkillPacksStore()
+const builtinSkills = useBuiltinSkillsStore()
 const appContext = getCurrentInstance()?.appContext
 const host = useTemplateRef<HTMLDivElement>('host')
 let view: EditorView | undefined
@@ -147,9 +158,18 @@ function referenceClipboardText(node: Node): string {
   const name = composerReferenceName(reference)
   if (reference.kind === 'skill') return `/${name}`
   if (reference.kind === 'workflow') return `@[Workflow: ${name}]`
+  if (reference.kind === 'error') return ''
   return reference.kind === 'node'
     ? nodeReferenceText(name)
     : assetReferenceText(name)
+}
+
+function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
+  if (!skillPacks.catalogConfirmed) return undefined
+  const pack = skillPacks.packs.find((item) => item.name === name)
+  if (pack) return pack
+  if (!builtinSkills.catalogConfirmed) return undefined
+  return builtinSkills.skills.find((item) => item.name === name)
 }
 
 function resolvePastedSkillDescription(): void {
@@ -158,11 +178,11 @@ function resolvePastedSkillDescription(): void {
   view.state.doc.forEach((node, position) => {
     if (!node.attrs.resolvePastedName || node.attrs.scope !== skillPacks.scope)
       return
-    const pack = skillPacks.packs.find((pack) => pack.name === node.attrs.name)
-    if (pack) {
+    const skill = findCatalogSkill(node.attrs.name)
+    if (skill) {
       transaction.setNodeMarkup(position, undefined, {
         ...node.attrs,
-        description: pack.description,
+        description: skill.description,
         resolvePastedName: false
       })
     }
@@ -199,15 +219,14 @@ function insertPastedContent(
     const leading = pastedSkillCommand(state.doc, state.selection.from, text)
     if (leading && !hasSkill && skillPacks.enabled) {
       const { name, suffix } = leading
-      const pack = skillPacks.catalogConfirmed
-        ? skillPacks.packs.find((pack) => pack.name === name)
-        : undefined
-      const description = pack?.description ?? ''
+      const skill = findCatalogSkill(name)
+      if (!skill) void builtinSkills.ensureSkills()
+      const description = skill?.description ?? ''
       const node = inlinePromptSchema.nodes.skill.create({
         name,
         description,
         scope: skillScope,
-        resolvePastedName: !pack
+        resolvePastedName: !skill
       })
       const content = [node]
       if (suffix) content.push(inlinePromptSchema.text(suffix))
@@ -289,7 +308,7 @@ function assetReferenceView(
   if (reference?.kind !== 'asset') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineAssetReference, {
     name: reference.attachment.name,
     previewUrl: reference.attachment.previewUrl,
@@ -319,6 +338,42 @@ function assetReferenceView(
   }
 }
 
+function errorReferenceView(
+  node: Node,
+  editor: EditorView,
+  getPos: () => number | undefined
+) {
+  const dom = document.createElement('span')
+  const reference = promptNodeReference(node, 0)
+  if (reference?.kind !== 'error') return { dom }
+  dom.contentEditable = 'false'
+  dom.className =
+    'inline-flex rounded-sm align-top ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+  const vnode = h(InlineErrorReference, {
+    context: reference.context,
+    removeLabel: t('agent.errorContext.remove'),
+    countLabel: t(
+      'agent.errorContext.problemCount',
+      { count: reference.context.count },
+      reference.context.count
+    ),
+    onRemove: () => {
+      const position = getPos()
+      if (position === undefined) return
+      editor.dispatch(deleteReference(editor.state, position, node))
+      editor.focus()
+    }
+  })
+  vnode.appContext = appContext ?? null
+  render(vnode, dom)
+  return {
+    dom,
+    stopEvent: () => true,
+    ignoreMutation: () => true,
+    destroy: () => render(null, dom)
+  }
+}
+
 function nodeReferenceView(
   node: Node,
   editor: EditorView,
@@ -331,8 +386,8 @@ function nodeReferenceView(
   dom.dataset.testid = `${reference.kind}-reference-chip`
   dom.className = inlineReferenceChipClass
   dom.tabIndex = 0
-  const icon = document.createElement('span')
-  icon.className = 'icon-[comfy--node] size-3 shrink-0'
+  const icon = document.createElement('i')
+  icon.className = 'icon-[comfy--node] size-3'
   icon.setAttribute('aria-hidden', 'true')
   const label = document.createElement('span')
   label.className = 'min-w-0 max-w-56 truncate'
@@ -352,7 +407,7 @@ function nodeReferenceView(
   remove.className = inlineReferenceRemoveButtonClass
   const badge = document.createElement('span')
   badge.className = inlineReferenceRemoveBadgeClass
-  const cross = document.createElement('span')
+  const cross = document.createElement('i')
   cross.className = 'icon-[lucide--x] size-2'
   cross.setAttribute('aria-hidden', 'true')
   badge.append(cross)
@@ -368,6 +423,25 @@ function nodeReferenceView(
   return { dom, stopEvent: () => true, ignoreMutation: () => true }
 }
 
+function requestedCaret(doc: Node): number | undefined {
+  if (!caretRequest) return
+  if (caretRequest === 'end') return doc.content.size
+  return promptInsertionPosition(doc, caretRequest)
+}
+
+function focusRequestedCaret(): void {
+  if (!view) return
+  const caret = requestedCaret(view.state.doc)
+  if (caret === undefined) return
+  view.dispatch(
+    view.state.tr
+      .setSelection(TextSelection.create(view.state.doc, caret))
+      .scrollIntoView()
+  )
+  view.focus()
+  emit('caretRequestHandled')
+}
+
 onMounted(() => {
   if (!host.value) return
   view = new EditorView(host.value, {
@@ -376,13 +450,15 @@ onMounted(() => {
       role: 'textbox',
       'aria-label': label,
       'aria-multiline': 'true',
-      'aria-expanded': String(expanded),
-      'aria-controls': 'agent-reference-menu',
+      ...(referenceMenuId ? { 'aria-haspopup': 'menu' } : {}),
+      ...(expanded && referenceMenuId
+        ? { 'aria-controls': referenceMenuId }
+        : {}),
       ...(activeDescendant
         ? { 'aria-activedescendant': activeDescendant }
         : {}),
       class:
-        'text-base-foreground w-full flex-1 cursor-text p-3 font-inter text-[14px]/5 font-normal wrap-anywhere whitespace-pre-wrap outline-none'
+        'text-foreground w-full flex-1 cursor-text p-3 font-inter text-[14px]/5 font-normal wrap-anywhere whitespace-pre-wrap outline-none'
     }),
     decorations(state) {
       if (state.selection.empty) {
@@ -432,7 +508,7 @@ onMounted(() => {
         )
       }
       view.updateState(view.state.apply(transaction))
-      if (transaction.docChanged) {
+      if (transaction.docChanged && !transaction.getMeta('syncExternalModel')) {
         const draft = promptDraft(view.state.doc)
         if (transaction.getMeta('resolveSkillMetadata'))
           emit('resolveSkillMetadata', draft)
@@ -503,7 +579,7 @@ onMounted(() => {
     handlePaste(editor, event, slice) {
       const clipboard = event.clipboardData
       if (!clipboard) return false
-      const files = attachableClipboardFiles(clipboard)
+      const files = Array.from(clipboard.files)
       const text = clipboard.getData('text/plain')
       const attachmentsOnly = clipboard.files.length > 0 && text === ''
       if (!attachmentsOnly) insertPastedContent(editor, clipboard, slice, text)
@@ -521,7 +597,7 @@ onMounted(() => {
         if (reference?.kind !== 'skill') return { dom }
         dom.contentEditable = 'false'
         dom.className =
-          'rounded-sm [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground'
+          'rounded-sm [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground'
         const vnode = h(ComposerSkillReference, { skill: reference })
         vnode.appContext = appContext ?? null
         render(vnode, dom)
@@ -534,6 +610,7 @@ onMounted(() => {
       },
       node: (node, editor, getPos) => nodeReferenceView(node, editor, getPos),
       asset: assetReferenceView,
+      error: errorReferenceView,
       workflow(node, editor, getPos) {
         const id: unknown = node.attrs.id
         const name: unknown = node.attrs.name
@@ -563,8 +640,9 @@ onMounted(() => {
         }
         open.className =
           'flex min-w-0 cursor-pointer items-center border-none bg-transparent p-0 text-inherit outline-none aria-disabled:cursor-not-allowed'
-        const icon = document.createElement('span')
-        icon.className = 'icon-[comfy--workflow] mr-1 size-3 shrink-0'
+        const icon = document.createElement('i')
+        icon.className = 'icon-[comfy--workflow] mr-1 size-3'
+        icon.setAttribute('aria-hidden', 'true')
         const title = document.createElement('span')
         title.className = 'min-w-0 max-w-56 truncate'
         title.textContent = name
@@ -583,8 +661,9 @@ onMounted(() => {
         remove.className = inlineReferenceRemoveButtonClass
         const badge = document.createElement('span')
         badge.className = inlineReferenceRemoveBadgeClass
-        const cross = document.createElement('span')
+        const cross = document.createElement('i')
         cross.className = 'icon-[lucide--x] size-2'
+        cross.setAttribute('aria-hidden', 'true')
         badge.append(cross)
         remove.append(badge)
         remove.onclick = () => {
@@ -599,6 +678,7 @@ onMounted(() => {
       }
     }
   })
+  focusRequestedCaret()
 })
 
 watch(
@@ -609,12 +689,23 @@ watch(
     if (epoch !== previousEpoch) {
       insertions.clear()
       const state = createState()
-      const position = Math.min(view.state.selection.head, doc.content.size)
+      const caret = requestedCaret(state.doc)
+      const previous = promptDraft(view.state.doc)
+      const wasEmpty = previous.text === '' && previous.references.length === 0
+      const position =
+        caret ??
+        (wasEmpty
+          ? state.doc.content.size
+          : Math.min(view.state.selection.head, doc.content.size))
       view.updateState(
         state.apply(
           state.tr.setSelection(TextSelection.create(state.doc, position))
         )
       )
+      if (caret !== undefined) {
+        view.focus()
+        emit('caretRequestHandled')
+      }
       emit('selectionChange')
       return
     }
@@ -632,18 +723,35 @@ watch(
       doc.slice(start, end.b + overlap)
     )
     view.dispatch(
-      closeHistory(transaction.setMeta('addToHistory', !metadataOnly))
+      closeHistory(
+        transaction
+          .setMeta('addToHistory', !metadataOnly)
+          .setMeta('syncExternalModel', true)
+      )
     )
   },
   { flush: 'post', deep: true }
 )
 
 watch(
-  () => [label, expanded, activeDescendant, searchHint],
+  () => caretRequest,
+  (request) => {
+    if (request) focusRequestedCaret()
+  },
+  { flush: 'post' }
+)
+
+watch(
+  () => [label, expanded, referenceMenuId, activeDescendant, searchHint],
   () => view?.setProps({})
 )
 watch(
-  [() => skillPacks.catalogConfirmed, () => skillPacks.packs],
+  [
+    () => skillPacks.catalogConfirmed,
+    () => skillPacks.packs,
+    () => builtinSkills.catalogConfirmed,
+    () => builtinSkills.skills
+  ],
   resolvePastedSkillDescription
 )
 onBeforeUnmount(() => {
@@ -658,6 +766,11 @@ function selection() {
     start: promptTextOffset(view.state.doc, view.state.selection.from),
     end: promptTextOffset(view.state.doc, view.state.selection.to)
   }
+}
+
+function insertText(text: string): void {
+  if (!view) return
+  view.dispatch(view.state.tr.insertText(text))
 }
 
 function replaceText(from: number, to: number, text: string): void {
@@ -713,17 +826,17 @@ function captureInsertion(from?: number, to?: number) {
 
 function selectSkill(
   reference: SkillReferenceMetadata,
-  from: number,
-  to: number
-): void {
-  if (!view) return
-  const position = promptDocumentPosition(view.state.doc, from)
-  // Text offsets exclude atoms. Preserve the live caret so a following reference
-  // at the query's end offset is not included in the replacement.
+  from?: number,
+  to?: number
+): boolean {
+  if (!view) return false
+  const { doc, selection } = view.state
+  const position =
+    from === undefined ? selection.from : promptDocumentPosition(doc, from)
   const end =
-    promptTextOffset(view.state.doc, view.state.selection.to) === to
-      ? view.state.selection.to
-      : promptDocumentPosition(view.state.doc, to)
+    to === undefined || promptTextOffset(doc, selection.to) === to
+      ? selection.to
+      : promptDocumentPosition(doc, to)
   const node = inlinePromptSchema.nodes.skill.create({
     ...reference,
     scope: skillScope
@@ -738,11 +851,11 @@ function selectSkill(
     if (item.type === inlinePromptSchema.nodes.skill && offset !== position)
       previous.push(offset)
   })
-  // Remove the prior skill in this transaction so one undo restores its identity.
   for (const offset of previous.reverse())
     transaction.delete(offset, offset + 1)
   view.dispatch(transaction.scrollIntoView())
   view.focus()
+  return true
 }
 
 defineExpose({
@@ -751,7 +864,15 @@ defineExpose({
       ? promptInsertionPoint(view.state.doc, view.state.selection.head)
       : { textOffset: 0, referenceIndex: 0 },
   focus: () => view?.focus(),
+  focusAtEnd: () => {
+    if (!view) return
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.atEnd(view.state.doc))
+    )
+    view.focus()
+  },
   selection,
+  insertText,
   replaceText,
   selectSkill,
   captureInsertion

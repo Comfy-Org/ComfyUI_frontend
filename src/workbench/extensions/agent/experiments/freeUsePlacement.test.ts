@@ -1,153 +1,65 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  authenticatedRemoteConfigState,
-  remoteConfig
-} from '@/platform/remoteConfig/remoteConfig'
-import { useTelemetry } from '@/platform/telemetry'
-import { getDevOverride } from '@/utils/devFeatureFlagOverride'
-import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTelemetry } from '@comfyorg/telemetry'
 
-import { useAgentPanelStore } from '../stores/agent/agentPanelStore'
 import {
-  FREE_USE_PLACEMENT_FLAG,
+  LOCAL_FREE_USE_PLACEMENT,
   useFreeUsePlacement
 } from './freeUsePlacement'
 
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
-vi.mock(import('@/platform/telemetry'))
-vi.mock(import('@/utils/devFeatureFlagOverride'))
-vi.mock(import('@/utils/sessionFeatureFlagOverride'))
+vi.mock(import('@comfyorg/telemetry'))
 
 describe('useFreeUsePlacement', () => {
   beforeEach(() => {
-    authenticatedRemoteConfigState.value = 'unloaded'
-    remoteConfig.value = {}
-  })
-
-  it('uses a known authenticated assignment and attributes it', async () => {
-    const { variant, reportNotice } = useFreeUsePlacement()
-
-    expect(variant.value).toBe('control')
-    remoteConfig.value = {
-      'agent-free-use-message-placement': 'above-input'
-    }
-    authenticatedRemoteConfigState.value = 'authenticated'
-    await vi.waitFor(() => expect(variant.value).toBe('above-input'))
-    expect(useTelemetry()?.trackAgentFreeUseExposure).toHaveBeenCalledWith({
-      placement: 'above-input',
-      [`$feature/${FREE_USE_PLACEMENT_FLAG}`]: 'above-input'
-    })
-
-    reportNotice({ action: 'shown', placement: 'above-input' })
-    expect(useTelemetry()?.trackAgentFreeUseNotice).toHaveBeenCalledWith({
-      action: 'shown',
-      placement: 'above-input'
-    })
-  })
-
-  it('reports a served control arm, which is an arm like any other', () => {
-    remoteConfig.value = { 'agent-free-use-message-placement': 'control' }
-    authenticatedRemoteConfigState.value = 'authenticated'
-    const { variant } = useFreeUsePlacement()
-
-    expect(variant.value).toBe('control')
-    expect(useTelemetry()?.trackAgentFreeUseExposure).toHaveBeenCalledWith({
-      placement: 'control',
-      [`$feature/${FREE_USE_PLACEMENT_FLAG}`]: 'control'
-    })
-  })
-
-  it.for([
-    { label: 'absent', served: undefined },
-    { label: 'unknown', served: 'sidebar' }
-  ])(
-    'renders control but reports no exposure when the flag is $label',
-    ({ served }) => {
-      const wireConfig: Record<string, unknown> = {
-        [FREE_USE_PLACEMENT_FLAG]: served
-      }
-      remoteConfig.value = wireConfig
-      authenticatedRemoteConfigState.value = 'authenticated'
-      const { variant } = useFreeUsePlacement()
-
-      expect(variant.value).toBe('control')
-      expect(useTelemetry()?.trackAgentFreeUseExposure).not.toHaveBeenCalled()
-    }
-  )
-
-  it('prefers session and dev overrides for QA', () => {
-    authenticatedRemoteConfigState.value = 'authenticated'
-    remoteConfig.value = { 'agent-free-use-message-placement': 'top-banner' }
-    vi.mocked(getDevOverride).mockReturnValue('near-composer')
-    vi.mocked(getSessionOverride).mockReturnValue('inside-input')
-
-    const { variant, reportNotice } = useFreeUsePlacement()
-    reportNotice({ action: 'shown', placement: 'inside-input' })
-
-    expect(variant.value).toBe('inside-input')
-    expect(useTelemetry()?.trackAgentFreeUseExposure).not.toHaveBeenCalled()
-    expect(useTelemetry()?.trackAgentFreeUseNotice).not.toHaveBeenCalled()
-  })
-
-  it('applies a QA override before authenticated config loads', () => {
-    vi.mocked(getSessionOverride).mockReturnValue('top-banner')
-
-    const { variant } = useFreeUsePlacement()
-
-    expect(variant.value).toBe('top-banner')
-    expect(useTelemetry()?.trackAgentFreeUseExposure).not.toHaveBeenCalled()
-  })
-
-  it('ignores an unrecognised QA override rather than rendering it', () => {
-    vi.mocked(console.warn).mockImplementation(() => {})
-    vi.mocked(getDevOverride).mockReturnValue('sidebar')
-
-    const { variant } = useFreeUsePlacement()
-
-    expect(variant.value).toBe('control')
-    expect(useTelemetry()?.trackAgentFreeUseExposure).not.toHaveBeenCalled()
-    expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('sidebar')
+    useRemoteConfigStore().acceptConfig(
+      { 'agent-free-use-message-placement': 'near-composer' },
+      true
     )
   })
 
-  it('reports exposure and the impression once per panel open', () => {
-    remoteConfig.value = { 'agent-free-use-message-placement': 'top-banner' }
-    authenticatedRemoteConfigState.value = 'authenticated'
-    const telemetry = useTelemetry()
+  it('keeps the selected near-composer notice on Cloud after the experiment ends', () => {
+    const telemetry = useTelemetry()!
+    const { variant, reportNotice } = useFreeUsePlacement(true)
 
-    useFreeUsePlacement().reportNotice({
+    expect(variant.value).toBe(LOCAL_FREE_USE_PLACEMENT)
+    reportNotice({ action: 'shown', placement: 'near-composer' })
+    expect(telemetry.trackAgentFreeUseExposure).not.toHaveBeenCalled()
+    expect(telemetry.trackAgentFreeUseNotice).toHaveBeenCalledExactlyOnceWith({
       action: 'shown',
-      placement: 'top-banner'
+      placement: LOCAL_FREE_USE_PLACEMENT,
+      deployment: 'cloud'
     })
-    useFreeUsePlacement().reportNotice({
-      action: 'shown',
-      placement: 'top-banner'
-    })
-
-    expect(telemetry?.trackAgentFreeUseExposure).toHaveBeenCalledTimes(1)
-    expect(telemetry?.trackAgentFreeUseNotice).toHaveBeenCalledTimes(1)
-
-    useAgentPanelStore().isOpen = false
-    useAgentPanelStore().open()
-    useFreeUsePlacement().reportNotice({
-      action: 'shown',
-      placement: 'top-banner'
-    })
-
-    expect(telemetry?.trackAgentFreeUseExposure).toHaveBeenCalledTimes(2)
-    expect(telemetry?.trackAgentFreeUseNotice).toHaveBeenCalledTimes(2)
   })
 
-  it('does not deduplicate interactions other than the impression', () => {
-    remoteConfig.value = { 'agent-free-use-message-placement': 'top-banner' }
-    authenticatedRemoteConfigState.value = 'authenticated'
-    const { reportNotice } = useFreeUsePlacement()
+  it('retains the Local notice and its interaction telemetry', () => {
+    const telemetry = useTelemetry()!
+    const { variant, reportNotice } = useFreeUsePlacement(false)
 
-    reportNotice({ action: 'learn_more_clicked', placement: 'top-banner' })
-    reportNotice({ action: 'learn_more_clicked', placement: 'top-banner' })
+    expect(variant.value).toBe(LOCAL_FREE_USE_PLACEMENT)
+    reportNotice({ action: 'shown', placement: LOCAL_FREE_USE_PLACEMENT })
+    reportNotice({ action: 'shown', placement: LOCAL_FREE_USE_PLACEMENT })
+    reportNotice({
+      action: 'learn_more_clicked',
+      placement: LOCAL_FREE_USE_PLACEMENT
+    })
 
-    expect(useTelemetry()?.trackAgentFreeUseNotice).toHaveBeenCalledTimes(2)
+    expect(telemetry.trackAgentFreeUseExposure).not.toHaveBeenCalled()
+    expect(vi.mocked(telemetry.trackAgentFreeUseNotice).mock.calls).toEqual([
+      [
+        {
+          action: 'shown',
+          placement: LOCAL_FREE_USE_PLACEMENT,
+          deployment: 'local'
+        }
+      ],
+      [
+        {
+          action: 'learn_more_clicked',
+          placement: LOCAL_FREE_USE_PLACEMENT,
+          deployment: 'local'
+        }
+      ]
+    ])
   })
 })

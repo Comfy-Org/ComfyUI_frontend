@@ -1,9 +1,11 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import {
   getHdrPreviewUrl,
+  getImageFileUrl,
   getImageFilenameFromUrl,
-  isHdrImageFilename,
   isHdrImageUrl,
   toFullResolutionUrl
 } from './hdrFormatUtil'
@@ -71,6 +73,43 @@ describe('getHdrPreviewUrl', () => {
     { url: undefined, expected: undefined }
   ])('maps $url to $expected', ({ url, expected }) => {
     expect(getHdrPreviewUrl(url)).toBe(expected)
+  })
+})
+
+describe('getImageFileUrl', () => {
+  function image(src: string, dataset: DOMStringMap = {}) {
+    return fromPartial<HTMLImageElement>({
+      src,
+      baseURI: window.location.origin,
+      dataset
+    })
+  }
+
+  it.for([
+    {
+      name: 'the shown image',
+      img: () => image('/api/view?filename=a.png&preview=webp'),
+      expected: '/api/view?filename=a.png'
+    },
+    {
+      name: 'the file behind a stored preview',
+      img: () =>
+        image('/api/assets/p1/content?disposition=inline', {
+          fileUrl: '/api/view?filename=a.exr&preview=webp'
+        }),
+      expected: '/api/view?filename=a.exr'
+    },
+    {
+      name: 'the full-resolution file behind a downscaled copy',
+      img: () =>
+        image('blob:display-copy', {
+          fullSrc: '/api/view?filename=a.png&preview=webp'
+        }),
+      expected: '/api/view?filename=a.png'
+    }
+  ])('resolves $name without the preview format', ({ img, expected }) => {
+    const url = getImageFileUrl(img())
+    expect(`${url.pathname}${url.search}`).toBe(expected)
   })
 })
 

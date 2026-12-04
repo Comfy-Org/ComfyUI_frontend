@@ -1,18 +1,27 @@
-import { useRunButtonTelemetry } from '@/composables/useRunButtonTelemetry'
-import { extractWorkflow } from '@/platform/remote/comfyui/jobs/fetchJobs'
+import type { Point2D as Position2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@/platform/telemetry'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
-import type { StatusWsMessageStatus } from '@/platform/remote/comfyui/execution/types'
-import { useLitegraphService } from '@/services/litegraphService'
-import { useCommandStore } from '@/stores/commandStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
+import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
+import type {
+  WorkflowOpenSource,
+  WorkflowQueueIntent
+} from '@comfyorg/telemetry/types'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { ComfyList } from '@/platform/queue/legacy/ComfyList'
+import type {
+  LegacyQueueApp,
+  LegacyQueueHost
+} from '@/platform/queue/legacy/types'
+import {
+  setupLegacyAutoQueue,
+  updateLegacyAutoQueueStatus
+} from '@/platform/queue/runtime/legacyAutoQueue'
+import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 
 import { api } from './api'
-import type { ComfyApp } from '@/types/comfy'
-import { useApp } from '@/scripts/appInstance'
 import { ComfyDialog as _ComfyDialog } from './ui/dialog'
 import { $el as _$el } from './ui/utils'
 import { ComfySettingsDialog } from './ui/settings'
@@ -21,12 +30,25 @@ import { toggleSwitch } from './ui/toggleSwitch'
 export const ComfyDialog = _ComfyDialog
 export const $el = _$el
 
-type Position2D = {
-  x: number
-  y: number
+export interface LegacyUIApp extends LegacyQueueApp {
+  showErrorOnFileLoad(file: File): void
+  handleFile(
+    file: File,
+    openSource?: WorkflowOpenSource,
+    options?: { initiator?: 'user' }
+  ): Promise<void | false>
+  refreshComboInNodes(): Promise<boolean>
+  openClipspace(): void
+  clean(): void
 }
 
-function dragElement(dragEl: HTMLElement): () => void {
+export interface LegacyMenuHost extends LegacyQueueHost {
+  resetView(): void
+  trackRunButton(intent: WorkflowQueueIntent): void
+  enterFocusMode(): void
+}
+
+function dragElement(dragEl: HTMLElement, signal: AbortSignal): () => void {
   let posDiffX = 0,
     posDiffY = 0,
     posStartX = 0,
@@ -35,17 +57,19 @@ function dragElement(dragEl: HTMLElement): () => void {
     newPosY = 0
   const dragHandle = dragEl.querySelector<HTMLElement>('.drag-handle')
   if (dragHandle) {
-    // if present, the handle is where you move the DIV from:
     dragHandle.onmousedown = dragMouseDown
   } else {
-    // otherwise, move the DIV from anywhere inside the DIV:
     dragEl.onmousedown = dragMouseDown
   }
 
-  // When the element resizes (e.g. view queue) ensure it is still in the windows bounds
-  new ResizeObserver(() => {
+  const resizeObserver = new ResizeObserver(() => {
     ensureInBounds()
-  }).observe(dragEl)
+  })
+  resizeObserver.observe(dragEl)
+  signal.addEventListener('abort', () => {
+    resizeObserver.disconnect()
+    if (document.onmousemove === elementDrag) closeDragElement()
+  })
 
   function ensureInBounds() {
     try {
@@ -60,7 +84,7 @@ function dragElement(dragEl: HTMLElement): () => void {
 
       positionElement()
     } catch {
-      // robust
+      return
     }
   }
 
@@ -70,7 +94,6 @@ function dragElement(dragEl: HTMLElement): () => void {
     const halfWidth = document.body.clientWidth / 2
     const anchorRight = newPosX + dragEl.clientWidth / 2 > halfWidth
 
-    // set the element's new position:
     if (anchorRight) {
       dragEl.style.left = 'unset'
       dragEl.style.right =
@@ -84,31 +107,20 @@ function dragElement(dragEl: HTMLElement): () => void {
     dragEl.style.bottom = 'unset'
 
     if (savePos) {
-      try {
-        localStorage.setItem(
-          'Comfy.MenuPosition',
-          JSON.stringify({
-            x: dragEl.offsetLeft,
-            y: dragEl.offsetTop
-          })
-        )
-      } catch {
-        // Persisting the menu position is cosmetic; storage can be unavailable
-        // (private browsing, quota exceeded). Never let it break dragging.
-      }
+      safeLocalStorage.setItem(
+        'Comfy.MenuPosition',
+        JSON.stringify({
+          x: dragEl.offsetLeft,
+          y: dragEl.offsetTop
+        })
+      )
     }
   }
 
   function restorePos() {
-    // `dragElement` is reached from ComfyUI's constructor, which runs at module
-    // scope via `export const app = new ComfyApp()` in app.ts. A throw here
-    // therefore breaks *importing* that module, not just the menu. Restoring a
-    // remembered position is cosmetic, so degrade quietly instead: localStorage
-    // may be absent or degraded outside a real browser (e.g. Node >= 25 without
-    // `--no-experimental-webstorage`), and the stored value may be corrupt.
     let pos: Position2D
     try {
-      const posString = localStorage.getItem('Comfy.MenuPosition')
+      const posString = safeLocalStorage.getItem('Comfy.MenuPosition')
       if (!posString) return
       pos = JSON.parse(posString) as Position2D
     } catch {
@@ -127,11 +139,9 @@ function dragElement(dragEl: HTMLElement): () => void {
 
   function dragMouseDown(e: MouseEvent) {
     e.preventDefault()
-    // get the mouse cursor position at startup:
     posStartX = e.clientX
     posStartY = e.clientY
     document.onmouseup = closeDragElement
-    // call a function whenever the cursor moves:
     document.onmousemove = elementDrag
   }
 
@@ -140,7 +150,6 @@ function dragElement(dragEl: HTMLElement): () => void {
 
     dragEl.classList.add('comfy-menu-manual-pos')
 
-    // calculate the new cursor position:
     posDiffX = e.clientX - posStartX
     posDiffY = e.clientY - posStartY
     posStartX = e.clientX
@@ -158,12 +167,15 @@ function dragElement(dragEl: HTMLElement): () => void {
     positionElement()
   }
 
-  window.addEventListener('resize', () => {
-    ensureInBounds()
-  })
+  window.addEventListener(
+    'resize',
+    () => {
+      ensureInBounds()
+    },
+    { signal }
+  )
 
   function closeDragElement() {
-    // stop moving when mouse button is released:
     document.onmouseup = null
     document.onmousemove = null
   }
@@ -171,126 +183,9 @@ function dragElement(dragEl: HTMLElement): () => void {
   return restorePos
 }
 
-class ComfyList {
-  private _type: string
-  private _text: string
-  private _reverse: boolean
-  element: HTMLDivElement
-  button?: HTMLButtonElement
-
-  constructor(text: string, type?: string, reverse?: boolean) {
-    this._text = text
-    this._type = type || text.toLowerCase()
-    this._reverse = reverse || false
-    this.element = $el('div.comfy-list') as HTMLDivElement
-    this.element.style.display = 'none'
-
-    console.warn(
-      '[ComfyUI] The legacy queue/history menu is deprecated. ' +
-        'Core functionality in this menu may break at any time. ' +
-        'Issues and feature requests related to the legacy menu will not be addressed. ' +
-        'To switch to the new menu: Settings → search "Use new menu" → change from "Disabled" to "Top".'
-    )
-  }
-
-  get visible() {
-    return this.element.style.display !== 'none'
-  }
-
-  async load() {
-    const items =
-      this._type === 'history'
-        ? { history: await api.getHistory() }
-        : await api.getQueue()
-    this.element.replaceChildren(
-      ...Object.entries(items).flatMap(([section, sectionItems]) => [
-        $el('h4', {
-          textContent: section
-        }),
-        $el(
-          'div.comfy-list-items',
-          (this._reverse ? sectionItems.reverse() : sectionItems).map(
-            (item) => {
-              // Allow items to specify a custom remove action (e.g. for interrupt current prompt)
-              const removeAction =
-                section === 'Running'
-                  ? {
-                      name: 'Cancel',
-                      cb: () => api.interrupt(item.id)
-                    }
-                  : {
-                      name: 'Delete',
-                      cb: () => api.deleteItem(this._type, item.id)
-                    }
-              return $el('div', { textContent: item.priority + ': ' }, [
-                $el('button', {
-                  textContent: 'Load',
-                  onclick: async () => {
-                    const job = await api.getJobDetail(item.id)
-                    if (!job) return
-                    const workflow = await extractWorkflow(job)
-                    await useApp().loadGraphData(workflow, true, false)
-                    if ('outputs' in job && job.outputs) {
-                      useNodeOutputStore().restoreOutputs(job.outputs)
-                    }
-                  }
-                }),
-                $el('button', {
-                  textContent: removeAction.name,
-                  onclick: async () => {
-                    await removeAction.cb()
-                    await this.update()
-                  }
-                })
-              ])
-            }
-          )
-        )
-      ]),
-      $el('div.comfy-list-actions', [
-        $el('button', {
-          textContent: 'Clear ' + this._text,
-          onclick: async () => {
-            await api.clearItems(this._type)
-            await this.load()
-          }
-        }),
-        $el('button', { textContent: 'Refresh', onclick: () => this.load() })
-      ])
-    )
-  }
-
-  async update() {
-    if (this.visible) {
-      await this.load()
-    }
-  }
-
-  async show() {
-    this.element.style.display = 'block'
-    if (this.button) this.button.textContent = 'Close'
-
-    await this.load()
-  }
-
-  hide() {
-    this.element.style.display = 'none'
-    if (this.button) this.button.textContent = 'View ' + this._text
-  }
-
-  toggle() {
-    if (this.visible) {
-      this.hide()
-      return false
-    } else {
-      void this.show()
-      return true
-    }
-  }
-}
-
 export class ComfyUI {
-  app: ComfyApp
+  app: LegacyUIApp
+  private readonly host: LegacyMenuHost
   dialog: _ComfyDialog
   settings: ComfySettingsDialog
   batchCount: number
@@ -304,28 +199,45 @@ export class ComfyUI {
   queueSize: Element = document.createElement('span')
   restoreMenuPosition = () => {}
   loadFile = () => {}
+  private readonly lifetime = new AbortController()
+  private fileInput: HTMLInputElement | undefined
 
-  constructor(app: ComfyApp) {
+  constructor(app: LegacyUIApp, host: LegacyMenuHost) {
     this.app = app
+    this.host = host
     this.dialog = new ComfyDialog()
-    this.settings = new ComfySettingsDialog(app)
+    this.settings = new ComfySettingsDialog()
 
     this.batchCount = 1
     this.lastQueueSize = 0
-    this.queue = new ComfyList('Queue')
-    this.history = new ComfyList('History', 'history', true)
+    this.queue = new ComfyList(app, host, 'Queue')
+    this.history = new ComfyList(app, host, 'History', 'history', true)
 
-    api.addEventListener('status', () => {
-      void this.queue.update()
-      void this.history.update()
-    })
+    api.addEventListener(
+      'status',
+      () => {
+        void this.queue.update()
+        void this.history.update()
+      },
+      { signal: this.lifetime.signal }
+    )
 
     this.setup(document.body)
+  }
+
+  /** Removes the legacy menu and dialogs and stops their listeners. */
+  dispose() {
+    this.lifetime.abort()
+    this.dialog.element.remove()
+    this.settings.element.remove()
+    this.fileInput?.remove()
+    this.menuContainer.remove()
   }
 
   setup(containerElement: HTMLElement) {
     const fileInput = $el('input', {
       id: 'comfy-file-input',
+      dataset: { testid: 'comfy-file-input' },
       type: 'file',
       accept: WORKFLOW_ACCEPT_STRING,
       style: { display: 'none' },
@@ -334,16 +246,20 @@ export class ComfyUI {
         const file = fileInput.files?.[0]
         if (file) {
           try {
-            await useApp().handleFile(file, 'file_button')
+            await this.app.handleFile(file, 'file_button', {
+              initiator: 'user'
+            })
           } catch (error) {
             console.error('Failed to load file:', error)
-            useApp().showErrorOnFileLoad(file)
+            if (!isGraphLoadFailurePresented(error))
+              this.app.showErrorOnFileLoad(file)
           } finally {
             fileInput.value = ''
           }
         }
       }
     })
+    this.fileInput = fileInput
 
     this.loadFile = () => fileInput.click()
 
@@ -368,18 +284,7 @@ export class ComfyUI {
     )
     autoQueueModeEl.style.display = 'none'
 
-    api.addEventListener('autoQueueGraphChanged', () => {
-      if (this.autoQueueMode === 'change' && this.autoQueueEnabled) {
-        if (this.lastQueueSize === 0) {
-          this.graphHasChanged = false
-          void useApp().queuePrompt(0, this.batchCount, {
-            intent: { trigger_source: 'auto_queue' }
-          })
-        } else {
-          this.graphHasChanged = true
-        }
-      }
-    })
+    setupLegacyAutoQueue(this, this.lifetime.signal)
 
     this.menuContainer = $el(
       'div.comfy-menu.no-drag',
@@ -410,7 +315,7 @@ export class ComfyUI {
               $el('button.comfy-close-menu-btn', {
                 textContent: '\u00d7',
                 onclick: () => {
-                  useWorkspaceStore().focusMode = true
+                  this.host.enterFocusMode()
                 }
               })
             ])
@@ -423,9 +328,9 @@ export class ComfyUI {
             const workflowQueueIntent = {
               trigger_source: 'legacy_ui'
             } as const
-            useRunButtonTelemetry().trackRunButton(workflowQueueIntent)
+            this.host.trackRunButton(workflowQueueIntent)
             useTelemetry()?.trackWorkflowExecution()
-            void useApp().queuePrompt(0, this.batchCount, {
+            void this.app.queuePrompt(0, this.batchCount, {
               intent: workflowQueueIntent
             })
           }
@@ -475,10 +380,6 @@ export class ComfyUI {
                   const input = event.currentTarget
                   if (!(input instanceof HTMLInputElement)) return
                   this.batchCount = Number(input.value)
-                  /* Even though an <input> element with a type of range logically represents a number (since
-              it's used for numeric input), the value it holds is still treated as a string in HTML and
-              JavaScript. This behavior is consistent across all <input> elements regardless of their type
-              (like text, number, or range), where the .value property is always a string. */
                   ;(
                     document.getElementById(
                       'batchCountInputRange'
@@ -496,7 +397,6 @@ export class ComfyUI {
                   const input = event.currentTarget
                   if (!(input instanceof HTMLInputElement)) return
                   this.batchCount = Number(input.value)
-                  // Note
                   ;(
                     document.getElementById(
                       'batchCountInputNumber'
@@ -536,9 +436,9 @@ export class ComfyUI {
               const workflowQueueIntent = {
                 trigger_source: 'legacy_ui'
               } as const
-              useRunButtonTelemetry().trackRunButton(workflowQueueIntent)
+              this.host.trackRunButton(workflowQueueIntent)
               useTelemetry()?.trackWorkflowExecution()
-              void useApp().queuePrompt(-1, this.batchCount, {
+              void this.app.queuePrompt(-1, this.batchCount, {
                 intent: workflowQueueIntent
               })
             }
@@ -588,15 +488,13 @@ export class ComfyUI {
           id: 'comfy-refresh-button',
           textContent: 'Refresh',
           onclick: () => {
-            void useApp()
-              .refreshComboInNodes()
-              .catch(() => {})
+            void this.app.refreshComboInNodes().catch(() => {})
           }
         }),
         $el('button', {
           id: 'comfy-clipspace-button',
           textContent: 'Clipspace',
-          onclick: () => useApp().openClipspace()
+          onclick: () => this.app.openClipspace()
         }),
         $el('button', {
           id: 'comfy-clear-button',
@@ -606,8 +504,8 @@ export class ComfyUI {
               !useSettingStore().get('Comfy.ConfirmClear') ||
               confirm('Clear workflow?')
             ) {
-              useApp().clean()
-              useLitegraphService().resetView()
+              this.app.clean()
+              this.host.resetView()
               api.dispatchCustomEvent('graphCleared')
             }
           }
@@ -620,8 +518,10 @@ export class ComfyUI {
               !useSettingStore().get('Comfy.ConfirmClear') ||
               confirm('Load default workflow?')
             ) {
-              useLitegraphService().resetView()
-              await useApp().loadGraphData()
+              this.host.resetView()
+              await this.app.loadGraphData(undefined, true, true, null, {
+                initiator: 'user'
+              })
             }
           }
         }),
@@ -629,15 +529,17 @@ export class ComfyUI {
           id: 'comfy-reset-view-button',
           textContent: 'Reset View',
           onclick: async () => {
-            useLitegraphService().resetView()
+            this.host.resetView()
           }
         })
       ]
     ) as HTMLDivElement
-    // Hide by default on construction so it does not interfere with other views.
     this.menuContainer.style.display = 'none'
 
-    this.restoreMenuPosition = dragElement(this.menuContainer)
+    this.restoreMenuPosition = dragElement(
+      this.menuContainer,
+      this.lifetime.signal
+    )
 
     this.queueSize.textContent = 'Queue size: X'
   }
@@ -647,20 +549,6 @@ export class ComfyUI {
     if (queueRemaining == null) return
 
     this.queueSize.textContent = 'Queue size: ' + queueRemaining
-    if (
-      this.lastQueueSize != 0 &&
-      queueRemaining == 0 &&
-      this.autoQueueEnabled &&
-      (this.autoQueueMode === 'instant' || this.graphHasChanged) &&
-      !useApp().lastExecutionError
-    ) {
-      void useApp().queuePrompt(0, this.batchCount, {
-        intent: { trigger_source: 'auto_queue' }
-      })
-      this.graphHasChanged = false
-      this.lastQueueSize = queueRemaining + this.batchCount
-    } else {
-      this.lastQueueSize = queueRemaining
-    }
+    updateLegacyAutoQueueStatus(this, queueRemaining)
   }
 }

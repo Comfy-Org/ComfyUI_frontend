@@ -1,14 +1,28 @@
-import type { AgentMessages, TurnId } from '../../schemas/agentApiSchema'
+import type {
+  AgentMessages,
+  TurnId
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   toTurnId,
+  zPersistedThinkingEntry,
   zPersistedToolCallSummary
-} from '../../schemas/agentApiSchema'
-import type { WorkflowReference } from '../../types/workflowReference'
-import type { SkillReference } from '../../types/skillReference'
-import { parseSkillReferenceText } from '../../utils/skillReferenceText'
-import { parseWorkflowReferences } from '../../utils/workflowReferenceText'
-import type { AssistantMessage, ToolPart } from './agentMessageParts'
-import { createAssistantMessage } from './agentMessageParts'
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
+import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
+import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
+import { parseWorkflowReferences } from '@/workbench/extensions/agent/utils/workflowReferenceText'
+import type {
+  AssistantMessage,
+  ThinkingPart,
+  ToolPart
+} from './agentMessageParts'
+import {
+  askIdOf,
+  createAssistantMessage,
+  isOpenAskPart,
+  toAskOrNoticePart
+} from './agentMessageParts'
+import { findLast } from '@/utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
@@ -103,7 +117,7 @@ function parseAttachmentRefs(value: unknown): ParsedAttachmentRef[] {
   })
 }
 
-function isAttachmentKind(value: unknown): value is AttachmentKind {
+export function isAttachmentKind(value: unknown): value is AttachmentKind {
   return value === 'image' || value === 'video' || value === 'audio'
 }
 
@@ -264,18 +278,6 @@ function toolPartOptionalFields(
   }
 }
 
-/**
- * Validates one `content.tool_calls` entry against `zPersistedToolCallSummary`,
- * picking only the fields this function actually reads (`id`/`tool_call_id`,
- * `tool_name`, `status`, `duration_ms`, `skill`) so an unrelated field a real
- * historical row gets wrong or omits (e.g. `started_at`/`finished_at`,
- * which are never read) can't sink an otherwise-usable entry. Maps a valid
- * entry onto the same `ToolPart` the live WebSocket path builds from
- * `agent_tool_call` events, so a reloaded transcript renders through the
- * identical work-summary UI as a live turn. `undefined` for anything that
- * doesn't validate (missing `id`/`tool_name`, wrong types, ...) or for a live
- * row's id-only entry (see `isLiveEntryMissingToolCallId`).
- */
 function parseToolCallEntry(
   entry: unknown,
   isLive: boolean
@@ -307,12 +309,6 @@ function parseToolCallEntry(
     status,
     part: {
       type: 'tool',
-      // A live `agent_tool_call` frame keys its update on `tool_call_id`, not
-      // this row's own `id` — prefer it so a restored part matches a live
-      // frame that arrives for it later. Falls back to `id` only for rows
-      // recorded before `tool_call_id` existed; `||`, not `??`, so an empty
-      // string (as genuinely id-less as a missing field) falls back too
-      // instead of colliding every empty-`tool_call_id` entry on `''`.
       callId: toolCallId || id,
       name: toolName,
       state,
@@ -339,6 +335,44 @@ function parseToolCalls(
     if (parsed) parsedByCallId.set(parsed.part.callId, parsed)
   }
   return parsedByCallId.size > 0 ? [...parsedByCallId.values()] : undefined
+}
+
+function restoredThinkingPart(entry: unknown): ThinkingPart | undefined {
+  const parsed = zPersistedThinkingEntry.safeParse(entry)
+  if (!parsed.success || !parsed.data.text.trim()) return undefined
+  const part: ThinkingPart = {
+    type: 'thinking',
+    text: parsed.data.text,
+    state: 'done'
+  }
+  if (parsed.data.truncated) part.truncated = true
+  if (parsed.data.tool_call_id) part.toolCallId = parsed.data.tool_call_id
+  return part
+}
+
+function insertThinking(
+  parts: AssistantMessage['parts'],
+  content: Record<string, unknown> | undefined
+): AssistantMessage['parts'] {
+  const raw = content?.thinking
+  if (!Array.isArray(raw)) return parts
+  const next = [...parts]
+  let unplaced: ThinkingPart[] = []
+  for (const entry of raw as unknown[]) {
+    const part = restoredThinkingPart(entry)
+    if (!part) continue
+    unplaced.push(part)
+    const anchor = part.toolCallId
+    const index = anchor
+      ? next.findIndex(
+          (existing) => existing.type === 'tool' && existing.callId === anchor
+        )
+      : -1
+    if (index === -1) continue
+    next.splice(index, 0, ...unplaced)
+    unplaced = []
+  }
+  return [...next, ...unplaced]
 }
 
 /** A persisted tool-call `status` of `pending`/`running` is still in flight;
@@ -418,40 +452,11 @@ function appendAssistantContent(
     }
     message.parts = appended.length > 0 ? [...parts, ...appended] : parts
   }
+  message.parts = insertThinking(message.parts, row.content)
   if (text)
     message.parts = [...message.parts, { type: 'text', text, state: 'done' }]
 }
 
-/**
- * A row's `pending_ask` carries a `run_approval` context only while that row
- * is still mid-ask; this reads it into the flat shape the `runApproval` part
- * renders, or `undefined` once the ask is resolved or absent.
- */
-function pendingRunApproval(
-  row: AgentMessages[number]
-): { askId: string; workflowId?: string; workflowName?: string } | undefined {
-  const ask = row.pending_ask
-  if (ask?.kind !== 'run_approval') return undefined
-  return {
-    askId: ask.ask_id,
-    workflowId: ask.context?.workflow_id || undefined,
-    workflowName: ask.context?.workflow_name || undefined
-  }
-}
-
-/**
- * Applies one persisted assistant row onto its running message: appends any
- * parsed tool-call parts and text part, then, for a row the server still
- * reports as `streaming`, attaches a `runApproval` part when that row is also
- * mid-ask. Returns the `pending` entry for a live row, or `undefined` for a
- * terminal one; `normalizeAgentTranscript` owns `message.streaming` itself.
- *
- * PM-1776/PM-1682: `row.status` is the only authority on whether the turn is
- * still running. Reading a live row as finished unless it carried a
- * `pending_ask` left every client that hydrates mid-turn — a reopened panel,
- * a refreshed tab — showing a completed transcript and offering Send for a
- * thread the server answers with 409.
- */
 function applyAssistantRow(
   row: AgentMessages[number],
   message: AssistantMessage,
@@ -463,8 +468,7 @@ function applyAssistantRow(
 
   if (!isLive) return undefined
 
-  const runApproval = pendingRunApproval(row)
-  if (runApproval) message.parts.push({ type: 'runApproval', ...runApproval })
+  if (row.pending_ask) message.parts.push(toAskOrNoticePart(row.pending_ask))
   return { messageId: toTurnId(row.id), message }
 }
 
@@ -547,6 +551,34 @@ function recordAssistantRow(
   return rowPending
 }
 
+function keepAuthoritativeAsk(
+  message: AssistantMessage,
+  row: AgentMessages[number]
+): void {
+  const previousAsk = findLast(message.parts, isOpenAskPart)
+  const previousAskId = previousAsk ? askIdOf(previousAsk) : undefined
+  const authoritativeAskId =
+    row.status === 'streaming'
+      ? (row.pending_ask?.ask_id ?? previousAskId)
+      : undefined
+  let keptAuthoritativeAsk = false
+  message.parts = [...message.parts]
+    .reverse()
+    .filter((part) => {
+      if (!isOpenAskPart(part)) return true
+      const askId = askIdOf(part)
+      if (
+        askId === undefined ||
+        askId !== authoritativeAskId ||
+        keptAuthoritativeAsk
+      )
+        return false
+      keptAuthoritativeAsk = true
+      return true
+    })
+    .reverse()
+}
+
 /**
  * Strips the liveness a row's `streaming` status granted a message that turns
  * out not to be getting a transport. The parts matter as much as the flag,
@@ -558,7 +590,7 @@ function recordAssistantRow(
  */
 export function settleLiveMessage(message: AssistantMessage): void {
   message.streaming = false
-  message.parts = message.parts.filter((part) => part.type !== 'runApproval')
+  message.parts = message.parts.filter((part) => !isOpenAskPart(part))
   for (const part of message.parts) {
     if (part.type !== 'tool' || part.state !== 'streaming') continue
     part.state = 'done'
@@ -581,48 +613,68 @@ function liveTranscriptTurn(
   return liveTurn === undefined ? undefined : pendingByTurn.get(liveTurn)
 }
 
+function recordTranscriptRow(
+  row: AgentMessages[number],
+  state: {
+    turnOrder: TurnId[]
+    seenTurns: Set<TurnId>
+    rowIds: Set<string>
+    userTexts: Map<TurnId, string>
+    userAttachments: Map<TurnId, UserAttachment[]>
+    userWorkflowReferences: Map<TurnId, WorkflowReference[]>
+    userSkillReferences: Map<TurnId, SkillReference>
+    assistants: Map<TurnId, AssistantMessage>
+    pendingByTurn: Map<TurnId, NormalizedAgentTranscript['pending']>
+  }
+): string | undefined {
+  const turnId = row.turn_id as TurnId
+  state.rowIds.add(row.id)
+  recordTurnOrder(turnId, state.seenTurns, state.turnOrder)
+  const text = typeof row.content?.text === 'string' ? row.content.text : ''
+  if (row.role === 'user')
+    return recordUserRow(
+      row,
+      turnId,
+      text,
+      state.userTexts,
+      state.userAttachments,
+      state.userWorkflowReferences,
+      state.userSkillReferences
+    )
+  if (row.role !== 'assistant') return undefined
+  const pending = recordAssistantRow(row, turnId, text, state.assistants)
+  const message = state.assistants.get(turnId)
+  if (message) keepAuthoritativeAsk(message, row)
+  state.pendingByTurn.set(turnId, pending)
+  return row.workflow_id ?? undefined
+}
+
 export function normalizeAgentTranscript(
   history: AgentMessages
 ): NormalizedAgentTranscript {
-  const userTexts = new Map<TurnId, string>()
-  const userAttachments = new Map<TurnId, UserAttachment[]>()
-  const userWorkflowReferences = new Map<TurnId, WorkflowReference[]>()
-  const userSkillReferences = new Map<TurnId, SkillReference>()
-  const assistants = new Map<TurnId, AssistantMessage>()
-  const turnOrder: TurnId[] = []
-  const seenTurns = new Set<TurnId>()
-  const rowIds = new Set<string>()
-  const pendingByTurn = new Map<TurnId, NormalizedAgentTranscript['pending']>()
   let latestWorkflowId: string | undefined
 
-  for (const row of [...history].sort((a, b) => a.seq - b.seq)) {
-    const turnId = row.turn_id as TurnId
-    rowIds.add(row.id)
-    recordTurnOrder(turnId, seenTurns, turnOrder)
-    const text = typeof row.content?.text === 'string' ? row.content.text : ''
-    if (row.role === 'user') {
-      const workflowId = recordUserRow(
-        row,
-        turnId,
-        text,
-        userTexts,
-        userAttachments,
-        userWorkflowReferences,
-        userSkillReferences
-      )
-      if (workflowId) latestWorkflowId = workflowId
-    }
-    if (row.role === 'assistant') {
-      pendingByTurn.set(
-        turnId,
-        recordAssistantRow(row, turnId, text, assistants)
-      )
-    }
+  const state = {
+    turnOrder: [] as TurnId[],
+    seenTurns: new Set<TurnId>(),
+    rowIds: new Set<string>(),
+    userTexts: new Map<TurnId, string>(),
+    userAttachments: new Map<TurnId, UserAttachment[]>(),
+    userWorkflowReferences: new Map<TurnId, WorkflowReference[]>(),
+    userSkillReferences: new Map<TurnId, SkillReference>(),
+    assistants: new Map<TurnId, AssistantMessage>(),
+    pendingByTurn: new Map<TurnId, NormalizedAgentTranscript['pending']>()
   }
 
-  const live = liveTranscriptTurn(pendingByTurn, assistants)
-  const messages = turnOrder.map((turnId) => {
-    const message = assistants.get(turnId) ?? createAssistantMessage(turnId)
+  for (const row of [...history].sort((a, b) => a.seq - b.seq)) {
+    const workflowId = recordTranscriptRow(row, state)
+    if (workflowId) latestWorkflowId = workflowId
+  }
+
+  const live = liveTranscriptTurn(state.pendingByTurn, state.assistants)
+  const messages = state.turnOrder.map((turnId) => {
+    const message =
+      state.assistants.get(turnId) ?? createAssistantMessage(turnId)
     if (message === live?.message) message.streaming = true
     else settleLiveMessage(message)
     return message
@@ -630,13 +682,13 @@ export function normalizeAgentTranscript(
 
   return {
     messages,
-    userTexts,
-    userAttachments,
-    userWorkflowReferences,
-    userSkillReferences,
+    userTexts: state.userTexts,
+    userAttachments: state.userAttachments,
+    userWorkflowReferences: state.userWorkflowReferences,
+    userSkillReferences: state.userSkillReferences,
     latestWorkflowId,
-    rowIds,
-    assistantTurnIds: new Set(assistants.keys()),
+    rowIds: state.rowIds,
+    assistantTurnIds: new Set(state.assistants.keys()),
     pending: live
   }
 }

@@ -4,17 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useAssetExportStore } from '@/stores/assetExportStore'
+import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
 
 import AssetExportProgressDialog from './AssetExportProgressDialog.vue'
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    fetchApi: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn()
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 const i18n = createI18n({
   legacy: false,

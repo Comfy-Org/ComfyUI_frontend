@@ -1,19 +1,17 @@
+import type { AssetUpdated } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useAssetsStore } from '@/stores/assetsStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type {
-  AssetItem,
-  AssetResponse
-} from '@/platform/assets/schemas/assetSchema'
-import {
-  MISSING_TAG,
-  assetService
-} from '@/platform/assets/services/assetService'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
+import { MISSING_TAG } from '@comfyorg/assets-core/metadata'
+import { assetService } from '@/platform/assets/services/assetService'
 import { api } from '@/scripts/api'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 
@@ -26,18 +24,9 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 vi.mock(import('@/composables/useFeatureFlags'))
 const mockInvalidateInputAssets = vi.hoisted(() => vi.fn())
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    fetchApi: vi.fn(),
-    addEventListener: vi.fn(),
-    addCustomEventListener: vi.fn(),
-    removeCustomEventListener: vi.fn()
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/i18n'))
-
-const fetchApiMock = vi.mocked(api.fetchApi)
 
 type AssetListResponseOptions = {
   hasMore?: AssetResponse['has_more']
@@ -102,6 +91,25 @@ beforeEach(() => {
 describe(assetService.shouldUseWidgetAssetPicker, () => {
   beforeEach(() => {
     mockDistributionState.isCloud = false
+  })
+
+  it.for([
+    { node: 'CheckpointLoaderSimple', input: 'ckpt_name' },
+    { node: 'LoraLoader', input: 'lora_name' },
+    { node: 'LoadLoraModel', input: 'lora_name' },
+    { node: 'LoadLoraTextEncoder', input: 'lora_name' }
+  ])('uses catalog options for $node on a deployment', ({ node, input }) => {
+    mockDistributionState.isCloud = true
+    useDeploymentPickStore().bootDeployment = {
+      deployment_id: 'dep-release',
+      release_id: 'release-1',
+      status: 'ready',
+      can_start: false,
+      created_at: '2026-10-01T00:00:00Z'
+    }
+
+    expect(assetService.shouldUseWidgetAssetPicker(node, input)).toBe(false)
+    expect(assetService.isWidgetAssetPickerEnabled()).toBe(false)
   })
 
   it('returns false when not on cloud', () => {
@@ -191,7 +199,7 @@ describe(assetService.shouldUseWidgetAssetPicker, () => {
 
 describe(assetService.getAssetMetadata, () => {
   it('throws a localized message when the response is not ok', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({ code: 'FILE_TOO_LARGE' }, { ok: false, status: 413 })
     )
 
@@ -201,7 +209,7 @@ describe(assetService.getAssetMetadata, () => {
   })
 
   it('throws a localized message when validation reports is_valid=false', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({
         content_length: 100,
         final_url: 'https://example.com/model.safetensors',
@@ -218,7 +226,7 @@ describe(assetService.getAssetMetadata, () => {
   })
 
   it('encodes the URL in the query string', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({
         content_length: 1,
         final_url: 'https://example.com/x'
@@ -227,7 +235,7 @@ describe(assetService.getAssetMetadata, () => {
 
     await assetService.getAssetMetadata('https://example.com/foo bar?x=1')
 
-    expect(fetchApiMock).toHaveBeenCalledWith(
+    expect(api.fetchApi).toHaveBeenCalledWith(
       expect.stringContaining(
         '/assets/remote-metadata?url=' +
           encodeURIComponent('https://example.com/foo bar?x=1')
@@ -238,7 +246,9 @@ describe(assetService.getAssetMetadata, () => {
 
 describe(assetService.uploadAssetFromUrl, () => {
   it('rejects when the upload response is invalid', async () => {
-    fetchApiMock.mockResolvedValueOnce(buildResponse({ id: 'missing-name' }))
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildResponse({ id: 'missing-name' })
+    )
 
     await expect(
       assetService.uploadAssetFromUrl({
@@ -250,7 +260,7 @@ describe(assetService.uploadAssetFromUrl, () => {
   })
 
   it('rejects when upload response lacks created_new', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse(validAsset({ id: 'uploaded-input', tags: ['input'] }))
     )
 
@@ -268,7 +278,7 @@ describe(assetService.uploadAssetFromUrl, () => {
       ...validAsset({ id: 'uploaded-input', tags: ['input'] }),
       created_new: true
     }
-    fetchApiMock.mockResolvedValueOnce(buildResponse(uploadedAsset))
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(buildResponse(uploadedAsset))
 
     await expect(
       assetService.uploadAssetFromUrl({
@@ -289,12 +299,14 @@ describe(assetService.uploadAssetFromBase64, () => {
       })
     ).rejects.toThrow('Invalid data URL')
 
-    expect(fetchApiMock).not.toHaveBeenCalled()
+    expect(api.fetchApi).not.toHaveBeenCalled()
   })
 
   it('rejects when the upload response is invalid', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('hello'))
-    fetchApiMock.mockResolvedValueOnce(buildResponse({ id: 'missing-name' }))
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildResponse({ id: 'missing-name' })
+    )
 
     await expect(
       assetService.uploadAssetFromBase64({
@@ -308,7 +320,7 @@ describe(assetService.uploadAssetFromBase64, () => {
 
   it('rejects upload responses with a non-boolean created_new', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('hello'))
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({
         ...validAsset({ id: 'uploaded-input', tags: ['input'] }),
         created_new: 'true'
@@ -328,7 +340,7 @@ describe(assetService.uploadAssetFromBase64, () => {
 
 describe(assetService.uploadAssetAsync, () => {
   it('returns an async result when the server responds 202', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse(
         { task_id: 'task-1', status: 'running' },
         { ok: true, status: 202 }
@@ -346,7 +358,7 @@ describe(assetService.uploadAssetAsync, () => {
   })
 
   it('returns a sync result when the server responds 200', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse(validAsset({ id: 'asset-2', name: 'sync.safetensors' }))
     )
 
@@ -363,23 +375,73 @@ describe(assetService.uploadAssetAsync, () => {
 
 describe(assetService.deleteAsset, () => {
   it('throws an error containing the status code when the response is not ok', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse(null, { ok: false, status: 503 })
     )
 
     await expect(assetService.deleteAsset('asset-1')).rejects.toThrow(/503/)
   })
 
-  it('issues a DELETE to the asset endpoint when the response is ok', async () => {
-    fetchApiMock.mockResolvedValueOnce(buildResponse(null))
+  it.for([204, 404])(
+    'confirms the record is absent after DELETE returns %s',
+    async (status) => {
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        new Response(null, { status })
+      )
 
-    await assetService.deleteAsset('asset-1')
+      await expect(assetService.deleteAsset('asset-1')).resolves.toBeUndefined()
 
-    expect(fetchApiMock).toHaveBeenCalledWith(
-      '/assets/asset-1',
-      expect.objectContaining({ method: 'DELETE' })
-    )
-  })
+      expect(api.fetchApi).toHaveBeenCalledWith(
+        '/assets/asset-1',
+        expect.objectContaining({ method: 'DELETE' })
+      )
+    }
+  )
+})
+
+describe('asset tag changes', () => {
+  const tagChanges = [
+    {
+      name: 'addAssetTags',
+      change: assetService.addAssetTags,
+      tags: ['checkpoints'],
+      result: { total_tags: ['models', 'checkpoints'], added: ['checkpoints'] }
+    },
+    {
+      name: 'removeAssetTags',
+      change: assetService.removeAssetTags,
+      tags: ['loras'],
+      result: { total_tags: ['models'], removed: ['loras'] }
+    }
+  ]
+
+  it.for(tagChanges)(
+    '$name tells asset-change listeners once the server changed the tags',
+    async ({ change, tags, result }) => {
+      const listener = vi.fn()
+      onTestFinished(assetService.onAssetsChanged(listener))
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(buildResponse(result))
+
+      await change('asset-1', tags)
+
+      expect(listener).toHaveBeenCalledOnce()
+    }
+  )
+
+  it.for(tagChanges)(
+    '$name leaves asset-change listeners alone when the server refuses',
+    async ({ change, tags }) => {
+      const listener = vi.fn()
+      onTestFinished(assetService.onAssetsChanged(listener))
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        buildResponse(null, { ok: false, status: 500 })
+      )
+
+      await expect(change('asset-1', tags)).rejects.toThrow(/500/)
+
+      expect(listener).not.toHaveBeenCalled()
+    }
+  )
 })
 
 describe('assetResponseSchema accepts real API shapes', () => {
@@ -390,7 +452,7 @@ describe('assetResponseSchema accepts real API shapes', () => {
       updated_at: '2025-06-15T10:00:00',
       hash: 'badhash'
     }
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset(asset)])
     )
 
@@ -408,7 +470,7 @@ describe(assetService.getAssetModels, () => {
   })
 
   it('walks the models tag once, excluding missing assets', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({ id: 'a', tags: ['models', 'model_type:checkpoints'] })
       ])
@@ -416,8 +478,8 @@ describe(assetService.getAssetModels, () => {
 
     await assetService.getAssetModels('checkpoints')
 
-    expect(fetchApiMock).toHaveBeenCalledTimes(1)
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    expect(api.fetchApi).toHaveBeenCalledTimes(1)
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_tags')).toBe('models')
     expect(params.get('exclude_tags')).toBe(MISSING_TAG)
@@ -427,7 +489,7 @@ describe(assetService.getAssetModels, () => {
 
   it('deduplicates concurrent reads into a single in-flight walk', async () => {
     let resolveWalk!: (response: Response) => void
-    fetchApiMock.mockReturnValueOnce(
+    vi.mocked(api.fetchApi).mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         resolveWalk = resolve
       })
@@ -449,12 +511,12 @@ describe(assetService.getAssetModels, () => {
 
     expect((await checkpointsRead).length).toBe(1)
     expect((await lorasRead).length).toBe(1)
-    expect(fetchApiMock).toHaveBeenCalledTimes(1)
+    expect(api.fetchApi).toHaveBeenCalledTimes(1)
   })
 
   it('buckets by bare tags when model_type tags are unsupported', async () => {
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'a',
@@ -474,7 +536,7 @@ describe(assetService.getAssetModels, () => {
     // walk before it lands (flag still false) buckets a model_type: tag as a
     // literal folder, so 'checkpoints' comes back empty.
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'a',
@@ -488,7 +550,7 @@ describe(assetService.getAssetModels, () => {
     // Once the flag lands, the stale cache must be discarded and re-walked so
     // the asset buckets under 'checkpoints' instead of staying invisible.
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'a',
@@ -500,11 +562,11 @@ describe(assetService.getAssetModels, () => {
     expect(await assetService.getAssetModels('checkpoints')).toEqual([
       { name: 'a.safetensors', pathIndex: 0 }
     ])
-    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+    expect(api.fetchApi).toHaveBeenCalledTimes(2)
   })
 
   it('drops uncategorized model assets with a warning', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'ok',
@@ -528,7 +590,7 @@ describe(assetService.getAssetModels, () => {
   })
 
   it('maps loader_path and drops unloadable assets without one', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'nested',
@@ -559,7 +621,7 @@ describe(assetService.getAssetModels, () => {
   })
 
   it('drops assets whose loader path is traversal-shaped', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'evil',
@@ -601,7 +663,7 @@ describe(assetService.getAssetModels, () => {
 
   it('groups slashed bare tags by their top-level segment', async () => {
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'slashed',
@@ -618,7 +680,7 @@ describe(assetService.getAssetModels, () => {
 
   it('falls back to filename metadata then name on bare-tag backends', async () => {
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'cloud-hash',
@@ -652,7 +714,7 @@ describe(assetService.getAssetModels, () => {
         loader_path: loaderPath,
         tags: ['models', 'model_type:checkpoints']
       })
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         checkpointAsset('1', 'sdxl/base.safetensors'),
         checkpointAsset('2', 'v1-5.safetensors'),
@@ -675,7 +737,7 @@ describe(assetService.getAssetModels, () => {
 
   it('does not let a stale in-flight walk overwrite an invalidated cache', async () => {
     let resolveStaleWalk!: (response: Response) => void
-    fetchApiMock.mockReturnValueOnce(
+    vi.mocked(api.fetchApi).mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         resolveStaleWalk = resolve
       })
@@ -684,7 +746,7 @@ describe(assetService.getAssetModels, () => {
 
     assetService.invalidateModelBuckets()
 
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'fresh',
@@ -709,11 +771,11 @@ describe(assetService.getAssetModels, () => {
 
     const cachedModels = await assetService.getAssetModels('checkpoints')
     expect(cachedModels.map((m) => m.name)).toEqual(['fresh.safetensors'])
-    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+    expect(api.fetchApi).toHaveBeenCalledTimes(2)
   })
 
   it('places multi-category assets in every folder from a single walk', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'shared',
@@ -736,12 +798,12 @@ describe(assetService.getAssetModels, () => {
     ])
     expect(diffusion).toEqual([{ name: 'dual_use.safetensors', pathIndex: 0 }])
     // Both folder reads resolve from a single memoized models walk.
-    expect(fetchApiMock).toHaveBeenCalledTimes(1)
+    expect(api.fetchApi).toHaveBeenCalledTimes(1)
   })
 
   it('resolves a legacy hierarchical category from its top-level bucket', async () => {
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'chatglm3',
@@ -765,7 +827,7 @@ describe(assetService.getAssetModels, () => {
 
   it('excludes sibling categories from a hierarchical legacy lookup', async () => {
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'base',
@@ -816,7 +878,7 @@ describe(assetService.getAssetModels, () => {
     '$name for a hierarchical query',
     async ({ modelTypeMode, tags, expected }) => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = modelTypeMode
-      fetchApiMock.mockResolvedValueOnce(
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
         buildAssetListResponse([
           validAsset({ id: 'chatglm3', name: 'chatglm3.safetensors', tags })
         ])
@@ -829,7 +891,7 @@ describe(assetService.getAssetModels, () => {
   )
 
   it('does not use legacy parent folders for model-type categories', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
         validAsset({
           id: 'checkpoint',
@@ -842,6 +904,181 @@ describe(assetService.getAssetModels, () => {
     const models = await assetService.getAssetModels('LLM/checkpoints')
 
     expect(models).toEqual([])
+  })
+})
+
+describe(assetService.getWorkspaceLibraryModels, () => {
+  function libraryRow(id: string, filename: string): AssetItem {
+    return {
+      id,
+      name: filename,
+      tags: ['models', 'loras'],
+      size: 152043520,
+      mime_type: 'application/octet-stream',
+      created_at: '2026-10-29T00:00:00Z',
+      updated_at: '2026-10-29T00:00:00Z',
+      user_metadata: { filename }
+    }
+  }
+
+  it("lists every member's private models in the folder from the workspace library listing", async () => {
+    vi.mocked(api.fetchApi)
+      .mockResolvedValueOnce(
+        buildAssetListResponse(
+          [
+            libraryRow(
+              '3f0b6c1e-0000-4000-8000-000000000001',
+              'my_style_v2.safetensors'
+            )
+          ],
+          { hasMore: true, nextCursor: 'page-2', total: 2 }
+        )
+      )
+      .mockResolvedValueOnce(
+        buildAssetListResponse(
+          [
+            libraryRow(
+              '3f0b6c1e-0000-4000-8000-000000000002',
+              'teammate_style.safetensors'
+            )
+          ],
+          { total: 2 }
+        )
+      )
+
+    const { names } = await assetService.getWorkspaceLibraryModels('loras')
+
+    expect(names).toEqual([
+      'my_style_v2.safetensors',
+      'teammate_style.safetensors'
+    ])
+    const [first, second] = vi
+      .mocked(api.fetchApi)
+      .mock.calls.map(([url]) => new URL(url, 'http://localhost').searchParams)
+    expect(first.get('include_tags')).toBe('models,loras')
+    expect(first.get('include_public')).toBe('false')
+    expect(first.get('workspace_library')).toBe('true')
+    expect(second.get('after')).toBe('page-2')
+    expect(second.get('workspace_library')).toBe('true')
+  })
+
+  it('leaves out a row whose loader name is not a safe file name', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildAssetListResponse([
+        libraryRow(
+          '3f0b6c1e-0000-4000-8000-000000000003',
+          '../escape.safetensors'
+        ),
+        libraryRow('3f0b6c1e-0000-4000-8000-000000000004', 'kept.safetensors')
+      ])
+    )
+
+    await expect(
+      assetService.getWorkspaceLibraryModels('loras')
+    ).resolves.toEqual({ names: ['kept.safetensors'], blocked: [] })
+  })
+
+  it('names a model by its loader path when its file name differs', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildAssetListResponse([
+        {
+          ...libraryRow(
+            '3f0b6c1e-0000-4000-8000-000000000005',
+            'My Style (final).safetensors'
+          ),
+          loader_path: 'my_style_final.safetensors'
+        }
+      ])
+    )
+
+    await expect(
+      assetService.getWorkspaceLibraryModels('loras')
+    ).resolves.toEqual({ names: ['my_style_final.safetensors'], blocked: [] })
+  })
+
+  it('lists a loader name once when two members added a model under it', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildAssetListResponse([
+        libraryRow(
+          '3f0b6c1e-0000-4000-8000-00000000000c',
+          'my_style_v2.safetensors'
+        ),
+        libraryRow(
+          '3f0b6c1e-0000-4000-8000-00000000000d',
+          'teammate_style.safetensors'
+        ),
+        libraryRow(
+          '3f0b6c1e-0000-4000-8000-00000000000e',
+          'my_style_v2.safetensors'
+        )
+      ])
+    )
+
+    await expect(
+      assetService.getWorkspaceLibraryModels('loras')
+    ).resolves.toEqual({
+      names: ['my_style_v2.safetensors', 'teammate_style.safetensors'],
+      blocked: []
+    })
+  })
+
+  it("lists apart the models the Build's model rules block, each once, and treats a row without the mark as runnable", async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildAssetListResponse([
+        {
+          ...libraryRow(
+            '3f0b6c1e-0000-4000-8000-000000000010',
+            'banned_style.safetensors'
+          ),
+          blocked_by_model_policy: true
+        },
+        {
+          ...libraryRow(
+            '3f0b6c1e-0000-4000-8000-000000000011',
+            'banned_style.safetensors'
+          ),
+          blocked_by_model_policy: true
+        },
+        {
+          ...libraryRow(
+            '3f0b6c1e-0000-4000-8000-000000000012',
+            '../banned_escape.safetensors'
+          ),
+          blocked_by_model_policy: true
+        },
+        {
+          ...libraryRow(
+            '3f0b6c1e-0000-4000-8000-000000000013',
+            'allowed_style.safetensors'
+          ),
+          blocked_by_model_policy: false
+        },
+        libraryRow(
+          '3f0b6c1e-0000-4000-8000-000000000014',
+          'unmarked_style.safetensors'
+        )
+      ])
+    )
+
+    await expect(
+      assetService.getWorkspaceLibraryModels('loras')
+    ).resolves.toEqual({
+      names: ['allowed_style.safetensors', 'unmarked_style.safetensors'],
+      blocked: ['banned_style.safetensors']
+    })
+  })
+
+  it('fails when the listing fails, so the dropdown can report it', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildResponse(
+        { code: 'INVALID_TAG_FILTER', message: 'bad tags' },
+        { ok: false, status: 400 }
+      )
+    )
+
+    await expect(
+      assetService.getWorkspaceLibraryModels('loras')
+    ).rejects.toThrow('400')
   })
 })
 
@@ -868,13 +1105,13 @@ describe(assetService.onModelsScanned, () => {
 
 describe(assetService.seedModelAssets, () => {
   it('POSTs the models root to the seed endpoint', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({ status: 'started' }, { status: 202 })
     )
 
     await assetService.seedModelAssets()
 
-    expect(fetchApiMock).toHaveBeenCalledWith('/assets/seed', {
+    expect(api.fetchApi).toHaveBeenCalledWith('/assets/seed', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ roots: ['models'] })
@@ -882,7 +1119,7 @@ describe(assetService.seedModelAssets, () => {
   })
 
   it('treats an already-running scan (409) as success', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({ status: 'already_running' }, { ok: false, status: 409 })
     )
 
@@ -890,7 +1127,7 @@ describe(assetService.seedModelAssets, () => {
   })
 
   it('throws on other error statuses', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({}, { ok: false, status: 500 })
     )
 
@@ -900,7 +1137,7 @@ describe(assetService.seedModelAssets, () => {
 
 describe(assetService.updateAsset, () => {
   it('throws when the response body fails schema validation', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({ name: 'no-id-field.safetensors' })
     )
 
@@ -909,8 +1146,20 @@ describe(assetService.updateAsset, () => {
     ).rejects.toThrow(/Invalid response/)
   })
 
+  it('accepts an AssetUpdated response that omits created_at', async () => {
+    const response: AssetUpdated = {
+      id: 'f2b7c1e0-0000-4000-8000-000000000001',
+      updated_at: '2024-01-02T00:00:00Z'
+    }
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(buildResponse(response))
+
+    await expect(
+      assetService.updateAsset(response.id, { user_metadata: {} })
+    ).resolves.toBeDefined()
+  })
+
   it('PUTs the JSON payload and returns the parsed asset', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse(validAsset({ id: 'asset-1', name: 'renamed.safetensors' }))
     )
 
@@ -921,7 +1170,7 @@ describe(assetService.updateAsset, () => {
     expect(result).toEqual(
       expect.objectContaining({ id: 'asset-1', name: 'renamed.safetensors' })
     )
-    expect(fetchApiMock).toHaveBeenCalledWith(
+    expect(api.fetchApi).toHaveBeenCalledWith(
       '/assets/asset-1',
       expect.objectContaining({
         method: 'PUT',
@@ -934,7 +1183,7 @@ describe(assetService.updateAsset, () => {
 
 describe(assetService.getAssetsByTag, () => {
   it('forwards include_public=true by default and requests missing-tag exclusion', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'visible', tags: ['input'] })])
     )
 
@@ -942,29 +1191,94 @@ describe(assetService.getAssetsByTag, () => {
 
     expect(assets.map((a) => a.id)).toEqual(['visible'])
 
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_public')).toBe('true')
     expect(params.get('exclude_tags')).toBe(MISSING_TAG)
   })
 
   it('normalizes tag query parameters', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'visible', tags: ['input'] })])
     )
 
     await assetService.getAssetsByTag(' input ')
 
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_tags')).toBe('input')
     expect(params.get('exclude_tags')).toBe(MISSING_TAG)
   })
+
+  it.for([
+    { runtime: 'cloud', isCloud: true, expected: 'true' },
+    { runtime: 'local', isCloud: false, expected: null }
+  ])(
+    'sends capped_total=$expected on $runtime',
+    async ({ isCloud, expected }) => {
+      mockDistributionState.isCloud = isCloud
+      onTestFinished(() => {
+        mockDistributionState.isCloud = false
+      })
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        buildAssetListResponse([validAsset({ id: 'visible', tags: ['input'] })])
+      )
+
+      await assetService.getAssetsByTag('input')
+
+      const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
+      const params = new URL(requestedUrl, 'http://localhost').searchParams
+      expect(params.get('capped_total')).toBe(expected)
+    }
+  )
 })
 
 describe(assetService.getAllAssetsByTag, () => {
+  it('walks every page while has_more holds when the total is capped', async () => {
+    mockDistributionState.isCloud = true
+    onTestFinished(() => {
+      mockDistributionState.isCloud = false
+    })
+    vi.mocked(api.fetchApi)
+      .mockResolvedValueOnce(
+        buildAssetListResponse(
+          [
+            validAsset({ id: 'a', tags: ['input'] }),
+            validAsset({ id: 'b', tags: ['input'] })
+          ],
+          { hasMore: true, total: 2, nextCursor: 'cursor-page-2' }
+        )
+      )
+      .mockResolvedValueOnce(
+        buildAssetListResponse(
+          [
+            validAsset({ id: 'c', tags: ['input'] }),
+            validAsset({ id: 'd', tags: ['input'] })
+          ],
+          { hasMore: true, total: 2, nextCursor: 'cursor-page-3' }
+        )
+      )
+      .mockResolvedValueOnce(
+        buildAssetListResponse([validAsset({ id: 'e', tags: ['input'] })], {
+          total: 2
+        })
+      )
+
+    const assets = await assetService.getAllAssetsByTag('input', true, {
+      limit: 2
+    })
+
+    expect(assets.map((a) => a.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    const cappedTotals = vi
+      .mocked(api.fetchApi)
+      .mock.calls.map(([url]) =>
+        new URL(url, 'http://localhost').searchParams.get('capped_total')
+      )
+    expect(cappedTotals).toEqual(['true', 'true', 'true'])
+  })
+
   it('walks pages by keyset cursor with include_public=true', async () => {
-    fetchApiMock
+    vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
         buildAssetListResponse(
           [
@@ -984,7 +1298,7 @@ describe(assetService.getAllAssetsByTag, () => {
 
     expect(assets.map((a) => a.id)).toEqual(['a', 'b', 'c'])
 
-    const firstUrl = fetchApiMock.mock.calls[0]?.[0]
+    const firstUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const firstParams = new URL(firstUrl, 'http://localhost').searchParams
     expect(firstParams.get('include_public')).toBe('true')
     expect(firstParams.get('exclude_tags')).toBe(MISSING_TAG)
@@ -993,7 +1307,7 @@ describe(assetService.getAllAssetsByTag, () => {
     expect(firstParams.has('after')).toBe(false)
     expect(firstParams.has('offset')).toBe(false)
 
-    const secondUrl = fetchApiMock.mock.calls[1]?.[0]
+    const secondUrl = vi.mocked(api.fetchApi).mock.calls[1]?.[0]
     const secondParams = new URL(secondUrl, 'http://localhost').searchParams
     expect(secondParams.get('include_public')).toBe('true')
     expect(secondParams.get('exclude_tags')).toBe(MISSING_TAG)
@@ -1004,7 +1318,7 @@ describe(assetService.getAllAssetsByTag, () => {
   })
 
   it('honors has_more when walking tagged asset pages', async () => {
-    fetchApiMock
+    vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
         buildAssetListResponse(
           [
@@ -1025,9 +1339,9 @@ describe(assetService.getAllAssetsByTag, () => {
     })
 
     expect(assets.map((a) => a.id)).toEqual(['first', 'second', 'later-public'])
-    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+    expect(api.fetchApi).toHaveBeenCalledTimes(2)
 
-    const secondUrl = fetchApiMock.mock.calls[1]?.[0]
+    const secondUrl = vi.mocked(api.fetchApi).mock.calls[1]?.[0]
     if (typeof secondUrl !== 'string') {
       throw new Error('Expected a second asset request URL')
     }
@@ -1037,7 +1351,7 @@ describe(assetService.getAllAssetsByTag, () => {
 
   it('caps a runaway cursor walk at the batch backstop', async () => {
     let page = 0
-    fetchApiMock.mockImplementation(() =>
+    vi.mocked(api.fetchApi).mockImplementation(() =>
       Promise.resolve(
         buildAssetListResponse(
           [validAsset({ id: `asset-${page}`, tags: ['input'] })],
@@ -1050,7 +1364,7 @@ describe(assetService.getAllAssetsByTag, () => {
       limit: 1
     })
 
-    expect(fetchApiMock).toHaveBeenCalledTimes(1000)
+    expect(api.fetchApi).toHaveBeenCalledTimes(1000)
     expect(assets).toHaveLength(1000)
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining('backstop')
@@ -1058,7 +1372,7 @@ describe(assetService.getAllAssetsByTag, () => {
   })
 
   it('stops walking when next_cursor is absent even if has_more is true', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'only', tags: ['input'] })], {
         hasMore: true
       })
@@ -1069,11 +1383,11 @@ describe(assetService.getAllAssetsByTag, () => {
     })
 
     expect(assets.map((a) => a.id)).toEqual(['only'])
-    expect(fetchApiMock).toHaveBeenCalledOnce()
+    expect(api.fetchApi).toHaveBeenCalledOnce()
   })
 
   it('stops walking when the server returns a non-advancing cursor', async () => {
-    fetchApiMock
+    vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
         buildAssetListResponse([validAsset({ id: 'a', tags: ['input'] })], {
           hasMore: true,
@@ -1092,7 +1406,7 @@ describe(assetService.getAllAssetsByTag, () => {
     })
 
     expect(assets.map((a) => a.id)).toEqual(['a', 'b'])
-    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+    expect(api.fetchApi).toHaveBeenCalledTimes(2)
   })
 
   it.for([
@@ -1119,7 +1433,7 @@ describe(assetService.getAllAssetsByTag, () => {
       }
     }
   ])('rejects asset responses with $name', async ({ body }) => {
-    fetchApiMock.mockResolvedValueOnce(buildResponse(body))
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(buildResponse(body))
 
     await expect(
       assetService.getAllAssetsByTag('input', true, { limit: 2 })
@@ -1128,7 +1442,7 @@ describe(assetService.getAllAssetsByTag, () => {
 
   it('passes abort signals through paginated requests', async () => {
     const controller = new AbortController()
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'a', tags: ['input'] })])
     )
 
@@ -1137,14 +1451,14 @@ describe(assetService.getAllAssetsByTag, () => {
       signal: controller.signal
     })
 
-    expect(fetchApiMock).toHaveBeenCalledWith(expect.any(String), {
+    expect(api.fetchApi).toHaveBeenCalledWith(expect.any(String), {
       signal: controller.signal
     })
   })
 
   it('stops pagination when aborted between pages', async () => {
     const controller = new AbortController()
-    fetchApiMock.mockImplementationOnce(async () => {
+    vi.mocked(api.fetchApi).mockImplementationOnce(async () => {
       controller.abort()
       return buildAssetListResponse(
         [
@@ -1162,7 +1476,7 @@ describe(assetService.getAllAssetsByTag, () => {
       })
     ).rejects.toMatchObject({ name: 'AbortError' })
 
-    expect(fetchApiMock).toHaveBeenCalledOnce()
+    expect(api.fetchApi).toHaveBeenCalledOnce()
   })
 })
 
@@ -1171,11 +1485,11 @@ describe(assetService.getAssetsPageForNodeType, () => {
     const page = await assetService.getAssetsPageForNodeType('UnknownLoader')
 
     expect(page).toEqual({ assets: [], total: 0, has_more: false })
-    expect(fetchApiMock).not.toHaveBeenCalled()
+    expect(api.fetchApi).not.toHaveBeenCalled()
   })
 
   it('requests the models and category tags and returns the page envelope', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'ckpt-1' })], {
         hasMore: true,
         total: 3,
@@ -1192,7 +1506,7 @@ describe(assetService.getAssetsPageForNodeType, () => {
     expect(page.has_more).toBe(true)
     expect(page.next_cursor).toBe('cursor-1')
 
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_tags')).toBe('models,checkpoints')
     expect(params.get('exclude_tags')).toBe(MISSING_TAG)
@@ -1202,7 +1516,7 @@ describe(assetService.getAssetsPageForNodeType, () => {
   })
 
   it('sends after instead of offset when a cursor is provided', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'ckpt-2' })])
     )
 
@@ -1211,14 +1525,14 @@ describe(assetService.getAssetsPageForNodeType, () => {
       after: 'cursor-2'
     })
 
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('after')).toBe('cursor-2')
     expect(params.has('offset')).toBe(false)
   })
 
   it('sends an empty-string cursor as the after param rather than falling back to offset', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'ckpt-4' })])
     )
 
@@ -1227,14 +1541,14 @@ describe(assetService.getAssetsPageForNodeType, () => {
       after: ''
     })
 
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('after')).toBe('')
     expect(params.has('offset')).toBe(false)
   })
 
   it('sends the offset when paging without a cursor', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'ckpt-3' })])
     )
 
@@ -1242,7 +1556,7 @@ describe(assetService.getAssetsPageForNodeType, () => {
       offset: 500
     })
 
-    const requestedUrl = fetchApiMock.mock.calls[0]?.[0]
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('offset')).toBe('500')
     expect(params.has('after')).toBe(false)
@@ -1250,8 +1564,20 @@ describe(assetService.getAssetsPageForNodeType, () => {
 })
 
 describe(assetService.getAssetsForNodeType, () => {
+  it('asks for public models explicitly instead of relying on the server default', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      buildAssetListResponse([validAsset({ id: 'ckpt-1' })])
+    )
+
+    await assetService.getAssetsForNodeType('CheckpointLoaderSimple')
+
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
+    const params = new URL(requestedUrl, 'http://localhost').searchParams
+    expect(params.get('include_public')).toBe('true')
+  })
+
   it('returns just the assets array from the page response', async () => {
-    fetchApiMock.mockResolvedValueOnce(
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([validAsset({ id: 'ckpt-1' })], { hasMore: true })
     )
 
@@ -1266,8 +1592,56 @@ describe(assetService.getAssetsForNodeType, () => {
     const assets = await assetService.getAssetsForNodeType('UnknownLoader')
 
     expect(assets).toEqual([])
-    expect(fetchApiMock).not.toHaveBeenCalled()
+    expect(api.fetchApi).not.toHaveBeenCalled()
   })
 })
 
 vi.mock(import('@/scripts/app'))
+
+describe(assetService.importPublishedAssets, () => {
+  it('returns a failure and reports a rejected transport request once', async () => {
+    const error = new TypeError('Failed to fetch')
+    vi.mocked(api.fetchApi).mockRejectedValueOnce(error)
+
+    await expect(
+      assetService.importPublishedAssets({
+        published_asset_ids: ['published-1']
+      })
+    ).resolves.toEqual({ ok: false, status: null })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      errorType: 'failure_importing_published_assets',
+      surface: 'assets'
+    })
+  })
+})
+
+describe(assetService.getWorkspaceLibraryAssetsPage, () => {
+  it('requests workspace models with its own cursor and preserves loader paths and permissions', async () => {
+    const row = validAsset({
+      loader_path: 'artist/style.safetensors',
+      is_immutable: true
+    })
+    const controller = new AbortController()
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      Response.json({
+        assets: [row],
+        total: 2,
+        has_more: true,
+        next_cursor: 'library-next'
+      })
+    )
+    const response = await assetService.getWorkspaceLibraryAssetsPage({
+      after: 'library-first',
+      signal: controller.signal
+    })
+    expect(response.assets).toEqual([row])
+    expect(response.next_cursor).toBe('library-next')
+    const [url, options] = vi.mocked(api.fetchApi).mock.calls[0]
+    const params = new URL(url, 'http://localhost').searchParams
+    expect(params.get('include_tags')).toBe('models')
+    expect(params.get('workspace_library')).toBe('true')
+    expect(params.get('include_public')).toBe('false')
+    expect(params.get('after')).toBe('library-first')
+    expect(options?.signal).toBe(controller.signal)
+  })
+})

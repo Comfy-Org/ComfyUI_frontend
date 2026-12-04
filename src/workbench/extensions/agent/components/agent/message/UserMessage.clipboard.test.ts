@@ -6,17 +6,19 @@ import { defineComponent } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
 import { i18n } from '@/i18n'
-import { listSkillPacks } from '@/platform/skills/api/skillsApi'
+import {
+  listBuiltinSkills,
+  listSkillPacks
+} from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import { useAgentComposerStore } from '../../../stores/agent/agentComposerStore'
-import type { ReplyAsset } from '../../../utils/replyAssets'
-import Composer from '../Composer.vue'
-import { setupInlinePromptEditorDom } from '../composer/inlinePromptEditorTestSetup'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
+import { setupInlinePromptEditorDom } from '@/workbench/extensions/agent/components/agent/composer/inlinePromptEditorTestSetup'
 import UserMessage from './UserMessage.vue'
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
-vi.mock(import('@/platform/telemetry/reportError'))
 vi.mock(import('./ReplyAssetGroup.vue'), () => ({
   default: defineComponent<{ assets: ReplyAsset[] }>({
     setup: () => () => null
@@ -49,7 +51,7 @@ function renderComposer() {
   const onSend = vi.fn<NonNullable<ComponentProps<typeof Composer>['onSend']>>()
   render(Composer, {
     props: { hasWorkflowTarget: true, editableWorkflowId: 'target-A', onSend },
-    global: { plugins: [i18n], directives: { tooltip: () => {} } }
+    global: { plugins: [i18n] }
   })
   return { store, onSend, editor: screen.getByRole('textbox') }
 }
@@ -331,6 +333,10 @@ describe('sent message workflow clipboard', () => {
       skills.flagsEnabled = true
       vi.spyOn(skills, 'startFlagGate').mockResolvedValue()
       vi.mocked(listSkillPacks).mockResolvedValue([])
+      vi.mocked(listBuiltinSkills).mockResolvedValue({
+        status: 'ok',
+        skills: []
+      })
       const { editor, onSend } = renderComposer()
       await user.click(editor)
       await user.paste(copied.pasteData)

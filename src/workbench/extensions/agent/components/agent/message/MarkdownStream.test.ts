@@ -1,26 +1,36 @@
-import { render, screen } from '@testing-library/vue'
+import { render as renderComponent, screen } from '@testing-library/vue'
+import type { RenderOptions } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
 import MarkdownStream from './MarkdownStream.vue'
 
+function renderMarkdownStream(options: RenderOptions<typeof MarkdownStream>) {
+  return renderComponent(MarkdownStream, {
+    ...options,
+    global: { ...options.global, plugins: [i18n] }
+  })
+}
+
 describe('MarkdownStream', () => {
   it('renders markdown prose', () => {
-    render(MarkdownStream, { props: { text: '**bold**' } })
+    renderMarkdownStream({ props: { text: '**bold**' } })
     expect(screen.getByText('bold', { selector: 'strong' })).toBeInTheDocument()
   })
 
   it('renders empty text without error or content', () => {
-    const { container } = render(MarkdownStream, { props: { text: '' } })
+    const { container } = renderMarkdownStream({ props: { text: '' } })
     expect(container.textContent).toBe('')
   })
 
   it('renders the complete asset URL as the link text and target', () => {
     const assetUrl =
       'https://cloud.comfy.org/api/view?filename=ComfyUI_00001_32f6b8c7.png&subfolder=agent%2Foutputs&type=output'
-    render(MarkdownStream, {
+    renderMarkdownStream({
       props: { text: `[${assetUrl}](${assetUrl})` }
     })
     const expectedUrl = assetUrl.replace(
@@ -36,7 +46,7 @@ describe('MarkdownStream', () => {
   it('preserves a filename label supplied for an asset link', () => {
     const assetUrl =
       'https://cloud.comfy.org/api/view?filename=ComfyUI_00070_.png&type=output'
-    render(MarkdownStream, {
+    renderMarkdownStream({
       props: { text: `[ComfyUI_00070_.png](${assetUrl})` }
     })
 
@@ -53,14 +63,13 @@ describe('MarkdownStream', () => {
   it('groups multiple asset links into the clickable preview grid', () => {
     const contactUrl = 'https://cloud.comfy.org/api/view?filename=contact.png'
     const fluxUrl = 'https://cloud.comfy.org/api/view?filename=flux.png'
-    render(MarkdownStream, {
+    renderMarkdownStream({
       props: {
         text: [
           `- [${contactUrl}](${contactUrl})`,
           `- [${fluxUrl}](${fluxUrl})`
         ].join('\n')
-      },
-      global: { plugins: [i18n] }
+      }
     })
 
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
@@ -73,20 +82,19 @@ describe('MarkdownStream', () => {
   it('keeps asset previews when the message re-renders', () => {
     const assetUrl = 'https://cloud.comfy.org/api/view?filename=a.png'
     const text = `![gen](${assetUrl})`
-    const first = render(MarkdownStream, {
-      props: { text },
-      global: { plugins: [i18n] }
+    const first = renderMarkdownStream({
+      props: { text }
     })
     expect(screen.getByRole('img', { name: 'gen' })).toBeInTheDocument()
     first.unmount()
 
-    render(MarkdownStream, { props: { text }, global: { plugins: [i18n] } })
+    renderMarkdownStream({ props: { text } })
     expect(screen.getByRole('img', { name: 'gen' })).toBeInTheDocument()
   })
 
   it('opens the inspect view when a prose image is clicked', async () => {
     const assetUrl = 'https://cloud.comfy.org/api/view?filename=a.png'
-    render(MarkdownStream, {
+    renderMarkdownStream({
       props: { text: `Look at ![gen](${assetUrl}) closely` },
       global: {
         stubs: {
@@ -107,9 +115,8 @@ describe('MarkdownStream', () => {
   it('preserves the asset preview when the response uses markdown image syntax', () => {
     const assetUrl =
       'https://cloud.comfy.org/api/view?filename=ComfyUI_00001_32f6b8c7.png&subfolder=agent%2Foutputs&type=output'
-    render(MarkdownStream, {
-      props: { text: `![Generated asset](${assetUrl})` },
-      global: { plugins: [i18n] }
+    renderMarkdownStream({
+      props: { text: `![Generated asset](${assetUrl})` }
     })
 
     const image = screen.getByRole('img', { name: 'Generated asset' })
@@ -119,32 +126,125 @@ describe('MarkdownStream', () => {
     )
   })
 
+  describe('a panel opened away from the machine running the agent', () => {
+    const loopback =
+      'http://127.0.0.1:8188/view?filename=ComfyUI_00005_.png&subfolder=&type=output'
+    const onPageApi = `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`
+
+    it('renders a loopback asset image on the page API route', () => {
+      renderMarkdownStream({
+        props: { text: `![a duck](${loopback})` }
+      })
+      expect(screen.getByRole('img', { name: 'a duck' })).toHaveAttribute(
+        'src',
+        onPageApi
+      )
+    })
+
+    it('renders a loopback image inside prose on the page API route', () => {
+      renderMarkdownStream({
+        props: { text: `Here it is ![a duck](${loopback}) — enjoy.` }
+      })
+      expect(screen.getByRole('img', { name: 'a duck' })).toHaveAttribute(
+        'src',
+        onPageApi
+      )
+    })
+
+    it('leaves a remote ComfyUI host alone beside a re-homed one', () => {
+      const remote = 'http://gpu-box.lan:8188/view?filename=a.png'
+      renderMarkdownStream({
+        props: {
+          text: `Rendered ![gen](${remote}) remotely and ![a duck](${loopback}) here.`
+        }
+      })
+      expect(screen.getByRole('img', { name: 'gen' })).toHaveAttribute(
+        'src',
+        remote
+      )
+    })
+  })
+
   it('strips a script tag (XSS guard)', () => {
-    const { html } = render(MarkdownStream, {
+    const { html } = renderMarkdownStream({
       props: { text: 'hi <script>alert(1)</script> there' }
     })
     expect(html()).not.toContain('<script')
     expect(screen.getByText(/hi/)).toBeInTheDocument()
   })
 
+  it('renders a shortcut as the key the user is bound to, not the one the agent wrote', () => {
+    const keybindingStore = useKeybindingStore()
+    keybindingStore.addDefaultKeybinding(
+      new KeybindingImpl({
+        combo: { key: 'b', ctrl: true },
+        commandId: 'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+      })
+    )
+    keybindingStore.updateKeybindingOnCommand(
+      new KeybindingImpl({
+        combo: { key: 'q', alt: true },
+        commandId: 'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+      })
+    )
+
+    renderMarkdownStream({
+      props: { text: 'Select it and press Ctrl+B to bypass the node.' }
+    })
+
+    expect(screen.getByText('Alt', { selector: 'kbd' })).toBeInTheDocument()
+    expect(screen.getByText('Q', { selector: 'kbd' })).toBeInTheDocument()
+    expect(screen.queryByText('Ctrl', { selector: 'kbd' })).toBeNull()
+  })
+
+  it('keeps a kbd the model wrote itself so the keycap styling applies', () => {
+    renderMarkdownStream({
+      props: { text: 'Press <kbd>Ctrl</kbd>+<kbd>B</kbd> to bypass.' }
+    })
+    expect(screen.getByText('Ctrl', { selector: 'kbd' })).toBeInTheDocument()
+    expect(screen.getByText('B', { selector: 'kbd' })).toBeInTheDocument()
+  })
+
+  it('resolves a shortcut named in a reply that is not in English', () => {
+    const keybindingStore = useKeybindingStore()
+    keybindingStore.addDefaultKeybinding(
+      new KeybindingImpl({
+        combo: { key: 'b', ctrl: true },
+        commandId: 'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+      })
+    )
+    keybindingStore.updateKeybindingOnCommand(
+      new KeybindingImpl({
+        combo: { key: 'q', alt: true },
+        commandId: 'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+      })
+    )
+
+    renderMarkdownStream({
+      props: { text: '选中节点后按 Ctrl+B 可以旁路它。' }
+    })
+
+    expect(screen.getByText('Alt', { selector: 'kbd' })).toBeInTheDocument()
+    expect(screen.getByText('Q', { selector: 'kbd' })).toBeInTheDocument()
+  })
+
   it('opens links in a new tab with rel=noopener', () => {
-    render(MarkdownStream, { props: { text: '[docs](https://example.com)' } })
+    renderMarkdownStream({ props: { text: '[docs](https://example.com)' } })
     const link = screen.getByRole('link', { name: 'docs' })
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
   it('drops a javascript: url', () => {
-    const { html } = render(MarkdownStream, {
+    const { html } = renderMarkdownStream({
       props: { text: '[x](javascript:alert(1))' }
     })
     expect(html()).not.toContain('javascript:')
   })
 
   it('renders a fenced block as a framed code block with its language and a copy button', () => {
-    render(MarkdownStream, {
-      props: { text: 'before\n```python\nprint("hi")\n```\nafter' },
-      global: { plugins: [i18n] }
+    renderMarkdownStream({
+      props: { text: 'before\n```python\nprint("hi")\n```\nafter' }
     })
     expect(screen.getByText('python')).toBeInTheDocument()
     expect(
@@ -156,16 +256,15 @@ describe('MarkdownStream', () => {
   })
 
   it('handles a 4-backtick fence containing a 3-backtick fence', () => {
-    render(MarkdownStream, {
-      props: { text: '````md\n```js\ncode\n```\n````' },
-      global: { plugins: [i18n] }
+    renderMarkdownStream({
+      props: { text: '````md\n```js\ncode\n```\n````' }
     })
     expect(screen.getByText(/```js/, { selector: 'code' })).toBeInTheDocument()
     expect(screen.getByText('md')).toBeInTheDocument()
   })
 
   it('leaves an inline triple-backtick span mid-sentence as prose', () => {
-    render(MarkdownStream, {
+    renderMarkdownStream({
       props: { text: 'use ```npm i``` to install' }
     })
     expect(screen.getByText('npm i', { selector: 'code' })).toBeInTheDocument()
@@ -173,9 +272,8 @@ describe('MarkdownStream', () => {
   })
 
   it('keeps a 4-space-indented block as prose-rendered code, not a framed block', () => {
-    render(MarkdownStream, {
-      props: { text: 'steps:\n\n    npm install\n\ndone' },
-      global: { plugins: [i18n] }
+    renderMarkdownStream({
+      props: { text: 'steps:\n\n    npm install\n\ndone' }
     })
     expect(
       screen.getByText('npm install', { selector: 'code' })
@@ -184,18 +282,16 @@ describe('MarkdownStream', () => {
   })
 
   it('labels a fence by the first word of its info string', () => {
-    render(MarkdownStream, {
-      props: { text: '```python title=x\nprint("hi")\n```' },
-      global: { plugins: [i18n] }
+    renderMarkdownStream({
+      props: { text: '```python title=x\nprint("hi")\n```' }
     })
     expect(screen.getByText('python')).toBeInTheDocument()
     expect(screen.queryByText(/title=x/)).not.toBeInTheDocument()
   })
 
   it('labels a bare fence with no language as text', () => {
-    render(MarkdownStream, {
-      props: { text: '```\nplain body\n```' },
-      global: { plugins: [i18n] }
+    renderMarkdownStream({
+      props: { text: '```\nplain body\n```' }
     })
     expect(screen.getByText('text')).toBeInTheDocument()
     expect(

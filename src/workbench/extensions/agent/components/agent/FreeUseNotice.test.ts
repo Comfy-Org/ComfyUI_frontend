@@ -5,8 +5,6 @@ import { computed, nextTick, ref } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { i18n } from '@/i18n'
-import type { AgentFreeUsePlacement } from '@/platform/telemetry/types'
-
 import FreeUseNotice from './FreeUseNotice.vue'
 import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
 
@@ -35,9 +33,8 @@ function withoutNavigation() {
   )
 }
 
-function mount(placement: AgentFreeUsePlacement = 'top-banner') {
+function mount() {
   return render(FreeUseNotice, {
-    props: { placement },
     global: { plugins: [i18n] }
   })
 }
@@ -53,7 +50,7 @@ describe('FreeUseNotice', () => {
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/agent-tools/in-app-agent'
+      'https://docs.comfy.org/agent-tools/in-app-agent?utm_source=comfyui_local&utm_medium=product&utm_campaign=agent_panel#what-it-costs'
     )
   })
 
@@ -64,8 +61,8 @@ describe('FreeUseNotice', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Learn more' }))
 
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }],
-      [{ action: 'learn_more_clicked', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }],
+      [{ action: 'learn_more_clicked', placement: 'near-composer' }]
     ])
   })
 
@@ -76,12 +73,12 @@ describe('FreeUseNotice', () => {
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(first.emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }],
-      [{ action: 'dismissed', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }],
+      [{ action: 'dismissed', placement: 'near-composer' }]
     ])
     first.unmount()
 
-    const { emitted } = mount('inside-input')
+    const { emitted } = mount()
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(emitted('notice')).toBeUndefined()
@@ -98,16 +95,17 @@ describe('FreeUseNotice', () => {
 
     expect(screen.getByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }]
     ])
   })
 
-  it('waits for auth, then follows the resolved account dismissal', async () => {
+  it('renders after auth settles, for a late user who had not dismissed it', async () => {
     const authInitialized = ref(false)
     const userId = ref<string | null>(null)
     vi.mocked(useCurrentUser).mockReturnValue({
       ...useCurrentUser(),
       isAuthInitialized: computed(() => authInitialized.value),
+      isLoggedIn: computed(() => userId.value !== null),
       resolvedUserInfo: computed(() =>
         userId.value === null ? null : { id: userId.value }
       )
@@ -123,6 +121,8 @@ describe('FreeUseNotice', () => {
       'no default planted under the signed-out key on the way to the real one'
     ).toBeNull()
 
+    // Identity and the initialized verdict settle together: authStore reports
+    // an authenticated user only once that user carries an id.
     userId.value = 'dismissed-user'
     authInitialized.value = true
     await nextTick()
@@ -134,7 +134,7 @@ describe('FreeUseNotice', () => {
 
     expect(await screen.findByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'top-banner' }]
+      [{ action: 'shown', placement: 'near-composer' }]
     ])
   })
 })

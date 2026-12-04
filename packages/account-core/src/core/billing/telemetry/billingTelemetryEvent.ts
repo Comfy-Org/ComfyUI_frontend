@@ -1,18 +1,27 @@
-import type { CancelBillingEvent } from './cancelEvent.js'
-import type { CapabilityReadBillingEvent } from './capabilityReadEvent.js'
-import type { CheckoutChallengeBillingEvent } from './checkoutChallengeEvent.js'
-import type { CheckoutRedirectBillingEvent } from './checkoutRedirectEvent.js'
-import type { DowngradeToPersonalBillingEvent } from './downgradeToPersonalEvent.js'
-import type { EntryBillingEvent } from './entryEvent.js'
-import type { BillingOperationBillingEvent } from './operationEvent.js'
-import type { PortalBillingEvent } from './portalEvent.js'
-import type { ResubscribeBillingEvent } from './resubscribeEvent.js'
-import type { SubscriptionCheckoutBillingEvent } from './subscriptionCheckoutEvent.js'
-import type { TopupBillingEvent } from './topupEvent.js'
-import type { WebEntryBillingEvent } from './webEntryEvent.js'
-import type { WebHandoffBillingEvent } from './webHandoffEvent.js'
-import type { WebReturnBillingEvent } from './webReturnEvent.js'
-import type { WebSessionBillingEvent } from './webSessionEvent.js'
+import type { AutoTopUpCardBillingEvent } from './autoTopUpCardEvent'
+import type { AutoTopUpOfferBillingEvent } from './autoTopUpOfferEvent'
+import type {
+  BudgetCheckUnavailableBillingEvent,
+  BudgetRefusalBillingEvent
+} from './budgetRefusalEvent'
+import type { CancelBillingEvent } from './cancelEvent'
+import type { CapabilityReadBillingEvent } from './capabilityReadEvent'
+import type { CheckoutChallengeBillingEvent } from './checkoutChallengeEvent'
+import type { CheckoutRedirectBillingEvent } from './checkoutRedirectEvent'
+import type { DowngradeToPersonalBillingEvent } from './downgradeToPersonalEvent'
+import type { EntryBillingEvent } from './entryEvent'
+import type { HeldJobsBillingEvent } from './heldJobsEvent'
+import type { LocalHandoffBillingEvent } from './localHandoffEvent'
+import type { BillingOperationBillingEvent } from './operationEvent'
+import type { PlatformHandoffBillingEvent } from './platformHandoffEvent'
+import type { PortalBillingEvent } from './portalEvent'
+import type { ResubscribeBillingEvent } from './resubscribeEvent'
+import type { SubscriptionCheckoutBillingEvent } from './subscriptionCheckoutEvent'
+import type { TopupBillingEvent } from './topupEvent'
+import type { WebEntryBillingEvent } from './webEntryEvent'
+import type { WebHandoffBillingEvent } from './webHandoffEvent'
+import type { WebReturnBillingEvent } from './webReturnEvent'
+import type { WebSessionBillingEvent } from './webSessionEvent'
 
 export type BillingSurface = 'cloud_app' | 'billing_web'
 
@@ -35,8 +44,15 @@ export type BillingTelemetryEvent = {
   | EntryBillingEvent
   | CancelBillingEvent
   | PortalBillingEvent
+  | AutoTopUpCardBillingEvent
+  | AutoTopUpOfferBillingEvent
+  | HeldJobsBillingEvent
+  | PlatformHandoffBillingEvent
+  | LocalHandoffBillingEvent
   | CheckoutChallengeBillingEvent
   | CheckoutRedirectBillingEvent
+  | BudgetRefusalBillingEvent
+  | BudgetCheckUnavailableBillingEvent
 )
 
 type BillingTelemetryEventNameFor<T extends BillingTelemetryEvent> =

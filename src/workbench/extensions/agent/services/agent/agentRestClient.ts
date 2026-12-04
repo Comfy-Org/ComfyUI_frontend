@@ -1,13 +1,21 @@
 import type {
+  AgentAnswerRequest,
+  AgentModelSelection,
+  AgentUsageStatusResponse,
   AgentPostMessageRequest,
+  PaginationInfo,
   UploadImageResponse,
   WorkflowResponse
 } from '@comfyorg/ingest-types'
 import {
+  zAgentGetDraftResponse,
+  zAgentUsageStatusResponse,
+  zGetWorkflowContentResponse,
   zUploadImageResponse,
+  zWorkflowSidebarFileResponse,
   zWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import type {
   AuthRejectionStatus,
@@ -17,38 +25,64 @@ import {
   authRejectionTags,
   isAuthRejectionStatus
 } from '@/platform/auth/authRejection'
-import {
-  markErrorReported,
-  reportError
-} from '@/platform/telemetry/reportError'
+import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import type { AuthCredential, AuthScheme } from '@/types/authTypes'
+import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
+
+import { refusedAttachmentsMessage } from '@/workbench/extensions/agent/utils/attachmentMessages'
+import { withAgentAuth } from './agentAuth'
+import { takePendingPreviousCredential } from './agentOwnerHandoff'
 
 import {
+  agentRequestFailureFingerprint,
+  describeAgentRequestFailure,
+  rememberAgentRequestFailure
+} from './agentRequestFailure'
+import type { AgentRequestFailureDiagnostics } from './agentRequestFailure'
+import {
+  RENDERED_ASK_KINDS,
   zAgentAnswerReceipt,
   zAgentCancelAccepted,
   zAgentError,
+  zAgentIdentity,
   zAgentMessages,
   zAgentRunMode,
   zAgentThreads,
   zAgentTurnAccepted,
-  zCloudWorkflowIndex
-} from '../../schemas/agentApiSchema'
+  zAttachmentRejection,
+  zCloudWorkflowIndex,
+  zCredentialNotOwnerError,
+  zLoopbackOnlyRefusal
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import {
+  zAgentModelFeatures,
+  zAgentModelSelection,
+  zAgentModelSelectionDisabled,
+  zAgentModelSelectionSaved,
+  zAgentModelUnavailable
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
+import type {
+  AgentModelFeatures,
+  AgentModelSelectionSaved
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import type {
   AgentAnswerReceipt,
   AgentCancelAccepted,
   AgentMessages,
   AgentRunModePreference,
   AgentThreadSummary,
-  AgentTurnAccepted,
+  AgentTurnReceipt,
   CloudWorkflowEntry
-} from '../../schemas/agentApiSchema'
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-const CLOUD_WORKFLOW_PAGE_SIZE = 100
+const LIST_PAGE_SIZE = 100
+/** Upper bound on pages one listing walk requests, whatever the server claims. */
+const MAX_LIST_PAGES = 100
+const POST_MESSAGE_TIMEOUT_MS = 60_000
 
 /**
  * PM-1658: tightens `fetchApi`'s shared 60s header deadline for the one
- * request a consent card's buttons wait on, since the card is held disabled
+ * request an ask card's Submit waits on, since the card is held disabled
  * from the click until this settles. A quarter of it, rather than merely lower, so that
  * the caller's single re-drive still fits inside the 60s the card used to be
  * able to wait. Goes through `timeoutMs` rather than a raw signal so a timeout
@@ -75,13 +109,24 @@ const ANSWER_ASK_TIMEOUT_MS = 15_000
 type AgentApiOperation =
   | 'answer_thread_ask'
   | 'cancel_thread_message'
+  | 'delete_thread'
+  | 'get_agent_identity'
+  | 'get_usage_status'
   | 'get_cloud_workflow'
+  | 'get_workflow_content'
+  | 'get_workflow_draft'
+  | 'get_workflow_sidebar_file'
+  | 'get_model_features'
   | 'get_run_mode'
   | 'get_thread_messages'
+  | 'hand_off_owner'
   | 'list_cloud_workflows'
   | 'list_threads'
   | 'post_thread_message'
+  | 'put_model_preference'
   | 'put_run_mode'
+  | 'put_thread_model_selection'
+  | 'refresh_credential'
   | 'upload_image'
 
 type ReportedAuthScheme = AuthScheme | 'unreported'
@@ -105,37 +150,44 @@ interface AuthRejection {
   credential: ReportedAuthCredential
   body: unknown
   message: string
+  diagnostics: AgentRequestFailureDiagnostics
 }
 
-/**
- * Reports an auth rejection and says whether it was delivered. Diagnostics
- * fail open: nothing in here may change the error the caller receives, so
- * tag-building and the reporter are each allowed to fail on their own.
- */
 function reportAuthRejection({
   status,
   operation,
   authScheme,
   credential,
   body,
-  message
+  message,
+  diagnostics
 }: AuthRejection): boolean {
-  let backendTags: AuthRejectionTags = {}
+  let backendTags: AuthRejectionTags
   try {
     backendTags = authRejectionTags(body, message)
-  } catch (error) {
-    console.warn('Could not classify the agent auth rejection:', error)
+  } catch {
+    backendTags = {}
   }
   try {
     reportError(new Error(AUTH_REJECTED_MESSAGE), {
       surface: 'agent',
       errorType: 'agent_api_auth_rejected',
-      tags: { operation, status, authScheme, credential, ...backendTags },
+      tags: {
+        operation,
+        status,
+        authScheme,
+        credential,
+        ...backendTags,
+        ...diagnostics
+      },
+      fingerprint: agentRequestFailureFingerprint(
+        'agent_api_auth_rejected',
+        diagnostics
+      ),
       level: 'warning'
     })
     return true
-  } catch (error) {
-    console.warn('Could not report the agent auth rejection:', error)
+  } catch {
     return false
   }
 }
@@ -144,12 +196,15 @@ export class AgentApiError extends Error {
   readonly status: number
   readonly body: unknown
   readonly retryAfterSeconds?: number
+  /** The {@link AgentApiOperation} that raised this error. */
+  readonly operation?: string
 
   constructor(
     message: string,
     status: number,
     body: unknown,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    operation?: string
   ) {
     super(
       message.trim().length > 0
@@ -160,6 +215,83 @@ export class AgentApiError extends Error {
     this.status = status
     this.body = body
     this.retryAfterSeconds = retryAfterSeconds
+    this.operation = operation
+  }
+}
+
+export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 403 &&
+    zLoopbackOnlyRefusal.safeParse(error.body).success
+  )
+}
+
+export function isCredentialNotOwnerRefusal(
+  error: unknown
+): error is AgentApiError {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 403 &&
+    zCredentialNotOwnerError.safeParse(error.body).success
+  )
+}
+
+export function isModelUnavailableRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 422 &&
+    zAgentModelUnavailable.safeParse(error.body).success
+  )
+}
+
+export function isModelSelectionDisabledRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 422 &&
+    zAgentModelSelectionDisabled.safeParse(error.body).success
+  )
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
+
+export function isRetryableHttpFeaturesError(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    (error.status >= 500 || error.status === 429)
+  )
+}
+
+export function isInvalidFeaturesResponseError(error: unknown): boolean {
+  return (
+    error instanceof AgentResponseUnreadableError || error instanceof z.ZodError
+  )
+}
+
+export function isNetworkFeaturesError(error: unknown): boolean {
+  if (isAbortError(error)) return false
+  if (error instanceof AgentApiError || isInvalidFeaturesResponseError(error)) {
+    return false
+  }
+  return true
+}
+
+/**
+ * The handoff this request attempted (`POST /agent/owner`, triggered by a
+ * `credential_not_owner` refusal) was itself refused. The previous account's
+ * credential is no longer one Cloud accepts - e.g. a page reload lost it, or
+ * a Firebase token aged out - so no retry can recover the original request;
+ * `services/agent/ARCHITECTURE.md`'s owner-binding section names a ComfyUI
+ * restart as the only remaining route (BE-25360).
+ */
+export class AgentOwnerHandoffFailedError extends Error {
+  constructor(cause: unknown) {
+    super('Agent ownership handoff was refused; restart ComfyUI to continue', {
+      cause
+    })
+    this.name = 'AgentOwnerHandoffFailedError'
   }
 }
 
@@ -169,6 +301,39 @@ export class AgentResponseUnreadableError extends Error {
     this.name = 'AgentResponseUnreadableError'
   }
 }
+
+type PaginationStopReason =
+  | 'missing_cursor'
+  | 'repeated_cursor'
+  | 'request_failed'
+  | 'offset_shifted'
+  | 'page_limit'
+
+type RequestResult<T> = { ok: true; value: T } | { ok: false; cause: unknown }
+
+function paginationFailure<Item>(
+  failure: Extract<RequestResult<never>, { ok: false }>,
+  items: Item[],
+  retainItems: boolean
+): RequestResult<{ items: Item[]; stopReason?: PaginationStopReason }> {
+  return retainItems && items.length > 0
+    ? { ok: true, value: { items, stopReason: 'request_failed' } }
+    : failure
+}
+
+export type ThreadListing =
+  | { status: 'complete'; threads: AgentThreadSummary[] }
+  /** Paging stopped early; carries the distinct threads it did reach. */
+  | {
+      status: 'incomplete'
+      reason: PaginationStopReason
+      threads: AgentThreadSummary[]
+    }
+  | { status: 'failed'; cause: unknown }
+  | { status: 'aborted' }
+
+/** One cloud workflow row, as `GET /api/workflows/{id}` returns it. */
+export type CloudWorkflowRecord = WorkflowResponse
 
 /** A workflow index and whether pagination reached its last page. */
 export interface CloudWorkflowListing {
@@ -198,6 +363,8 @@ export interface PostMessageInput {
   content: string
   workflowId?: string
   selection?: Record<string, unknown>
+  /** Plain canvas selection, sent apart from the tagged `selection`. */
+  canvasSelection?: Record<string, unknown>
   attachments?: string[]
   workflowReferences?: AgentPostMessageRequest['workflow_references']
   tabs?: OpenTabsSnapshot
@@ -219,16 +386,14 @@ export interface PostMessageInput {
    * gap in the funnel read, never a failed send.
    */
   clientMessageId?: string
+  modelSelection?: AgentModelSelection
 }
 
-/**
- * The turn POST body, plus `client_message_id`.
- *
- * Widened here rather than in `agentApiSchema.ts` because the generated types are
- * published from the cloud repo's `openapi.yaml`, so the field is only typed
- * locally until the next package release carries it. One line to delete then.
- */
-type TurnPostBody = AgentPostMessageRequest & { client_message_id?: string }
+const CLIENT_VERSION = `${__COMFYUI_FRONTEND_VERSION__}+${__COMFYUI_FRONTEND_COMMIT__}`
+
+type PostMessageBody = AgentPostMessageRequest & {
+  canvas_selection?: Record<string, unknown>
+}
 
 /**
  * Drops keys whose value is `undefined` so an absent optional is omitted from the
@@ -265,14 +430,40 @@ function parseErrorBody(text: string): unknown {
   }
 }
 
-function getErrorMessage(body: unknown, fallback: string): string {
+function getBackendErrorMessage(body: unknown): string | undefined {
   const plain = zAgentError.safeParse(body)
   if (plain.success) {
     return typeof plain.data.error === 'string'
       ? plain.data.error
       : plain.data.error.message
   }
-  return isIngestErrorBody(body) ? body.error.message : fallback
+  return isIngestErrorBody(body) ? body.error.message : undefined
+}
+
+function getErrorMessage(
+  body: unknown,
+  status: number,
+  operation: AgentApiOperation,
+  statusText: string
+): string {
+  const refused = zAttachmentRejection.safeParse(body)
+  if (refused.success) {
+    return refusedAttachmentsMessage(
+      refused.data.rejected,
+      refused.data.rejected_count
+    )
+  }
+
+  const backendMessage = getBackendErrorMessage(body)
+  const normalizedStatusText = statusText.trim().slice(0, 80)
+  const statusTextSuffix =
+    !normalizedStatusText ||
+    normalizedStatusText.toLowerCase() === 'no error message'
+      ? ''
+      : ` ${normalizedStatusText}`
+  return backendMessage?.trim()
+    ? backendMessage
+    : `Agent request failed (HTTP ${status}${statusTextSuffix}, ${operation})`
 }
 
 const DAY_NAME = 'Mon|Tue|Wed|Thu|Fri|Sat|Sun'
@@ -480,15 +671,161 @@ function asDelaySeconds(seconds: number): number | undefined {
   return Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : undefined
 }
 
+function uniqueById<Item extends { id: string }>(items: Item[]): Item[] {
+  const seen = new Set<string>()
+  return items.filter(({ id }) => {
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
+}
+
+function getNextPageCursor(
+  cursor: PaginationInfo['next_cursor'],
+  seenCursors: ReadonlySet<string>
+): { ok: true; cursor: string } | { ok: false; reason: PaginationStopReason } {
+  if (!cursor) return { ok: false, reason: 'missing_cursor' }
+  if (seenCursors.has(cursor)) return { ok: false, reason: 'repeated_cursor' }
+  return { ok: true, cursor }
+}
+
+/**
+ * A later page of the Cloud workflow list failed. Keep the pages already read
+ * (as an incomplete listing) only when the failure is transient - a network
+ * error or a 5xx. An auth rejection, rate limit or unreadable page fails the
+ * whole listing, exactly as it would on the first page.
+ */
+function retainWorkflowPagesAfterFailure(cause: unknown): boolean {
+  const transient =
+    cause instanceof AgentApiError
+      ? cause.status >= 500
+      : cause instanceof TypeError
+  if (transient)
+    reportError(cause, {
+      surface: 'agent',
+      errorType: 'agent_cloud_workflow_later_page_failed'
+    })
+  return transient
+}
+
+type OffsetPage<Item> = { items: Item[]; total: number }
+
+/**
+ * Cloud pages its workflow list by `offset` with no snapshot and orders it by
+ * `create_time` alone, so a workflow created or deleted between two requests
+ * shifts every later row, and no requestable sort is stable. Each offset page
+ * therefore re-reads the last row of the page before it. The walk stays
+ * certain only while that row is still first, the total is unchanged and
+ * every other row is new; anything else is reported as `offset_shifted`, so
+ * a skipped workflow is never presented as a complete listing.
+ */
+function createOffsetWalk<Item>(idOf: (item: Item) => string) {
+  const seenIds = new Set<string>()
+  let anchorId: string | undefined
+  let total: number | undefined
+
+  return {
+    /** Returns the page's new rows, or `undefined` when the list shifted. */
+    accept({ items, total: pageTotal }: OffsetPage<Item>): Item[] | undefined {
+      if (total !== undefined && pageTotal !== total) return undefined
+      total = pageTotal
+      let rows = items
+      if (anchorId !== undefined) {
+        if (rows.length === 0 || idOf(rows[0]) !== anchorId) return undefined
+        rows = rows.slice(1)
+      }
+      for (const row of rows) {
+        const id = idOf(row)
+        if (seenIds.has(id)) return undefined
+        seenIds.add(id)
+      }
+      if (rows.length > 0) anchorId = idOf(rows[rows.length - 1])
+      return rows
+    },
+    /** Query for the next page: one row of overlap with the rows read so far. */
+    nextQuery(): string | undefined {
+      return anchorId === undefined ? undefined : `&offset=${seenIds.size - 1}`
+    }
+  }
+}
+
+type PageStep<Item> = {
+  /** Rows this page adds to the listing. */
+  rows: Item[]
+  /** Query for the next page; absent when the walk ends here. */
+  query?: string
+  /** Why the walk ended before the server's last page. */
+  stopReason?: PaginationStopReason
+}
+
+/**
+ * Decides, page by page, how a listing walk continues: by cursor when the
+ * server sends one on its first page, otherwise by offset when an
+ * `offsetIdOf` is given, and never past {@link MAX_LIST_PAGES}.
+ */
+function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
+  const seenCursors = new Set<string>()
+  let offsetWalk: ReturnType<typeof createOffsetWalk<Item>> | undefined
+  let pageCount = 0
+
+  function nextQuery(
+    nextCursor: PaginationInfo['next_cursor'],
+    rows: Item[]
+  ): Omit<PageStep<Item>, 'rows'> {
+    if (offsetWalk) {
+      const query = rows.length > 0 ? offsetWalk.nextQuery() : undefined
+      return query === undefined ? { stopReason: 'offset_shifted' } : { query }
+    }
+    const next = getNextPageCursor(nextCursor, seenCursors)
+    if (!next.ok) return { stopReason: next.reason }
+    seenCursors.add(next.cursor)
+    return { query: `&after=${encodeURIComponent(next.cursor)}` }
+  }
+
+  return {
+    get byOffset(): boolean {
+      return offsetWalk !== undefined
+    },
+    advance(pagination: PaginationInfo, pageItems: Item[]): PageStep<Item> {
+      pageCount++
+      if (pageCount === 1 && offsetIdOf && !pagination.next_cursor)
+        offsetWalk = createOffsetWalk(offsetIdOf)
+      const rows = offsetWalk
+        ? offsetWalk.accept({ items: pageItems, total: pagination.total })
+        : pageItems
+      if (rows === undefined) return { rows: [], stopReason: 'offset_shifted' }
+      if (!pagination.has_more) return { rows }
+      if (pageCount >= MAX_LIST_PAGES) return { rows, stopReason: 'page_limit' }
+      return { rows, ...nextQuery(pagination.next_cursor, rows) }
+    }
+  }
+}
+
 export function createAgentRestClient() {
+  async function readOptionalErrorText(response: Response): Promise<string> {
+    try {
+      return await response.text()
+    } catch (error) {
+      if (isAbortError(error)) throw error
+      return ''
+    }
+  }
+
   async function toApiError(
     response: Response,
     operation: AgentApiOperation,
+    route: string,
     authScheme: ReportedAuthScheme,
     credential: ReportedAuthCredential
   ): Promise<AgentApiError> {
-    const body = parseErrorBody(await response.text())
-    const message = getErrorMessage(body, response.statusText)
+    const body = parseErrorBody(await readOptionalErrorText(response))
+    const backendMessage = getBackendErrorMessage(body)
+    const message = getErrorMessage(
+      body,
+      response.status,
+      operation,
+      response.statusText
+    )
     const retryAfterSeconds = parseRetryAfter(
       response.headers.get('Retry-After')
     )
@@ -496,13 +833,19 @@ export function createAgentRestClient() {
     // method not allowed) arrived with no failing endpoint and no record of
     // which auth path was taken, so it couldn't be diagnosed. Reporting both
     // here means the next occurrence can be.
-    const apiError = new AgentApiError(
-      message,
-      response.status,
-      body,
-      retryAfterSeconds
+    const apiError = rememberAgentRequestFailure(
+      new AgentApiError(
+        message,
+        response.status,
+        body,
+        retryAfterSeconds,
+        operation
+      ),
+      route
     )
     if (
+      !isLoopbackOnlyRefusal(apiError) &&
+      !isCredentialNotOwnerRefusal(apiError) &&
       isAuthRejectionStatus(response.status) &&
       reportAuthRejection({
         status: response.status,
@@ -510,7 +853,8 @@ export function createAgentRestClient() {
         authScheme,
         credential,
         body,
-        message
+        message: backendMessage ?? '',
+        diagnostics: describeAgentRequestFailure(apiError)
       })
     ) {
       // Callers still receive the backend text for the UI, but their generic
@@ -521,34 +865,189 @@ export function createAgentRestClient() {
     return apiError
   }
 
-  async function request<T>(
+  /**
+   * Retries `operation` once through a handoff to the new account, when the
+   * refusal is `credential_not_owner` and a previous account's credential was
+   * captured for this switch. Returns `undefined` when none of that applies,
+   * so the caller falls through to `apiError` unchanged (BE-25360).
+   */
+  async function tryOwnerHandoffRetry(
+    apiError: AgentApiError,
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1]
+  ): Promise<RequestResult<Response> | undefined> {
+    if (
+      operation === 'hand_off_owner' ||
+      !isCredentialNotOwnerRefusal(apiError)
+    )
+      return undefined
+    const previousCredential = takePendingPreviousCredential()
+    if (previousCredential === null) return undefined
+    const handoff = await requestResult(
+      'hand_off_owner',
+      '/agent/owner',
+      jsonInit('POST', { previous_credential: previousCredential }),
+      z.void(),
+      { allowOwnerHandoff: false }
+    )
+    return handoff.ok
+      ? fetchAuthorized(operation, route, init, false)
+      : { ok: false, cause: new AgentOwnerHandoffFailedError(handoff.cause) }
+  }
+
+  /** The 204 the handoff route answers with on success never carries a JSON body. */
+  function parseResponseBody<T>(
+    response: Response,
+    schema: z.ZodType<T>,
+    treatBodyFailureAsUnreadable = false
+  ): Promise<RequestResult<T>> {
+    return response.status === 204
+      ? Promise.resolve(parseAgainst(schema, undefined))
+      : response
+          .json()
+          .then((payload: unknown) => parseAgainst(schema, payload))
+          .catch((cause: unknown) => ({
+            ok: false,
+            cause:
+              cause instanceof SyntaxError || treatBodyFailureAsUnreadable
+                ? new AgentResponseUnreadableError(cause)
+                : cause
+          }))
+  }
+
+  function parseAgainst<T>(
+    schema: z.ZodType<T>,
+    payload: unknown
+  ): RequestResult<T> {
+    const parsed = schema.safeParse(payload)
+    return parsed.success
+      ? { ok: true, value: parsed.data }
+      : { ok: false, cause: parsed.error }
+  }
+
+  async function fetchAuthorized(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1],
+    /**
+     * False only on the retried call after a successful handoff, and on the
+     * handoff call itself - both must surface their own refusal rather than
+     * recursing again (BE-25360).
+     */
+    allowOwnerHandoff = true
+  ): Promise<RequestResult<Response>> {
+    let authScheme: ReportedAuthScheme = 'unreported'
+    let credential: ReportedAuthCredential = 'unreported'
+    let response: Response
+    try {
+      response = await api.fetchApi(
+        route,
+        await withAgentAuth({
+          ...init,
+          onAuthScheme: (scheme) => {
+            authScheme = scheme
+          },
+          onAuthCredential: (kind) => {
+            credential = kind
+          }
+        })
+      )
+    } catch (cause) {
+      return { ok: false, cause }
+    }
+    if (!response.ok) {
+      let apiError: AgentApiError
+      try {
+        apiError = await toApiError(
+          response,
+          operation,
+          route,
+          authScheme,
+          credential
+        )
+      } catch (cause) {
+        return { ok: false, cause }
+      }
+      if (allowOwnerHandoff) {
+        const retried = await tryOwnerHandoffRetry(
+          apiError,
+          operation,
+          route,
+          init
+        )
+        if (retried) return retried
+      }
+      return { ok: false, cause: apiError }
+    }
+    return { ok: true, value: response }
+  }
+
+  async function requestResult<T>(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1],
+    schema: z.ZodType<T>,
+    {
+      allowOwnerHandoff = true,
+      treatBodyFailureAsUnreadable = false
+    }: {
+      allowOwnerHandoff?: boolean
+      treatBodyFailureAsUnreadable?: boolean
+    } = {}
+  ): Promise<RequestResult<T>> {
+    const responseResult = await fetchAuthorized(
+      operation,
+      route,
+      init,
+      allowOwnerHandoff
+    )
+    if (!responseResult.ok) return responseResult
+    return parseResponseBody(
+      responseResult.value,
+      schema,
+      treatBodyFailureAsUnreadable
+    )
+  }
+
+  async function requestEmpty(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1]
+  ): Promise<void> {
+    const responseResult = await fetchAuthorized(operation, route, init)
+    if (!responseResult.ok)
+      throw rememberAgentRequestFailure(responseResult.cause, route)
+  }
+
+  async function requestOutcome<T>(
     operation: AgentApiOperation,
     route: string,
     init: Parameters<typeof api.fetchApi>[1],
     schema: z.ZodType<T>
-  ): Promise<T> {
-    let authScheme: ReportedAuthScheme = 'unreported'
-    let credential: ReportedAuthCredential = 'unreported'
-    const response = await api.fetchApi(route, {
-      ...init,
-      onAuthScheme: (scheme) => {
-        authScheme = scheme
-      },
-      onAuthCredential: (kind) => {
-        credential = kind
+  ): Promise<RequestResult<T>> {
+    const result = await requestResult(operation, route, init, schema)
+    if (!result.ok) {
+      return {
+        ok: false,
+        cause: rememberAgentRequestFailure(result.cause, route)
       }
+    }
+    return result
+  }
+
+  async function request<T>(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1],
+    schema: z.ZodType<T>,
+    treatBodyFailureAsUnreadable = false
+  ): Promise<T> {
+    const result = await requestResult(operation, route, init, schema, {
+      treatBodyFailureAsUnreadable
     })
-    if (!response.ok) {
-      throw await toApiError(response, operation, authScheme, credential)
-    }
-    let payload: unknown
-    try {
-      payload = await response.json()
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error
-      throw new AgentResponseUnreadableError(error)
-    }
-    return schema.parse(payload)
+    if (!result.ok) throw rememberAgentRequestFailure(result.cause, route)
+    return result.value
   }
 
   function jsonInit(method: string, body: unknown): RequestInit {
@@ -559,27 +1058,120 @@ export function createAgentRestClient() {
     }
   }
 
+  async function listAllPages<
+    Page extends { pagination: PaginationInfo },
+    Item
+  >(
+    operation: AgentApiOperation,
+    path: string,
+    schema: z.ZodType<Page>,
+    itemsOf: (page: Page) => Item[],
+    {
+      signal,
+      retainItemsOnFailure = () => false,
+      offsetIdOf
+    }: {
+      signal?: AbortSignal
+      /** Whether a failed later page keeps the pages already read. */
+      retainItemsOnFailure?: (cause: unknown, byOffset: boolean) => boolean
+      /** Lets the walk follow `offset` when the server sends no cursor. */
+      offsetIdOf?: (item: Item) => string
+    } = {}
+  ): Promise<
+    RequestResult<{ items: Item[]; stopReason?: PaginationStopReason }>
+  > {
+    const items: Item[] = []
+    const advancer = createPageAdvancer(offsetIdOf)
+    let pageQuery = ''
+    for (;;) {
+      const separator = path.includes('?') ? '&' : '?'
+      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${pageQuery}`
+      const result = await requestResult(
+        operation,
+        route,
+        { method: 'GET', signal },
+        schema
+      )
+      if (signal?.aborted) return { ok: false, cause: signal.reason }
+      if (!result.ok)
+        return paginationFailure(
+          {
+            ok: false,
+            cause: rememberAgentRequestFailure(result.cause, route)
+          },
+          items,
+          items.length > 0 &&
+            retainItemsOnFailure(result.cause, advancer.byOffset)
+        )
+      const step = advancer.advance(
+        result.value.pagination,
+        itemsOf(result.value)
+      )
+      items.push(...step.rows)
+      if (step.stopReason)
+        return { ok: true, value: { items, stopReason: step.stopReason } }
+      if (step.query === undefined) return { ok: true, value: { items } }
+      pageQuery = step.query
+    }
+  }
+
   async function postMessage(
     threadId: string,
     req: PostMessageInput
-  ): Promise<AgentTurnAccepted> {
-    const body = withoutUndefined<TurnPostBody>({
+  ): Promise<AgentTurnReceipt> {
+    const body = withoutUndefined<PostMessageBody>({
       content: req.content,
+      ask_kinds: [...RENDERED_ASK_KINDS],
       workflow_id: req.workflowId,
       open_tabs: req.tabs?.open_tabs,
       current_tab: req.tabs?.current_tab,
       workflow_references: req.workflowReferences,
       selection: req.selection,
+      canvas_selection: req.canvasSelection,
       attachments: req.attachments,
       draft: req.draft && { content: req.draft.content },
       current_tab_unbound: req.currentTabUnbound,
-      client_message_id: req.clientMessageId
+      client_message_id: req.clientMessageId,
+      model_selection: req.modelSelection,
+      // Not `client_message_id`'s sibling: this is THIS TAB's ComfyUI socket
+      // id, which local agent runs are submitted under so their execution
+      // events reach this canvas (PM-1875). Read ambiently rather than taken
+      // from `req` because it belongs to the socket, not to the message.
+      client_id: api.clientId,
+      client_version: CLIENT_VERSION
     })
+    const controller = new AbortController()
+    const timeoutId = setTimeout(
+      () =>
+        controller.abort(
+          new DOMException('Agent post message timeout', 'TimeoutError')
+        ),
+      POST_MESSAGE_TIMEOUT_MS
+    )
+    try {
+      return await request(
+        'post_thread_message',
+        `/agent/threads/${encodeURIComponent(threadId)}/messages`,
+        { ...jsonInit('POST', body), signal: controller.signal },
+        zAgentTurnAccepted,
+        true
+      )
+    } finally {
+      clearTimeout(timeoutId)
+    }
+  }
+
+  async function getUsageStatus(
+    options: { signal?: AbortSignal } = {}
+  ): Promise<AgentUsageStatusResponse> {
     return request(
-      'post_thread_message',
-      `/agent/threads/${encodeURIComponent(threadId)}/messages`,
-      jsonInit('POST', body),
-      zAgentTurnAccepted
+      'get_usage_status',
+      '/agent/usage-status',
+      {
+        method: 'GET',
+        signal: options.signal
+      },
+      zAgentUsageStatusResponse
     )
   }
 
@@ -595,14 +1187,40 @@ export function createAgentRestClient() {
     )
   }
 
-  async function listThreads(): Promise<AgentThreadSummary[]> {
-    const page = await request(
+  async function listThreads(
+    options: {
+      signal?: AbortSignal
+      workflowId?: string
+    } = {}
+  ): Promise<ThreadListing> {
+    if (options.signal?.aborted) return { status: 'aborted' }
+    const workflowQuery =
+      options.workflowId === undefined
+        ? ''
+        : `?workflow_id=${encodeURIComponent(options.workflowId)}`
+    const result = await listAllPages(
       'list_threads',
-      '/agent/threads',
-      { method: 'GET' },
-      zAgentThreads
+      `/agent/threads${workflowQuery}`,
+      zAgentThreads,
+      (page) => page.threads,
+      { signal: options.signal, retainItemsOnFailure: () => true }
     )
-    return page.threads
+    if (options.signal?.aborted) return { status: 'aborted' }
+    if (!result.ok) return { status: 'failed', cause: result.cause }
+    const { items, stopReason } = result.value
+    return stopReason
+      ? { status: 'incomplete', reason: stopReason, threads: uniqueById(items) }
+      : { status: 'complete', threads: items }
+  }
+
+  async function getIdentity(): Promise<{ userId: string }> {
+    const identity = await request(
+      'get_agent_identity',
+      '/agent/identity',
+      { method: 'GET' },
+      zAgentIdentity
+    )
+    return { userId: identity.user_id }
   }
 
   async function getRunMode(): Promise<AgentRunModePreference> {
@@ -625,33 +1243,67 @@ export function createAgentRestClient() {
     )
   }
 
-  async function listCloudWorkflows(): Promise<CloudWorkflowListing> {
-    const entries: CloudWorkflowEntry[] = []
-    let hasMore: boolean
-    let cursor: string | undefined
-    const seenCursors = new Set<string>()
-    do {
-      const after = cursor ? `&after=${encodeURIComponent(cursor)}` : ''
-      const result = await request(
-        'list_cloud_workflows',
-        `/workflows?limit=${CLOUD_WORKFLOW_PAGE_SIZE}${after}`,
-        { method: 'GET' },
-        zCloudWorkflowIndex
-      )
-      entries.push(...result.data)
-      hasMore = result.pagination.has_more
-      if (hasMore) {
-        const nextCursor = result.pagination.next_cursor
-        if (!nextCursor || seenCursors.has(nextCursor)) break
-        seenCursors.add(nextCursor)
-        cursor = nextCursor
+  async function getModelFeatures(
+    options: { threadId?: string; signal?: AbortSignal } = {}
+  ): Promise<RequestResult<AgentModelFeatures>> {
+    const threadQuery =
+      options.threadId === undefined
+        ? ''
+        : `?thread_id=${encodeURIComponent(options.threadId)}`
+    return requestOutcome(
+      'get_model_features',
+      `/agent/features${threadQuery}`,
+      { method: 'GET', signal: options.signal },
+      zAgentModelFeatures
+    )
+  }
+
+  async function putModelPreference(
+    selection: AgentModelSelection
+  ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    const parsed = zAgentModelSelection.safeParse(selection)
+    if (!parsed.success) return { ok: false, cause: parsed.error }
+    return requestOutcome(
+      'put_model_preference',
+      '/agent/model-preference',
+      jsonInit('PUT', parsed.data),
+      zAgentModelSelectionSaved
+    )
+  }
+
+  async function putThreadModelSelection(
+    threadId: string,
+    selection: AgentModelSelection
+  ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    const parsed = zAgentModelSelection.safeParse(selection)
+    if (!parsed.success) return { ok: false, cause: parsed.error }
+    return requestOutcome(
+      'put_thread_model_selection',
+      `/agent/threads/${encodeURIComponent(threadId)}/model-selection`,
+      jsonInit('PUT', parsed.data),
+      zAgentModelSelectionSaved
+    )
+  }
+
+  async function listCloudWorkflows(
+    options: { signal?: AbortSignal } = {}
+  ): Promise<CloudWorkflowListing> {
+    const result = await listAllPages(
+      'list_cloud_workflows',
+      '/workflows',
+      zCloudWorkflowIndex,
+      (page) => page.data,
+      {
+        signal: options.signal,
+        // The local cursor walk keeps failing whole, as it always has.
+        retainItemsOnFailure: (cause, byOffset) =>
+          byOffset && retainWorkflowPagesAfterFailure(cause),
+        offsetIdOf: (workflow) => workflow.id
       }
-    } while (hasMore)
-    if (hasMore)
-      console.warn(
-        `[agent] cloud workflow index truncated at ${entries.length} entries`
-      )
-    return { entries, complete: !hasMore }
+    )
+    if (!result.ok) throw result.cause
+    const { items, stopReason } = result.value
+    return { entries: uniqueById(items), complete: stopReason === undefined }
   }
 
   async function getCloudWorkflow(
@@ -663,6 +1315,42 @@ export function createAgentRestClient() {
       { method: 'GET' },
       zWorkflowResponse
     )
+  }
+
+  async function getWorkflowDraft(
+    workflowId: string
+  ): Promise<Record<string, unknown>> {
+    const { content } = await request(
+      'get_workflow_draft',
+      `/agent/draft?workflow_id=${encodeURIComponent(workflowId)}`,
+      { method: 'GET' },
+      zAgentGetDraftResponse
+    )
+    return content
+  }
+
+  async function getWorkflowContent(
+    workflowId: string
+  ): Promise<Record<string, unknown>> {
+    const { workflow_json } = await request(
+      'get_workflow_content',
+      `/workflows/${encodeURIComponent(workflowId)}/content`,
+      { method: 'GET' },
+      zGetWorkflowContentResponse
+    )
+    return workflow_json
+  }
+
+  async function getWorkflowSidebarFile(
+    workflowId: string
+  ): Promise<{ path: string }> {
+    const response = await request(
+      'get_workflow_sidebar_file',
+      `/workflows/${encodeURIComponent(workflowId)}/sidebar-file`,
+      { method: 'GET' },
+      zWorkflowSidebarFileResponse
+    )
+    return { path: response.path }
   }
 
   async function cancelMessage(
@@ -680,13 +1368,30 @@ export function createAgentRestClient() {
   async function answerAsk(
     threadId: string,
     askId: string,
-    selected: string[]
+    answer: AgentAnswerRequest
   ): Promise<AgentAnswerReceipt> {
     return request(
       'answer_thread_ask',
       `/agent/threads/${encodeURIComponent(threadId)}/asks/${encodeURIComponent(askId)}/answer`,
-      { ...jsonInit('POST', { selected }), timeoutMs: ANSWER_ASK_TIMEOUT_MS },
+      { ...jsonInit('POST', answer), timeoutMs: ANSWER_ASK_TIMEOUT_MS },
       zAgentAnswerReceipt
+    )
+  }
+
+  async function deleteThread(threadId: string): Promise<void> {
+    await requestEmpty(
+      'delete_thread',
+      `/agent/threads/${encodeURIComponent(threadId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  async function refreshCredential(): Promise<void> {
+    await request(
+      'refresh_credential',
+      '/agent/threads?limit=1',
+      { method: 'GET' },
+      z.unknown()
     )
   }
 
@@ -712,14 +1417,24 @@ export function createAgentRestClient() {
 
   return {
     postMessage,
+    getUsageStatus,
     getMessages,
     listThreads,
+    getIdentity,
     getRunMode,
     putRunMode,
+    getModelFeatures,
+    putModelPreference,
+    putThreadModelSelection,
     listCloudWorkflows,
     getCloudWorkflow,
+    getWorkflowDraft,
+    getWorkflowContent,
+    getWorkflowSidebarFile,
     cancelMessage,
     answerAsk,
+    deleteThread,
+    refreshCredential,
     uploadImage
   }
 }

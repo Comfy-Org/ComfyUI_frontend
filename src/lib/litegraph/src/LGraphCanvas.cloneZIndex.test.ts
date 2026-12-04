@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { NodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@/utils/uuid'
 
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import type { NodeLayout } from '@/renderer/core/layout/types'
+import type { NodeLayout } from '@comfyorg/graph-model/layout'
 
 import {
   LGraph,
@@ -123,7 +123,6 @@ function getNodeLayout(rootGraphId: UUID, nodeId: NodeId): NodeLayout {
 
 describe('cloned node z-index in Vue renderer', () => {
   let graph: LGraph
-  let canvas: LGraphCanvas
   let previousVueNodesMode: boolean
 
   beforeEach(() => {
@@ -132,8 +131,7 @@ describe('cloned node z-index in Vue renderer', () => {
     LiteGraph.registerNodeType(TEST_NODE_TYPE, TestNode)
 
     graph = new LGraph()
-    canvas = createCanvas(graph)
-    LGraphCanvas.active_canvas = canvas
+    createCanvas(graph)
 
     layoutStore.resetForTests()
 

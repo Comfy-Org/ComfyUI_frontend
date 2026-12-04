@@ -10,6 +10,7 @@ import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 type AgentAttachmentOutcome =
@@ -24,30 +25,56 @@ export class AgentPanel {
   public readonly activityRows: Locator
   public readonly attachmentChips: Locator
   public readonly closeButton: Locator
+  public readonly chatControls: Locator
   public readonly composer: Locator
-  public readonly composerStack: Locator
   public readonly composerAssetSection: Locator
   public readonly composerPromptArea: Locator
+  public readonly composerStack: Locator
+  public readonly consentAcceptButton: Locator
+  public readonly consentContactFormButton: Locator
+  public readonly consentDialog: Locator
+  public readonly consentLoadError: Locator
+  public readonly consentRejectButton: Locator
+  public readonly conversation: Locator
+  public readonly conversationNewChatButton: Locator
   public readonly copiedButton: Locator
   public readonly copyReportButton: Locator
   public readonly creditsExhaustedPaywall: Locator
   public readonly creditTransitionNotice: Locator
   public readonly debugHeading: Locator
+  public readonly deletePendingButton: Locator
   public readonly dockedPanel: Locator
   public readonly dockedPanelShell: Locator
+  public readonly feedbackButton: Locator
   public readonly fileInput: Locator
+  public readonly footer: Locator
+  public readonly historyButton: Locator
+  public readonly hostFenceNotice: Locator
+  public readonly inlinePaywallCard: Locator
+  public readonly loadFailedMessage: Locator
+  public readonly loadRetryButton: Locator
+  public readonly newChatButton: Locator
   public readonly nodeSelectionBanner: Locator
   public readonly openButton: Locator
+  public readonly pendingSendError: Locator
+  public readonly referenceMenu: Locator
+  public readonly replyAssetThumbnails: Locator
+  public readonly replyAssetTiles: Locator
+  public readonly resizeHandle: Locator
+  public readonly retryPendingButton: Locator
   public readonly root: Locator
   public readonly scrollAssetsRight: Locator
   public readonly sendButton: Locator
+  public readonly sendingSpinner: Locator
   public readonly serverLogsSwitch: Locator
   public readonly settingsSwitch: Locator
   public readonly stopButton: Locator
-  public readonly workflowPicker: Locator
+  public readonly suggestedPrompts: Locator
+  public readonly thinkingShortenedNotices: Locator
+  public readonly userMessageBubbles: Locator
+  private readonly toasts: ToastHelper
   public readonly workflowSwitch: Locator
   public readonly workSummary: Locator
-  private readonly toasts: ToastHelper
 
   constructor(private readonly page: Page) {
     this.root = page.locator('#agent-panel-root')
@@ -57,18 +84,40 @@ export class AgentPanel {
       .getByRole('listitem')
     this.attachmentChips = this.root.getByTestId('agent-attachment-chip')
     this.closeButton = this.root
-      .locator('header')
+      .locator('section > header')
+      .first()
       .getByRole('button', { name: enMessages.g.close, exact: true })
       .or(
-        this.root.locator('header').getByRole('button', {
+        this.root.locator('section > header').first().getByRole('button', {
           name: frMessages.g.close,
           exact: true
         })
       )
-    this.composer = this.root.getByRole('textbox', { name: /^Describe ideas/ })
+    this.chatControls = this.root.getByTestId('agent-panel-chat-controls')
+    this.composer = this.root.getByRole('textbox', {
+      name: AGENT_COMPOSER_LABEL
+    })
     this.composerStack = this.root.getByTestId('agent-composer-stack')
     this.composerAssetSection = this.root.getByTestId('composer-asset-section')
     this.composerPromptArea = this.root.getByTestId('composer-inline-input')
+    this.consentDialog = page.getByRole('dialog', {
+      name: enMessages.agent.consent.title
+    })
+    this.consentAcceptButton = this.consentDialog.getByRole('button', {
+      name: enMessages.agent.consent.accept
+    })
+    this.consentContactFormButton = this.consentDialog.getByRole('button', {
+      name: enMessages.agent.consent.contactForm
+    })
+    this.consentLoadError = this.consentDialog.getByRole('alert')
+    this.consentRejectButton = this.consentDialog.getByRole('button', {
+      name: enMessages.agent.consent.reject
+    })
+    this.conversation = this.root.getByTestId('agent-conversation')
+    this.conversationNewChatButton = this.conversation.getByRole('button', {
+      name: enMessages.agent.newChat,
+      exact: true
+    })
     this.copiedButton = this.root.getByRole('button', { name: 'Copied' })
     this.copyReportButton = this.root.getByRole('button', {
       name: 'Copy full report'
@@ -80,12 +129,48 @@ export class AgentPanel {
       'agent-credit-transition-notice'
     )
     this.debugHeading = this.root.getByText('CRDT debug', { exact: true })
+    this.deletePendingButton = this.conversation.getByRole('button', {
+      name: enMessages.g.delete,
+      exact: true
+    })
     this.dockedPanel = page.getByTestId('docked-agent-panel')
     this.dockedPanelShell = page.getByTestId('docked-agent-panel-shell')
+    this.feedbackButton = page.getByRole('button', {
+      name: enMessages.agent.feedbackCaption
+    })
     this.fileInput = this.root.getByTestId('agent-file-input')
+    this.footer = this.root.getByTestId('agent-panel-footer')
+    this.historyButton = this.root.getByRole('button', {
+      name: enMessages.agent.showChatHistory
+    })
+    this.hostFenceNotice = this.root.getByTestId('agent-host-fence-notice')
+    this.inlinePaywallCard = this.conversation.getByRole('alert').filter({
+      hasText: enMessages.agent.paywall.title
+    })
+    this.loadFailedMessage = this.dockedPanelShell.getByText(
+      enMessages.agent.loadFailed
+    )
+    this.loadRetryButton = this.dockedPanelShell.getByRole('button', {
+      name: enMessages.g.retry
+    })
+    this.newChatButton = this.root.locator('header').getByRole('button', {
+      name: enMessages.agent.newChat,
+      exact: true
+    })
     this.nodeSelectionBanner = page.getByTestId('node-selection-mode-banner')
     this.openButton = page.getByRole('button', {
       name: enMessages.agent.entryButton,
+      exact: true
+    })
+    this.pendingSendError = this.root.getByTestId('pending-send-error')
+    this.referenceMenu = this.root.getByTestId('agent-reference-menu')
+    this.replyAssetThumbnails = this.root.getByRole('img', {
+      name: /^mesh-\d+/
+    })
+    this.replyAssetTiles = this.root.getByRole('button', { name: /^mesh-\d+$/ })
+    this.resizeHandle = page.getByTestId('agent-panel-resize-handle')
+    this.retryPendingButton = this.conversation.getByRole('button', {
+      name: enMessages.g.retry,
       exact: true
     })
     this.scrollAssetsRight = this.root.getByRole('button', {
@@ -94,6 +179,7 @@ export class AgentPanel {
     this.sendButton = this.root.getByRole('button', {
       name: enMessages.agent.send
     })
+    this.sendingSpinner = this.root.getByTestId('pending-send-spinner')
     this.serverLogsSwitch = this.root.getByRole('switch', {
       name: 'Server logs'
     })
@@ -102,15 +188,33 @@ export class AgentPanel {
       name: enMessages.agent.stop,
       exact: true
     })
-    this.workflowPicker = this.root.getByRole('button', {
-      name: enMessages.agent.switchWorkflow
-    })
+    this.suggestedPrompts = this.root
+      .getByTestId('suggested-prompts')
+      .getByRole('button', { includeHidden: true })
+    this.thinkingShortenedNotices = this.root.getByTestId(
+      TestIds.agent.thinkingShortened
+    )
+    this.userMessageBubbles = this.root.getByTestId('user-message-bubble')
     this.workflowSwitch = this.root.getByRole('switch', {
       name: 'Workflow JSON'
     })
     this.workSummary = this.root.getByRole('button', {
-      name: new RegExp(`^${escapeRegExp(enMessages.agent.worked)}`)
+      name: new RegExp(
+        `^(${[
+          enMessages.agent.worked,
+          enMessages.agent.workedNotConfirmedOnCanvas
+        ]
+          .map(escapeRegExp)
+          .join('|')})`
+      )
     })
+  }
+
+  async openChatFromHistory(title: string): Promise<void> {
+    await this.historyButton.click()
+    const row = this.root.getByRole('button', { name: title, exact: true })
+    await expect(row).toBeEnabled()
+    await row.click()
   }
 
   async scrollAssetsToEnd(): Promise<void> {
@@ -134,6 +238,12 @@ export class AgentPanel {
         .toBeCloseTo(target, 0)
     }
     await expect(this.scrollAssetsRight).toBeDisabled()
+  }
+
+  thinkingShortenedNoticeIn(roundText: string): Locator {
+    return this.activityRows
+      .filter({ hasText: roundText })
+      .getByTestId(TestIds.agent.thinkingShortened)
   }
 
   activityRow(label: string): Locator {
@@ -217,6 +327,27 @@ export class AgentPanel {
     )
   }
 
+  /** Drops a file on the panel without the canvas drag-and-drop harness. */
+  async dispatchFileDrop(file: {
+    name: string
+    type: string
+    contents: string
+  }): Promise<void> {
+    const dataTransfer = await this.page.evaluateHandle(
+      ({ name, type, contents }) => {
+        const transfer = new DataTransfer()
+        transfer.items.add(new File([contents], name, { type }))
+        return transfer
+      },
+      file
+    )
+    try {
+      await this.root.dispatchEvent('drop', { dataTransfer })
+    } finally {
+      await dataTransfer.dispose()
+    }
+  }
+
   async handOverAttachment(
     fileName: string,
     route: () => Promise<void>
@@ -263,7 +394,27 @@ export class AgentPanel {
   }
 
   async open(timeout?: number): Promise<Locator> {
-    if (await this.root.isVisible()) return this.root
+    return this.openUntilVisible(this.root, timeout)
+  }
+
+  /** Opens the panel until its dock is on screen, whatever the dock draws. */
+  async openDock(timeout?: number): Promise<Locator> {
+    return this.openUntilVisible(this.dockedPanel, timeout)
+  }
+
+  /** Clicks the entry from a known-closed state, for flows the panel never reaches. */
+  async openFromClosed(): Promise<void> {
+    await expect(this.openButton).toBeVisible()
+    if ((await this.openButton.getAttribute('aria-pressed')) === 'true')
+      await this.close()
+    await this.openButton.click()
+  }
+
+  private async openUntilVisible(
+    target: Locator,
+    timeout?: number
+  ): Promise<Locator> {
+    if (await target.isVisible()) return target
 
     const dropClickIfAlreadyOpen = await this.openButton.evaluateHandle(
       (button) => {
@@ -277,7 +428,7 @@ export class AgentPanel {
     )
     try {
       await expect(async () => {
-        if (await this.root.isVisible()) return
+        if (await target.isVisible()) return
         await this.openButton.click({ timeout: 1_000 })
       }).toPass({ timeout })
     } finally {
@@ -289,13 +440,47 @@ export class AgentPanel {
       await dropClickIfAlreadyOpen.dispose()
     }
 
-    await expect(this.root).toBeVisible({ timeout })
-    return this.root
+    await expect(target).toBeVisible({ timeout })
+    return target
   }
 
   async close(): Promise<void> {
     await this.closeButton.click()
     await expect(this.root).toHaveCount(0)
+  }
+
+  /**
+   * Drags the resize handle until `target` is exactly `width` wide.
+   *
+   * Defaults to the panel root, the element the Agent container queries resolve
+   * against, so a breakpoint test measures what the CSS measures. Pass
+   * `dockedPanel` to size the outer dock the user drags instead.
+   */
+  async resizeTo(width: number, target: Locator = this.root): Promise<void> {
+    const [panelBox, handleBox] = await Promise.all([
+      target.boundingBox(),
+      this.resizeHandle.boundingBox()
+    ])
+    if (!panelBox || !handleBox) {
+      throw new Error('Agent panel and resize handle must be visible')
+    }
+
+    const handleCenterX = handleBox.x + handleBox.width / 2
+    const handleY = handleBox.y + 20
+    await this.page.mouse.move(handleCenterX, handleY)
+    await this.page.mouse.down()
+    await this.page.mouse.move(
+      handleCenterX - (width - panelBox.width),
+      handleY
+    )
+    await this.page.mouse.up()
+    await expect(target).toHaveCSS('width', `${width}px`)
+  }
+
+  async suggestedPromptVisibility(): Promise<boolean[]> {
+    return this.suggestedPrompts.evaluateAll((buttons) =>
+      buttons.map((button) => getComputedStyle(button).display !== 'none')
+    )
   }
 
   async expectPanelSize(expected: { x: number; width: number }): Promise<void> {
@@ -305,27 +490,6 @@ export class AgentPanel {
         return box && { x: box.x, width: box.width }
       })
       .toEqual(expected)
-  }
-
-  /**
-   * Picks the target without waiting for the picker label, which settles only
-   * once the target's save completes.
-   */
-  async chooseWorkflow(name: string = 'Unsaved Workflow'): Promise<void> {
-    await this.workflowPicker.click()
-    await this.page.getByRole('menuitemradio', { name, exact: true }).click()
-  }
-
-  async selectWorkflow(name: string = 'Unsaved Workflow'): Promise<void> {
-    await this.chooseWorkflow(name)
-    await expect(this.workflowPicker).toHaveText(name)
-    await this.page.mouse.move(0, 0)
-    await this.workflowPicker.blur()
-    await expect(
-      this.page
-        .locator('.p-tooltip, [role="tooltip"]')
-        .filter({ visible: true })
-    ).toHaveCount(0)
   }
 
   /** Denies every turn POST with this admission denial for the rest of the test. */
@@ -374,9 +538,38 @@ export class AgentPanel {
     await this.sendButton.click()
   }
 
+  async expectUserMessages(prompts: string[]): Promise<void> {
+    await expect(this.userMessageBubbles).toHaveText(prompts)
+  }
+
+  async expectTurnSettled(): Promise<void> {
+    await expect(
+      this.stopButton,
+      'the active turn must settle before another turn is composed'
+    ).toHaveCount(0)
+    await expect(this.composer).toHaveText('')
+  }
+
+  async expectTourCard(
+    title: string,
+    description: string,
+    progress: string
+  ): Promise<Locator> {
+    const card = this.page.getByRole('dialog', { name: title, exact: true })
+    await expect(card).toBeVisible()
+    await expect(card).toHaveAccessibleDescription(description)
+    await expect(card.getByText(progress, { exact: true })).toBeVisible()
+    await expect(this.page.getByTestId('agent-coach-spotlight')).toBeVisible()
+    await expect(card).toBeInViewport({ ratio: 1 })
+    return card
+  }
+
+  tourSkipButton(card: Locator): Locator {
+    return card.getByRole('button', { name: enMessages.agent.skip })
+  }
+
   async enterNodeSelectionMode(): Promise<void> {
     await this.open()
-    await this.selectWorkflow()
     await this.root
       .getByRole('button', { name: enMessages.agent.addToPrompt })
       .click()

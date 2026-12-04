@@ -50,6 +50,27 @@ _Custom Node JavaScript (loaded dynamically):_
 - **JavaScript extensions** = Frontend enhancements (how nodes look/behave in the UI)
 - A custom node package can have both, just Python, or (rarely) just JavaScript
 
+## Keep a seed input without adding a generation control
+
+If your custom node manages how its seed changes, set `control_after_generate`
+to `False` in the input options returned by `INPUT_TYPES`.
+
+```python
+@classmethod
+def INPUT_TYPES(cls):
+    return {
+        "required": {
+            "seed": ("INT", {"default": 0, "control_after_generate": False}),
+        },
+    }
+```
+
+The frontend creates and saves the seed widget by itself. It normally adds a
+generation control for `INT` inputs named `seed` or `noise_seed` when the
+option is omitted. A JavaScript extension that supplies the configuration can
+set `control_after_generate: false` on the input options in
+`beforeRegisterNodeDef`, before the frontend creates widgets for that node.
+
 ## Why Extensions Don't Load in Dev Server
 
 The development server cannot load custom node JavaScript due to architectural constraints from the TypeScript/Vite migration.
@@ -112,14 +133,14 @@ The alternative would have been breaking all existing extensions or staying with
 ### Option 1: Develop as Core Extension (Recommended)
 
 1. Copy your extension to `src/extensions/core/` (see [Core Extensions Documentation](./core.md) for existing core extensions and architecture)
-2. Update imports to relative paths:
+2. Update imports to relative paths, and call `useApp()` wherever the extension used `app`:
    ```javascript
-   import { app } from '../../scripts/app'
+   import { useApp } from '../../scripts/appInstance'
    import { api } from '../../scripts/api'
    ```
-3. Add to `src/extensions/core/index.ts`
+3. Export the extension object instead of calling `app.registerExtension`, and add it to the ordered list in `src/extensions/core/index.ts`
 4. Test with hot reload working
-5. Move back when complete
+5. When complete, move it back: restore the `app.registerExtension(...)` call, the original imports, and the `app` references you replaced with `useApp()`, and remove its entry from the list in `src/extensions/core/index.ts`
 
 ### Option 2: Use Production Build
 
