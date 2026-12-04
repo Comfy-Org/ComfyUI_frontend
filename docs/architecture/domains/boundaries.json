@@ -1164,6 +1164,7 @@
           "src/lib/litegraph/src/LLink.store.test.ts",
           "src/lib/litegraph/src/LLink.test.ts",
           "src/lib/litegraph/src/LinkMap.ts",
+          "src/lib/litegraph/src/LinkMap.test.ts",
           "src/lib/litegraph/src/MapProxyHandler.ts",
           "src/lib/litegraph/src/Reroute.ts",
           "src/lib/litegraph/src/Reroute.store.test.ts",
