@@ -452,6 +452,41 @@ describe('ensureSignedIn', () => {
     })
   })
 
+  // `whenValidated` waits on `createCustomer`, and nothing bounds that request:
+  // no signal, no timeout. Without a bound here a hung validation hangs the
+  // send forever, which is worse than the unauthenticated send this gate
+  // replaced, because the user gets no turn and no dialog either.
+  it('asks the user to sign in rather than waiting forever on a hung validation', async () => {
+    vi.useFakeTimers()
+    try {
+      // Never resolves: the validation request is hung, not slow.
+      vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
+        new Promise(() => {})
+      )
+      vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+      localStorage.setItem('comfy_api_key', 'comfyui-hung')
+
+      let settled = false
+      const pending = ensureSignedIn().then((answer) => {
+        settled = true
+        return answer
+      })
+
+      // Still waiting just before the bound expires.
+      await vi.advanceTimersByTimeAsync(14_000)
+      expect(settled).toBe(false)
+      expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      await expect(pending).resolves.toBe(false)
+      // It gave up on the key and asked, rather than accepting the raw header.
+      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('asks a user whose stored key fails validation to sign in', async () => {
     vi.spyOn(useAuthStore(), 'createCustomer').mockRejectedValue(
       new Error('no associated user')

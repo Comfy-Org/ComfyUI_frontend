@@ -117,6 +117,14 @@ export function hasAgentCredential(): boolean {
   )
 }
 
+/**
+ * How long the sign-in gate waits for a stored key to finish validating before
+ * it asks the user to sign in instead. Matches `ANSWER_ASK_TIMEOUT_MS` in
+ * `agentRestClient`: a single POST that has not answered in this long is hung,
+ * not slow.
+ */
+const KEY_VALIDATION_TIMEOUT_MS = 15_000
+
 function devProxySuppliesCredential(): boolean {
   return (
     import.meta.env.MODE === 'development' &&
@@ -135,9 +143,30 @@ function devProxySuppliesCredential(): boolean {
  * then nothing is attached. Waiting rather than refusing also keeps a valid
  * stored key from being asked to sign in again over a window it is about to
  * win. It resolves immediately when no validation is in flight.
+ *
+ * The wait is bounded. `whenValidated` is waiting on `createCustomer`, which
+ * goes through `fetchWithUnifiedRemint` with no signal and no timeout, so a
+ * validation that hangs would hang the send: no turn, no dialog, no feedback.
+ * Before this gate waited at all, a hung validation simply sent
+ * unauthenticated, so waiting without a bound would trade one failure for a
+ * worse one. On timeout we read the header anyway, and the `isApiKeySession`
+ * check below still refuses an unvalidated key, so the user is asked to sign in
+ * rather than left waiting.
  */
 async function settledUserAuthHeader(): Promise<AuthHeader | null> {
-  await useApiKeyAuthStore().whenValidated()
+  let expiry: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      useApiKeyAuthStore().whenValidated(),
+      new Promise<void>((resolve) => {
+        expiry = setTimeout(resolve, KEY_VALIDATION_TIMEOUT_MS)
+      })
+    ])
+  } finally {
+    // The losing branch of a race stays pending; without this a send leaves a
+    // live timer behind on every turn.
+    if (expiry !== undefined) clearTimeout(expiry)
+  }
   const header = await useAuthStore().getUserAuthHeader()
   if (header && 'X-API-KEY' in header && !isApiKeySession()) return null
   return header
