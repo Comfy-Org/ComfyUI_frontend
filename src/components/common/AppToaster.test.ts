@@ -82,6 +82,59 @@ describe('AppToaster', () => {
     ).toBe(announcement)
   })
 
+  it('waits to announce a notification added while notifications are held', async () => {
+    renderToaster()
+    const toast = useToast()
+    const release = toast.hold()
+    toast.success('Build is ready')
+    toast.error('Upload failed')
+    await nextTick()
+
+    expect(
+      screen.queryByText('Build is ready', { selector: '[role="status"] > p' })
+    ).toBeNull()
+    expect(
+      screen.queryByText('Upload failed', { selector: '[role="alert"] > p' })
+    ).toBeNull()
+
+    release()
+    await nextTick()
+
+    expect(
+      screen.getByRole('status', { name: 'Notification' })
+    ).toHaveTextContent('Build is ready')
+    expect(
+      screen.getByRole('alert', { name: 'Notification' })
+    ).toHaveTextContent('Upload failed')
+  })
+
+  it('keeps an earlier announcement in place through a hold without repeating it', async () => {
+    renderToaster()
+    const toast = useToast()
+    toast.info('Uploaded')
+    await nextTick()
+    const announcement = screen.getByText('Uploaded', {
+      selector: '[role="status"] > p'
+    })
+
+    const release = toast.hold()
+    toast.info('Build is ready')
+    await nextTick()
+    expect(
+      screen.getByRole('status', { name: 'Notification' })
+    ).toHaveTextContent(/^Uploaded$/)
+
+    release()
+    await nextTick()
+
+    expect(
+      screen.getByText('Uploaded', { selector: '[role="status"] > p' })
+    ).toBe(announcement)
+    expect(
+      screen.getAllByText('Uploaded', { selector: '[role="status"] > p' })
+    ).toHaveLength(1)
+  })
+
   it('renders each notification once outside the live regions', async () => {
     renderToaster()
 

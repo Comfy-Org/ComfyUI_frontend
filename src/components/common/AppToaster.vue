@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { ToastProvider } from 'reka-ui'
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -25,12 +25,33 @@ onBeforeUnmount(toast.dismissAll)
 
 const shownToasts = computed(() => (isHeld.value ? [] : toasts.value))
 
+const announcedIds = ref(new Set<ToastId>())
+
+watch(
+  [toasts, isHeld],
+  () => {
+    const current = toasts.value.map((item) => item.id)
+    announcedIds.value = new Set(
+      isHeld.value
+        ? current.filter((id) => announcedIds.value.has(id))
+        : current
+    )
+  },
+  { immediate: true, deep: true }
+)
+
+const announcedToasts = computed(() =>
+  toasts.value.filter((item) => announcedIds.value.has(item.id))
+)
+
 const isAssertive = (item: Toast) =>
   item.kind === 'error' || item.kind === 'warning'
 const politeToasts = computed(() =>
-  toasts.value.filter((item) => !isAssertive(item))
+  announcedToasts.value.filter((item) => !isAssertive(item))
 )
-const assertiveToasts = computed(() => toasts.value.filter(isAssertive))
+const assertiveToasts = computed(() =>
+  announcedToasts.value.filter(isAssertive)
+)
 
 function announcement(item: Toast) {
   return [
