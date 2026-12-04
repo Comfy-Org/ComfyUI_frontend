@@ -217,10 +217,10 @@ test.describe(
       initialSettings: FIRST_RUN_SETTINGS
     })
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, initialSettings }) => {
       await mockCloudBootRoutes(page, {
         features: TOUR_FEATURE_FLAGS,
-        settings: FIRST_RUN_SETTINGS,
+        settings: initialSettings,
         objectInfo: 'server'
       })
       await mockBilling(page)
@@ -305,12 +305,24 @@ test.describe(
         test.use({
           initialSettings: {
             ...FIRST_RUN_SETTINGS,
-            'Comfy.TutorialCompleted': true,
-            'Comfy.DevMode': true,
             'Comfy.Notification.ShowVersionUpdates': true,
             'Comfy.Release.Version': '0.3.10',
             'Comfy.Release.Status': "what's new seen"
-          }
+          },
+          mockReleases: false
+        })
+
+        let releaseLoaded: Promise<unknown>
+
+        test.beforeEach(async ({ page }) => {
+          await page.route('**/releases**', (route) =>
+            route.fulfill(
+              jsonRoute([
+                createMockRelease({ version: '0.3.10', attention: 'high' })
+              ])
+            )
+          )
+          releaseLoaded = page.waitForResponse('**/releases**')
         })
 
         test('keeps the release popup behind the tour during preview', async ({
@@ -323,50 +335,31 @@ test.describe(
           const spotlight = page.getByTestId('coach-spotlight')
           const popup = page.locator('.whats-new-popup')
 
-          await page.route('**/releases**', (route) =>
-            route.fulfill(
-              jsonRoute([
-                createMockRelease({
-                  version: '0.3.10',
-                  attention: 'high'
-                })
-              ])
-            )
-          )
-
-          await comfyPage.settings.setSetting('Comfy.DevMode', true)
-          const replaying = comfyPage.command
-            .executeCommand('Comfy.Onboarding.Replay')
-            .catch(() => undefined)
-          const replayDialog = page.getByRole('dialog', {
-            name: 'Replay onboarding?'
-          })
-          await expect(replayDialog).toBeVisible()
-          await replayDialog.getByRole('button', { name: 'Confirm' }).click()
-          await replaying
-          const releaseLoaded = page.waitForResponse('**/releases**')
-          await page.reload()
-
           await releaseLoaded
           await expect(screen).toBeVisible()
-          await comfyPage.settings.setSetting('Comfy.Release.Version', '0.3.10')
-          await comfyPage.settings.setSetting(
-            'Comfy.Release.Status',
-            "what's new seen"
-          )
           await expect(popup).toBeHidden()
-          const templateId = await firstPinnedTemplateOnScreen(page)
-          await page.getByTestId(`${CARD_TESTID_PREFIX}${templateId}`).click()
-          await expect(screen).toBeHidden()
 
-          const firstLayer = Promise.race([
-            popup.waitFor({ state: 'visible' }).then(() => 'release'),
-            spotlight.waitFor({ state: 'visible' }).then(() => 'tour')
-          ])
-          await comfyPage.settings.setSetting('Comfy.Release.Status', 'skipped')
+          await test.step('choose a workflow', async () => {
+            const templateId = await firstPinnedTemplateOnScreen(page)
+            await page
+              .getByTestId(`${CARD_TESTID_PREFIX}${templateId}`)
+              .click()
+            await expect(screen).toBeHidden()
+          })
 
-          await expect(firstLayer).resolves.toBe('tour')
-          await expect(popup).toBeHidden()
+          await test.step('make the release eligible during the preview', async () => {
+            const firstLayer = Promise.race([
+              popup.waitFor({ state: 'visible' }).then(() => 'release'),
+              spotlight.waitFor({ state: 'visible' }).then(() => 'tour')
+            ])
+            await comfyPage.settings.setSetting(
+              'Comfy.Release.Status',
+              'skipped'
+            )
+
+            await expect(firstLayer).resolves.toBe('tour')
+            await expect(popup).toBeHidden()
+          })
         })
       }
     )
