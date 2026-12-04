@@ -36,6 +36,13 @@ const marks = await vi.hoisted(async () => {
   const { reactive } = await import('vue')
   return reactive(new Map<string, DeploymentCompatibilityMark | null>())
 })
+const failedCheck = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive<{ nodeTypes: string[] | null; retryPending: boolean }>({
+    nodeTypes: null,
+    retryPending: false
+  })
+})
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
   async () => {
@@ -45,7 +52,8 @@ vi.mock(
       useDeploymentCompatibility: () =>
         fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
           markFor: (id: string | null) => marks.get(id ?? '') ?? null,
-          failedCheckNodeTypes: computed(() => null)
+          failedCheckNodeTypes: computed(() => failedCheck.nodeTypes),
+          retryPending: computed(() => failedCheck.retryPending)
         })
     }
   }
@@ -117,6 +125,8 @@ function renderCard({
   models?: MissingModelCandidate[]
 } = {}) {
   const pinia = getActivePinia()!
+  failedCheck.nodeTypes = null
+  failedCheck.retryPending = false
   marks.clear()
   for (const [id, mark] of Object.entries(checked)) marks.set(id, mark)
   if (marks.size > 0) {
@@ -328,6 +338,45 @@ describe('WorkflowNeedsDeploymentCard', () => {
     await nextTick()
 
     expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps offering Switch while a failed new check of the workflow is retried', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.set('', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    failedCheck.retryPending = true
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('offers to create a Custom Build from the editor’s missing list once every retry of the check has failed', async () => {
+    renderCard({
+      checked: { production: null },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+    expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'editor_missing_list'
+    })
   })
 
   it('stops offering Switch when the deployment it offered stops', async () => {

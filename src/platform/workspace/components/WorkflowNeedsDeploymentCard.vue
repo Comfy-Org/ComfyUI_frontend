@@ -54,7 +54,6 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import {
   answersForWorkflow,
   canSwitchTo,
-  offersFromEditorList,
   workflowDeploymentOffer
 } from '@/platform/workspace/workflowDeploymentOffer'
 import type {
@@ -67,7 +66,8 @@ const { entry = 'workflow_dialog' } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
+const { markFor, failedCheckNodeTypes, retryPending } =
+  useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
 
 const missingNodes = nodesNeedingDeployment(
@@ -101,7 +101,8 @@ const savedOffer = computed<WorkflowDeploymentOffer>((saved) => {
   if (!saved) return current
   const keepSaved =
     workflowStore.activeWorkflow !== openedWorkflow ||
-    (current.kind === 'unchecked' && checkStillPending())
+    (current.kind === 'unchecked' && checkStillPending()) ||
+    (saved.kind === 'switch' && retryingFailedCheck(current))
   return keepSaved ? saved : current
 })
 const offer = computed<WorkflowDeploymentOffer>(() =>
@@ -116,8 +117,8 @@ function shownAs(kind: CustomDeploymentOfferKind): BuildOfferShown {
       ? 'check'
       : deploymentPickStore.deployments.length === 0
         ? 'no_builds'
-        : offersFromEditorList(markFor, checkedWorkflow, checkOutcome())
-          ? 'editor_missing_list'
+        : offer.value.kind === 'noneRunIt'
+          ? offer.value.basis
           : 'check'
   return { surface: 'dialog', offer: kind, basis }
 }
@@ -152,6 +153,14 @@ function withCurrentDeployments(
       ...choices.filter((choice) => !canSwitchTo(choice))
     ]
   }
+}
+
+function retryingFailedCheck(current: WorkflowDeploymentOffer): boolean {
+  return (
+    retryPending.value &&
+    current.kind === 'noneRunIt' &&
+    current.basis === 'editor_missing_list'
+  )
 }
 
 function checkStillPending(): boolean {

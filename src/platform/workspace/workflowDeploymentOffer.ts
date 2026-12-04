@@ -35,9 +35,12 @@ export interface DeploymentChoice {
   mark: DeploymentCompatibilityMark | null
 }
 
+/** Why no deployment runs the workflow: the check said so, or the check could not answer and the editor's own missing list stands in. */
+export type NoneRunItBasis = 'check' | 'editor_missing_list'
+
 export type WorkflowDeploymentOffer =
   | { kind: 'switch'; choices: DeploymentChoice[] }
-  | { kind: 'noneRunIt' }
+  | { kind: 'noneRunIt'; basis: NoneRunItBasis }
   | { kind: 'unchecked' }
 
 function nodesCloudLacks(markFor: MarkFor): readonly string[] | null {
@@ -75,7 +78,7 @@ export function canSwitchTo(choice: DeploymentChoice): boolean {
   return runs(choice) && switchableNow(choice.deployment)
 }
 
-/** Whether the offer falls back to the editor's own missing list: the check for this workflow's node types could not answer, and the editor found nodes Comfy Cloud lacks. */
+/** Whether the offer falls back to the editor's own missing list: the check for this workflow's node types could not answer, and the workflow runs nodes the editor found missing. */
 export function offersFromEditorList(
   markFor: MarkFor,
   workflow: CheckedWorkflow,
@@ -85,7 +88,9 @@ export function offersFromEditorList(
     failedCheckNodeTypes !== null &&
     isEqual(failedCheckNodeTypes, workflow.nodeTypes) &&
     markFor(null) === null &&
-    workflow.missingNodeTypes.length > 0
+    workflow.missingNodeTypes.some((nodeType) =>
+      workflow.nodeTypes.includes(nodeType)
+    )
   )
 }
 
@@ -97,7 +102,7 @@ export function workflowDeploymentOffer(
   outcome: CheckOutcome = NO_FAILED_CHECK
 ): WorkflowDeploymentOffer {
   if (offersFromEditorList(markFor, workflow, outcome)) {
-    return { kind: 'noneRunIt' }
+    return { kind: 'noneRunIt', basis: 'editor_missing_list' }
   }
   if (
     !answersForWorkflow(markFor, workflow) ||
@@ -122,6 +127,6 @@ export function workflowDeploymentOffer(
   if (choices.some(runs)) return { kind: 'unchecked' }
   const everyDeploymentAnswered = choices.every(({ mark }) => mark !== null)
   return choices.length > 0 && everyDeploymentAnswered
-    ? { kind: 'noneRunIt' }
+    ? { kind: 'noneRunIt', basis: 'check' }
     : { kind: 'unchecked' }
 }

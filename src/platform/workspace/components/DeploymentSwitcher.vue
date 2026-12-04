@@ -319,6 +319,7 @@ async function choose(deploymentId: string | null) {
 
 async function follow(deploymentId: string) {
   const reloads = deploymentId !== pickedDeployment.value?.deployment_id
+  if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
   if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = deploymentId
   report(

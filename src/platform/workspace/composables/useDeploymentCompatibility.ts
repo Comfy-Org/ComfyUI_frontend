@@ -197,6 +197,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             clearTimeout(backstop)
             failedKey.value = key
             if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
+              if (answer.value === null) settledKey.value = null
               scheduleRecheck(attempt)
             } else {
               settledKey.value = key

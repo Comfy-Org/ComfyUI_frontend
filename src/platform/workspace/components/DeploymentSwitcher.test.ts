@@ -37,6 +37,7 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -1268,6 +1269,10 @@ describe('DeploymentSwitcher', () => {
       follow: 'workspace'
     })
     expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D2
+    )
     await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 

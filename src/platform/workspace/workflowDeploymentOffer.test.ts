@@ -61,6 +61,14 @@ const CASES: OfferCase[] = [
     offer: { kind: 'unchecked' }
   },
   {
+    when: 'the check could not answer and the only missing nodes are muted',
+    cloud: null,
+    failedCheckNodeTypes: ['SaveImage'],
+    workflow: { nodeTypes: ['SaveImage'], missingNodeTypes: ['BiRefNet'] },
+    marks: { a: null },
+    offer: { kind: 'unchecked' }
+  },
+  {
     when: 'the check could not answer and the editor finds nothing missing',
     cloud: null,
     failedCheckNodeTypes: WORKFLOW.nodeTypes,

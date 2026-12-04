@@ -10,10 +10,7 @@ import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeploymen
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import {
-  offersFromEditorList,
-  workflowDeploymentOffer
-} from '@/platform/workspace/workflowDeploymentOffer'
+import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
 
 export type IssuesToastBuildOffer =
   | { kind: 'switch'; buildName: string }
@@ -31,17 +28,15 @@ export function useIssuesToastBuildOffer() {
   function offerFromCheck(
     deployments: readonly WorkspaceDeployment[]
   ): IssuesToastBuildOffer | null {
-    const workflow = openWorkflowForCheck(
-      nodesNeedingDeployment(
-        missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
-      )
-    )
-    const outcome = { failedCheckNodeTypes: failedCheckNodeTypes.value }
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
-      workflow,
-      outcome
+      openWorkflowForCheck(
+        nodesNeedingDeployment(
+          missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
+        )
+      ),
+      { failedCheckNodeTypes: failedCheckNodeTypes.value }
     )
     if (workflowOffer.kind === 'switch') {
       return {
@@ -52,9 +47,7 @@ export function useIssuesToastBuildOffer() {
     if (workflowOffer.kind !== 'noneRunIt') return null
     return {
       kind: 'create',
-      basis: offersFromEditorList(markFor, workflow, outcome)
-        ? 'editor_missing_list'
-        : 'check'
+      basis: workflowOffer.basis
     }
   }
 
