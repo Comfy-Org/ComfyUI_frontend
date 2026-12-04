@@ -139,6 +139,24 @@ describe('value control queue hooks', () => {
     expect([promotedSeed(first), promotedSeed(second)]).toEqual([11, 11])
   })
 
+  it('skips the first before-mode run of a host added after its control ran', () => {
+    useControlModeSetting('before')
+    const subgraph = createTestSubgraph()
+    const first = createTestSubgraphNode(subgraph)
+    first.rootGraph.add(first)
+    const { node, control } = addSeedNode(subgraph)
+    promote(first, node)
+    queueOnce(control)
+    const second = createTestSubgraphNode(subgraph)
+    second.rootGraph.add(second)
+
+    queueOnce(control)
+    expect([promotedSeed(first), promotedSeed(second)]).toEqual([11, 10])
+
+    queueOnce(control)
+    expect([promotedSeed(first), promotedSeed(second)]).toEqual([12, 11])
+  })
+
   it('advances only the outermost host through nested promotion', () => {
     const rootGraph = createTestRootGraph()
     const inner = createTestSubgraph({ rootGraph })

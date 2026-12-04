@@ -23,7 +23,7 @@ interface ControlTarget {
   widget: IBaseWidget
 }
 
-const executedControls = new WeakSet<IBaseWidget>()
+const queuedTargets = new WeakSet<IBaseWidget>()
 
 function takesValueFromLink({ node, widget }: ControlTarget): boolean {
   return node.inputs.some(
@@ -52,7 +52,17 @@ function hostTarget(
   return widget ? { node, widget } : undefined
 }
 
-function advance(target: ControlTarget, control: WidgetControl): void {
+function advance(
+  target: ControlTarget,
+  control: WidgetControl,
+  phase: WidgetControlPhase
+): void {
+  const runsBefore =
+    useSettingStore().get('Comfy.WidgetControlMode') === 'before'
+  const isFirstRun = !queuedTargets.has(target.widget)
+  if (phase === 'beforeQueued') queuedTargets.add(target.widget)
+  if (runsBefore !== (phase === 'beforeQueued')) return
+  if (runsBefore && isFirstRun) return
   if (takesValueFromLink(target)) return
   const mode = control.widget.value
   if (!isValueControlMode(mode)) return
@@ -71,27 +81,21 @@ function advance(target: ControlTarget, control: WidgetControl): void {
 
 /**
  * Advances every widget a control drives that holds its own value, in the
- * queue phase the control mode setting selects.
+ * queue phase the control mode setting selects. Before queueing, a widget
+ * advances from its second prompt on.
  */
 export function runWidgetControl(
   control: WidgetControl,
   phase: WidgetControlPhase
 ): void {
-  const runsBefore =
-    useSettingStore().get('Comfy.WidgetControlMode') === 'before'
-  const isFirstRun = !executedControls.has(control.widget)
-  if (phase === 'beforeQueued') executedControls.add(control.widget)
-  if (runsBefore !== (phase === 'beforeQueued')) return
-  if (runsBefore && isFirstRun) return
-
   const { node, widget, target } = control
   if (!target.linkedWidgets?.includes(widget)) return
-  advance({ node, widget: target }, control)
+  advance({ node, widget: target }, control, phase)
 
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
   for (const targetId of promotedTargetIds(rootGraph, control)) {
     const host = hostTarget(rootGraph, targetId)
-    if (host) advance(host, control)
+    if (host) advance(host, control, phase)
   }
 }
