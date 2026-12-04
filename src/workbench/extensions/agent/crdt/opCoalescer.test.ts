@@ -1,7 +1,7 @@
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { DocOp } from '@/scripts/apiDocFrames'
+import type { DocOp } from '@comfyorg/api-client/docFrames'
 import type { GraphOperation } from './graphOperations'
 import { createOpCoalescer } from './opCoalescer'
 import { WIRE_MAX_OPS_PER_BATCH } from './opEnvelope'
@@ -56,6 +56,7 @@ describe('createOpCoalescer over the op sender', () => {
       tab: 'tab-1',
       actor: () => 'human:test-user:tab-1',
       baseVersion: () => 41,
+      observedCounter: () => undefined,
       onBatchSettled: (outcome) => settled.push(outcome)
     })
     coalescer = createOpCoalescer(sender.admit, sender.flush)

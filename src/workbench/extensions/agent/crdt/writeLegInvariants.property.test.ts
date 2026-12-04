@@ -1,7 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DocOp } from '@/scripts/apiDocFrames'
+import type { DocOp } from '@comfyorg/api-client/docFrames'
 import type { GraphOperation } from './graphOperations'
 import { mintWireOps } from './opEnvelope'
 import type { OpsResultView } from './opSender'
@@ -70,6 +70,7 @@ describe('CRDT human write-leg invariants (property)', () => {
       tab: TAB,
       actor: () => ACTOR,
       baseVersion: () => 0,
+      observedCounter: () => undefined,
       observedVersion: () => 0,
       reserveVersions: (
         _workflowId: string,
@@ -142,6 +143,7 @@ describe('CRDT human write-leg invariants (property)', () => {
           tab: TAB,
           actor: () => ACTOR,
           baseVersion: () => ++producerVersion,
+          observedCounter: () => undefined,
           observedVersion: () => 41,
           reserveVersions: (
             _workflowId: string,
@@ -206,6 +208,7 @@ describe('CRDT human write-leg invariants (property)', () => {
             tab: TAB,
             actor: () => ACTOR,
             baseVersion: () => 73,
+            observedCounter: () => undefined,
             observedVersion: () => 72,
             reserveVersions: (
               _workflowId: string,

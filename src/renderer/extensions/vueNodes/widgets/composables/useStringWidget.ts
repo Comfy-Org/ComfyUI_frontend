@@ -1,21 +1,21 @@
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
 import { defineDeprecatedProperty } from '@/lib/litegraph/src/utils/feedback'
 import {
   bindMultilineTextareaWidget,
   createMultilineInputElement
 } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
-import { isStringInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
+import { isStringInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useApp } from '@/scripts/appInstance'
 import { isDOMWidget } from '@/scripts/domWidget'
 import type { DOMWidgetOptions } from '@/types/domWidget'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@/types/widgetId'
-import type { WidgetId } from '@/types/widgetId'
-import type { WidgetState } from '@/types/widgetState'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 
 function addMultilineWidget(
   node: LGraphNode,
@@ -30,20 +30,17 @@ function addMultilineWidget(
 
   let owner: IBaseWidget | undefined
   let ownState: WidgetState | undefined
-  /**
-   * Resolves the store entry under the widget's current name and adopts it as
-   * its own, or returns undefined once the widget has left its node and the
-   * entry belongs to another widget. The widget is found by its element
-   * because `addDOMWidget` can invoke `setValue` synchronously, while restoring
-   * a saved value, before the `widget` binding it returns is initialized.
-   */
   function adoptOwnEntry():
     | { id: WidgetId; state: WidgetState | undefined }
     | undefined {
     owner ??= node.widgets?.find(
       (widget) => isDOMWidget(widget) && widget.element === inputEl
     )
-    const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
+    const graphId = resolveNodeRootGraphId(
+      node,
+      useApp().rootGraphOrUndefined?.id
+    )
+    if (!graphId) return undefined
     const id = widgetId(graphId, node.id, owner?.name ?? name)
     const state = widgetStore.getWidget(id)
     const listed = owner !== undefined && node.widgets?.includes(owner) === true
@@ -55,6 +52,7 @@ function addMultilineWidget(
   }
 
   const widgetOptions: DOMWidgetOptions<string> = {
+    vueNodeRenderer: 'native',
     getValue(): string {
       const value = adoptOwnEntry()?.state?.value
       return typeof value === 'string' ? value : inputEl.value

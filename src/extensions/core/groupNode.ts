@@ -1,34 +1,35 @@
 import { PREFIX, SEPARATOR } from '@/constants/groupNodeConstants'
 import { t } from '@/i18n'
-import type { ISlotType } from '@/lib/litegraph/src/interfaces'
-import type { ISerialisedNode } from '@/lib/litegraph/src/types/serialisation'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type {
+  LGraph,
   LGraphNodeConstructor,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
-import type { SerializedNodeId } from '@/types/nodeId'
-import { parseNodeId } from '@/types/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ComfyNode,
   ComfyWorkflowJSON
-} from '@/platform/workflow/validation/schemas/workflowSchema'
-import type { MissingNodeType } from '@/platform/nodeReplacement/types'
+} from '@comfyorg/graph-model/workflowSchema'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type {
   ComfyNodeDef,
   ComfyOutputTypesSpec,
   InputSpec
-} from '@/schemas/nodeDefSchema'
+} from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import type { ComfyExtension } from '@/types/comfy'
-import { deserialiseAndCreate } from '@/utils/vintageClipboard'
 
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
+import { completeGroupMigration, expandLegacyGroup } from './groupNodeLifecycle'
 import { mergeIfValid } from './widgetInputs'
+
+export type ConvertToNodesResult = ReturnType<typeof expandLegacyGroup>
 
 /**
  * Marker symbol stamped on a synthesized group-node type's `nodeData` (via
@@ -194,7 +195,7 @@ export class GroupNodeConfig {
     }
     this._convertedToProcess = []
     const typeName = `${PREFIX}${SEPARATOR}${this.name}`
-    await app.registerNodeDef(typeName, this.nodeDef)
+    await useApp().registerNodeDef(typeName, this.nodeDef)
     markGroupNodeType(typeName, this)
     useNodeDefStore().addNodeDef(this.nodeDef)
   }
@@ -887,154 +888,174 @@ export class GroupNodeHandler {
     this.groupData = groupData
   }
 
-  /**
-   * Unpacks this group node into its constituent nodes within the root graph,
-   * copying current widget values and reconnecting external links, then removes
-   * the group node. Returns the newly created nodes.
-   *
-   * Lossiness is accepted: group nodes nested inside subgraphs are unpacked into
-   * the root graph rather than their original container.
-   */
-  convertToNodes(): LGraphNode[] {
+  convertToNodes(): ConvertToNodesResult {
     const node = this.node
+    const graph = node.graph
+    if (!graph) return { refused: false, nodes: [] }
     const { nodeData, oldToNewWidgetMap, oldToNewInputMap, newToOldOutputMap } =
       this.groupData
+    const data = JSON.parse(
+      JSON.stringify({
+        ...nodeData,
+        nodes: nodeData.nodes.map((member) => ({ ...member, id: undefined }))
+      })
+    )
+    let origin: readonly [number, number] | undefined
 
-    const addInnerNodes = () => {
-      // Clone the node data so we don't mutate it for other instances
-      const c = { ...nodeData }
-      c.nodes = c.nodes.map((n) => ({ ...n, id: undefined }))
-      deserialiseAndCreate(JSON.stringify(c), app.canvas)
-
-      const [x, y] = node.pos
-      let top: number | undefined
-      let left: number | undefined
-      // deserialiseAndCreate selects the created nodes in creation order, which
-      // matches nodeData.nodes order.
-      const selectedIds = selectedCanvasNodes(app.canvas).map((n) => n.id)
-      const newNodes: LGraphNode[] = []
-      // Shared across every inner node processed below, in nodeData.nodes
-      // order, so a widget already paired to one inner node's value can
-      // never be matched again for another (see findUnconsumedWidgetIndex).
-      const consumedOuterWidgetIndices = new Set<number>()
-      for (let i = 0; i < selectedIds.length; i++) {
-        const selectedId = parseNodeId(selectedIds[i])
-        const newNode = selectedId
-          ? app.rootGraph.getNodeById(selectedId)
-          : null
-        const innerNodeData = nodeData.nodes.at(i)
-        if (!newNode) continue
-        newNodes.push(newNode)
-
-        if (left == null || newNode.pos[0] < left) left = newNode.pos[0]
-        if (top == null || newNode.pos[1] < top) top = newNode.pos[1]
-
-        if (!newNode.widgets || !innerNodeData) continue
-
-        const map = oldToNewWidgetMap[i]
-        if (!map) continue
-        for (const oldName of Object.keys(map)) {
-          const newName = map[oldName]
-          if (!newName) continue
-
-          const widgetIndex = findUnconsumedWidgetIndex(
-            node.widgets,
-            newName,
-            consumedOuterWidgetIndices
+    return expandLegacyGroup({
+      group: node,
+      canvas: useApp().canvas,
+      types: nodeData.nodes.map(({ type }) => type),
+      configure(member, index) {
+        origin ??= [
+          Math.min(
+            ...data.nodes.map((info: { pos?: number[] }) => info.pos?.[0] ?? 0)
+          ),
+          Math.min(
+            ...data.nodes.map((info: { pos?: number[] }) => info.pos?.[1] ?? 0)
           )
-          if (widgetIndex === -1) continue
+        ]
+        member.configure(data.nodes[index])
+        member.pos = [member.pos[0] - origin[0], member.pos[1] - origin[1]]
+      },
+      *effects(createdNodes) {
+        const updateWidgets = () => {
+          const [x, y] = node.pos
+          let top: number | undefined
+          let left: number | undefined
+          const consumedOuterWidgetIndices = new Set<number>()
+          for (const [i, newNode] of createdNodes.entries()) {
+            const innerNodeData = nodeData.nodes.at(i)
 
-          // An index is only marked consumed once its value is actually
-          // copied, so a bail below (a missing inner widget, or fewer outer
-          // widgets than this PrimitiveNode has) can't permanently burn an
-          // index another inner node legitimately needs.
-          if (innerNodeData.type === 'PrimitiveNode') {
-            for (let j = 0; j < newNode.widgets.length; j++) {
-              const srcWidget = node.widgets?.[widgetIndex + j]
-              if (!srcWidget) continue
-              consumedOuterWidgetIndices.add(widgetIndex + j)
-              newNode.widgets[j].value = srcWidget.value
+            if (left == null || newNode.pos[0] < left) left = newNode.pos[0]
+            if (top == null || newNode.pos[1] < top) top = newNode.pos[1]
+
+            if (!newNode.widgets || !innerNodeData) continue
+
+            const map = oldToNewWidgetMap[i]
+            if (!map) continue
+            for (const oldName of Object.keys(map)) {
+              const newName = map[oldName]
+              if (!newName) continue
+
+              const widgetIndex = findUnconsumedWidgetIndex(
+                node.widgets,
+                newName,
+                consumedOuterWidgetIndices
+              )
+              if (widgetIndex === -1) continue
+
+              if (innerNodeData.type === 'PrimitiveNode') {
+                for (let j = 0; j < newNode.widgets.length; j++) {
+                  const srcWidget = node.widgets?.[widgetIndex + j]
+                  if (!srcWidget) continue
+                  consumedOuterWidgetIndices.add(widgetIndex + j)
+                  newNode.widgets[j].value = srcWidget.value
+                }
+              } else {
+                const outerWidget = node.widgets?.[widgetIndex]
+                const newWidget = newNode.widgets.find(
+                  (w) => w.name === oldName
+                )
+                if (!newWidget || !outerWidget) continue
+
+                consumedOuterWidgetIndices.add(widgetIndex)
+                newWidget.value = outerWidget.value
+                const linkedWidgets = outerWidget.linkedWidgets ?? []
+                for (let w = 0; w < linkedWidgets.length; w++) {
+                  const newLinked = newWidget.linkedWidgets?.[w]
+                  if (newLinked && linkedWidgets[w]) {
+                    newLinked.value = linkedWidgets[w].value
+                  }
+                }
+              }
             }
-          } else {
-            const outerWidget = node.widgets?.[widgetIndex]
-            const newWidget = newNode.widgets.find((w) => w.name === oldName)
-            if (!newWidget || !outerWidget) continue
+          }
 
-            consumedOuterWidgetIndices.add(widgetIndex)
-            newWidget.value = outerWidget.value
-            const linkedWidgets = outerWidget.linkedWidgets ?? []
-            for (let w = 0; w < linkedWidgets.length; w++) {
-              const newLinked = newWidget.linkedWidgets?.[w]
-              if (newLinked && linkedWidgets[w]) {
-                newLinked.value = linkedWidgets[w].value
+          for (const newNode of createdNodes) {
+            newNode.pos = [
+              newNode.pos[0] - ((left ?? 0) - x),
+              newNode.pos[1] - ((top ?? 0) - y)
+            ]
+          }
+        }
+
+        const reconnectInputs = () => {
+          for (const [innerNodeIndex, map] of Object.entries(
+            oldToNewInputMap
+          )) {
+            const newNode = createdNodes.at(Number(innerNodeIndex))
+            if (!newNode || !map) continue
+            for (const [innerInputName, groupSlotId] of Object.entries(map)) {
+              const link = node.getInputLink(groupSlotId)
+              if (!link) continue
+              const originNode = graph.getNodeById(link.origin_id)
+              const innerInputId = newNode.findInputSlot(innerInputName)
+              if (innerInputId !== -1) {
+                originNode?.connect(link.origin_slot, newNode, innerInputId)
+              }
+            }
+          }
+        }
+
+        for (const [
+          sourceIndex,
+          sourceSlot,
+          targetIndex,
+          targetSlot
+        ] of nodeData.links) {
+          const source =
+            sourceIndex == null ? undefined : createdNodes.at(sourceIndex)
+          const target = createdNodes.at(targetIndex)
+          if (source && target) {
+            yield {
+              phase: 'links',
+              apply: () => source.connect(sourceSlot, target, targetSlot)
+            }
+          }
+        }
+        yield { phase: 'widgets', apply: updateWidgets }
+        yield { phase: 'reconnect', apply: reconnectInputs }
+        for (
+          let groupOutputId = 0;
+          groupOutputId < node.outputs.length;
+          groupOutputId++
+        ) {
+          for (const link of outputLinks(graph, node.id, groupOutputId)) {
+            const slot = newToOldOutputMap[groupOutputId]
+            if (!slot) continue
+            const targetNode = graph.getNodeById(link.target_id)
+            const newNode = createdNodes.at(slot.node.index ?? 0)
+            if (!targetNode || !newNode) continue
+
+            let replacedOutput = false
+            yield {
+              phase: 'reconnect',
+              apply: () => {
+                try {
+                  newNode.connect(slot.slot, targetNode, link.target_slot)
+                } finally {
+                  const replacement =
+                    targetNode.graph === graph
+                      ? targetNode.getInputLink(link.target_slot)
+                      : null
+                  replacedOutput =
+                    replacement?.origin_id === newNode.id &&
+                    replacement.origin_slot === slot.slot
+                }
+              },
+              compensate: () => {
+                if (!replacedOutput) return
+                if (graph.getNodeById(node.id) !== node) return
+                if (graph.getNodeById(targetNode.id) !== targetNode) return
+                if (targetNode.getInputLink(link.target_slot)) return
+                node.connect(groupOutputId, targetNode, link.target_slot)
               }
             }
           }
         }
       }
-
-      // Shift each node so the unpacked group appears at the group node position
-      for (const newNode of newNodes) {
-        newNode.pos = [
-          newNode.pos[0] - ((left ?? 0) - x),
-          newNode.pos[1] - ((top ?? 0) - y)
-        ]
-      }
-
-      return { newNodes, selectedIds }
-    }
-
-    const reconnectInputs = (selectedIds: (string | number)[]) => {
-      for (const [innerNodeIndex, map] of Object.entries(oldToNewInputMap)) {
-        const selectedId = parseNodeId(selectedIds[Number(innerNodeIndex)])
-        const newNode = selectedId
-          ? app.rootGraph.getNodeById(selectedId)
-          : null
-        if (!newNode || !map) continue
-        for (const [innerInputName, groupSlotId] of Object.entries(map)) {
-          const link = node.getInputLink(groupSlotId)
-          if (!link) continue
-          const originNode = app.rootGraph.getNodeById(link.origin_id)
-          const innerInputId = newNode.findInputSlot(innerInputName)
-          if (innerInputId !== -1) {
-            originNode?.connect(link.origin_slot, newNode, innerInputId)
-          }
-        }
-      }
-    }
-
-    const reconnectOutputs = (selectedIds: (string | number)[]) => {
-      for (
-        let groupOutputId = 0;
-        groupOutputId < node.outputs.length;
-        groupOutputId++
-      ) {
-        const links = outputLinks(app.rootGraph, node.id, groupOutputId)
-        for (const link of links) {
-          const slot = newToOldOutputMap[groupOutputId]
-          if (!slot) continue
-          const targetNode = app.rootGraph.getNodeById(link.target_id)
-          const selectedId = parseNodeId(selectedIds[slot.node.index ?? 0])
-          const newNode = selectedId
-            ? app.rootGraph.getNodeById(selectedId)
-            : null
-          if (targetNode) {
-            newNode?.connect(slot.slot, targetNode, link.target_slot)
-          }
-        }
-      }
-    }
-
-    app.canvas.emitBeforeChange()
-    try {
-      const { newNodes, selectedIds } = addInnerNodes()
-      reconnectInputs(selectedIds)
-      reconnectOutputs(selectedIds)
-      app.rootGraph.remove(this.node)
-      return newNodes
-    } finally {
-      app.canvas.emitAfterChange()
-    }
+    })
   }
 
   static getHandler(node: LGraphNode): GroupNodeHandler | undefined {
@@ -1065,46 +1086,84 @@ export const replaceLegacySeparators = (nodes: ComfyNode[]): void => {
   }
 }
 
-/**
- * Converts every group node in the root graph to a subgraph. Re-scans until none
- * remain so group nodes revealed by a previous conversion are also migrated. A
- * failed conversion removes the offending node so loading can continue (accepted
- * lossiness) and the scan cannot loop forever.
- * @returns the number of group nodes converted
- */
-function convertLoadedGroupNodes(): number {
+function convertLoadedGroupNodes(graph: LGraph): {
+  converted: number
+  retained: { node: LGraphNode; memberType: string | undefined }[]
+} {
   let converted = 0
   const failed = new Set<LGraphNode>()
+  const retained = new Map<LGraphNode, string | undefined>()
   for (;;) {
-    const node = app.rootGraph.nodes.find(
+    const node = graph.nodes.find(
       (n) => GroupNodeHandler.isGroupNode(n) && !failed.has(n)
     )
-    if (!node) return converted
+    if (!node)
+      return {
+        converted,
+        retained: [...retained].map(([node, memberType]) => ({
+          node,
+          memberType
+        }))
+      }
     try {
       const handler = GroupNodeHandler.getHandler(node)
       if (!handler) {
         console.error('Missing handler for group node')
         failed.add(node)
-        app.rootGraph.remove(node)
+        graph.remove(node)
         continue
       }
-      const innerNodes = handler.convertToNodes()
-      for (const inner of innerNodes) inner.updateArea()
-      app.rootGraph.convertToSubgraph(new Set(innerNodes))
-      converted++
-    } catch (error) {
-      console.error('Failed to convert group node to subgraph', error)
-      failed.add(node)
-      try {
-        app.rootGraph.remove(node)
-      } catch (removeError) {
-        console.error(
-          'Failed to remove group node after conversion failure',
-          removeError
-        )
+      const result = handler.convertToNodes()
+      if (result.refused) {
+        failed.add(node)
+        if (graph.getNodeById(node.id) === node)
+          retained.set(
+            node,
+            'interference' in result ? undefined : result.memberType
+          )
+        if (!('interference' in result))
+          console.warn(
+            'Leaving group node unconverted: a member type could not be created in this graph',
+            result.memberType
+          )
+        continue
       }
+      if (completeGroupMigration(graph, result.nodes)) converted++
+      else failed.add(node)
+    } catch (error) {
+      failed.add(node)
+      if (graph.getNodeById(node.id) === node) retained.set(node, undefined)
+      console.error('Failed to convert group node to subgraph', error)
     }
   }
+}
+
+function retainedGroupDefinitionNames(
+  retained: readonly LGraphNode[],
+  definitions: Readonly<Partial<Record<string, GroupNodeWorkflowData>>>
+): Set<string> {
+  const prefixes = [`${PREFIX}${SEPARATOR}`, `${PREFIX}/`]
+  const needed = new Set<string>()
+  const pending = retained.map((node) => node.type)
+
+  while (pending.length > 0) {
+    const type = pending.pop()
+    const prefix = prefixes.find((candidate) => type?.startsWith(candidate))
+    if (!type || !prefix) continue
+    const name = type.slice(prefix.length)
+    if (needed.has(name)) continue
+    needed.add(name)
+    if (!Object.hasOwn(definitions, name)) continue
+    const definition = definitions[name]
+    if (!definition || !Array.isArray(definition.nodes)) continue
+    pending.push(
+      ...definition.nodes
+        .map((node) => node.type)
+        .filter((type): type is string => typeof type === 'string')
+    )
+  }
+
+  return needed
 }
 
 const groupNodeReportIndices = new WeakMap<
@@ -1120,7 +1179,7 @@ const id = 'Comfy.GroupNode'
  * synthesizing temporary group-node definitions during load.
  */
 let globalDefs: Partial<Record<string, ComfyNodeDef>> = {}
-const ext: ComfyExtension = {
+export const groupNodeExtension: ComfyExtension = {
   name: id,
   addCustomNodeDefs(defs: Record<string, ComfyNodeDef>) {
     globalDefs = defs
@@ -1159,37 +1218,61 @@ const ext: ComfyExtension = {
       missingNodeTypes.push(...groupNodeReports)
     }
   },
-  afterConfigureGraph(missingNodeTypes) {
+  afterConfigureGraph(missingNodeTypes, _app, { graph }) {
     for (let index = missingNodeTypes.length - 1; index >= 0; index--) {
       const report = missingNodeTypes[index]
       if (typeof report === 'string') continue
       const nodeIndex = groupNodeReportIndices.get(report)
       if (nodeIndex === undefined) continue
       groupNodeReportIndices.delete(report)
-      const node = app.rootGraph.nodes.at(nodeIndex)
+      const node = graph.nodes.at(nodeIndex)
       if (node) {
         report.nodeId = String(node.id)
       } else {
         missingNodeTypes.splice(index, 1)
       }
     }
-    if (convertLoadedGroupNodes() > 0) {
-      delete app.rootGraph.extra.groupNodes
+    const { converted, retained } = convertLoadedGroupNodes(graph)
+    for (const { node, memberType } of retained) {
+      if (memberType !== undefined) {
+        missingNodeTypes.push({ type: memberType, nodeId: String(node.id) })
+      }
+    }
+    if (converted > 0) {
+      const definitions = graph.extra.groupNodes as
+        | Record<string, GroupNodeWorkflowData>
+        | undefined
+      const neededGroups = retainedGroupDefinitionNames(
+        retained.map(({ node }) => node),
+        definitions ?? {}
+      )
+      const kept = Object.fromEntries(
+        Object.entries(definitions ?? {}).filter(([name]) =>
+          neededGroups.has(name)
+        )
+      )
+      if (Object.keys(kept).length > 0) graph.extra.groupNodes = kept
+      else delete graph.extra.groupNodes
     }
   },
   nodeCreated(node: LGraphNode) {
     if (!GroupNodeHandler.isGroupNode(node)) return
     const handler = GroupNodeHandler.getHandler(node)
-    // A stray group node created after load (e.g. paste) has no migration pass;
-    // convert it to a subgraph once it has joined a graph.
-    if (!app.configuringGraph) {
+    if (!useApp().configuringGraph) {
       queueMicrotask(() => {
         const graph = node.graph
         if (graph && handler && GroupNodeHandler.isGroupNode(node)) {
           try {
-            const innerNodes = handler.convertToNodes()
-            for (const inner of innerNodes) inner.updateArea()
-            graph.convertToSubgraph(new Set(innerNodes))
+            const result = handler.convertToNodes()
+            if (result.refused) {
+              if (!('interference' in result))
+                console.warn(
+                  'Leaving group node unconverted: a member type could not be created in this graph',
+                  result.memberType
+                )
+              return
+            }
+            completeGroupMigration(graph, result.nodes)
           } catch (error) {
             console.error(
               'Failed to convert stray group node to subgraph',
@@ -1201,5 +1284,3 @@ const ext: ComfyExtension = {
     }
   }
 }
-
-app.registerExtension(ext)

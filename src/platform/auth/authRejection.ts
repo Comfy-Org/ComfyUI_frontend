@@ -4,7 +4,7 @@ import {
   zErrorResponse
 } from '@comfyorg/ingest-types/zod'
 
-export const AUTH_REJECTION_STATUSES = [401, 403] as const
+const AUTH_REJECTION_STATUSES = [401, 403] as const
 export type AuthRejectionStatus = (typeof AUTH_REJECTION_STATUSES)[number]
 
 export function isAuthRejectionStatus(
@@ -23,7 +23,7 @@ type Other = typeof OTHER
  * unbounded in cardinality. The generated ingest types describe these codes in
  * prose only, so this is the one place they are listed.
  */
-export const KNOWN_AUTH_REFUSAL_CODES = [
+const KNOWN_AUTH_REFUSAL_CODES = [
   'UNAUTHORIZED',
   'FORBIDDEN',
   'csrf_invalid',
@@ -32,7 +32,7 @@ export const KNOWN_AUTH_REFUSAL_CODES = [
   'origin_not_allowed',
   'cross_site_request'
 ] as const
-export const KNOWN_ACCEPTED_AUTH_METHODS = ['bearer_jwt', 'x_api_key'] as const
+const KNOWN_ACCEPTED_AUTH_METHODS = ['bearer_jwt', 'x_api_key'] as const
 
 /** Message phrases for the plain `{ error: string }` shape, which has no code. */
 const REASON_PHRASES = [
@@ -83,9 +83,8 @@ function codeOf(code: string): AuthRefusalCode {
 function acceptedMethodsOf(accepted: readonly string[]): string | undefined {
   const methods = accepted
     .slice(0, MAX_ACCEPTED_METHODS)
-    .map(
-      (method): AcceptedAuthMethod =>
-        isOneOf(KNOWN_ACCEPTED_AUTH_METHODS, method) ? method : OTHER
+    .map((method): AcceptedAuthMethod =>
+      isOneOf(KNOWN_ACCEPTED_AUTH_METHODS, method) ? method : OTHER
     )
   return methods.length > 0 ? [...new Set(methods)].join(',') : undefined
 }

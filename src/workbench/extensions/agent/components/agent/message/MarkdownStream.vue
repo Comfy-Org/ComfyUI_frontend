@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { marked } from 'marked'
+import { escape } from 'es-toolkit'
+import { Renderer, marked } from 'marked'
 import type { Token, Tokens } from 'marked'
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, onBeforeUpdate, onUpdated, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import SanitizedHtml from '@/components/common/SanitizedHtml.vue'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
+import { useCanvasActionShortcutKeys } from '@/platform/keybindings/canvasActionShortcuts'
 import { api } from '@/scripts/api'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   renderMarkdownToHtml,
   resolveMarkdownUrl
@@ -20,6 +24,7 @@ import {
   rewriteAgentAssetHtml,
   tokenReplyAssets
 } from '@/workbench/extensions/agent/utils/replyAssets'
+import { renderShortcutKeycaps } from '@/workbench/extensions/agent/utils/shortcutKeycaps'
 import CodeBlock from './CodeBlock.vue'
 import ReplyAssetGroup from './ReplyAssetGroup.vue'
 
@@ -29,9 +34,12 @@ const { text } = defineProps<{
 const apiBaseUrl = new URL(api.apiURL(''), window.location.origin).href
 const normalizedBase = apiBaseUrl.replace(/\/+$/, '')
 
+const { t } = useI18n()
+const resolveShortcutKeys = useCanvasActionShortcutKeys()
+
 interface ProseSegment {
   type: 'prose'
-  html: string
+  blocks: string[]
 }
 interface CodeSegment {
   type: 'code'
@@ -54,6 +62,30 @@ function pushAssets(out: Segment[], assets: ReplyAsset[]): void {
   else out.push({ type: 'assets', assets })
 }
 
+function splitTableBlocks(html: string): string[] {
+  if (!html.includes('agent-markdown-table-scroll')) return [html]
+
+  const source = document.createElement('template')
+  source.innerHTML = html
+  const prose = document.createElement('template')
+  const blocks: string[] = []
+  for (const node of Array.from(source.content.childNodes)) {
+    const containsTable =
+      node instanceof Element &&
+      (node.matches('.agent-markdown-table-scroll') ||
+        node.querySelector('.agent-markdown-table-scroll'))
+    if (containsTable) {
+      if (prose.innerHTML.trim()) blocks.push(prose.innerHTML)
+      prose.innerHTML = ''
+      blocks.push(node.outerHTML)
+    } else {
+      prose.content.append(node)
+    }
+  }
+  if (prose.innerHTML.trim()) blocks.push(prose.innerHTML)
+  return blocks
+}
+
 const segments = computed<Segment[]>(() => {
   const out: Segment[] = []
   let prose = ''
@@ -67,10 +99,20 @@ const segments = computed<Segment[]>(() => {
       prose = ''
       return
     }
-    out.push({
-      type: 'prose',
-      html: rewriteAgentAssetHtml(renderMarkdownToHtml(prose, apiBaseUrl))
-    })
+    const label = escape(t('agent.scrollableTable'))
+    const html = renderShortcutKeycaps(
+      rewriteAgentAssetHtml(
+        renderMarkdownToHtml(
+          prose,
+          apiBaseUrl,
+          function (this: Renderer, table) {
+            return `<div class="agent-markdown-table-scroll" role="region" aria-label="${label}" tabindex="0">${Renderer.prototype.table.call(this, table)}</div>\n`
+          }
+        )
+      ),
+      resolveShortcutKeys
+    )
+    out.push({ type: 'prose', blocks: splitTableBlocks(html) })
     prose = ''
   }
   for (const token of marked.lexer(text)) {
@@ -99,9 +141,38 @@ const segments = computed<Segment[]>(() => {
   return out
 })
 
-const MediaLightbox = defineAsyncComponent(
-  () => import('@/components/sidebar/tabs/queue/MediaLightbox.vue')
-)
+const streamRoot = useTemplateRef('streamRoot')
+
+function tableRegions() {
+  return streamRoot.value?.querySelectorAll<HTMLElement>(
+    '.agent-markdown-table-scroll'
+  )
+}
+
+let tableState: Array<{ region: HTMLElement; left: number; focused: boolean }> =
+  []
+
+onBeforeUpdate(() => {
+  tableState = Array.from(tableRegions() ?? [], (region) => ({
+    region,
+    left: region.scrollLeft,
+    focused: region === document.activeElement
+  }))
+})
+
+onUpdated(() => {
+  const regions = tableRegions()
+  tableState.forEach(({ region, left, focused }, index) => {
+    const replacement = regions?.[index]
+    if (region.isConnected || !replacement) return
+
+    if (focused && document.activeElement === document.body) {
+      replacement.focus({ preventScroll: true })
+    }
+    replacement.scrollLeft = left
+  })
+  tableState = []
+})
 
 const proseItems = ref<AugmentedResultItem[]>([])
 const proseIndex = ref(-1)
@@ -128,15 +199,23 @@ const proseClass = cn(
   '[&_ol]:my-0 [&_ol]:list-decimal [&_ol]:pt-1 [&_ol]:pb-2 [&_ol]:pl-5',
   '[&_ul]:my-0 [&_ul]:list-disc [&_ul]:pt-1 [&_ul]:pb-2 [&_ul]:pl-5',
   '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:border [&_:not(pre)>code]:border-border [&_:not(pre)>code]:bg-accent [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.875em]',
+  '[&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-border [&_kbd]:bg-accent [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-[0.875em] [&_kbd]:font-medium [&_kbd]:whitespace-nowrap',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-[3px] [&_blockquote]:border-border [&_blockquote]:py-1.5 [&_blockquote]:pl-3.5 [&_blockquote]:text-muted-foreground',
-  '[&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_table]:overflow-hidden [&_table]:rounded-lg [&_table]:bg-secondary',
+  '[&_.agent-markdown-table-scroll]:my-2 [&_.agent-markdown-table-scroll]:overflow-x-auto',
+  '[&_table:not(.agent-markdown-table-scroll>table)]:my-2',
+  '[&>div:not(:first-child)>p:first-child]:pt-4',
+  '[&_table]:w-full [&_table]:border-collapse [&_table]:overflow-hidden [&_table]:rounded-lg [&_table]:bg-secondary',
   '[&_th]:border-b [&_th]:border-border [&_th]:bg-accent [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-left [&_th]:font-semibold',
   '[&_td]:border-b [&_td]:border-border [&_td]:px-4 [&_td]:py-2.5'
 )
 </script>
 
 <template>
-  <div data-testid="markdown-stream" class="max-w-full min-w-0">
+  <div
+    ref="streamRoot"
+    data-testid="markdown-stream"
+    class="max-w-full min-w-0"
+  >
     <template v-for="(segment, index) in segments" :key="index">
       <CodeBlock
         v-if="segment.type === 'code'"
@@ -147,12 +226,14 @@ const proseClass = cn(
         v-else-if="segment.type === 'assets'"
         :assets="segment.assets"
       />
-      <SanitizedHtml
-        v-else
-        :class="proseClass"
-        :html="segment.html"
-        @click="onProseClick"
-      />
+      <div v-else :class="proseClass" @click="onProseClick">
+        <SanitizedHtml
+          v-for="(html, blockIndex) in segment.blocks"
+          :key="blockIndex"
+          class="contents"
+          :html="html"
+        />
+      </div>
     </template>
     <MediaLightbox
       v-if="proseIndex !== -1"

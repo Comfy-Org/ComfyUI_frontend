@@ -10,14 +10,19 @@ import {
   zDocOpsResultFrame,
   zDocResetData,
   zDocResetFrame,
+  zDocSubscribedData,
+  zDocSubscribedFrame,
   zDocUpdateData,
   zDocUpdateFrame
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-import { reportError } from '@/platform/telemetry/reportError'
-import type { ComfyApi } from '@/scripts/api'
-import type { DocOp, PendingIngestClientDocFrame } from '@/scripts/apiDocFrames'
+import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
+import type {
+  DocOp,
+  PendingIngestClientDocFrame
+} from '@comfyorg/api-client/docFrames'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { wireLog } from './crdtLog'
 import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
@@ -63,7 +68,12 @@ const resultMetadata = {
   message: message.optional()
 }
 
-const pendingIngestDocSubscribed = zDocOpsResultData
+const docSubscribedData = zDocSubscribedData.extend({
+  ...resultMetadata,
+  expected_seq: sequence.optional(),
+  lineage_seq: sequence.optional()
+})
+const pendingIngestDocReseedResult = zDocOpsResultData
   .pick({
     v: true,
     workflow_id: true,
@@ -72,10 +82,7 @@ const pendingIngestDocSubscribed = zDocOpsResultData
     code: true,
     message: true
   })
-  .extend({ ...resultMetadata, expected_seq: sequence.optional() })
-const pendingIngestDocReseedResult = pendingIngestDocSubscribed
-  .omit({ expected_seq: true })
-  .extend({ outcome: code.optional() })
+  .extend({ ...resultMetadata, outcome: code.optional() })
 const pendingIngestAwareness = z.object({
   v: zDocUpdateData.shape.v,
   ...common,
@@ -121,24 +128,26 @@ const serverDocFrame = z.discriminatedUnion('type', [
     })
   }),
   zDocOpsResultFrame.extend({
-    data: zDocOpsResultData.extend({
-      ...resultMetadata,
-      applied: opIds.optional(),
-      skipped: opIds.optional(),
-      failed: zDocOpsResultData.shape.failed
-        .unwrap()
-        .extend({
-          op_id: opId.optional(),
-          code,
-          message
-        })
-        .optional()
-    })
+    data: zDocOpsResultData
+      .extend({
+        ...resultMetadata,
+        applied: opIds.optional(),
+        skipped: opIds.optional(),
+        lww_dropped: opIds.optional(),
+        failed: zDocOpsResultData.shape.failed
+          .unwrap()
+          .extend({
+            op_id: opId.optional(),
+            code,
+            message
+          })
+          .optional()
+      })
+      .refine(({ skipped = [], lww_dropped = [] }) =>
+        lww_dropped.every((opId) => skipped.includes(opId))
+      )
   }),
-  z.object({
-    type: z.enum(['doc_subscribed']),
-    data: pendingIngestDocSubscribed
-  }),
+  zDocSubscribedFrame.extend({ data: docSubscribedData }),
   z.object({
     type: z.enum(['doc_reseed_result']),
     data: pendingIngestDocReseedResult
@@ -154,18 +163,24 @@ type WithWorkflowId<T extends { workflow_id: string }> = Omit<
 export type DocUpdate = WithWorkflowId<
   Pick<DocUpdateData, 'workflow_id' | 'seq' | 'actor'>
 > & {
+  lineageSeq?: number
   update: Uint8Array
   opIds?: DocUpdateData['op_ids']
 }
 export type DocReset = WithWorkflowId<Omit<DocResetData, 'lineage_seq'>> & {
   lineageSeq: DocResetData['lineage_seq']
 }
-export type DocOpsResult = WithWorkflowId<DocOpsResultData> &
-  Required<Pick<DocOpsResultData, 'applied' | 'skipped'>>
+export type DocOpsResult = WithWorkflowId<
+  Omit<DocOpsResultData, 'lww_dropped'>
+> &
+  Required<Pick<DocOpsResultData, 'applied' | 'skipped'>> & {
+    lwwDropped?: DocOpsResultData['lww_dropped']
+  }
 export type DocSubscribed = WithWorkflowId<
-  Omit<z.output<typeof pendingIngestDocSubscribed>, 'expected_seq'>
+  Omit<z.output<typeof docSubscribedData>, 'expected_seq' | 'lineage_seq'>
 > & {
-  expectedSeq?: z.output<typeof pendingIngestDocSubscribed>['expected_seq']
+  expectedSeq?: number
+  lineageSeq?: number
 }
 export type DocReseedResult = WithWorkflowId<
   z.output<typeof pendingIngestDocReseedResult>
@@ -185,7 +200,6 @@ type DocFrameData = {
 }
 type FrameType =
   | IngestServerDocFrame['type']
-  | 'doc_subscribed'
   | 'doc_reseed_result'
   | 'awareness'
 export type DecodedServerDocFrame = {
@@ -210,12 +224,14 @@ export function parseServerDocFrame(
   const frame = parsed.data
   switch (frame.type) {
     case 'doc_update': {
-      const { workflow_id, seq, actor, op_ids, update_b64 } = frame.data
+      const { workflow_id, seq, lineage_seq, actor, op_ids, update_b64 } =
+        frame.data
       return {
         type: frame.type,
         data: {
           workflowId: workflow_id,
           seq,
+          lineageSeq: lineage_seq,
           actor,
           opIds: op_ids,
           update: Uint8Array.from(atob(update_b64), (char) =>
@@ -232,25 +248,28 @@ export function parseServerDocFrame(
       }
     }
     case 'doc_ops_result': {
-      const { v, workflow_id, ...data } = frame.data
+      const { v, workflow_id, lww_dropped, ...data } = frame.data
       return {
         type: frame.type,
         data: {
           ...data,
           workflowId: workflow_id,
           applied: data.applied ?? [],
-          skipped: data.skipped ?? []
+          skipped: data.skipped ?? [],
+          ...(lww_dropped !== undefined &&
+            lww_dropped.length > 0 && { lwwDropped: lww_dropped })
         }
       }
     }
     case 'doc_subscribed': {
-      const { v, workflow_id, expected_seq, ...data } = frame.data
+      const { v, workflow_id, expected_seq, lineage_seq, ...data } = frame.data
       return {
         type: frame.type,
         data: {
           ...data,
           workflowId: workflow_id,
-          ...(expected_seq !== undefined && { expectedSeq: expected_seq })
+          ...(expected_seq !== undefined && { expectedSeq: expected_seq }),
+          ...(data.ok && { lineageSeq: lineage_seq ?? 0 })
         }
       }
     }
@@ -295,13 +314,18 @@ export class DocFrameClient extends EventTarget {
     }
   }
 
-  subscribe(workflowId: string, stateVector: Uint8Array): boolean {
+  subscribe(
+    workflowId: string,
+    stateVector: Uint8Array,
+    knownLineageSeq = 0
+  ): boolean {
     return this.send({
       type: 'doc_subscribe',
       data: {
         v: DOC_PROTOCOL_VERSION,
         workflow_id: workflowId,
         state_vector_b64: encodeBase64(stateVector),
+        known_lineage_seq: knownLineageSeq,
         supports_reseed: true,
         schema_version: SCHEMA_VERSION
       }

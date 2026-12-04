@@ -10,7 +10,7 @@
       :aria-label="t('g.close')"
       @click="onDismiss"
     >
-      <i class="pi pi-times" />
+      <i class="icon-[lucide--x]" />
     </Button>
 
     <div
@@ -47,7 +47,7 @@
             :key="n"
             class="flex items-center gap-2 py-2"
           >
-            <i class="pi pi-check text-xs" />
+            <i class="icon-[lucide--check] size-3" />
             <span class="text-sm">
               {{ t(`cloudNotification.feature${n}Title`) }}
             </span>
@@ -76,13 +76,14 @@
 </template>
 
 <script setup lang="ts">
-import Card from '@/components/ui/card/Card.vue'
+import Card from '@comfyorg/design-system/card/Card'
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import DialogTitle from '@/components/ui/dialog/DialogTitle.vue'
-import { useTelemetry } from '@/platform/telemetry'
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { productLink } from '@/platform/links/productLink'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { t } = useI18n()
@@ -109,16 +110,11 @@ function onExplore() {
     element_group: 'cloud_notification'
   })
 
-  const params = new URLSearchParams({
-    utm_source: 'desktop',
-    utm_medium: 'onload-modal',
-    utm_campaign: 'local-to-cloud-conversion',
-    utm_id: 'desktop-onload-modal',
-    utm_source_platform: 'mac-desktop'
-  })
-
   window.open(
-    `https://comfy.org/cloud/?${params}`,
+    productLink(
+      'https://comfy.org/cloud/?utm_id=desktop-onload-modal&utm_source_platform=mac-desktop',
+      'cloud_notification'
+    ),
     '_blank',
     'noopener,noreferrer'
   )

@@ -1,18 +1,33 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import { ComfyApi } from '@/scripts/api'
-import { reportError } from '@/platform/telemetry/reportError'
+import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
+import type { ComfyApiPorts } from '@comfyorg/api-client/ComfyApi'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { DocFrameClient } from './docFrameClient'
-import { setCrdtDebugEnabled, setCrdtLogLevel } from './crdtDebugGate'
-import { clearDevEvents, devEvents, stringifyDevEvents } from './devPanelLog'
+import { clearDevEvents, devEvents, stringifyDevEvents } from './crdtLog'
 
-vi.mock(import('@/platform/telemetry/reportError'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
+const ports: ComfyApiPorts = {
+  isCloud: false,
+  featureFlagOverride: () => undefined,
+  onFreeMemory: () => {}
+}
+
+function setCrdtDebugEnabled(enabled: boolean): void {
+  useRemoteConfigStore().acceptConfig(
+    { 'Comfy.Agent.CrdtDebug': enabled },
+    false
+  )
+}
 
 describe('document frames through api', () => {
   afterEach(() => {
-    setCrdtDebugEnabled(false)
     clearDevEvents()
   })
 
@@ -22,7 +37,7 @@ describe('document frames through api', () => {
     WebSocket.CLOSING,
     WebSocket.CLOSED
   ])('refuses to send when socket state is %s', (readyState) => {
-    const api = new ComfyApi()
+    const api = new ComfyApi(ports)
     const send = vi.fn()
     api.socket =
       readyState === undefined
@@ -38,7 +53,7 @@ describe('document frames through api', () => {
   })
 
   it('refuses unserializable workflows without sending a frame', () => {
-    const api = new ComfyApi()
+    const api = new ComfyApi(ports)
     const send = vi.fn()
     api.socket = fromPartial<WebSocket>({ readyState: WebSocket.OPEN, send })
 
@@ -56,12 +71,12 @@ describe('document frames through api', () => {
   })
 
   it('serializes typed frames and redacts the outbound diagnostic', () => {
-    const api = new ComfyApi()
+    const api = new ComfyApi(ports)
     const send = vi.fn()
     api.socket = fromPartial<WebSocket>({ readyState: WebSocket.OPEN, send })
     const client = new DocFrameClient(api)
     setCrdtDebugEnabled(true)
-    setCrdtLogLevel('trace')
+    useSettingStore().settingValues['Comfy.Agent.CrdtDebug.Level'] = 'trace'
 
     expect(
       client.reseed('wf', 7, {
@@ -112,7 +127,7 @@ describe('document frames through api', () => {
   })
 
   it('does not parse outbound frames while the debug instrument is off', () => {
-    const api = new ComfyApi()
+    const api = new ComfyApi(ports)
     api.socket = fromPartial<WebSocket>({
       readyState: WebSocket.OPEN,
       send: vi.fn()
@@ -131,7 +146,7 @@ describe('document frames through api', () => {
   it('routes socket frames to registered clients and removes a destroyed client', async () => {
     vi.useFakeTimers()
     vi.stubGlobal('WebSocket', class extends EventTarget {})
-    const api = new ComfyApi()
+    const api = new ComfyApi(ports)
     await api.init()
     const first = new DocFrameClient(api)
     const second = new DocFrameClient(api)

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 
-vi.mock(import('@/platform/telemetry/reportError'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 function received(
   transport: ReturnType<typeof createFakeAgentSocket>['transport'],
@@ -70,6 +70,14 @@ describe('createAgentDocFrameTransport', () => {
     fake.open()
 
     expect(status.mock.calls).toEqual([[false], [true], [false], [true]])
+  })
+
+  it('reconnects the shared socket so it reads a fresh credential', () => {
+    const fake = createFakeAgentSocket()
+
+    fake.transport.reconnect()
+
+    expect(fake.reconnect).toHaveBeenCalledOnce()
   })
 
   it('stops listening once destroyed', () => {
