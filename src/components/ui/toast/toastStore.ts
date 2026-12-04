@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -14,20 +14,37 @@ export interface Toast {
   instance: symbol
   kind: ToastKind
   title: string
-  action?: ToastAction
+  actions: ToastAction[]
   description?: string
+}
+
+const isAction = (candidate: unknown): candidate is ToastAction =>
+  typeof candidate === 'object' &&
+  candidate !== null &&
+  'label' in candidate &&
+  typeof candidate.label === 'string' &&
+  'onClick' in candidate &&
+  typeof candidate.onClick === 'function'
+
+function toActions(options: ToastOptions): ToastAction[] {
+  const supplied: unknown[] = [options.action]
+  if (Array.isArray(options.actions)) supplied.push(...options.actions)
+  return supplied.filter(isAction)
 }
 
 export const useToast = defineStore('toast', () => {
   const toasts = ref<Toast[]>([])
   const held = ref(false)
+  const holds = ref(new Set<symbol>())
+  const isHeld = computed(() => held.value || holds.value.size > 0)
+  const closedByUser = new Set<ToastId>()
 
   function add(kind: ToastKind, title: string, options: ToastOptions = {}) {
     const id = options.id ?? createToastId()
     toasts.value = [
       ...toasts.value.filter((toast) => toast.id !== id),
       {
-        action: options.action,
+        actions: toActions(options),
         closable: options.closable ?? true,
         description: options.description,
         duration: options.duration ?? Number.POSITIVE_INFINITY,
@@ -77,12 +94,33 @@ export const useToast = defineStore('toast', () => {
     return removed
   }
 
+  function close(id: ToastId): boolean {
+    closedByUser.add(id)
+    return dismiss(id)
+  }
+
+  function takeClosedByUser(id: ToastId): boolean {
+    return closedByUser.delete(id)
+  }
+
+  function hold(): () => void {
+    const token = Symbol()
+    holds.value = new Set([...holds.value, token])
+    return () => {
+      holds.value = new Set(
+        [...holds.value].filter((holder) => holder !== token)
+      )
+    }
+  }
+
   function dismissAll() {
     toasts.value = []
   }
 
   return {
     held,
+    isHeld,
+    hold,
     toasts,
     success,
     error,
@@ -91,6 +129,8 @@ export const useToast = defineStore('toast', () => {
     loading,
     update,
     dismiss,
+    close,
+    takeClosedByUser,
     dismissAll
   }
 })

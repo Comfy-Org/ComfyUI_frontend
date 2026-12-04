@@ -5,11 +5,11 @@ import {
   getMediaType,
   mediaTypes
 } from '@/renderer/extensions/linearMode/mediaTypes'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import VideoPlayOverlay from '@/platform/assets/components/VideoPlayOverlay.vue'
+import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 
 const { output } = defineProps<{
   output: AugmentedResultItem

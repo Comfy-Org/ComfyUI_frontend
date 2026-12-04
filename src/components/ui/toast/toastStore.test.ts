@@ -63,6 +63,22 @@ describe('useToast', () => {
     expect(toast.dismiss(id)).toBe(false)
   })
 
+  it('records only an explicit close as closed by the user', () => {
+    const toast = useToast()
+    const closed = toast.info('Closed')
+    const dismissed = toast.info('Dismissed')
+    const cleared = toast.info('Cleared')
+
+    toast.close(closed)
+    toast.dismiss(dismissed)
+    toast.dismissAll()
+
+    expect(toast.takeClosedByUser(closed)).toBe(true)
+    expect(toast.takeClosedByUser(closed)).toBe(false)
+    expect(toast.takeClosedByUser(dismissed)).toBe(false)
+    expect(toast.takeClosedByUser(cleared)).toBe(false)
+  })
+
   it('dismisses every notification at once', () => {
     const toast = useToast()
     toast.info('Saved')
@@ -77,5 +93,19 @@ describe('useToast', () => {
     expectTypeOf<number>().not.toExtend<ToastId>()
     expectTypeOf(useToast().info('Saved')).toEqualTypeOf<ToastId>()
     expectTypeOf(useToast().dismiss).parameter(0).toEqualTypeOf<ToastId>()
+  })
+
+  it('stays held until every hold is released, whatever order they end in', () => {
+    const toast = useToast()
+    const releaseAsk = toast.hold()
+    const releaseOther = toast.hold()
+    expect(toast.isHeld).toBe(true)
+
+    releaseAsk()
+    expect(toast.isHeld).toBe(true)
+
+    releaseOther()
+    releaseOther()
+    expect(toast.isHeld).toBe(false)
   })
 })

@@ -13,7 +13,9 @@
           ref="searchBoxRef"
           v-model="searchQuery"
           :clear-label="$t('g.clear')"
-          :accessible-label="$t('g.search')"
+          :accessible-label="
+            $t('g.searchPlaceholder', { subject: $t('g.nodes') })
+          "
           :placeholder="$t('g.searchPlaceholder', { subject: $t('g.nodes') })"
           @search="handleSearch"
         />
@@ -73,7 +75,11 @@
           <TabPanel :model-value="selectedTab" value="all">
             <div
               v-if="hasNoMatches"
-              class="flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-sm text-muted-foreground"
+              :class="
+                agentQuery
+                  ? 'px-4 pt-3 pb-1 text-xs text-muted-foreground'
+                  : 'flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-sm text-muted-foreground'
+              "
             >
               {{
                 $t('sideToolbar.nodeLibraryTab.noMatchingNodes', {
@@ -89,6 +95,11 @@
               :sort-order="sortOrder"
               @node-click="handleNodeClick"
             />
+            <NodeLibraryAskAgentRow
+              v-if="agentQuery"
+              :divided="!hasNoMatches"
+              @click="askAgentAboutSearch"
+            />
           </TabPanel>
         </div>
       </div>
@@ -97,9 +108,8 @@
 </template>
 
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core'
 import { mapValues } from 'es-toolkit'
-import type { MenuItem } from '@/components/ui/menu/types'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import {
   computed,
   nextTick,
@@ -111,17 +121,18 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
-import Tab from '@/components/tab/Tab.vue'
-import TabList from '@/components/tab/TabList.vue'
-import TabPanel from '@/components/tab/TabPanel.vue'
-import SearchInput from '@/components/ui/search-input/SearchInput.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Menu from '@/components/ui/menu/Menu.vue'
-import MenuRadioGroup from '@/components/ui/menu/MenuRadioGroup.vue'
+import Tab from '@comfyorg/design-system/tab/Tab'
+import TabList from '@comfyorg/design-system/tab/TabList'
+import TabPanel from '@comfyorg/design-system/tab/TabPanel'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import { usePerTabState } from '@/composables/usePerTabState'
 import { ESSENTIAL_SECTIONS } from '@/constants/essentialsNodes'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import {
   DEFAULT_SORTING_ID,
@@ -145,15 +156,21 @@ import { getProviderIcon } from '@/utils/categoryUtil'
 import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
 
 import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
+import NodeLibraryAskAgentRow from './nodeLibrary/NodeLibraryAskAgentRow.vue'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from '@/components/searchbox/nodeSearchAgentContext'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import EssentialNodesPanel from './nodeLibrary/EssentialNodesPanel.vue'
 import SidebarTabTemplate from './SidebarTabTemplate.vue'
-import SidebarTopArea from './SidebarTopArea.vue'
+import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 
 const { flags } = useFeatureFlags()
 
 const scrollContainerRef = useTemplateRef('scrollContainerRef')
 
-const selectedTab = useLocalStorage<TabId>(
+const selectedTab = useSafeLocalStorage<TabId>(
   'Comfy.NodeLibrary.Tab',
   DEFAULT_TAB_ID
 )
@@ -168,7 +185,7 @@ watchEffect(() => {
   }
 })
 
-const sortOrderByTab = useLocalStorage<Record<TabId, SortingStrategyId>>(
+const sortOrderByTab = useSafeLocalStorage<Record<TabId, SortingStrategyId>>(
   'Comfy.NodeLibrary.SortByTab',
   {
     essentials: DEFAULT_SORTING_ID,
@@ -238,6 +255,19 @@ useSearchQueryTracking('node_sidebar', searchQuery, filteredNodeDefs)
 const hasNoMatches = computed(
   () => searchQuery.value.length > 0 && filteredNodeDefs.value.length === 0
 )
+
+const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+)
+function askAgentAboutSearch() {
+  void askAgentPort.askAgentAboutIssues(
+    nodeSearchAgentContext(agentQuery.value, 'node library', {
+      canInstallPacks: canInstallPacks.value
+    })
+  )
+}
 
 const sections = computed(() => {
   return nodeOrganizationService.organizeNodesTab(activeNodes.value)

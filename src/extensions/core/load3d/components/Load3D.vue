@@ -31,6 +31,7 @@
       :can-use-recording="canUseRecording && !isPreview"
       :material-modes="materialModes"
       :has-skeleton="hasSkeleton"
+      :model-stats="modelStats"
       :source-format="sourceFormat"
       @update-background-image="handleBackgroundImageUpdate"
       @update-hdri-file="handleHDRIFileUpdate"
@@ -60,17 +61,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import type { Ref } from 'vue'
+import { computed } from 'vue'
 
 import Load3DMenuBar from '@/extensions/core/load3d/components/Load3DMenuBar.vue'
 import Load3DScene from '@/extensions/core/load3d/components/Load3DScene.vue'
 import { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
+import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComponentWidget } from '@/types/domWidget'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const {
@@ -80,28 +80,17 @@ const {
   canUseHdri = true,
   canUseBackgroundImage = true
 } = defineProps<{
-  widget: ComponentWidget<string[]> | SimplifiedWidget
+  widget?: ComponentWidget<string[]>
   nodeId?: NodeId
   canUseRecording?: boolean
   canUseHdri?: boolean
   canUseBackgroundImage?: boolean
 }>()
 
-function isComponentWidget(
-  widget: ComponentWidget<string[]> | SimplifiedWidget
-): widget is ComponentWidget<string[]> {
-  return 'node' in widget && widget.node !== undefined
-}
-
-const node = ref<LGraphNode | null>(null)
-
-if (isComponentWidget(widget)) {
-  node.value = widget.node
-} else if (nodeId) {
-  onMounted(() => {
-    node.value = resolveNode(nodeId) ?? null
-  })
-}
+const node = useLiveGraphNode(() => {
+  if (widget?.node) return widget.node
+  return nodeId ? resolveNode(nodeId) : null
+})
 
 const {
   // configs
@@ -120,6 +109,7 @@ const {
   canExport,
   materialModes,
   hasSkeleton,
+  modelStats,
   sourceFormat,
   hasRecording,
   recordingDuration,
@@ -151,7 +141,7 @@ const {
   handleSetGizmoMode,
   handleResetGizmoTransform,
   cleanup
-} = useLoad3d(node as Ref<LGraphNode | null>)
+} = useLoad3d(node)
 
 const enable3DViewer = computed(() =>
   useSettingStore().get('Comfy.Load3D.3DViewerEnable')

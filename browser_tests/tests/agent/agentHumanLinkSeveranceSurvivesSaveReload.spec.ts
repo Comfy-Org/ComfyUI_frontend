@@ -1,8 +1,6 @@
 import { expect } from '@playwright/test'
 import type { Page, Request } from '@playwright/test'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 
@@ -12,7 +10,7 @@ const CASE = 'agent-rec-text-only-answer'
 // the other two — the reporter noticed the bug precisely because a sibling link
 // off the same node was still correct.
 const SEVERED_LINK_ID = 1
-const SEVERED_TARGET = { node: 6, slot: 0 }
+const SEVERED_TARGET = { node: 6, input: 'clip' }
 const SURVIVING_LINK_IDS = [2, 3, 4, 5, 6]
 const SEEDED_LINK_IDS = [SEVERED_LINK_ID, ...SURVIVING_LINK_IDS]
 const SAVED_NAME = 'Severed link survives reload'
@@ -85,7 +83,7 @@ function inputLinkIds(node: { inputs?: unknown } | undefined): number[] {
 function inputLinkAt(
   graph: DraftGraph,
   nodeId: number,
-  slot: number
+  inputName: string
 ): number | null {
   const node = graph.nodes.find(
     (candidate) => (candidate as { id?: unknown }).id === nodeId
@@ -93,7 +91,13 @@ function inputLinkAt(
   if (node === undefined)
     throw new Error(`the draft workflow has no node ${nodeId}`)
   const inputs = Array.isArray(node.inputs) ? node.inputs : []
-  const link = (inputs[slot] as { link?: unknown } | undefined)?.link
+  const input = inputs.find(
+    (candidate) =>
+      typeof candidate === 'object' &&
+      candidate !== null &&
+      (candidate as { name?: unknown }).name === inputName
+  ) as { link?: unknown } | undefined
+  const link = input?.link
   return typeof link === 'number' ? link : null
 }
 
@@ -144,7 +148,7 @@ test.describe(
         const seeded = draftGraph(await seededTurn)
         expect(linkIds(seeded)).toEqual(SEEDED_LINK_IDS)
         expect(
-          inputLinkAt(seeded, SEVERED_TARGET.node, SEVERED_TARGET.slot)
+          inputLinkAt(seeded, SEVERED_TARGET.node, SEVERED_TARGET.input)
         ).toBe(SEVERED_LINK_ID)
         expect(hostLinkIds(agentConversation)).toEqual(SEEDED_LINK_IDS)
         expect(await canvasLinkIds(page)).toEqual(SEEDED_LINK_IDS)
@@ -166,7 +170,9 @@ test.describe(
         const targetNode = await comfyPage.nodeOps.getNodeRefById(
           SEVERED_TARGET.node
         )
-        const targetInput = await targetNode.getInput(SEVERED_TARGET.slot)
+        const targetInput = await targetNode.getInputByName(
+          SEVERED_TARGET.input
+        )
         const emptyCanvasPosition = await page.evaluate(() => {
           const app = window.app!
           const canvas = app.canvas.canvas
@@ -238,14 +244,10 @@ test.describe(
         )
         await page.reload({ waitUntil: 'domcontentloaded' })
         await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
-        const picker = agentConversation.panel.getByRole('button', {
-          name: enMessages.agent.switchWorkflow
-        })
-        await picker.click()
-        await page
-          .getByRole('menuitemradio', { name: SAVED_NAME, exact: true })
-          .click()
-        await expect(picker).toHaveText(SAVED_NAME)
+        await expect(
+          agentConversation.topbar.getWorkflowTab(SAVED_NAME)
+        ).toBeVisible({ timeout: 30_000 })
+        await agentConversation.topbar.getWorkflowTab(SAVED_NAME).click()
         expect((await restored).ok()).toBe(true)
         await expect.poll(() => canvasLinkIds(page)).toEqual(SURVIVING_LINK_IDS)
       })
@@ -261,7 +263,7 @@ test.describe(
         const reloaded = draftGraph(await reloadedTurn)
         expect(linkIds(reloaded)).toEqual(SURVIVING_LINK_IDS)
         expect(
-          inputLinkAt(reloaded, SEVERED_TARGET.node, SEVERED_TARGET.slot)
+          inputLinkAt(reloaded, SEVERED_TARGET.node, SEVERED_TARGET.input)
         ).toBeNull()
         await expect
           .poll(() => agentConversation.subscribeCount())

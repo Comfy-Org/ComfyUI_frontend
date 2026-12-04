@@ -9,7 +9,10 @@ import type { UserEvent } from '@testing-library/user-event'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
-import { listSkillPacks } from '@/platform/skills/api/skillsApi'
+import {
+  listBuiltinSkills,
+  listSkillPacks
+} from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
 
@@ -20,9 +23,8 @@ import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSet
 setupInlinePromptEditorDom()
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
-vi.mock(import('@/platform/telemetry/reportError'))
 
 const DESCRIPTION_DELAY_MS = 250
 const HOVER_CLOSE_DELAY_MS = 150
@@ -94,6 +96,7 @@ describe('Composer skill menu description', () => {
       pack('landscape', LANDSCAPE),
       pack('portrait', PORTRAIT)
     ])
+    vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
 
   it.for([

@@ -4,30 +4,31 @@
   "description": "Shared technical module for caught-error normalization, user-facing toast handling, and retry/recovery strategies. Reporting errors to telemetry remains in error-reporting.",
   "modules": [
     {
-      "path": "src/composables/__mocks__/**",
-      "role": "application"
+      "path": "src/composables/__mocks__/**"
     },
     {
-      "path": "src/composables/useErrorHandling.test.ts",
-      "role": "application"
+      "path": "src/composables/useErrorHandling.ts"
     },
     {
-      "path": "src/composables/useErrorHandling.ts",
-      "role": "application"
+      "path": "src/utils/errorUtil.ts"
     },
     {
-      "path": "src/utils/errorUtil.test.ts",
-      "role": "domain"
-    },
-    {
-      "path": "src/utils/errorUtil.ts",
-      "role": "domain"
+      "path": "packages/shared-frontend-utils/src/errorUtil.ts"
     }
   ],
-  "publicEntryPoints": [
-    "src/utils/errorUtil.ts",
-    "src/composables/useErrorHandling.ts"
+  "publicEntryPoints": [],
+  "characterizationScenarios": [
+    {
+      "name": "Error normalization and recovery preserves its existing behavior",
+      "checks": [
+        "src/utils/errorUtil.test.ts",
+        "src/composables/useErrorHandling.test.ts"
+      ]
+    }
   ],
-  "publicConsumers": "all",
+  "adrs": [],
+  "compatibilityPromises": [
+    "Inventory preserves existing exports and behavior without granting cross-module permissions. This record describes current responsibilities, not a proposed extraction interface."
+  ],
   "deepImports": "inventory"
 }

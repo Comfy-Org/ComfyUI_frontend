@@ -7,7 +7,7 @@ import type {
   SubscriptionDialogOptions,
   TopUpCreditsDialogOptions
 } from '@/platform/billing/composables/types'
-import type { PaymentIntentSource } from '@/platform/telemetry/types'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
 import type {
   DialogComponentProps,
@@ -60,6 +60,7 @@ export interface ExecutionErrorDialogInput {
   node_id?: string | number | null
   node_type?: string | null
   traceback?: string[] | null
+  node_errors?: unknown
 }
 
 export interface CoreDialogService {
@@ -92,11 +93,6 @@ export interface CoreDialogService {
   ): DialogInstance
 }
 
-/**
- * Dialog surface exposed to extensions via `app.extensionManager.dialog`.
- * Feature dialogs live in their own composables; `createExtensionDialogService`
- * assembles them so this module never imports the features it fronts.
- */
 export interface ExtensionDialogService extends CoreDialogService {
   showApiNodesSignInDialog(apiNodeNames: string[]): Promise<boolean>
   showSignInDialog(): Promise<boolean>

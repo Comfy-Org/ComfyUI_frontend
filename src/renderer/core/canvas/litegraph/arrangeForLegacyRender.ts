@@ -1,11 +1,7 @@
-import type {
-  LGraph,
-  LGraphNode
-} from '@/lib/litegraph/src/types/entityRegistry'
+import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import log from 'loglevel'
 
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { compareNodeIds } from '@/types/nodeId'
 
 const logger = log.getLogger('arrangeForLegacyRender')
 
@@ -17,7 +13,20 @@ interface RenderOrderCacheEntry {
 
 const renderOrderCache = new WeakMap<LGraph, RenderOrderCacheEntry>()
 
-export function nodesInRenderOrder(graph: LGraph): LGraphNode[] {
+function sortByZIndex<T extends { zIndex: number }>(nodes: readonly T[]): T[] {
+  return [...nodes].sort((a, b) => a.zIndex - b.zIndex)
+}
+
+export function nodesInRenderOrder(graph: LGraph): LGraphNode[]
+export function nodesInRenderOrder<T extends { zIndex: number }>(
+  nodes: readonly T[]
+): T[]
+export function nodesInRenderOrder<T extends { zIndex: number }>(
+  source: LGraph | readonly T[]
+): LGraphNode[] | T[] {
+  if (!('_nodes' in source)) return sortByZIndex(source)
+
+  const graph = source
   const layoutVersion = layoutStore.layoutVersion
   const cached = renderOrderCache.get(graph)
   if (
@@ -28,13 +37,12 @@ export function nodesInRenderOrder(graph: LGraph): LGraphNode[] {
     return cached.nodes
 
   const rootGraphId = graph.rootGraph.id
-  const nodes = graph._nodes
-    .map((node) => ({
+  const nodes = sortByZIndex(
+    graph._nodes.map((node) => ({
       node,
       zIndex: layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex ?? 0
     }))
-    .sort((a, b) => a.zIndex - b.zIndex || compareNodeIds(a.node.id, b.node.id))
-    .map(({ node }) => node)
+  ).map(({ node }) => node)
   renderOrderCache.set(graph, {
     graphVersion: graph._version,
     layoutVersion,

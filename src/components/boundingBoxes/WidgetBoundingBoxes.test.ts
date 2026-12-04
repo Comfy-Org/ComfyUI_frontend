@@ -1,16 +1,16 @@
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-user-event */
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import BoundingBoxesEditor from './BoundingBoxesEditor.vue'
 import WidgetBoundingBoxes from './WidgetBoundingBoxes.vue'
 import boundingBoxes from '@/locales/en/main.json'
-import type { BoundingBox } from '@/types/boundingBoxes'
-import { toNodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { IWidgetBoundingBoxesOptions } from '@comfyorg/graph-model/widgets'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 
 const { appState } = vi.hoisted(() => {
   const appState: { node: unknown } = { node: null }
@@ -19,7 +19,7 @@ const { appState } = vi.hoisted(() => {
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    rootGraph: { id: 'graph' },
+    rootGraph: { id: 'graph', getNodeById: () => appState.node },
     canvas: {
       graph: { id: 'graph', getNodeById: () => appState.node }
     },
@@ -101,10 +101,18 @@ function prepCanvas(canvas: HTMLCanvasElement) {
   canvas.releasePointerCapture = () => {}
 }
 
-const editorWidget = fromPartial<SimplifiedWidget>({ name: 'editor_state' })
+function registerEditorWidget(options: IWidgetBoundingBoxesOptions = {}) {
+  return registerTestWidget({
+    name: 'editor_state',
+    type: 'boundingboxes',
+    value: [],
+    options
+  })
+}
 
 function renderWidget(modelValue: BoundingBox[], fullscreen = false) {
-  const props = { nodeId: toNodeId('1'), widget: editorWidget, modelValue }
+  const widgetId = registerEditorWidget()
+  const props = { nodeId: toNodeId('1'), widgetId, modelValue }
   const options = { global: { plugins: [i18n] } }
   const result = fullscreen
     ? render(BoundingBoxesEditor, {
@@ -114,7 +122,7 @@ function renderWidget(modelValue: BoundingBox[], fullscreen = false) {
     : render(WidgetBoundingBoxes, { ...options, props })
   const canvas = screen.getByTestId('bounding-boxes').querySelector('canvas')!
   prepCanvas(canvas)
-  return { ...result, canvas }
+  return { ...result, canvas, widgetId }
 }
 
 const lastBoxes = (emitted: () => Record<string, unknown[][]>) => {
@@ -244,14 +252,14 @@ describe('WidgetBoundingBoxes', () => {
   })
 
   it('opens the fullscreen editor for this widget', async () => {
-    renderWidget([box()])
+    const { widgetId } = renderWidget([box()])
     await userEvent.click(
       screen.getByRole('button', { name: 'Open fullscreen editor' })
     )
     await vi.waitFor(() =>
       expect(openBoundingBoxesDialog).toHaveBeenCalledWith(
         toNodeId('1'),
-        editorWidget
+        widgetId
       )
     )
   })
@@ -339,4 +347,44 @@ describe('WidgetBoundingBoxes fullscreen', () => {
 
     expect(lastBoxes(emitted)[0].metadata.desc).toBe('side panel')
   })
+})
+
+describe('WidgetBoundingBoxes max boxes', () => {
+  function renderWithLimit(modelValue: BoundingBox[], maxBoxes?: number) {
+    render(WidgetBoundingBoxes, {
+      global: { plugins: [i18n] },
+      props: {
+        nodeId: toNodeId('1'),
+        widgetId: registerEditorWidget({ max_boxes: maxBoxes }),
+        modelValue
+      }
+    })
+  }
+
+  it('hides the box count without a limit', () => {
+    renderWithLimit([box()])
+    expect(screen.queryByTestId('bounding-boxes-count')).toBeNull()
+  })
+
+  it.for([
+    { count: 2, maxBoxes: 3, shown: '2/3', spoken: '2 of 3 boxes' },
+    { count: 3, maxBoxes: 3, shown: '3/3', spoken: '3 of 3 boxes' },
+    { count: 5, maxBoxes: 3, shown: '3/3', spoken: '3 of 3 boxes' },
+    { count: 0, maxBoxes: 1, shown: '0/1', spoken: '0 of 1 box' },
+    { count: 1, maxBoxes: 1, shown: '1/1', spoken: '1 of 1 box' }
+  ])(
+    'shows $shown and reads "$spoken" for $count boxes with a limit of $maxBoxes',
+    ({ count, maxBoxes, shown, spoken }) => {
+      renderWithLimit(
+        Array.from({ length: count }, () => box()),
+        maxBoxes
+      )
+      const counter = screen.getByTestId('bounding-boxes-count')
+      expect(within(counter).getByText(shown)).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      )
+      expect(within(counter).getByText(spoken)).toHaveClass('sr-only')
+    }
+  )
 })

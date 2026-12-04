@@ -1,9 +1,10 @@
 import type { Token } from 'marked'
 
-import { isMediaRoute } from '@/platform/auth/session/sessionMediaUrl'
+import { isMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
+import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { isLoopbackHost } from '@/utils/hostWhitelist'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaType } from '@/utils/formatUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
@@ -16,6 +17,22 @@ export interface ReplyAsset {
   label?: string
 }
 
+export type ReplyVisualAsset = ReplyAsset & {
+  kind: Exclude<ReplyAssetKind, 'audio'>
+}
+
+export type ReplyAudioAsset = ReplyAsset & { kind: 'audio' }
+
+export function isReplyVisualAsset(
+  asset: ReplyAsset
+): asset is ReplyVisualAsset {
+  return asset.kind !== 'audio'
+}
+
+export function isReplyAudioAsset(asset: ReplyAsset): asset is ReplyAudioAsset {
+  return asset.kind === 'audio'
+}
+
 export function isReplyAssetKind(value: MediaType): value is ReplyAssetKind {
   return (
     value === 'image' ||
@@ -25,19 +42,27 @@ export function isReplyAssetKind(value: MediaType): value is ReplyAssetKind {
   )
 }
 
+function parseUrl(href: string, base?: string): URL | null {
+  try {
+    return new URL(href, base)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Moves a loopback ComfyUI media URL onto the page's API route and returns any
  * other URL unchanged.
  */
 export function resolveAgentAssetUrl(href: string): string {
   const url =
-    URL.parse(href) ??
-    (href.startsWith('//') ? URL.parse(href, window.location.origin) : null)
+    parseUrl(href) ??
+    (href.startsWith('//') ? parseUrl(href, window.location.origin) : null)
   if (!url) return href
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return href
   if (!isLoopbackHost(url.hostname)) return href
   if (!isMediaRoute(`${url.pathname}${url.search}`)) return href
-  const rehomed = URL.parse(
+  const rehomed = parseUrl(
     api.apiURL(`${url.pathname}${url.search}`),
     window.location.origin
   )
@@ -237,14 +262,32 @@ export function htmlReplyAssets(html: string): ReplyAsset[] {
   return out
 }
 
+const RESULT_ITEM_TYPES = ['input', 'output', 'temp'] as const
+type ReplyResultItemType = (typeof RESULT_ITEM_TYPES)[number]
+
+function isResultItemType(value: string | null): value is ReplyResultItemType {
+  return RESULT_ITEM_TYPES.some((type) => type === value)
+}
+
+function viewQueryFor(url: string, filename: string): URLSearchParams | null {
+  const parsed = parseUrl(url, window.location.origin)
+  if (!parsed || parsed.origin !== window.location.origin) return null
+  if (!parsed.pathname.endsWith('/view')) return null
+  if (parsed.searchParams.get('filename') !== filename) return null
+  return parsed.searchParams
+}
+
 export function replyAssetResultItem(asset: ReplyAsset): AugmentedResultItem {
+  const view = viewQueryFor(asset.url, asset.filename)
+  const type = view?.get('type') ?? null
   return {
     filename: asset.filename,
-    subfolder: '',
-    type: 'output',
+    subfolder: view?.get('subfolder') ?? '',
+    type: isResultItemType(type) ? type : 'output',
     nodeId: '',
     mediaType: asset.kind === 'image' ? 'images' : asset.kind,
     mediaTypeIsResolved: true,
-    url: asset.url
+    url: asset.url,
+    filenameIsDisplayName: isCloud || view === null
   }
 }

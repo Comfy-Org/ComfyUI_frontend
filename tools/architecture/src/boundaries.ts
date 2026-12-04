@@ -1,22 +1,16 @@
-import {
-  contains,
-  modulesBySpecificity,
-  publicFiles,
-  sameRole
-} from './records'
-import type { ArchitectureConfiguration, Claim } from './records'
-import { ROLES, ROLE_DEPENDENCIES } from './schema'
-import type { ArchitecturalRole, DomainRecord } from './schema'
+import { contains, modulesBySpecificity, publicFiles } from './records'
+import type { Claim } from './records'
+import type { DomainRecord } from './schema'
 
 export const BOUNDARIES_PATH = 'docs/architecture/domains/boundaries.json'
 const UNCLASSIFIED = 'unclassified'
+const INVENTORY = '_inventory'
 
 interface Zone {
   domain: DomainRecord
   name: string
   patterns: string[]
   isPublic: boolean
-  role: ArchitecturalRole
   layer: number
 }
 
@@ -31,12 +25,6 @@ interface LayeredModule extends Claim {
   layer: number
 }
 
-/**
- * Fallow puts a file in the first zone whose patterns match it. A path that
- * contains another domain's or role's path therefore goes in a later layer,
- * so the more specific path claims the files it names. Records without
- * nested paths keep one layer.
- */
 function moduleLayers(records: DomainRecord[]): LayeredModule[] {
   const layered: LayeredModule[] = []
   for (const outer of modulesBySpecificity(records)) {
@@ -44,11 +32,18 @@ function moduleLayers(records: DomainRecord[]): LayeredModule[] {
       0,
       ...layered
         .filter((inner) => contains(outer.module.path, inner.module.path))
-        .map((inner) => inner.layer + Number(!sameRole(inner, outer)))
+        .map((inner) => inner.layer + Number(inner.record !== outer.record))
     )
     layered.push({ ...outer, layer })
   }
   return layered
+}
+
+function isAllPublic(domain: DomainRecord, entries: string[]): boolean {
+  return (
+    domain.modules.length > 0 &&
+    domain.modules.every(({ path }) => entries.includes(path))
+  )
 }
 
 function domainZones(
@@ -56,48 +51,32 @@ function domainZones(
   layered: LayeredModule[],
   claims: ReadonlyMap<string, Claim>
 ): Zone[] {
-  return ROLES.flatMap((role) => {
-    const own = layered.filter(
-      ({ record, module }) => record === domain && module.role === role
-    )
-    const entries = publicFiles(domain, claims).filter((entry) =>
-      own.some(({ module }) => module === claims.get(entry)?.module)
-    )
-    const layers = [...new Set(own.map(({ layer }) => layer))]
-    return [
-      {
-        domain,
-        name: `${domain.id}/${role}/public`,
-        patterns: entries,
-        isPublic: true,
-        role,
-        layer: -1
-      },
-      ...layers.map((layer) => ({
-        domain,
-        name: layer
-          ? `${domain.id}/${role}/outer-${layer}`
-          : `${domain.id}/${role}`,
-        patterns: domain.modules
-          .filter((module) =>
-            own.some(
-              (inner) => inner.module === module && inner.layer === layer
-            )
-          )
-          .map(({ path }) => path),
-        isPublic: false,
-        role,
-        layer
-      }))
-    ].filter(({ patterns }) => patterns.length)
-  })
-}
-
-function permits(consumer: DomainRecord, producer: DomainRecord): boolean {
-  return (
-    consumer.allowedDependencies.includes(producer.id) &&
-    producer.allowedConsumers.includes(consumer.id)
-  )
+  const own = layered.filter(({ record }) => record === domain)
+  const prefix = domain.deepImports === 'inventory' ? INVENTORY : domain.id
+  const entries = publicFiles(domain, claims)
+  return [
+    {
+      domain,
+      name: `${domain.id}/public`,
+      patterns: entries,
+      isPublic: true,
+      layer: -1
+    },
+    ...(isAllPublic(domain, entries)
+      ? []
+      : [...new Set(own.map(({ layer }) => layer))]
+    ).map((layer) => ({
+      domain,
+      name: layer ? `${prefix}/outer-${layer}` : prefix,
+      patterns: domain.modules
+        .filter((module) =>
+          own.some((inner) => inner.module === module && inner.layer === layer)
+        )
+        .map(({ path }) => path),
+      isPublic: false,
+      layer
+    }))
+  ].filter(({ patterns }) => patterns.length)
 }
 
 function reachableFromOutside(zone: Zone): boolean {
@@ -105,33 +84,42 @@ function reachableFromOutside(zone: Zone): boolean {
 }
 
 function allowedTargets(source: Zone, zones: Zone[]): string[] {
-  const roles: readonly ArchitecturalRole[] = ROLE_DEPENDENCIES[source.role]
   return zones
     .filter(
       (target) =>
-        roles.includes(target.role) &&
-        (target.domain === source.domain ||
-          (target.isPublic && target.domain.publicConsumers === 'all') ||
-          (permits(source.domain, target.domain) &&
-            reachableFromOutside(target)))
+        target.domain === source.domain || reachableFromOutside(target)
     )
     .map(({ name }) => name)
 }
 
-export function buildBoundaries({
-  records,
-  claims
-}: Pick<ArchitectureConfiguration, 'records' | 'claims'>): FallowBoundaries {
+export function buildBoundaries(
+  records: DomainRecord[],
+  claims: ReadonlyMap<string, Claim>
+): FallowBoundaries {
   const layered = moduleLayers(records)
   const zones = records.flatMap((record) =>
     domainZones(record, layered, claims)
   )
-  const ordered = zones.toSorted((a, b) => a.layer - b.layer)
+  const ordered = zones
+    .filter(
+      (zone, index) =>
+        zones.findIndex(({ name }) => name === zone.name) === index
+    )
+    .map((zone) => ({
+      ...zone,
+      patterns: zones
+        .filter(({ name }) => name === zone.name)
+        .flatMap(({ patterns }) => patterns)
+    }))
+    .toSorted((a, b) => a.layer - b.layer)
   return {
     boundaries: {
       zones: [
         ...ordered.map(({ name, patterns }) => ({ name, patterns })),
-        { name: UNCLASSIFIED, patterns: ['src/**'] }
+        {
+          name: UNCLASSIFIED,
+          patterns: ['src/**', 'packages/*/src/**', 'tools/*/src/**']
+        }
       ],
       rules: [
         ...ordered.map((zone) => ({
