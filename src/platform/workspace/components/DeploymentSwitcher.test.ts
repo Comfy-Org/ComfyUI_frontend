@@ -420,7 +420,10 @@ describe('DeploymentSwitcher', () => {
     await waitFor(() =>
       expect(useDeploymentPickStore().state.phase).toBe('hidden')
     )
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(screen.queryByTestId('deployment-switcher')).toBeNull()
   })
 
@@ -2283,7 +2286,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     await waitFor(() =>
       expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
         'ws-1',
-        [D1]
+        { startedDeploymentIds: [D1], refusedDeploymentIds: [] }
       )
     )
   })

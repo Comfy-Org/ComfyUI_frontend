@@ -36,6 +36,7 @@ vi.mock(
     const { computed } = await import('vue')
     return {
       useUnreadyDeploymentRun: () => ({
+        isSwitcherOnScreen: computed(() => true),
         unreadyReason: computed(() => unreadyDeployment.reason),
         openSwitcherInsteadOfRun: async () => unreadyDeployment.reason !== null
       })
