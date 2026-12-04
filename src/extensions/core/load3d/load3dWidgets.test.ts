@@ -75,7 +75,7 @@ function dropEvent({
     : {}
   return fromAny<DragEvent, unknown>({
     dataTransfer: {
-      items: files.map(() => ({ kind: 'file' })),
+      items: files.map((file) => ({ kind: 'file', getAsFile: () => file })),
       files,
       types: assetInfo ? [MIME_ASSET_INFO] : ['Files'],
       getData: (format: string) => data[format] ?? ''
