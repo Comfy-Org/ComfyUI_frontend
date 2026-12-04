@@ -36,7 +36,7 @@ export interface DeploymentChoice {
 }
 
 /** Why no deployment runs the workflow: the check said so, or the check could not answer and the editor's own missing list stands in. */
-export type NoneRunItBasis = 'check' | 'editor_missing_list'
+type NoneRunItBasis = 'check' | 'editor_missing_list'
 
 export type WorkflowDeploymentOffer =
   | { kind: 'switch'; choices: DeploymentChoice[] }
