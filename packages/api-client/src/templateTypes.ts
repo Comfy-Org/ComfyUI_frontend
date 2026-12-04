@@ -70,6 +70,12 @@ export interface TemplateInfo {
    * Logo overlays to display on the template thumbnail.
    */
   logos?: LogoInfo[]
+  /** The graph in catalog media, when the template comes from the catalog. */
+  workflowUrl?: string
+  /** SHA-256 of the graph in catalog media. */
+  workflowSha256?: string
+  /** One or two thumbnails in catalog media. Empty when the static thumbnails are current. */
+  thumbnailUrls?: string[]
 }
 
 export enum TemplateIncludeOnDistributionEnum {
