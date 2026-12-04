@@ -1124,7 +1124,8 @@ const editableWorkflowId = computed(() => {
 function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
-  previousWorkflowId: string | null
+  previousWorkflowId: string | null,
+  adoptedThreadId?: string
 ): void {
   if (sent === undefined) return
   const tab = originWorkflow(sent)
@@ -1150,7 +1151,8 @@ function onWorkflowAdopted(
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
-      sent.id === undefined ? 'minted' : 'active_tab'
+      sent.id === undefined ? 'minted' : 'active_tab',
+      adoptedThreadId
     )
   }
 }
@@ -1232,17 +1234,20 @@ function observeAgentEvent(event: AgentWsEvent): void {
   registerAgentRunJobOwner(event)
 }
 
-const pendingSendChatVersions = new Map<string, number>()
+const pendingSendChatVersions = new Map<
+  string,
+  { workflowId: string | undefined; version: number }
+>()
 
 function recordSendChatVersion(
   clientMessageId: string,
   workflow: ComfyWorkflow | undefined
 ): void {
   const workflowId = workflow ? cloudIdFor(workflow) : undefined
-  pendingSendChatVersions.set(
-    clientMessageId,
-    workflowId === undefined ? 0 : openChats.versionFor(workflowId)
-  )
+  pendingSendChatVersions.set(clientMessageId, {
+    workflowId,
+    version: workflowId === undefined ? 0 : openChats.versionFor(workflowId)
+  })
 }
 
 const modelSelectionStore = useAgentModelSelectionStore()
@@ -1311,11 +1316,13 @@ const {
   onBackgroundTurnAccepted: (ack, text, workflowId, sendId) => {
     if (history.isDeleted(ack.thread_id)) return
     if (workflowId !== undefined) {
-      const expectedVersion = pendingSendChatVersions.get(sendId)
-      if (expectedVersion === undefined)
-        openChats.remember(workflowId, ack.thread_id)
-      else
+      const recorded = pendingSendChatVersions.get(sendId)
+      if (recorded === undefined) openChats.remember(workflowId, ack.thread_id)
+      else {
+        const expectedVersion =
+          recorded.workflowId === workflowId ? recorded.version : 0
         openChats.rememberIfCurrent(workflowId, ack.thread_id, expectedVersion)
+      }
     }
     history.rememberSession({
       id: ack.thread_id,
@@ -1786,8 +1793,11 @@ function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
       tracking.mode === 'retained' &&
       data.thread_id === threadId.value &&
       toRaw(agentPanelStore.targetTracking) === tracking
-    )
+    ) {
       agentPanelStore.setWorkflowTarget(tab)
+      if (turnId !== null && data.thread_id !== undefined)
+        conversationStore.recordThreadWorkflow(data.thread_id, data.workflow_id)
+    }
   }
   const result = activeTabChain.then(() =>
     onAgentActiveTab(data, generation, turnId, takeTarget)
@@ -2294,15 +2304,27 @@ function showBlankChatForVisibleWorkflow(): void {
   agentPanelStore.startFollowingVisibleWorkflow()
 }
 
+function knownWorkflowIdForChat(id: string): string | undefined {
+  if (threadId.value === id && conversationStore.latestWorkflowId !== undefined)
+    return conversationStore.latestWorkflowId
+  const knownWorkflowId =
+    conversationStore.recallKnownChat(id)?.latestWorkflowId
+  if (knownWorkflowId !== undefined) return knownWorkflowId
+  return history.sessions.find((session) => session.id === id)?.workflowId
+}
+
 function rememberedOpenChatFor(workflowId: string): string | undefined {
   const id = openChats.recall(workflowId)
   return id !== undefined && !history.isDeleted(id) ? id : undefined
 }
 
 function hasChatFor(workflowId: string): boolean {
+  if (history.sessionsFor(workflowId).length > 0) return true
+  const remembered = rememberedOpenChatFor(workflowId)
+  if (remembered === undefined) return false
+  const rememberedWorkflowId = knownWorkflowIdForChat(remembered)
   return (
-    rememberedOpenChatFor(workflowId) !== undefined ||
-    history.sessionsFor(workflowId).length > 0
+    rememberedWorkflowId === undefined || rememberedWorkflowId === workflowId
   )
 }
 
@@ -2326,6 +2348,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   currentThreadId: () => threadId.value,
   chatsFor: history.sessionsFor,
   openChatFor: rememberedOpenChatFor,
+  workflowIdForChat: knownWorkflowIdForChat,
   forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
@@ -2341,8 +2364,15 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   loadThread,
   isThreadMissing: (id) => isThreadDeleted(id) || history.isDeleted(id),
   showBlankChat: showBlankChatForVisibleWorkflow,
-  trackThreadStarted: () =>
-    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' }),
+  trackThreadStarted: () => {
+    if (
+      !conversationStore.hasPendingSendForBlankChat(
+        conversationStore.activeBlankChatId
+      )
+    )
+      provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
+  },
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -2357,14 +2387,20 @@ const {
 } = workflowChatFollow
 
 watch(
-  [threadId, boundWorkflowId, editableWorkflowId],
+  [
+    threadId,
+    boundWorkflowId,
+    editableWorkflowId,
+    () => conversationStore.latestWorkflowId
+  ],
   ([id, workflowId, targetWorkflowId]) => {
     if (
       id !== null &&
       workflowId !== null &&
       (workflowId === targetWorkflowId ||
         (selectedTarget.value !== null &&
-          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId))
+          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId)) &&
+      knownWorkflowIdForChat(id) === workflowId
     )
       openChats.remember(workflowId, id)
   },
@@ -2375,11 +2411,12 @@ watch(
   threadId,
   (id, previousId) => {
     if (id === null || previousId !== null) return
+    if (workflowChatFollow.isOpeningThread(id)) return
     const title = provisionalTitles.value.get(
       conversationStore.activeBlankChatId
     )
     if (title === undefined) return
-    if (!workflowChatFollow.isOpeningThread(id)) history.rename(id, title)
+    history.rename(id, title)
     provisionalTitles.value.delete(conversationStore.activeBlankChatId)
   },
   { immediate: true, flush: 'sync' }

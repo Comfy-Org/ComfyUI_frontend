@@ -17669,4 +17669,75 @@ describe('useAgentSession discardThread', () => {
       session.stop()
     }
   )
+
+  it('passes ack.thread_id on background workflow adoption and attributes reportWorkflowBound without clobbering the foreground thread', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [
+      historyRow(1, 'user', 'turn-fg', 'Foreground prompt', undefined, 'wf-fg')
+    ])
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage, getMessages }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
+        adopted
+      }
+    })
+    session.start()
+
+    const sendPromise = session.sendMessage('Background prompt')
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    await session.loadThread('th-fg', () => true)
+    expect(useAgentConversationStore().threadId).toBe('th-fg')
+
+    const trackWorkflowBound = vi.mocked(
+      telemetryProvider.trackAgentWorkflowBound
+    )
+    trackWorkflowBound.mockClear()
+
+    session.reportWorkflowBound('wf-fg', null, 'restored')
+    expect(trackWorkflowBound).toHaveBeenCalledExactlyOnceWith({
+      thread_id: 'th-fg',
+      workflow_id: 'wf-fg',
+      prev_workflow_id: null,
+      bind_source: 'restored'
+    })
+    trackWorkflowBound.mockClear()
+
+    resolvePost({
+      thread_id: 'th-bg',
+      message_id: 'msg-bg',
+      workflow_id: 'wf-bg'
+    })
+    await sendPromise
+
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-bg',
+      expect.objectContaining({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
+      null,
+      'th-bg'
+    )
+
+    session.reportWorkflowBound('wf-bg', null, 'active_tab', 'th-bg')
+    expect(trackWorkflowBound).toHaveBeenCalledExactlyOnceWith({
+      thread_id: 'th-bg',
+      workflow_id: 'wf-bg',
+      prev_workflow_id: null,
+      bind_source: 'active_tab'
+    })
+
+    trackWorkflowBound.mockClear()
+    session.reportWorkflowBound('wf-fg', null, 'restored')
+    expect(trackWorkflowBound).not.toHaveBeenCalled()
+
+    session.stop()
+  })
 })
