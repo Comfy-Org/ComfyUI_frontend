@@ -87,12 +87,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const steps = computed<CoachStep[]>(() =>
     isRunning(state.value) ? state.value.steps : []
   )
-  /**
-   * Which tour owns the screen — true from the moment one is committed, not
-   * from the moment it has something to show. The gap between those two is the
-   * intro preview, and anything asking whether the screen is free has to be
-   * told about it.
-   */
   const activeTour = computed<EntryPath | null>(() =>
     state.value.phase === 'idle' ? null : state.value.tour
   )
