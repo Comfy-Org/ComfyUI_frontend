@@ -1,4 +1,4 @@
-# ADR-GRAPH-LOAD-0057: Serialize Graph Mutation and Scope Hook Re-entry to Its Dispatch
+# ADR-GRAPH-LOAD-serialize-graph-mutation-and-scope-hook-re-entry-to-its-dispatch: Serialize Graph Mutation and Scope Hook Re-entry to Its Dispatch
 
 Date: 2026-11-17
 

@@ -1,4 +1,4 @@
-# ADR-SUBGRAPH-LIFETIME-0064: Own core work through callback completion
+# ADR-SUBGRAPH-LIFETIME-own-core-work-through-callback-completion: Own core work through callback completion
 
 Date: 2026-11-27
 

@@ -189,7 +189,7 @@ the failure. A constructor name or a claim that the state is impossible is not
 an exception.
 
 The `useApp` boot-order exception and its handler are documented in
-[ADR-BOOTSTRAP-0044](../adr/BOOTSTRAP-0044-initialization-contracts.md).
+[ADR-BOOTSTRAP-initialization-contracts](../adr/BOOTSTRAP-initialization-contracts.md).
 
 Do not replace a throw with `assert` just to pass lint. `assert` throws only in
 development; its reporter does not stop production execution. A caller must

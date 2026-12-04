@@ -1,4 +1,4 @@
-# ADR-BOOTSTRAP-0044: Initialization contracts
+# ADR-BOOTSTRAP-initialization-contracts: Initialization contracts
 
 Date: 2026-10-13
 

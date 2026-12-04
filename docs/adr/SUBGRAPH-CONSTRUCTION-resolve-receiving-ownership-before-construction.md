@@ -1,4 +1,4 @@
-# ADR-SUBGRAPH-CONSTRUCTION-0063: Resolve receiving ownership before construction
+# ADR-SUBGRAPH-CONSTRUCTION-resolve-receiving-ownership-before-construction: Resolve receiving ownership before construction
 
 Date: 2026-11-27
 
@@ -38,7 +38,7 @@ metadata remains available.
 
 Required conversion checks every member's availability before constructing any
 member. Construction receipts remain owned through callback-bearing expansion,
-as described in [ADR-SUBGRAPH-LIFETIME-0064](./SUBGRAPH-LIFETIME-0064-own-core-work-through-callback-completion.md).
+as described in [ADR-SUBGRAPH-LIFETIME-own-core-work-through-callback-completion](./SUBGRAPH-LIFETIME-own-core-work-through-callback-completion.md).
 The follower classifies recovery from the actual construction outcome and
 builds a replacement before removing the incumbent shell. Its existing graph
 identity, live layout, and remote-write provenance remain authoritative.
