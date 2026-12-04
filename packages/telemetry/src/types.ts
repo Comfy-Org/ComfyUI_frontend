@@ -778,7 +778,16 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED
       readonly properties:
         | {
-            readonly reason: 'no_verdict' | 'empty_workflow'
+            readonly reason:
+              | 'no_verdict'
+              | 'empty_workflow'
+              | 'unreachable'
+              | 'busy'
+              | 'workspace'
+              | 'too_big'
+              | 'outdated'
+              | 'unreadable'
+              | 'switched_off'
           }
         | {
             readonly reason: 'unreadable_model_loader'
@@ -867,6 +876,13 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'help_center'
+    | 'selection_toolbox'
+    | 'job_failure'
+    | 'node_search'
+    | 'template_search'
+    | 'model_search'
+    | 'download_failure'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
@@ -1172,6 +1188,8 @@ export type AgentInputMethod =
   | 'suggestion'
   | 'edited'
   | 'error_context'
+  | 'selection_toolbox'
+  | 'selection_toolbox_suggestion'
 /**
  * A starter prompt by the slot it occupies in the empty state, not by the text
  * it shows: the copy is owned elsewhere and changes without the funnel
@@ -1185,6 +1203,7 @@ export type AgentStarterPromptId =
   | 'slot_3'
   | 'slot_4'
   | 'slot_5'
+  | 'fix_issues'
   | 'unregistered'
 /**
  * Where the free-use notice was placed, for the DES-1221 placement experiment.
@@ -1452,7 +1471,6 @@ export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
-  | 'retired'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1461,6 +1479,16 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
+}
+/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+  reason: 'retired'
 }
 export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
   from: AgentRunMode['mode']
@@ -1552,6 +1580,28 @@ export interface WidgetFavoriteToggledMetadata {
   source: 'right_side_panel'
 }
 
+/** PostHog variant keys of `$feature/prompt-editor-surface`. */
+export type PromptEditorSurfaceVariant = 'control' | 'panel'
+interface PromptEditorExperimentMetadata {
+  '$feature/prompt-editor-surface': PromptEditorSurfaceVariant
+}
+export interface PromptEditorExposureMetadata
+  extends Record<string, unknown>, PromptEditorExperimentMetadata {
+  variant: PromptEditorSurfaceVariant
+}
+/** An expanded text widget editor; `focus_view` is the full-screen dialog opened from the prompt panel. */
+export interface PromptEditorOpenedMetadata
+  extends Record<string, unknown>, Partial<PromptEditorExperimentMetadata> {
+  surface: 'dialog' | 'panel'
+  trigger: 'expand_button' | 'focus_view'
+}
+export interface PromptEditorClosedMetadata extends PromptEditorOpenedMetadata {
+  end_reason: 'close' | 'pagehide'
+  duration_ms: number
+  input_count: number
+  node_switch_count: number
+}
+
 /**
  * Fired once per duplicate link dropped during workflow load, when the loser
  * has a *different origin* from the survivor — i.e. a connection the file
@@ -1596,6 +1646,36 @@ export interface NamedValuesShadowDiffSummaryMetadata {
   distinct_pack_ids: string[]
 }
 
+export type VersionUpdateSurface =
+  | 'red_dot'
+  | 'whats_new_popup'
+  | 'release_toast'
+
+export type VersionUpdateSurfaceAction =
+  | 'changelog_opened'
+  | 'skipped'
+  | 'whats_new_seen'
+  | 'update_clicked'
+
+/**
+ * Version-update surface shown metadata
+ */
+export interface VersionUpdateSurfaceShownMetadata {
+  surface: VersionUpdateSurface
+  release_version: string
+  current_version: string
+  attention: 'low' | 'medium' | 'high'
+}
+
+/**
+ * Version-update surface resolved metadata
+ */
+export interface VersionUpdateSurfaceResolvedMetadata {
+  surface: VersionUpdateSurface
+  release_version: string
+  action: VersionUpdateSurfaceAction
+}
+
 /**
  * Help center opened metadata
  */
@@ -1615,6 +1695,7 @@ export interface HelpResourceClickedMetadata {
     | 'manager'
     | 'release_notes'
     | 'status'
+    | 'agent'
   is_external: boolean
   source:
     | 'menu'
@@ -1938,6 +2019,13 @@ export interface TelemetryProvider {
   // Template filter tracking events
   trackTemplateFilterChanged?(metadata: TemplateFilterMetadata): void
 
+  trackVersionUpdateSurfaceShown?(
+    metadata: VersionUpdateSurfaceShownMetadata
+  ): void
+  trackVersionUpdateSurfaceResolved?(
+    metadata: VersionUpdateSurfaceResolvedMetadata
+  ): void
+
   // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
   trackHelpResourceClicked?(metadata: HelpResourceClickedMetadata): void
@@ -2010,6 +2098,9 @@ export interface TelemetryProvider {
   trackAgentRunApprovalRecoveryOutcome?(
     metadata: AgentRunApprovalRecoveryOutcomeMetadata
   ): void
+  trackAgentRunApprovalRecoverySkipped?(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void
   trackAgentRunModeChanged?(metadata: AgentRunModeChangedMetadata): void
   trackAgentThreadStarted?(metadata: AgentThreadStartedMetadata): void
   trackAgentConsentNotOffered?(metadata: AgentConsentNotOfferedMetadata): void
@@ -2019,6 +2110,10 @@ export interface TelemetryProvider {
 
   // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
+
+  trackPromptEditorExposure?(metadata: PromptEditorExposureMetadata): void
+  trackPromptEditorOpened?(metadata: PromptEditorOpenedMetadata): void
+  trackPromptEditorClosed?(metadata: PromptEditorClosedMetadata): void
 
   // Named values shadow-diff diagnostics
   trackNamedValuesShadowDiffMismatch?(
@@ -2209,6 +2304,8 @@ export const TelemetryEvents = {
     'app:agent_run_approval_recovery_attempted',
   AGENT_RUN_APPROVAL_RECOVERY_OUTCOME:
     'app:agent_run_approval_recovery_outcome',
+  AGENT_RUN_APPROVAL_RECOVERY_SKIPPED:
+    'app:agent_run_approval_recovery_skipped',
   AGENT_RUN_MODE_CHANGED: 'app:agent_run_mode_changed',
   AGENT_THREAD_STARTED: 'app:agent_thread_started',
   AGENT_CONSENT_NOT_OFFERED: 'app:agent_consent_not_offered',
@@ -2219,12 +2316,19 @@ export const TelemetryEvents = {
   // Right Side Panel Widget Favorites
   WIDGET_FAVORITE_TOGGLED: 'app:widget_favorite_toggled',
 
+  PROMPT_EDITOR_EXPOSURE: 'app:prompt_editor_exposure',
+  PROMPT_EDITOR_OPENED: 'app:prompt_editor_opened',
+  PROMPT_EDITOR_CLOSED: 'app:prompt_editor_closed',
+
   // Named Values Shadow Diff (Comfy.Workflow.NamedValuesRestore diagnostics)
   NAMED_VALUES_SHADOW_DIFF_MISMATCH: 'app:named_values_shadow_diff_mismatch',
   NAMED_VALUES_SHADOW_DIFF_SUMMARY: 'app:named_values_shadow_diff_summary',
 
   // Link deduplication diagnostics
   LINK_DEDUP_DROP: 'app:link_dedup_drop',
+
+  VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
+  VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
 
   // Page View
   PAGE_VIEW: 'app:page_view',
@@ -2334,9 +2438,14 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
+  | PromptEditorExposureMetadata
+  | PromptEditorOpenedMetadata
+  | PromptEditorClosedMetadata
   | NamedValuesShadowDiffMismatchMetadata
   | NamedValuesShadowDiffSummaryMetadata
   | LinkDedupDropMetadata
+  | VersionUpdateSurfaceShownMetadata
+  | VersionUpdateSurfaceResolvedMetadata
   | HelpCenterOpenedMetadata
   | HelpResourceClickedMetadata
   | HelpCenterClosedMetadata

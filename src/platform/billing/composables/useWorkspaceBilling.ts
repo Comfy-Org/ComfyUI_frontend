@@ -19,8 +19,8 @@ import { t } from '@/i18n'
 import { useBillingPlans } from '@/platform/billing/subscription/composables/useBillingPlans'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
-import { createBillingPortalReporter } from '@/platform/telemetry/utils/billingPortalTelemetry'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
 import type {
   BillingBalanceResponse,
   BillingStatusResponse,
@@ -260,6 +260,8 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       effectiveBalanceMicros:
         data.effective_balance_micros ?? data.amount_micros,
       effectiveBalanceAuthoritative: data.effective_balance_authoritative,
+      pendingChargesCents:
+        data.pending_charges_cents ?? data.pending_charges_micros,
       prepaidBalanceMicros: data.prepaid_balance_micros ?? 0,
       cloudCreditBalanceMicros: data.cloud_credit_balance_micros ?? 0,
       cloudCreditDisplayBalanceCents: data.cloud_credit_display_balance_cents,

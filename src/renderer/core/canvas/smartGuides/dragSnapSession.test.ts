@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
@@ -61,6 +62,11 @@ function groupScene() {
   group.size = [400, 400]
   graph.add(group)
 
+  const otherGroup = new LGraphGroup('Other')
+  otherGroup.pos = [2000, 2000]
+  otherGroup.size = [300, 250]
+  graph.add(otherGroup)
+
   const child = new LGraphNode('Child')
   child.pos = [50, 100]
   child.size = [150, 60]
@@ -83,6 +89,90 @@ function groupScene() {
   group.recomputeInsideNodes()
   return { graph, group, child, dragged, outside, canvas: canvasFor(graph) }
 }
+
+function subgraphScene(side: 'input' | 'output') {
+  const slot = [{ name: 'io', type: 'STRING' }]
+  const subgraph = createTestSubgraph(
+    side === 'input' ? { inputs: slot } : { outputs: slot }
+  )
+  const bar = side === 'input' ? subgraph.inputNode : subgraph.outputNode
+  bar.pos = [0, 0]
+  bar.arrange()
+
+  const wired = new LGraphNode('Wired')
+  wired.size = [150, 60]
+  subgraph.add(wired)
+  if (side === 'input') {
+    wired.addInput('in', 'STRING')
+    subgraph.inputNode.slots[0].connect(wired.inputs[0], wired)
+  } else {
+    wired.addOutput('out', 'STRING')
+    subgraph.outputNode.slots[0].connect(wired.outputs[0], wired)
+  }
+  const wiredSlotY = () =>
+    (side === 'input' ? wired.getInputPos(0) : wired.getOutputPos(0))[1]
+
+  const neighbour = new LGraphNode('Neighbour')
+  neighbour.pos = [-400, bar.boundingRect[1] + 3]
+  neighbour.size = [150, 60]
+  subgraph.add(neighbour)
+
+  function placeWired(slotOffset: number) {
+    wired.pos = [600, 0]
+    wired.updateArea()
+    wired.pos = [600, bar.slots[0].pos[1] - wiredSlotY() + slotOffset]
+    wired.updateArea()
+  }
+  return { bar, placeWired, canvas: canvasFor(subgraph) }
+}
+
+describe.for(['input', 'output'] as const)('a subgraph %s bar', (side) => {
+  it('snaps to straighten its wire', () => {
+    const { canvas, bar, placeWired } = subgraphScene(side)
+    placeWired(250)
+    const snap = providerWith(defaults).move(canvas, [bar])
+    expect(snap?.offset({ x: 0, y: 246 }, free).y).toBe(250)
+  })
+
+  it('does not snap to node edges', () => {
+    const { canvas, bar, placeWired } = subgraphScene(side)
+    placeWired(500)
+    const snap = providerWith(defaults).move(canvas, [bar])
+    expect(snap?.offset({ x: 0, y: 0 }, free).y).toBe(0)
+  })
+
+  it.for(['panel', 'node'] as const)(
+    'repeats a 30 px horizontal gap when dragging the %s',
+    (dragged) => {
+      const subgraph = createTestSubgraph({})
+      const bar = side === 'input' ? subgraph.inputNode : subgraph.outputNode
+      const other = side === 'input' ? subgraph.outputNode : subgraph.inputNode
+      other.pos = [4000, 4000]
+      bar.pos = [0, 0]
+      bar.arrange()
+      const [x, y, width] = bar.boundingRect
+      const first = new LGraphNode('First')
+      const second = new LGraphNode('Second')
+      first.pos = [x + width + 30, y]
+      second.pos = [first.pos[0] + 150 + 30, y]
+      for (const node of [first, second]) {
+        node.size = [150, 60]
+        subgraph.add(node)
+        node.updateArea()
+      }
+
+      const item = dragged === 'panel' ? bar : second
+      const canvas = canvasFor(subgraph)
+      const snap = providerWith(defaults).move(canvas, [item])
+      expect(snap?.offset({ x: 4, y: 0 }, free).x).toBe(0)
+      const unsnapped = providerWith({ ...defaults, spacing: false }).move(
+        canvas,
+        [item]
+      )
+      expect(unsnapped?.offset({ x: 4, y: 0 }, free).x).toBe(4)
+    }
+  )
+})
 
 describe('createSmartGuidesProvider move', () => {
   it('snaps a node to straighten its wire to a fixed reroute', () => {
@@ -143,4 +233,42 @@ describe('createSmartGuidesProvider resize', () => {
     })
     expect(out?.width).toBe(200)
   })
+
+  it.for([
+    {
+      name: 'a group matches another group',
+      resized: 'group',
+      bounds: { x: 0, y: 0, width: 297, height: 400 },
+      width: 300
+    },
+    {
+      name: 'a group ignores a node',
+      resized: 'group',
+      bounds: { x: 0, y: 0, width: 152, height: 400 },
+      width: 152
+    },
+    {
+      name: 'a node matches another node',
+      resized: 'dragged',
+      bounds: { x: 600, y: 105, width: 147, height: 60 },
+      width: 150
+    },
+    {
+      name: 'a node ignores a group',
+      resized: 'dragged',
+      bounds: { x: 600, y: 105, width: 297, height: 60 },
+      width: 297
+    }
+  ] as const)(
+    'matches widths of its own kind only: $name',
+    ({ resized, bounds, width }) => {
+      const scene = groupScene()
+      const snap = providerWith(defaults).resize(scene.canvas, scene[resized])
+      const out = snap?.resize(bounds, 'SE', {
+        ...free,
+        min: { width: 0, height: 0 }
+      })
+      expect(out?.width).toBe(width)
+    }
+  )
 })

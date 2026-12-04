@@ -1,11 +1,11 @@
-import type { JobListItem } from '@comfyorg/api-client/jobTypes'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { createToastId } from '@/types/toastId'
 
 import type { FollowedBuild } from './platformFrameBuild'
@@ -87,6 +87,21 @@ describe('build notices', () => {
       title: 'Building portrait-upscale',
       description: 'This takes a few minutes. You can keep working.'
     })
+  })
+
+  it('names the Build, not the deployment, when Platform sends one', () => {
+    noticeBuildStarted(followed({ buildName: 'Flux Studio' }), createToastId())
+
+    expect(onlyToast().title).toBe('Building Flux Studio')
+  })
+
+  it('names a new deployment that has no name yet New deployment', () => {
+    noticeBuildStarted(
+      followed({ kind: 'new', deploymentId: '', deploymentName: '' }),
+      createToastId()
+    )
+
+    expect(onlyToast().title).toBe('Building New deployment')
   })
 
   it('replaces the earlier notice for the same build', () => {

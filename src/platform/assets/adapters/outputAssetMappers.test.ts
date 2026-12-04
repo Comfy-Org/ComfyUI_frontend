@@ -7,7 +7,7 @@ import {
   isImageResult,
   isVideoResult,
   resultItemSupportsPreview
-} from '@/utils/resultItem'
+} from '@comfyorg/api-client/results/resultItem'
 
 import {
   mapInputFileToAssetItem,

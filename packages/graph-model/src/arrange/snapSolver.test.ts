@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildSnapIndex, snapMove, snapResize } from './snapSolver'
 import type { VisualBox } from './arrange'
 
-import type { SnapOptions } from './snapSolver'
+import type { ResizeEdges, SnapOptions } from './snapSolver'
 
 function box(
   x: number,
@@ -184,15 +184,24 @@ describe('snapMove', () => {
     expect(guides.filter((g) => g.kind === 'gap')).toHaveLength(2)
   })
 
-  it('draws one alignment line per axis, spanning only to the nearest aligned box', () => {
-    const index = buildSnapIndex(
-      [box(100, 0, 100, 60), box(100, 1000, 100, 60)],
-      edgesOnly
-    )
-    expect(
-      snapMove(index, box(104, 300, 100, 50), { threshold }).guides
-    ).toEqual([{ kind: 'line', axis: 'x', at: 100, from: 0, to: 350 }])
-  })
+  it.for([
+    {
+      name: 'listed first',
+      targets: [box(100, 0, 100, 60), box(100, 1000, 100, 60)]
+    },
+    {
+      name: 'listed last',
+      targets: [box(100, 1000, 100, 60), box(100, 0, 100, 60)]
+    }
+  ])(
+    'draws one alignment line per axis, spanning only to the nearest aligned box when it is $name',
+    ({ targets }) => {
+      const index = buildSnapIndex(targets, edgesOnly)
+      expect(
+        snapMove(index, box(104, 300, 100, 50), { threshold }).guides
+      ).toEqual([{ kind: 'line', axis: 'x', at: 100, from: 0, to: 350 }])
+    }
+  )
 
   it.for([
     {
@@ -278,6 +287,63 @@ describe('snapResize', () => {
     )
     expect(snapped.x).toBe(100)
     expect(snapped.x + snapped.width).toBe(400)
+  })
+
+  it.for([
+    {
+      name: 'a dragged right edge matches a width',
+      moving: box(50, 300, 236, 80),
+      edges: { x: 'right' },
+      expected: { x: 50, width: 240 }
+    },
+    {
+      name: 'a dragged left edge matches a width',
+      moving: box(166, 300, 234, 80),
+      edges: { x: 'left' },
+      expected: { x: 160, width: 240 }
+    },
+    {
+      name: 'a dragged bottom edge matches a height',
+      moving: box(50, 300, 100, 127),
+      edges: { y: 'bottom' },
+      expected: { y: 300, height: 130 }
+    },
+    {
+      name: 'a dragged top edge matches a height',
+      moving: box(50, 295, 100, 135),
+      edges: { y: 'top' },
+      expected: { y: 300, height: 130 }
+    }
+  ] satisfies {
+    name: string
+    moving: VisualBox
+    edges: ResizeEdges
+    expected: Partial<VisualBox>
+  }[])('$name', ({ moving, edges, expected }) => {
+    const unalignable = box(1000, 1000, 240, 130)
+    const index = buildSnapIndex([unalignable], edgesOnly, {
+      movingStart: moving,
+      resize: { edges, targets: [unalignable] }
+    })
+    expect(snapResize(index, moving, edges, { threshold }).box).toMatchObject(
+      expected
+    )
+  })
+
+  it('measures against the nearest box that has the matched width', () => {
+    const moving = box(50, 300, 236, 80)
+    const farther = box(3000, 3000, 240, 60)
+    const nearer = box(1000, 1000, 240, 130)
+    const index = buildSnapIndex([farther, nearer], edgesOnly, {
+      movingStart: moving,
+      resize: { edges: { x: 'right' }, targets: [farther, nearer] }
+    })
+    expect(
+      snapResize(index, moving, { x: 'right' }, { threshold }).guides
+    ).toEqual([
+      { kind: 'size', axis: 'x', from: 50, to: 290, cross: 300 },
+      { kind: 'size', axis: 'x', from: 1000, to: 1240, cross: 1000 }
+    ])
   })
 
   it('ignores a snap that would shrink the box below its minimum size', () => {
