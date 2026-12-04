@@ -341,9 +341,7 @@ test.describe(
 
           await test.step('choose a workflow', async () => {
             const templateId = await firstPinnedTemplateOnScreen(page)
-            await page
-              .getByTestId(`${CARD_TESTID_PREFIX}${templateId}`)
-              .click()
+            await page.getByTestId(`${CARD_TESTID_PREFIX}${templateId}`).click()
             await expect(screen).toBeHidden()
           })
 
