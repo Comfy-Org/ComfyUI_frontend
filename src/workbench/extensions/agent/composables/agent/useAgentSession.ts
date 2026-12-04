@@ -1171,22 +1171,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  async function prepareSendTarget(
-    text: string,
-    origin: TurnOrigin,
-    generation: number
-  ): Promise<boolean> {
-    const result = await Promise.race([
-      workflow?.prepare?.(origin).catch(() => false),
+  async function prepareWorkflow(origin: TurnOrigin): Promise<boolean | void> {
+    if (!workflow?.prepare) return
+    return await Promise.race([
+      workflow.prepare(origin).catch(() => false),
       new Promise<false>((resolve) =>
         setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
       )
     ])
-    if (generation !== loadGeneration) return false
-    const ambiguous = result === true
-    workflow?.onPrepared?.(ambiguous)
-    if (ambiguous) recordRefusedSend(text, 'agent.ambiguousWorkflowTarget')
-    return !ambiguous
   }
 
   function recordRefusedSend(text: string, noticeKey: string): void {
@@ -1210,6 +1202,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (!lacksCanvasForRemint(wfContext, draft)) return false
     recordRefusedSend(text, 'agent.canvasNotReadyForSend')
     return true
+  }
+
+  function preparedTarget(
+    text: string,
+    origin: TurnOrigin,
+    originContext: WorkflowTurnContext | undefined,
+    ambiguous: boolean
+  ) {
+    workflow?.onPrepared?.(ambiguous)
+    if (ambiguous) {
+      recordRefusedSend(text, 'agent.ambiguousWorkflowTarget')
+      return
+    }
+    const wfContext = workflow?.current(origin)
+    const draft = workflow?.draft?.(origin)
+    if (refusesTarget(text, originContext, wfContext, draft)) return
+    return { wfContext, draft }
   }
 
   function postTurn(
@@ -1631,10 +1640,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     let sentContext: WorkflowTurnContext | undefined
     let accepted = false
     try {
-      if (!(await prepareSendTarget(text, origin, generation))) return false
-      const wfContext = workflow?.current(origin)
-      const draft = workflow?.draft?.(origin)
-      if (refusesTarget(text, originContext, wfContext, draft)) return false
+      const ambiguous = await prepareWorkflow(origin)
+      if (generation !== loadGeneration) return false
+      const target = preparedTarget(
+        text,
+        origin,
+        originContext,
+        ambiguous === true
+      )
+      if (!target) return false
+      const { wfContext, draft } = target
       sentContext = wfContext
       const input = buildPostInput(
         threadAtSend,
