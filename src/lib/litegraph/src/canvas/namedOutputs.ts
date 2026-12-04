@@ -1,6 +1,7 @@
 import type {
   LGraph,
   LGraphNode,
+  LLink,
   Subgraph,
   SubgraphInput,
   SubgraphNode
@@ -9,6 +10,7 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
 import { groupBy } from 'es-toolkit'
 
@@ -128,45 +130,64 @@ export function connectWithHiddenLink(
     const name =
       getOutputName(outputGraph, output.nodeId, output.slot) ??
       slotDisplayName(outputSlot)
-    const created: { subgraph: Subgraph; input: SubgraphInput }[] = []
-    let target = { graph, node: inputNode, slot: inputSlot }
-    for (const level of chain.slice(0, depth)) {
-      const subgraphInput = level.subgraph.addInput(
+    const levels = chain.slice(0, depth).map((level) => ({
+      ...level,
+      input: level.subgraph.addInput(
         nextUniqueName(
           name,
           level.subgraph.inputs.map(({ name }) => name)
         ),
         String(outputSlot.type)
       )
-      created.push({ subgraph: level.subgraph, input: subgraphInput })
-      const innerLink = subgraphInput.connect(target.slot, target.node)
-      const hostInput = hostInputOf(level.host, subgraphInput)
-      if (!innerLink || !hostInput) break
-      hideWithName(target.graph, innerLink.id, name)
-      target = { graph: level.graph, node: level.host, slot: hostInput }
-    }
-    const link =
-      target.graph === outputGraph
-        ? outputNode.connectSlots(
-            outputSlot,
-            target.node,
-            target.slot,
-            undefined
-          )
-        : undefined
-    if (!link) {
-      for (const { subgraph, input } of created.reverse())
-        subgraph.removeInput(input)
+    }))
+    const links = linkThroughLevels(
+      (node, slot) =>
+        outputNode.connectSlots(outputSlot, node, slot, undefined) ?? undefined,
+      outputGraph,
+      levels,
+      { graph, node: inputNode, slot: inputSlot }
+    )
+    if (!links) {
+      for (const { subgraph, input } of levels) subgraph.removeInput(input)
       return
     }
     const names = useOutputNameStore()
     const scope = graphScopeOf(outputGraph)
     if (!names.getName(scope, output.nodeId, output.slot))
       names.setName(scope, output.nodeId, output.slot, name)
-    hideWithName(outputGraph, link.id, name)
+    for (const { graph, link } of links) hideWithName(graph, link.id, name)
     connected = true
   })
   return connected
+}
+
+type ConnectTo = (node: LGraphNode, slot: INodeInputSlot) => LLink | undefined
+
+interface LinkedLevel {
+  graph: LGraph
+  link: LLink
+}
+
+function linkThroughLevels(
+  connectFromOutput: ConnectTo,
+  outputGraph: LGraph,
+  levels: (HostLevel & { input: SubgraphInput })[],
+  target: { graph: LGraph; node: LGraphNode; slot: INodeInputSlot }
+): LinkedLevel[] | undefined {
+  const linked: LinkedLevel[] = []
+  let connect = connectFromOutput
+  let connectGraph = outputGraph
+  for (const level of [...levels].reverse()) {
+    const hostInput = hostInputOf(level.host, level.input)
+    const link = hostInput && connect(level.host, hostInput)
+    if (!link) return
+    linked.push({ graph: connectGraph, link })
+    connect = (node, slot) => level.input.connect(slot, node)
+    connectGraph = level.subgraph
+  }
+  const link = connect(target.node, target.slot)
+  if (!link) return
+  return [...linked, { graph: target.graph, link }]
 }
 
 /** Names an output and renames its hidden links, as one undo step; a blank name clears it. */
@@ -180,12 +201,44 @@ export function setOutputName(
   const name = value.trim() || undefined
   mutateLink(host, () => {
     useOutputNameStore().setName(scope, output.nodeId, output.slot, name)
-    const presentations = useLinkPresentationStore()
-    for (const linkId of outputLinkIds(graph, output.nodeId, output.slot)) {
-      if (presentations.getPresentation(scope, linkId)?.hidden)
-        presentations.patch(scope, linkId, { label: name })
-    }
+    relabelHiddenLinks(
+      graph,
+      outputLinkIds(graph, output.nodeId, output.slot),
+      name
+    )
   })
+}
+
+function relabelHiddenLinks(
+  graph: LGraph,
+  linkIds: readonly LinkId[],
+  name: string | undefined,
+  previous?: string
+): void {
+  const scope = graphScopeOf(graph)
+  const presentations = useLinkPresentationStore()
+  for (const linkId of linkIds) {
+    const presentation = presentations.getPresentation(scope, linkId)
+    if (!presentation?.hidden) continue
+    if (previous !== undefined && presentation.label !== previous) continue
+    presentations.patch(scope, linkId, { label: name })
+    const inner = innerLinks(graph, linkId)
+    if (inner)
+      relabelHiddenLinks(inner.graph, inner.linkIds, name, presentation.label)
+  }
+}
+
+function innerLinks(
+  graph: LGraph,
+  linkId: LinkId
+): { graph: LGraph; linkIds: readonly LinkId[] } | undefined {
+  const link = graph.getLink(linkId)
+  if (!link) return
+  const node = graph.getNodeById(link.target_id)
+  if (!node?.isSubgraphNode()) return
+  const subgraphInput = node.inputs[link.target_slot]?._subgraphSlot
+  if (subgraphInput)
+    return { graph: node.subgraph, linkIds: subgraphInput.linkIds }
 }
 
 function graphLabel(graph: LGraph): string {

@@ -222,6 +222,54 @@ describe('named outputs', () => {
       expect(events).toEqual(['before', 'after'])
     })
 
+    it('renames the hidden links at every level when the root output is renamed', () => {
+      const { root, outer, inner, outerHost, innerHosts, loader, sampler } =
+        createNestedGraphs()
+      connectWithHiddenLink(
+        createHost(),
+        inner,
+        { nodeId: loader.id, slot: 0 },
+        { nodeId: sampler.id, slot: 0 },
+        root
+      )
+
+      setOutputName(
+        createHost(),
+        root,
+        { nodeId: loader.id, slot: 0 },
+        'backbone'
+      )
+
+      const label = (graph: LGraph, link: LLink | undefined) =>
+        link &&
+        useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+          ?.label
+      expect([
+        label(inner, inputLink(inner, sampler.id, 0)),
+        label(outer, inputLink(outer, innerHosts[0].id, 0)),
+        label(root, inputLink(root, outerHost.id, 0))
+      ]).toEqual(['backbone', 'backbone', 'backbone'])
+    })
+
+    it('keeps the input connected and adds no subgraph inputs when an enclosing level refuses', () => {
+      const { root, outer, inner, loader, sampler } = createNestedGraphs()
+      const local = createTestNode(inner, [], ['MODEL'], 'Local')
+      local.connect(0, sampler, 0)
+      loader.onConnectOutput = () => false
+
+      const connected = connectWithHiddenLink(
+        createHost(),
+        inner,
+        { nodeId: loader.id, slot: 0 },
+        { nodeId: sampler.id, slot: 0 },
+        root
+      )
+
+      expect(connected).toBe(false)
+      expect(inputLink(inner, sampler.id, 0)?.origin_id).toBe(local.id)
+      expect([inner.inputs, outer.inputs]).toEqual([[], []])
+    })
+
     it('offers no enclosing-graph outputs when a subgraph has several instances', () => {
       const { inner, sampler } = createNestedGraphs(2)
 
