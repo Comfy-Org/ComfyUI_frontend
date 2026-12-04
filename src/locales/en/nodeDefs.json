@@ -10472,7 +10472,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "Blur Image",
+    "display_name": "Blur Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -10486,6 +10486,7 @@
     },
     "outputs": {
       "0": {
+        "name": "blurred",
         "tooltip": null
       }
     }
