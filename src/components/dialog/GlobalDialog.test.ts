@@ -364,7 +364,7 @@ describe('GlobalDialog', () => {
       title: 'Settings',
       component: Body
     })
-    await screen.findByRole('dialog', { name: 'Settings' })
+    const settings = await screen.findByRole('dialog', { name: 'Settings' })
     store.showDialog({
       key: 'reka-return-focus-top',
       title: 'Return focus',
@@ -377,6 +377,9 @@ describe('GlobalDialog', () => {
 
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull()
+    )
+    await waitFor(() =>
+      expect(settings).toContainElement(document.activeElement as HTMLElement)
     )
     expect(outside).not.toHaveFocus()
   })
