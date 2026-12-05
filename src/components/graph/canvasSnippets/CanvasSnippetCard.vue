@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed, onMounted, onUnmounted, provide } from 'vue'
+import { computed, onMounted, onUnmounted, provide, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -8,6 +8,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import type { CanvasSnippet } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
+import UserMessage from '@/workbench/extensions/agent/components/agent/message/UserMessage.vue'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   composerStoreKey,
@@ -15,10 +16,20 @@ import {
 } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 
-const { snippet, question, reply } = defineProps<{
+const {
+  snippet,
+  question,
+  reply,
+  title = '',
+  maxHeight,
+  editDraft = ''
+} = defineProps<{
   snippet: CanvasSnippet
   question: string
   reply?: AssistantMessage
+  title?: string
+  maxHeight?: number
+  editDraft?: string
 }>()
 const emit = defineEmits<{
   close: []
@@ -26,11 +37,22 @@ const emit = defineEmits<{
   followUp: [text: string, attachments: ComposerAttachment[]]
   answer: [askId: string, optionId: string]
   remove: []
+  edit: []
+  editDraftTaken: []
 }>()
 
 const { t } = useI18n()
 provide(composerStoreKey, useCanvasSnippetComposerStore)
 const draft = useCanvasSnippetComposerStore()
+watch(
+  () => editDraft,
+  (text) => {
+    if (!text) return
+    draft.setText(text)
+    emit('editDraftTaken')
+  },
+  { immediate: true }
+)
 
 const nodesLabel = computed(() =>
   snippet.nodeTitles.length > 1
@@ -87,15 +109,13 @@ onUnmounted(() => unregisterEscape?.())
   <section
     data-testid="canvas-snippet-card"
     :aria-label="t('agent.canvasSnippets.snippet', { nodes: nodesLabel })"
+    :style="maxHeight ? { maxHeight: `${maxHeight}px` } : undefined"
     class="pointer-events-auto flex w-80 flex-col gap-2 rounded-xl border border-border bg-background p-3 text-sm text-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in"
   >
     <header class="flex items-center gap-1">
-      <span
-        class="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground"
-      >
-        <i aria-hidden="true" class="icon-[lucide--box] size-3.5" />
-        <span class="truncate">{{ nodesLabel }}</span>
-      </span>
+      <h2 class="m-0 min-w-0 flex-1 truncate text-sm font-medium">
+        {{ title || nodesLabel }}
+      </h2>
       <Button variant="muted-textonly" size="sm" @click="emit('openInChat')">
         {{ t('agent.canvasSnippets.openInChat') }}
       </Button>
@@ -109,25 +129,31 @@ onUnmounted(() => unregisterEscape?.())
       </Button>
     </header>
 
-    <p
+    <UserMessage
+      v-if="!snippet.editing"
       data-testid="canvas-snippet-question"
-      :class="
-        cn(
-          'm-0 self-end rounded-lg bg-secondary px-2.5 py-1.5 text-sm',
-          queued && 'text-muted-foreground'
-        )
-      "
-    >
-      {{ question }}
-    </p>
+      :text="question"
+      :tags="snippet.nodeTitles"
+      :class="cn('shrink-0 pl-8', queued && 'opacity-70')"
+    />
 
     <div
-      v-if="queued"
+      v-if="queued && !snippet.editing"
       data-testid="canvas-snippet-queued"
       class="flex items-center gap-1.5 text-xs text-muted-foreground"
     >
-      <i aria-hidden="true" class="icon-[lucide--clock] size-3.5" />
+      <i aria-hidden="true" class="icon-[lucide--ellipsis] size-3.5" />
       <span class="flex-1">{{ t('agent.canvasSnippets.queuedNote') }}</span>
+      <Button
+        type="button"
+        variant="muted-textonly"
+        size="icon-sm"
+        :tooltip="t('agent.queue.edit')"
+        :aria-label="t('agent.queue.edit')"
+        @click="emit('edit')"
+      >
+        <i aria-hidden="true" class="icon-[lucide--pencil] size-3.5" />
+      </Button>
       <Button
         type="button"
         variant="muted-textonly"
@@ -143,7 +169,7 @@ onUnmounted(() => unregisterEscape?.())
     <div
       v-if="!queued"
       data-testid="canvas-snippet-reply"
-      class="flex max-h-60 flex-col gap-2 overflow-y-auto"
+      class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
     >
       <p
         v-if="!text && reply?.thinking"

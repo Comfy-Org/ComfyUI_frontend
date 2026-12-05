@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -51,12 +51,13 @@ export interface CanvasSnippet {
   read: boolean
   queueItemId?: string
   queuedText?: string
+  editing?: boolean
 }
 
 const THINK_MS = 700
 const CHUNK_MS = 70
 const HIGHLIGHT_MS = 2000
-const READ_AFTER_CLOSE_MS = 3000
+const TITLE_LENGTH = 40
 
 const setKey = (ids: readonly string[]) => [...ids].sort().join(',')
 
@@ -217,6 +218,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
       snippets.value = snippets.value.filter(
         (snippet) =>
           snippet.status !== 'queued' ||
+          snippet.editing ||
           (snippet.queueItemId !== undefined && queued.has(snippet.queueItemId))
       )
     },
@@ -433,22 +435,38 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     highlightedTurnIds.value = []
   }
 
-  /** Opens a snippet's card, growing out of `from`: its badge, or the composer it was sent from. */
+  /** Opens a snippet's card, growing out of `from`: its badge, or the composer it was sent from. Opening it reads it. */
   function open(id: string, from: SnippetScreenBox | null): void {
     openId.value = id
     openFrom.value = from
+    markRead(id)
   }
 
-  /**
-   * Closes the open card at once. What it showed counts as read a moment
-   * later, so the badge it collapses into shows its state before it goes.
-   */
+  /** The main chat's title: its first message, cut short. */
+  const chatTitle = computed(() => {
+    const first = entries.value.find((entry) => entry.role === 'user')
+    const text = first?.role === 'user' ? first.text : ''
+    return text.length > TITLE_LENGTH
+      ? `${text.slice(0, TITLE_LENGTH - 1)}…`
+      : text
+  })
+
+  /** Takes a queued message back out of the queue to edit it in its card; returns its text. */
+  function editQueued(id: string): string {
+    const snippet = find(id)
+    const itemId = snippet?.queueItemId
+    if (snippet?.status !== 'queued' || !itemId) return ''
+    snippet.editing = true
+    snippet.queueItemId = undefined
+    queue.deleteItem(itemId)
+    return snippet.queuedText ?? ''
+  }
+
+  /** Closes the open card at once; a queued message being edited is dropped. */
   function shut(): void {
-    const id = openId.value
-    if (id)
-      later(READ_AFTER_CLOSE_MS, () => {
-        if (openId.value !== id) markRead(id)
-      })
+    snippets.value = snippets.value.filter(
+      (snippet) => !(snippet.editing && snippet.id === openId.value)
+    )
     openId.value = null
     openFrom.value = null
   }
@@ -458,6 +476,8 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     snippets,
     openId,
     openFrom,
+    chatTitle,
+    editQueued,
     open,
     shut,
     highlightedTurnIds,

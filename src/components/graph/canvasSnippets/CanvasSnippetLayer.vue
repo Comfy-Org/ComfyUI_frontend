@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   useElementBounding,
   useEventListener,
@@ -37,9 +38,10 @@ import CanvasSnippetCard from './CanvasSnippetCard.vue'
 import CanvasSnippetSeed from './CanvasSnippetSeed.vue'
 import type { ScreenBox, ScreenPoint } from './canvasSnippetGeometry'
 import {
+  aboveNeighbours,
   badgePoint,
   besideToolbox,
-  cardAbove,
+  cardPlacement,
   clusterBadges,
   groupScreenBox
 } from './canvasSnippetGeometry'
@@ -62,6 +64,7 @@ const STATUS_ORDER = [
 ] as const
 const CARD_HEIGHT_GUESS = 220
 const CANVAS_TOP_BAR = 104
+const BADGE_LIFT = 12
 const MORPH_MS = 220
 const FADE_MS = 150
 const MORPH_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
@@ -105,6 +108,15 @@ function nodesBox(snippet: CanvasSnippet): ScreenBox | undefined {
   return groupScreenBox(boundsOf(snippet), view())
 }
 
+function neighbourBoxes(snippet: CanvasSnippet): ScreenBox[] {
+  const mine = new Set(snippet.nodeIds)
+  return (lg.graph?.nodes ?? []).flatMap((node) =>
+    mine.has(String(node.id))
+      ? []
+      : (groupScreenBox([node.boundingRect], view()) ?? [])
+  )
+}
+
 function toolboxBox(): ScreenBox | undefined {
   const rect = document
     .querySelector('.selection-toolbox')
@@ -130,7 +142,12 @@ const placed = computed(() => {
     const isSelection =
       selected.size > 0 && snippet.nodeIds.every((id) => selected.has(id))
     const box = { ...corner, width: BADGE, height: BADGE }
-    const point = besideToolbox(box, isSelection ? toolbox : undefined)
+    const beside = besideToolbox(box, isSelection ? toolbox : undefined)
+    const point = aboveNeighbours(
+      { ...beside, width: BADGE, height: BADGE },
+      neighbourBoxes(snippet),
+      BADGE_LIFT
+    )
     const underToolbox =
       !isSelection && besideToolbox(box, toolbox, 0).x !== box.x
     if (underToolbox && store.openId !== snippet.id) return []
@@ -143,17 +160,18 @@ const mostUrgent = (snippets: readonly CanvasSnippet[]) =>
   'done'
 
 const badges = computed(() => {
-  const byId = new Map(placed.value.map((p) => [p.snippet.id, p.snippet]))
+  const shown = placed.value.filter((p) => p.snippet.id !== store.openId)
+  const byId = new Map(shown.map((p) => [p.snippet.id, p.snippet]))
   const clustered =
     lg.ds.scale < CLUSTER_BELOW_SCALE && tick.value >= 0
       ? clusterBadges(
-          placed.value.map(({ snippet, point }) => ({
+          shown.map(({ snippet, point }) => ({
             id: snippet.id,
             ...point
           })),
           CLUSTER_RADIUS
         )
-      : placed.value.map(({ snippet, point }) => ({
+      : shown.map(({ snippet, point }) => ({
           ids: [snippet.id],
           ...point
         }))
@@ -186,6 +204,11 @@ function onBadge(snippets: readonly CanvasSnippet[]): void {
   store.open(snippet.id, badgeBox(snippet.id) ?? null)
 }
 
+function spotOf(id: string): SnippetScreenBox | undefined {
+  const spot = placed.value.find((p) => p.snippet.id === id)
+  return spot && { ...spot.point, width: BADGE, height: BADGE }
+}
+
 function badgeBox(id: string): SnippetScreenBox | undefined {
   const rect = document
     .querySelector(`[data-snippet-ids~="${id}"]`)
@@ -204,7 +227,7 @@ const open = computed(() => {
   const point = snippet && placed.value.find((p) => p.snippet === snippet)
   const nodes = snippet && nodesBox(snippet)
   if (!snippet || !point || !nodes) return undefined
-  const placement = cardAbove(
+  const placement = cardPlacement(
     nodes,
     point.point.y,
     { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
@@ -214,15 +237,17 @@ const open = computed(() => {
       width: canvasWidth.value,
       height: canvasHeight.value - CANVAS_TOP_BAR
     },
+    (canvasHeight.value - CANVAS_TOP_BAR) / 2,
     CARD_GAP
   )
   return {
     snippet,
     ...placement,
-    y: placement.bottom,
     ...store.exchangeOf(snippet)
   }
 })
+
+const cardMaxHeight = computed(() => (canvasHeight.value - CANVAS_TOP_BAR) / 2)
 
 watch(
   () => open.value?.overflow ?? 0,
@@ -230,6 +255,13 @@ watch(
     if (!overflow || closing) return
     lg.ds.offset[1] += overflow / lg.ds.scale
     lg.setDirty(true, true)
+  }
+)
+
+watch(
+  () => open.value?.snippet.status,
+  () => {
+    if (open.value) store.markRead(open.value.snippet.id)
   }
 )
 
@@ -285,7 +317,7 @@ function close(): void {
   const id = store.openId
   const el = cardEl.value
   if (!id || closing) return
-  const into = badgeBox(id)
+  const into = spotOf(id)
   if (!el) return store.shut()
   closing = true
   const done = () => {
@@ -356,6 +388,12 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+const editDraft = ref('')
+
+function editQueued(id: string): void {
+  editDraft.value = store.editQueued(id)
+}
+
 async function openInChat(snippet: CanvasSnippet): Promise<void> {
   store.shut()
   const wasShown = panel.isVisible
@@ -400,16 +438,21 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
     class="pointer-events-none fixed inset-0 z-50 overflow-hidden"
   >
     <CanvasSnippetAnchor v-if="open" :x="open.x" :y="open.y">
-      <div ref="cardEl" class="-translate-y-full">
+      <div ref="cardEl" :class="cn(!open.below && '-translate-y-full')">
         <CanvasSnippetCard
           :snippet="open.snippet"
+          :title="store.chatTitle"
+          :max-height="cardMaxHeight"
           :question="open.question"
+          :edit-draft="editDraft"
           :reply="open.reply"
+          @edit-draft-taken="editDraft = ''"
           @close="close"
           @open-in-chat="openInChat(open.snippet)"
           @follow-up="(text) => open && store.followUp(open.snippet.id, text)"
           @answer="(askId, optionId) => store.answer(askId, [optionId])"
           @remove="store.removeQueued(open.snippet.id)"
+          @edit="editQueued(open.snippet.id)"
         />
       </div>
     </CanvasSnippetAnchor>

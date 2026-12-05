@@ -19,18 +19,18 @@ const {
 const emit = defineEmits<{ open: [] }>()
 
 const ICON: Record<SnippetStatus, string> = {
-  queued: 'icon-[lucide--clock] text-muted-foreground',
+  queued: 'icon-[lucide--ellipsis] text-muted-foreground',
   working:
     'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin',
   done: 'icon-[lucide--check] text-foreground',
-  needsYou: 'icon-[lucide--circle-help] text-warning',
-  failed: 'icon-[lucide--circle-alert] text-destructive'
+  needsYou: 'icon-[lucide--astroid] text-foreground',
+  failed: 'icon-[lucide--astroid] text-foreground'
 }
 
-const DOT: Record<SnippetStatus, string> = {
-  queued: 'bg-muted-foreground',
-  working: 'bg-muted-foreground',
-  done: 'bg-success',
+const DOT: Record<SnippetStatus, string | undefined> = {
+  queued: undefined,
+  working: undefined,
+  done: 'bg-foreground',
   needsYou: 'bg-warning',
   failed: 'bg-destructive'
 }
@@ -56,7 +56,10 @@ const DOT: Record<SnippetStatus, string> = {
       <i v-else aria-hidden="true" :class="ICON[status]" />
     </Button>
     <span
-      v-if="count > 1"
+      v-if="
+        (count > 1 || status === 'needsYou' || status === 'failed') &&
+        DOT[status]
+      "
       aria-hidden="true"
       :class="
         cn(

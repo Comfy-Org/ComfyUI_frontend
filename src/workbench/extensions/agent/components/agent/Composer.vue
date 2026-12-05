@@ -765,7 +765,7 @@ defineExpose({
         :class="
           cn(
             'relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground',
-            compact && 'min-h-0'
+            compact && 'min-h-10 flex-row items-center'
           )
         "
       >
@@ -802,7 +802,7 @@ defineExpose({
           :class="
             cn(
               'flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto',
-              compact && 'max-h-32 min-h-9'
+              compact && 'max-h-24 min-h-0 flex-1'
             )
           "
         >
@@ -870,7 +870,7 @@ defineExpose({
           :class="
             cn(
               'flex shrink-0 items-center justify-between gap-2 px-3 py-2',
-              compact && 'justify-end px-1.5 pt-0 pb-1.5'
+              compact && 'p-1'
             )
           "
         >

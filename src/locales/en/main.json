@@ -7128,7 +7128,7 @@
       "reply": "Reply in the chat",
       "thinking": "Thinking…",
       "youChose": "You chose {choice}",
-      "queuedNote": "Queued. It sends when the agent is free.",
+      "queuedNote": "Queued. Runs after the current reply.",
       "seedQueued": "A working, B queued",
       "devSeed": "Snippets (dev)",
       "seedStates": "Seed 4 states",

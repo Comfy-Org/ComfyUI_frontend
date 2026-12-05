@@ -156,18 +156,17 @@ describe('canvas snippets of the main chat', () => {
     expect(store.snippets.map((s) => s.id)).not.toContain(fromPanel.id)
   })
 
-  it('keeps a finished snippet unread while its card is open, and counts it read a moment after the card closes', () => {
+  it('counts a snippet read when its card opens, and when it finishes while open', () => {
     const store = useCanvasSnippetStore()
     const snippet = store.ask('Make it sharper', SAMPLER)
     store.open(snippet.id, null)
     vi.advanceTimersByTime(10_000)
-
     expect(badgeShows(store.snippets[0])).toBe(true)
 
     store.shut()
-    expect(badgeShows(store.snippets[0])).toBe(true)
-    vi.advanceTimersByTime(3000)
+    store.open(snippet.id, null)
 
     expect(badgeShows(store.snippets[0])).toBe(false)
+    expect(store.chatTitle).toBe('Make it sharper')
   })
 })

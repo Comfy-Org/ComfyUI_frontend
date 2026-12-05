@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   badgePoint,
   besideToolbox,
-  cardAbove,
+  cardPlacement,
   clusterBadges
 } from './canvasSnippetGeometry'
 
@@ -42,22 +42,29 @@ describe('canvas snippet badges', () => {
 
   it.for([
     {
-      name: 'centred over its nodes, bottom 8px above the badge',
+      name: 'above its nodes, bottom 8px above the badge, when it fits',
       badgeTop: 400,
-      at: { x: 250, bottom: 392, overflow: 0 }
+      at: { x: 250, y: 392, below: false, overflow: 0 }
     },
     {
-      name: 'with the overflow the canvas pans to make room',
+      name: 'below its nodes when there is no room above',
       badgeTop: 150,
-      at: { x: 250, bottom: 142, overflow: 66 }
+      at: { x: 250, y: 508, below: true, overflow: 0 }
+    },
+    {
+      name: 'above with the overflow the canvas pans when neither side fits',
+      badgeTop: 150,
+      nodesHeight: 700,
+      at: { x: 250, y: 142, below: false, overflow: 66 }
     }
-  ])('places the card $name', ({ badgeTop, at }) => {
+  ])('places the card $name', ({ badgeTop, at, nodesHeight = 200 }) => {
     expect(
-      cardAbove(
-        { x: 200, y: 300, width: 400, height: 200 },
+      cardPlacement(
+        { x: 200, y: 300, width: 400, height: nodesHeight },
         badgeTop,
         { width: 300, height: 200 },
-        { x: 0, y: 0, width: 2000, height: 1000 }
+        { x: 0, y: 0, width: 2000, height: 1000 },
+        400
       )
     ).toEqual(at)
   })

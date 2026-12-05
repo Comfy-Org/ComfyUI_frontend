@@ -92,24 +92,31 @@ export function groupScreenBox(
 /**
  * Where a snippet card sits: centred over its nodes, where the toolbar
  * composer was, with its bottom `gap` px above the badge so it grows upward.
- * It stays inside `room` sideways; `overflow` is how far its top would run
- * above `room`, which the canvas pans to make up.
+ * With no room above it opens below the nodes. When neither side fits it
+ * stays above, and `overflow` is how far the canvas pans down to make room.
+ * It grows to at most `cap`, then scrolls.
  */
-export function cardAbove(
+export function cardPlacement(
   nodes: ScreenBox,
   badgeTop: number,
   card: { width: number; height: number },
   room: ScreenBox,
+  cap: number,
   gap = 8
-): { x: number; bottom: number; overflow: number } {
+): { x: number; y: number; below: boolean; overflow: number } {
   const centred = nodes.x + nodes.width / 2 - card.width / 2
   const x = Math.min(
     Math.max(centred, room.x + gap),
     room.x + room.width - card.width - gap
   )
   const bottom = badgeTop - gap
-  const overflow = Math.max(0, room.y + gap - (bottom - card.height))
-  return { x, bottom, overflow }
+  const top = nodes.y + nodes.height + gap
+  const above = bottom - room.y - gap
+  const under = room.y + room.height - gap - top
+  const height = Math.min(card.height, cap)
+  if (height <= above) return { x, y: bottom, below: false, overflow: 0 }
+  if (height <= under) return { x, y: top, below: true, overflow: 0 }
+  return { x, y: bottom, below: false, overflow: height - above }
 }
 
 /** Moves a badge `gap` px past the selection toolbox's right end, level with it, when the toolbox would cover it. */
@@ -127,4 +134,24 @@ export function besideToolbox(
   return covered
     ? { x: toolbox.x + toolbox.width + gap, y: toolbox.y }
     : { x: badge.x, y: badge.y }
+}
+
+/** Lifts a badge above any node it would sit on, `lift` px clear of the node's top, rather than moving it sideways. */
+export function aboveNeighbours(
+  badge: ScreenBox,
+  nodes: readonly ScreenBox[],
+  lift = 12
+): ScreenPoint {
+  const hit = nodes.filter(
+    (node) =>
+      badge.x < node.x + node.width &&
+      node.x < badge.x + badge.width &&
+      badge.y < node.y + node.height &&
+      node.y < badge.y + badge.height
+  )
+  const top = Math.min(
+    badge.y,
+    ...hit.map((node) => node.y - lift - badge.height)
+  )
+  return { x: badge.x, y: top }
 }
