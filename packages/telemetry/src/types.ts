@@ -925,6 +925,7 @@ export type AgentConsentOfferExit =
   | 'card_already_seen'
   /** This launch is past the panel's automatic-open launches. */
   | 'activation_window_complete'
+  | 'host_declined'
   /** The first-run startup probe rejected. */
   | 'startup_probe_failed'
   /**
