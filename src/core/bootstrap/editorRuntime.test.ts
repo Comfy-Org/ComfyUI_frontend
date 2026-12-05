@@ -77,9 +77,7 @@ describe('startEditorRuntime', () => {
 
     const { unmount } = renderWithEditorRuntime()
 
-    expect(readEditorTelemetryContext()?.isActiveWorkflowModified()).toBe(
-      false
-    )
+    expect(readEditorTelemetryContext()?.isActiveWorkflowModified()).toBe(false)
 
     unmount()
   })

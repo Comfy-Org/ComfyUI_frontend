@@ -58,9 +58,8 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/core/bootstrap/editorRuntimeLoader'), async () => {
   const { markRaw, shallowRef } = await import('vue')
-  const { useOpenAgentPanel } = await import(
-    '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
-  )
+  const { useOpenAgentPanel } =
+    await import('@/workbench/extensions/agent/composables/agent/useOpenAgentPanel')
   return {
     useEditorRuntime: () =>
       shallowRef<EditorRuntime>({

@@ -52,9 +52,12 @@ describe('defersEditorRuntime', () => {
     { path: '/cloud/survey', defers: false },
     { path: '/cloud/user-check', defers: false },
     { path: '/oauth/consent', defers: false }
-  ])('on Cloud, $path defers the editor runtime: $defers', ({ path, defers }) => {
-    expect(defersEditorRuntime(path)).toBe(defers)
-  })
+  ])(
+    'on Cloud, $path defers the editor runtime: $defers',
+    ({ path, defers }) => {
+      expect(defersEditorRuntime(path)).toBe(defers)
+    }
+  )
 
   it('never defers outside Cloud', () => {
     distribution.isCloud = false
