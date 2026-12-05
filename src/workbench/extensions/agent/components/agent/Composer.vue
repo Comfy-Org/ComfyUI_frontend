@@ -72,7 +72,8 @@ const {
   workflowSelecting = false,
   derivingWorkflow = false,
   openingChat = false,
-  getMentionNodes = () => []
+  getMentionNodes = () => [],
+  compact = false
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -90,6 +91,7 @@ const {
   derivingWorkflow?: boolean
   openingChat?: boolean
   getMentionNodes?: () => SelectedNode[]
+  compact?: boolean
 }>()
 const emit = defineEmits<{
   send: [
@@ -687,6 +689,7 @@ defineExpose({
     class="flex min-w-0 flex-col gap-2"
   >
     <PromptQueue
+      v-if="!compact"
       :items="queueRows"
       :expanded="promptQueue.expanded"
       :edit-disabled="derivingWorkflow"
@@ -759,7 +762,12 @@ defineExpose({
 
       <div
         data-testid="composer-input-box"
-        class="relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground"
+        :class="
+          cn(
+            'relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground',
+            compact && 'min-h-0'
+          )
+        "
       >
         <slot name="insideInput" />
         <AssetTray
@@ -791,7 +799,12 @@ defineExpose({
 
         <div
           data-testid="composer-inline-input"
-          class="flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto"
+          :class="
+            cn(
+              'flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto',
+              compact && 'max-h-32 min-h-9'
+            )
+          "
         >
           <div
             v-if="workflowSelecting"
@@ -853,8 +866,15 @@ defineExpose({
           </div>
         </div>
 
-        <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
-          <div class="flex items-center gap-1">
+        <div
+          :class="
+            cn(
+              'flex shrink-0 items-center justify-between gap-2 px-3 py-2',
+              compact && 'justify-end px-1.5 pt-0 pb-1.5'
+            )
+          "
+        >
+          <div v-if="!compact" class="flex items-center gap-1">
             <ComposerAddMenu
               :can-attach
               :can-open-assets
@@ -893,6 +913,7 @@ defineExpose({
           </div>
 
           <ComposerSendCluster
+            :compact
             :editing
             :show-stop="showStop"
             :tooltip="primaryActionTooltip"

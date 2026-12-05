@@ -1,13 +1,19 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
+import '@/lib/litegraph/src/litegraph'
 import type { CanvasSnippet } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 import CanvasSnippetCard from './CanvasSnippetCard.vue'
+
+vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
 const snippet: CanvasSnippet = {
   id: 's',
@@ -53,15 +59,15 @@ describe('CanvasSnippetCard', () => {
     expect(screen.getByText('VAE Decode +1')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '4x-UltraSharp' }))
     await user.click(screen.getByRole('button', { name: 'Open in chat' }))
-    await user.type(
-      screen.getByRole('textbox', { name: 'Reply in the chat' }),
-      'Use 2× instead{Enter}'
-    )
+    await user.type(screen.getByRole('textbox'), 'Use 2× instead{Enter}')
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(emitted('answer')).toEqual([['ask-r', 'ultrasharp']])
     expect(emitted('openInChat')).toHaveLength(1)
-    expect(emitted('followUp')).toEqual([['Use 2× instead']])
+    expect(emitted('followUp')).toEqual([['Use 2× instead', []]])
+    expect(
+      screen.queryByRole('button', { name: /add/i })
+    ).not.toBeInTheDocument()
     expect(emitted('close')).toHaveLength(1)
   })
 })

@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import type { CanvasSnippet } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import {
+  composerStoreKey,
+  useCanvasSnippetComposerStore
+} from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 
 const { snippet, question, reply } = defineProps<{
   snippet: CanvasSnippet
@@ -17,13 +23,14 @@ const { snippet, question, reply } = defineProps<{
 const emit = defineEmits<{
   close: []
   openInChat: []
-  followUp: [text: string]
+  followUp: [text: string, attachments: ComposerAttachment[]]
   answer: [askId: string, optionId: string]
   remove: []
 }>()
 
 const { t } = useI18n()
-const draft = ref('')
+provide(composerStoreKey, useCanvasSnippetComposerStore)
+const draft = useCanvasSnippetComposerStore()
 
 const nodesLabel = computed(() =>
   snippet.nodeTitles.length > 1
@@ -46,19 +53,21 @@ const chosen = computed(() => {
   return options.find((o) => o.id === resolution.selected[0])?.label ?? ''
 })
 const queued = computed(() => snippet.status === 'queued')
-const busy = computed(() => snippet.status === 'working' || queued.value)
 
-function send(): void {
-  if (!draft.value.trim() || busy.value) return
-  emit('followUp', draft.value.trim())
-  draft.value = ''
+function send(text: string, attachments: ComposerAttachment[]): void {
+  if (!text.trim() && !attachments.length) return
+  emit('followUp', text.trim(), [...attachments])
+  draft.clearDraft()
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.isComposing) {
-    event.preventDefault()
-    send()
-  }
+function attachFiles(files: File[]): void {
+  for (const file of files)
+    draft.addAttachment({
+      id: crypto.randomUUID(),
+      name: file.name,
+      ref: file.name,
+      previewUrl: URL.createObjectURL(file)
+    })
 }
 
 let unregisterEscape: (() => void) | undefined
@@ -176,26 +185,12 @@ onUnmounted(() => unregisterEscape?.())
       </p>
     </div>
 
-    <div
-      class="flex h-8 items-center gap-2 rounded-lg border border-border pl-2"
-    >
-      <input
-        v-model="draft"
-        type="text"
-        :aria-label="t('agent.canvasSnippets.reply')"
-        :placeholder="t('agent.canvasSnippets.reply')"
-        class="min-w-0 flex-1 border-none bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-        @keydown="onKeydown"
-      />
-      <Button
-        size="icon-sm"
-        variant="inverted"
-        :aria-label="t('agent.nodeAsk.send')"
-        :disabled="!draft.trim() || busy"
-        @click="send"
-      >
-        <i aria-hidden="true" class="icon-[lucide--arrow-up]" />
-      </Button>
-    </div>
+    <Composer
+      compact
+      has-workflow-target
+      can-attach
+      @send="send"
+      @attach-files="attachFiles"
+    />
   </section>
 </template>
