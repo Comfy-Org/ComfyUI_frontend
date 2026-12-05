@@ -19,7 +19,7 @@ for (const { renderer, tag } of [
   { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] }
 ]) {
   test(
-    `hides, names, connects, retargets, rebinds, and shows links in ${renderer}`,
+    `hides, names, connects, retargets, rebinds, moves, and shows links in ${renderer}`,
     { tag },
     async ({ comfyPage, linkVisibility }) => {
       await comfyPage.workflow.loadWorkflow('links/named_outputs')
@@ -138,8 +138,43 @@ for (const { renderer, tag } of [
         await expectUndoSteps(13)
       })
 
+      await test.step('Shift-dragging a nametag moves its links and name to another output', async () => {
+        await linkVisibility.shiftDragOutputBadge(
+          { nodeId: loaderTwo, slot: clipSlot },
+          { nodeId: loaderOne, slotName: 'CLIP' }
+        )
+        await expectClipFrom(encodeThree, loaderOne, hidden)
+        await expectClipFrom(encodeFour, loaderOne, hidden)
+        await softExpect
+          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .toEqual({
+            CLIP: { name: 'clip_the_second', label: 'clip_the_second' },
+            MODEL: { name: 'clip_one', label: 'clip_one' }
+          })
+        await softExpect
+          .poll(() => linkVisibility.getOutputNames(loaderTwo))
+          .toBeUndefined()
+        await expectUndoSteps(14)
+      })
+
+      await test.step('Shift-dragging an output slot moves its links and name to another output', async () => {
+        await linkVisibility.shiftDragOutputSlot(
+          { nodeId: loaderThree, slotName: 'CLIP' },
+          { nodeId: loaderTwo, slotName: 'CLIP' }
+        )
+        await expectClipFrom(encodeOne, loaderTwo, hidden)
+        await expectClipFrom(encodeTwo, loaderTwo, hidden)
+        await softExpect
+          .poll(() => linkVisibility.getOutputNames(loaderTwo))
+          .toEqual({ CLIP: { name: 'clip_one', label: 'clip_one' } })
+        await softExpect
+          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .toBeUndefined()
+        await expectUndoSteps(15)
+      })
+
       await test.step('Show Links on each badge shows every noodle again', async () => {
-        await linkVisibility.showLinksAtOutputBadge(loaderThree, clipSlot)
+        await linkVisibility.showLinksAtOutputBadge(loaderOne, clipSlot)
         await linkVisibility.showLinksAtOutputBadge(loaderTwo, clipSlot)
         await expect
           .poll(
@@ -148,7 +183,7 @@ for (const { renderer, tag } of [
                 ?.linkPresentation ?? {}
           )
           .toEqual({})
-        await expectUndoSteps(15)
+        await expectUndoSteps(17)
       })
     }
   )

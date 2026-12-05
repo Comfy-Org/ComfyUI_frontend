@@ -168,6 +168,64 @@ export class LinkVisibilityHelper {
     await expect(this.nameInput).toBeHidden()
   }
 
+  async shiftDragOutputSlot(
+    from: { nodeId: NodeId; slotName: string },
+    to: { nodeId: NodeId; slotName: string }
+  ): Promise<void> {
+    await this.shiftDrag(
+      await this.outputSlotClientPoint(from.nodeId, from.slotName),
+      await this.outputSlotClientPoint(to.nodeId, to.slotName)
+    )
+  }
+
+  async shiftDragOutputBadge(
+    from: { nodeId: NodeId; slot: number },
+    to: { nodeId: NodeId; slotName: string }
+  ): Promise<void> {
+    await this.shiftDrag(
+      await this.outputBadgeRowClientPoint(from.nodeId, from.slot, 0),
+      await this.outputSlotClientPoint(to.nodeId, to.slotName)
+    )
+  }
+
+  private async shiftDrag(from: Point, to: Point): Promise<void> {
+    const { keyboard, mouse } = this.comfyPage.page
+    await mouse.move(...from)
+    await keyboard.down('Shift')
+    await mouse.down()
+    await mouse.move(...to, { steps: 10 })
+    await mouse.up()
+    await keyboard.up('Shift')
+    await this.parkPointer()
+  }
+
+  private async outputSlotClientPoint(
+    nodeId: NodeId,
+    slotName: string
+  ): Promise<Point> {
+    if (test.info().tags.includes('@vue-nodes')) {
+      const box = await new VueNodeFixture(
+        this.comfyPage.vueNodes.getNodeLocator(String(nodeId))
+      )
+        .getSlot(slotName)
+        .getByTestId('slot-dot')
+        .boundingBox()
+      if (!box) throw new Error(`Slot ${nodeId}:${slotName} is not visible`)
+      return [box.x + box.width / 2, box.y + box.height / 2]
+    }
+    return this.comfyPage.page.evaluate(
+      ([nodeId, slotName]) => {
+        const node = window.app!.graph.getNodeById(nodeId)
+        const slot =
+          node?.outputs.findIndex(({ name }) => name === slotName) ?? -1
+        if (!node || slot < 0)
+          throw new Error(`Output ${nodeId}:${slotName} was not found`)
+        return window.app!.canvasPosToClientPos(node.getOutputPos(slot))
+      },
+      [nodeId, slotName] as const
+    )
+  }
+
   async showLinksAtOutputBadge(nodeId: NodeId, slot: number): Promise<void> {
     const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, 0)
     await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
