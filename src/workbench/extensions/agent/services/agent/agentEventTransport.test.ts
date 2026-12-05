@@ -784,6 +784,51 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
   })
 
+  it('publishes snapshots when re-sent running frames update only download progress', () => {
+    const frame = (data: Record<string, unknown>) =>
+      zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          download: 'flux1-dev.safetensors',
+          status: 'running',
+          message_id: 'm',
+          thread_id: 't',
+          ...data
+        }
+      })
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(frame({}))
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    transport.ingest(frame({ download_bytes: 1024 }))
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(toolParts(emit.mock.calls[1][0])[0]).toMatchObject({
+      downloadBytes: 1024
+    })
+    expect(
+      toolParts(emit.mock.calls[1][0])[0].downloadTotalBytes
+    ).toBeUndefined()
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
+    expect(emit).toHaveBeenCalledTimes(3)
+    expect(toolParts(emit.mock.calls[2][0])[0]).toMatchObject({
+      downloadBytes: 1024,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
+    expect(emit).toHaveBeenCalledTimes(3)
+  })
+
   it('ignores a malformed download size instead of dropping the frame', () => {
     const event = zAgentWsEvent.parse({
       type: 'agent_tool_call',
