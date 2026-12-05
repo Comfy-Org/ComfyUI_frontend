@@ -414,7 +414,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     for (const [graphId, widgets] of graphWidgets.value) {
       const targets = new Map<WidgetId, WidgetId[]>()
       for (const targetId of widgets.keys()) {
-        const controlId = getWidgetControl(targetId)
+        const controlId = isOnItsNode(targetId) && getWidgetControl(targetId)
         if (!controlId) continue
         targets.set(controlId, [...(targets.get(controlId) ?? []), targetId])
       }
@@ -423,7 +423,10 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return byGraph
   })
 
-  /** The widgets each control widget in a root graph drives, keyed by control. */
+  /**
+   * The widgets each control widget in a root graph drives, keyed by control.
+   * A widget its node removed from its widgets is left out.
+   */
   function getWidgetControls(graphId: UUID): WidgetControlTargets {
     return controlTargets.value.get(graphId) ?? NO_CONTROL_TARGETS
   }

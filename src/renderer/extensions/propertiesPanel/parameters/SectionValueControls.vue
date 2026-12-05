@@ -7,6 +7,7 @@ import PropertiesAccordionItem from '@comfyorg/design-system/accordion/Propertie
 import Button from '@comfyorg/design-system/button/Button'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
 import {
@@ -78,6 +79,7 @@ function fixAll() {
   for (const { targetId } of rows.value)
     widgetControl(targetId)?.update('fixed')
   canvasStore.canvas?.setDirty(true)
+  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
 async function locate(targetId: WidgetId) {
@@ -123,9 +125,11 @@ async function locate(targetId: WidgetId) {
             class="shrink-0 hover:text-foreground"
             :title="t('rightSidePanel.locateNode')"
             :aria-label="
-              t('rightSidePanel.locateNodeFor', {
-                item: `${row.label} (${row.nodeTitle})`
-              })
+              t(
+                'rightSidePanel.locateNodeFor',
+                { item: `${row.label} (${row.nodeTitle})` },
+                { escapeParameter: false }
+              )
             "
             @click="locate(row.targetId)"
           >
@@ -135,9 +139,11 @@ async function locate(targetId: WidgetId) {
             :model-value="row.mode"
             :options="row.modeOptions"
             :label="
-              t('rightSidePanel.valueControls.modeFor', {
-                item: `${row.label} (${row.nodeTitle})`
-              })
+              t(
+                'rightSidePanel.valueControls.modeFor',
+                { item: `${row.label} (${row.nodeTitle})` },
+                { escapeParameter: false }
+              )
             "
             :class="cn(WidgetInputBaseClass, 'col-span-full w-full text-xs')"
             size="md"
