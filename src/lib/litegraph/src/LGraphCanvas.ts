@@ -4874,24 +4874,29 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const toDelete = [...this.selectedItems]
     let removedNodes = 0
-    this.withSelectionNotificationsSuppressed(() => {
-      for (const item of toDelete) {
-        if (item instanceof LGraphNode) {
-          const node = item
-          if (node.block_delete) continue
-          node.connectInputToOutput()
-          // One execution order update after the loop, not one per node
-          graph.remove(node, { skipComputeOrder: true })
-          removedNodes++
-          this.onNodeDeselected?.(node)
-        } else if (item instanceof LGraphGroup) {
-          graph.remove(item)
-        } else if (item instanceof Reroute) {
-          graph.removeReroute(item.id)
+    try {
+      this.withSelectionNotificationsSuppressed(() => {
+        for (const item of toDelete) {
+          if (item instanceof LGraphNode) {
+            const node = item
+            if (node.block_delete) continue
+            node.connectInputToOutput()
+            // One execution order update after the loop, not one per node
+            graph.remove(node, { skipComputeOrder: true })
+            // remove() can decline (e.g. ignore_remove); count only real removals
+            if (graph.getNodeById(node.id) !== node) removedNodes++
+            this.onNodeDeselected?.(node)
+          } else if (item instanceof LGraphGroup) {
+            graph.remove(item)
+          } else if (item instanceof Reroute) {
+            graph.removeReroute(item.id)
+          }
         }
-      }
-    })
-    if (removedNodes > 0) graph.updateExecutionOrder()
+      })
+    } finally {
+      // Also when a deselection hook throws, so removed nodes never stay in the execution order
+      if (removedNodes > 0) graph.updateExecutionOrder()
+    }
 
     applyCanvasSelection(this, { type: 'selection.clear' })
     this.current_node = null

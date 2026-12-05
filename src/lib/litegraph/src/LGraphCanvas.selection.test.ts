@@ -620,6 +620,29 @@ describe('LGraphCanvas selection', () => {
       expect(graph._nodes_in_order).toEqual([d])
     })
 
+    it('deleteSelected() does not rebuild the order when nothing was removed', () => {
+      const c = addNode(graph, 'C', 600, 40)
+      c.ignore_remove = true
+      canvas.selectItems([c])
+      const computeOrder = vi.spyOn(graph, 'computeExecutionOrder')
+
+      canvas.deleteSelected()
+
+      expect(computeOrder).not.toHaveBeenCalled()
+      expect(graph.getNodeById(c.id)).toBe(c)
+    })
+
+    it('deleteSelected() rebuilds the order even when a deselection hook throws', () => {
+      canvas.selectItems([a, b])
+      // Throw from deleteSelected's own call, after the node has left the graph
+      canvas.onNodeDeselected = (node) => {
+        if (graph.getNodeById(node.id) == null) throw new Error('hook failed')
+      }
+
+      expect(() => canvas.deleteSelected()).toThrow('hook failed')
+      expect(graph._nodes_in_order).not.toContain(a)
+    })
+
     it('selectItems() preserves incremental hook state and reports one outer change', () => {
       const sizesSeenByHooks: number[] = []
       canvas.onNodeSelected = () =>
