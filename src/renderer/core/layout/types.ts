@@ -203,6 +203,7 @@ export interface LayoutChange {
   type: 'create' | 'update' | 'delete'
   nodeIds: NodeId[]
   sizeChangedNodeIds: NodeId[]
+  positionChangedNodeIds: NodeId[]
   timestamp: number
   source: LayoutSource
   operation: LayoutOperation

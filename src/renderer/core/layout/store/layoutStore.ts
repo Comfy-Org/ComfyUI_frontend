@@ -90,6 +90,7 @@ function createLayoutChange(operation: LayoutOperation): LayoutChange {
     type: 'update',
     nodeIds: [],
     sizeChangedNodeIds: [],
+    positionChangedNodeIds: [],
     timestamp: operation.timestamp,
     source: operation.source,
     operation
@@ -1128,11 +1129,13 @@ class LayoutStoreImpl {
       if (!ynode) continue
 
       const rect = ynode.get('rect')
-      if (
-        isNodeRect(rect) &&
-        (rect[2] !== bounds.width || rect[3] !== bounds.height)
-      ) {
-        change.sizeChangedNodeIds.push(nodeId)
+      if (isNodeRect(rect)) {
+        if (rect[0] !== bounds.x || rect[1] !== bounds.y) {
+          change.positionChangedNodeIds.push(nodeId)
+        }
+        if (rect[2] !== bounds.width || rect[3] !== bounds.height) {
+          change.sizeChangedNodeIds.push(nodeId)
+        }
       }
       ynode.set('rect', [bounds.x, bounds.y, bounds.width, bounds.height])
 
