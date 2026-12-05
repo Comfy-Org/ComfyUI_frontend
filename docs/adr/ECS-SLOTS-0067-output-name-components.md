@@ -45,9 +45,10 @@ nametag moves only the links under that tag. A moved link without a label of its
 own carries the output's name once no link left on the old output shows it, so
 the name stays with the links that stayed when a drop connects only some.
 
-Naming implicitly, by connecting from an unnamed output, and attaching a copied
-node keep any existing holder; the new name takes the first free `label#n`, the
-suffix widget identities use. Labels may therefore repeat after a copy: badges
+Naming implicitly, by connecting from an unnamed output, and a node entering the
+graph through paste, load, or subgraph unpacking keep any existing holder; the
+incoming name takes the first free `label#n`, the suffix widget identities use,
+and no existing link changes. Labels may therefore repeat after a copy: badges
 and the picker show the label, and the picker groups outputs that share a label,
 one entry per output.
 
@@ -55,6 +56,17 @@ A hidden link without a label of its own shows its output's label, read from the
 component when the badge is drawn. Renaming or copying an output therefore
 changes what its hidden links show without rewriting each link, and a label a
 user sets on one link still overrides it.
+
+A workflow records `extra.outputNamesVersion` once any of its outputs is named.
+Loading a workflow without it names each labelled hidden link's origin output
+after the link's label, so links labelled before this component load as getters,
+and a name the user later removes does not return on the next load. Workflows
+that never name an output serialize as before.
+
+Converting a setter into a subgraph follows its links: the subgraph node's
+output that takes over a labelled hidden link also takes the label as a name, so
+getters outside stay bound. A name never resolves from inside a subgraph to its
+parent graph, or the reverse; that is intentionally unsupported.
 
 ## Alternatives considered
 
@@ -76,10 +88,10 @@ user sets on one link still overrides it.
 ## Consequences
 
 The widget-component lifecycle covers node-level slot components as well as
-widget components. Node attach, not the shared lifecycle, claims unique output
+widget components. Node attach and configure, not the shared lifecycle, claim unique output
 names, so ADR-WIDGET-COMPONENTS-0058's lifecycle stays free of feature rules.
 Extension code that assigns an output slot's `name` directly, instead of calling
 `renameOutputSlot`, leaves that output's name under its old key. Workflows
 opened by a frontend without this component show such hidden links with their
-type instead of the name. Subgraph boundaries are out of scope: names are unique only
-within one graph and are not offered across subgraph inputs or outputs.
+type instead of the name. Names are unique only within one graph and are not offered across subgraph
+inputs or outputs.

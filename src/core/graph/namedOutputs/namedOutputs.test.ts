@@ -1,10 +1,16 @@
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   LGraph,
+  LGraphCanvas,
   LGraphNode,
   LinkConnector
 } from '@/lib/litegraph/src/litegraph'
+import type { Positionable } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  enableSubgraphNodeCreation
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -22,6 +28,7 @@ import { getSlotLinkOptions } from './namedOutputMenu'
 import {
   connectWithHiddenLink,
   getOutputLabels,
+  isUnboundGetter,
   removeOutputName,
   renameNamedLinks,
   renameOutputSlot,
@@ -311,6 +318,88 @@ describe('named outputs', () => {
       { output_0: [{ name: 'backbone#1', label: 'backbone' }] },
       { output_0: [{ name: 'backbone#2', label: 'backbone' }] }
     ])
+  })
+
+  it('renames a pasted output that collides with a same-type name, leaving the original and its getter alone', () => {
+    const graph = createTestRootGraph()
+    const source = createTestNode(graph, [], ['MODEL'])
+    const target = createTestNode(graph, ['MODEL'])
+    const output = { node: source, slot: 0 }
+    setOutputName(createHost(), graph, output, 'model')
+    connectWithHiddenLink(createHost(), graph, output, {
+      node: target,
+      slot: 0
+    })
+    const element = document.createElement('canvas')
+    element.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(element, graph, {
+      skip_render: true,
+      skip_events: true
+    })
+
+    canvas._deserializeItems(canvas._serializeItems([source, target]), {})
+
+    expect(
+      graph.nodes
+        .filter((node) => node.outputs.length)
+        .map((node) => node.serialize().properties?.outputNames)
+    ).toEqual([
+      { output_0: [{ name: 'model', label: 'model' }] },
+      { output_0: [{ name: 'model#1', label: 'model' }] }
+    ])
+    expect(inputLink(graph, target.id, 0)?.origin_id).toBe(source.id)
+  })
+
+  it('gives the subgraph node the name of a setter converted into it, so the getters outside stay bound', () => {
+    const graph = createTestRootGraph()
+    onTestFinished(enableSubgraphNodeCreation(graph))
+    const source = createTestNode(graph, [], ['MODEL'])
+    const target = createTestNode(graph, ['MODEL'])
+    const output = { node: source, slot: 0 }
+    setOutputName(createHost(), graph, output, 'model')
+    connectWithHiddenLink(createHost(), graph, output, {
+      node: target,
+      slot: 0
+    })
+
+    const { node } = graph.convertToSubgraph(new Set<Positionable>([source]))
+
+    const link = inputLink(graph, target.id, 0)
+    assert.exists(link)
+    expect(getOutputLabels(graph, { node, slot: 0 })).toEqual(['model'])
+    expect(
+      isUnboundGetter(
+        graph,
+        link,
+        useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      )
+    ).toBe(false)
+  })
+
+  it('names the outputs of labelled hidden links saved before output names, only on the first load', () => {
+    const saved = createTestRootGraph()
+    const source = createTestNode(saved, [], ['MODEL'])
+    const target = createTestNode(saved, ['MODEL'])
+    const link = source.connect(0, target, 0)
+    assert.exists(link)
+    const data = saved.serialize()
+    data.extra = {
+      linkPresentation: { [String(link.id)]: { hidden: true, label: 'note' } }
+    }
+    const loaded = createTestRootGraph()
+
+    loaded.configure(data)
+
+    const output = { node: loaded.nodes[0], slot: 0 }
+    expect(getOutputLabels(loaded, output)).toEqual(['note'])
+    removeOutputName(createHost(), loaded, { ...output, label: 'note' })
+    const reloaded = createTestRootGraph()
+    reloaded.configure(loaded.serialize())
+    expect(
+      getOutputLabels(reloaded, { node: reloaded.nodes[0], slot: 0 })
+    ).toEqual([])
   })
 
   it('rebinds a name taken by another same-type output, moving its named links in one undo step', () => {

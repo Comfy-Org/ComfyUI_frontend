@@ -26,6 +26,7 @@ import {
   createNodeShellState,
   setTrackedNodeState
 } from '@/core/graph/nodeShell/nodeShellState'
+import { adoptNodeComponents } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import {
   calculateInputSlotPosFromSlot,
   getSlotPosition
@@ -1432,7 +1433,7 @@ export class LGraphNode
       useWidgetValueStore().clearNodeWidgetRestoration(graphId, this.id)
     }
     if (info.properties && this.graph?.getNodeById(this.id) === this)
-      useWidgetComponents().adoptNode(graphId, this.id, this.properties)
+      adoptNodeComponents(this.graph, this)
   }
 
   /**

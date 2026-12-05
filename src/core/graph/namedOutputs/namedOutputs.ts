@@ -68,6 +68,7 @@ function writeNames(
   output: SlotRef,
   names: OutputName[]
 ): void {
+  if (names.length) graph.rootGraph.extra.outputNamesVersion = 1
   useOutputNameStore().set(
     outputKeys(graph, output.node)[output.slot],
     names.length ? names : undefined
@@ -196,6 +197,37 @@ function moveOutputName(graph: LGraph, from: NamedSlot, to: SlotRef): void {
   if (isSameSlot(from, to)) return
   removeName(graph, from, from.label)
   addName(graph, to, from.label)
+}
+
+/** Gives an output the name shown by a getter now leaving it, as when converting a setter into a subgraph moves its getters onto the subgraph node. */
+export function inheritOutputName(
+  graph: LGraph,
+  presentation: Readonly<LinkPresentation> | undefined,
+  output: SlotRef
+): void {
+  const label = labelOf(presentation)
+  if (label) addName(graph, output, label)
+}
+
+/** In a workflow that has never named an output, names each labelled hidden link's output after its label, so links labelled before output names existed load as getters. */
+export function adoptLegacyGetters(root: LGraph): void {
+  if (root.extra.outputNamesVersion) return
+  const presentations = useLinkPresentationStore()
+  for (const graph of [root, ...root.subgraphs.values()]) {
+    const scope = graphScopeOf(graph)
+    for (const link of graph.links.values()) {
+      const node = graph.getNodeById(link.origin_id)
+      if (node)
+        inheritOutputName(
+          graph,
+          presentations.getPresentation(scope, link.id),
+          {
+            node,
+            slot: link.origin_slot
+          }
+        )
+    }
+  }
 }
 
 /** After a link moves to another output, moves the name it shows with it once no getter of that name is left behind. */
