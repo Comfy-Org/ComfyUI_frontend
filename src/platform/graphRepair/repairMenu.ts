@@ -14,6 +14,10 @@ import {
   canvasRerouteRepair,
   nodeRerouteRepair
 } from '@/platform/graphRepair/rerouteNodeRepair'
+import {
+  canvasTextFormatRepair,
+  nodeTextFormatRepair
+} from '@/platform/graphRepair/textFormatRepair'
 import { coreEquivalentRepair } from '@/platform/workflowErrors/nodeReplacement/coreEquivalentRepair'
 
 /** An eligible repair action for one menu invocation. */
@@ -40,7 +44,8 @@ export function getNodeRepairItems(
   return compact([
     coreEquivalentRepair(nodes),
     nodePrimitiveRepair(graph, nodes),
-    nodeRerouteRepair(graph, nodes)
+    nodeRerouteRepair(graph, nodes),
+    nodeTextFormatRepair(graph, nodes)
   ])
 }
 
@@ -48,7 +53,11 @@ export function getNodeRepairItems(
 export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly) return []
-  return compact([canvasPrimitiveRepair(graph), canvasRerouteRepair(graph)])
+  return compact([
+    canvasPrimitiveRepair(graph),
+    canvasRerouteRepair(graph),
+    canvasTextFormatRepair(graph)
+  ])
 }
 
 /** A divider, a Repair heading and the items for a LiteGraph menu; empty when there is nothing to repair. */

@@ -5324,6 +5324,23 @@
       "failed": "could not be converted"
     }
   },
+  "textFormatFold": {
+    "title": "Concatenate Text nodes",
+    "combineSelected": "Combine Concatenate Text Chain into Format Text | Combine {count} Concatenate Text Chains into Format Text",
+    "combineAll": "Combine All Concatenate Text Chains into Format Text",
+    "combined": "Combined {count} Concatenate Text chain into a Format Text node | Combined {count} Concatenate Text chains into Format Text nodes",
+    "leftUnchanged": "Left {count} Concatenate Text node unchanged: {reasons} | Left {count} Concatenate Text nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has a floating link",
+      "subgraphIO": "connects to a subgraph input or output",
+      "virtualSource": "fed by a frontend-only node",
+      "unsupportedValue": "has a value Format Text cannot hold",
+      "tooManyInputs": "needs more inputs than Format Text has",
+      "failed": "could not be combined"
+    }
+  },
   "nodeReplacement": {
     "quickFixAvailable": "Quick Fix Available",
     "installationRequired": "Installation Required",
