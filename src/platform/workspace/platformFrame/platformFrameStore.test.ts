@@ -2498,6 +2498,28 @@ describe('following a build after every editor tab closed', () => {
     })
   })
 
+  it('keeps following a build with no deployment yet, and tells it once the listing shows it ready', async () => {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    closeEveryTab(first)
+    const { store, pickStore, load } = openNewTab([])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', deploymentId: '' })
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...CREATED, status: 'ready' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' })
+    ])
+  })
+
   it('follows a newer build another editor started and parks the older one', () => {
     closeEveryTab(startInFirstTab().store)
     const NEWER: Deployment = {

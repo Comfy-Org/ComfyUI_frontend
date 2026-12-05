@@ -479,7 +479,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function isAbandoned(followed: FollowedBuild): boolean {
-    if (!followed.adopted) return false
+    if (!followed.adopted || !followed.deploymentId) return false
     const pickStore = useDeploymentPickStore()
     const { state } = pickStore
     if (!('buildsVisible' in state)) return false
