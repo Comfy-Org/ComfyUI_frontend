@@ -1,10 +1,11 @@
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useDialogService } from '@/services/dialogService'
+import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 
 /** Open workflows with changes a switch reload would leave unsaved. */
 export function unsavedWorkflows(): ComfyWorkflow[] {
@@ -32,18 +33,42 @@ export interface UnsavedWorkPrompt {
   reload?: boolean
 }
 
+let askInFlight: Promise<boolean> | null = null
+
 /** Asks to save unsaved workflows before a switch or reload; false to stay put. */
-export async function confirmUnsavedWorkBeforeSwitch(
+export function confirmUnsavedWorkBeforeSwitch(
   deployment: string,
-  { reload = false }: UnsavedWorkPrompt = {}
+  prompt: UnsavedWorkPrompt = {}
+): Promise<boolean> {
+  if (askInFlight) return Promise.resolve(false)
+  askInFlight = withToastsHeld(() => askThenSave(deployment, prompt)).finally(
+    () => {
+      askInFlight = null
+    }
+  )
+  return askInFlight
+}
+
+async function withToastsHeld<T>(ask: () => Promise<T>): Promise<T> {
+  if (unsavedWorkflows().length === 0) return ask()
+  const release = useToast().hold()
+  try {
+    return await ask()
+  } finally {
+    release()
+  }
+}
+
+async function askThenSave(
+  deployment: string,
+  { reload = false }: UnsavedWorkPrompt
 ): Promise<boolean> {
   const workflows = unsavedWorkflows()
   if (workflows.length === 0) return true
   const keys = PROMPT_KEYS[reload ? 'reload' : 'switch']
-  const confirmed = await useDialogService().confirm({
+  const confirmed = await showUnsavedWorkDialog({
     title: t(keys.title),
     message: t(keys.message, { deployment }, { escapeParameter: false }),
-    type: 'dirtyClose',
     itemList: workflows.map((workflow) => workflow.path),
     hint: useSettingStore().get('Comfy.Workflow.Persist')
       ? t('deploymentSwitcher.unsaved.tabsReturn')

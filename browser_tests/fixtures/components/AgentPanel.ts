@@ -24,6 +24,7 @@ const HAND_OVER_TIMEOUT = 5_000
 export class AgentPanel {
   public readonly activityRows: Locator
   public readonly attachmentChips: Locator
+  public readonly reportAttachmentChips: Locator
   public readonly closeButton: Locator
   public readonly chatControls: Locator
   public readonly composer: Locator
@@ -83,11 +84,15 @@ export class AgentPanel {
       .getByTestId(TestIds.agent.activityTrace)
       .getByRole('listitem')
     this.attachmentChips = this.root.getByTestId('agent-attachment-chip')
+    this.reportAttachmentChips = this.attachmentChips.and(
+      page.locator('[data-attachment-name$="-report.md"]')
+    )
     this.closeButton = this.root
-      .locator('header')
+      .locator('section > header')
+      .first()
       .getByRole('button', { name: enMessages.g.close, exact: true })
       .or(
-        this.root.locator('header').getByRole('button', {
+        this.root.locator('section > header').first().getByRole('button', {
           name: frMessages.g.close,
           exact: true
         })

@@ -76,6 +76,8 @@
       </PopoverRoot>
     </div>
 
+    <CreateProjectButton v-if="!accountActionsOnly" class="mx-4 mb-2" />
+
     <!-- Credits Section -->
 
     <div v-if="!accountActionsOnly" class="flex items-center gap-2 px-4 py-2">
@@ -263,7 +265,7 @@
 
 <script setup lang="ts">
 import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -285,10 +287,11 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import SubscribeButton from '@/platform/billing/subscription/components/SubscribeButton.vue'
+import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButton.vue'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/telemetry/utils/paymentIntentSource'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
@@ -471,7 +474,10 @@ const handleTopUp = () => {
 
 const handleOpenPartnerNodesInfo = () => {
   window.open(
-    buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true }),
+    buildDocsUrl(docsPaths.partnerNodesPricing, {
+      campaign: 'user_menu',
+      includeLocale: true
+    }),
     '_blank'
   )
   emit('close')

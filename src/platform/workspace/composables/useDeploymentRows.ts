@@ -10,6 +10,7 @@ import { useDeploymentCompatibility } from '@/platform/workspace/composables/use
 import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import {
   COMFY_CLOUD_ROW,
+  deploymentStatusTone,
   useDeploymentLabels
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import type {
@@ -274,16 +275,22 @@ export function useDeploymentRows() {
       startOffered: flags.deploymentStartEnabled
     })
     const isStarting = start?.phase === 'requested'
+    const followedBuild = start ? null : followedBuildOf(deployment)
     const reason =
       deployment.deployment_id === pickedDeploymentId.value
         ? null
-        : deploymentRowReason(deployment, action, start)
+        : followedBuild
+          ? 'notReady'
+          : deploymentRowReason(deployment, action, start)
     return {
       ...labels,
-      detail: isStarting
-        ? t('deploymentSwitcher.status.starting')
-        : labels.detail,
-      tone: isStarting ? 'pending' : labels.tone,
+      ...(followedBuild ? buildLabels(label, followedBuild) : {}),
+      ...(isStarting
+        ? {
+            detail: t('deploymentSwitcher.status.starting'),
+            tone: 'pending' as const
+          }
+        : {}),
       mark,
       note: note(
         mark,
@@ -294,6 +301,44 @@ export function useDeploymentRows() {
       ...(action === 'pick' ? switchOffer(labels.value) : {}),
       problem: problemFor(label, start),
       updatable: true
+    }
+  }
+
+  function buildStage(build: FollowedBuild): string {
+    return t(
+      build.stage === 'building'
+        ? 'deploymentSwitcher.status.building'
+        : 'deploymentSwitcher.status.deploying'
+    )
+  }
+
+  function followedBuildOf(
+    deployment: WorkspaceDeployment
+  ): FollowedBuild | null {
+    const build = frames.build
+    if (
+      !build ||
+      !isInFlight(build) ||
+      deploymentStatusTone(deployment.status) !== 'pending'
+    ) {
+      return null
+    }
+    return deployment.deployment_id === buildingValue.value ? build : null
+  }
+
+  function buildLabels(
+    label: string,
+    build: FollowedBuild
+  ): Pick<DeploymentRow, 'detail' | 'tooltip' | 'tone'> {
+    const detail = buildStage(build)
+    return {
+      detail,
+      tooltip: t(
+        'deploymentSwitcher.labelWithDetail',
+        { label, detail },
+        { escapeParameter: false }
+      ),
+      tone: 'pending'
     }
   }
 
@@ -309,7 +354,7 @@ export function useDeploymentRows() {
   const buildingValue = computed(() => {
     const build = frames.build
     if (!build || !isInFlight(build)) return undefined
-    return build.deploymentId || listedBuildDeploymentId(build) || build.buildId
+    return build.deploymentId || listedBuildDeploymentId(build)
   })
 
   function unlistedBuildRow(
@@ -323,14 +368,19 @@ export function useDeploymentRows() {
       deploymentId: value,
       title: label,
       name: null,
-      detail: t('deploymentSwitcher.status.building'),
-      tooltip: text('platformFrame.building', label),
+      detail: buildStage(build),
+      tooltip: text(
+        build.stage === 'building'
+          ? 'platformFrame.building'
+          : 'platformFrame.deploying',
+        label
+      ),
       tone: 'pending',
       mark: null,
       note: text(REASON_KEYS.notReady, label),
       ...actionFor('none', label),
       problem: null,
-      updatable: Boolean(build.deploymentId)
+      updatable: true
     }
   }
 
@@ -362,8 +412,10 @@ export function useDeploymentRows() {
   const pickedRow = computed(() =>
     pickedDeployment.value ? deploymentRow(pickedDeployment.value) : null
   )
-  const isAnyStarting = computed(() =>
-    rows.value.some((row) => row.tone === 'pending')
+  const isAnyStarting = computed(
+    () =>
+      isInFlight(frames.build) ||
+      rows.value.some((row) => row.tone === 'pending')
   )
 
   const listsDeployments = computed(() => rows.value.length > 1)

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { computed, nextTick } from 'vue'
 
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
@@ -32,6 +33,12 @@ function seedBindings(records: Record<string, PersistedBinding>): void {
 
 function storedBindings(): unknown {
   return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+}
+
+function graphWithId(id: string): LGraph {
+  const graph = new LGraph()
+  graph.id = id
+  return graph
 }
 
 describe('agentWorkflowTabBindingStore', () => {
@@ -77,6 +84,11 @@ describe('agentWorkflowTabBindingStore', () => {
 
   it('resolves a binding by document identity, not by path', async () => {
     seedBindings({
+      'wf-without-graph': {
+        tabPath: 'workflows/unassigned.json',
+        graphId: null,
+        confirmedAt: Date.now()
+      },
       'wf-abandoned': {
         tabPath: DEFAULT_PATH,
         graphId: DRAFT_GRAPH_ID,
@@ -93,6 +105,9 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.matchesWorkflow('wf-abandoned', fresh)).toBe(false)
     expect(bindings.tabPathFor('wf-abandoned')).toBeUndefined()
     expect(bindings.workflowIdFor(DEFAULT_PATH)).toBeUndefined()
+    const abandonedGraph = new LGraph()
+    abandonedGraph.id = DRAFT_GRAPH_ID
+    expect(bindings.workflowIdForGraph(abandonedGraph)).toBeUndefined()
 
     await workflows.closeWorkflow(fresh)
     const restored = workflows.createTemporary('Unsaved Workflow.json', {
@@ -105,7 +120,168 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(restored.path).toBe(DEFAULT_PATH)
     expect(bindings.tabPathFor('wf-abandoned')).toBe(DEFAULT_PATH)
     expect(bindings.workflowIdFor(DEFAULT_PATH)).toBe('wf-abandoned')
+    expect(bindings.workflowIdForGraph(abandonedGraph)).toBe('wf-abandoned')
     expect(bindings.matchesWorkflow('wf-abandoned', restored)).toBe(true)
+  })
+
+  it('resolves only the owning tab across null, duplicate, and legacy graph records', async () => {
+    const nullPath = 'workflows/null-id.json'
+    const visiblePath = 'workflows/visible.json'
+    const legacyGraphId = 'legacy-visible-graph'
+    seedBindings({
+      'wf-null': {
+        tabPath: nullPath,
+        graphId: null,
+        confirmedAt: Date.now()
+      },
+      'wf-stale-duplicate': {
+        tabPath: 'workflows/closed.json',
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now()
+      },
+      'wf-visible': {
+        tabPath: visiblePath,
+        graphId: legacyGraphId,
+        confirmedAt: Date.now()
+      }
+    })
+    const workflows = useWorkflowStore()
+    const nullIdRecord = new ComfyWorkflow({
+      path: nullPath,
+      modified: 1,
+      size: 1
+    })
+    nullIdRecord.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: OTHER_GRAPH_ID
+    })
+    const visible = new ComfyWorkflow({
+      path: visiblePath,
+      modified: 1,
+      size: 1
+    })
+    visible.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    visible.legacyId = legacyGraphId
+    const nullGraph = graphWithId(OTHER_GRAPH_ID)
+    const visibleGraph = graphWithId(DRAFT_GRAPH_ID)
+    nullIdRecord.adoptGraph(nullGraph)
+    visible.adoptGraph(visibleGraph)
+    workflows.attachWorkflow(nullIdRecord, 0)
+    workflows.attachWorkflow(visible, 1)
+    const bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(bindings.workflowIdForGraph(nullGraph)).toBe('wf-null')
+    expect(bindings.workflowIdForGraph(visibleGraph)).toBe('wf-visible')
+    expect(bindings.workflowIdForGraph(new LGraph())).toBeUndefined()
+  })
+
+  it('uses a unique graph identity while its owning tab is still loading', async () => {
+    const loadingPath = 'workflows/loading.json'
+    seedBindings({
+      'wf-active': {
+        tabPath: 'workflows/active.json',
+        graphId: OTHER_GRAPH_ID,
+        confirmedAt: Date.now()
+      },
+      'wf-loading': {
+        tabPath: loadingPath,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now()
+      }
+    })
+    const workflows = useWorkflowStore()
+    const loading = new ComfyWorkflow({
+      path: loadingPath,
+      modified: 1,
+      size: 1
+    })
+    loading.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.attachWorkflow(loading, 0)
+    const bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(bindings.workflowIdForGraph(graphWithId(DRAFT_GRAPH_ID))).toBe(
+      'wf-loading'
+    )
+  })
+
+  it('does not replace an exact unbound owner with a duplicate-id binding', async () => {
+    const boundPath = 'workflows/bound-duplicate.json'
+    const unboundPath = 'workflows/unbound-owner.json'
+    seedBindings({
+      'wf-bound': {
+        tabPath: boundPath,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now()
+      }
+    })
+    const workflows = useWorkflowStore()
+    const bound = new ComfyWorkflow({
+      path: boundPath,
+      modified: 1,
+      size: 1
+    })
+    bound.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    const unbound = new ComfyWorkflow({
+      path: unboundPath,
+      modified: 1,
+      size: 1
+    })
+    unbound.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    const exactGraph = graphWithId(DRAFT_GRAPH_ID)
+    unbound.adoptGraph(exactGraph)
+    workflows.attachWorkflow(bound, 0)
+    workflows.attachWorkflow(unbound, 1)
+    const bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(bindings.workflowIdForGraph(exactGraph)).toBeUndefined()
+    unbound.releaseGraph()
+    expect(
+      bindings.workflowIdForGraph(graphWithId(DRAFT_GRAPH_ID))
+    ).toBeUndefined()
+  })
+
+  it('does not treat an unrelated root as a legacy graph alias', async () => {
+    const path = 'workflows/legacy.json'
+    const legacyGraphId = 'legacy-graph-id'
+    seedBindings({
+      'wf-legacy': {
+        tabPath: path,
+        graphId: legacyGraphId,
+        confirmedAt: Date.now()
+      }
+    })
+    const workflows = useWorkflowStore()
+    const legacy = new ComfyWorkflow({ path, modified: 1, size: 1 })
+    legacy.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: legacyGraphId
+    })
+    legacy.legacyId = legacyGraphId
+    workflows.attachWorkflow(legacy, 0)
+    const bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(
+      bindings.workflowIdForGraph(graphWithId('unrelated-root'))
+    ).toBeUndefined()
+    expect(bindings.workflowIdForGraph(graphWithId(legacyGraphId))).toBe(
+      'wf-legacy'
+    )
   })
 
   it('does not let an empty document id claim a restored draft binding', async () => {
@@ -314,6 +490,150 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(storedBindings()).toMatchObject({
       'wf-abandoned': { tabPath: DEFAULT_PATH, graphId: DRAFT_GRAPH_ID }
     })
+  })
+
+  it('does not let a newly saved unbound temporary tab inherit a stale binding with matching graph id at its destination path', async () => {
+    const savedPath = 'workflows/Imported Flow.json'
+    seedBindings({
+      'wf-old': {
+        tabPath: savedPath,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now()
+      }
+    })
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const imported = workflows.createTemporary('Unsaved Workflow.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [imported.path] })
+    await nextTick()
+
+    const liveImported = workflows.getWorkflowByPath(imported.path)!
+    await workflows.renameWorkflow(liveImported, savedPath)
+    liveImported.size = 1
+    await nextTick()
+
+    expect(bindings.workflowIdFor(savedPath)).toBeUndefined()
+    expect(bindings.tabPathFor('wf-old')).toBeUndefined()
+  })
+
+  it('does not let a renamed unbound saved tab inherit a stale null-graphId binding at its destination path', async () => {
+    const savedPath = 'workflows/Imported Flow.json'
+    seedBindings({
+      'wf-old': {
+        tabPath: savedPath,
+        graphId: null,
+        confirmedAt: Date.now()
+      }
+    })
+    vi.spyOn(api, 'moveUserData').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ path: savedPath, size: 1, modified: Date.now() }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const saved = new ComfyWorkflow({
+      path: 'workflows/Other.json',
+      modified: 1,
+      size: 1
+    })
+    workflows.attachWorkflow(saved, 0)
+    await nextTick()
+
+    await workflows.renameWorkflow(
+      workflows.getWorkflowByPath('workflows/Other.json')!,
+      savedPath
+    )
+    await nextTick()
+
+    expect(bindings.workflowIdFor(savedPath)).toBeUndefined()
+    expect(bindings.tabPathFor('wf-old')).toBeUndefined()
+  })
+
+  it('does not re-adopt a refused stale null-graphId binding when the overwritten file is closed and reopened', async () => {
+    const savedPath = 'workflows/Imported Flow.json'
+    seedBindings({
+      'wf-old': {
+        tabPath: savedPath,
+        graphId: null,
+        confirmedAt: Date.now()
+      }
+    })
+    vi.spyOn(api, 'moveUserData').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ path: savedPath, size: 1, modified: Date.now() }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const saved = new ComfyWorkflow({
+      path: 'workflows/Other.json',
+      modified: 1,
+      size: 1
+    })
+    workflows.attachWorkflow(saved, 0)
+    await nextTick()
+
+    await workflows.renameWorkflow(
+      workflows.getWorkflowByPath('workflows/Other.json')!,
+      savedPath
+    )
+    await nextTick()
+    expect(bindings.workflowIdFor(savedPath)).toBeUndefined()
+
+    await workflows.closeWorkflow(workflows.getWorkflowByPath(savedPath)!)
+    await nextTick()
+    const reopened = new ComfyWorkflow({
+      path: savedPath,
+      modified: 2,
+      size: 1
+    })
+    workflows.attachWorkflow(reopened, 0)
+    await nextTick()
+
+    expect(bindings.workflowIdFor(savedPath)).toBeUndefined()
+    expect(bindings.tabPathFor('wf-old')).toBeUndefined()
+    expect(storedBindings()).not.toHaveProperty('wf-old')
+  })
+
+  it('invalidates computed matchesWorkflow when boundInstances changes without modifying tabByWorkflow', async () => {
+    const path = 'workflows/Agent draft.json'
+    seedBindings({
+      'wf-draft': {
+        tabPath: path,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now()
+      }
+    })
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const draft = workflows.createTemporary('Agent draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [draft.path] })
+
+    const matches = computed(() => bindings.matchesWorkflow('wf-draft', draft))
+    expect(matches.value).toBe(false)
+
+    await nextTick()
+    expect(matches.value).toBe(true)
+
+    const liveDraft = workflows.getWorkflowByPath(path)!
+    liveDraft.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: OTHER_GRAPH_ID
+    })
+    await workflows.renameWorkflow(liveDraft, 'workflows/Renamed.json')
+    await nextTick()
+
+    expect(bindings.matchesWorkflow('wf-draft', draft)).toBe(false)
+    expect(matches.value).toBe(false)
   })
 
   it('moves two bound tabs that rename in the same tick along one path', async () => {

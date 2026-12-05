@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { nextTick, watch } from 'vue'
 
@@ -24,6 +24,8 @@ import { askIdOf } from '@/workbench/extensions/agent/services/agent/agentMessag
 
 import type { TurnTab } from './agentConversationStore'
 import { useAgentConversationStore } from './agentConversationStore'
+
+vi.mock(import('@/scripts/app'))
 
 const chat = (raw: unknown): AgentChatEvent => zAgentWsEvent.parse(raw)
 const thinking = (id: string, delta: string): AgentChatEvent =>
@@ -180,6 +182,81 @@ function messageTexts(
 }
 
 describe('useAgentConversationStore', () => {
+  describe('reported turn credits', () => {
+    const ROW_A = 'assistant-row-a' as TurnId
+    const ROW_B = 'assistant-row-b' as TurnId
+    const TURN_A = 'server-turn-a' as TurnId
+    const TURN_B = 'server-turn-b' as TurnId
+    const doneWithCharge = (id: string, chargeMicroUsd: number) =>
+      chat({
+        type: 'agent_message_done',
+        data: {
+          message_id: id,
+          thread_id: 'th',
+          usage: { charge_micro_usd: chargeMicroUsd }
+        }
+      })
+    const settledTurn = (
+      turnId: string,
+      assistantRowId: string,
+      seq = 1
+    ): AgentMessages => [
+      historyRow(seq, 'user', turnId, 'Add a KSampler node.', `user-${seq}`),
+      historyRow(seq + 1, 'assistant', turnId, 'Done.', assistantRowId)
+    ]
+
+    it('keeps the served charge when the same thread rehydrates', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(ROW_A)
+      store.ingest(doneWithCharge(ROW_A, 6038))
+      const live = store.messages.find((message) => message.id === ROW_A)
+      expect(live?.creditsUsed).toBeCloseTo(1.274)
+
+      store.hydrate(settledTurn(TURN_A, ROW_A))
+
+      const restored = store.messages.find((message) => message.id === TURN_A)
+      expect(restored?.creditsUsed).toBeCloseTo(1.274)
+    })
+
+    it('restores only the turns whose charge was served', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(ROW_A)
+      store.ingest(doneWithCharge(ROW_A, 6038))
+      store.startTurn(ROW_B)
+      store.ingest(done(ROW_B))
+
+      store.hydrate([
+        ...settledTurn(TURN_A, ROW_A),
+        ...settledTurn(TURN_B, ROW_B, 3)
+      ])
+
+      expect(
+        store.messages.find((message) => message.id === TURN_A)?.creditsUsed
+      ).toBeCloseTo(1.274)
+      expect(
+        store.messages.find((message) => message.id === TURN_B)?.creditsUsed
+      ).toBeUndefined()
+    })
+
+    it('keeps the served charge across a new chat', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(ROW_A)
+      store.ingest(doneWithCharge(ROW_A, 6038))
+
+      store.reset()
+      expect(store.messages).toEqual([])
+      store.setThreadId('th')
+      store.hydrate(settledTurn(TURN_A, ROW_A))
+
+      expect(
+        store.messages.find((message) => message.id === TURN_A)?.creditsUsed
+      ).toBeCloseTo(1.274)
+    })
+  })
+
   it('publishes a turn identity before its live status', () => {
     const store = useAgentConversationStore()
     const observations: [typeof store.status, TurnId | null][] = []
@@ -469,6 +546,225 @@ describe('useAgentConversationStore', () => {
       ).toMatchObject({ state: 'streaming' })
     }
   )
+
+  it('keeps the newest inactive retirement when live asks fill the history', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th-A')
+    store.hydrate(parkedApprovalTranscript('th-A'))
+    const liveTurnId = store.activeTurnId
+    assert(liveTurnId !== null)
+    for (let index = 0; index < 129; index++) {
+      store.retireAsk(
+        `live-ask-${index}`,
+        { status: 'retired' },
+        'th-A',
+        true,
+        liveTurnId
+      )
+    }
+
+    store.retireAsk('latest-inactive', { status: 'retired' }, 'th-A')
+
+    expect(store.isAskRetired('latest-inactive', 'th-A')).toBe(true)
+
+    for (let index = 0; index < 128; index++)
+      store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
+
+    expect(store.isAskRetired('latest-inactive', 'th-A')).toBe(false)
+    expect(store.isAskRetired('inactive-ask-127', 'th-A')).toBe(true)
+    expect(store.isAskRetired('live-ask-0', 'th-A')).toBe(true)
+  })
+
+  it.for([{ scope: 'selected' }, { scope: 'background' }])(
+    'keeps an earlier row retirement while its logical turn is live in the $scope thread',
+    ({ scope }) => {
+      const store = useAgentConversationStore()
+      const [row] = parkedApprovalTranscript('th-A').filter(
+        (message) => message.role === 'assistant'
+      )
+      store.setThreadId('th-A')
+      if (scope === 'background') {
+        store.startTurn(toTurnId('latest-row'))
+        store.stashActiveTurn()
+      }
+      store.hydrate([
+        { ...row, id: 'earlier-row' },
+        { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined }
+      ])
+      store.retireAsk(
+        'earlier-ask',
+        { status: 'retired' },
+        'th-A',
+        true,
+        toTurnId('earlier-row')
+      )
+
+      if (scope === 'background') {
+        store.setThreadId('th-B')
+        store.hydrate([])
+      }
+
+      for (let index = 0; index < 128; index++)
+        store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
+
+      expect(store.isAskRetired('earlier-ask', 'th-A')).toBe(true)
+    }
+  )
+
+  it('keeps the retirement timer when answer reporting is awaiting a frame', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-A')
+      store.hydrate(parkedApprovalTranscript('th-A'))
+      store.recordAskAnswer('turn-1:call-1', { selected: ['run'] }, 'th-A')
+      store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
+      const onExpired = vi.fn()
+      store.markAskAwaitingResolution('turn-1:call-1', 'accepted', onExpired)
+
+      vi.advanceTimersByTime(60_000)
+
+      expect(store.asksAwaitingResolution()).toEqual([])
+      expect(store.isAskRetired('turn-1:call-1', 'th-A')).toBe(true)
+      expect(onExpired).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.for(['visible', 'background'])(
+    'does not recreate a deleted %s thread’s approval when a commit expires',
+    (location) => {
+      vi.useFakeTimers()
+      try {
+        const store = useAgentConversationStore()
+        const askId = 'turn-1:call-1'
+        store.setThreadId('th-A')
+        store.hydrate(parkedApprovalTranscript('th-A'))
+        store.commitAsk(askId, 'th-A', { status: 'retired' })
+        expect(store.hasPendingAskCommit(askId)).toBe(true)
+
+        if (location === 'visible') store.reset({ discardCurrentThread: true })
+        else {
+          store.stashActiveTurn()
+          store.setThreadId('th-B')
+          store.dropTurnsForThread('th-A')
+        }
+        vi.advanceTimersByTime(60_000)
+
+        expect(store.hasPendingAskCommit(askId)).toBe(false)
+        expect(store.isAskRetired(askId, 'th-A')).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('keeps an unresolved answer marker when its retired session cannot report', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-A')
+      store.hydrate(parkedApprovalTranscript('th-A'))
+      store.recordAskAnswer('turn-1:call-1', { selected: ['run'] }, 'th-A')
+      store.markAskAwaitingResolution('turn-1:call-1', 'accepted', () => false)
+
+      vi.advanceTimersByTime(60_000)
+
+      expect(store.asksAwaitingResolution()).toEqual([
+        { askId: 'turn-1:call-1', kind: 'accepted', owner: 'th-A' }
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels the report watchdog when an authoritative frame clears the marker', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-A')
+      store.recordAskAnswer('ask-1', { selected: ['run'] }, 'th-A')
+      const onExpired = vi.fn()
+      store.markAskAwaitingResolution('ask-1', 'accepted', onExpired)
+
+      store.clearAskAwaitingResolution('ask-1')
+      vi.advanceTimersByTime(60_000)
+
+      expect(onExpired).not.toHaveBeenCalled()
+      expect(store.submittedAskAnswer('ask-1')).toEqual({ selected: ['run'] })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('bounds a retained conflict submission when no resolution frame follows', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-A')
+      store.recordAskAnswer('ask-1', { selected: ['run'] }, 'th-A')
+
+      store.deferSubmittedAskCleanup('ask-1')
+      vi.advanceTimersByTime(60_000)
+
+      expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the original answer-report deadline when a successor rebinds it', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-A')
+      store.hydrate(parkedApprovalTranscript('th-A'))
+      store.recordAskAnswer('turn-1:call-1', { selected: ['run'] }, 'th-A')
+      const firstReporter = vi.fn(() => false)
+      store.markAskAwaitingResolution(
+        'turn-1:call-1',
+        'accepted',
+        firstReporter
+      )
+      vi.advanceTimersByTime(10_000)
+
+      const successorReporter = vi.fn()
+      store.markAskAwaitingResolution(
+        'turn-1:call-1',
+        'accepted',
+        successorReporter
+      )
+      vi.advanceTimersByTime(5_000)
+
+      expect(firstReporter).not.toHaveBeenCalled()
+      expect(successorReporter).toHaveBeenCalledOnce()
+      expect(store.asksAwaitingResolution()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps an unresolved answer marker when retirement beats a stopped reporter', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-A')
+      store.hydrate(parkedApprovalTranscript('th-A'))
+      store.recordAskAnswer('turn-1:call-1', { selected: ['run'] }, 'th-A')
+      store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
+      store.markAskAwaitingResolution('turn-1:call-1', 'accepted', () => false)
+
+      vi.advanceTimersByTime(60_000)
+
+      expect(store.asksAwaitingResolution()).toEqual([
+        { askId: 'turn-1:call-1', kind: 'accepted', owner: 'th-A' }
+      ])
+      expect(store.isAskRetired('turn-1:call-1', 'th-A')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   // PM-1575 regression (finding #3, medium): settleActiveTurn used to keep
   // only a single "settled but still holding" transport reachable. A second
@@ -1087,6 +1383,75 @@ describe('useAgentConversationStore', () => {
       ])
     })
 
+    it('keeps the newest approval visible while its answer is in flight', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.hydrate(askUserTranscript())
+      store.recordAskAnswer('turn-1:call-1', { selected: ['oil'] }, 'th')
+
+      store.hydrate(askUserTranscript())
+
+      expect(askUserCards(store)).toHaveLength(1)
+    })
+
+    it('clears a hydrated turn answer when its assistant row settles', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.hydrate(askUserTranscript())
+      store.recordAskAnswer('turn-1:call-1', { selected: ['oil'] }, 'th')
+
+      store.settleTurn(
+        { threadId: 'th', messageId: 'assistant-message-1' as TurnId },
+        undefined
+      )
+
+      expect(store.submittedAskAnswer('turn-1:call-1')).toBeUndefined()
+    })
+
+    it('keeps a deferred conflict answer until its bounded cleanup expires', () => {
+      vi.useFakeTimers()
+      try {
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.hydrate(askUserTranscript())
+        store.recordAskAnswer('turn-1:call-1', { selected: ['oil'] }, 'th')
+        store.deferSubmittedAskCleanup('turn-1:call-1')
+
+        store.settleTurn(
+          { threadId: 'th', messageId: 'assistant-message-1' as TurnId },
+          undefined
+        )
+
+        expect(store.submittedAskAnswer('turn-1:call-1')).toEqual({
+          selected: ['oil']
+        })
+        vi.advanceTimersByTime(60_000)
+        expect(store.submittedAskAnswer('turn-1:call-1')).toBeUndefined()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not let deferred cleanup delete a replacement answer', () => {
+      vi.useFakeTimers()
+      try {
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.hydrate(askUserTranscript())
+        store.recordAskAnswer('turn-1:call-1', { selected: ['oil'] }, 'th')
+        store.deferSubmittedAskCleanup('turn-1:call-1')
+
+        store.recordAskAnswer('turn-1:call-1', { selected: ['photo'] }, 'th')
+        vi.advanceTimersByTime(60_000)
+
+        expect(store.submittedAskAnswer('turn-1:call-1')).toEqual({
+          selected: ['photo']
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('rebuilds a retired delete approval read-only from a transcript that still lists it', () => {
       const store = useAgentConversationStore()
       store.setThreadId('th')
@@ -1422,7 +1787,7 @@ describe('useAgentConversationStore', () => {
     expect(store.isStreaming).toBe(false)
   })
 
-  it('reset discards foreground ask recovery state', () => {
+  it('reset preserves foreground ask recovery state for a reload', () => {
     const store = useAgentConversationStore()
     store.setThreadId('foreground')
     store.recordAskAnswer('ask-1', { selected: ['run'] })
@@ -1430,8 +1795,42 @@ describe('useAgentConversationStore', () => {
 
     store.reset()
 
+    expect(store.submittedAskAnswer('ask-1')).toEqual({ selected: ['run'] })
+    expect(store.isAskRetired('ask-2', 'foreground')).toBe(true)
+  })
+
+  it('reset discards ask recovery state when the server deleted the thread', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('deleted')
+    store.recordAskAnswer('ask-1', { selected: ['run'] })
+    store.retireAsk('ask-2', { status: 'retired' })
+
+    store.reset({ discardCurrentThread: true })
+
     expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
-    expect(store.isAskRetired('ask-2', 'foreground')).toBe(false)
+    expect(store.isAskRetired('ask-2', 'deleted')).toBe(false)
+  })
+
+  it('does not reopen a provisionally retired ask from one stale hydrate', () => {
+    const store = useAgentConversationStore()
+    const transcript = parkedApprovalTranscript('th')
+    const pending = transcript[1]?.pending_ask
+    assert(pending)
+    pending.kind = 'ask_user'
+    store.setThreadId('th')
+    store.hydrate(transcript)
+    store.retireAsk('turn-1:call-1', { status: 'unconfirmed' }, 'th', false)
+
+    store.hydrate(transcript)
+
+    expect(store.isAskRetired('turn-1:call-1', 'th')).toBe(true)
+    expect(
+      store.messages.flatMap((message) =>
+        message.parts.filter((part) => part.type === 'askUser')
+      )
+    ).toEqual([
+      expect.objectContaining({ resolution: { status: 'unconfirmed' } })
+    ])
   })
 
   it('reset preserves ask recovery state owned by a background turn', () => {
@@ -1469,12 +1868,34 @@ describe('useAgentConversationStore', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
     store.startTurn(T1)
-    store.retireAsk('ask-2', { status: 'retired' }, 'th', false)
+    store.ingest(runApproval(T1, 'ask-2'))
+    store.retireAsk('ask-2', { status: 'retired' }, 'th', false, T1)
 
     store.settleTurn({ threadId: 'th', messageId: T1 }, undefined)
 
     expect(store.isAskRetired('ask-2', 'th')).toBe(false)
     expect(store.isAskPermanentlyRetired('ask-2', 'th')).toBe(false)
+  })
+
+  it('keeps a snapshot tombstone reversible by a confirmed pending ask', () => {
+    const store = useAgentConversationStore()
+    store.retireAsk('ask-1', { status: 'retired' }, 'th', false, T1)
+
+    store.confirmAskPending('ask-1', 'th')
+
+    expect(store.isAskRetired('ask-1', 'th')).toBe(false)
+  })
+
+  it('keeps permanent tombstones after their owning turn settles', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(runApproval(T1, 'ask-1'))
+    store.retireAsk('ask-1', { status: 'retired' }, 'th')
+
+    store.settleTurn({ threadId: 'th', messageId: T1 }, undefined)
+
+    expect(store.isAskRetired('ask-1', 'th')).toBe(true)
   })
 
   it('holds the thread id and clears it on reset', () => {
@@ -3360,6 +3781,130 @@ describe('useAgentConversationStore', () => {
     ])
   })
   describe('a dropped approval ask is reported', () => {
+    it.for<{
+      departedBy: string
+      depart: (store: ReturnType<typeof useAgentConversationStore>) => void
+    }>([
+      { departedBy: 'abort', depart: (store) => store.abortActiveTurn() },
+      {
+        departedBy: 'panel-teardown',
+        depart: (store) => store.abortActiveTurn('panel-teardown')
+      },
+      { departedBy: 'hydrate', depart: (store) => store.hydrate([]) },
+      {
+        departedBy: 'background-dropped',
+        depart: (store) => {
+          store.stashActiveTurn()
+          store.dropBackgroundTurns()
+        }
+      },
+      { departedBy: 'settled', depart: (store) => store.ingest(done('t1')) }
+    ])(
+      'says which ask was lost, how its turn left ($departedBy) and how long ago',
+      ({ departedBy, depart }) => {
+        vi.useFakeTimers()
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.startTurn(T1)
+        depart(store)
+        vi.advanceTimersByTime(10_000)
+
+        store.ingest(runApproval('t1', 'turn-1:call-1'))
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(Error),
+          expect.objectContaining({
+            tags: expect.objectContaining({ departed_by: departedBy }),
+            context: expect.objectContaining({
+              askId: 'turn-1:call-1',
+              msSinceTurnDeparted: 10_000
+            })
+          })
+        )
+        vi.useRealTimers()
+      }
+    )
+
+    it('reports once when a lost approval later reaches the user', () => {
+      vi.useFakeTimers()
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.abortActiveTurn()
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      vi.mocked(reportError).mockClear()
+      vi.advanceTimersByTime(4_000)
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_undeliverable_approval_ask_shown',
+          level: 'warning',
+          tags: { reason: 'no-live-turn' },
+          context: { askId: 'turn-1:call-1', msSinceLost: 4_000 }
+        })
+      )
+      vi.useRealTimers()
+    })
+
+    function lose(
+      store: ReturnType<typeof useAgentConversationStore>,
+      overrides: Record<string, unknown> = {}
+    ) {
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.abortActiveTurn()
+      store.ingest(runApproval('t1', 'turn-1:call-1', overrides))
+      vi.mocked(reportError).mockClear()
+    }
+
+    it('still says a lost approval was shown after a new chat', () => {
+      const store = useAgentConversationStore()
+      lose(store)
+      store.reset()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_undeliverable_approval_ask_shown'
+        })
+      )
+    })
+
+    it('does not count a replayed frame for an on-screen card as lost', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+      lose(store)
+      store.reset()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('does not await a card for a question that is not a run approval', () => {
+      const store = useAgentConversationStore()
+      lose(store, { kind: 'ask_user', context: undefined })
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when an approval that was never lost is shown', () => {
+      const store = useAgentConversationStore()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
     it('reports when the socket-drop teardown left nothing to route the ask to', () => {
       const store = useAgentConversationStore()
       store.setThreadId('th')
@@ -5101,6 +5646,1062 @@ describe('useAgentConversationStore', () => {
 
       expect(revoke).toHaveBeenCalledWith('blob:persisted-cat')
       revoke.mockRestore()
+    })
+
+    it('includes in-flight pending sends in turnTabs immediately, clears on failure, restores on retry, and tracks tab renames and closes', async () => {
+      const workflowStore = useWorkflowStore()
+      const tabA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'inst-a',
+        path: 'workflows/a.json'
+      })
+      tabA.unload = vi.fn()
+      tabA.rename = vi.fn(async (newPath: string) =>
+        Object.assign(tabA, { path: newPath })
+      )
+      workflowStore.attachWorkflow(tabA, 0)
+
+      const store = useAgentConversationStore()
+      store.startPendingSend({
+        clientMessageId: 'cm-tab',
+        text: 'hello',
+        attachments: [],
+        tags: [],
+        workflowReferences: [],
+        targetTabPath: 'workflows/a.json',
+        tab: { status: 'known', workflowInstanceId: 'inst-a' }
+      })
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a.json', awaitingApproval: false }
+      ])
+
+      await workflowStore.renameWorkflow(tabA, 'workflows/a-saved.json')
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a-saved.json', awaitingApproval: false }
+      ])
+
+      store.failPendingSend('cm-tab', {
+        kind: 'network',
+        message: 'offline'
+      })
+      expect(store.turnTabs).toEqual([])
+
+      store.retryPendingSend('cm-tab', 'cm-tab-retry')
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a-saved.json', awaitingApproval: false }
+      ])
+
+      store.takePendingSend('cm-tab-retry')
+      expect(store.turnTabs).toEqual([])
+    })
+
+    it('resolves pending send tab from targetTabPath when tab is omitted and drops it when the tab closes', async () => {
+      const workflowStore = useWorkflowStore()
+      const tabA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'inst-path',
+        path: 'workflows/path.json'
+      })
+      tabA.unload = vi.fn()
+      workflowStore.attachWorkflow(tabA, 0)
+
+      const store = useAgentConversationStore()
+      store.startPendingSend({
+        clientMessageId: 'cm-path',
+        text: 'hello',
+        attachments: [],
+        tags: [],
+        workflowReferences: [],
+        targetTabPath: 'workflows/path.json'
+      })
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/path.json', awaitingApproval: false }
+      ])
+
+      await workflowStore.closeWorkflow(tabA)
+      expect(store.turnTabs).toEqual([])
+    })
+
+    it('resolves pending send tab from targetTabInstanceId when tab is omitted and tracks renames', async () => {
+      const workflowStore = useWorkflowStore()
+      const tabA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'inst-id-only',
+        path: 'workflows/original.json'
+      })
+      tabA.unload = vi.fn()
+      tabA.rename = vi.fn(async (newPath: string) =>
+        Object.assign(tabA, { path: newPath })
+      )
+      workflowStore.attachWorkflow(tabA, 0)
+
+      const store = useAgentConversationStore()
+      store.startPendingSend({
+        clientMessageId: 'cm-inst-id',
+        text: 'hello',
+        attachments: [],
+        tags: [],
+        workflowReferences: [],
+        targetTabPath: 'workflows/stale.json',
+        targetTabInstanceId: 'inst-id-only'
+      })
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/original.json', awaitingApproval: false }
+      ])
+
+      await workflowStore.renameWorkflow(tabA, 'workflows/renamed.json')
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/renamed.json', awaitingApproval: false }
+      ])
+    })
+
+    it('does not duplicate or clear awaitingApproval when a live turn already covers the pending send tab', () => {
+      const workflowStore = useWorkflowStore()
+      const tabA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'inst-dup',
+        path: 'workflows/dup.json'
+      })
+      workflowStore.attachWorkflow(tabA, 0)
+
+      const store = useAgentConversationStore()
+      store.setTurnTabResolver(() => ({
+        status: 'known',
+        workflowInstanceId: 'inst-dup'
+      }))
+      store.setThreadId('th-dup')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:ask-1'))
+      store.startPendingSend({
+        clientMessageId: 'cm-dup',
+        text: 'queued',
+        attachments: [],
+        tags: [],
+        workflowReferences: [],
+        tab: { status: 'known', workflowInstanceId: 'inst-dup' }
+      })
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/dup.json', awaitingApproval: true }
+      ])
+    })
+
+    function fillKnownChatCache(
+      store: ReturnType<typeof useAgentConversationStore>,
+      count: number
+    ): void {
+      for (let i = 1; i <= count; i += 1) {
+        const id = `th-other-${i}`
+        store.setThreadId(id)
+        const history: AgentMessages = [
+          {
+            ...historyRow(1, 'user', `turn-${i}`, `Prompt ${i}`, `u-${i}`),
+            thread_id: id
+          }
+        ]
+        store.hydrate(history)
+        store.recordHydratedChat(id, history)
+      }
+    }
+
+    it('skips a chat with a live turn during known-chat eviction and keeps its stream and tab spinner intact', () => {
+      const liveWorkflow = fromPartial<LoadedComfyWorkflow>({
+        path: 'workflows/live.json',
+        instanceId: 'workflow-live'
+      })
+      useWorkflowStore().attachWorkflow(liveWorkflow, 0)
+      const store = useAgentConversationStore()
+      store.setTurnTabResolver(() => ({
+        status: 'known',
+        workflowInstanceId: liveWorkflow.instanceId
+      }))
+
+      store.setThreadId('th-live')
+      const liveTurnId = toTurnId('msg-live')
+      store.recordUser(liveTurnId, 'Keep streaming')
+      store.startTurn(liveTurnId)
+      store.recordAcceptedTurn({
+        threadId: 'th-live',
+        turnId: liveTurnId,
+        createdHere: true,
+        workflowId: 'wf-live',
+        text: 'Keep streaming'
+      })
+      store.ingest(delta('msg-live', 'First part'))
+      store.stashActiveTurn()
+
+      fillKnownChatCache(store, 13)
+
+      expect(store.isKnownChat('th-live')).toBe(true)
+      expect(store.isKnownChat('th-other-1')).toBe(false)
+      expect(store.isKnownChat('th-other-13')).toBe(true)
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/live.json', awaitingApproval: false }
+      ])
+
+      store.ingest(
+        chat({
+          type: 'agent_message_delta',
+          data: {
+            thread_id: 'th-live',
+            message_id: 'msg-live',
+            delta: ' + still alive'
+          }
+        })
+      )
+      store.setThreadId('th-live')
+      expect(store.hydrateKnownChat('th-live')).toBe(true)
+      expect(store.isStreaming).toBe(true)
+      expect(store.messages[0].parts).toEqual([
+        { type: 'text', text: 'First part + still alive', state: 'streaming' }
+      ])
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/live.json', awaitingApproval: false }
+      ])
+    })
+
+    it('isolates known-chat snapshots from live streaming, retireAsk, reset, and active message mutations', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.recordUser(T1, 'First prompt')
+      store.startTurn(T1)
+      store.ingest(delta('t1', 'Initial'))
+      store.recordAcceptedTurn({
+        threadId: 'th',
+        turnId: T1,
+        createdHere: true,
+        text: 'First prompt'
+      })
+      store.stashActiveTurn()
+
+      store.setThreadId('th')
+      expect(store.hydrateKnownChat('th')).toBe(true)
+      const resumedSnapshot = store.messages[0]
+      expect(resumedSnapshot.parts).toEqual([
+        { type: 'text', text: 'Initial', state: 'streaming' }
+      ])
+
+      store.ingest(delta('t1', ' + uncommitted'))
+      store.ingest(runApproval('t1', 'ask-live'))
+      store.retireAsk('ask-live', { status: 'closed' })
+      store.reset()
+
+      expect(resumedSnapshot.parts).toEqual([
+        { type: 'text', text: 'Initial', state: 'streaming' }
+      ])
+
+      store.setThreadId('th')
+      expect(store.hydrateKnownChat('th')).toBe(true)
+      expect(store.messages[0]).not.toBe(resumedSnapshot)
+      expect(store.messages[0].parts).not.toBe(resumedSnapshot.parts)
+      expect(store.messages[0].streaming).toBe(false)
+      expect(store.messages[0].parts).toEqual([
+        { type: 'text', text: 'Initial', state: 'streaming' }
+      ])
+    })
+
+    it('isolates settled known-chat snapshots across publishMessage and hydrateKnownChat in both directions', () => {
+      const store = useAgentConversationStore()
+      store.setCanvasSyncGate(() => 'awaiting')
+      store.setThreadId('th')
+      store.recordUser(T1, 'Run tool')
+      store.startTurn(T1)
+      store.recordAcceptedTurn({
+        threadId: 'th',
+        turnId: T1,
+        createdHere: true,
+        text: 'Run tool'
+      })
+      store.ingest(
+        toolCall('t1', 'add_node', 'success', {
+          workflow_id: 'wf',
+          op_ids: ['op-1']
+        })
+      )
+      store.ingest(delta('t1', 'Done'))
+      store.ingest(runApproval('t1', 'ask-settled'))
+      store.ingest(done('t1'))
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence('wf', ['op-1']))
+      const activeAfterPublish = store.messages[0]
+      const textPart = activeAfterPublish.parts.find(
+        (part) => part.type === 'text'
+      )
+      assert.exists(textPart)
+      expect(textPart.text).toBe('Done')
+      textPart.text = 'corrupted'
+      activeAfterPublish.parts.push({
+        type: 'text',
+        text: 'extra',
+        state: 'done'
+      })
+
+      store.reset()
+      store.setThreadId('th')
+      expect(store.hydrateKnownChat('th')).toBe(true)
+      const hydrated = store.messages[0]
+      expect(hydrated).not.toBe(activeAfterPublish)
+      expect(hydrated.parts).not.toBe(activeAfterPublish.parts)
+      expect(hydrated.parts).toMatchObject([
+        {
+          type: 'tool',
+          name: 'add_node',
+          state: 'done',
+          canvasConfirmed: true
+        },
+        { type: 'text', text: 'Done', state: 'done' },
+        { type: 'runApproval', askId: 'ask-settled' }
+      ])
+
+      store.reset()
+      store.retireAsk('ask-settled', { status: 'closed' }, 'th')
+      expect(hydrated.parts).toMatchObject([
+        {
+          type: 'tool',
+          name: 'add_node',
+          state: 'done',
+          canvasConfirmed: true
+        },
+        { type: 'text', text: 'Done', state: 'done' },
+        { type: 'runApproval', askId: 'ask-settled' }
+      ])
+
+      const hydratedTextPart = hydrated.parts.find(
+        (part) => part.type === 'text'
+      )
+      assert.exists(hydratedTextPart)
+      hydratedTextPart.text = 'mutated-after-hydrate'
+      hydrated.parts.push({
+        type: 'text',
+        text: 'hydrated-extra',
+        state: 'done'
+      })
+
+      store.setThreadId('th')
+      expect(store.hydrateKnownChat('th')).toBe(true)
+      expect(store.messages[0]).not.toBe(hydrated)
+      expect(store.messages[0].parts).not.toBe(hydrated.parts)
+      expect(store.messages[0].parts).toMatchObject([
+        {
+          type: 'tool',
+          name: 'add_node',
+          state: 'done',
+          canvasConfirmed: true
+        },
+        { type: 'text', text: 'Done', state: 'done' }
+      ])
+    })
+
+    it('keeps an earlier live background turn routable when a second live turn takes the active slot on hydrateKnownChat', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-multi')
+      const firstTurn = toTurnId('msg-first')
+      const secondTurn = toTurnId('msg-second')
+
+      store.recordUser(firstTurn, 'First live prompt')
+      store.startTurn(firstTurn)
+      store.recordAcceptedTurn({
+        threadId: 'th-multi',
+        turnId: firstTurn,
+        createdHere: true,
+        text: 'First live prompt'
+      })
+      store.ingest(delta('msg-first', 'First partial'))
+      store.stashActiveTurn()
+
+      store.recordUser(secondTurn, 'Second live prompt')
+      store.startTurn(secondTurn)
+      store.recordAcceptedTurn({
+        threadId: 'th-multi',
+        turnId: secondTurn,
+        createdHere: false,
+        text: 'Second live prompt'
+      })
+      store.ingest(delta('msg-second', 'Second partial'))
+      store.stashActiveTurn()
+
+      store.setThreadId('th-multi')
+      expect(store.hydrateKnownChat('th-multi')).toBe(true)
+      expect(store.activeTurnId).toBe(secondTurn)
+      expect(store.liveTurns().map((turn) => turn.messageId)).toEqual([
+        secondTurn,
+        firstTurn
+      ])
+
+      store.ingest(
+        chat({
+          type: 'agent_message_delta',
+          data: {
+            thread_id: 'th-multi',
+            message_id: 'msg-first',
+            delta: ' + continued'
+          }
+        })
+      )
+      store.ingest(
+        chat({
+          type: 'agent_message_done',
+          data: { thread_id: 'th-multi', message_id: 'msg-first' }
+        })
+      )
+
+      expect(store.liveTurns().map((turn) => turn.messageId)).toEqual([
+        secondTurn
+      ])
+      store.stashActiveTurn()
+      store.setThreadId('th-multi')
+      expect(store.hydrateKnownChat('th-multi')).toBe(true)
+      expect(store.messages[0].parts).toEqual([
+        { type: 'text', text: 'First partial + continued', state: 'done' }
+      ])
+      expect(store.activeTurnId).toBe(secondTurn)
+    })
+
+    it('keeps a known chat blob preview alive when its settled background turn is retired and revokes it once reconciled', () => {
+      const revoke = vi
+        .spyOn(URL, 'revokeObjectURL')
+        .mockImplementation(() => {})
+      const store = useAgentConversationStore()
+      const turnId = toTurnId('msg-known-bg')
+      const attachments = [
+        {
+          name: 'cat.png',
+          ref: 'cat.png',
+          previewUrl: 'blob:known-bg-cat'
+        }
+      ]
+
+      store.setThreadId('th-known-bg')
+      store.recordUser(turnId, 'check this image', attachments, [], [])
+      store.startTurn(turnId)
+      store.recordAcceptedTurn({
+        threadId: 'th-known-bg',
+        turnId,
+        createdHere: true,
+        text: 'check this image',
+        attachments
+      })
+      store.stashActiveTurn()
+      store.ingest(
+        chat({
+          type: 'agent_message_done',
+          data: { thread_id: 'th-known-bg', message_id: turnId }
+        })
+      )
+      store.reset('blank:other')
+      expect(revoke).not.toHaveBeenCalledWith('blob:known-bg-cat')
+
+      store.setThreadId('th-known-bg')
+      expect(store.hydrateKnownChat('th-known-bg')).toBe(true)
+      expect(revoke).not.toHaveBeenCalledWith('blob:known-bg-cat')
+      const userEntry = store.entries.find((entry) => entry.role === 'user')
+      expect(
+        userEntry?.role === 'user' ? userEntry.attachments?.[0]?.previewUrl : ''
+      ).toBe('blob:known-bg-cat')
+
+      const result = store.reconcileKnownChat(
+        'th-known-bg',
+        [
+          {
+            id: 'u-known-bg',
+            thread_id: 'th-known-bg',
+            turn_id: turnId,
+            seq: 1,
+            role: 'user',
+            status: 'complete',
+            content: { text: 'check this image' }
+          },
+          {
+            id: turnId,
+            thread_id: 'th-known-bg',
+            turn_id: turnId,
+            seq: 2,
+            role: 'assistant',
+            status: 'complete',
+            content: { text: 'done' }
+          }
+        ],
+        true
+      )
+      expect(result.status).toBe('applied')
+      expect(revoke).toHaveBeenCalledWith('blob:known-bg-cat')
+      revoke.mockRestore()
+    })
+
+    it('enforces the 12-chat known-cache limit across live turns without dropping live background transports', () => {
+      const store = useAgentConversationStore()
+
+      for (let i = 1; i <= 13; i += 1) {
+        const threadId = `th-live-${i}`
+        const turnId = toTurnId(`msg-live-${i}`)
+        store.setThreadId(threadId)
+        store.recordUser(turnId, `Prompt ${i}`)
+        store.startTurn(turnId)
+        store.recordAcceptedTurn({
+          threadId,
+          turnId,
+          createdHere: true,
+          text: `Prompt ${i}`
+        })
+        store.ingest(
+          chat({
+            type: 'agent_message_delta',
+            data: {
+              thread_id: threadId,
+              message_id: turnId,
+              delta: `Part ${i}`
+            }
+          })
+        )
+        store.stashActiveTurn()
+      }
+
+      expect(store.isKnownChat('th-live-1')).toBe(false)
+      expect(store.isKnownChat('th-live-2')).toBe(true)
+      expect(store.isKnownChat('th-live-13')).toBe(true)
+      expect(store.liveTurns()).toHaveLength(13)
+
+      store.ingest(
+        chat({
+          type: 'agent_message_delta',
+          data: {
+            thread_id: 'th-live-1',
+            message_id: 'msg-live-1',
+            delta: ' + more'
+          }
+        })
+      )
+      store.setThreadId('th-live-1')
+      store.hydrate([])
+      store.resumeBackgroundTurn()
+      expect(store.activeTurnId).toBe(toTurnId('msg-live-1'))
+      expect(store.messages[0].parts).toEqual([
+        { type: 'text', text: 'Part 1 + more', state: 'streaming' }
+      ])
+    })
+
+    it('preserves reconciled turn aliases in pending sends when an off-screen warm prunes a local snapshot', () => {
+      const store = useAgentConversationStore()
+      const firstTurn = toTurnId('msg-1')
+
+      store.setThreadId('th-alias')
+      store.recordUser(firstTurn, 'Repeat')
+      store.startTurn(firstTurn)
+      store.recordAcceptedTurn({
+        threadId: 'th-alias',
+        turnId: firstTurn,
+        createdHere: true,
+        text: 'Repeat'
+      })
+      store.ingest(
+        chat({
+          type: 'agent_message_done',
+          data: { thread_id: 'th-alias', message_id: firstTurn }
+        })
+      )
+
+      store.startPendingSend({
+        clientMessageId: 'cm-repeat-2',
+        origin: { kind: 'thread', threadId: 'th-alias' },
+        rawText: 'Repeat',
+        text: 'Repeat',
+        attachments: [],
+        sentAttachments: [],
+        sentTags: [],
+        tags: [],
+        workflowReferences: []
+      })
+      store.failPendingSend('cm-repeat-2', {
+        kind: 'network',
+        message: 'Network error',
+        uncertain: true
+      })
+
+      store.setThreadId('th-other')
+      const warmHistory: AgentMessages = [
+        {
+          id: 'u-srv-1',
+          thread_id: 'th-alias',
+          turn_id: 'srv-1',
+          seq: 1,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Repeat' }
+        },
+        {
+          id: 'msg-1',
+          thread_id: 'th-alias',
+          turn_id: 'srv-1',
+          seq: 2,
+          role: 'assistant',
+          status: 'complete',
+          content: { text: 'First reply' }
+        }
+      ]
+      expect(
+        store.reconcileKnownChat('th-alias', warmHistory, false).status
+      ).toBe('applied')
+
+      store.setThreadId('th-alias')
+      expect(store.hydrateKnownChat('th-alias')).toBe(true)
+      expect(store.getPendingSend('cm-repeat-2')?.status).toBe('failed')
+
+      const secondHistory: AgentMessages = [
+        ...warmHistory,
+        {
+          id: 'u-srv-2',
+          thread_id: 'th-alias',
+          turn_id: 'srv-2',
+          seq: 3,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Repeat' }
+        },
+        {
+          id: 'msg-2',
+          thread_id: 'th-alias',
+          turn_id: 'srv-2',
+          seq: 4,
+          role: 'assistant',
+          status: 'complete',
+          content: { text: 'Second reply' }
+        }
+      ]
+      expect(
+        store.reconcileKnownChat('th-alias', secondHistory, true).status
+      ).toBe('applied')
+      expect(store.getPendingSend('cm-repeat-2')).toBeUndefined()
+    })
+
+    it('preserves turn identity for uncertain sends started after on-screen reconciliation prunes the local snapshot', () => {
+      const store = useAgentConversationStore()
+      const firstTurn = toTurnId('msg-1')
+
+      store.setThreadId('th-post-alias')
+      store.recordUser(firstTurn, 'Repeat')
+      store.startTurn(firstTurn)
+      store.recordAcceptedTurn({
+        threadId: 'th-post-alias',
+        turnId: firstTurn,
+        createdHere: true,
+        text: 'Repeat'
+      })
+      store.ingest(
+        chat({
+          type: 'agent_message_done',
+          data: { thread_id: 'th-post-alias', message_id: firstTurn }
+        })
+      )
+
+      const firstHistory: AgentMessages = [
+        {
+          id: 'u-srv-1',
+          thread_id: 'th-post-alias',
+          turn_id: 'srv-1',
+          seq: 1,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Repeat' }
+        },
+        {
+          id: 'msg-1',
+          thread_id: 'th-post-alias',
+          turn_id: 'srv-1',
+          seq: 2,
+          role: 'assistant',
+          status: 'complete',
+          content: { text: 'First reply' }
+        }
+      ]
+      expect(
+        store.reconcileKnownChat('th-post-alias', firstHistory, true).status
+      ).toBe('applied')
+
+      store.startPendingSend({
+        clientMessageId: 'cm-after-reconcile',
+        origin: { kind: 'thread', threadId: 'th-post-alias' },
+        rawText: 'Repeat',
+        text: 'Repeat',
+        attachments: [],
+        sentAttachments: [],
+        sentTags: [],
+        tags: [],
+        workflowReferences: []
+      })
+      store.failPendingSend('cm-after-reconcile', {
+        kind: 'network',
+        message: 'Network error',
+        uncertain: true
+      })
+
+      store.setThreadId('th-other')
+      store.reset('blank:other')
+      store.setThreadId('th-post-alias')
+      expect(store.hydrateKnownChat('th-post-alias')).toBe(true)
+      expect(store.getPendingSend('cm-after-reconcile')?.status).toBe('failed')
+
+      const secondHistory: AgentMessages = [
+        ...firstHistory,
+        {
+          id: 'u-srv-2',
+          thread_id: 'th-post-alias',
+          turn_id: 'srv-2',
+          seq: 3,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Repeat' }
+        },
+        {
+          id: 'msg-2',
+          thread_id: 'th-post-alias',
+          turn_id: 'srv-2',
+          seq: 4,
+          role: 'assistant',
+          status: 'complete',
+          content: { text: 'Second reply' }
+        }
+      ]
+      expect(
+        store.reconcileKnownChat('th-post-alias', secondHistory, true).status
+      ).toBe('applied')
+      expect(store.getPendingSend('cm-after-reconcile')).toBeUndefined()
+    })
+
+    it('includes displayed server turn aliases when retrying a failed send that predated the reconciled turn', () => {
+      const store = useAgentConversationStore()
+      const firstTurn = toTurnId('msg-1')
+
+      store.setThreadId('th-retry-alias')
+      store.startPendingSend({
+        clientMessageId: 'cm-early-fail',
+        origin: { kind: 'thread', threadId: 'th-retry-alias' },
+        rawText: 'Repeat',
+        text: 'Repeat',
+        attachments: [],
+        sentAttachments: [],
+        sentTags: [],
+        tags: [],
+        workflowReferences: []
+      })
+      store.failPendingSend('cm-early-fail', {
+        kind: 'request',
+        message: 'Temporary error'
+      })
+
+      store.recordUser(firstTurn, 'Repeat')
+      store.startTurn(firstTurn)
+      store.recordAcceptedTurn({
+        threadId: 'th-retry-alias',
+        turnId: firstTurn,
+        createdHere: true,
+        text: 'Repeat'
+      })
+      store.ingest(
+        chat({
+          type: 'agent_message_done',
+          data: { thread_id: 'th-retry-alias', message_id: firstTurn }
+        })
+      )
+
+      const firstHistory: AgentMessages = [
+        {
+          id: 'u-srv-1',
+          thread_id: 'th-retry-alias',
+          turn_id: 'srv-1',
+          seq: 1,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Repeat' }
+        },
+        {
+          id: 'msg-1',
+          thread_id: 'th-retry-alias',
+          turn_id: 'srv-1',
+          seq: 2,
+          role: 'assistant',
+          status: 'complete',
+          content: { text: 'First reply' }
+        }
+      ]
+      expect(
+        store.reconcileKnownChat('th-retry-alias', firstHistory, true).status
+      ).toBe('applied')
+
+      expect(
+        store.retryPendingSend('cm-early-fail', 'cm-retry-1')
+      ).toBeDefined()
+      store.failPendingSend('cm-retry-1', {
+        kind: 'network',
+        message: 'Network error',
+        uncertain: true
+      })
+
+      store.setThreadId('th-other')
+      store.reset('blank:other')
+      store.setThreadId('th-retry-alias')
+      expect(store.hydrateKnownChat('th-retry-alias')).toBe(true)
+      expect(store.getPendingSend('cm-retry-1')?.status).toBe('failed')
+
+      const secondHistory: AgentMessages = [
+        ...firstHistory,
+        {
+          id: 'u-srv-2',
+          thread_id: 'th-retry-alias',
+          turn_id: 'srv-2',
+          seq: 3,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Repeat' }
+        },
+        {
+          id: 'msg-2',
+          thread_id: 'th-retry-alias',
+          turn_id: 'srv-2',
+          seq: 4,
+          role: 'assistant',
+          status: 'complete',
+          content: { text: 'Retry reply' }
+        }
+      ]
+      expect(
+        store.reconcileKnownChat('th-retry-alias', secondHistory, true).status
+      ).toBe('applied')
+      expect(store.getPendingSend('cm-retry-1')).toBeUndefined()
+    })
+
+    it('keeps the restored reply and its prompt under the same display ID across a cold return followed by a cached return while still streaming', () => {
+      const store = useAgentConversationStore()
+      const ackId = toTurnId('t1')
+
+      store.setThreadId('th-display')
+      store.recordUser(ackId, 'Streaming prompt')
+      store.startTurn(ackId)
+      store.ingest(
+        chat({
+          type: 'agent_message_delta',
+          data: {
+            thread_id: 'th-display',
+            message_id: ackId,
+            delta: 'Part 1'
+          }
+        })
+      )
+      store.stashActiveTurn()
+
+      store.setThreadId('th-other')
+      store.reset('blank:other')
+
+      const coldHistory: AgentMessages = [
+        {
+          id: 'u-server',
+          thread_id: 'th-display',
+          turn_id: 'server-turn',
+          seq: 1,
+          role: 'user',
+          status: 'complete',
+          content: { text: 'Streaming prompt' }
+        },
+        {
+          id: ackId,
+          thread_id: 'th-display',
+          turn_id: 'server-turn',
+          seq: 2,
+          role: 'assistant',
+          status: 'streaming',
+          content: { text: 'Part 1' }
+        }
+      ]
+      store.setThreadId('th-display')
+      store.hydrate(coldHistory)
+      store.recordHydratedChat('th-display', coldHistory)
+      store.resumeBackgroundTurn()
+      expect(store.activeTurnId).toBe(ackId)
+
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.reset('blank:other')
+
+      store.setThreadId('th-display')
+      expect(store.hydrateKnownChat('th-display')).toBe(true)
+      expect(store.activeTurnId).toBe(ackId)
+      expect(
+        store.entries
+          .filter((entry) => entry.role === 'user')
+          .map((entry) => entry.text)
+      ).toEqual(['Streaming prompt'])
+
+      store.ingest(
+        chat({
+          type: 'agent_message_delta',
+          data: {
+            thread_id: 'th-display',
+            message_id: ackId,
+            delta: ' + live'
+          }
+        })
+      )
+      expect(
+        store.entries
+          .filter((entry) => entry.role === 'user')
+          .map((entry) => entry.text)
+      ).toEqual(['Streaming prompt'])
+      expect(store.messages[0].parts).toEqual([
+        { type: 'text', text: 'Part 1 + live', state: 'streaming' }
+      ])
+    })
+
+    it('P2-05: dropTurnsForThread stops active, background, and pending turns for a deleted thread without touching other threads', () => {
+      const store = useAgentConversationStore()
+      const workflowStore = useWorkflowStore()
+      const tabDeleted = workflowStore.createNewTemporary('workflows/del.json')
+      const tabOther = workflowStore.createNewTemporary('workflows/other.json')
+      workflowStore.attachWorkflow(tabDeleted, 0)
+      workflowStore.attachWorkflow(tabOther, 1)
+      store.setTurnTabResolver(() => ({
+        status: 'known',
+        workflowInstanceId: tabDeleted.instanceId
+      }))
+
+      store.setThreadId('th-deleted')
+      store.startTurn(toTurnId('msg-deleted'))
+      store.startPendingSend({
+        clientMessageId: 'cm-deleted',
+        origin: { kind: 'thread', threadId: 'th-deleted' },
+        text: 'pending on deleted',
+        attachments: [],
+        tags: [],
+        workflowReferences: []
+      })
+      store.startPendingSend({
+        clientMessageId: 'cm-blank',
+        origin: { kind: 'blank', blankChatId: store.activeBlankChatId },
+        text: 'pending on blank',
+        attachments: [],
+        tags: [],
+        workflowReferences: []
+      })
+      store.failPendingSend('cm-blank', {
+        kind: 'request',
+        message: 'failed'
+      })
+      store.startBackgroundTurn({
+        threadId: 'th-other',
+        turnId: toTurnId('msg-other'),
+        text: 'keep running',
+        attachments: [],
+        tags: [],
+        workflowReferences: [],
+        tab: { status: 'known', workflowInstanceId: tabOther.instanceId }
+      })
+
+      expect(store.turnTabs).toHaveLength(2)
+
+      expect(store.dropTurnsForThread('th-deleted')).toEqual(['cm-deleted'])
+
+      expect(store.isStreaming).toBe(false)
+      expect(store.getPendingSend('cm-deleted')).toBeUndefined()
+      expect(store.getPendingSend('cm-blank')).toBeDefined()
+      expect(store.liveTurns()).toEqual([
+        { threadId: 'th-other', messageId: toTurnId('msg-other') }
+      ])
+      expect(store.turnTabs).toEqual([
+        { path: tabOther.path, awaitingApproval: false }
+      ])
+
+      expect(store.dropTurnsForThread('th-other')).toEqual([])
+      expect(store.liveTurns()).toEqual([])
+      expect(store.turnTabs).toEqual([])
+    })
+
+    it('clears latestWorkflowId when setThreadId switches to another thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-first')
+      store.recordAcceptedTurn({
+        threadId: 'th-first',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        workflowId: 'wf-first',
+        text: 'hello'
+      })
+      expect(store.latestWorkflowId).toBe('wf-first')
+
+      store.setThreadId('th-first')
+      expect(store.latestWorkflowId).toBe('wf-first')
+
+      store.setThreadId('th-second')
+      expect(store.latestWorkflowId).toBeUndefined()
+    })
+
+    it('updates knownChats before latestWorkflowId triggers synchronous watchers in recordAcceptedTurn', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-migrate')
+      store.recordAcceptedTurn({
+        threadId: 'th-migrate',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        workflowId: 'wf-draft',
+        text: 'first'
+      })
+
+      let observedKnown: string | undefined
+      const stop = watch(
+        () => store.latestWorkflowId,
+        () => {
+          observedKnown = store.recallKnownChat('th-migrate')?.latestWorkflowId
+        },
+        { flush: 'sync' }
+      )
+      try {
+        store.recordAcceptedTurn({
+          threadId: 'th-migrate',
+          turnId: toTurnId('msg-2'),
+          createdHere: false,
+          workflowId: 'wf-saved',
+          text: 'second'
+        })
+      } finally {
+        stop()
+      }
+
+      expect(observedKnown).toBe('wf-saved')
+      expect(store.latestWorkflowId).toBe('wf-saved')
+      expect(store.recallKnownChat('th-migrate')?.latestWorkflowId).toBe(
+        'wf-saved'
+      )
+    })
+
+    it('updates knownChats before latestWorkflowId triggers synchronous watchers in recordThreadWorkflow', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-active-tab')
+      store.recordAcceptedTurn({
+        threadId: 'th-active-tab',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        text: 'build in alpha'
+      })
+
+      let observedKnown: string | undefined
+      const stop = watch(
+        () => store.latestWorkflowId,
+        () => {
+          observedKnown =
+            store.recallKnownChat('th-active-tab')?.latestWorkflowId
+        },
+        { flush: 'sync' }
+      )
+      try {
+        store.recordThreadWorkflow('th-active-tab', 'wf-alpha')
+      } finally {
+        stop()
+      }
+
+      expect(observedKnown).toBe('wf-alpha')
+      expect(store.latestWorkflowId).toBe('wf-alpha')
+      expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
+        'wf-alpha'
+      )
+
+      store.setThreadId('th-other')
+      store.recordThreadWorkflow('th-active-tab', 'wf-beta')
+      expect(store.latestWorkflowId).toBeUndefined()
+      expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
+        'wf-beta'
+      )
     })
   })
 })
