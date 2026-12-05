@@ -35,7 +35,7 @@ function manyProblems(n: number) {
 }
 
 describe('formatAgentErrorContext with the report attached as a file', () => {
-  it('lists every problem instead of capping the list at 40', () => {
+  it('lists more than 40 short problems', () => {
     const ctx = context({ count: 45, problems: manyProblems(45) })
 
     const capped = formatAgentErrorContext(ctx, '')
@@ -47,7 +47,7 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     expect(full).not.toContain('more problems not listed')
   })
 
-  it('keeps detail untruncated, because the file carries it either way', () => {
+  it('allows more detail while the file is attached', () => {
     const details = 'x'.repeat(1600)
     const ctx = context({
       problems: [{ category: 'execution_failure', message: 'boom', details }]
@@ -61,16 +61,22 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     expect(full).toContain('x'.repeat(1600))
   })
 
-  it('still caps a single pathological line', () => {
-    // MAX_LINE_LENGTH is not about where the detail lives: one enormous line destroys the chat
-    // block whether or not a file was attached, so it survives the lift.
+  it('bounds individual details and the combined inline preview', () => {
     const ctx = context({
-      problems: [{ category: 'execution_failure', message: 'y'.repeat(900) }]
+      count: 45,
+      problems: manyProblems(45).map((problem) => ({
+        ...problem,
+        message: 'y'.repeat(900),
+        details: 'x'.repeat(100000)
+      }))
     })
 
-    expect(
-      formatAgentErrorContext(ctx, '', { reportAttached: true })
-    ).toContain('…')
+    const preview = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(preview).toContain(`${'y'.repeat(500)}…`)
+    expect(preview).toContain('… (truncated)')
+    expect(preview).toContain('more problems not listed')
+    expect(preview.length).toBeLessThan(33000)
   })
 
   it('caps by default, so a handoff with no file loses nothing it used to send', () => {

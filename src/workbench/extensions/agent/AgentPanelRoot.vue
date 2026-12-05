@@ -3835,6 +3835,19 @@ watch(
   attachment.forgetUploads
 )
 
+async function attachErrorReportFile(
+  file: File,
+  chipId: string,
+  isCurrent: () => boolean
+): Promise<boolean> {
+  const attachmentId = await attachment.addFile(file)
+  if (!attachmentId) return false
+  if (isCurrent()) {
+    composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
+  }
+  return true
+}
+
 watch(
   errorReportToAttach,
   async (pending) => {
@@ -3871,10 +3884,10 @@ watch(
         markUnavailable()
         return
       }
-      const attached = await attachment.addFiles([file])
-      if (!attached) markUnavailable()
-      else if (pending.isCurrent())
-        composerStore.markErrorReportAttached(pending.chipId)
+      if (
+        !(await attachErrorReportFile(file, pending.chipId, pending.isCurrent))
+      )
+        markUnavailable()
     } catch (error) {
       reportError(error, {
         surface: 'agent',

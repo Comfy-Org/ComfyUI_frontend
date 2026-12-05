@@ -677,7 +677,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (uploaded > 0) options.onUploaded?.()
   }
 
-  async function addFiles(files: Iterable<File>): Promise<boolean> {
+  async function uploadFiles(files: Iterable<File>): Promise<string[]> {
     const scope = currentDraftScope()
     const staged = Array.from(files, stageFile)
     const duplicates = staged.flatMap(({ file, outcome }) =>
@@ -701,11 +701,21 @@ export function useAttachment(options: UseAttachmentOptions) {
       void attachDerivedWorkflows(sources, scope)
       options.onUploaded?.()
     }
-    return sources.length > 0
+    return sources.map(({ id }) => id)
+  }
+
+  async function addFiles(files: Iterable<File>): Promise<boolean> {
+    return (await uploadFiles(files)).length > 0
+  }
+
+  async function addFile(file: File): Promise<string | undefined> {
+    const [id] = await uploadFiles([file])
+    return id
   }
 
   return {
     addDeferredFile,
+    addFile,
     addFiles,
     addUnsupportedAsset,
     cancelUpload,
