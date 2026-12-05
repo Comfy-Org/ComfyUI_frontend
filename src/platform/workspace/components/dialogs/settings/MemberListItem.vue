@@ -41,11 +41,7 @@
         cn('text-sm text-muted-foreground', !showCreditsColumn && 'text-right')
       "
     >
-      {{
-        member.role === 'owner'
-          ? $t('workspaceSwitcher.roleOwner')
-          : $t('workspaceSwitcher.roleMember')
-      }}
+      {{ roleLabel }}
     </span>
     <div v-if="showCreditsColumn" class="text-sm tabular-nums">
       <div v-if="hasCreditLimit" class="flex flex-col gap-1">
@@ -95,6 +91,7 @@ import { useI18n } from 'vue-i18n'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import Button from '@comfyorg/design-system/button/Button'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { WorkspaceMember } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -118,6 +115,13 @@ const {
 }>()
 
 const { n, t } = useI18n()
+const { flags } = useFeatureFlags()
+const roleLabel = computed(() => {
+  if (member.role === 'owner') return t('workspaceSwitcher.roleOwner')
+  if (flags.projectsEnabled && member.workspaceAdmin)
+    return t('workspaceSwitcher.roleWorkspaceAdmin')
+  return t('workspaceSwitcher.roleMember')
+})
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&
