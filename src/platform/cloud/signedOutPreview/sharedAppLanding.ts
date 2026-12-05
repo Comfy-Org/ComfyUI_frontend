@@ -9,6 +9,7 @@ import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   LANDING_DRAFT_KEY,
   storeLandingDraft
@@ -17,11 +18,9 @@ import {
   guestReturnPending,
   isSignedOutPreview
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { workflowExampleSource } from '@/platform/cloud/signedOutPreview/workflowExamples'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
-import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp, useAppModeStore } from '@/stores/appModeStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
@@ -38,16 +37,11 @@ const zDraft = z.object({
 
 type Draft = z.infer<typeof zDraft>
 
-export interface WorkflowExample {
-  src: string
-  model: string
-}
-
 interface Landing {
   shareId: string
   title: string
   inputs: LinearInput[]
-  example?: WorkflowExample
+  example?: ShareExample
 }
 
 const landing = ref<Landing | null>(null)
@@ -87,14 +81,6 @@ export function releaseSplash() {
   if (!splashHeld) return
   splashHeld = false
   document.getElementById('splash-loader')?.remove()
-}
-
-export function workflowExample(
-  workflowId: string | undefined
-): WorkflowExample | undefined {
-  const source = workflowExampleSource(workflowId)
-  if (!source) return undefined
-  return { src: api.fileURL(source.path), model: source.model }
 }
 
 function shortName(widget: IBaseWidget): string {
@@ -194,7 +180,7 @@ export function openSharedAppLanding(
     inputs: authorInputs.length
       ? authorInputs
       : chooseLandingInputs(useApp().rootGraph.nodes),
-    example: workflowExample(payload.workflowJson.id)
+    example: payload.example
   }
   closeLandingWhenWorkflowChanges()
   return true

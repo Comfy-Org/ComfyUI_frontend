@@ -37,7 +37,10 @@ export const zSharedWorkflowResponse = z.object({
   listed: z.boolean(),
   publish_time: z.string().nullable(),
   workflow_json: z.record(z.string(), z.unknown()),
-  assets: z.array(zAssetInfo)
+  assets: z.array(zAssetInfo),
+  thumbnail_type: z.string().nullish(),
+  thumbnail_url: z.string().nullish(),
+  thumbnail_comparison_url: z.string().nullish()
 })
 
 export const zHubProfileResponse = z.preprocess((data) => {

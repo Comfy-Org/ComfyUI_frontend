@@ -22,13 +22,11 @@ import {
   releaseSplash,
   saveLandingDraft,
   splashHeldForLanding,
-  useSharedAppLanding,
-  workflowExample
+  useSharedAppLanding
 } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
-import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
 
 const graph = vi.hoisted(() => ({ nodes: [] as LGraphNode[] }))
@@ -82,7 +80,7 @@ function idOf(nodeId: number, name: string): WidgetId {
   return `${GRAPH_ID}:${nodeId}:${name}` as WidgetId
 }
 
-const MINIMAX_H3_TEMPLATE_ID = 'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e'
+const PILOT_GRAPH_ID = '33333333-3333-4333-8333-333333333333'
 
 interface ShareSlot {
   name: string
@@ -160,7 +158,7 @@ const PILOT_SHARE = {
     { name: 'mouse.png', preview_url: 'https://storage.example/b/7a83.png' }
   ],
   workflow_json: {
-    id: MINIMAX_H3_TEMPLATE_ID,
+    id: PILOT_GRAPH_ID,
     nodes: PILOT_NODES,
     extra: { linearData: { inputs: [] } }
   }
@@ -190,23 +188,24 @@ function editorNode(node: ShareNode): LGraphNode {
         ? 'customtext'
         : EDITOR_WIDGET_TYPES[type],
       value: node.widgets_values[index],
-      widgetId: `${MINIMAX_H3_TEMPLATE_ID}:${node.id}:${name}`
+      widgetId: `${PILOT_GRAPH_ID}:${node.id}:${name}`
     }))
   })
 }
 
 function payload(
   shareId = 'share1',
-  workflowJsonId?: string
+  example?: SharedWorkflowPayload['example']
 ): SharedWorkflowPayload {
   return {
     assets: [],
+    example,
     listed: true,
     name: 'Mouse to video',
     publishedAt: null,
     shareId,
     workflowId: fromAny('workflow1'),
-    workflowJson: fromPartial<ComfyWorkflowJSON>({ id: workflowJsonId })
+    workflowJson: fromPartial<ComfyWorkflowJSON>({})
   }
 }
 
@@ -231,7 +230,6 @@ const muted = makeNode(
 )
 
 beforeEach(() => {
-  vi.mocked(api.fileURL).mockImplementation((route) => `/base${route}`)
   graph.nodes = []
   useAppModeStore().selectedInputs = []
   vi.mocked(isSignedOutPreview).mockReturnValue(true)
@@ -268,10 +266,7 @@ describe('chooseLandingInputs', () => {
   })
 
   it("picks the lite page's inputs on the pilot share's workflow", () => {
-    const want = [
-      `${MINIMAX_H3_TEMPLATE_ID}:105:prompt`,
-      `${MINIMAX_H3_TEMPLATE_ID}:114:image`
-    ]
+    const want = [`${PILOT_GRAPH_ID}:105:prompt`, `${PILOT_GRAPH_ID}:114:image`]
     const share = readShare(PILOT_SHARE, 'share1')
 
     expect(share && liteInputs(share).map((input) => input.id)).toEqual(want)
@@ -289,22 +284,6 @@ describe('chooseLandingInputs', () => {
       [idOf(1, 'image'), 'image']
     ])
   })
-})
-
-describe('workflowExample', () => {
-  it("serves a mapped workflow's example from the template's own preview", () => {
-    expect(workflowExample(MINIMAX_H3_TEMPLATE_ID)).toEqual({
-      src: '/base/templates/video_minimax_h3_i2v-1.webp',
-      model: 'MiniMax H3'
-    })
-  })
-
-  it.for(['22222222-2222-4222-8222-222222222222', undefined])(
-    'has no example for workflow %s',
-    (workflowId) => {
-      expect(workflowExample(workflowId)).toBeUndefined()
-    }
-  )
 })
 
 describe('openSharedAppLanding', () => {
@@ -336,19 +315,30 @@ describe('openSharedAppLanding', () => {
     })
   })
 
-  it.for(['a781503cf508', 'any-other-share'])(
-    'shows the template example on share %s of the MiniMax H3 workflow',
-    (shareId) => {
-      graph.nodes = [generator]
-
-      openSharedAppLanding(payload(shareId, MINIMAX_H3_TEMPLATE_ID))
-
-      expect(useSharedAppLanding().value?.example).toEqual({
-        src: '/base/templates/video_minimax_h3_i2v-1.webp',
-        model: 'MiniMax H3'
-      })
+  it.for([
+    {
+      kind: 'image' as const,
+      src: 'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
+    },
+    {
+      kind: 'video' as const,
+      src: 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
     }
-  )
+  ])("shows the share's $kind Hub cover as the example", (example) => {
+    graph.nodes = [generator]
+
+    openSharedAppLanding(payload('share1', example))
+
+    expect(useSharedAppLanding().value?.example).toEqual(example)
+  })
+
+  it('has no example when the share has no Hub cover', () => {
+    graph.nodes = [generator]
+
+    openSharedAppLanding(payload())
+
+    expect(useSharedAppLanding().value?.example).toBeUndefined()
+  })
 
   it.for([
     { next: 'another workflow', closes: true },

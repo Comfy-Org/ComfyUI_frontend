@@ -7356,7 +7356,6 @@
     "signUp": "Sign up"
   },
   "sharedAppLanding": {
-    "example": "Made with {model}",
     "starting": "Starting your run",
     "queued": "Your run is in the queue",
     "running": "Running now"
