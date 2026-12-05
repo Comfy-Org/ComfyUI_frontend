@@ -24,6 +24,8 @@ const shown = computed(() =>
     :size="1"
     data-part="menu-filter"
     class="mb-1 h-8 w-full rounded-md border bg-secondary px-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+    @keydown.left.stop
+    @keydown.right.stop
   />
   <slot :items="shown" />
   <div
