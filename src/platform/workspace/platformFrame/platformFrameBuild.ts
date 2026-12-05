@@ -6,7 +6,6 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
 type BuildStarted = Extract<FrameMessage, { type: 'build-started' }>
-type BuildProgress = Extract<FrameMessage, { type: 'build-progress' }>
 
 export type BuildStage = 'building' | 'deploying' | 'finishing' | 'failed'
 
@@ -27,7 +26,7 @@ export interface FollowedBuild extends BuildOwner {
   previousReleaseId: string | null
   previousVersion: number | null
   stage: BuildStage
-  progress: { step: number; of: number; at?: number } | null
+  progress: { step: number; of: number } | null
   startedAt: number
   adopted?: true
 }
@@ -168,7 +167,6 @@ const MS_PER_MINUTE = 60_000
 interface StepCount {
   finished: number
   of: number
-  at: number | null
 }
 
 function stepCount(build: FollowedBuild): StepCount | null {
@@ -176,17 +174,14 @@ function stepCount(build: FollowedBuild): StepCount | null {
   if (!progress || !(progress.of >= 1)) return null
   const of = Math.floor(progress.of)
   const finished = Math.min(Math.max(Math.floor(progress.step) - 1, 0), of)
-  return { finished, of, at: progress.at ?? null }
+  return { finished, of }
 }
 
+const TYPICAL_BUILD_MS = 12 * MS_PER_MINUTE
+
 function minutesLeft(build: FollowedBuild, now: number): number | null {
-  const steps = stepCount(build)
-  if (build.stage !== 'building' || !steps?.at || steps.finished < 1)
-    return null
-  const perStep = Math.max(0, steps.at - build.startedAt) / steps.finished
-  const intoStep = Math.max(0, now - steps.at)
-  const left = perStep * (steps.of - steps.finished) - intoStep
-  if (left <= 0) return null
+  if (build.stage !== 'building') return null
+  const left = TYPICAL_BUILD_MS - Math.max(0, now - build.startedAt)
   return Math.max(1, Math.round(left / MS_PER_MINUTE))
 }
 
@@ -227,16 +222,6 @@ function withDeploymentId(
   return deploymentId ? { ...build, deploymentId } : build
 }
 
-function stepProgress(
-  build: FollowedBuild,
-  message: BuildProgress
-): NonNullable<FollowedBuild['progress']> {
-  const kept = build.progress
-  const sameStep = kept?.step === message.step && kept.of === message.of
-  const keptAt = sameStep ? kept.at : undefined
-  return { step: message.step, of: message.of, at: keptAt ?? Date.now() }
-}
-
 export function advanceBuild(
   build: FollowedBuild,
   message: FrameMessage
@@ -245,7 +230,10 @@ export function advanceBuild(
   if (build.stage === 'finishing' && !isFailure(message)) return build
   switch (message.type) {
     case 'build-progress':
-      return { ...build, progress: stepProgress(build, message) }
+      return {
+        ...build,
+        progress: { step: message.step, of: message.of }
+      }
     case 'deploy-sent':
       return {
         ...withDeploymentId(build, message.deploymentId),

@@ -21,6 +21,8 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
@@ -614,6 +616,75 @@ describe('ErrorGroupList selection emphasis', () => {
     expect(
       within(hero).getByRole('button', { name: 'Set up a Custom Build' })
     ).toBeInTheDocument()
+  })
+
+  describe('while a first Custom Build runs from Comfy Cloud', () => {
+    const firstBuild: FollowedBuild = {
+      kind: 'new',
+      buildId: 'build-9',
+      accountId: 'uid-ana',
+      workspaceId: 'ws-1',
+      deploymentId: 'dep-9',
+      deploymentName: 'qa-deployment',
+      releaseId: 'rel-1',
+      version: 1,
+      previousReleaseId: null,
+      previousVersion: null,
+      stage: 'building',
+      progress: { step: 3, of: 7 },
+      startedAt: Date.now()
+    }
+
+    it('shows the build progress and links to it on Platform in place of Set up a Custom Build', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = firstBuild
+      renderList(pinia)
+
+      const actions = screen.getByTestId('errors-summary-custom-deployment')
+      const link = within(actions).getByRole('link', { name: /^Building v1/ })
+      expect(link).toHaveTextContent('~12 min left')
+      expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
+        '/profile/builds/build-9/releases/rel-1'
+      )
+      expect(
+        within(actions).queryByRole('button', {
+          name: 'Set up a Custom Build'
+        })
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the build progress once the new deployment is listed and the offer is gone', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      useDeploymentPickStore(pinia).state = {
+        phase: 'ready',
+        deployments: [{ ...production, deployment_id: 'dep-9' }],
+        pickedDeploymentId: null,
+        pickSource: 'browser',
+        defaultDeploymentId: null,
+        gonePickedDeploymentId: null,
+        goneDefaultDeploymentId: null,
+        buildsVisible: true
+      }
+      usePlatformFrameStore(pinia).build = firstBuild
+      renderList(pinia)
+
+      expect(
+        screen.getByRole('link', { name: /^Building v1/ })
+      ).toBeInTheDocument()
+    })
+
+    it('shows no first build row once the build finished', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = { ...firstBuild, stage: 'failed' }
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Set up a Custom Build' })
+      ).toBeInTheDocument()
+    })
   })
 
   it('offers no custom deployment while running on a deployment', () => {
