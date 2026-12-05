@@ -12,6 +12,8 @@ import {
   ssoRequiredOrganizationId
 } from '@comfyorg/account-core/sso'
 import {
+  CUSTOMER_PROVISIONING_PATH,
+  customerProvisioningRequest,
   signUpWithProvisioning,
   socialSignInWithProvisioning
 } from '@comfyorg/account-core/provisioning'
@@ -57,9 +59,6 @@ import {
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
-type CreateCustomerPayload = NonNullable<
-  operations['createCustomer']['requestBody']
->['content']['application/json']
 interface WorkspaceAuthContext {
   headers: AuthHeader | null
   workspaceId?: string
@@ -597,11 +596,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const createCustomer = async (
-    payload?: Omit<CreateCustomerPayload, 'signup_source'>,
+    turnstileToken?: string,
     completedCredential?: UserCredential
   ): Promise<CreateCustomerResponse> => {
-    // Pin provisioning to the completed credential: a concurrent auth switch
-    // must not let us provision (or roll back) a different account.
     const completedUser = completedCredential?.user
     if (!completedUser) assertHasPersonalWorkspace()
     const sessionIdentity = completedUser?.uid ?? currentUserIdentity()
@@ -612,21 +609,13 @@ export const useAuthStore = defineStore('auth', () => {
       throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
     }
 
-    const body: CreateCustomerPayload = {
-      ...payload,
-      signup_source: DISTRIBUTION
-    }
-
     const createCustomerRes = await fetchWithUnifiedRemint(
-      buildApiUrl('/customers'),
-      {
-        method: 'POST',
-        headers: {
-          ...authHeader,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(body)
-      },
+      buildApiUrl(CUSTOMER_PROVISIONING_PATH),
+      customerProvisioningRequest({
+        authHeaders: authHeader,
+        signupSource: DISTRIBUTION,
+        turnstileToken
+      }),
       isCloud
     )
     if (!createCustomerRes.ok) {
@@ -662,10 +651,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const executeAuthAction = async <T>(
     action: () => Promise<T>,
-    options: {
-      createCustomer?: boolean
-      customerPayload?: Omit<CreateCustomerPayload, 'signup_source'>
-    } = {}
+    options: { createCustomer?: boolean } = {}
   ): Promise<T> => {
     loading.value = true
 
@@ -673,7 +659,7 @@ export const useAuthStore = defineStore('auth', () => {
       const result = await action()
 
       if (options.createCustomer) {
-        await provisionCustomerForSignedInUser(options.customerPayload)
+        await provisionCustomerForSignedInUser()
       }
 
       return result
@@ -712,10 +698,7 @@ export const useAuthStore = defineStore('auth', () => {
       signUpWithProvisioning({
         createUser: () => firebaseIdentity.createUserWithEmail(email, password),
         provisionCustomer: (credential) =>
-          createCustomer(
-            turnstileToken ? { turnstile_token: turnstileToken } : undefined,
-            credential
-          ),
+          createCustomer(turnstileToken, credential),
         onRollbackFailure: (error) => {
           reportError(error, {
             surface: 'auth',
@@ -741,11 +724,7 @@ export const useAuthStore = defineStore('auth', () => {
     return result
   }
 
-  // Provisioning is gated on a mintable ID token: getIdToken surfaces a
-  // token-mint failure (dialog + report) and the record is never attempted
-  // without the token it would need anyway.
   const provisionCustomerForSignedInUser = async (
-    payload?: Omit<CreateCustomerPayload, 'signup_source'>,
     completedCredential?: UserCredential
   ): Promise<void> => {
     const token = completedCredential
@@ -754,7 +733,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!token) {
       throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
     }
-    await createCustomer(payload, completedCredential)
+    await createCustomer(undefined, completedCredential)
   }
 
   const loginWithGoogle = async (
@@ -765,7 +744,7 @@ export const useAuthStore = defineStore('auth', () => {
         signIn: () =>
           options?.resumed ?? firebaseIdentity.signInWithGoogle(options?.popup),
         provisionCustomer: (credential) =>
-          provisionCustomerForSignedInUser(undefined, credential)
+          provisionCustomerForSignedInUser(credential)
       })
     )
 
@@ -790,7 +769,7 @@ export const useAuthStore = defineStore('auth', () => {
         signIn: () =>
           options?.resumed ?? firebaseIdentity.signInWithGitHub(options?.popup),
         provisionCustomer: (credential) =>
-          provisionCustomerForSignedInUser(undefined, credential)
+          provisionCustomerForSignedInUser(credential)
       })
     )
 
