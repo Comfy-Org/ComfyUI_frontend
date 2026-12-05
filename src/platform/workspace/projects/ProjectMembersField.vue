@@ -9,7 +9,7 @@
         :placeholder="$t('projects.members.searchPlaceholder')"
         :accessible-label="$t('projects.members.searchLabel')"
         :clear-label="$t('projects.members.clearSearch')"
-        :suggestions="matches"
+        :suggestions="disabled ? [] : matches"
         option-label="name"
         option-key="id"
         :update-model-on-select="false"
