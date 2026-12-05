@@ -48,7 +48,7 @@ export async function expectHistoryOnlyAssets(
     tab.getAssetCardByName('output_legacy-output').or(tab.emptyStateMessage)
   ).toBeVisible()
 
-  expect(assetListRequests).toEqual([])
   await expect(tab.getAssetCardByName('output_legacy-output')).toBeVisible()
   await expect(tab.filterButton).toHaveCount(0)
+  expect(assetListRequests).toEqual([])
 }
