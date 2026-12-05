@@ -1,3 +1,4 @@
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -5,6 +6,18 @@ import { useTelemetry } from '@/platform/telemetry'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/platform/telemetry'))
+
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get DISTRIBUTION() {
+    return distribution.isCloud ? 'cloud' : 'localhost'
+  },
+  isDesktop: false,
+  get isCloud() {
+    return distribution.isCloud
+  },
+  isNightly: false
+}))
 
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 
@@ -562,6 +575,54 @@ describe('agentPanelStore open-state persistence', () => {
 
     expect(store.gateSettled).toBe(false)
     expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBeNull()
+  })
+})
+
+describe('agentPanelStore restore after an automatic open', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    distribution.isCloud = false
+  })
+
+  async function relaunch() {
+    await nextTick()
+    const store = useAgentPanelStore()
+    store.$dispose()
+    delete getActivePinia()?.state.value[store.$id]
+    return useAgentPanelStore()
+  }
+
+  it.for(['activation', 'automatic_consent'] as const)(
+    'does not restore a panel that opened by itself (%s) on local Desktop',
+    async (source) => {
+      vi.stubGlobal('__comfyDesktop2', {})
+      useAgentPanelStore().open(source)
+
+      expect((await relaunch()).isOpen).toBe(false)
+      await nextTick()
+      expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('false')
+    }
+  )
+
+  it('restores a panel the user opened on local Desktop', async () => {
+    vi.stubGlobal('__comfyDesktop2', {})
+    useAgentPanelStore().toggle()
+
+    expect((await relaunch()).isOpen).toBe(true)
+  })
+
+  it('does not restore an open state stored without a source on local Desktop', () => {
+    vi.stubGlobal('__comfyDesktop2', {})
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+
+    expect(useAgentPanelStore().isOpen).toBe(false)
+  })
+
+  it('restores an open state stored without a source on Cloud', () => {
+    distribution.isCloud = true
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+
+    expect(useAgentPanelStore().isOpen).toBe(true)
   })
 })
 

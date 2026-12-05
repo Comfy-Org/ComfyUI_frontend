@@ -41,6 +41,12 @@ const PANEL_MAX_WIDTH = 960
 const FUNDS_RECHECK_TIMEOUT_MS = 10_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
+const OPEN_SOURCE_STORAGE_KEY = 'Comfy.AgentPanel.openSource'
+const AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES = [
+  '',
+  'activation',
+  'automatic_consent'
+]
 
 interface AgentOnboardingPolicy {
   startup: 'activationVisits' | 'lockedUntilConsent'
@@ -115,6 +121,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const isOpen = useLocalStorage(OPEN_STORAGE_KEY, false, {
     writeDefaults: false
   })
+  const openSource = useLocalStorage(OPEN_SOURCE_STORAGE_KEY, '', {
+    writeDefaults: false
+  })
+  if (
+    isOpen.value &&
+    isLocalDesktopApp() &&
+    AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES.includes(openSource.value)
+  )
+    isOpen.value = false
   /** Whether the panel has ever been shown to this user, on any visit. */
   const hasEverOpened = useLocalStorage(DISCOVERED_STORAGE_KEY, false, {
     writeDefaults: false
@@ -355,6 +370,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     restoredOpenHeld.value = false
     if (isOpen.value && !wasHeld) return
     isOpen.value = true
+    openSource.value = source
     startOpenEpoch()
     useTelemetry()?.trackAgentPanelOpened({ source })
   }
