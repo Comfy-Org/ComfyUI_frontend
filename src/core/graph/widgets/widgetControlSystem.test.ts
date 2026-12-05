@@ -182,6 +182,19 @@ describe('value control queue hooks', () => {
     expect(promotedSeed(host)).toBe(11)
   })
 
+  it('leaves a promoted widget whose source its node removed', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, seed, control } = addSeedNode(subgraph)
+    promote(host, node)
+    node.widgets?.splice(node.widgets.indexOf(seed), 1)
+
+    runAfterQueue(control)
+
+    expect(promotedSeed(host)).toBe(10)
+  })
+
   it('advances a promoted widget through the control that replaced its first one', () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)

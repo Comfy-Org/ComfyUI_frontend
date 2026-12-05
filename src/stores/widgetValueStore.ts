@@ -397,12 +397,14 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   /**
    * The control widget that drives a widget, through any subgraph promotion.
-   * A control its node removed from its widgets drives nothing.
+   * A control or promotion source its node removed from its widgets drives
+   * nothing.
    */
   function getWidgetControl(widgetId: WidgetId): WidgetId | undefined {
     const render = getWidgetRenderState(widgetId)
     if (!render) return undefined
     const sourceWidgetId = render.promotion?.sourceWidgetId
+    if (sourceWidgetId && !isOnItsNode(sourceWidgetId)) return undefined
     const controlId = sourceWidgetId
       ? getWidgetRenderState(sourceWidgetId)?.control
       : render.control
