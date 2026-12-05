@@ -263,7 +263,11 @@ describe('liteInputs from the author inputs', () => {
   })
 
   it("uses the id 'root' for a workflow without an id", () => {
-    const read = share(body({ id: undefined, inputs: [[105, 'prompt']] }))
+    const input = body({ inputs: [[105, 'prompt']] })
+    const read = share({
+      ...input,
+      workflow_json: { ...input.workflow_json, id: undefined }
+    })
 
     expect(liteInputs(read)).toMatchObject([{ id: 'root:105:prompt' }])
   })
@@ -373,21 +377,24 @@ describe('readListedShare', () => {
   })
 
   it('gives up after the timeout', async () => {
-    vi.useFakeTimers()
+    const deadline = new AbortController()
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal)
     const fetchImpl = vi.fn<typeof fetch>(
       (_input, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason)
+            reject(new DOMException('timed out', 'TimeoutError'))
           )
         })
     )
 
     const read = readListedShare('share1', fetchImpl)
-    await vi.advanceTimersByTimeAsync(SHARE_READ_TIMEOUT_MS)
+    deadline.abort()
 
     expect(await read).toBeNull()
-    vi.useRealTimers()
+    expect(timeout).toHaveBeenCalledWith(SHARE_READ_TIMEOUT_MS)
   })
 })
 
