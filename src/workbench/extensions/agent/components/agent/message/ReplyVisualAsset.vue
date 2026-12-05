@@ -85,7 +85,7 @@ function clearPreviewingUnlessLooping(event: Event): void {
     :disabled="loadFailed"
     :class="
       cn(
-        'relative cursor-pointer overflow-hidden rounded-lg border-none p-0 disabled:cursor-default',
+        'relative cursor-pointer overflow-hidden rounded-lg border-none p-0 whitespace-normal disabled:cursor-default disabled:opacity-100',
         multi && 'aspect-square bg-accent',
         !multi && asset.kind === '3D' && 'justify-self-end'
       )
