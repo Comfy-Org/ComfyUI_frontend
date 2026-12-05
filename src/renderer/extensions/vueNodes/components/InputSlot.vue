@@ -8,33 +8,16 @@
     data-node-tooltip-side="left"
     :aria-label="standalone ? accessibleName : undefined"
     :data-slot-type="slotData.type"
-    :class="
-      cn(
-        'lg-slot lg-slot--input group m-0 flex items-center rounded-r-lg pl-(--node-slot-inset) group-data-collapsed/node:pl-0',
-        'cursor-crosshair',
-        !props.dotOnly && 'h-5',
-        effectiveDotOnly ? 'lg-slot--dot-only' : 'pr-2',
-        {
-          'lg-slot--connected': props.connected,
-          'lg-slot--compatible': props.compatible,
-          'opacity-40': shouldDim
-        },
-        props.socketless && 'pointer-events-none invisible'
-      )
-    "
+    :class="slotContainerClass"
     @pointerenter="revealLinks"
     @pointerleave="unrevealLinks"
     @contextmenu="onContextMenu"
   >
     <SlotConnectionDot
       :slot-key
-      :class="
-        cn(
-          'w-3 -translate-x-1/2',
-          hasError &&
-            'before:pointer-events-none before:absolute before:size-4 before:rounded-full before:ring-2 before:ring-destructive before:ring-offset-0'
-        )
-      "
+      :color-override="props.decoration?.color"
+      :dashed="props.decoration?.dashed"
+      :class="slotDotClass"
       :slot-data
       @click="onClick"
       @dblclick="onDoubleClick"
@@ -54,15 +37,17 @@
       <span
         v-else
         data-part="slot-label"
-        :class="
-          cn(
-            'block h-full min-w-0 content-center truncate',
-            hasError && 'font-medium text-destructive'
-          )
-        "
+        :class="slotLabelClass"
         @dblclick="isEditing = true"
       >
         {{ label }}
+      </span>
+      <span
+        v-if="decorationBadge"
+        data-part="slot-badge"
+        class="ml-1 shrink-0 rounded-sm bg-secondary px-1 text-2xs text-muted-foreground"
+      >
+        {{ decorationBadge }}
       </span>
     </template>
   </div>
@@ -74,6 +59,7 @@ import { computed, onErrorCaptured, ref } from 'vue'
 import EditableText from '@comfyorg/design-system/common/EditableText'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
+import type { SlotDecorationSpec } from '@/platform/extApiEcs/types'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
@@ -98,9 +84,27 @@ interface InputSlotProps {
   socketless?: boolean
   /** The slot is the input's only rendered representation, so the dot carries the accessible name. */
   standalone?: boolean
+  decoration?: SlotDecorationSpec
 }
 
 const props = defineProps<InputSlotProps>()
+
+const decorationBadge = computed(() => props.decoration?.badge)
+
+const slotDotClass = computed(() =>
+  cn(
+    'w-3 -translate-x-1/2',
+    props.hasError &&
+      'before:pointer-events-none before:absolute before:size-4 before:rounded-full before:ring-2 before:ring-destructive before:ring-offset-0'
+  )
+)
+
+const slotLabelClass = computed(() =>
+  cn(
+    'block h-full min-w-0 content-center truncate',
+    props.hasError && 'font-medium text-destructive'
+  )
+)
 
 const hasNoLabel = computed(
   () =>
@@ -126,7 +130,12 @@ const renderError = ref<string | null>(null)
 const { toastErrorHandler } = useErrorHandling()
 
 const { getInputSlotTooltip } = useNodeTooltips(() => props.nodeType || '')
-const tooltipText = computed(() => getInputSlotTooltip(props.slotData))
+const tooltipText = computed(() => {
+  const base = getInputSlotTooltip(props.slotData)
+  const extra = props.decoration?.tooltip
+  if (!extra) return base
+  return base ? `${base} — ${extra}` : extra
+})
 
 const { onContextMenu } = useSlotContextMenu({
   nodeId: props.nodeId,
@@ -156,6 +165,21 @@ const shouldDim = computed(() => {
   if (!slotKey.value) return false
   return !dragState.compatible.get(slotKey.value)
 })
+
+const slotContainerClass = computed(() =>
+  cn(
+    'lg-slot lg-slot--input group m-0 flex items-center rounded-r-lg pl-(--node-slot-inset) group-data-collapsed/node:pl-0',
+    'cursor-crosshair',
+    !props.dotOnly && 'h-5',
+    effectiveDotOnly.value ? 'lg-slot--dot-only' : 'pr-2',
+    {
+      'lg-slot--connected': props.connected,
+      'lg-slot--compatible': props.compatible,
+      'opacity-40': shouldDim.value
+    },
+    props.socketless && 'pointer-events-none invisible'
+  )
+)
 
 const { onClick, onDoubleClick, onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,

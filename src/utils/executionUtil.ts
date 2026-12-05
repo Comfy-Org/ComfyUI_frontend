@@ -1,12 +1,20 @@
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
   LGraphEventMode
 } from '@/lib/litegraph/src/litegraph'
+import { runEcsPromptTransforms } from '@/platform/extApiEcs/registryAccess'
+import { getEcsExtensionRuntime } from '@/platform/extApiEcs/runtime'
+import { Toast } from '@/platform/extApiEcs/tokens'
+import type {
+  NodeId as EcsNodeId,
+  WidgetValue as EcsWidgetValue
+} from '@/platform/extApiEcs/types'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -15,6 +23,50 @@ import type {
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
+
+export interface GraphToPromptResult {
+  workflow: ComfyWorkflowJSON
+  output: ComfyApiWorkflow
+  aborted?: boolean
+  abortReason?: string
+}
+
+type PromptWidgetTransformOutcome =
+  | { readonly aborted: false; readonly value: unknown }
+  | { readonly aborted: true; readonly reason: string }
+
+function notifyEcsPromptAbort(reason: string): void {
+  try {
+    getEcsExtensionRuntime().world.resource(Toast).show({
+      severity: 'warn',
+      summary: 'Prompt aborted',
+      detail: reason
+    })
+  } catch {
+    // Headless runtimes without Toast resource still abort cleanly.
+  }
+}
+
+async function applyEcsPromptWidgetTransforms(
+  node: ExecutableLGraphNode,
+  sourceNode: LGraphNode | undefined,
+  widgetName: string,
+  widgetMeta: Readonly<Record<string, unknown>> | undefined,
+  rawValue: unknown
+): Promise<PromptWidgetTransformOutcome> {
+  const result = await runEcsPromptTransforms({
+    nodeId: (sourceNode ? String(sourceNode.id) : node.id) as EcsNodeId,
+    nodeType: sourceNode?.type ?? node.comfyClass ?? node.type,
+    widgetName,
+    widgetMeta,
+    value: rawValue as EcsWidgetValue
+  })
+  if (result.aborted) {
+    notifyEcsPromptAbort(result.reason)
+    return { aborted: true, reason: result.reason }
+  }
+  return { aborted: false, value: result.output }
+}
 
 type ExportedWidgetValueWrapper = {
   __type__?: unknown
@@ -59,7 +111,7 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
 export const graphToPrompt = async (
   graph: LGraph,
   options: { sortNodes?: boolean } = {}
-): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
+): Promise<GraphToPromptResult> => {
   const { sortNodes = false } = options
 
   for (const node of graph.computeExecutionOrder(false)) {
@@ -90,6 +142,7 @@ export const graphToPrompt = async (
   workflow.extra.frontendVersion = __COMFYUI_FRONTEND_VERSION__
 
   const nodeDtoMap = new Map<ExecutionId, ExecutableLGraphNode>()
+  const sourceNodeMap = new Map<ExecutionId, LGraphNode>()
   for (const node of graph.computeExecutionOrder(false)) {
     const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
       node,
@@ -98,6 +151,7 @@ export const graphToPrompt = async (
     )
 
     nodeDtoMap.set(dto.id, dto)
+    sourceNodeMap.set(dto.id, node)
 
     if (
       node.mode === LGraphEventMode.NEVER ||
@@ -133,9 +187,25 @@ export const graphToPrompt = async (
       for (const [i, widget] of widgets.entries()) {
         if (!widget.name || widget.options.serialize === false) continue
 
-        const widgetValue = widget.serializeValue
+        const rawWidgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
           : widget.value
+        const transformed = await applyEcsPromptWidgetTransforms(
+          node,
+          sourceNodeMap.get(node.id),
+          widget.name,
+          widget.options as unknown as Readonly<Record<string, unknown>>,
+          rawWidgetValue
+        )
+        if (transformed.aborted) {
+          return {
+            workflow: workflow as ComfyWorkflowJSON,
+            output: {},
+            aborted: true,
+            abortReason: transformed.reason
+          }
+        }
+        const widgetValue = transformed.value
         // By default, Array values are reserved to represent node connections.
         // We need to wrap the array as an object to avoid the misinterpretation
         // of the array as a node connection.

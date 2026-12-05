@@ -373,12 +373,17 @@ for (const [type, def] of coreWidgetDefinitions) {
   }
 }
 
+import { getEcsWidgetRenderer } from '@/platform/extApiEcs/registryAccess'
+import WidgetExtEcsAttachedHost from '@/renderer/extensions/vueNodes/widgets/components/WidgetExtEcsAttachedHost.vue'
+
 // Utility functions
 const getCanonicalType = (type: string): string => aliasMap.get(type) || type
 
 export const getComponent = (type: string): Component | null => {
   const canonicalType = getCanonicalType(type)
-  return widgets.get(canonicalType)?.component || null
+  const core = widgets.get(canonicalType)?.component
+  if (core) return core
+  return getEcsWidgetRenderer(type) ? WidgetExtEcsAttachedHost : null
 }
 
 export const isEssential = (type: string): boolean => {
@@ -408,6 +413,8 @@ const EXPANDING_TYPES = [
 
 export function shouldExpand(type: string, sizing?: WidgetSizing): boolean {
   if (sizing) return sizing.kind === 'growable'
+  const ecsRenderer = getEcsWidgetRenderer(type)
+  if (ecsRenderer) return ecsRenderer.contribution.sizing?.grow === true
   const canonicalType = getCanonicalType(type)
   return EXPANDING_TYPES.includes(
     canonicalType as (typeof EXPANDING_TYPES)[number]

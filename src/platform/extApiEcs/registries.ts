@@ -716,6 +716,11 @@ export class EcsRegistries {
     this.registerBatch(definition.attachedWidgets, (item) =>
       this.registerAttachedWidget(packId, item, signal)
     )
+    if (definition.typeColors) {
+      for (const [slotType, color] of Object.entries(definition.typeColors)) {
+        this.registerTypeColor(packId, slotType, color, signal)
+      }
+    }
   }
 
   private registerDefinitionSystems(
@@ -1492,7 +1497,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   validateConnection(
     request: ConnectionValidationRequest
   ): ConnectionValidationOutcome {
@@ -1585,7 +1589,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   canDropOnNode(
     nodeType: string,
     file: { readonly name?: string; readonly type: string }
@@ -1596,7 +1599,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   async dispatchNodeDrop(payload: NodeDropPayload): Promise<boolean> {
     const sorted = sortOwnedByPackAndId(this.dropHandlers)
     const fileMeta = { name: payload.file.name, type: payload.file.type }
@@ -1652,7 +1654,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   async runImportHandlers(
     payload: WorkflowImportPayload
   ): Promise<WorkflowImportResult> {
@@ -1687,7 +1688,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   async dispatchNodeDoubleClick(
     ctx: Parameters<DoubleClickContribution['onDoubleClick']>[0]
   ): Promise<boolean> {
@@ -1734,7 +1734,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   getWidgetRenderer(widgetType: string): OwnedWidgetRenderer | undefined {
     return this.widgetRenderers.get(widgetType)
   }
@@ -1762,7 +1761,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   listAttachedWidgets(nodeType?: string): readonly OwnedAttachedWidget[] {
     const matched =
       nodeType === undefined
@@ -1780,8 +1778,25 @@ export class EcsRegistries {
   // Custom Slot Type Colors
   // -------------------------------------------------------------------------
 
+  registerTypeColor(
+    packId: string,
+    slotType: string,
+    color: string,
+    signal?: AbortSignal
+  ): Unsubscribe {
+    const effectiveSignal = this.resolveSignal(packId, signal)
+    const normalized = slotType.trim()
+    if (!normalized) return () => {}
+    const entry: OwnedTypeColor = { color, packId }
+    this.typeColors.set(normalized, entry)
+    return bindSignalDispose(effectiveSignal, () => {
+      if (this.typeColors.get(normalized) === entry) {
+        this.typeColors.delete(normalized)
+      }
+    })
+  }
+
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   getTypeColor(slotType: string): string | undefined {
     return this.typeColors.get(slotType.trim())?.color
   }
