@@ -379,10 +379,14 @@ describe('ProjectFormDialogContent create refusals', () => {
     )
     const { user } = renderForm()
     await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
+    await pickMember(user, 'ben', /Ben Ortiz/)
     await user.click(
       screen.getByRole('button', { name: 'projects.create.submit' })
     )
 
+    expect(
+      screen.getByRole('combobox', { name: 'projects.members.roleFor' })
+    ).toHaveAttribute('data-disabled')
     expect(screen.getByLabelText('projects.form.name')).toBeDisabled()
     expect(screen.getByLabelText('projects.form.description')).toBeDisabled()
     expect(

@@ -155,6 +155,7 @@ function toRole(
 }
 
 function pick(candidate: { id: string }) {
+  if (disabled) return
   members.value = [
     ...members.value,
     { user_id: candidate.id, role: inviteRole.value }
@@ -164,6 +165,7 @@ function pick(candidate: { id: string }) {
 }
 
 function setRole(id: string, value: string | number | undefined) {
+  if (disabled) return
   members.value = members.value.map((member) =>
     member.user_id === id
       ? { ...member, role: toRole(value, member.role) }
