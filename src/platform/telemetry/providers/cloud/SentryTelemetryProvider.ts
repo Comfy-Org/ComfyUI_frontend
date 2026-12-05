@@ -1,7 +1,6 @@
 import { addBreadcrumb, setContext, setUser } from '@sentry/vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import type {
   AuthMetadata,
@@ -12,7 +11,7 @@ import type {
   ShellLayoutMetadata,
   TelemetryProvider
 } from '@comfyorg/telemetry/types'
-import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import { readEditorTelemetryContext } from '@/platform/telemetry/utils/editorTelemetryContext'
 
 export class SentryTelemetryProvider implements TelemetryProvider {
   private shellLayout: ShellLayoutMetadata | null = null
@@ -101,6 +100,9 @@ export class SentryTelemetryProvider implements TelemetryProvider {
   }
 
   private updateAppContext(): void {
+    const editor = readEditorTelemetryContext()
+    if (!editor) return
+
     const {
       is_template,
       custom_node_count,
@@ -110,12 +112,11 @@ export class SentryTelemetryProvider implements TelemetryProvider {
       total_node_count,
       has_api_nodes,
       has_toolkit_nodes
-    } = getExecutionContext()
-    const activeWorkflow = useWorkflowStore().activeWorkflow
+    } = editor.executionContext()
 
     setContext('ComfyUI App State', {
       ...this.shellLayout,
-      workflow_is_modified: activeWorkflow?.isModified ?? false,
+      workflow_is_modified: editor.isActiveWorkflowModified(),
       is_template,
       custom_node_count,
       api_node_count,

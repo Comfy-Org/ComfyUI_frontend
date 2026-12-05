@@ -1,10 +1,14 @@
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { App as VueApp } from 'vue'
 import { defineComponent, ref } from 'vue'
 
 import App from '@/App.vue'
+import {
+  provideEditorTelemetryContext,
+  readEditorTelemetryContext
+} from '@/platform/telemetry/utils/editorTelemetryContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import type { ComfyApp } from '@/scripts/app'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
@@ -40,24 +44,42 @@ vi.mock(import('@/components/dialog/GlobalDialog.vue'), () => ({
   default: probe('dialog-subtree')
 }))
 
-describe('startEditorRuntime', () => {
-  it('gives the ask agent port to the dialog and page subtrees of the app it starts on', () => {
-    vi.spyOn(useBootstrapStore(), 'startStoreBootstrap').mockResolvedValue()
-    const editorRuntime = {
-      install(app: VueApp) {
-        const pinia = getActivePinia()
-        if (pinia) startEditorRuntime(app, pinia)
-      }
+function renderWithEditorRuntime() {
+  vi.spyOn(useBootstrapStore(), 'startStoreBootstrap').mockResolvedValue()
+  const editorRuntime = {
+    install(app: VueApp) {
+      const pinia = getActivePinia()
+      if (pinia) startEditorRuntime(app, pinia)
     }
-    const { unmount } = render(App, {
-      global: {
-        plugins: [editorRuntime],
-        stubs: { RouterView: probe('router-subtree') }
-      }
-    })
+  }
+  return render(App, {
+    global: {
+      plugins: [editorRuntime],
+      stubs: { RouterView: probe('router-subtree') }
+    }
+  })
+}
+
+describe('startEditorRuntime', () => {
+  afterEach(() => provideEditorTelemetryContext(undefined))
+
+  it('gives the ask agent port to the dialog and page subtrees of the app it starts on', () => {
+    const { unmount } = renderWithEditorRuntime()
 
     expect(screen.getByTestId('dialog-subtree')).toHaveTextContent('reached')
     expect(screen.getByTestId('router-subtree')).toHaveTextContent('reached')
+
+    unmount()
+  })
+
+  it('supplies the workflow state to telemetry', () => {
+    expect(readEditorTelemetryContext()).toBeUndefined()
+
+    const { unmount } = renderWithEditorRuntime()
+
+    expect(readEditorTelemetryContext()?.isActiveWorkflowModified()).toBe(
+      false
+    )
 
     unmount()
   })

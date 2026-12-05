@@ -7,6 +7,9 @@ import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtil
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { LocalAgentPanelPort } from '@/platform/openOnCloud/localAgentPanelPort'
+import { provideEditorTelemetryContext } from '@/platform/telemetry/utils/editorTelemetryContext'
+import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
@@ -47,6 +50,11 @@ export function startEditorRuntime(app: App, pinia: Pinia): EditorRuntime {
     dialog: markRaw(createExtensionDialogService())
   })
   app.provide(AskAgentPortKey, createAskAgentPort())
+  provideEditorTelemetryContext({
+    executionContext: getExecutionContext,
+    isActiveWorkflowModified: () =>
+      useWorkflowStore(pinia).activeWorkflow?.isModified ?? false
+  })
 
   return {
     host: markRaw(EditorRuntimeHost),

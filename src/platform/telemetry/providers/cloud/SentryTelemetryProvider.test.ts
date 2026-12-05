@@ -1,6 +1,4 @@
 import { computed } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
@@ -15,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   setContext: vi.fn(),
   setUser: vi.fn(),
   workflowIsModified: true,
+  editorInstalled: true,
   executionContext: {
     is_template: false,
     workflow_name: 'private-workflow-name',
@@ -38,8 +37,14 @@ vi.mock(import('@sentry/vue'), () => ({
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 
-vi.mock(import('@/platform/telemetry/utils/getExecutionContext'), () => ({
-  getExecutionContext: () => mocks.executionContext
+vi.mock(import('@/platform/telemetry/utils/editorTelemetryContext'), () => ({
+  readEditorTelemetryContext: () =>
+    mocks.editorInstalled
+      ? {
+          executionContext: () => mocks.executionContext,
+          isActiveWorkflowModified: () => mocks.workflowIsModified
+        }
+      : undefined
 }))
 
 const shellLayout: ShellLayoutMetadata = {
@@ -57,14 +62,12 @@ beforeEach(() => {
   useCurrentUser().resolvedUserInfo = computed(() => ({
     id: 'existing-user'
   }))
-  useWorkflowStore().activeWorkflow = fromPartial({
-    isModified: mocks.workflowIsModified
-  })
 })
 
 describe('SentryTelemetryProvider', () => {
   beforeEach(() => {
     mocks.workflowIsModified = true
+    mocks.editorInstalled = true
   })
 
   it('identifies resolved and newly authenticated users and clears logout', () => {
@@ -103,6 +106,14 @@ describe('SentryTelemetryProvider', () => {
         has_toolkit_nodes: true
       }
     )
+  })
+
+  it('leaves the app context unset before the graph editor is installed', () => {
+    mocks.editorInstalled = false
+
+    new SentryTelemetryProvider().trackShellLayout(shellLayout)
+
+    expect(mocks.setContext).not.toHaveBeenCalled()
   })
 
   it('records privacy-safe node and execution breadcrumbs', () => {

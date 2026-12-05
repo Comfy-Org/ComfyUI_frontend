@@ -15,7 +15,6 @@ import type {
 } from '@comfyorg/account-core/telemetry'
 import type { CaptureResult, PostHog } from 'posthog-js'
 import { watch } from 'vue'
-import type { WatchStopHandle } from 'vue'
 
 import { createPostHogBeforeSend } from '@comfyorg/shared-frontend-utils/piiUtil'
 import {
@@ -24,12 +23,11 @@ import {
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
-import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import { readEditorTelemetryContext } from '@/platform/telemetry/utils/editorTelemetryContext'
 
 import type {
   AddCreditsClickMetadata,
@@ -236,7 +234,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   private lastTriggerSource: ExecutionTriggerSource | undefined
   private disabledEvents = new Set<TelemetryEventName>(DEFAULT_DISABLED_EVENTS)
   private desktopEntryAttribution: DesktopEntryAttribution | null = null
-  private stopSubscriptionTierWatch: WatchStopHandle | null = null
+  private watchingSubscriptionTier = false
 
   constructor() {
     const windowConfig = window.__CONFIG__
@@ -470,17 +468,24 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   private setSubscriptionProperties(): void {
-    if (this.stopSubscriptionTierWatch) return
-    const { tier } = useBillingContext()
-    this.stopSubscriptionTierWatch = watch(
-      tier,
-      (value) => {
-        if (value && this.posthog) {
-          this.posthog.people.set({ subscription_tier: value })
-        }
-      },
-      { immediate: true }
-    )
+    if (this.watchingSubscriptionTier) return
+    this.watchingSubscriptionTier = true
+    import('@/platform/billing/composables/useBillingContext')
+      .then(({ useBillingContext }) => {
+        watch(
+          useBillingContext().tier,
+          (value) => {
+            if (value && this.posthog) {
+              this.posthog.people.set({ subscription_tier: value })
+            }
+          },
+          { immediate: true }
+        )
+      })
+      .catch((error: unknown) => {
+        this.watchingSubscriptionTier = false
+        console.error('Failed to watch PostHog subscription tier:', error)
+      })
   }
 
   trackSignupOpened(): void {
@@ -816,13 +821,8 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackWorkflowExecution(): void {
     this.captureRaw(TelemetryEvents.EXECUTION_START, {
-      ...getExecutionContext(),
+      ...readEditorTelemetryContext()?.executionContext(),
       trigger_source: this.lastTriggerSource ?? 'unknown',
-      // Sampled here rather than carried from the click: no successful run
-      // path puts an asynchronous boundary between the two calls, so a carried
-      // value could only differ from this read on a click that never executed
-      // — and there it would linger and attach a stale panel state to an
-      // unrelated later run.
       agent_panel_open: getAgentPanelOpen(),
       event_source: EXECUTION_EVENT_SOURCE
     })
