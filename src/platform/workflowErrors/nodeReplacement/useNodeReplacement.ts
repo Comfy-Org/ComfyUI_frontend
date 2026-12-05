@@ -27,7 +27,7 @@ import type {
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { sanitizeNodeName } from '@/scripts/app'
+import { sanitizeNodeName } from '@/utils/sanitizeNodeName'
 import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useWidgetComponents } from '@/stores/widgetComponents'

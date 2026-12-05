@@ -4,8 +4,8 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { workflowNodeTypes } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { missingNodeTypeName } from '@/platform/workspace/missingForDeployment'
 import type { CheckedWorkflow } from '@/platform/workspace/workflowDeploymentOffer'
-import { sanitizeNodeName } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
+import { sanitizeNodeName } from '@/utils/sanitizeNodeName'
 
 function graphNodeTypes(): string[] {
   if (!useFeatureFlags().flags.deploymentCompatibilityMarksEnabled) return []
