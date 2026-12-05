@@ -31,19 +31,25 @@ your workflow was running on" died, and nothing recorded why.
 
 **The catalog in `src/platform/workflowErrors/errorCatalog/` is the single
 public source of run-error identity.** `catalogIds.ts`,
-`runtimeErrorMatcher.ts`, `runtimeErrorCopy.ts` and `catalogI18n.ts` define it.
+`runtimeErrorMatcher.ts`, `runtimeErrorCopy.ts` and `catalogI18n.ts` define it,
+together with ids declared in the other resolvers there (for example the missing
+node and validation ids). Any export collects all of them.
 Every consumer uses its ids: the error dialog, the cloud agent, MCP tools and
 analytics.
 
-**One semantic record per id.** The catalog entry is the only authority for
-who can fix the error (`owner`), whether a retry helps (`retry`), the default
+**One semantic record per id.** The catalog entry is the only published record
+of who can fix the error (`owner`), whether a retry helps (`retry`), the default
 for whether the cause is known (`cause_known`), the next-step keys and the
 charge policy. Locale copy and agent prose render that record. They never
 define or override it.
 
-These values are defaults per id. Facts about one failure (charged, refunded,
-safe to retry) come from the producer. Consumers never infer them from the
-default, and a missing fact stays unknown, consistent with
+**Ownership is split.** This repo owns the home of the ids, the user copy and
+the UI actions. The team that produces an error owns what it means and its
+backend policy (`retry`, charge), and approves changes to those values.
+
+These values are defaults per id. Whether one run was charged, refunded or is
+safe to retry comes from the server. Consumers never infer it from the default,
+and a missing fact stays unknown, consistent with
 `API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md`.
 
 **Ids are never reused.** A renamed id gets a new entry that names the old one
@@ -69,7 +75,7 @@ every surface says so. A hypothesis is labelled as one. No surface promises
 that the next run will work.
 
 **Agent prose lives outside this repo.** Agent hints and diagnosis prose are
-private and keyed by the same ids. This repo owns identity, semantic policy
+private and keyed by the same ids. This repo publishes identity, semantic policy
 (including charge policy) and user copy. The agent's knowledge base owns prose
 for the model and renders the catalog's record without overriding its policy.
 
