@@ -538,6 +538,43 @@ describe('useExecutionStore - workflowStatus', () => {
     store.bindExecutionEvents()
   })
 
+  it('tracks execution_error with the resolved catalog id', () => {
+    callStoreJob('job-1', workflowA)
+    apiEvents.dispatchEvent(
+      new CustomEvent('execution_error', {
+        detail: {
+          prompt_id: 'job-1',
+          node_id: '3',
+          node_type: 'KSampler',
+          exception_message: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+          exception_type: 'torch.OutOfMemoryError',
+          traceback: []
+        }
+      })
+    )
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith({
+      jobId: 'job-1',
+      nodeId: '3',
+      nodeType: 'KSampler',
+      error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+      exceptionType: 'torch.OutOfMemoryError',
+      catalogId: 'out_of_memory'
+    })
+  })
+
+  it('tracks unmatched execution_error as execution_failed', () => {
+    callStoreJob('job-1', workflowA)
+    fireExecutionError('job-1')
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exceptionType: 'Error',
+        catalogId: 'execution_failed'
+      })
+    )
+  })
+
   it('sets running on execution_start when storeJob already ran', () => {
     callStoreJob('job-1', workflowA)
     fireExecutionStart('job-1')

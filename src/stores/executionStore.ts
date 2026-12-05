@@ -7,6 +7,8 @@ import { isCloud } from '@/platform/distribution/types'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useTelemetry } from '@/platform/telemetry'
 import { reportError } from '@/platform/telemetry/reportError'
+import { EXECUTION_FAILED_CATALOG_ID } from '@/platform/workflowErrors/errorCatalog/catalogIds'
+import { resolveRuntimeCatalogMatch } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import type {
   WorkflowExecutionContext,
   WorkflowExecutionFailureReason,
@@ -908,7 +910,13 @@ export const useExecutionStore = defineStore('execution', () => {
       jobId: detail.prompt_id,
       nodeId: String(detail.node_id),
       nodeType: detail.node_type,
-      error: detail.exception_message
+      error: detail.exception_message,
+      exceptionType: detail.exception_type,
+      catalogId:
+        resolveRuntimeCatalogMatch({
+          exceptionType: detail.exception_type,
+          exceptionMessage: detail.exception_message
+        })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID
     })
 
     if (isCloud) {
