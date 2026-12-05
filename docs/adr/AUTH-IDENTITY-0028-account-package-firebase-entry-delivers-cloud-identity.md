@@ -99,6 +99,42 @@ The contract is pinned by the "unified identity source" test in
 (driven through a fake port that mirrors the store's user), and the package's
 "keeps the identity after invalidation" test.
 
+### Firebase entry constraints (added 2026-12-05)
+
+Recovered from code comments in `@comfyorg/account-core/firebase` during the
+comment purge. They hold for every host of the entry (cloud app, comfy.org,
+platform, billing-web).
+
+- Sign-in uses popups only, never `signInWithRedirect`: the redirect flow
+  breaks under Safari ITP for cross-origin helper domains. Hosts must not add a
+  redirect sign-in path. Provider scopes and `select_account` match the cloud
+  app.
+- The entry is the only place the package touches the Firebase SDK;
+  `importGuard.test.ts` keeps `./core` free of it.
+- The package initializes a named app so it never contends with a default app
+  another script creates. An existing app under that name must be the same
+  project, compared on the fields that select a session; `appId` is excluded
+  so a partial same-project config still binds.
+- Host persistence goes through `initializeAuth`. Firebase allows one Auth per
+  app, so a conflicting initialization fails with `auth/already-initialized`
+  instead of silently winning. `initializeAuth` wires no popup resolver, so the
+  entry supplies one.
+- Firebase options, the Stripe publishable key and PostHog settings are read at
+  runtime from the Cloud app's `/api/features`, not baked in at build time. One
+  fetch per origin and timeout is shared by every reader. A document with
+  neither Firebase nor Stripe config is evicted like a failed fetch, because
+  the cache cannot tell a transient failure from an origin with nothing
+  configured.
+- A watched popup reports a closed window at once instead of after Firebase's
+  8-10 s wait. Attempts are keyed by the provider object passed to
+  `signInWithPopup`, because Firebase still opens a window for an operation it
+  already cancelled. Firebase upgrades must keep the popup watch's contract
+  test green.
+- Password reset for an unknown email resolves as sent, matching Firebase's
+  email-enumeration protection; a distinct failure would be an enumeration
+  oracle. `authErrorMessage` collapses user-not-found and wrong-password for
+  the same reason.
+
 ## Alternatives Considered
 
 - **Transitional Pinia adapter** (the previous text of this ADR): the auth

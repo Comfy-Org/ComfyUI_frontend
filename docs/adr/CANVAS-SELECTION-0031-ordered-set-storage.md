@@ -24,6 +24,10 @@ Reject deferred bulk publication: it changes what synchronous hooks observe.
 An immutable collection library would preserve snapshots with cheaper writes,
 but selection does not need that dependency or its API.
 
+Per-item `selected` accessors run for every item on every frame, so they
+memoize the store per active pinia and read its state directly, bypassing the
+action wrapper. This was recovered from code comments in the comment purge.
+
 ## Consequences
 
 ### Positive

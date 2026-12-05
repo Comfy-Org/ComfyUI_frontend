@@ -52,6 +52,10 @@ Two existing stores are unsuitable:
 6. Hover state and badge geometry are transient derived data. They do not
    belong in this store or in workflow serialization.
 
+Addendum (2026-12-05, recovered from code comments): because the store holds
+only non-default entries, its contents are exactly the set that serialization
+writes.
+
 ## Consequences
 
 - The wire format does not depend on the store's internal shape. Workflows with

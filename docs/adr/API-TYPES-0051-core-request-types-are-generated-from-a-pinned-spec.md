@@ -64,6 +64,21 @@ changing meaning is worse, because it reads as verified.
 **Scope is one endpoint.** The spec describes 68 paths; the filter admits one, so
 the generated surface is ~125 lines.
 
+### Generation layout and pin check (added 2026-12-05)
+
+Recovered from code comments in the comment purge.
+
+- **Output directory (`openapi-ts.config.ts`).** Generated output goes to
+  `packages/comfyui-api-types/src/generated/` because the generator's `clean`
+  option wipes the directory it writes to;
+  `packages/comfyui-api-types/src/index.ts` is hand-written and must survive
+  regeneration. Never point the generator at `src/` directly.
+- **Pin check (`packages/comfyui-api-types/scripts/check-pin.mjs`).** The
+  spec hash is computed in Node rather than with `sha256sum`, which is
+  coreutils and absent on macOS; the pre-push hook would otherwise fail there
+  for a reason unrelated to drift. Keep the pin check free of
+  platform-specific shell tools.
+
 ## Alternatives considered
 
 **Derive it from `@comfyorg/ingest-types`.** Rejected, and this is the one worth

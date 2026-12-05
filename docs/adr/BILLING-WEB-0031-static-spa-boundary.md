@@ -94,6 +94,26 @@ Alternatives considered:
   artifact does not yet justify. It remains the destination, not a discarded
   option.
 
+### Hosted billing destination in the cloud app (added 2026-12-05)
+
+Recovered from code comments in the cloud app's hosted-billing opener during
+the comment purge.
+
+- `stripe` opens the URL the backend returned unchanged. `billing_web` mints a
+  `/v1/<intent>` entry from `@comfyorg/billing-contract`, re-based under the
+  configured billing-web path prefix. Only the exact `billing_web` value routes
+  there; anything else stays on the provider page.
+- The server's `billing_web_url` wins. `VITE_BILLING_WEB_URL` fills in only
+  when the server sends nothing, and an invalid server value does not fall
+  through to it.
+- The environment is classified from the cloud base URL, not
+  `window.location`, because a local frontend talks to a deployed backend; an
+  unparseable URL fails closed.
+- `openHostedBillingTab` is the single opener, so the workspace shown is the
+  one billing-web acts on and every return refreshes the same state.
+- A payment taken in billing-web never pushes back, so the tab polls status
+  until it adopts the pending operation for that workspace.
+
 ## Consequences
 
 ### Positive

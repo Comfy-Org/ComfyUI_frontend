@@ -35,6 +35,19 @@ The UI package is private and source-consumed, like the design-system Vue
 components it uses. It does not introduce a published bundle or another Vue
 runtime.
 
+### Compositor and history constraints (added 2026-12-05)
+
+Recovered from code comments in the comment purge.
+
+- `webglCompositor` calls `getContext('webgl2')` separately for
+  `OffscreenCanvas` and `HTMLCanvasElement`. Through the union type,
+  TypeScript 6 resolves the generic string overload and loses the
+  `WebGL2RenderingContext` return type, so collapsing the two calls requires
+  re-checking the inferred type.
+- In `history`, a merged edit shares the dirty step of the first commit it
+  merged into, so merging does not bump the dirty counter. Dirty-state
+  tracking assumes merged edits never advance the step.
+
 ## Alternatives
 
 - Keeping the session in the host preserves a framework-free package but

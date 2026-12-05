@@ -58,6 +58,11 @@ system's pricing dependencies. Badge rows remain transient: they are
 not serialized, transmitted through CRDT, or included in undo history. See
 [Node Badge Store](../architecture/node-badge-store.md) for the design history.
 
+Addendum (2026-12-05, recovered from code comments): `nodeBadges`
+instantiates its source stores before creating the computed, because a store's
+first instantiation mutates `pinia.state` and would invalidate the computed.
+New badge sources must be instantiated outside the badge computed.
+
 ### Amendment (2026-08-23): registration and collision contract
 
 Entity registration collision and recovery policy is defined by

@@ -96,3 +96,27 @@ page has no handle on Desktop's Google and GitHub flow. A single global marker
 would need session tracking to tell an external sign-in from this request's own
 sign-in; keying it by scope makes that tracking unnecessary. Clearing renderer
 storage makes the introduction eligible again.
+
+## Amendment (2026-12-05): Closing or declining ends automatic opens; answer scope
+
+Recovered from code comments in the comment purge.
+
+This supersedes the sentence above that the panel opens automatically on the
+first two activation visits "whether or not the user skipped consent or closed
+the panel". Closing the Agent panel or declining the Agent ends automatic
+panel opens permanently (`endAutomaticActivationVisits`, PR #24867); the top
+bar entry remains.
+
+- Closing the panel or choosing Skip on the consent card answers the startup
+  offer for the account/workspace scope it happened in, so a held or late offer
+  for that scope stays closed while another scope still gets its own. Closing
+  the panel before a late startup offer arrives counts as the answer for that
+  launch.
+- An answer given while the scope is resolving belongs to the next scope that
+  resolves, not every later one.
+- Dismissing the consent card without a decision is not an answer: the card is
+  not shown again in that scope on the same page, but no introduction response
+  is saved, so a later eligible launch can offer it again.
+- The consent dialog closes through `closeDialog`, which fires `onClose` once.
+  `closeWith` settles the accepted outcome before closing, so the close it
+  performs does not also record a dismissal.

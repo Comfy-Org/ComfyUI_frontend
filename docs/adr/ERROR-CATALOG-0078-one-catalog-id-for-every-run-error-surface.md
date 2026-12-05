@@ -73,6 +73,37 @@ private and keyed by the same ids. This repo owns identity, semantic policy
 (including charge policy) and user copy. The agent's knowledge base owns prose
 for the model and renders the catalog's record without overriding its policy.
 
+### Resolution and matching rules (added 2026-12-05)
+
+Recovered from code comments in the comment purge.
+
+- **Front-end-minted ids.** The frontend mints its own catalog ids
+  (`catalogIds`) only for errors that normalise several sources or do not map
+  one-to-one to an API error type. A simple validation mapping keeps the API
+  error type as its identity and stays in the validation resolver.
+- **Account preconditions (`accountPreconditionRouting`).** Sign-in,
+  subscription and credit refusals are gating states. They open their own
+  modal and are excluded from the error panel and the error count.
+- **Raw fields are kept (`catalogI18n`).** Resolvers keep the raw API message
+  and details as fallbacks when no catalog key exists. The i18n helpers stay
+  internal to the catalog folder, so UI code consumes only resolved display
+  fields and never formats raw catalog keys itself.
+- **Runtime matching (`runtimeErrorMatcher`).** Runtime errors share generic
+  exception labels, so targeted matches use narrow, stable messages, matched
+  exactly or by prefix where possible. Some signatures, such as GPU
+  out-of-memory and content rejection, use `message.includes` and can match
+  text in the middle of a message. Rules are ordered and the first match
+  wins, so narrow user-actionable signatures come before broad fallbacks; new
+  rules are added in priority order and stay narrow. Messages that embed a
+  validation response body are left to the more specific parser.
+- **Validation overrides (`validationErrorResolver`).** Image-not-loaded
+  shares the `custom_validation_failed` type, so it is matched by a dedicated
+  rule that also keeps it on default copy keys instead of the raw details
+  variant.
+
+How run and missing-resource errors are recorded, scoped and cleared is
+decided in ADR-WORKFLOW-ERRORS-0111.
+
 ## Consequences
 
 - A new cloud error needs a catalog id before it ships, so a catalog PR is a

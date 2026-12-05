@@ -34,6 +34,15 @@ First stamp wins: core merges `workflow_metadata` at `send_sync` enqueue time ra
 
 **What is gated is decided by the consumer's key, not by the frame being foreign.** Node-keyed writes are gated, because the visible graph may hold the same node ids. Job-keyed writes are not: `useJobPreviewStore().setPreviewUrl` feeds the queue panel thumbnail for a background run. Account-level signals are not, because a sign-in or credit precondition belongs to the account rather than to one workflow.
 
+### Job attribution in `executionStore`
+
+Added 2026-12-05 from rules recovered from code comments in the comment purge.
+
+- `shareId` and view mode are snapshotted at queue time, so later changes do not misattribute the job's completion.
+- Statuses that arrive before `storeJob` are buffered in a FIFO-capped buffer. Late terminal events for closed workflows are dropped.
+- `runErrorKeyForJob` falls back to the polled workflow id for jobs from previous page loads. An ambiguous match (two open copies of one graph) or an unknown job records nothing rather than filing the error against the visible workflow. The key is resolved before `resetExecutionState` drops the job entry.
+- Run errors are never attributed to the visible workflow by default; frame delivery to the visible tab follows the `activeJobId` fallback above.
+
 ## Alternatives considered
 
 **Quarantine unresolvable frames, as D2 prescribes.** Rejected. The common unresolvable case is a page reloaded mid-run, where the mappings are gone and the only open tab is the one being looked at. Quarantining would stop a single-tab user's own run updating after a refresh, a regression for the common case in service of a rule written for the multi-tab case. D2's boundary also assumes a surfacing UI for the unattributed bucket, which does not exist.

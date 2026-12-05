@@ -167,3 +167,21 @@ changes the boot warning described under Negative consequences. A restoration
 that cannot open its workflow now reports "Couldn’t open the target workflow."
 A workflow absent from a successful Cloud listing shows an in-chat notice
 instead of a toast.
+
+## Amendment (2026-12-05): Reload survival and release by workflow id
+
+Recovered from code comments in the comment purge.
+
+- `boundWorkflowId` resets on reload, but the binding store persists. Every
+  tab created through `createTemporary`/`createNewWorkflow` gets a graph id
+  from `ensureWorkflowId` before it opens, so `cloudIdFor` resolves the bound
+  id from the persisted record without re-flagging the tab as unbound or
+  re-minting a workflow.
+- Release is keyed by workflow id, never by tab path. `unbindWorkflow` drops
+  by workflow id because the path may now belong to another workflow, and
+  `agent_active_tab`, reference navigation, and `commitWorkflowTarget` rebind
+  tab paths without bumping the send generation. A refused workflow id is
+  released even after the send generation has moved on, because the binding
+  store is page-global.
+- Reattachment after navigation is explicit (PR #16849), not an automatic
+  restore.

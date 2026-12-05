@@ -130,6 +130,20 @@ A node whose only widgets are buttons is the one suppression that is **not**
 reported: it has no named value for a form to order, so counting it as a
 declaration gap would bury the signal under every such class in the ecosystem.
 
+### Amendment (2026-12-05): probe order and serialize precedence
+
+Recovered from code comments in the comment purge.
+
+- The classifier probes the most specific cause first, so a suppression is
+  reported under the reason that explains it rather than a generic one.
+- Only enumerable own keys travel as JSON, so an `order` entry for a key that
+  would not be sent is refused.
+- Widget serialization precedence is `widget?.serialize ?? stored?.serialize`:
+  a present-but-undefined live flag falls back to the stored widget state, and
+  destructuring defaults let stored state fill fields the live widget omits.
+  Ephemeral widgets such as `$$node-text-preview` and `preview_text` are
+  therefore never minted.
+
 ## Consequences
 
 - One behaviour change relative to the previous derivation: a node whose

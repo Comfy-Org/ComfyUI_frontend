@@ -203,6 +203,30 @@ bounded browser traces are retained for 14–30 days. A longer-lived report may
 retain aggregates, hashes, decisions, and links, but not sensitive raw captures.
 Organization retention policy overrides these maxima.
 
+### Per-spec measurement windows (added 2026-12-05)
+
+Several `@perf` specs in the current advisory lane choose a window that
+differs from the obvious one so their numbers stay comparable with baseline
+history. These decisions were recovered from code comments in the comment
+purge.
+
+- The maximum zoom-out idle metric pins scale to 0.1 before measuring,
+  although the production floor is now 0.01, so the metric stays comparable
+  with its baseline history and captures idle frames only. It does not
+  measure behaviour below 0.1.
+- The 80-node subgraph transition test exits the subgraph before measuring and
+  records only the enter transition (`subgraph-transition-enter`). Its cost is
+  dominated by mount time and each repeat costs about 30 seconds, so it takes
+  one sample per CI invocation and returns early on repeats. This is an
+  advisory-lane exception to the repetition requirement above, not a
+  policy-compliant timing budget.
+- `cpuThrottledPanZoom.spec.ts` measures pan and progress, not zoom. It loads
+  the graph unthrottled and applies the throttle only to the measured
+  interaction, approximating a low-end laptop.
+
+Changing any of these windows breaks comparison with stored baselines and
+starts a new baseline series.
+
 ## Alternatives Considered
 
 - **Gate on average FPS in every PR** — Rejected because averages hide tail

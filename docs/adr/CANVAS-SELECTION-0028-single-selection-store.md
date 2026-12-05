@@ -240,3 +240,14 @@ Amendment on acceptance, refining decision 6 and decision 7:
 - `LGraphCanvas.selected_nodes` is deprecated. First-party readers use
   `selectedCanvasNodes()` from the selection adapter; the accessor warns once
   per session and remains for extensions.
+
+Implementation constraints recovered from code comments in the comment purge,
+refining decisions 2 and 4:
+
+- `canvas.selectedItems` (`SelectedItemsView`) is a snapshot of the store
+  taken when the property is read. Its `add`, `delete` and `clear` dispatch
+  selection commands and do not edit the snapshot, so callers re-read
+  `canvas.selectedItems` to observe the result.
+- The `canvasStore` `node:before-removed` listener is bound to the on-screen
+  graph only. Selection only ever holds items from that graph, so removals in
+  other graphs cannot affect it.

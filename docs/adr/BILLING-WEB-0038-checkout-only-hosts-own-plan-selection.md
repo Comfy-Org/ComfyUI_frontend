@@ -52,6 +52,32 @@ implementation serves every host.
    and resubscribe too. `/v1/payment-methods`, `/v1/invoices`,
    `/v1/result`, and `/sign-in` are unchanged.
 
+> **Amended 2026-12-05 (planless checkout links):** rule 3 has one exception
+> in the shipped router (`apps/billing-web/src/router.ts`). A tab that is
+> already signed in when a planless `/v1/checkout` link is routed, and whose
+> customer has the full-page checkout flag, keeps the planless checkout.
+> Everyone else is sent synchronously to plan selection in the host. The tab
+> stays unbound until the flag answers, and an answer that arrives after a
+> newer navigation does nothing. `/v1/pricing` still sends the customer to
+> the host. See ADR-BILLING-WEB-0084.
+
+### Host app plan-selection routing (added 2026-12-05)
+
+Recovered from code comments in the cloud app during the comment purge.
+
+- The avatar menu never sends plan selection to billing-web, whatever
+  `hosted_billing_destination` says, because billing-web's `/v1/pricing` has no
+  personal/team tabs, cycle toggle or credit slider, and rejects per-credit
+  Team plans. The menu calls `showPricingTable`, which opens the platform Plans
+  page (`openPlatformPlans`). With `billingNewUxEnabled` it hands off there
+  only, offering a link dialog if the tab is blocked; without the flag it falls
+  back to the in-app pricing table when the tab is blocked or a checkout is
+  resuming.
+- Only checkout, started from a Subscribe click inside the table, hands off to
+  billing-web.
+- The pricing step stays mounted (`v-show`) so plan, cycle and credit stop
+  survive a trip to the confirm step and back.
+
 ### Alternatives considered
 
 - **Polish the billing-web plan grid to match the app.** Rejected: it

@@ -34,6 +34,35 @@ alongside the canvas, before the application attaches backend references.
 Clipspace remains shared extension-runtime compatibility code. Painter's
 widget-scoped region history remains distinct from editor layer history.
 
+### Clipspace entry point (added 2026-12-05)
+
+Recovered from code comments in the comment purge.
+
+`openMaskEditorFromClipspace` runs when `ComfyApp.open_maskeditor()` is
+called with no arguments and opens the editor on
+`ComfyApp.clipspace_return_node`. The core UI does not use it; it exists for
+custom node extensions that call the legacy entry point. Removing or renaming
+`open_maskeditor` or the clipspace path breaks extensions and needs migration
+guidance.
+
+### GPU and input constraints (added 2026-12-05)
+
+The editor draws with WebGPU through TypeGPU and runs inside a Reka dialog.
+Moving it to another dialog or GPU wrapper must re-check these constraints.
+
+- Pixel data sent to `device.queue.writeTexture` (`GPUCompatibleArray`) must
+  be backed by `ArrayBuffer`; the WebGPU specification rejects
+  `SharedArrayBuffer`.
+- The GPU device belongs to the TypeGPU root; `useGPUResources.destroy`
+  destroys the root and never the device directly.
+- Strokes use the centripetal Catmull-Rom variant (alpha 0.5,
+  `catmullRomSpline`), which avoids the loops and overshoots of the uniform
+  variant.
+- `useKeyboard` registers `keydown` in the capture phase and `keyup` in the
+  bubble phase. The editor root stops keydown propagation and the dialog's
+  focus trap keeps focus on an in-editor input, so a bubble-phase listener
+  would never see undo, redo or the space-pan key.
+
 ## Alternatives
 
 A separate editor UI package would isolate installation dependencies, but

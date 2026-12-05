@@ -205,6 +205,20 @@ socket).
 Known limit: a socket that never reconnects no longer produces a doc-subscribe
 report. The events socket's own failure reporting covers that case.
 
+## Amendment (2026-12-05): latch release and budget interaction
+
+Recovered from code comments in the comment purge.
+
+- A manual `retry()` also releases the give-up latch, but only when the
+  resubscribe it triggers actually goes out.
+- If the reopened socket stays silent through another three timeouts, or no
+  reconnect transport was supplied, the give-up is terminal and counts against
+  the refusal budget.
+- Each timeout spends a retry from the budget refusals use, so a subscribe sent
+  after that budget is spent gives up on its first timeout without reopening
+  the socket.
+- A refusal notification is raised only after held-op cleanup has run.
+
 ## Notes
 
 - Source files: `src/workbench/extensions/agent/crdt/layoutFollowerBridge.ts`,
@@ -217,3 +231,8 @@ report. The events socket's own failure reporting covers that case.
   follower closed after a `schema_error` until a host `doc_reset`. Releasing
   it client-side would be a client-decided lineage break, which
   ADR-GRAPH-DOCUMENT-0024 forbids; it needs its own decision.
+- Correction (2026-12-05): the read-gate latch is no longer held until a host
+  `doc_reset`. The schema gate re-checks every merged frame, so a later valid
+  frame on the same lineage that repairs `meta.schema_version` clears it
+  (`layoutFollowerBridge.ts`). No client-decided lineage break is involved.
+  See ADR-CRDT-FOLLOWER-0087.

@@ -149,6 +149,37 @@ and broader than rule 2:
 - It does not see a proxy on a field outside its lists. Rule 2 still
   forbids it, and review holds it.
 
+### Enforcement tooling behaviour (added 2026-12-05)
+
+Recovered from code comments in the comment purge.
+
+- **`FactValue` widens a `true` literal to `boolean`.** A literal `true`
+  types as always truthy, so `fact || local` would collapse to `fact` and
+  pass the gate.
+- **Hooks fail open, loudly (`scripts/hooks/server-fact-hook.ts`,
+  `server-fact-approve-guard.ts`).** A broken guard must never block the
+  tool, so `runHook` allows on any internal failure, including network and
+  git errors from `decideApproval`. Each skip is appended to a log in the git
+  common directory, shared by worktrees and never committed, so a broken hook
+  cannot become a silent bypass. When the git directory lookup or the append
+  fails, `recordSkip` writes no entry and the warning says the skip log is
+  unavailable, so the log can miss skips. A broken hook lets changes through
+  until someone reads the skip log; the lint gate stays authoritative.
+- **Changed-lines gate (`server-fact-gate-core.ts`, `touches`).** Unwrapping
+  a `pendingServerFact` call deletes lines at the edges of the wrapped
+  expression, so a deletion on either boundary of a finding counts as
+  touching it.
+- **Pending tickets (`scripts/pendingServerFacts.ts`).** Tickets are fetched
+  with a filter query, because `issue(id:)` is non-nullable and one unknown
+  ticket would null the whole aliased response. Online runs exchange a token
+  even with no call sites, so broken credentials surface immediately. A 2xx
+  body that fails validation is reported by schema issues only, because it
+  may contain the access token.
+- **Error-text rule (`tools/oxlint-plugins/serverFacts.ts`).** Matching on
+  `message` text is reported only in
+  `src/platform/workflowErrors/errorCatalog/`, where the receiver is a server
+  error; elsewhere `message` is usually a browser or library error.
+
 ### Alternatives considered
 
 - **More Markdown in reviewer skills.** Rejected: it was already in place

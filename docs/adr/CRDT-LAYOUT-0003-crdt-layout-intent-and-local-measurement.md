@@ -259,6 +259,21 @@ propagate unresolved duplicates into stores that have no diagnostic path for
 them — the confirmed failure mode documented in the `comfy-multi-player`
 spike (chapter 7, "the length-8 corruption").
 
+### Amendment (2026-12-05): operations carry the intended geometry
+
+Recovered from code comments in the comment purge.
+
+- **Paste-time `createNode` snapshot.** Bulk-add paths (paste, insert
+  workflow) call `graph.add(node)` before `node.configure(info)` sets the real
+  position, and `graph.add()` synchronously fires `attachNodeLayout`, which
+  snapshots `node._pos` into a `createNode` operation. That snapshot must carry
+  the pasted position, not the constructor default `[10, 10]`. Anything that
+  mints wire operations from the layout change feed, such as the agent CRDT
+  layout-mint port, would otherwise record the wrong position permanently while
+  the canvas shows the right one.
+- **Group bounds are one rectangle.** `SetGroupBoundsOperation` carries position
+  and size together, so the two are never written apart.
+
 ## Notes
 
 This centralized state + CRDT architecture follows patterns from modern collaborative applications:

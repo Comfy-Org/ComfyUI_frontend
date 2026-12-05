@@ -55,6 +55,27 @@ Persisted and reported identifiers keep their names: the
 identifiers, and the `rightSidePanel.*` locale keys shared with workflow
 errors.
 
+### Favorites and settings tabs
+
+Added 2026-12-05 from rules recovered from code comments in the comment purge.
+
+- **Favorited widgets (`useFavoritedWidgetsStore`)**: favorites are per
+  workflow, not a global preference. They are stored in
+  `workflow.extra.favoritedWidgets` and travel with the workflow. A favorite
+  is identified by node locator id plus widget name. Favorites whose node or
+  widget no longer exists resolve to null instead of being dropped at once.
+  Changing the key format requires a migration of
+  `workflow.extra.favoritedWidgets`.
+- **`NodeSettings` input**: `nodes` holds either all nodes or all groups,
+  never a mix; callers must not pass mixed selections. Groups have no `mode`,
+  so node state cannot be set for them.
+- **`TabSettings` grouping**: when only node settings apply, they are shown
+  without an accordion wrapper. When several kinds of settings apply, each
+  kind is wrapped in a `PropertiesAccordionItem`.
+- **`TabSubgraphInputs` rows**: a widget value edit must not require a new row
+  descriptor. The same row reflects the store change through a live getter,
+  which keeps render keys stable.
+
 ## Alternatives
 
 - A `@comfyorg/properties-panel` package has no second consumer, and its

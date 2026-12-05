@@ -61,6 +61,37 @@ the cloud app already sets a cookie there for media loads.
    caller; the frontend never combines the two. Flag off is today's behavior,
    byte for byte, so rollback is a flag flip.
 
+### Web session client rules (added 2026-12-05)
+
+Recovered from code comments in the `account-core` web session client during
+the comment purge.
+
+- **Token mint for services (`sessionTokenMint.ts`).** Services that cannot
+  read the cookie get a workspace token minted at `POST /auth/token` on first
+  use, reused per (session user, workspace) until near expiry. Nothing in the
+  mint retries or signs out.
+- **Sign-out (`webSession.ts`).** Sign-out sends no CSRF token, because it must
+  work against a dead session.
+- **Heartbeat adoption (`webSessionIdentity.ts`).** Every tab of a site reads
+  the same host-only cookie, so a sibling's heartbeat answer is this tab's own
+  session observed elsewhere, and adopting it is safe. A per-tab session scope
+  would break this, so moving to per-tab scoping requires removing heartbeat
+  adoption. After a newer sign-in owns the cookie, an older sign-out path must
+  not delete it.
+- **Probe flag (`webSessionFlag.ts`).** A site with no sign-in of its own asks
+  the anonymous `/api/features` document's `web_session_probe` only whether to
+  ask; the answer is the credentialed read's `unified_web_session`
+  (cloud#10689). The anonymous read is a plain GET with no cookie and no custom
+  header, so it triggers no CORS preflight; adding a custom header would add a
+  preflight to every site load. Every failure reads as `false`.
+- **Transient code.** `SESSION_UNAVAILABLE` is the only transient web-session
+  code, so an outage never reads as a sign-out.
+- **SSO organization (`ssoRequired.ts`).** A workspace accepts only its own
+  organization's SSO sign-in, so the organization an `sso_required` refusal
+  names outranks the one the email domain would discover.
+- A cookie session authorizes ingest directly; every other service takes a
+  Bearer workspace token.
+
 ### Alternatives rejected
 
 - **A cookie on the whole `.comfy.org` domain.** The decision as first

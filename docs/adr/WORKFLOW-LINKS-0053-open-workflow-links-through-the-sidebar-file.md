@@ -67,6 +67,20 @@ caught error, its message or a name it chose: a parser error quotes the reply,
 and custom node code that runs while the workflow loads can throw an error under
 any name. A failed file read reports its status without the file path.
 
+## Folder links
+
+Added 2026-12-05 from code comments recovered in the comment purge
+(`useFolderWorkflowsUrlLoader`).
+
+`?workflows=<folder>` opens every `.json` directly in that folder in natural
+name order, reusing tabs that are already open. A folder name that is not one
+path segment, a repeated or bare param (which the preserved-query tracker
+stashes joined with `,`), or an empty folder opens nothing. If the first
+workflow fails to open, tabs are left unchanged. The param survives sign-in
+redirects through the preserved-query stash and is then dropped, except while
+a Cloud deployment link is still to be picked, because that pick reloads the
+page and the next boot opens the folder again.
+
 ## Alternatives considered
 
 - Open the record's own content: rejected because Save would write to a file
