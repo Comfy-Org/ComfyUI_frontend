@@ -12,7 +12,8 @@
           "src/platform/account/composables/useCreateWorkspaceUrlLoader.ts",
           "src/platform/account/composables/useInviteUrlLoader.ts",
           "src/platform/account/composables/useWorkspaceDialogs.ts",
-          "src/platform/account/composables/__mocks__/useWorkspaceDialogs.ts"
+          "src/platform/account/composables/__mocks__/useWorkspaceDialogs.ts",
+          "src/platform/account/components/CurrentUserButton.vue"
         ]
       },
       {
@@ -236,6 +237,10 @@
         "patterns": [
           "src/platform/account/auth/WorkspaceAuthGate.vue",
           "src/platform/account/auth/WorkspaceAuthGate.test.ts",
+          "src/platform/account/components/CurrentUserButton.vue",
+          "src/platform/account/components/CurrentUserButton.test.ts",
+          "src/platform/account/components/CurrentUserPopoverLegacy.vue",
+          "src/platform/account/components/CurrentUserPopoverLegacy.test.ts",
           "src/platform/account/components/CurrentUserPopoverWorkspace.vue",
           "src/platform/account/components/CurrentUserPopoverWorkspace.test.ts",
           "src/platform/account/components/SubscriptionPanelContentWorkspace.vue",
@@ -540,10 +545,6 @@
           "src/components/dialog/content/setting/UserPanel.test.ts",
           "src/components/dialog/content/signin/**",
           "src/components/dialog/header/**",
-          "src/components/topbar/CurrentUserButton.vue",
-          "src/components/topbar/CurrentUserButton.test.ts",
-          "src/components/topbar/CurrentUserPopoverLegacy.vue",
-          "src/components/topbar/CurrentUserPopoverLegacy.test.ts",
           "src/components/topbar/LoginButton.vue",
           "src/components/topbar/LoginButton.test.ts",
           "src/composables/auth/**",
@@ -1262,12 +1263,7 @@
           "src/lib/litegraph/src/polyfills.ts",
           "src/lib/litegraph/src/utils/feedback.ts",
           "src/lib/litegraph/src/widgets/AssetWidget.ts",
-          "src/components/dialog/content/setting/CurrentUserMessage.vue",
-          "src/components/sidebar/SidebarLogoutIcon.vue",
-          "src/stores/userStore.ts",
-          "src/stores/userStore.test.ts",
-          "src/views/UserSelectView.vue",
-          "src/views/UserSelectView.test.ts",
+          "src/platform/localUsers/**",
           "src/utils/markdownRendererUtil.ts",
           "src/utils/markdownRendererUtil.test.ts",
           "src/components/sidebar/tabs/queue/**",

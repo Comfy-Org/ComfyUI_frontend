@@ -5,7 +5,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'

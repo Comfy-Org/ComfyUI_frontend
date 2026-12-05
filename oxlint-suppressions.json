@@ -787,6 +787,11 @@
       "count": 6
     }
   },
+  "src/platform/localUsers/userStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 2
+    }
+  },
   "src/platform/openOnCloud/cloudCompatibilityApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1312,11 +1317,6 @@
   "src/stores/userFileStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
-    }
-  },
-  "src/stores/userStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 2
     }
   },
   "src/types/extensionTypes.ts": {

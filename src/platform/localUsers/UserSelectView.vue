@@ -49,8 +49,8 @@ import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Message from '@comfyorg/design-system/message/Message'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import type { User } from '@/stores/userStore'
-import { useUserStore } from '@/stores/userStore'
+import type { User } from '@/platform/localUsers/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import BaseViewTemplate from '@/views/templates/BaseViewTemplate.vue'
 
 const userStore = useUserStore()

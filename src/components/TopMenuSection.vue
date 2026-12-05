@@ -208,7 +208,7 @@ import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverl
 import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
 import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
 import ActionBarButtons from '@/components/topbar/ActionBarButtons.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
 import LoginButton from '@/components/topbar/LoginButton.vue'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'

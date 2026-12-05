@@ -151,7 +151,7 @@ vi.mock(import('./WorkflowTab.vue'), () => ({
   })
 }))
 
-vi.mock(import('./CurrentUserButton.vue'), () => ({
+vi.mock(import('@/platform/account/components/CurrentUserButton.vue'), () => ({
   default: defineComponent({
     name: 'CurrentUserButtonStub',
     render: () => h('div', { 'data-testid': 'current-user-button' })

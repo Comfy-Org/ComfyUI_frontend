@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 
 import UserSelectView from './UserSelectView.vue'
 

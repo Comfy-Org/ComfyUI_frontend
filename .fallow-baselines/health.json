@@ -676,12 +676,12 @@
         "count": 1
       }
     },
-    "src/components/topbar/CurrentUserButton.vue": {
+    "src/platform/account/components/CurrentUserButton.vue": {
       "crap_moderate": {
         "count": 1
       }
     },
-    "src/components/topbar/CurrentUserPopoverLegacy.vue": {
+    "src/platform/account/components/CurrentUserPopoverLegacy.vue": {
       "complexity_high": {
         "count": 1
       },

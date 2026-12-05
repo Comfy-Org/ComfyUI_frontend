@@ -12,7 +12,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 

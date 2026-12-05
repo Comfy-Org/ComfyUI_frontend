@@ -174,7 +174,7 @@ vi.mock(import('@/views/layouts/LayoutDefault.vue'), async () => ({
   default: defineComponent({ render: () => null })
 }))
 
-vi.mock(import('@/views/UserSelectView.vue'), async () => ({
+vi.mock(import('@/platform/localUsers/UserSelectView.vue'), async () => ({
   default: defineComponent({ render: () => null })
 }))
 

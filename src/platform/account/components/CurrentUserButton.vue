@@ -69,7 +69,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
 import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import CurrentUserAvatar from './CurrentUserAvatar.vue'
+import CurrentUserAvatar from '@/components/topbar/CurrentUserAvatar.vue'
 import CurrentUserPopoverLegacy from './CurrentUserPopoverLegacy.vue'
 
 const {

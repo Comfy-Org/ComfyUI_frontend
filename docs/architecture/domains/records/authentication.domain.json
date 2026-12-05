@@ -25,12 +25,6 @@
       "path": "src/components/dialog/header/**"
     },
     {
-      "path": "src/components/topbar/CurrentUserButton.vue"
-    },
-    {
-      "path": "src/components/topbar/CurrentUserPopoverLegacy.vue"
-    },
-    {
       "path": "src/components/topbar/LoginButton.vue"
     },
     {
@@ -161,14 +155,6 @@
       ]
     },
     {
-      "name": "Current user button, legacy popover, and user panel reflect the signed-in account",
-      "checks": [
-        "src/components/topbar/CurrentUserButton.test.ts",
-        "src/components/topbar/CurrentUserPopoverLegacy.test.ts",
-        "src/components/dialog/content/setting/UserPanel.test.ts"
-      ]
-    },
-    {
       "name": "Signed-out login button shows the Partner Nodes sign-in prompt behind the new billing UX flag",
       "checks": ["src/components/topbar/LoginButton.test.ts"]
     },
@@ -206,7 +192,7 @@
   ],
   "compatibilityPromises": [
     "Unclassified callers, the cloud record, workspace, billing, and app bootstrap code may continue importing authentication internals during inventory; imports from classified domains remain subject to cross-domain rules.",
-    "authStore, useCurrentUser, apiKeyAuthStore, and userStore remain the app-wide identity seams; authStore stays a projection over the account-package identity and pushes nothing into the session client.",
+    "authStore, useCurrentUser, and apiKeyAuthStore remain the app-wide identity seams; authStore stays a projection over the account-package identity and pushes nothing into the session client.",
     "workspaceAuthStore keeps constructing the session client with the package Firebase identity, and the legacy workspace-token rail remains for builds off Cloud.",
     "Balance, customer, and credit-purchase calls still living in authStore and stores or composables that open dialogs or call scripts/api remain untracked responsibility and coupling debt; classification does not grant dependency exceptions."
   ],

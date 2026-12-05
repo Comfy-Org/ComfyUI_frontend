@@ -35,7 +35,7 @@ import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
 
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
@@ -104,7 +104,7 @@ export async function createAppRouter(): Promise<Router> {
           {
             path: 'user-select',
             name: 'UserSelectView',
-            component: () => import('@/views/UserSelectView.vue')
+            component: () => import('@/platform/localUsers/UserSelectView.vue')
           }
         ]
       },

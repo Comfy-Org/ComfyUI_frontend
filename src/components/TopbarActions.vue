@@ -49,7 +49,7 @@
 import { computed, ref } from 'vue'
 
 import AgentEntryButton from '@/components/topbar/AgentEntryButton.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
 import LoginButton from '@/components/topbar/LoginButton.vue'
 import TopbarBadges from '@/components/topbar/TopbarBadges.vue'
 import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
