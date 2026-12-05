@@ -291,7 +291,7 @@ export function useGrowableRegions({
           )
         )
       : 0
-    const width = nodeElement.offsetWidth + widthGrowth
+    const width = widen ? nodeElement.offsetWidth + widthGrowth : undefined
     const fitted = media.map((item) => ({
       ...item,
       height: Math.max(

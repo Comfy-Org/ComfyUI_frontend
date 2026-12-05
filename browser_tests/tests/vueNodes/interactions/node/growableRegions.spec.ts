@@ -298,6 +298,7 @@ test.describe(
         )
       await clip.getResizeHandle('SE').dblclick()
       await loadImage.getResizeHandle('SE').dblclick()
+      await comfyPage.nextFrame()
       const [fittedClip, fittedImage] = await getSizes()
       await clip.resizeFromCorner('SE', 0, 120)
       await loadImage.resizeFromCorner('SE', -250, 120)
