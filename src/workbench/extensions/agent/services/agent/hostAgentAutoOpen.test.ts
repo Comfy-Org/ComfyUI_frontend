@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
 
 const distribution = vi.hoisted(() => ({ isCloud: false, isDesktop: false }))
-vi.mock('@/platform/distribution/types', () => ({
+vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
   },
@@ -25,7 +25,6 @@ describe('hostAllowsAgentAutoOpen', () => {
   afterEach(() => {
     distribution.isCloud = false
     distribution.isDesktop = false
-    vi.unstubAllGlobals()
   })
 
   it('allows plain web and Cloud', () => {
