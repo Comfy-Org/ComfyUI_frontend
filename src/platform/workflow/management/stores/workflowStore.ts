@@ -57,15 +57,10 @@ import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type { WorkflowRenameResult, WorkflowStore } from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
-/** A list field that is either absent or present and empty. */
 function isEmptyList(value: unknown): boolean {
   return value === undefined || (Array.isArray(value) && value.length === 0)
 }
 
-/**
- * Whether serialized workflow state has nothing in it: no nodes and no groups.
- * Anything that is not a JSON object with list fields counts as content.
- */
 function isEmptyState(state: unknown): boolean {
   if (state === null || typeof state !== 'object' || Array.isArray(state))
     return false
@@ -73,7 +68,6 @@ function isEmptyState(state: unknown): boolean {
   return isEmptyList(nodes) && isEmptyList(groups)
 }
 
-/** The state cached for a tab that is not loaded, or `null` if unreadable. */
 function parseCachedState(content: string | null): unknown {
   if (content === null) return null
   try {
@@ -217,10 +211,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const isOpen = (workflow: ComfyWorkflow) =>
     openWorkflowPathSet.value.has(workflow.path)
 
-  /**
-   * The tab that opening `opening` may replace: the only open tab, when it is
-   * temporary, unmodified, and has no nodes or groups.
-   */
   const reusableEmptyTab = (opening: ComfyWorkflow): ComfyWorkflow | null => {
     if (openWorkflowPaths.value.length !== 1) return null
     const onlyPath = openWorkflowPaths.value[0]
@@ -308,9 +298,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
       tabActivationHistory.value.shift()
     }
 
-    // The blank tab is what the opened workflow replaces, so it must not stay
-    // behind as a second tab. Close it through the store: the service's close
-    // would load yet another replacement.
     if (replacedTab) await closeWorkflow(replacedTab)
 
     return loadedWorkflow
