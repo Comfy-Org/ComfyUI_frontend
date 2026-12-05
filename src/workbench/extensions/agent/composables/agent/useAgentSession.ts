@@ -2395,6 +2395,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
+  function turnInProgressNotice(): string {
+    return i18n.global.t(
+      conversationStore.awaitsRunApproval
+        ? 'agent.sendAwaitingRunApproval'
+        : 'agent.sendTurnInProgress'
+    )
+  }
+
   function resolveAcceptedTabWorkflowId(
     ack: AgentTurnReceipt,
     wfContext: WorkflowTurnContext | undefined
@@ -2715,11 +2723,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
       : undefined
     recordFailedPendingSend(sendId, origin, {
       kind: 'turn_in_progress',
-      message: i18n.global.t(
-        reattached
-          ? 'agent.sendTurnInProgress'
-          : 'agent.sendFailedTurnInProgress'
-      )
+      message: reattached
+        ? turnInProgressNotice()
+        : i18n.global.t('agent.sendFailedTurnInProgress')
     })
     if (pending?.stopRequested) void stopTurn(pending.stopRequested.method)
   }
