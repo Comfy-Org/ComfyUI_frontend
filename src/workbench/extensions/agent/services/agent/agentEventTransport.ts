@@ -123,22 +123,16 @@ function updateDownload(
   const before = [part.download, part.downloadBytes, part.downloadTotalBytes]
   const { download, download_bytes: bytes, download_total_bytes: total } = data
   const fileChanged = download && part.download && download !== part.download
-  const restarted =
-    bytes !== undefined &&
-    part.downloadBytes !== undefined &&
-    bytes < part.downloadBytes
 
   if (download) part.download = download
-  if (fileChanged || restarted || data.status !== 'running') {
+  if (fileChanged || data.status !== 'running') {
     delete part.downloadBytes
     delete part.downloadTotalBytes
   }
   if (data.status === 'running') {
-    if (bytes !== undefined) {
-      part.downloadBytes = bytes
-      if (total === undefined) delete part.downloadTotalBytes
-    }
+    if (bytes !== undefined) part.downloadBytes = bytes
     if (total !== undefined) part.downloadTotalBytes = total
+    else if (bytes !== undefined) delete part.downloadTotalBytes
   }
   const after = [part.download, part.downloadBytes, part.downloadTotalBytes]
   return after.some((value, index) => value !== before[index])
