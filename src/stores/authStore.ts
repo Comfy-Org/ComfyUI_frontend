@@ -36,12 +36,8 @@ import {
 import { fetchWithUnifiedRemint } from '@/platform/auth/unified/remintRetry'
 import { DISTRIBUTION, isCloud } from '@/platform/distribution/types'
 import { clearOnboardingReplay } from '@/platform/onboarding/onboardingReplay'
-import {
-  clearPreservedQuery,
-  getPreservedQueryParam
-} from '@/platform/navigation/preservedQueryManager'
-import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { invalidateRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { takeShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
@@ -192,15 +188,6 @@ export const useAuthStore = defineStore('auth', () => {
   )
   const sessionOnlyRequests = (): WebSessionRequests | undefined =>
     sessionOnlyUser.value ? webSessionRequests() : undefined
-
-  function getShareAuthMetadata() {
-    const shareId = getPreservedQueryParam(
-      PRESERVED_QUERY_NAMESPACES.SHARE_AUTH,
-      'share'
-    )
-    if (shareId) clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)
-    return shareId ? { share_id: shareId } : {}
-  }
 
   /**
    * Drops the previous account's state when the signed-in identity changes
@@ -710,7 +697,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: false,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...getShareAuthMetadata()
+      ...takeShareAuthAttribution()
     })
 
     return result
@@ -748,7 +735,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: true,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...getShareAuthMetadata()
+      ...takeShareAuthAttribution()
     })
 
     return result
@@ -789,7 +776,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: options?.isNewUser || additionalUserInfo?.isNewUser || false,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...getShareAuthMetadata()
+      ...takeShareAuthAttribution()
     })
 
     return result
@@ -814,7 +801,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: options?.isNewUser || additionalUserInfo?.isNewUser || false,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...getShareAuthMetadata()
+      ...takeShareAuthAttribution()
     })
 
     return result
