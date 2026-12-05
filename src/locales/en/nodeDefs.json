@@ -499,7 +499,7 @@
   },
   "BakeTextureFromViews": {
     "display_name": "Bake Texture From Views",
-    "description": "Projects images back onto the mesh's UV layout: render with Render Mesh, edit or regenerate the images, then bake them with the same mesh and cameras. Texels no view covers keep the mesh's own texture (or vertex colours). Outputs the base_color for Apply Texture to Mesh and a confidence mask of how well the views saw each texel. Renders made with a viewer model transform do not line up.",
+    "description": "Projects images back onto the mesh's UV layout: render with Render Mesh, edit or regenerate the images, then bake them with the same mesh and cameras. Texels no view covers keep the mesh's own texture (or vertex colours). Outputs the baked texture image for Apply Texture to Mesh and a confidence mask of how well the views saw each texel. Renders made with a viewer model transform do not line up.",
     "inputs": {
       "mesh": {
         "name": "mesh",
@@ -532,7 +532,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "image",
         "tooltip": null
       },
       "1": {
@@ -6492,6 +6492,10 @@
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "Return word-level timestamped segments."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model to use for speech-to-text."
       }
     },
     "outputs": {
@@ -6511,7 +6515,7 @@
   },
   "FishAudioTextToSpeech": {
     "display_name": "Fish Audio Text to Speech",
-    "description": "Convert text to speech. Supports emotion cues in the text ([happy], [whispering] on s2.1-pro; (happy) on s1), plain-language [directions] and `<whisper>...</whisper>` word tags on drama-3, and multi-speaker dialogue via {'@'}Voice1/{'@'}Voice2 tags with multiple connected voices.",
+    "description": "Convert text to speech. Supports emotion cues in the text ([happy], [whispering] on s2.1-pro; (happy) on s1), plain-language [directions] and word tags such as `<whisper>...</whisper>` on s3-pro and drama-3, and multi-speaker dialogue via {'@'}Voice1/{'@'}Voice2 tags with multiple connected voices.",
     "inputs": {
       "text": {
         "name": "text",
@@ -6533,12 +6537,6 @@
       },
       "model_speed": {
         "name": "speed"
-      },
-      "model_temperature": {
-        "name": "temperature"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "volume"
@@ -6693,6 +6691,60 @@
       },
       "height": {
         "name": "height"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "display_name": "FLUX 3.1 Image",
+    "description": "Generates an image with FLUX 3.1 Image from a prompt, or edits and combines up to 10 reference images. Refer to the references in the prompt as image 1, image 2, and so on.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "What to generate, or the edit to make. Refer to references as image 1, image 2, and to boxes as <box_1>, <box_2>."
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "Optional reference images, up to 10 (9 with a mask). The mask and 'match image 1' apply to image 1."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "quality is better at text, many references and fine detail; fast costs less."
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "'auto' picks from the prompt or follows a single reference; 'match image 1' keeps image 1's framing."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "'match image 1' keeps image 1's size, up to 4K."
+      },
+      "grounding": {
+        "name": "grounding",
+        "tooltip": "Let the model search the web for facts and reference images. 'auto' searches when the prompt needs it; 'force' always does."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderation tolerance, 0 is the strictest."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "White areas of image 1 may change, black areas stay as they are. Must have image 1's aspect ratio."
+      },
+      "bounding_boxes": {
+        "name": "bounding_boxes",
+        "tooltip": "Optional boxes from Create Bounding Boxes that place objects or text. Positions are relative to the output frame. A click places an object at that point, about 10% of the frame."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
       }
     },
     "outputs": {
@@ -8086,6 +8138,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "display_name": "Google Gemini Text to Dialog",
+    "description": "Turn a two-person script into one dialog track with Google's Gemini 3.8 TTS models. Write one line per turn as 'Name: text'.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite is faster and cheaper but can skip the end of long Chinese or Japanese text and misread long lists of numbers."
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "One line per turn as 'Name: text', using the speaker names below, up to 5,000 characters. 'Name (whispering): text' sets a style for that line. Lines without a name continue the previous turn."
+      },
+      "speaker_1_name": {
+        "name": "speaker_1_name"
+      },
+      "speaker_1_language": {
+        "name": "speaker_1_language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "speaker_1_style": {
+        "name": "speaker_1_style",
+        "tooltip": "Applied to all of this speaker's lines unless a line sets its own (style)."
+      },
+      "speaker_2_name": {
+        "name": "speaker_2_name"
+      },
+      "speaker_2_language": {
+        "name": "speaker_2_language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "speaker_2_style": {
+        "name": "speaker_2_style",
+        "tooltip": "Applied to all of this speaker's lines unless a line sets its own (style)."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "speaker_1_language_voice": {
+        "name": "voice"
+      },
+      "speaker_2_language_voice": {
+        "name": "voice"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "display_name": "Google Gemini Text to Speech",
+    "description": "Turn text into speech with Google's Gemini 3.8 TTS models, in voices grouped by language and accent.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite is faster and cheaper but can skip the end of long Chinese or Japanese text and misread long lists of numbers."
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "Spoken word for word, up to 5,000 characters. Tags such as <laugh>, <sigh> or <short pause> are performed; directions like 'cheerfully' belong in style, otherwise they are read aloud."
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "style": {
+        "name": "style",
+        "tooltip": "How to speak, e.g. 'warm and calm' or 'whispering'. Leave empty for the voice's natural delivery."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "language_voice": {
+        "name": "voice"
       }
     },
     "outputs": {
@@ -10420,7 +10563,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "Blur Image",
+    "display_name": "Blur Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -10434,6 +10577,7 @@
     },
     "outputs": {
       "0": {
+        "name": "blurred",
         "tooltip": null
       }
     }
@@ -13711,6 +13855,32 @@
       }
     }
   },
+  "LtxApiVideoCompositing": {
+    "display_name": "LTX Video Compositing",
+    "description": "Blend an element pasted over footage into the shot: LTX matches its light and color, softens the edges and adds contact shadows and reflections. Keeps the size, frame rate, frame count and audio.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "The rough composite: the element already placed over the footage. 20 to 60 fps, up to 20 seconds, at least 448x256 and at most 3840x2176 in either orientation. Up to 761 frames at 1080p, 417 frames at 1440p and 185 frames at 4K."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Optional. Describe the finished shot: the pasted element and where it sits, where the light comes from, and the shadows or reflections you want. Naming another object or position makes LTX add one."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; actual results are nondeterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoReframe": {
     "display_name": "LTX Video Reframe",
     "description": "Reframe a video to a new resolution and aspect ratio. The areas outside the original video are generated to match it.",
@@ -13754,6 +13924,43 @@
       },
       "control_after_generate": {
         "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "display_name": "LTX Video Shot Edit",
+    "description": "Edit a shot from edited frames: LTX carries the change shown in the stills (recolor, remove, replace, add, relight, restyle) through the whole clip. Keeps the size, frame rate, frame count and audio.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "20 to 30 fps, up to 241 frames, at most 1920x1080 in either orientation."
+      },
+      "stills": {
+        "name": "stills",
+        "tooltip": "How many edited stills to pin to the clip. One at frame 0 is enough for a continuous shot; add one right after each cut and one where a pan reveals new content."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Describe the edit. The stills drive the result, so the default works when they show the edit."
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "How firmly the edit holds across the clip. Below about 0.85 edits fade back toward the source; raise it when a relight or restyle fades."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; actual results are nondeterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
       }
     },
     "outputs": {
@@ -20631,6 +20838,25 @@
       }
     }
   },
+  "OpenModelState": {
+    "display_name": "Load or Create Model State",
+    "description": "Loads a model state from models/model_states, or starts a new state.",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "load state continues an existing state or starts empty if missing. create state always starts empty and overwrites the existing state if any."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "OpenRouterImageNode": {
     "display_name": "OpenRouter Image",
     "description": "Generate or edit images through OpenRouter with Microsoft's MAI-Image-2.6 models: text to image, or image-guided editing with up to five reference images, in seven aspect ratios at 1K or 1.5K.",
@@ -24762,74 +24988,6 @@
       }
     }
   },
-  "RunwayFirstLastFrameNode": {
-    "display_name": "Runway First-Last-Frame to Video",
-    "description": "Upload first and last keyframes, draft a prompt, and generate a video. More complex transitions, such as cases where the Last frame is completely different from the First frame, may benefit from the longer 10s duration. This would give the generation more time to smoothly transition between the two inputs. Before diving in, review these best practices to ensure that your input selections will set your generation up for success: https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Text prompt for the generation"
-      },
-      "start_frame": {
-        "name": "start_frame",
-        "tooltip": "Start frame to be used for the video"
-      },
-      "end_frame": {
-        "name": "end_frame",
-        "tooltip": "End frame to be used for the video. Supported for gen3a_turbo only."
-      },
-      "duration": {
-        "name": "duration"
-      },
-      "ratio": {
-        "name": "ratio"
-      },
-      "seed": {
-        "name": "seed",
-        "tooltip": "Random seed for generation"
-      },
-      "control_after_generate": {
-        "name": "control after generate"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "display_name": "Runway Image to Video (Gen3a Turbo)",
-    "description": "Generate a video from a single starting frame using Gen3a Turbo model. Before diving in, review these best practices to ensure that your input selections will set your generation up for success: https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Text prompt for the generation"
-      },
-      "start_frame": {
-        "name": "start_frame",
-        "tooltip": "Start frame to be used for the video"
-      },
-      "duration": {
-        "name": "duration"
-      },
-      "ratio": {
-        "name": "ratio"
-      },
-      "seed": {
-        "name": "seed",
-        "tooltip": "Random seed for generation"
-      },
-      "control_after_generate": {
-        "name": "control after generate"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "RunwayImageToVideoNodeGen4": {
     "display_name": "Runway Image to Video (Gen4 Turbo)",
     "description": "Generate a video from a single starting frame using Gen4 Turbo model. Before diving in, review these best practices to ensure that your input selections will set your generation up for success: https://help.runwayml.com/hc/en-us/articles/37327109429011-Creating-with-Gen-4-Video.",
@@ -26012,6 +26170,24 @@
       "steps": {
         "name": "steps",
         "tooltip": "Optional: The number of steps the LoRA has been trained for, used to name the saved file."
+      }
+    }
+  },
+  "SaveModelState": {
+    "display_name": "Save Model State",
+    "description": "Writes a model state to models/model_states, adding .safetensors automatically.",
+    "inputs": {
+      "model_state": {
+        "name": "model_state"
+      },
+      "filename": {
+        "name": "filename"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
+        "tooltip": "The saved state, for chaining or ending a loop."
       }
     }
   },
@@ -28820,6 +28996,10 @@
         "name": "system_prompt",
         "tooltip": "Replaces the system prompt in the model's chat template. Ignored when the default template is not used."
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Continues the conversation held by this model state and extends it with this turn. The prompt should be a single text turn."
+      },
       "sampling_mode_min_p": {
         "name": "min_p"
       },
@@ -28850,6 +29030,10 @@
       "1": {
         "name": "thinking",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "A copy of the input state extended by this turn; the input is left as it was."
       }
     }
   },
@@ -28967,6 +29151,10 @@
         "name": "system_prompt",
         "tooltip": "Replaces the system prompt in the model's chat template. Ignored when the default template is not used."
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Continues the conversation held by this model state and extends it with this turn. The prompt should be a single text turn."
+      },
       "sampling_mode_min_p": {
         "name": "min_p"
       },
@@ -28997,6 +29185,10 @@
       "1": {
         "name": "thinking",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "A copy of the input state extended by this turn; the input is left as it was."
       }
     }
   },
