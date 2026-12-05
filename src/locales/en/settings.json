@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Validate workflows"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Case insensitive sorting",
+    "tooltip": "Nodes 2.0 only. Sort model widget options alphabetically regardless of letter case. When off, options keep the order the server sends."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modern Node Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-based rendering with enhanced interactivity, native browser features, and updated visual design. Classic: Traditional canvas rendering."
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Hide .safetensors and .sft extensions",
     "tooltip": "Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Show the containing path for nested values",
+    "tooltip": "Nodes 2.0 only. Show the folder path before the filename in closed model widgets. \"When Locked\" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.",
+    "options": {
+      "Never": "Never",
+      "Always": "Always",
+      "When Locked": "When Locked"
+    }
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget control mode",

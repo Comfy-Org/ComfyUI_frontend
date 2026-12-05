@@ -12,10 +12,7 @@ import { DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS } from '@/platform/workspace/a
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { waitForDeploymentListing } from '@/platform/workspace/composables/waitForDeploymentPick'
-import {
-  missingNodeTypeName,
-  nodesNeedingDeployment
-} from '@/platform/workspace/missingForDeployment'
+import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
 import {
   openWorkflowNeedsDeploymentDialog,
   preloadWorkflowNeedsDeploymentDialog
@@ -25,58 +22,85 @@ import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/custo
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   answersForWorkflow,
+  offersFromEditorList,
   workflowDeploymentOffer
 } from '@/platform/workspace/workflowDeploymentOffer'
 import type {
   CheckedWorkflow,
-  MarkFor
+  CheckOutcome,
+  CompatibilityCheck
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
-/** How long the dialog waits for the compatibility check before it stays closed. */
-export const COMPATIBILITY_WAIT_MS = 3000
+/** How long the dialog waits for the compatibility check to settle what to offer before it stays closed. */
+export const COMPATIBILITY_WAIT_MS = 8000
 
-function firstOfferFor(missingNodes: readonly MissingNodeType[]): boolean {
-  return useCustomDeploymentOfferStore().offerOnce(
-    missingNodes.map(missingNodeTypeName)
+function checkOutcome(check: CompatibilityCheck): CheckOutcome {
+  return { failedCheckNodeTypes: check.failedCheckNodeTypes() }
+}
+
+function offerSettled(
+  check: CompatibilityCheck,
+  workflow: CheckedWorkflow
+): boolean {
+  if (
+    !check.retryPending() &&
+    offersFromEditorList(check.markFor, workflow, checkOutcome(check))
+  ) {
+    return true
+  }
+  return (
+    answersForWorkflow(check.markFor, workflow) &&
+    (check.markFor(null)?.kind !== 'missing' ||
+      knowsWhatToOffer(check, workflow))
   )
 }
 
 async function compatibilityAnswered(
-  markFor: MarkFor,
+  check: CompatibilityCheck,
   workflow: CheckedWorkflow
 ): Promise<void> {
   const asks =
     useFeatureFlags().flags.deploymentCompatibilityMarksEnabled &&
     useDeploymentPickStore().deployments.length > 0
   if (!asks) return
-  await until(() => answersForWorkflow(markFor, workflow)).toBe(true, {
+  await until(() => offerSettled(check, workflow)).toBe(true, {
     timeout: COMPATIBILITY_WAIT_MS
   })
 }
 
-function offersSwitch(markFor: MarkFor, workflow: CheckedWorkflow): boolean {
-  const deployments = useDeploymentPickStore().deployments
+function offerFor(check: CompatibilityCheck, workflow: CheckedWorkflow) {
+  return workflowDeploymentOffer(
+    useDeploymentPickStore().deployments,
+    check.markFor,
+    workflow,
+    checkOutcome(check)
+  )
+}
+
+function offersSwitch(
+  check: CompatibilityCheck,
+  workflow: CheckedWorkflow
+): boolean {
   return (
-    deployments.length > 0 &&
-    workflowDeploymentOffer(deployments, markFor, workflow).kind === 'switch'
+    useDeploymentPickStore().deployments.length > 0 &&
+    offerFor(check, workflow).kind === 'switch'
   )
 }
 
 function knowsWhatToOffer(
-  markFor: MarkFor,
+  check: CompatibilityCheck,
   workflow: CheckedWorkflow
 ): boolean {
-  const deployments = useDeploymentPickStore().deployments
   return (
-    deployments.length === 0 ||
-    workflowDeploymentOffer(deployments, markFor, workflow).kind !== 'unchecked'
+    useDeploymentPickStore().deployments.length === 0 ||
+    offerFor(check, workflow).kind !== 'unchecked'
   )
 }
 
 async function offerCustomDeployment(
   missingNodes: readonly MissingNodeType[],
-  markFor: MarkFor,
+  check: CompatibilityCheck,
   opening: WorkflowOpening
 ): Promise<void> {
   const workflowStore = useWorkflowStore()
@@ -85,7 +109,7 @@ async function offerCustomDeployment(
   const cardLoaded = preloadWorkflowNeedsDeploymentDialog()
   const needsDeployment = useWorkflowNeedsDeployment()
   await waitForDeploymentListing(DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS)
-  await compatibilityAnswered(markFor, checkedWorkflow)
+  await compatibilityAnswered(check, checkedWorkflow)
   if (!(await cardLoaded)) return
   const stillNoticed =
     workflowStore.activeWorkflow === noticedWorkflow &&
@@ -94,30 +118,31 @@ async function offerCustomDeployment(
   if (
     !stillNoticed ||
     !needsDeployment.value ||
-    !knowsWhatToOffer(markFor, checkedWorkflow)
+    !knowsWhatToOffer(check, checkedWorkflow)
   ) {
     return
   }
-  if (opening === 'reopened' && !offersSwitch(markFor, checkedWorkflow)) return
-  if (!firstOfferFor(missingNodes)) return
-  await openWorkflowNeedsDeploymentDialog()
+  if (opening === 'reopened' && !offersSwitch(check, checkedWorkflow)) return
+  const offerStore = useCustomDeploymentOfferStore()
+  if (!offerStore.offerOnce()) return
+  let opened = false
+  try {
+    opened = await openWorkflowNeedsDeploymentDialog()
+  } finally {
+    if (!opened) offerStore.withdrawOffer()
+  }
 }
 
-/**
- * Shows the error overlay for the open workflow's missing nodes and, the first
- * time this page offers for them, the deployment dialog over it when it has an
- * offer. A reopened workflow gets the dialog only to switch to a build that runs
- * it; otherwise the error overlay alone makes the offer.
- */
+/** Shows the error overlay for missing nodes and, once per page, the Custom Build dialog when it has an offer. */
 export async function noticeMissingNodes(
   nodeTypes: readonly MissingNodeType[],
-  markFor: MarkFor,
+  check: CompatibilityCheck,
   opening: WorkflowOpening = 'brought_in'
 ): Promise<void> {
   useExecutionErrorStore().showErrorOverlay()
   const missingNodes = nodesNeedingDeployment(nodeTypes)
   if (!useDeploymentSwitcherOffered().value || missingNodes.length === 0) return
-  await offerCustomDeployment(missingNodes, markFor, opening).catch(
+  await offerCustomDeployment(missingNodes, check, opening).catch(
     (error: unknown) => {
       reportError(error, {
         errorType: 'error_offering_custom_deployment',

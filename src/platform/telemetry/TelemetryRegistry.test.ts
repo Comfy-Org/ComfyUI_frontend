@@ -530,6 +530,24 @@ describe('TelemetryRegistry', () => {
           registry.trackAgentPanelRenderStalled({ stage: 'root_unresolved' })
       },
       {
+        method: 'trackAgentReplyMediaLoadFailed',
+        expected: {
+          media_kind: 'image',
+          url_type: 'api_view',
+          resource_kind: 'output',
+          environment: 'cloud',
+          status: 404
+        },
+        invoke: (registry) =>
+          registry.trackAgentReplyMediaLoadFailed({
+            media_kind: 'image',
+            url_type: 'api_view',
+            resource_kind: 'output',
+            environment: 'cloud',
+            status: 404
+          })
+      },
+      {
         method: 'trackAgentEntryButtonClicked',
         expected: { ...entryClickedMetadata },
         invoke: (registry) =>
@@ -710,6 +728,22 @@ describe('TelemetryRegistry', () => {
             turn_id: 't1',
             cause: 'reconnect',
             outcome: 'restored'
+          })
+      },
+      {
+        method: 'trackAgentRunApprovalRecoverySkipped',
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          cause: 'reconnect',
+          reason: 'retired'
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoverySkipped({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+            reason: 'retired'
           })
       },
       {

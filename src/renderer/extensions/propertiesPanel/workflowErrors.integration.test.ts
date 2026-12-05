@@ -12,7 +12,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { defineComponent, nextTick, provide } from 'vue'
+import { defineComponent, nextTick, provide, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { testI18n } from '@/utils/__tests__/testI18n'
@@ -21,6 +21,8 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
@@ -48,6 +50,8 @@ import {
 } from '@/utils/__tests__/nodeErrorHelpers'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
 
 import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
@@ -176,7 +180,7 @@ function seedTwoErrorGroups(pinia: Pinia) {
   })
 }
 
-function renderList(pinia: Pinia) {
+function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
   const user = userEvent.setup()
   const router = createRouter({
     history: createMemoryHistory(),
@@ -186,6 +190,7 @@ function renderList(pinia: Pinia) {
     components: { ErrorGroupList },
     setup() {
       provide(WorkflowErrorManagerKey, createWorkflowErrorManager())
+      if (askAgentPort) provide(AskAgentPortKey, askAgentPort)
       const { selectedItems } = storeToRefs(useCanvasStore(pinia))
       const { focusNode } = useFocusNode()
       return { selectedItems, focusNode }
@@ -450,7 +455,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
       expect(
         within(hero).queryByText(
-          "Add these to production's build on Platform, then deploy a new version."
+          'Add these to video-minimax-h3 copy, then deploy a new version.'
         ) !== null
       ).toBe(sendsToBuild)
       expect(
@@ -500,9 +505,23 @@ describe('ErrorGroupList selection emphasis', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('names the deployment in the summary as its owner wrote it', () => {
+  it('names the Build in the summary as its owner wrote it', () => {
     const hero = showMissingModelOn({
       ...production,
+      build_name: "R&D's studio"
+    })
+
+    expect(
+      within(hero).getByText(
+        "Add these to R&D's studio, then deploy a new version."
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('names the deployment in the summary when its Build has no name', () => {
+    const hero = showMissingModelOn({
+      ...production,
+      build_name: '  ',
       deployment_name: "R&D's studio"
     })
 
@@ -553,6 +572,28 @@ describe('ErrorGroupList selection emphasis', () => {
     ).toBeInTheDocument()
   })
 
+  it('puts Ask agent beside Set up a Custom Build, leaving the title and description full width', () => {
+    renderList(showMissingCustomNodesOnComfyCloud(), {
+      canAskAgent: ref(true),
+      askAgentAboutIssues: vi.fn(() => Promise.resolve())
+    })
+
+    const actions = screen.getByTestId('errors-summary-custom-deployment')
+    expect(
+      within(actions).getByRole('button', { name: 'Set up a Custom Build' })
+    ).toBeInTheDocument()
+    expect(
+      within(actions).getByTestId('error-card-ask-agent')
+    ).toBeInTheDocument()
+    expect(screen.getAllByTestId('error-card-ask-agent')).toHaveLength(1)
+    expect(screen.getByTestId('errors-summary-title')).toHaveTextContent(
+      'Setup required'
+    )
+    expect(screen.getByTestId('errors-summary-description')).toHaveTextContent(
+      "Comfy Cloud doesn't have these custom nodes"
+    )
+  })
+
   it('keeps the general setup line beside the offer when other setup is also missing', () => {
     const pinia = showMissingCustomNodesOnComfyCloud()
     useMissingModelStore(pinia).setMissingModels([
@@ -575,6 +616,110 @@ describe('ErrorGroupList selection emphasis', () => {
     expect(
       within(hero).getByRole('button', { name: 'Set up a Custom Build' })
     ).toBeInTheDocument()
+  })
+
+  describe('while a first Custom Build runs from Comfy Cloud', () => {
+    const firstBuild = (): FollowedBuild => ({
+      kind: 'new',
+      buildId: 'build-9',
+      accountId: 'uid-ana',
+      workspaceId: 'ws-1',
+      deploymentId: 'dep-9',
+      deploymentName: 'qa-deployment',
+      releaseId: 'rel-1',
+      version: 1,
+      previousReleaseId: null,
+      previousVersion: null,
+      stage: 'building',
+      progress: { step: 3, of: 7 },
+      startedAt: Date.now()
+    })
+
+    it('shows the build progress and links to it on Platform in place of Set up a Custom Build', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = firstBuild()
+      renderList(pinia)
+
+      const actions = screen.getByTestId('errors-summary-custom-deployment')
+      const link = within(actions).getByRole('link', { name: /^Building v1/ })
+      expect(link).toHaveTextContent('~12 min left')
+      expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
+        '/profile/builds/build-9/releases/rel-1'
+      )
+      expect(
+        within(actions).queryByRole('button', {
+          name: 'Set up a Custom Build'
+        })
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the build progress once the new deployment is listed and the offer is gone', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      useDeploymentPickStore(pinia).state = {
+        phase: 'ready',
+        deployments: [{ ...production, deployment_id: 'dep-9' }],
+        pickedDeploymentId: null,
+        pickSource: 'browser',
+        defaultDeploymentId: null,
+        gonePickedDeploymentId: null,
+        goneDefaultDeploymentId: null,
+        buildsVisible: true
+      }
+      usePlatformFrameStore(pinia).build = firstBuild()
+      renderList(pinia)
+
+      expect(
+        screen.getByRole('link', { name: /^Building v1/ })
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the first build row once the editor parked that build', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).parkedBuilds = [firstBuild()]
+      renderList(pinia)
+
+      expect(
+        screen.getByRole('link', { name: /^Building v1/ })
+      ).toHaveTextContent('~12 min left')
+    })
+
+    it('shows no first build row for a parked build with no deployment yet', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).parkedBuilds = [
+        { ...firstBuild(), deploymentId: '' }
+      ]
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows no first build row for a build the editor adopted from the deployment list', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = { ...firstBuild(), adopted: true }
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Set up a Custom Build' })
+      ).toBeInTheDocument()
+    })
+
+    it('shows no first build row once the build finished', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = { ...firstBuild(), stage: 'failed' }
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Set up a Custom Build' })
+      ).toBeInTheDocument()
+    })
   })
 
   it('offers no custom deployment while running on a deployment', () => {

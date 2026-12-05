@@ -3,7 +3,7 @@
     data-testid="deploy-setup-card"
     @dismiss="emit('dismiss')"
   >
-    <div class="p-2">
+    <div v-if="!missing?.length" class="p-2">
       <Video
         :sources="videoSources"
         :poster-src="posterSrc"
@@ -29,11 +29,25 @@
       </Video>
     </div>
 
-    <section class="flex flex-col gap-7 px-6 pt-5 pb-6 @xl:px-9 @xl:pb-8">
+    <section
+      :class="
+        cn(
+          'flex flex-col gap-7 px-6 pt-5 pb-6 @xl:px-9 @xl:pb-8',
+          missing?.length && 'pt-9'
+        )
+      "
+    >
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 text-xl @xl:text-2xl">
-          {{ $t('openOnCloud.deploySetupDialog.title') }}
+        <DialogTitle
+          :class="cn('my-0 text-xl @xl:text-2xl', missing?.length && 'pr-8')"
+        >
+          {{ title ?? $t('openOnCloud.deploySetupDialog.title') }}
         </DialogTitle>
+        <MissingItemsTable
+          v-if="missing?.length"
+          data-testid="deploy-setup-missing"
+          :rows="missing"
+        />
         <div
           :id="dialogRoot?.descriptionId"
           class="flex flex-col gap-3 text-sm/5 text-muted-foreground"
@@ -100,11 +114,14 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import { useToast } from '@/components/ui/toast/toastStore'
+import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch'
+import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
 import {
@@ -116,12 +133,16 @@ import {
 const {
   videoSources = [],
   posterSrc = '',
+  title,
+  missing,
   body,
   points,
   note
 } = defineProps<{
   videoSources?: ComponentProps<typeof Video>['sources']
   posterSrc?: string
+  title?: string
+  missing?: readonly MissingItemsRow[]
   body?: string
   points?: string[]
   note?: string

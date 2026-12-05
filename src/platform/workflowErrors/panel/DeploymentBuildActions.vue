@@ -23,6 +23,11 @@
         {{ $t('deploymentSwitcher.reload') }}
       </Button>
     </template>
+    <RunningBuildLink
+      v-else-if="runningBuild"
+      :build="runningBuild"
+      surface="deployment-build-actions"
+    />
     <template v-else>
       <Button
         variant="inverted"
@@ -70,6 +75,9 @@ import {
   platformSurfaceLink,
   platformLinkRel
 } from '@/platform/workspace/utils/platformLink'
+
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useRunningBuild } from './useRunningBuild'
 
 const { deployment, missingPackGroups, missingModelGroups } = defineProps<{
   deployment: WorkspaceDeployment
@@ -132,6 +140,10 @@ function openFrameOnClick(event: MouseEvent) {
   if (!frameRequest.value) return
   openPlatformFrameOnClick(event, frameRequest.value, 'errors_panel')
 }
+
+const runningBuild = useRunningBuild(
+  (build) => build.deploymentId === deployment.deployment_id
+)
 
 const buildUrl = computed(() =>
   platformSurfaceLink(

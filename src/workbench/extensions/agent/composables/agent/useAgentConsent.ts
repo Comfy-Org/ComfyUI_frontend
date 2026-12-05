@@ -16,7 +16,9 @@ import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
+import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import {
   clearPendingSignInAccept,
@@ -261,6 +263,7 @@ export function useAgentConsent() {
           onReject: () => {
             if (settled) return
             markIntroductionResponded()
+            endAutomaticActivationVisits()
             reportOutcome('rejected')
             onExit?.('declined')
             closeWith(false)
@@ -395,7 +398,7 @@ export function useAgentConsent() {
     ) {
       const panelStore = useAgentPanelStore()
       panelStore.view = { screen: 'chat' }
-      panelStore.open('error_context')
+      panelStore.open(entryPointPanelSource(errorContext.entryPoint))
       panelStore.pendingErrorContext = errorContext
     }
     if (errorContext && saved && identity.value !== saved) return

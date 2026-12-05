@@ -115,6 +115,11 @@ const mockCanvas = fromPartial<LGraphCanvas>({
   selectedItems: new Set<Positionable>()
 })
 
+function selectOnly(node: LGraphNode) {
+  mockCanvas.current_node = node
+  mockCanvas.selectedItems.add(node)
+}
+
 function copiedItems(data: unknown): ReturnType<typeof serializeItems> {
   return zClipboardItems.parse(data)
 }
@@ -426,6 +431,7 @@ describe('pasteVideoNodes', () => {
 describe('usePaste', () => {
   beforeEach(() => {
     mockCanvas.current_node = null
+    mockCanvas.selectedItems.clear()
     Object.assign(mockWorkspaceStore, { shiftDown: false })
   })
 
@@ -491,7 +497,7 @@ describe('usePaste', () => {
       pasteFile: vi.fn(),
       pasteFiles: vi.fn()
     })
-    mockCanvas.current_node = mockNode
+    selectOnly(mockNode)
     mockNode.previewMediaType = 'audio'
 
     usePaste()
@@ -530,7 +536,7 @@ describe('usePaste', () => {
       pasteFile: vi.fn(),
       pasteFiles: vi.fn()
     })
-    mockCanvas.current_node = mockNode
+    selectOnly(mockNode)
     mockNode.previewMediaType = 'video'
 
     usePaste()
@@ -701,7 +707,7 @@ describe('usePaste', () => {
       pasteFile: vi.fn(),
       pasteFiles: vi.fn()
     })
-    mockCanvas.current_node = mockNode
+    selectOnly(mockNode)
     mockNode.previewMediaType = 'image'
 
     usePaste()
@@ -883,10 +889,12 @@ describe('usePaste', () => {
 
   describe('media node selected', () => {
     function setupMediaNodeSelected() {
-      mockCanvas.current_node = createMockLGraphNode({
-        is_selected: true,
-        previewMediaType: 'image'
-      })
+      selectOnly(
+        createMockLGraphNode({
+          is_selected: true,
+          previewMediaType: 'image'
+        })
+      )
       scope.run(useCopy)
       usePaste()
     }
@@ -1002,6 +1010,38 @@ describe('usePaste', () => {
       paste(keyboardCopy)
 
       expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
+    })
+
+    it('pastes the canvas copy when a media node ends a multi-selection', () => {
+      setupMediaNodeSelected()
+      mockCanvas.selectedItems.add(createMockLGraphNode({ is_selected: true }))
+      copyNodes()
+      const clipboardWithoutMetadata = new DataTransfer()
+      clipboardWithoutMetadata.setData('text/plain', '')
+
+      paste(clipboardWithoutMetadata)
+
+      expect(pasteFromCanvasClipboard).toHaveBeenCalledExactlyOnceWith(
+        mockCanvas
+      )
+      expect(useToast().toasts).toEqual([])
+    })
+
+    it('creates a new node for a file pasted onto a multi-selection', async () => {
+      setupMediaNodeSelected()
+      const node = mockCanvas.current_node
+      assert.exists(node)
+      node.pasteFile = vi.fn()
+      mockCanvas.selectedItems.add(createMockLGraphNode({ is_selected: true }))
+      const created = createMockNode()
+      vi.mocked(createNode).mockResolvedValue(created)
+
+      paste(createDataTransfer([createImageFile()]))
+
+      await vi.waitFor(() => {
+        expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      })
+      expect(node.pasteFile).not.toHaveBeenCalled()
     })
 
     it.for([

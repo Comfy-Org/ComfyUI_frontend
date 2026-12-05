@@ -354,7 +354,7 @@ export function useDeploymentRows() {
   const buildingValue = computed(() => {
     const build = frames.build
     if (!build || !isInFlight(build)) return undefined
-    return build.deploymentId || listedBuildDeploymentId(build) || build.buildId
+    return build.deploymentId || listedBuildDeploymentId(build)
   })
 
   function unlistedBuildRow(
@@ -380,7 +380,7 @@ export function useDeploymentRows() {
       note: text(REASON_KEYS.notReady, label),
       ...actionFor('none', label),
       problem: null,
-      updatable: Boolean(build.deploymentId)
+      updatable: true
     }
   }
 
@@ -412,8 +412,10 @@ export function useDeploymentRows() {
   const pickedRow = computed(() =>
     pickedDeployment.value ? deploymentRow(pickedDeployment.value) : null
   )
-  const isAnyStarting = computed(() =>
-    rows.value.some((row) => row.tone === 'pending')
+  const isAnyStarting = computed(
+    () =>
+      isInFlight(frames.build) ||
+      rows.value.some((row) => row.tone === 'pending')
   )
 
   const listsDeployments = computed(() => rows.value.length > 1)
