@@ -24,8 +24,8 @@
       >
         {{
           searchQuery.trim()
-            ? t("rightSidePanel.noneSearchDesc")
-            : t("rightSidePanel.noErrors")
+            ? t('rightSidePanel.noneSearchDesc')
+            : t('rightSidePanel.noErrors')
         }}
       </div>
 
@@ -38,9 +38,9 @@
           <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
               {{
-                t("rightSidePanel.severityCountsStatus", {
+                t('rightSidePanel.severityCountsStatus', {
                   errors: errorCount,
-                  setup: missingCount,
+                  setup: missingCount
                 })
               }}
             </span>
@@ -49,7 +49,7 @@
                 :class="
                   cn(
                     'flex h-9 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
-                    hero.countClass,
+                    hero.countClass
                   )
                 "
               >
@@ -71,7 +71,7 @@
                 :aria-label="askAgentLabel"
                 @click="handleAskAgent"
               >
-                {{ t("rightSidePanel.askAgent") }}
+                {{ t('rightSidePanel.askAgent') }}
               </Button>
             </div>
             <p
@@ -98,7 +98,7 @@
               class="flex-1"
               @click="customDeploymentSetup?.setUp()"
             >
-              {{ t("rightSidePanel.setUpCustomDeployment") }}
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
             </Button>
             <Button
               v-if="canAskAgent"
@@ -109,7 +109,7 @@
               :aria-label="askAgentLabel"
               @click="handleAskAgent"
             >
-              {{ t("rightSidePanel.askAgent") }}
+              {{ t('rightSidePanel.askAgent') }}
             </Button>
           </div>
           <DeploymentBuildActions
@@ -137,7 +137,7 @@
                   chip.active && 'gap-2 pr-2',
                   SEVERITY_CHIP_CLASS[chip.severity][
                     chip.active ? 'active' : 'idle'
-                  ],
+                  ]
                 )
               "
               @click="toggleSeverityFilter(chip.severity)"
@@ -165,7 +165,7 @@
             :class="
               cn(
                 'min-w-0 flex-1 truncate text-xs font-semibold transition-colors duration-200',
-                hasSelectionEmphasis ? 'text-primary' : 'text-muted-foreground',
+                hasSelectionEmphasis ? 'text-primary' : 'text-muted-foreground'
               )
             "
           >
@@ -181,7 +181,7 @@
           role="status"
           class="border-t border-secondary px-1 pt-5 pb-15 text-center text-sm text-muted-foreground"
         >
-          {{ t("rightSidePanel.noneSearchDesc") }}
+          {{ t('rightSidePanel.noneSearchDesc') }}
         </div>
 
         <!-- Group by Class Type -->
@@ -205,7 +205,7 @@
                 variant="pill"
                 severity="warning"
               >
-                {{ t("rightSidePanel.blockedLastRun") }}
+                {{ t('rightSidePanel.blockedLastRun') }}
               </Badge>
             </template>
             <template #actions>
@@ -224,8 +224,8 @@
                 <DotSpinner v-if="isInstallingAll" duration="1s" :size="12" />
                 {{
                   isInstallingAll
-                    ? t("rightSidePanel.missingNodePacks.installing")
-                    : t("rightSidePanel.missingNodePacks.installAll")
+                    ? t('rightSidePanel.missingNodePacks.installing')
+                    : t('rightSidePanel.missingNodePacks.installAll')
                 }}
               </Button>
               <Button
@@ -233,7 +233,7 @@
                 :tooltip="
                   t(
                     'nodeReplacement.replaceAllWarning',
-                    'Replaces all available nodes in this group.',
+                    'Replaces all available nodes in this group.'
                   )
                 "
                 variant="secondary"
@@ -241,7 +241,7 @@
                 class="shrink-0"
                 @click.stop="handleReplaceAll()"
               >
-                {{ t("nodeReplacement.replaceAll", "Replace All") }}
+                {{ t('nodeReplacement.replaceAll', 'Replace All') }}
               </Button>
               <Button
                 v-else-if="
@@ -280,8 +280,8 @@
               >
                 {{
                   missingModelStore.isRefreshingMissingModels
-                    ? t("rightSidePanel.missingModels.refreshing")
-                    : ""
+                    ? t('rightSidePanel.missingModels.refreshing')
+                    : ''
                 }}
               </span>
             </template>
@@ -330,7 +330,7 @@
                   :class="
                     cn(
                       'min-w-0',
-                      selectionEmphasisClass(isCardInSelection(item.cardId)),
+                      selectionEmphasisClass(isCardInSelection(item.cardId))
                     )
                   "
                 >
@@ -358,14 +358,14 @@
                           cn(
                             'size-6 shrink-0 hover:text-foreground focus-visible:ring-inset',
                             isExecutionItemDetailExpanded(item.key) &&
-                              'bg-muted text-foreground hover:bg-muted',
+                              'bg-muted text-foreground hover:bg-muted'
                           )
                         "
                         :aria-label="
                           t(
                             'rightSidePanel.infoFor',
                             { item: item.label },
-                            { escapeParameter: false },
+                            { escapeParameter: false }
                           )
                         "
                         :aria-controls="getExecutionItemDetailId(item.key)"
@@ -380,9 +380,9 @@
                         t(
                           'rightSidePanel.locateNodeFor',
                           {
-                            item: item.label,
+                            item: item.label
                           },
-                          { escapeParameter: false },
+                          { escapeParameter: false }
                         )
                       "
                       @locate="handleLocateNode(item.nodeId)"
@@ -417,7 +417,7 @@
                 :class="
                   cn(
                     selectionEmphasisClass(isCardInSelection(card.id)),
-                    isCardInSelection(card.id) && '-my-1 py-1',
+                    isCardInSelection(card.id) && '-my-1 py-1'
                   )
                 "
                 @locate-node="handleLocateNode"
@@ -457,183 +457,183 @@
 </template>
 
 <script setup lang="ts">
-import Badge from "@comfyorg/design-system/badge/Badge";
-import Tooltip from "@comfyorg/design-system/tooltip/Tooltip";
-import TooltipContent from "@comfyorg/design-system/tooltip/TooltipContent";
-import TooltipTrigger from "@comfyorg/design-system/tooltip/TooltipTrigger";
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 
-import { storeToRefs } from "pinia";
-import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
-import { cn } from "@comfyorg/tailwind-utils";
-import type { Positionable } from "@comfyorg/graph-model/interfaces";
+import { storeToRefs } from 'pinia'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
-import { useCopyToClipboard } from "@/composables/useCopyToClipboard";
-import type { LGraphNode } from "@/lib/litegraph/src/litegraph";
-import { useTelemetry } from "@comfyorg/telemetry";
-import { useErrorsTabRequestStore } from "./errorsTabRequestStore";
-import { useWorkflowErrorManager } from "@/platform/workflowErrors/workflowErrorManager";
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { useErrorsTabRequestStore } from './errorsTabRequestStore'
+import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
 
-import CollapseToggleButton from "@comfyorg/design-system/accordion/CollapseToggleButton";
-import TransitionCollapse from "@comfyorg/design-system/transition/TransitionCollapse";
-import AsyncSearchInput from "@comfyorg/design-system/search-input/AsyncSearchInput";
-import ErrorCardSection from "./ErrorCardSection.vue";
-import ErrorNodeCard from "./ErrorNodeCard.vue";
-import LocateNodeButton from "./LocateNodeButton.vue";
-import MissingNodeCard from "./MissingNodeCard.vue";
-import SwapNodesCard from "@/platform/workflowErrors/nodeReplacement/components/SwapNodesCard.vue";
-import DeprecatedNodesSection from "@/platform/workflowErrors/nodeReplacement/components/DeprecatedNodesSection.vue";
-import MissingModelCard from "@/platform/workflowErrors/missingModel/components/MissingModelCard.vue";
-import MissingMediaCard from "@/platform/workflowErrors/missingMedia/components/MissingMediaCard.vue";
-import { isCloud } from "@/platform/distribution/types";
-import Button from "@comfyorg/design-system/button/Button";
-import CloudErrorAction from "@/platform/openOnCloud/components/CloudErrorAction.vue";
-import DotSpinner from "@comfyorg/design-system/common/DotSpinner";
-import { useMissingModelStore } from "@/platform/workflowErrors/missingModel/missingModelStore";
-import DeploymentBuildActions from "./DeploymentBuildActions.vue";
-import RunningBuildLink from "./RunningBuildLink.vue";
-import { useRunningBuild } from "./useRunningBuild";
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
+import ErrorCardSection from './ErrorCardSection.vue'
+import ErrorNodeCard from './ErrorNodeCard.vue'
+import LocateNodeButton from './LocateNodeButton.vue'
+import MissingNodeCard from './MissingNodeCard.vue'
+import SwapNodesCard from '@/platform/workflowErrors/nodeReplacement/components/SwapNodesCard.vue'
+import DeprecatedNodesSection from '@/platform/workflowErrors/nodeReplacement/components/DeprecatedNodesSection.vue'
+import MissingModelCard from '@/platform/workflowErrors/missingModel/components/MissingModelCard.vue'
+import MissingMediaCard from '@/platform/workflowErrors/missingMedia/components/MissingMediaCard.vue'
+import { isCloud } from '@/platform/distribution/types'
+import Button from '@comfyorg/design-system/button/Button'
+import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction.vue'
+import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import DeploymentBuildActions from './DeploymentBuildActions.vue'
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useRunningBuild } from './useRunningBuild'
 import {
   useBootBuildName,
-  useBootDeploymentLabel,
-} from "@/platform/workspace/composables/useDeploymentLabels";
-import { useDeploymentPickStore } from "@/platform/workspace/stores/deploymentPickStore";
-import { useCustomDeploymentSetup } from "@/platform/workspace/composables/useCustomDeploymentSetup";
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
 import {
   buildAllErrorContext,
-  buildGroupErrorContext,
-} from "./buildAgentErrorContext";
-import { useErrorGroups } from "./useErrorGroups";
-import type { SwapNodeGroup } from "./useErrorGroups";
-import type { ErrorGroup, ErrorGroupSeverity } from "./types";
-import { isExecutionItemListGroup } from "./executionItemList";
-import { selectionEmphasisClass } from "./selectionEmphasis";
-import { useNodeReplacement } from "@/platform/workflowErrors/nodeReplacement/useNodeReplacement";
-import { useAskAgentPort } from "@/platform/workflowErrors/askAgentPort";
+  buildGroupErrorContext
+} from './buildAgentErrorContext'
+import { useErrorGroups } from './useErrorGroups'
+import type { SwapNodeGroup } from './useErrorGroups'
+import type { ErrorGroup, ErrorGroupSeverity } from './types'
+import { isExecutionItemListGroup } from './executionItemList'
+import { selectionEmphasisClass } from './selectionEmphasis'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 
 interface ExecutionItemListEntry {
-  key: string;
-  cardId: string;
-  nodeId: string;
-  label: string;
-  displayDetails?: string;
+  key: string
+  cardId: string
+  nodeId: string
+  label: string
+  displayDetails?: string
 }
 
 interface ContextStrip {
-  keypath: string;
-  count: number;
-  nodes: number;
+  keypath: string
+  count: number
+  nodes: number
 }
 
 const { selectedItems = [] } = defineProps<{
-  selectedItems?: readonly Positionable[];
-}>();
+  selectedItems?: readonly Positionable[]
+}>()
 
 const emit = defineEmits<{
-  locateNode: [nodeId: string, executionIdMap?: Map<string, LGraphNode>];
-  issueCount: [count: number];
-}>();
+  locateNode: [nodeId: string, executionIdMap?: Map<string, LGraphNode>]
+  issueCount: [count: number]
+}>()
 
 /** Count-only `none` keys keep node-less errors from reading as "0 nodes". */
 const SUMMARY_KEYPATHS = {
   error: {
-    none: "rightSidePanel.errorsSummary",
-    single: "rightSidePanel.errorNodeSummary",
-    multiple: "rightSidePanel.errorNodesSummary",
+    none: 'rightSidePanel.errorsSummary',
+    single: 'rightSidePanel.errorNodeSummary',
+    multiple: 'rightSidePanel.errorNodesSummary'
   },
   setup: {
-    none: "rightSidePanel.setupSummary",
-    single: "rightSidePanel.setupNodeSummary",
-    multiple: "rightSidePanel.setupNodesSummary",
-  },
-} as const;
+    none: 'rightSidePanel.setupSummary',
+    single: 'rightSidePanel.setupNodeSummary',
+    multiple: 'rightSidePanel.setupNodesSummary'
+  }
+} as const
 
-const HIDDEN_BY_FILTER = { error: "missing", missing: "error" } as const;
+const HIDDEN_BY_FILTER = { error: 'missing', missing: 'error' } as const
 
 const SEVERITY_CHIP_CLASS = {
   error: {
-    idle: "border-border text-destructive",
-    active: "border-destructive/45 text-destructive",
+    idle: 'border-border text-destructive',
+    active: 'border-destructive/45 text-destructive'
   },
   missing: {
-    idle: "border-border text-warning",
-    active: "border-warning/50 text-warning",
-  },
-} as const;
+    idle: 'border-border text-warning',
+    active: 'border-warning/50 text-warning'
+  }
+} as const
 
-const { t } = useI18n();
-const { copyToClipboard } = useCopyToClipboard();
-const errorsTabRequestStore = useErrorsTabRequestStore();
-const missingModelStore = useMissingModelStore();
-const manager = useWorkflowErrorManager();
+const { t } = useI18n()
+const { copyToClipboard } = useCopyToClipboard()
+const errorsTabRequestStore = useErrorsTabRequestStore()
+const missingModelStore = useMissingModelStore()
+const manager = useWorkflowErrorManager()
 const { shouldShowManagerButtons, shouldShowInstallButton } =
-  manager.useManagerState();
-const { openManager } = manager;
-const { missingNodePacks } = manager.useMissingNodes();
+  manager.useManagerState()
+const { openManager } = manager
+const { missingNodePacks } = manager.useMissingNodes()
 const { isInstalling: isInstallingAll, installAllPacks: installAll } =
-  manager.usePackInstall(() => missingNodePacks.value);
-const { replaceGroup, replaceAllGroups } = useNodeReplacement();
-const DEPRECATED_NODES_KEY = "deprecated_nodes";
-const { canAskAgent, askAgentAboutIssues } = useAskAgentPort();
+  manager.usePackInstall(() => missingNodePacks.value)
+const { replaceGroup, replaceAllGroups } = useNodeReplacement()
+const DEPRECATED_NODES_KEY = 'deprecated_nodes'
+const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
-const searchQuery = ref("");
-const expandDetailsToken = ref(0);
-const detailGroupKeys = ref<string[]>([]);
-const expandedExecutionItemDetailKeys = ref(new Set<string>());
-const isSearching = computed(() => searchQuery.value.trim() !== "");
+const searchQuery = ref('')
+const expandDetailsToken = ref(0)
+const detailGroupKeys = ref<string[]>([])
+const expandedExecutionItemDetailKeys = ref(new Set<string>())
+const isSearching = computed(() => searchQuery.value.trim() !== '')
 
 function getExecutionItemList(group: ErrorGroup): ExecutionItemListEntry[] {
-  if (group.type !== "execution") return [];
+  if (group.type !== 'execution') return []
 
-  const items: ExecutionItemListEntry[] = [];
+  const items: ExecutionItemListEntry[] = []
   for (const card of group.cards) {
-    if (!card.nodeId) continue;
+    if (!card.nodeId) continue
     for (let idx = 0; idx < card.errors.length; idx++) {
-      const error = card.errors[idx];
-      const label = error.displayItemLabel;
-      if (!label) continue;
+      const error = card.errors[idx]
+      const label = error.displayItemLabel
+      if (!label) continue
       items.push({
         key: `${card.id}:${idx}`,
         cardId: card.id,
         nodeId: card.nodeId,
         label,
-        displayDetails: error.displayDetails,
-      });
+        displayDetails: error.displayDetails
+      })
     }
   }
-  return items.sort(compareExecutionItemListEntry);
+  return items.sort(compareExecutionItemListEntry)
 }
 
 function compareExecutionItemListEntry(
   a: ExecutionItemListEntry,
-  b: ExecutionItemListEntry,
+  b: ExecutionItemListEntry
 ) {
   return (
     a.nodeId.localeCompare(b.nodeId, undefined, { numeric: true }) ||
     a.label.localeCompare(b.label)
-  );
+  )
 }
 
 function isExecutionItemDetailExpanded(key: string) {
-  return expandedExecutionItemDetailKeys.value.has(key);
+  return expandedExecutionItemDetailKeys.value.has(key)
 }
 
 function toggleExecutionItemDetail(key: string) {
-  const nextKeys = new Set(expandedExecutionItemDetailKeys.value);
+  const nextKeys = new Set(expandedExecutionItemDetailKeys.value)
   if (nextKeys.has(key)) {
-    nextKeys.delete(key);
+    nextKeys.delete(key)
   } else {
-    nextKeys.add(key);
+    nextKeys.add(key)
     useTelemetry()?.trackUiButtonClicked({
-      button_id: "error_tab_info_opened",
-      element_group: "errors_panel",
-    });
+      button_id: 'error_tab_info_opened',
+      element_group: 'errors_panel'
+    })
   }
-  expandedExecutionItemDetailKeys.value = nextKeys;
+  expandedExecutionItemDetailKeys.value = nextKeys
 }
 
 function getExecutionItemDetailId(key: string) {
-  return `execution-item-detail-${key}`;
+  return `execution-item-detail-${key}`
 }
 
 const {
@@ -654,102 +654,101 @@ const {
   selectionMatchedCardIds,
   selectionMatchedAssetNodeIds,
   selectionErrorCount,
-  errorNodeCount,
-} = useErrorGroups(searchQuery, () => selectedItems);
+  errorNodeCount
+} = useErrorGroups(searchQuery, () => selectedItems)
 
 const hasNoResults = computed(
   () =>
-    filteredGroups.value.length === 0 &&
-    deprecatedNodeGroups.value.length === 0,
-);
+    filteredGroups.value.length === 0 && deprecatedNodeGroups.value.length === 0
+)
 
 const errorCount = computed(() =>
   filteredGroups.value
-    .filter((group) => group.severity === "error")
-    .reduce((sum, group) => sum + group.count, 0),
-);
+    .filter((group) => group.severity === 'error')
+    .reduce((sum, group) => sum + group.count, 0)
+)
 const missingCount = computed(() =>
   filteredGroups.value
-    .filter((group) => group.severity === "missing")
-    .reduce((sum, group) => sum + group.count, 0),
-);
+    .filter((group) => group.severity === 'missing')
+    .reduce((sum, group) => sum + group.count, 0)
+)
 const hasMixedSeverity = computed(
-  () => errorCount.value > 0 && missingCount.value > 0,
-);
+  () => errorCount.value > 0 && missingCount.value > 0
+)
 
-const BUILD_FIXABLE_TYPES: ReadonlySet<ErrorGroup["type"]> = new Set([
-  "missing_node",
-  "missing_model",
-]);
+const BUILD_FIXABLE_TYPES: ReadonlySet<ErrorGroup['type']> = new Set([
+  'missing_node',
+  'missing_model'
+])
 const { bootDeployment, changeSinceBoot } = storeToRefs(
-  useDeploymentPickStore(),
-);
-const bootDeploymentLabel = useBootDeploymentLabel();
-const bootBuildName = useBootBuildName();
-const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value);
+  useDeploymentPickStore()
+)
+const bootDeploymentLabel = useBootDeploymentLabel()
+const bootBuildName = useBootBuildName()
+const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value)
 const buildDeployment = computed(() => {
-  if (!runsOnDeployment.value || !bootDeployment.value) return undefined;
+  if (!runsOnDeployment.value || !bootDeployment.value) return undefined
   const buildFixes = filteredGroups.value.some((group) =>
-    BUILD_FIXABLE_TYPES.has(group.type),
-  );
-  return buildFixes ? bootDeployment.value : undefined;
-});
+    BUILD_FIXABLE_TYPES.has(group.type)
+  )
+  return buildFixes ? bootDeployment.value : undefined
+})
 const buildFixesAllSetup = computed(
   () =>
     buildDeployment.value !== undefined &&
     changeSinceBoot.value === null &&
     filteredGroups.value.every(
       (group) =>
-        group.severity !== "missing" || BUILD_FIXABLE_TYPES.has(group.type),
-    ),
-);
+        group.severity !== 'missing' || BUILD_FIXABLE_TYPES.has(group.type)
+    )
+)
 
-const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null;
+const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
 const offersCustomDeployment = computed(
   () =>
     (customDeploymentSetup?.offered.value ?? false) &&
-    filteredGroups.value.some((group) => group.type === "missing_node"),
-);
+    filteredGroups.value.some((group) => group.type === 'missing_node')
+)
 const firstBuild = useRunningBuild(
-  (build) => isCloud && !bootDeployment.value && build.kind === "new",
-);
+  (build) => isCloud && !bootDeployment.value && build.kind === 'new'
+)
 const showsCustomDeploymentActions = computed(
-  () => offersCustomDeployment.value || firstBuild.value !== null,
-);
+  () => offersCustomDeployment.value || firstBuild.value !== null
+)
 const customDeploymentFixesAllSetup = computed(
   () =>
     offersCustomDeployment.value &&
     (customDeploymentSetup?.coversEveryMissingNode.value ?? false) &&
     allErrorGroups.value.every(
-      (group) => group.severity !== "missing" || group.type === "missing_node",
-    ),
-);
+      (group) => group.severity !== 'missing' || group.type === 'missing_node'
+    )
+)
 
 const severityTotals = computed(() => {
-  const totals: Record<ErrorGroupSeverity, number> = { error: 0, missing: 0 };
+  const totals: Record<ErrorGroupSeverity, number> = { error: 0, missing: 0 }
   for (const group of allErrorGroups.value) {
-    totals[group.severity] += group.count;
+    totals[group.severity] += group.count
   }
-  return totals;
-});
+  return totals
+})
 
-const severityFilter = ref<ErrorGroupSeverity | null>(null);
+const severityFilter = ref<ErrorGroupSeverity | null>(null)
 // Workflow-wide, not search-scoped: a search emptying one severity must not
 // disable an engaged filter.
 const hasMixedSeverityTotals = computed(
-  () => severityTotals.value.error > 0 && severityTotals.value.missing > 0,
-);
+  () => severityTotals.value.error > 0 && severityTotals.value.missing > 0
+)
 const activeSeverityFilter = computed(() =>
-  hasMixedSeverityTotals.value ? severityFilter.value : null,
-);
+  hasMixedSeverityTotals.value ? severityFilter.value : null
+)
 const visibleGroups = computed(() => {
-  const severity = activeSeverityFilter.value;
-  if (!severity) return filteredGroups.value;
-  return filteredGroups.value.filter((group) => group.severity === severity);
-});
+  const severity = activeSeverityFilter.value
+  if (!severity) return filteredGroups.value
+  return filteredGroups.value.filter((group) => group.severity === severity)
+})
 
 function toggleSeverityFilter(severity: ErrorGroupSeverity) {
-  severityFilter.value = severityFilter.value === severity ? null : severity;
+  severityFilter.value = severityFilter.value === severity ? null : severity
 }
 
 /**
@@ -761,206 +760,206 @@ const selectionEmphasisSignature = computed(() =>
     ? [
         ...selectionMatchedGroupKeys.value,
         ...selectionMatchedCardIds.value,
-        ...selectionMatchedAssetNodeIds.value,
+        ...selectionMatchedAssetNodeIds.value
       ]
         .sort()
-        .join("\n")
-    : "",
-);
+        .join('\n')
+    : ''
+)
 
 /** Issue identity per severity — membership, so same-count replacements are visible. */
 const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
   () => ({
     error: new Set(
       allErrorGroups.value
-        .filter((group) => group.type === "execution")
+        .filter((group) => group.type === 'execution')
         .flatMap((group) =>
           group.cards.flatMap((card) =>
             card.errors.map(
               (error, index) =>
-                `${group.groupKey}|${card.id}|${error.message}#${index}`,
-            ),
-          ),
-        ),
+                `${group.groupKey}|${card.id}|${error.message}#${index}`
+            )
+          )
+        )
     ),
     missing: new Set([
       ...missingPackGroups.value.flatMap((pack) =>
         pack.nodeTypes.map(
           (nodeType) =>
-            `pack|${pack.packId}|${typeof nodeType === "string" ? nodeType : `${nodeType.type}|${nodeType.nodeId}`}`,
-        ),
+            `pack|${pack.packId}|${typeof nodeType === 'string' ? nodeType : `${nodeType.type}|${nodeType.nodeId}`}`
+        )
       ),
       ...swapNodeGroups.value.flatMap((swap) =>
         swap.nodeTypes.map(
           (nodeType) =>
-            `swap|${swap.type}|${typeof nodeType === "string" ? nodeType : nodeType.nodeId}`,
-        ),
+            `swap|${swap.type}|${typeof nodeType === 'string' ? nodeType : nodeType.nodeId}`
+        )
       ),
       ...missingModelGroups.value.flatMap((group) =>
         group.models.flatMap((model) =>
           model.referencingNodes.map(
             (ref) =>
-              `model|${group.directory}|${model.name}|${ref.nodeId}|${ref.widgetName}`,
-          ),
-        ),
+              `model|${group.directory}|${model.name}|${ref.nodeId}|${ref.widgetName}`
+          )
+        )
       ),
       ...missingMediaGroups.value.flatMap((group) =>
         group.items.flatMap((item) =>
           item.referencingNodes.map(
             (ref) =>
-              `media|${group.mediaType}|${item.name}|${ref.nodeId}|${ref.widgetName}`,
-          ),
-        ),
-      ),
-    ]),
-  }),
-);
+              `media|${group.mediaType}|${item.name}|${ref.nodeId}|${ref.widgetName}`
+          )
+        )
+      )
+    ])
+  })
+)
 
 // Release-only, never auto-select; an unchanged selection does not release,
 // since engaging the filter against it is the user's explicit call.
 watch(severityIssueKeys, (next, prev) => {
-  const active = severityFilter.value;
-  if (!active) return;
-  const hidden = HIDDEN_BY_FILTER[active];
+  const active = severityFilter.value
+  if (!active) return
+  const hidden = HIDDEN_BY_FILTER[active]
   const hiddenGainedMember = [...next[hidden]].some(
-    (key) => !prev[hidden].has(key),
-  );
+    (key) => !prev[hidden].has(key)
+  )
   if (hiddenGainedMember || next[active].size === 0) {
-    severityFilter.value = null;
+    severityFilter.value = null
   }
-});
+})
 
 watch(selectionEmphasisSignature, () => {
-  const active = severityFilter.value;
-  if (!active) return;
-  const matchedKeys = selectionMatchedGroupKeys.value;
-  if (matchedKeys.size === 0) return;
-  const hidden = HIDDEN_BY_FILTER[active];
+  const active = severityFilter.value
+  if (!active) return
+  const matchedKeys = selectionMatchedGroupKeys.value
+  if (matchedKeys.size === 0) return
+  const hidden = HIDDEN_BY_FILTER[active]
   const selectionHasHiddenSeverity = allErrorGroups.value.some(
-    (group) => matchedKeys.has(group.groupKey) && group.severity === hidden,
-  );
-  if (selectionHasHiddenSeverity) severityFilter.value = null;
-});
+    (group) => matchedKeys.has(group.groupKey) && group.severity === hidden
+  )
+  if (selectionHasHiddenSeverity) severityFilter.value = null
+})
 
 function setupDescription(): string {
   if (buildFixesAllSetup.value && bootBuildName.value)
     return t(
-      "rightSidePanel.addToBuild",
+      'rightSidePanel.addToBuild',
       { build: bootBuildName.value },
-      { escapeParameter: false },
-    );
+      { escapeParameter: false }
+    )
   if (buildFixesAllSetup.value)
     return t(
-      "rightSidePanel.addToDeploymentBuild",
+      'rightSidePanel.addToDeploymentBuild',
       { deployment: bootDeploymentLabel.value },
-      { escapeParameter: false },
-    );
+      { escapeParameter: false }
+    )
   if (customDeploymentFixesAllSetup.value)
-    return t("rightSidePanel.cloudLacksCustomNodes");
-  return t("rightSidePanel.finishSetupBeforeRun");
+    return t('rightSidePanel.cloudLacksCustomNodes')
+  return t('rightSidePanel.finishSetupBeforeRun')
 }
 
 const hero = computed(() => {
   if (hasMixedSeverity.value) {
-    const total = errorCount.value + missingCount.value;
+    const total = errorCount.value + missingCount.value
     return {
       count: total,
-      countClass: "text-foreground",
-      title: t("rightSidePanel.issuesDetected", total),
-      description: t("rightSidePanel.resolveBeforeRun"),
-    };
+      countClass: 'text-foreground',
+      title: t('rightSidePanel.issuesDetected', total),
+      description: t('rightSidePanel.resolveBeforeRun')
+    }
   }
   if (missingCount.value > 0) {
     return {
       count: missingCount.value,
-      countClass: "text-warning",
-      title: t("rightSidePanel.setupRequired"),
-      description: setupDescription(),
-    };
+      countClass: 'text-warning',
+      title: t('rightSidePanel.setupRequired'),
+      description: setupDescription()
+    }
   }
   return {
     count: errorCount.value,
-    countClass: "text-destructive",
-    title: t("rightSidePanel.errorsDetected", errorCount.value),
-    description: t("rightSidePanel.resolveErrorsBeforeRun"),
-  };
-});
+    countClass: 'text-destructive',
+    title: t('rightSidePanel.errorsDetected', errorCount.value),
+    description: t('rightSidePanel.resolveErrorsBeforeRun')
+  }
+})
 
 const severityChips = computed(() => [
   {
-    severity: "error" as const,
-    active: activeSeverityFilter.value === "error",
+    severity: 'error' as const,
+    active: activeSeverityFilter.value === 'error',
     label:
-      activeSeverityFilter.value === "error"
-        ? t("rightSidePanel.errorsFilterActive", errorCount.value)
-        : t("rightSidePanel.errorsFilter", errorCount.value),
+      activeSeverityFilter.value === 'error'
+        ? t('rightSidePanel.errorsFilterActive', errorCount.value)
+        : t('rightSidePanel.errorsFilter', errorCount.value)
   },
   {
-    severity: "missing" as const,
-    active: activeSeverityFilter.value === "missing",
-    label: t("rightSidePanel.setupFilter", missingCount.value),
-  },
-]);
+    severity: 'missing' as const,
+    active: activeSeverityFilter.value === 'missing',
+    label: t('rightSidePanel.setupFilter', missingCount.value)
+  }
+])
 
 const hasSelectionEmphasis = computed(
-  () => hasSelection.value && selectionErrorCount.value > 0,
-);
+  () => hasSelection.value && selectionErrorCount.value > 0
+)
 const selectionStripNodeLabel = computed(
-  () => selectedNodeTitle.value ?? t("g.untitled"),
-);
+  () => selectedNodeTitle.value ?? t('g.untitled')
+)
 
 // The strip is a status line, not a view of the current filter — summary
 // numbers are workflow-wide, never search-filtered.
 const workflowErrorCount = computed(
-  () => severityTotals.value.error + severityTotals.value.missing,
-);
-const workflowBlockingErrorCount = computed(() => severityTotals.value.error);
-const hasErrorSeverity = computed(() => severityTotals.value.error > 0);
-const hasMissingSeverity = computed(() => severityTotals.value.missing > 0);
+  () => severityTotals.value.error + severityTotals.value.missing
+)
+const workflowBlockingErrorCount = computed(() => severityTotals.value.error)
+const hasErrorSeverity = computed(() => severityTotals.value.error > 0)
+const hasMissingSeverity = computed(() => severityTotals.value.missing > 0)
 
 const strip = computed<ContextStrip>(() => {
   if (hasSelectionEmphasis.value) {
     return {
       keypath:
         selectedNodeCount.value === 1
-          ? "rightSidePanel.selectedNodeErrors"
-          : "rightSidePanel.selectedNodesErrors",
+          ? 'rightSidePanel.selectedNodeErrors'
+          : 'rightSidePanel.selectedNodesErrors',
       nodes: selectedNodeCount.value,
-      count: selectionErrorCount.value,
-    };
+      count: selectionErrorCount.value
+    }
   }
   if (hasErrorSeverity.value && hasMissingSeverity.value) {
     return {
       keypath:
         errorNodeCount.value === 0
-          ? "rightSidePanel.errorsSummary"
-          : "rightSidePanel.nodesAffected",
+          ? 'rightSidePanel.errorsSummary'
+          : 'rightSidePanel.nodesAffected',
       nodes: errorNodeCount.value,
       count:
         errorNodeCount.value === 0
           ? workflowBlockingErrorCount.value
-          : errorNodeCount.value,
-    };
+          : errorNodeCount.value
+    }
   }
   const keypaths = hasErrorSeverity.value
     ? SUMMARY_KEYPATHS.error
-    : SUMMARY_KEYPATHS.setup;
+    : SUMMARY_KEYPATHS.setup
   const nodeCountKey =
     errorNodeCount.value === 0
-      ? "none"
+      ? 'none'
       : errorNodeCount.value === 1
-        ? "single"
-        : "multiple";
+        ? 'single'
+        : 'multiple'
 
   return {
     keypath: keypaths[nodeCountKey],
     nodes: errorNodeCount.value,
-    count: workflowErrorCount.value,
-  };
-});
+    count: workflowErrorCount.value
+  }
+})
 
 function isCardInSelection(cardId: string): boolean {
-  return selectionMatchedCardIds.value.has(cardId);
+  return selectionMatchedCardIds.value.has(cardId)
 }
 
 /**
@@ -973,174 +972,174 @@ watch(
   selectionEmphasisSignature,
   (signature, previousSignature) => {
     if (!signature) {
-      if (!previousSignature) return;
+      if (!previousSignature) return
       for (const groupKey of Object.keys(collapseState)) {
-        setSectionCollapsed(groupKey, false);
+        setSectionCollapsed(groupKey, false)
       }
-      return;
+      return
     }
-    const matchedKeys = selectionMatchedGroupKeys.value;
+    const matchedKeys = selectionMatchedGroupKeys.value
     for (const group of allErrorGroups.value) {
-      setSectionCollapsed(group.groupKey, !matchedKeys.has(group.groupKey));
+      setSectionCollapsed(group.groupKey, !matchedKeys.has(group.groupKey))
     }
   },
-  { immediate: true },
-);
+  { immediate: true }
+)
 
 const showMissingModelHeaderRefresh = computed(
-  () => !isCloud && missingModelGroups.value.length > 0,
-);
+  () => !isCloud && missingModelGroups.value.length > 0
+)
 
 function handleMissingModelRefresh() {
-  if (missingModelStore.isRefreshingMissingModels) return;
+  if (missingModelStore.isRefreshingMissingModels) return
 
-  void missingModelStore.refreshMissingModels();
+  void missingModelStore.refreshMissingModels()
 }
 
 const isAllCollapsed = computed({
   get() {
-    return filteredGroups.value.every((g) => isSectionCollapsed(g.groupKey));
+    return filteredGroups.value.every((g) => isSectionCollapsed(g.groupKey))
   },
   set(collapse: boolean) {
     for (const group of allErrorGroups.value) {
-      setSectionCollapsed(group.groupKey, collapse);
+      setSectionCollapsed(group.groupKey, collapse)
     }
-  },
-});
+  }
+})
 
 function isSectionCollapsed(groupKey: string): boolean {
   // Defaults to expanded when not explicitly set by the user
-  return collapseState[groupKey] ?? false;
+  return collapseState[groupKey] ?? false
 }
 
 function setSectionCollapsed(groupKey: string, collapsed: boolean) {
-  collapseState[groupKey] = collapsed;
+  collapseState[groupKey] = collapsed
 }
 
 watch(
   () => errorsTabRequestStore.focusedNodeId,
   (graphNodeId) => {
-    if (!graphNodeId) return;
-    const prefix = `${graphNodeId}:`;
+    if (!graphNodeId) return
+    const prefix = `${graphNodeId}:`
     for (const group of allErrorGroups.value) {
-      if (group.type !== "execution") continue;
+      if (group.type !== 'execution') continue
 
       const hasMatch = group.cards.some(
         (card) =>
           card.graphNodeId === graphNodeId ||
-          (card.nodeId?.startsWith(prefix) ?? false),
-      );
-      setSectionCollapsed(group.groupKey, !hasMatch);
+          (card.nodeId?.startsWith(prefix) ?? false)
+      )
+      setSectionCollapsed(group.groupKey, !hasMatch)
     }
-    errorsTabRequestStore.clearFocusedNode();
+    errorsTabRequestStore.clearFocusedNode()
   },
-  { immediate: true },
-);
+  { immediate: true }
+)
 
 function openClosedErrorDetails(groupKeys: readonly string[]) {
-  searchQuery.value = "";
-  severityFilter.value = null;
-  const keys = new Set(groupKeys);
-  const nextKeys = new Set(expandedExecutionItemDetailKeys.value);
+  searchQuery.value = ''
+  severityFilter.value = null
+  const keys = new Set(groupKeys)
+  const nextKeys = new Set(expandedExecutionItemDetailKeys.value)
   for (const group of allErrorGroups.value) {
-    if (!keys.has(group.groupKey)) continue;
+    if (!keys.has(group.groupKey)) continue
     if (isSectionCollapsed(group.groupKey)) {
-      setSectionCollapsed(group.groupKey, false);
+      setSectionCollapsed(group.groupKey, false)
     }
     for (const item of getExecutionItemList(group)) {
-      if (item.displayDetails) nextKeys.add(item.key);
+      if (item.displayDetails) nextKeys.add(item.key)
     }
   }
-  expandedExecutionItemDetailKeys.value = nextKeys;
-  detailGroupKeys.value = [...keys];
-  expandDetailsToken.value += 1;
+  expandedExecutionItemDetailKeys.value = nextKeys
+  detailGroupKeys.value = [...keys]
+  expandDetailsToken.value += 1
 }
 
 watch(
   () => errorsTabRequestStore.detailsRequest,
   (request) => {
-    if (!request) return;
-    openClosedErrorDetails(request);
-    errorsTabRequestStore.clearDetailsRequest();
+    if (!request) return
+    openClosedErrorDetails(request)
+    errorsTabRequestStore.clearDetailsRequest()
   },
-  { immediate: true },
-);
+  { immediate: true }
+)
 
 function handleLocateNode(nodeId: string) {
-  emit("locateNode", nodeId, errorNodeCache.value);
+  emit('locateNode', nodeId, errorNodeCache.value)
 }
 
 function handleLocateMissingNode(nodeId: string) {
-  emit("locateNode", nodeId, missingNodeCache.value);
+  emit('locateNode', nodeId, missingNodeCache.value)
 }
 
 function handleLocateAssetNode(nodeId: string) {
-  emit("locateNode", nodeId);
+  emit('locateNode', nodeId)
 }
 
 function handleOpenManagerInfo(packId: string) {
-  const isKnownToRegistry = missingNodePacks.value.some((p) => p.id === packId);
+  const isKnownToRegistry = missingNodePacks.value.some((p) => p.id === packId)
   if (isKnownToRegistry) {
-    openManager({ initialTab: "missing", initialPackId: packId });
+    openManager({ initialTab: 'missing', initialPackId: packId })
   } else {
-    openManager({ initialTab: "all", initialPackId: packId });
+    openManager({ initialTab: 'all', initialPackId: packId })
   }
 }
 
 function handleReplaceGroup(group: SwapNodeGroup) {
-  replaceGroup(group);
+  replaceGroup(group)
 }
 
 function handleReplaceAll() {
-  replaceAllGroups(swapNodeGroups.value);
+  replaceAllGroups(swapNodeGroups.value)
 }
 
 const missingGroupContext = computed(() => ({
   missingPackGroups: missingPackGroups.value,
   swapNodeGroups: swapNodeGroups.value,
   missingModelGroups: missingModelGroups.value,
-  missingMediaGroups: missingMediaGroups.value,
-}));
+  missingMediaGroups: missingMediaGroups.value
+}))
 
 const askAgentLabel = computed(() => {
-  const groups = filteredGroups.value;
-  const title = groups.length === 1 ? groups[0].displayTitle : hero.value.title;
-  return t("rightSidePanel.askAgentAbout", { title });
-});
+  const groups = filteredGroups.value
+  const title = groups.length === 1 ? groups[0].displayTitle : hero.value.title
+  return t('rightSidePanel.askAgentAbout', { title })
+})
 
 const allIssuesContext = computed(() =>
   buildAllErrorContext(allErrorGroups.value, missingGroupContext.value, {
-    label: t("agent.errorContext.allLabel"),
-  }),
-);
+    label: t('agent.errorContext.allLabel')
+  })
+)
 
 watch(
   () => allIssuesContext.value.count,
-  (count) => emit("issueCount", count),
-  { immediate: true },
-);
+  (count) => emit('issueCount', count),
+  { immediate: true }
+)
 
 function handleAskAgent() {
-  const groups = filteredGroups.value;
-  if (groups.length === 0) return;
+  const groups = filteredGroups.value
+  if (groups.length === 0) return
   if (groups.length === 1) {
     askAgentAboutIssues(
-      buildGroupErrorContext(groups[0], missingGroupContext.value),
-    );
-    return;
+      buildGroupErrorContext(groups[0], missingGroupContext.value)
+    )
+    return
   }
   askAgentAboutIssues(
     buildAllErrorContext(groups, missingGroupContext.value, {
       label: hero.value.title,
-      scope: "card",
-    }),
-  );
+      scope: 'card'
+    })
+  )
 }
 
 function askAboutAllIssues() {
-  if (allIssuesContext.value.count === 0) return;
-  askAgentAboutIssues(allIssuesContext.value);
+  if (allIssuesContext.value.count === 0) return
+  askAgentAboutIssues(allIssuesContext.value)
 }
 
-defineExpose({ askAboutAllIssues });
+defineExpose({ askAboutAllIssues })
 </script>

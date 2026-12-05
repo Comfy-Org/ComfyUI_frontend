@@ -22,52 +22,52 @@
 </template>
 
 <script setup lang="ts">
-import { useTimestamp } from "@vueuse/core";
-import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useTimestamp } from '@vueuse/core'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import Button from "@comfyorg/design-system/button/Button";
-import DeploymentSwitcherRowFill from "@/platform/workspace/components/DeploymentSwitcherRowFill.vue";
-import type { FollowedBuild } from "@/platform/workspace/platformFrame/platformFrameBuild";
-import { buildRowProgress } from "@/platform/workspace/platformFrame/platformFrameBuild";
-import { usePlatformFrameStore } from "@/platform/workspace/platformFrame/platformFrameStore";
+import Button from '@comfyorg/design-system/button/Button'
+import DeploymentSwitcherRowFill from '@/platform/workspace/components/DeploymentSwitcherRowFill.vue'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import {
   platformLinkRel,
-  platformSurfaceLink,
-} from "@/platform/workspace/utils/platformLink";
+  platformSurfaceLink
+} from '@/platform/workspace/utils/platformLink'
 
-const { build } = defineProps<{ build: FollowedBuild }>();
+const { build } = defineProps<{ build: FollowedBuild }>()
 
-const { t } = useI18n();
-const platformFrames = usePlatformFrameStore();
-const now = useTimestamp({ interval: 30_000 });
+const { t } = useI18n()
+const platformFrames = usePlatformFrameStore()
+const now = useTimestamp({ interval: 30_000 })
 
-const isFollowed = computed(() => build === platformFrames.build);
+const isFollowed = computed(() => build === platformFrames.build)
 const progress = computed(() =>
   isFollowed.value
     ? buildRowProgress(build, now.value)
-    : { percent: 0, minutesLeft: null, deploying: false },
-);
+    : { percent: 0, minutesLeft: null, deploying: false }
+)
 const label = computed(() =>
   t(
-    build.stage !== "building"
-      ? "rightSidePanel.deployingVersion"
-      : "rightSidePanel.buildingVersion",
-    { version: build.version },
-  ),
-);
+    build.stage !== 'building'
+      ? 'rightSidePanel.deployingVersion'
+      : 'rightSidePanel.buildingVersion',
+    { version: build.version }
+  )
+)
 const timeLeft = computed(() =>
   progress.value.minutesLeft
-    ? t("deploymentSwitcher.minutesLeft", {
-        count: progress.value.minutesLeft,
+    ? t('deploymentSwitcher.minutesLeft', {
+        count: progress.value.minutesLeft
       })
-    : "",
-);
+    : ''
+)
 const url = computed(() => {
   const path: `/${string}` =
-    isFollowed.value && build.stage !== "building"
+    isFollowed.value && build.stage !== 'building'
       ? `/profile/deployments/${encodeURIComponent(build.deploymentId)}`
-      : `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`;
-  return platformSurfaceLink(path, "deployment-build-actions");
-});
+      : `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`
+  return platformSurfaceLink(path, 'deployment-build-actions')
+})
 </script>
