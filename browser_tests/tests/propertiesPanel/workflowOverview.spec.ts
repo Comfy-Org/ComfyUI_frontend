@@ -144,8 +144,7 @@ test.describe('Properties panel - Value controls', () => {
         })
 
         await test.step('Click Locate noise_seed (RandomNoise)', async () => {
-          const [noise] =
-            await comfyPage.nodeOps.getNodeRefsByType('RandomNoise')
+          const noise = await comfyPage.nodeOps.getNodeRefById(10)
           await expect
             .poll(() => comfyPage.canvasOps.isNodeInView(noise.id), {
               message: 'RandomNoise starts outside the visible canvas'
