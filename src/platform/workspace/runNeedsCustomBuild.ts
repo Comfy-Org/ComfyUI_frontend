@@ -1,15 +1,33 @@
-import type { WorkflowQueueIntent } from '@comfyorg/telemetry/types'
+import type {
+  ExecutionTriggerSource,
+  WorkflowQueueIntent
+} from '@comfyorg/telemetry/types'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
-import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import {
+  isWorkflowNeedsDeploymentDialogOpen,
+  openWorkflowNeedsDeploymentDialog
+} from '@/platform/workspace/openCustomDeploymentDialog'
 
-/** Holds a run Comfy Cloud can't do because the workflow lacks custom nodes; a Run the user asked for opens the Custom Build dialog instead. */
+const USER_RUNS: ReadonlySet<ExecutionTriggerSource> = new Set([
+  'button',
+  'keybinding',
+  'linear',
+  'legacy_ui'
+])
+
+/** Holds a whole-workflow Run the user asked for when Comfy Cloud lacks its custom nodes, and opens the Custom Build dialog instead. */
 export function heldForCustomBuild(
-  intent: WorkflowQueueIntent | undefined
+  intent: WorkflowQueueIntent | undefined,
+  queueNodeIds: readonly NodeExecutionId[] | undefined
 ): boolean {
+  const triggerSource = intent?.trigger_source
+  if (!triggerSource || !USER_RUNS.has(triggerSource)) return false
+  if (queueNodeIds?.length) return false
   if (!useWorkflowNeedsDeployment().value) return false
-  if (intent?.trigger_source !== 'auto_queue') {
+  if (!isWorkflowNeedsDeploymentDialogOpen()) {
     openWorkflowNeedsDeploymentDialog('run_button').catch((error: unknown) => {
       reportError(error, {
         errorType: 'error_offering_custom_deployment',

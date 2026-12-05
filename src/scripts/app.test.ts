@@ -3427,9 +3427,10 @@ describe('ComfyApp', () => {
       await expect(
         app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
       ).resolves.toBe(false)
-      expect(heldForCustomBuild).toHaveBeenCalledWith({
-        trigger_source: 'button'
-      })
+      expect(heldForCustomBuild).toHaveBeenCalledWith(
+        { trigger_source: 'button' },
+        undefined
+      )
       expect(app.graphToPrompt).not.toHaveBeenCalled()
       expect(post).not.toHaveBeenCalled()
     })
