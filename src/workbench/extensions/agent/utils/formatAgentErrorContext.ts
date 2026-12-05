@@ -25,7 +25,6 @@ const SCOPE_NOTES: Record<AgentErrorContextScope, string> = {
 const MAX_PROBLEM_DETAILS_LENGTH = 1500
 const MAX_LINE_LENGTH = 500
 const MAX_LISTED_PROBLEMS = 40
-const MAX_ATTACHED_PROBLEM_DETAILS_LENGTH = 6000
 const MAX_ATTACHED_PROBLEMS_LENGTH = 32000
 const FENCE = '```'
 
@@ -70,13 +69,10 @@ function formatProblemRef(problem: AgentErrorProblem): string | undefined {
   return `   Ref: ${dataText(JSON.stringify(ref))}`
 }
 
-function truncateDetails(details: string, reportAttached: boolean): string {
+function truncateDetails(details: string): string {
   const trimmed = details.trim()
-  const limit = reportAttached
-    ? MAX_ATTACHED_PROBLEM_DETAILS_LENGTH
-    : MAX_PROBLEM_DETAILS_LENGTH
-  if (trimmed.length <= limit) return trimmed
-  return `${trimmed.slice(0, limit)}… (truncated)`
+  if (trimmed.length <= MAX_PROBLEM_DETAILS_LENGTH) return trimmed
+  return `${trimmed.slice(0, MAX_PROBLEM_DETAILS_LENGTH)}… (truncated)`
 }
 
 function formatProblem(
@@ -85,18 +81,21 @@ function formatProblem(
   reportAttached: boolean
 ): string {
   const reference = formatNodeReference(problem)
-  const lines = [
-    `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
-      reference ? ` ${reference}` : ''
-    }`,
-    `   ${singleLine(problem.message)}`
-  ]
+  const heading = `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
+    reference ? ` ${reference}` : ''
+  }`
+  const message = singleLine(problem.message)
   const ref = formatProblemRef(problem)
+  if (reportAttached) {
+    return `${heading}: ${message}${ref ? ` ${ref.trimStart()}` : ''}`
+  }
+  const lines = [heading, `   ${message}`]
   if (ref) lines.push(ref)
   if (problem.details?.trim()) {
-    const details = dataText(
-      truncateDetails(problem.details, reportAttached)
-    ).replaceAll('\n', '\n   ')
+    const details = dataText(truncateDetails(problem.details)).replaceAll(
+      '\n',
+      '\n   '
+    )
     lines.push(`   Details: ${details}`)
   }
   return lines.join('\n')
@@ -151,7 +150,11 @@ export function formatAgentErrorContext(
     FENCE,
     ...workflowLine,
     ...problems,
-    ...(omitted > 0 ? [`${omitted} more problems not listed`] : []),
+    ...(omitted > 0
+      ? [
+          `${omitted} more problems not listed${reportAttached ? ' (see attached report)' : ''}`
+        ]
+      : []),
     FENCE,
     '',
     hasRef ? `${GUIDANCE} ${REF_GUIDANCE}` : GUIDANCE

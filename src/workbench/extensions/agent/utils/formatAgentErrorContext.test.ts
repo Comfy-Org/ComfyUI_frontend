@@ -47,7 +47,7 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     expect(full).not.toContain('more problems not listed')
   })
 
-  it('allows more detail while the file is attached', () => {
+  it('keeps details in the attached file and summarizes inline', () => {
     const details = 'x'.repeat(1600)
     const ctx = context({
       problems: [{ category: 'execution_failure', message: 'boom', details }]
@@ -58,13 +58,14 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
 
     expect(capped).toContain('… (truncated)')
     expect(full).not.toContain('… (truncated)')
-    expect(full).toContain('x'.repeat(1600))
+    expect(full).toContain('1. [Execution failure]: boom')
+    expect(full).not.toContain('Details:')
   })
 
-  it('bounds individual details and the combined inline preview', () => {
+  it('bounds summaries and points to the report for omitted problems', () => {
     const ctx = context({
-      count: 45,
-      problems: manyProblems(45).map((problem) => ({
+      count: 80,
+      problems: manyProblems(80).map((problem) => ({
         ...problem,
         message: 'y'.repeat(900),
         details: 'x'.repeat(100000)
@@ -74,8 +75,8 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     const preview = formatAgentErrorContext(ctx, '', { reportAttached: true })
 
     expect(preview).toContain(`${'y'.repeat(500)}…`)
-    expect(preview).toContain('… (truncated)')
-    expect(preview).toContain('more problems not listed')
+    expect(preview).not.toContain('Details:')
+    expect(preview).toContain('more problems not listed (see attached report)')
     expect(preview.length).toBeLessThan(33000)
   })
 
