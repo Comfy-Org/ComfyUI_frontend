@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 
 import type { MenuOption } from './menuOption'
 import { useNodeCustomization } from './useNodeCustomization'
@@ -19,11 +21,42 @@ export function useNodeMenuOptions() {
   const {
     adjustNodeSize,
     toggleNodeCollapse,
+    toggleNodeSlotCompaction,
     toggleNodePin,
     toggleNodeBypass,
     runBranch
   } = useSelectedNodeActions()
-  const { areAllSelectedNodesInMode } = useSelectedLiteGraphItems()
+  const { areAllSelectedNodesInMode, getSelectedNodesShallow } =
+    useSelectedLiteGraphItems()
+  const settingStore = useSettingStore()
+
+  const getSlotCompactionOptions = (bump: () => void): MenuOption[] => {
+    const nodes = getSelectedNodesShallow().filter((node) =>
+      supportsSlotCompaction(node.type, node.title_mode)
+    )
+    if (
+      !settingStore.get('Comfy.Node.SlotCompaction') ||
+      !settingStore.get('Comfy.VueNodes.Enabled') ||
+      !nodes.length
+    )
+      return []
+    const compacted = nodes.every((node) => node.flags.compactSlots)
+    return [
+      {
+        id: 'compactSlots',
+        label: compacted
+          ? t('contextMenu.Expand Slots')
+          : t('contextMenu.Compact Slots'),
+        icon: compacted
+          ? 'icon-[lucide--unfold-vertical]'
+          : 'icon-[lucide--fold-vertical]',
+        action: () => {
+          toggleNodeSlotCompaction()
+          bump()
+        }
+      }
+    ]
+  }
 
   const shapeSubmenu = computed(() =>
     shapeOptions.map((shape) => ({
@@ -64,6 +97,7 @@ export function useNodeMenuOptions() {
         bump()
       }
     },
+    ...getSlotCompactionOptions(bump),
     {
       id: 'shape',
       label: t('contextMenu.Shape'),

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useNodeMenuOptions } from '@/composables/graph/useNodeMenuOptions'
 import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -24,6 +25,7 @@ vi.mock(import('@/composables/graph/useSelectedNodeActions'), () => ({
   useSelectedNodeActions: () => ({
     adjustNodeSize: vi.fn(),
     toggleNodeCollapse: vi.fn(),
+    toggleNodeSlotCompaction: vi.fn(),
     toggleNodePin: vi.fn(),
     toggleNodeBypass: vi.fn(),
     runBranch: vi.fn()
@@ -45,11 +47,15 @@ const nodeWithMode = (mode: LGraphEventMode, id = 1): LGraphNode => {
   return node
 }
 
-const getBypassLabel = (selected: LGraphNode[]): string => {
+const selectNodes = (selected: LGraphNode[]) => {
   const canvasStore = useCanvasStore()
   vi.spyOn(canvasStore, 'canvas', 'get').mockReturnValue({
     selectedItems: new Set<Positionable>(selected)
   } as ReturnType<typeof canvasStore.getCanvas>)
+}
+
+const getBypassLabel = (selected: LGraphNode[]): string => {
+  selectNodes(selected)
 
   let label = ''
   const Wrapper = defineComponent({
@@ -86,5 +92,74 @@ describe('useNodeMenuOptions.getBypassOption', () => {
         nodeWithMode(LGraphEventMode.ALWAYS, 2)
       ])
     ).toBe('contextMenu.Bypass')
+  })
+})
+
+describe('useNodeMenuOptions slot compaction entry', () => {
+  const node = (
+    overrides: { type?: string; compactSlots?: boolean } = {}
+  ): LGraphNode => {
+    const created = nodeWithMode(LGraphEventMode.ALWAYS)
+    if (overrides.type) created.type = overrides.type
+    if (overrides.compactSlots) created.flags.compactSlots = true
+    return created
+  }
+
+  const compactionLabel = (
+    selected: LGraphNode[],
+    vueNodes = true
+  ): string | undefined => {
+    const settings = useSettingStore().settingValues
+    settings['Comfy.Node.SlotCompaction'] = true
+    settings['Comfy.VueNodes.Enabled'] = vueNodes
+    selectNodes(selected)
+    let label: string | undefined
+    const Wrapper = defineComponent({
+      setup() {
+        const { getNodeVisualOptions } = useNodeMenuOptions()
+        label = getNodeVisualOptions(
+          { collapsed: false, pinned: false },
+          () => {}
+        ).find((option) => option.id === 'compactSlots')?.label
+        return () => null
+      }
+    })
+    render(Wrapper, { global: { plugins: [i18n] } })
+    return label
+  }
+
+  it.for([
+    {
+      name: 'an uncompacted node',
+      selected: () => [node()],
+      expected: 'contextMenu.Compact Slots'
+    },
+    {
+      name: 'a compacted node',
+      selected: () => [node({ compactSlots: true })],
+      expected: 'contextMenu.Expand Slots'
+    },
+    {
+      name: 'a mixed selection',
+      selected: () => [node({ compactSlots: true }), node()],
+      expected: 'contextMenu.Compact Slots'
+    },
+    { name: 'an empty selection', selected: () => [], expected: undefined },
+    {
+      name: 'a compacted node selected with a Reroute',
+      selected: () => [node({ compactSlots: true }), node({ type: 'Reroute' })],
+      expected: 'contextMenu.Expand Slots'
+    },
+    {
+      name: 'a selection of only Reroutes',
+      selected: () => [node({ type: 'Reroute' })],
+      expected: undefined
+    }
+  ])('offers $expected for $name', ({ selected, expected }) => {
+    expect(compactionLabel(selected())).toBe(expected)
+  })
+
+  it('is hidden when Vue nodes are off', () => {
+    expect(compactionLabel([node()], false)).toBeUndefined()
   })
 })

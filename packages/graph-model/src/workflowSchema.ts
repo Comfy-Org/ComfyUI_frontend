@@ -158,6 +158,7 @@ const zNodeInput = z
 const zFlags = z
   .object({
     collapsed: z.boolean().optional(),
+    compactSlots: z.boolean().optional(),
     pinned: z.boolean().optional(),
     allow_interaction: z.boolean().optional(),
     horizontal: z.boolean().optional(),

@@ -1344,6 +1344,17 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.39.0'
   },
   {
+    id: 'Comfy.Node.SlotCompaction',
+    category: ['LiteGraph', 'Node', 'SlotCompaction'],
+    experimental: true,
+    name: 'Allow compacting node slots',
+    tooltip:
+      "Adds a node menu option that bundles a node's slots into its title bar while it stays expanded. While a link is dragged onto a compacted node, its compatible slots open over the node body.",
+    type: 'boolean',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.NodeReplacement.Enabled',
     category: ['Comfy', 'Workflow', 'NodeReplacement'],
     name: 'Enable node replacement suggestions',
