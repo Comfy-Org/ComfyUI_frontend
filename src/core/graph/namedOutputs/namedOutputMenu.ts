@@ -79,9 +79,17 @@ function inputTargetPicker(
 function picker(
   id: 'connectNamedOutput' | 'connectToInput',
   label: string,
+  icon: string,
   submenu: SubMenuOption[]
-): MenuOption[] {
-  return submenu.length ? [{ id, label, hasSubmenu: true, submenu }] : []
+): MenuOption {
+  return {
+    id,
+    label,
+    icon,
+    hasSubmenu: true,
+    submenu,
+    disabled: !submenu.length
+  }
 }
 
 /** Slot menu options for connecting by name and naming outputs; `promptName` asks for a name, resolving null on cancel. */
@@ -93,25 +101,30 @@ export function getNamedLinkSlotOptions(
 ): MenuOption[] {
   const ref = { node: slot.node, slot: slot.slot }
   if (slot.direction === 'input')
-    return picker(
-      'connectNamedOutput',
-      t('contextMenu.Connect to Named Output'),
-      namedOutputPicker(graph, ref, (output) =>
-        connectWithHiddenLink(host, graph, output, ref)
+    return [
+      picker(
+        'connectNamedOutput',
+        t('contextMenu.Connect to Named Output'),
+        'icon-[lucide--link]',
+        namedOutputPicker(graph, ref, (output) =>
+          connectWithHiddenLink(host, graph, output, ref)
+        )
       )
-    )
+    ]
   return [
     {
       id: 'nameOutput',
       label: t('contextMenu.Name Output'),
+      icon: 'icon-[lucide--tag]',
       action: async () => {
         const value = await promptName(getOutputLabel(graph, ref) ?? '')
         if (value !== null) setOutputName(host, graph, ref, value)
       }
     },
-    ...picker(
+    picker(
       'connectToInput',
       t('contextMenu.Connect to Input'),
+      'icon-[lucide--cable]',
       inputTargetPicker(graph, ref, (input) =>
         connectWithHiddenLink(host, graph, ref, input)
       )
@@ -120,12 +133,16 @@ export function getNamedLinkSlotOptions(
 }
 
 function toCanvasMenu(
-  options: readonly Pick<MenuOption, 'label' | 'action' | 'submenu'>[]
+  options: readonly Pick<
+    MenuOption,
+    'label' | 'action' | 'submenu' | 'disabled'
+  >[]
 ): IContextMenuValue[] {
-  return options.map(({ label = '', action, submenu }) =>
+  return options.map(({ label = '', action, submenu, disabled }) =>
     submenu
       ? {
           content: label,
+          disabled,
           has_submenu: true,
           submenu: { options: toCanvasMenu(submenu) }
         }

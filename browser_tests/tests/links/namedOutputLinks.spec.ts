@@ -187,4 +187,51 @@ for (const { renderer, tag } of [
       })
     }
   )
+
+  test.describe(`Slot toolbar in ${renderer}`, { tag }, () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Disabled',
+        'Comfy.Canvas.SelectionToolbox': true
+      }
+    })
+
+    test('names an unconnected output inline and connects an empty input by name', async ({
+      comfyPage,
+      linkVisibility
+    }) => {
+      await comfyPage.workflow.loadWorkflow('links/named_outputs')
+      const toolbox = comfyPage.selectionToolbox
+
+      await test.step('Clicking an unconnected output offers Name Output, which names it inline', async () => {
+        await linkVisibility.clickSlot(loaderThree, 'output', 'CLIP')
+        await toolbox.getByRole('button', { name: 'Name Output' }).click()
+        const field = toolbox.getByRole('textbox', { name: 'Name Output' })
+        await field.fill('clip_three')
+        await field.press('Enter')
+        await expect(field).toBeHidden()
+        await expect
+          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .toEqual({ CLIP: { name: 'clip_three', label: 'clip_three' } })
+      })
+
+      await test.step('Clicking an empty input connects it to a named output with a hidden link', async () => {
+        await linkVisibility.clickSlot(encodeTwo, 'input', 'clip')
+        await toolbox
+          .getByRole('button', { name: 'Connect to Named Output' })
+          .click()
+        await comfyPage.page
+          .getByRole('menuitem', { name: 'clip_three (Load Checkpoint #3)' })
+          .click()
+        await expect
+          .poll(() => linkVisibility.getLinkInto(encodeTwo, 'clip'))
+          .toEqual({
+            originId: String(loaderThree),
+            originSlot: clipSlot,
+            presentation: { hidden: true }
+          })
+        await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(2)
+      })
+    })
+  })
 }

@@ -86,7 +86,7 @@ function getSelectedLinks(graph: LGraph): LLink[] {
   return selection.links.filter(
     (link) =>
       graph.getLink(link.id) === link &&
-      (selection.socketType !== undefined || isLinkVisible(graph, link))
+      (selection.socket !== undefined || isLinkVisible(graph, link))
   )
 }
 
@@ -146,7 +146,7 @@ function topmostPointInside(
 export function getSelectedLinksAnchor(graph: LGraph): Point | undefined {
   const selection = useLinkSelectionStore().selection
   const links = getSelectedLinks(graph)
-  if (!selection || !links.length) return undefined
+  if (!selection || (!links.length && !selection.socket)) return undefined
   const visibleLinks = links.filter((link) => isLinkVisible(graph, link))
   const { anchorX: x, marquee } = selection
   const polylines = segmentsOf(graph, visibleLinks).flatMap((segment) => {
@@ -195,28 +195,36 @@ export function selectSlotLinks(
   const { graph } = host
   if (!graph || node.graph !== graph) return false
   if (host.links_render_mode === LinkRenderType.HIDDEN_LINK) return false
-  const links = slotLinks(graph, node.id, type, slot)
-  if (!links.length) return false
   host.deselectAll()
-  selectSocketLinks(links, type, slotPosition)
+  selectSocket(graph, { nodeId: node.id, slot, direction: type }, slotPosition)
   return true
 }
 
-function selectSocketLinks(
-  links: readonly LLink[],
-  socketType: SlotDirection,
+function selectSocket(
+  graph: LGraph,
+  socket: { nodeId: NodeId; slot: number; direction: SlotDirection },
   position: Point
 ): void {
   useLinkSelectionStore().select({
-    links,
+    links: slotLinks(graph, socket.nodeId, socket.direction, socket.slot),
     marquee: { ...position, width: 0, height: 0 },
     anchorX: position.x,
-    socketType
+    socket
   })
 }
 
+/** The slot the selection was made from, while its node is still in the graph. */
+export function getSelectedSocket(
+  graph: LGraph
+): { node: LGraphNode; slot: number; direction: SlotDirection } | undefined {
+  const socket = useLinkSelectionStore().selection?.socket
+  if (!socket) return undefined
+  const node = graph.getNodeById(socket.nodeId)
+  return node ? { ...socket, node } : undefined
+}
+
 function selectedArrivalDirection(): SlotDirection | undefined {
-  const departure = useLinkSelectionStore().selection?.socketType
+  const departure = useLinkSelectionStore().selection?.socket?.direction
   if (!departure) return undefined
   return departure === 'input' ? 'output' : 'input'
 }
@@ -255,9 +263,9 @@ export function selectLinkDestination(
   if (!destination) return undefined
   const [x, y] = destination.position
   const socket = { x, y }
-  selectSocketLinks(
-    slotLinks(graph, nodeId, arrival, destination.slot),
-    arrival,
+  selectSocket(
+    graph,
+    { nodeId, slot: destination.slot, direction: arrival },
     socket
   )
   if (destination.kind === 'node') destination.node.updateArea()

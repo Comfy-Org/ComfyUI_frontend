@@ -120,6 +120,15 @@ export class LinkVisibilityHelper {
     await contextMenu.litegraphContextMenu.waitFor({ state: 'visible' })
   }
 
+  async clickSlot(
+    nodeId: NodeId,
+    direction: 'input' | 'output',
+    slotName: string
+  ): Promise<void> {
+    const { x, y } = await this.slotClientPoint(nodeId, direction, slotName)
+    await this.comfyPage.page.mouse.click(x, y)
+  }
+
   innermostMenuItems(): Locator {
     return this.comfyPage.page
       .locator('.litecontextmenu, [role="menu"]')
