@@ -107,6 +107,30 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
     })
   })
 
+  test('search matches model names typed without their punctuation', async ({
+    comfyPage,
+    modelCombo
+  }) => {
+    await fitToViewInstant(comfyPage)
+    const widget = await (
+      await comfyPage.nodeOps.getNodeRefById(4)
+    ).getWidgetByName('ckpt_name')
+
+    await modelCombo.open()
+    await modelCombo.searchInput.fill('v15')
+    await expect(modelCombo.options).toHaveText([
+      'v1-5-pruned-emaonly-fp16.safetensors'
+    ])
+    await modelCombo.searchInput.fill('modelsportrait')
+    await expect(modelCombo.options).toHaveText([
+      'studio/models/portrait.safetensors'
+    ])
+    await modelCombo.options.click()
+    await expect
+      .poll(() => widget.getValue())
+      .toBe('studio/models/portrait.safetensors')
+  })
+
   test('toggling the folder lock keeps the open menu in place on a zoomed canvas', async ({
     comfyPage,
     modelCombo

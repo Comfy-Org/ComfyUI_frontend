@@ -439,7 +439,11 @@ describe('WidgetSelectDefault', () => {
         'archive/portrait.safetensors'
       ]
     },
-    { query: 'studio archive', labels: [] }
+    { query: 'studio archive', labels: [] },
+    {
+      query: 'portrait03',
+      labels: ['studio/models/portrait_03.safetensors']
+    }
   ])(
     'matches every whitespace-separated term of "$query" anywhere in the path',
     async ({ query, labels }) => {

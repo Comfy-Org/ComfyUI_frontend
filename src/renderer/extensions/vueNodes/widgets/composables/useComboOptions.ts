@@ -4,6 +4,11 @@ import type { Ref } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
+import {
+  matchesSearchTerms,
+  toSearchTerms,
+  toSearchText
+} from '@/renderer/extensions/vueNodes/widgets/utils/looseSearch'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
@@ -117,18 +122,15 @@ export function useComboOptions(
   const searchIndex = computed(() =>
     scoped.value.map((option) => ({
       option,
-      text: `${option.value}\n${option.label}`.toLocaleLowerCase()
+      fields: [toSearchText(option.value), toSearchText(option.label)]
     }))
   )
   const browseOptions = computed(() => {
-    const terms = searchQuery.value
-      .toLocaleLowerCase()
-      .split(/\s+/)
-      .filter(Boolean)
+    const terms = toSearchTerms(searchQuery.value)
     if (!hasFolders.value || terms.length)
       return terms.length
         ? searchIndex.value
-            .filter(({ text }) => terms.every((term) => text.includes(term)))
+            .filter(({ fields }) => matchesSearchTerms(terms, fields))
             .map(({ option }) => option)
         : scoped.value
     return getComboFolderRows(scoped.value, directory.value)

@@ -2,6 +2,12 @@ import { t } from '@/i18n'
 import type { AssetSortOption } from '@comfyorg/assets-core/filtering'
 import { sortAssets } from '@comfyorg/assets-core/filtering'
 
+import {
+  matchesSearchTerms,
+  toSearchTerms,
+  toSearchText
+} from '@/renderer/extensions/vueNodes/widgets/utils/looseSearch'
+
 import type { FormDropdownItem, SortOption } from './types'
 
 /** Marks the dropdown's teleported popover panels so a press inside them does not dismiss the dropdown. */
@@ -11,13 +17,14 @@ export async function defaultSearcher(
   query: string,
   items: readonly FormDropdownItem[]
 ) {
-  if (query.trim() === '') return items
-  const words = query.trim().toLowerCase().split(' ')
-  return items.filter((item) => {
-    const name = item.name.toLowerCase()
-    const label = item.label?.toLowerCase() ?? ''
-    return words.every((word) => name.includes(word) || label.includes(word))
-  })
+  const terms = toSearchTerms(query)
+  if (!terms.length) return items
+  return items.filter((item) =>
+    matchesSearchTerms(terms, [
+      toSearchText(item.name),
+      toSearchText(item.label ?? '')
+    ])
+  )
 }
 
 /**
