@@ -24,6 +24,7 @@ import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
+  isAutomaticPanelOpensEndedEvent,
   onAutomaticPanelOpensEnded
 } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import {
@@ -191,29 +192,47 @@ export function registerAgentPanelExtension(): void {
       // it happened in, so a held or late offer for that scope stays closed.
       // Another account or workspace signing in still gets its own offer.
       // An answer given while the scope is still resolving belongs to the
-      // scope that resolves next, not to every later scope.
+      // scope that resolves next, not to every later scope. Before auth
+      // initializes, `signed-out` is a placeholder rather than a real scope;
+      // while a signed-in account's workspace resolves, the answer belongs to
+      // that account, so a sign-out drops it instead of handing it on.
       const scopesEndedThisPage = new Set<string>()
-      let endedBeforeScopeResolved = false
-      tryOnScopeDispose(
-        onAutomaticPanelOpensEnded(() => {
-          const { scope } = introductionStore
-          if (scope === null) endedBeforeScopeResolved = true
-          else scopesEndedThisPage.add(scope)
-        })
-      )
+      let endedBeforeScopeResolved: 'any' | 'signed-in' | null = null
+      const resolvedScope = (): string | null =>
+        isAuthInitialized.value ? introductionStore.scope : null
+      const endStartupOfferForThisScope = (): void => {
+        const scope = resolvedScope()
+        if (scope !== null) scopesEndedThisPage.add(scope)
+        else
+          endedBeforeScopeResolved = isAuthInitialized.value
+            ? 'signed-in'
+            : 'any'
+      }
+      tryOnScopeDispose(onAutomaticPanelOpensEnded(endStartupOfferForThisScope))
+      // Another tab saving the answer is the same user answering here too.
+      useEventListener(window, 'storage', (event) => {
+        if (isAutomaticPanelOpensEndedEvent(event))
+          endStartupOfferForThisScope()
+      })
       watch(
-        () => introductionStore.scope,
+        resolvedScope,
         (scope) => {
-          if (scope === null || !endedBeforeScopeResolved) return
-          endedBeforeScopeResolved = false
+          if (endedBeforeScopeResolved === null) return
+          if (scope === null) {
+            if (isAuthInitialized.value) endedBeforeScopeResolved = 'signed-in'
+            return
+          }
+          const pending = endedBeforeScopeResolved
+          endedBeforeScopeResolved = null
+          if (pending === 'signed-in' && scope === 'signed-out') return
           scopesEndedThisPage.add(scope)
         },
         { flush: 'sync' }
       )
       const startupOfferAnswered = (): boolean => {
-        const { scope } = introductionStore
+        const scope = resolvedScope()
         return scope === null
-          ? endedBeforeScopeResolved
+          ? endedBeforeScopeResolved !== null
           : scopesEndedThisPage.has(scope)
       }
       whenever(
