@@ -165,7 +165,7 @@ async function run() {
         data-testid="shared-app-landing-panel"
       >
         <header
-          class="sticky top-0 z-10 order-first w-full shrink-0 bg-background px-4 pt-4 pb-3 lg:static lg:order-none lg:p-0 lg:pb-4"
+          class="sticky top-0 z-10 order-first w-full shrink-0 bg-background px-4 pt-4 pb-3 lg:static lg:order-0 lg:p-0 lg:pb-4"
         >
           <h1
             class="m-0 truncate text-xl font-semibold lg:overflow-visible lg:text-2xl lg:whitespace-normal"
