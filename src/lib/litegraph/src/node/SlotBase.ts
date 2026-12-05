@@ -12,8 +12,6 @@ import type {
   RenderShape
 } from '@comfyorg/graph-model/globalEnums'
 
-/** Base class for all input & output slots. */
-
 export abstract class SlotBase implements INodeSlot {
   name: string
   localized_name?: string

@@ -15,7 +15,6 @@ import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
 export interface LGraphState {
-  /** Counter, not an id — brand at the point a group is constructed. */
   lastGroupId: number
   lastNodeId: number
   lastLinkId: LinkId

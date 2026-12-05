@@ -29,28 +29,17 @@ function positionOf(e: PointerEvent): GesturePoint {
  * - {@link onDrag}
  * - {@link onDragEnd}
  * - {@link finally}
- * @see
- * - {@link LGraphCanvas.processMouseDown}
- * - {@link LGraphCanvas.processMouseMove}
- * - {@link LGraphCanvas.processMouseUp}
  */
 export class CanvasPointer {
-  /** Maximum gap between pointerup and pointerdown events to be considered as a double click */
   static doubleClickTime = 300
 
-  /** Maximum offset from click location */
   static maxClickDrift = 6
 
-  /** Assume that "wheel" events with both deltaX and deltaY less than this value are trackpad gestures. */
   static trackpadThreshold = 60
 
   /**
    * The minimum time between "wheel" events to allow switching between trackpad
    * and mouse modes.
-   *
-   * This prevents trackpad "flick" panning from registering as regular mouse wheel.
-   * After a flick gesture is complete, the automatic wheel events are sent with
-   * reduced frequency, but much higher deltaX and deltaY values.
    */
   static trackpadMaxGap = 500
 
@@ -59,10 +48,8 @@ export class CanvasPointer {
 
   /** The element this PointerState should capture input against when dragging. */
   element: Element
-  /** Pointer ID used by drag capture. */
   pointerId?: number
 
-  /** `true` once the pointer has moved far enough after a down event to be a drag, until the corresponding up event. */
   get dragStarted(): boolean {
     return this.state.phase === 'dragging'
   }
@@ -77,65 +64,42 @@ export class CanvasPointer {
     }
   }
 
-  /** Used downstream for touch event support. */
   isDouble: boolean = false
-  /** Used downstream for touch event support. */
   isDown: boolean = false
 
-  /** The resize handle currently being hovered or dragged */
   resizeDirection?: CompassCorners
 
-  /**
-   * If `true`, {@link eDown}, {@link eMove}, and {@link eUp} will be set to
-   * `undefined` when {@link reset} is called.
-   *
-   * Default: `true`
-   */
   clearEventsOnReset: boolean = true
 
-  /** The last pointerdown event for the primary button */
   eDown?: CanvasPointerEvent
-  /** The last pointermove event for the primary button */
   eMove?: CanvasPointerEvent
-  /** The last pointerup event for the primary button */
   eUp?: CanvasPointerEvent
 
   /** Screen-space travel already applied by canvas panning since the last pointerdown */
   panTravel: [number, number] = [0, 0]
 
-  /** Currently detected input device type */
   detectedDevice: 'mouse' | 'trackpad' = 'mouse'
 
-  /** Timestamp of last wheel event for cooldown tracking */
   lastWheelEventTime: number = 0
 
-  /** Flag to track if we've received the first wheel event */
   hasReceivedWheelEvent: boolean = false
 
-  /** Buffered Linux wheel event awaiting confirmation */
   bufferedLinuxEvent?: WheelEvent
 
-  /** Timestamp when Linux event was buffered */
   bufferedLinuxEventTime: number = 0
 
-  /** Timer ID for Linux buffer clearing */
   linuxBufferTimeoutId?: ReturnType<typeof setTimeout>
 
   /**
    * If set, as soon as the mouse moves outside the click drift threshold, this action is run once.
-   * @param pointer [DEPRECATED] This parameter will be removed in a future release.
-   * @param eMove The pointermove event of this ongoing drag action.
    *
    * It is possible for no `pointermove` events to occur, but still be far from
    * the original `pointerdown` event. In this case, {@link eMove} will be null, and
    * {@link onDragEnd} will be called immediately after {@link onDragStart}.
+   * @param pointer [DEPRECATED]
    */
   onDragStart?(pointer: this, eMove?: CanvasPointerEvent): unknown
 
-  /**
-   * Called on pointermove whilst dragging.
-   * @param eMove The pointermove event of this ongoing drag action
-   */
   onDrag?(eMove: CanvasPointerEvent): unknown
 
   /**
@@ -152,10 +116,6 @@ export class CanvasPointer {
    */
   onClick?(upEvent: CanvasPointerEvent): unknown
 
-  /**
-   * Callback that will be run once, the next time a pointerup event appears to be a normal click.
-   * @param upEvent The pointerup or pointermove event that triggered this callback
-   */
   onDoubleClick?(upEvent: CanvasPointerEvent): unknown
 
   /**
@@ -182,10 +142,6 @@ export class CanvasPointer {
     this.element = element
   }
 
-  /**
-   * Callback for `pointerdown` events.  To be used as the event handler (or called by it).
-   * @param e The `pointerdown` event
-   */
   down(e: CanvasPointerEvent): void {
     this.reset()
     this.eDown = e
@@ -204,10 +160,6 @@ export class CanvasPointer {
     )
   }
 
-  /**
-   * Callback for `pointermove` events.  To be used as the event handler (or called by it).
-   * @param e The `pointermove` event
-   */
   move(e: CanvasPointerEvent): void {
     const { eDown } = this
     if (!eDown) return
@@ -224,11 +176,7 @@ export class CanvasPointer {
     this.dispatch({ type: 'move', position: positionOf(e) }, e)
   }
 
-  /**
-   * Callback for `pointerup` events.  To be used as the event handler (or called by it).
-   * @param e The `pointerup` event
-   * @returns `true` if the gesture ended as a click rather than a drag
-   */
+  /** @returns `true` if the gesture ended as a click rather than a drag */
   up(e: CanvasPointerEvent): boolean {
     if (e.button !== this.eDown?.button) return false
 
@@ -269,12 +217,6 @@ export class CanvasPointer {
     return effects
   }
 
-  /**
-   * Checks if the given wheel event is part of a trackpad gesture.
-   * This method now uses the new device detection internally for improved accuracy.
-   * @param e The wheel event to check
-   * @returns `true` if the event is part of a trackpad gesture, otherwise `false`
-   */
   isTrackpadGesture(e: WheelEvent): boolean {
     const now = performance.now()
     const timeSinceLastEvent = Math.max(0, now - this.lastWheelEventTime)

@@ -18,9 +18,6 @@ function getColorInput(): HTMLInputElement {
   return colorInput
 }
 
-/**
- * Widget for displaying a color picker using native HTML color input
- */
 export class ColorWidget
   extends BaseWidget<IColorWidget>
   implements IColorWidget

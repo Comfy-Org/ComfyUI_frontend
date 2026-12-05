@@ -6,7 +6,6 @@ export interface DraftEntryMeta {
 }
 
 export interface DraftIndexV2 {
-  /** Schema version */
   v: 2
   updatedAt: number
   order: string[]

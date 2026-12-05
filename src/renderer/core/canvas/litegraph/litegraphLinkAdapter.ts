@@ -178,10 +178,6 @@ export class LitegraphLinkAdapter {
     }
   }
 
-  /**
-   * Direct rendering method compatible with LGraphCanvas
-   * Converts data and delegates to pure renderer
-   */
   renderLinkDirect(
     ctx: CanvasRenderingContext2D,
     a: Readonly<Point>,

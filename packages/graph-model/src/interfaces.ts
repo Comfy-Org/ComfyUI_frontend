@@ -14,26 +14,22 @@ import type { LinkDirection, RenderShape } from './globalEnums'
 
 export type Dictionary<T> = { [key: string]: T }
 
-/** Allows all properties to be null.  The same as `Partial<T>`, but adds null instead of undefined. */
 export type NullableProperties<T> = {
   [P in keyof T]: T[P] | null
 }
 
 /**
  * If {@link T} is `null` or `undefined`, evaluates to {@link Result}. Otherwise, evaluates to {@link T}.
- * Useful for functions that return e.g. `undefined` when a param is nullish.
  */
 export type WhenNullish<T, Result> =
   | (T & {})
   | (T extends null ? Result : T extends undefined ? Result : T & {})
 
-/** A type with each of the {@link Properties} made optional. */
 export type OptionalProps<T, Properties extends keyof T> = Omit<
   T,
   Properties
 > & { [K in Properties]?: T[K] }
 
-/** A type with each of the {@link Properties} marked as required. */
 export type RequiredProps<T, Properties extends keyof T> = Omit<
   T,
   Properties
@@ -56,24 +52,16 @@ interface Parent<TChild> {
   readonly children?: ReadonlySet<TChild>
 }
 
-/**
- * An object that can be positioned, selected, and moved.
- *
- * May contain other {@link Positionable} objects.
- */
 export interface Positionable extends Parent<Positionable>, HasBoundingRect {
   readonly id: NodeId | RerouteId | GroupId
   /**
    * Position in graph coordinates. This may be the top-left corner,
    * the centre, or another point depending on concrete type.
-   * @default 0,0
    */
   readonly pos: Point
   readonly size?: Size
-  /** true if this object is part of the selection, otherwise false. */
   selected?: boolean
 
-  /** See {@link IPinnable.pinned} */
   readonly pinned?: boolean
 
   /**
@@ -82,50 +70,30 @@ export interface Positionable extends Parent<Positionable>, HasBoundingRect {
    */
   readonly removable?: boolean
 
-  /**
-   * Adds a delta to the current position.
-   * @param deltaX X value to add to current position
-   * @param deltaY Y value to add to current position
-   * @param skipChildren If true, any child objects like group contents will not be moved
-   */
   move(deltaX: number, deltaY: number, skipChildren?: boolean): void
 
   /**
-   * Snaps this item to a grid.
-   *
    * Position values are rounded to the nearest multiple of {@link snapTo}.
-   * @param snapTo The size of the grid to align to
    * @returns `true` if it moved, or `false` if the snap was rejected (e.g. `pinned`)
    */
   snapToGrid(snapTo: number): boolean
 
-  /** Called whenever the item is selected */
   onSelected?(): void
-  /** Called whenever the item is deselected */
   onDeselected?(): void
 }
 
-/**
- * A color option to customize the color of {@link LGraphNode} or {@link LGraphGroup}.
- * @see {@link LGraphCanvas.node_colors}
- */
 export interface ColorOption {
   color: string
   bgcolor: string
   groupcolor: string
 }
 
-/**
- * An object that can be colored with a {@link ColorOption}.
- */
 export interface IColorable {
   setColorOption(colorOption: ColorOption | null): void
   getColorOption(): ColorOption | null
 }
 
 /**
- * An object that can be pinned.
- *
  * Prevents the object being accidentally moved or resized by mouse interaction.
  */
 export interface IPinnable {
@@ -134,9 +102,7 @@ export interface IPinnable {
   unpin(): void
 }
 
-/** Contains a cached 2D canvas path and a centre point, with an optional forward angle. */
 export interface LinkSegment {
-  /** Link / reroute ID */
   readonly id: LinkId | RerouteId
   /** The {@link id} of the reroute that this segment starts from (output side), otherwise `undefined`.  */
   readonly parentId?: RerouteId
@@ -154,9 +120,7 @@ export interface LinkSegment {
 
   _dragging?: boolean
 
-  /** Output node ID */
   readonly origin_id: NodeId | undefined
-  /** Output slot index */
   readonly origin_slot: SlotIndex | undefined
 }
 
@@ -165,7 +129,6 @@ type KeysOfType<T, Match> = Exclude<
   undefined
 >
 
-/** The names of all (optional) methods and functions in T */
 export type MethodNames<T> = KeysOfType<
   T,
   ((...args: unknown[]) => unknown) | undefined
@@ -197,7 +160,6 @@ export interface INodeSlot extends HasBoundingRect {
   localized_name?: string
   /**
    * The name of the slot to display in the UI, modified by the user.
-   * Takes higher priority than {@link display_name} if set.
    * Will be included in the serialized data.
    */
   label?: string
@@ -214,9 +176,7 @@ export interface INodeSlot extends HasBoundingRect {
   slot_index?: SlotIndex
   /** @remarks Automatically calculated; not included in serialisation. */
   boundingRect: ReadOnlyRect
-  /**
-   * Whether the slot has errors. It is **not** serialized.
-   */
+  /** It is **not** serialized. */
   hasErrors?: boolean
 }
 
@@ -229,7 +189,6 @@ export interface INodeFlags {
   keepAllLinksOnBypass?: boolean
   /** Node is in ghost placement mode (semi-transparent, following cursor) */
   ghost?: boolean
-  /** Renders the node's single preview image at full resolution instead of a downscaled copy */
   fullResolutionPreview?: boolean
 }
 

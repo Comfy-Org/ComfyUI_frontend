@@ -69,10 +69,6 @@ export type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
 /**
  * Represents an additional point on the graph that a link path will travel through.  Used for visual organisation only.
- *
- * Requires no disposal or clean up.
- * Stores only primitive values (IDs) to reference other items in its network,
- * and a `WeakRef` to a {@link LinkNetwork} to resolve them.
  */
 export class Reroute
   implements Positionable, LinkSegment, Serialisable<SerialisableReroute>
@@ -104,7 +100,6 @@ export class Reroute
    */
   _chain: RerouteChain
 
-  /** The graph this reroute is registered with in {@link useRerouteStore}, if any. */
   _graphScope?: GraphScope
 
   public get parentId(): RerouteId | undefined {
@@ -201,7 +196,6 @@ export class Reroute
     return [x - xOffset, y - yOffset, 2 * xOffset, 2 * yOffset]
   }
 
-  /** The total number of links & floating links using this reroute */
   get totalLinks(): number {
     return this.linkIds.size + this.floatingLinkIds.size
   }
@@ -224,15 +218,11 @@ export class Reroute
       : EMPTY_MEMBERSHIP
   }
 
-  /**
-   * The ID ({@link LLink.id}) of every link using this reroute.
-   * Derived from the links' parentId chains; never stored.
-   */
+  /** Derived from the links' parentId chains; never stored. */
   get linkIds(): ReadonlySet<LinkId> {
     return this.membership.linkIds
   }
 
-  /** The ID ({@link LLink.id}) of every floating link using this reroute */
   get floatingLinkIds(): ReadonlySet<LinkId> {
     return this.membership.floatingLinkIds
   }
@@ -297,8 +287,6 @@ export class Reroute
   }
 
   /**
-   * Initialises a new link reroute object.
-   * @param id Unique identifier for this reroute
    * @param network The network of links this reroute belongs to.  Internally converted to a WeakRef.
    * @param pos Position in graph coordinates
    */
@@ -319,12 +307,10 @@ export class Reroute
   }
 
   /**
-   * Retrieves an ordered array of all reroutes from the node output.
    * @param visited Internal.  A set of reroutes that this function
    * has already visited whilst recursing up the chain.
    * @returns An ordered array of all reroutes from the node output to this reroute, inclusive.
    * `null` if an infinite loop is detected.
-   * `undefined` if the reroute chain or {@link LinkNetwork} are invalid.
    */
   getReroutes(visited = new Set<Reroute>()): Reroute[] | null {
     if (this._chain.parentId === undefined) return [this]
@@ -344,8 +330,6 @@ export class Reroute
 
   /**
    * Internal.  Called by {@link LLink.findNextReroute}.  Not intended for use by itself.
-   * @param withParentId The rerouteId to look for
-   * @param visited A set of reroutes that have already been visited
    * @returns The reroute that was found, `undefined` if no reroute was found, or `null` if an infinite loop was detected.
    */
   findNextReroute(
@@ -363,10 +347,6 @@ export class Reroute
       ?.findNextReroute(withParentId, visited)
   }
 
-  /**
-   * Finds the output node and output slot of the first link passing through this reroute.
-   * @returns The output node and output slot of the first link passing through this reroute, or `undefined` if no link is found.
-   */
   findSourceOutput():
     | { node: LGraphNode; output: INodeOutputSlot }
     | undefined {
@@ -382,10 +362,6 @@ export class Reroute
     }
   }
 
-  /**
-   * Finds the inputs and nodes of (floating) links passing through this reroute.
-   * @returns An array of objects containing the node and input slot of each link passing through this reroute.
-   */
   findTargetInputs():
     | { node: LGraphNode; input: INodeInputSlot; link: LLink }[]
     | undefined {
@@ -421,11 +397,7 @@ export class Reroute
     }
   }
 
-  /**
-   * Retrieves all floating links passing through this reroute.
-   * @param from Filters the links by the currently connected link side.
-   * @returns An array of floating links
-   */
+  /** @param from Filters the links by the currently connected link side. */
   getFloatingLinks(from: 'input' | 'output'): LLink[] | undefined {
     const floatingLinks = this.network.deref()?.floatingLinks
     if (!floatingLinks) return
@@ -440,11 +412,6 @@ export class Reroute
     return out
   }
 
-  /**
-   * Changes the origin node/output of all floating links that pass through this reroute.
-   * @param node The new origin node
-   * @param index The slot index of the new origin output
-   */
   setFloatingLinkOrigin(node: LGraphNode, index: number) {
     const floatingOutLinks = this.getFloatingLinks('output')
     if (!floatingOutLinks) {
@@ -552,8 +519,6 @@ export class Reroute
   }
 
   /**
-   * Renders the reroute on the canvas.
-   * @param ctx Canvas context to draw on
    * @param backgroundPattern The canvas background pattern; used to make floating reroutes appear washed out.
    * @remarks Leaves {@link ctx}.fillStyle, strokeStyle, and lineWidth dirty (perf.).
    */
@@ -600,10 +565,6 @@ export class Reroute
     ctx.globalAlpha = globalAlpha
   }
 
-  /**
-   * Draws the input and output slots on the canvas, if the slots are visible.
-   * @param ctx The canvas context to draw on.
-   */
   drawSlots(ctx: CanvasRenderingContext2D): void {
     this.inputSlot.draw(ctx)
     this.outputSlot.draw(ctx)
@@ -624,11 +585,7 @@ export class Reroute
     ctx.lineWidth = lineWidth
   }
 
-  /**
-   * Updates visibility of the input and output slots, based on the position of the pointer.
-   * @param pos The position of the pointer.
-   * @returns `true` if any changes require a redraw.
-   */
+  /** @returns `true` if any changes require a redraw. */
   updateVisibility(pos: Point): boolean {
     const input = this.inputSlot
     const output = this.outputSlot
@@ -654,17 +611,12 @@ export class Reroute
     return output.dirty
   }
 
-  /** Prevents rendering of the input and output slots. */
   hideSlots() {
     this.inputSlot.hide()
     this.outputSlot.hide()
   }
 
-  /**
-   * Precisely determines if {@link pos} is inside this reroute.
-   * @param pos The position to check (canvas space)
-   * @returns `true` if {@link pos} is within the reroute's radius.
-   */
+  /** @param pos The position to check (canvas space) */
   containsPoint(pos: Point): boolean {
     return isPointInRect(pos, this.hoverArea) && this.contains(pos)
   }

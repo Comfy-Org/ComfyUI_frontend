@@ -58,11 +58,6 @@ export interface PendingWarnings {
   missingMediaCandidates?: MissingMediaCandidate[]
 }
 
-/**
- * Undo/redo history of a loaded workflow. Implemented by
- * `ChangeTracker` in `@/scripts/changeTracker`; declared here so the
- * workflow model stays independent of the canvas runtime.
- */
 export interface WorkflowChangeTracker {
   workflow: ComfyWorkflow
   initialState: ComfyWorkflowJSON
@@ -339,17 +334,12 @@ export class ComfyWorkflow extends UserFile {
   /** Unique, stable identity for this workflow instance in the current session. */
   readonly instanceId = generateUUID()
 
-  /**
-   * The change tracker for the workflow. Non-reactive raw object.
-   */
+  /** Non-reactive raw object. */
   changeTracker: WorkflowChangeTracker | null = null
 
   get graph(): Raw<LGraph> | null {
     return this[ownedGraph]
   }
-  /**
-   * Whether the workflow has been modified comparing to the initial state.
-   */
   _isModified: boolean = false
   /**
    * Warnings deferred from load time, shown when the workflow is first focused.
@@ -373,10 +363,7 @@ export class ComfyWorkflow extends UserFile {
     title: 'workflowService.saveWorkflow',
     message: 'workflowService.enterFilenamePrompt'
   }
-  /**
-   * @param options The path, modified, and size of the workflow.
-   * Note: path is the full path, including the 'workflows/' prefix.
-   */
+  /** `options.path` is the full path, including the 'workflows/' prefix. */
   constructor(options: { path: string; modified: number; size: number }) {
     super(options.path, options.modified, options.size)
   }
@@ -408,9 +395,6 @@ export class ComfyWorkflow extends UserFile {
   /**
    * Load the workflow content from remote storage. Directly returns the loaded
    * workflow if the content is already loaded.
-   *
-   * @param force Whether to force loading the content even if it is already loaded.
-   * @returns this
    */
   override load({ force = false }: { force?: boolean } = {}): Promise<
     this & LoadedComfyWorkflow
@@ -512,11 +496,7 @@ export class ComfyWorkflow extends UserFile {
     return savedFile
   }
 
-  /**
-   * Save the workflow as a new file.
-   * @param path The path to save the workflow to. Note: with 'workflows/' prefix.
-   * @returns this
-   */
+  /** @param path Note: with 'workflows/' prefix. */
   override async saveAs(path: string) {
     this.content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.saveAs')

@@ -295,7 +295,6 @@ function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   }
 }
 
-/** EventTarget typing has no generic capability. */
 export interface ComfyApi extends EventTarget {
   addEventListener<TEvent extends keyof ApiEvents>(
     type: TEvent,
@@ -369,10 +368,8 @@ export type FreeMemoryResult =
   | { ok: true; freedExecutionCache: boolean }
   | { ok: false; reason: 'rejected' | 'unreachable' }
 
-/** Host capabilities the composition root supplies to the client. */
 export interface ComfyApiPorts {
   readonly isCloud: boolean
-  /** A session or developer override for a server feature flag; undefined when none applies. */
   readonly featureFlagOverride: <T>(
     featureName: string & { readonly valueType?: T }
   ) => T | undefined
@@ -397,9 +394,6 @@ export class ComfyApi extends EventTarget {
     EventListener
   >()
   private launchContext?: LaunchContext
-  /**
-   * The current client id from websocket status updates.
-   */
   clientId?: string
   /**
    * The current user id.
@@ -417,17 +411,11 @@ export class ComfyApi extends EventTarget {
 
   reportedUnknownMessageTypes = new Set<string>()
 
-  /**
-   * Get feature flags supported by this frontend client.
-   * Returns a copy to prevent external modification.
-   */
+  /** Returns a copy to prevent external modification. */
   getClientFeatureFlags(): Record<string, unknown> {
     return { ...defaultClientFeatureFlags }
   }
 
-  /**
-   * Feature flags received from the backend server.
-   */
   serverFeatureFlags = ref<Record<string, unknown>>({})
 
   /**
@@ -443,15 +431,7 @@ export class ComfyApi extends EventTarget {
 
   /**
    * The auth token for the comfy org account if the user is logged in.
-   * This is only used for {@link queuePrompt} now. It is not directly
-   * passed as parameter to the function because some custom nodes are hijacking
-   * {@link queuePrompt} improperly, which causes extra parameters to be lost
-   * in the function call chain.
-   *
-   * Ref: https://cs.comfy.org/search?q=context:global+%22api.queuePrompt+%3D%22&patternType=keyword&sm=0
-   *
-   * TODO: Move this field to parameter of {@link queuePrompt} once all
-   * custom nodes are patched.
+   * This is only used for {@link queuePrompt}.
    */
   authToken?: string
   /**
@@ -494,7 +474,6 @@ export class ComfyApi extends EventTarget {
     this.launchContext = { ...this.capturedLaunchContext, base }
   }
 
-  /** The client id from the initial session storage. */
   get initialClientId(): string | null {
     return this.capturedLaunchContext.initialClientId
   }
@@ -524,9 +503,8 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Installs the credentials source for every request and socket connection.
-   * Called once by the composition root; requests made before that are
-   * anonymous.
+   * Installs the credentials source for every request and socket connection;
+   * requests made before it is called are anonymous.
    */
   setAuthProvider(provider: ApiAuthProvider): void {
     this.authProvider = provider
@@ -855,12 +833,6 @@ export class ComfyApi extends EventTarget {
     )
   }
 
-  /**
-   * Dispatches a custom event.
-   * Provides type safety for the contravariance issue with EventTarget (last checked TS 5.6).
-   * @param type The type of event to emit
-   * @param detail The detail property used for a custom event ({@link CustomEventInit.detail})
-   */
   dispatchCustomEvent(type: SimpleApiEvents): boolean
   dispatchCustomEvent<T extends ComplexApiEvents>(
     type: T,
@@ -1216,9 +1188,7 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Tears down the active realtime socket and reconnects, re-authenticating
-   * with the currently active account's token. Invoked on a direct identity
-   * change so a tab cannot keep receiving the previous account's realtime
-   * events over a handshake that was authenticated as that account.
+   * with the currently active account's token.
    */
   async resetSocket(): Promise<void> {
     this.clientId = undefined
@@ -1267,10 +1237,6 @@ export class ComfyApi extends EventTarget {
     return zGetExtensionsResponse.parse(await resp.json())
   }
 
-  /**
-   * Gets the available workflow templates from custom nodes.
-   * @returns A map of custom_node names and associated template workflow names.
-   */
   async getWorkflowTemplates(): Promise<{
     [customNodesName: string]: string[]
   }> {
@@ -1279,7 +1245,6 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Gets the index of core workflow templates.
    * @param locale Optional locale code (e.g., 'en', 'fr', 'zh') to load localized templates
    */
   async getCoreWorkflowTemplates(
@@ -1304,7 +1269,6 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Gets a list of embedding names
    * @throws When the request fails or the response does not match the schema
    */
   async getEmbeddings(): Promise<GetEmbeddingsResponse> {
@@ -1340,9 +1304,7 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Queues a prompt to be executed
-   * @param {number} number The index at which to queue the prompt, passing -1 will insert the prompt at the front of the queue
-   * @param {object} data The prompt data to queue
-   * @param {QueuePromptOptions} options Optional execution options
+   * @param number The index at which to queue the prompt, passing -1 will insert the prompt at the front of the queue
    * @throws {PromptExecutionError} If the prompt fails to execute
    */
   async queuePrompt(
@@ -1440,10 +1402,6 @@ export class ComfyApi extends EventTarget {
     return zPostAssetsFromWorkflowResponse.parse(data)
   }
 
-  /**
-   * Gets a list of model folder keys (eg ['checkpoints', 'loras', ...])
-   * @returns The list of model folder keys
-   */
   async getModelFolders(): Promise<ModelFolderInfo[]> {
     const res = await this.fetchApi(`/experiment/models`)
     if (res.status === 404) {
@@ -1455,11 +1413,6 @@ export class ComfyApi extends EventTarget {
     )
   }
 
-  /**
-   * Gets a list of models in the specified folder
-   * @param {string} folder The folder to list models from, such as 'checkpoints'
-   * @returns The list of model filenames within the specified folder
-   */
   async getModels(folder: string): Promise<ModelFile[]> {
     const res = await this.fetchApi(`/experiment/models/${folder}`)
     if (res.status === 404) {
@@ -1468,12 +1421,6 @@ export class ComfyApi extends EventTarget {
     return await res.json()
   }
 
-  /**
-   * Gets the metadata for a model
-   * @param {string} folder The folder containing the model
-   * @param {string} model The model to get metadata for
-   * @returns The metadata for the model
-   */
   async viewMetadata(folder: string, model: string) {
     const res = await this.fetchApi(
       `/view_metadata/${folder}?filename=${encodeURIComponent(model)}`
@@ -1496,11 +1443,6 @@ export class ComfyApi extends EventTarget {
     }
   }
 
-  /**
-   * Loads a list of items (queue or history)
-   * @param {string} type The type of items to load, queue or history
-   * @returns The items of the specified type grouped by their status
-   */
   async getItems(type: 'queue' | 'history') {
     if (type === 'queue') {
       return this.getQueue()
@@ -1508,10 +1450,6 @@ export class ComfyApi extends EventTarget {
     return this.getHistory()
   }
 
-  /**
-   * Gets the current state of the queue
-   * @returns The currently running and queued items
-   */
   async getQueue(options?: { throwOnError?: boolean }): Promise<{
     Running: JobListItem[]
     Pending: JobListItem[]
@@ -1533,10 +1471,6 @@ export class ComfyApi extends EventTarget {
     return fetchHeldJobs(this.fetchApi.bind(this))
   }
 
-  /**
-   * Gets the prompt execution history
-   * @returns Prompt history including node outputs
-   */
   async getHistory(
     max_items: number = 200,
     options?: { offset?: number; throwOnError?: boolean }
@@ -1555,11 +1489,7 @@ export class ComfyApi extends EventTarget {
     }
   }
 
-  /**
-   * Gets detailed job info including outputs and workflow
-   * @param jobId The job ID
-   * @returns Full job details or undefined if not found
-   */
+  /** @returns Full job details or undefined if not found */
   async getJobDetail(
     jobId: string,
     signal?: AbortSignal
@@ -1571,17 +1501,11 @@ export class ComfyApi extends EventTarget {
    * Gets a job's output assets, each resolved to a real asset entity with
    * per-output node context. Returns an empty list when the endpoint is
    * unavailable (e.g. non-cloud distributions).
-   * @param jobId The job ID
-   * @returns The job's output assets and whether the list is exhaustive
    */
   async getJobAssets(jobId: string): Promise<JobAssetsResult> {
     return fetchJobAssets(this.fetchApi.bind(this), jobId)
   }
 
-  /**
-   * Gets system & device stats
-   * @returns System stats such as python version, OS, per device info
-   */
   async getSystemStats(): Promise<SystemStats> {
     const res = await this.fetchApi('/system_stats')
     return await res.json()
@@ -1610,10 +1534,7 @@ export class ComfyApi extends EventTarget {
     return this._postItem(type, { delete: [id] })
   }
 
-  /**
-   * Clears the specified list
-   * @param {string} type The type of list to clear, queue or history
-   */
+  /** @param type The type of list to clear, queue or history */
   async clearItems(type: string): Promise<boolean> {
     return this._postItem(type, { clear: true })
   }
@@ -1621,7 +1542,6 @@ export class ComfyApi extends EventTarget {
   /**
    * Interrupts the execution of the running job. If runningJobId is provided,
    * it is included in the payload as a helpful hint to the backend.
-   * @param {string | null} [runningJobId] Optional Running Job ID to interrupt
    */
   async interrupt(runningJobId: string | null) {
     await this._postItem(
@@ -1632,10 +1552,8 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Cancels a single job by id via `POST /api/jobs/{job_id}/cancel` (idempotent:
-   * already-terminal jobs are a no-op). Requires runtime parity — not every
-   * runtime exposes this endpoint yet; do not merge callers before parity lands.
+   * already-terminal jobs are a no-op).
    *
-   * @param {string} jobId The id of the job to cancel
    * @returns The validated response, or `undefined` when the body is not one
    */
   async cancelJob(jobId: string): Promise<JobCancelResponse | undefined> {
@@ -1659,10 +1577,8 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Cancels multiple jobs in a single request via `POST /api/jobs/cancel` with
-   * body `{ job_ids: [...] }`. Already-terminal jobs are no-ops. Same runtime
-   * parity requirement as {@link cancelJob}.
+   * body `{ job_ids: [...] }`. Already-terminal jobs are no-ops.
    *
-   * @param {string[]} jobIds The ids of the jobs to cancel
    * @returns The validated response, or `undefined` when the body is not one
    */
   async cancelJobs(jobIds: string[]): Promise<JobsCancelResponse | undefined> {
@@ -1694,18 +1610,10 @@ export class ComfyApi extends EventTarget {
     return resumeHeldJobs(this.fetchApi.bind(this), jobIds)
   }
 
-  /**
-   * Gets user configuration data and where data should be stored
-   */
   async getUserConfig(): Promise<UserConfigResponse> {
     return (await this.fetchApi('/users')).json()
   }
 
-  /**
-   * Creates a new user
-   * @param { string } username
-   * @returns The fetch response
-   */
   createUser(username: string) {
     return this.fetchApi('/users', {
       method: 'POST',
@@ -1716,10 +1624,6 @@ export class ComfyApi extends EventTarget {
     })
   }
 
-  /**
-   * Gets all setting values for the current user
-   * @returns { Promise<string, unknown> } A dictionary of id -> value
-   */
   async getSettings(
     options?: Pick<FetchApiOptions, 'skipStatusRetry'>
   ): Promise<Settings> {
@@ -1733,18 +1637,10 @@ export class ComfyApi extends EventTarget {
     return await resp.json()
   }
 
-  /**
-   * Gets a setting for the current user
-   * @param { string } id The id of the setting to fetch
-   * @returns { Promise<unknown> } The setting value
-   */
   async getSetting(id: keyof Settings): Promise<Settings[keyof Settings]> {
     return (await this.fetchApi(`/settings/${encodeURIComponent(id)}`)).json()
   }
 
-  /**
-   * Stores a dictionary of settings for the current user
-   */
   async storeSettings(settings: Partial<Settings>) {
     return this.fetchApi(`/settings`, {
       method: 'POST',
@@ -1752,9 +1648,6 @@ export class ComfyApi extends EventTarget {
     })
   }
 
-  /**
-   * Stores a setting for the current user
-   */
   async storeSetting(
     id: keyof Settings,
     value: Settings[keyof Settings],
@@ -1767,20 +1660,10 @@ export class ComfyApi extends EventTarget {
     })
   }
 
-  /**
-   * Gets a user data file for the current user
-   */
   async getUserData(file: string, options?: RequestInit) {
     return this.fetchApi(`/userdata/${encodeURIComponent(file)}`, options)
   }
 
-  /**
-   * Stores a user data file for the current user
-   * @param { string } file The name of the userdata file to save
-   * @param { unknown } data The data to save to the file
-   * @param { RequestInit & { stringify?: boolean, throwOnError?: boolean } } [options]
-   * @returns { Promise<Response> }
-   */
   async storeUserData(
     file: string,
     data: unknown,
@@ -1836,10 +1719,6 @@ export class ComfyApi extends EventTarget {
     return resp
   }
 
-  /**
-   * Deletes a user data file for the current user
-   * @param { string } file The name of the userdata file to delete
-   */
   async deleteUserData(file: string) {
     const resp = await this.fetchApi(`/userdata/${encodeURIComponent(file)}`, {
       method: 'DELETE'
@@ -1847,11 +1726,6 @@ export class ComfyApi extends EventTarget {
     return resp
   }
 
-  /**
-   * Move a user data file for the current user
-   * @param { string } source The userdata file to move
-   * @param { string } dest The destination for the file
-   */
   async moveUserData(
     source: string,
     dest: string,
@@ -1979,19 +1853,12 @@ export class ComfyApi extends EventTarget {
     }
   }
 
-  /**
-   * Gets the custom nodes i18n data from the server.
-   *
-   * @returns The custom nodes i18n data
-   */
   async getCustomNodesI18n(): Promise<GetI18nResponse> {
     return (await axios.get(this.apiURL('/i18n'))).data
   }
 
   /**
-   * Checks if the server supports a specific feature.
    * @param featureName The name of the feature to check (supports dot notation for nested values)
-   * @returns true if the feature is supported, false otherwise
    */
   serverSupportsFeature(featureName: string): boolean {
     const override = this.ports.featureFlagOverride<unknown>(featureName)
@@ -2000,10 +1867,7 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Gets a server feature flag value.
    * @param featureName The name of the feature to get (supports dot notation for nested values)
-   * @param defaultValue The default value if the feature is not found
-   * @returns The feature value or default
    */
   getServerFeature<T = unknown>(featureName: string, defaultValue?: T): T {
     const override = this.ports.featureFlagOverride<T>(featureName)
@@ -2011,10 +1875,7 @@ export class ComfyApi extends EventTarget {
     return get(this.serverFeatureFlags.value, featureName, defaultValue) as T
   }
 
-  /**
-   * Gets all server feature flags.
-   * @returns Copy of all server feature flags
-   */
+  /** @returns Copy of all server feature flags */
   getServerFeatures(): Record<string, unknown> {
     return { ...this.serverFeatureFlags.value }
   }

@@ -65,12 +65,7 @@ export class LGraphButton extends LGraphBadge {
     ctx.textAlign = textAlign
   }
 
-  /**
-   * Checks if a point is inside the button's last rendered area.
-   * @param x The x-coordinate of the point.
-   * @param y The y-coordinate of the point.
-   * @returns `true` if the point is inside the button, otherwise `false`.
-   */
+  /** Checks if a point is inside the button's last rendered area. */
   isPointInside(x: number, y: number): boolean {
     return this._last_area.containsPoint([x, y])
   }

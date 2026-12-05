@@ -2,10 +2,7 @@ import type { IBoundingBoxWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
-/**
- * Widget for defining bounding box regions.
- * This widget only has a Vue implementation.
- */
+/** This widget only has a Vue implementation. */
 export class BoundingBoxWidget
   extends BaseWidget<IBoundingBoxWidget>
   implements IBoundingBoxWidget

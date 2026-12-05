@@ -21,12 +21,8 @@ export interface UserFileSaveOptions {
   overwrite?: boolean
 }
 
-/**
- * Represents a file in the user's data directory.
- */
 export class UserFile {
   /**
-   * Various path components.
    * Example:
    * - path: 'dir/file.txt'
    * - directory: 'dir'
@@ -48,9 +44,6 @@ export class UserFile {
      * Path relative to ComfyUI/user/ directory.
      */
     public path: string,
-    /**
-     * Last modified timestamp.
-     */
     public lastModified: number,
     /**
      * File size in bytes. -1 for temporary files.
@@ -97,9 +90,6 @@ export class UserFile {
     return this.content !== this.originalContent
   }
 
-  /**
-   * Loads the file content from the remote storage.
-   */
   async load({
     force = false
   }: { force?: boolean } = {}): Promise<LoadedUserFile> {
@@ -117,9 +107,6 @@ export class UserFile {
     return this as LoadedUserFile
   }
 
-  /**
-   * Unloads the file content from memory
-   */
   unload(): void {
     this.content = null
     this.originalContent = null
@@ -134,7 +121,6 @@ export class UserFile {
   }
 
   /**
-   * Saves the file to the remote storage.
    * @param force Whether to force the save even if the file is not modified.
    */
   async save({

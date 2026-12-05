@@ -11,11 +11,6 @@ export interface AuthTokenRequest {
   forceRefresh?: boolean
 }
 
-/**
- * Credentials and retry policy the API client applies to every request.
- * The client itself knows nothing about Firebase or workspace sessions;
- * the composition root installs a provider for the current distribution.
- */
 export interface ApiAuthProvider {
   waitForInitialization(): Promise<void>
   getAuthHeader(): Promise<AuthHeader | null>

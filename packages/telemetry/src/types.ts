@@ -358,9 +358,6 @@ export interface CreditTopupMetadata {
   credit_amount: number
 }
 
-/**
- * Workflow import metadata
- */
 export interface MissingNodePack {
   /**
    * Custom node pack identifier (cnrId / aux_id from node properties).
@@ -378,9 +375,6 @@ export interface WorkflowImportMetadata {
    * `cnr_id` / `aux_id` baked into node properties — no network lookups.
    */
   missing_node_packs?: MissingNodePack[]
-  /**
-   * The source of the workflow open/import action
-   */
   open_source?:
     | 'file_button'
     | 'file_drop'
@@ -452,12 +446,6 @@ export interface ShareLinkOpenedMetadata {
   is_app_mode: boolean
 }
 
-/**
- * Workflow open metadata
- */
-/**
- * Enumerated sources for workflow open/import actions.
- */
 export type WorkflowOpenSource = NonNullable<
   WorkflowImportMetadata['open_source']
 >

@@ -76,7 +76,7 @@
   },
   "packages/api-client/src/ComfyApi.ts": {
     "comfy/no-comments": {
-      "count": 59
+      "count": 33
     },
     "comfy/no-new-error-throw": {
       "count": 14
@@ -92,12 +92,12 @@
   },
   "packages/api-client/src/apiAuthProvider.ts": {
     "comfy/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/api-client/src/authTypes.ts": {
     "comfy/no-comments": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/api-client/src/executionTypes.ts": {
@@ -120,11 +120,6 @@
       "count": 3
     }
   },
-  "packages/api-client/src/resumeHeldJobs.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
   "packages/api-client/src/retryPolicy.ts": {
     "comfy/no-comments": {
       "count": 1
@@ -132,7 +127,7 @@
   },
   "packages/api-client/src/templateTypes.ts": {
     "comfy/no-comments": {
-      "count": 11
+      "count": 10
     }
   },
   "packages/api-client/src/types.ts": {
@@ -140,44 +135,39 @@
       "count": 1
     }
   },
-  "packages/comfyui-api-types/src/index.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
   "packages/graph-model/src/events.ts": {
     "comfy/no-comments": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/graph-model/src/globalEnums.ts": {
     "comfy/no-comments": {
-      "count": 29
+      "count": 13
     }
   },
   "packages/graph-model/src/interfaces.ts": {
     "comfy/no-comments": {
-      "count": 34
+      "count": 17
     }
   },
   "packages/graph-model/src/nodeIdentification.ts": {
     "comfy/no-comments": {
-      "count": 8
+      "count": 5
     }
   },
   "packages/graph-model/src/rerouteChain.ts": {
     "comfy/no-comments": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/graph-model/src/serialisation.ts": {
     "comfy/no-comments": {
-      "count": 31
+      "count": 11
     }
   },
   "packages/graph-model/src/slots.ts": {
     "comfy/no-comments": {
-      "count": 7
+      "count": 4
     }
   },
   "packages/graph-model/src/widgetId.ts": {
@@ -187,12 +177,12 @@
   },
   "packages/graph-model/src/widgets.ts": {
     "comfy/no-comments": {
-      "count": 47
+      "count": 21
     }
   },
   "packages/graph-model/src/workflowSchema.ts": {
     "comfy/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/keybindings/src/commandStore.ts": {
@@ -205,14 +195,9 @@
       "count": 1
     }
   },
-  "packages/settings-core/src/types.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
   "packages/telemetry/src/types.ts": {
     "comfy/no-comments": {
-      "count": 8
+      "count": 4
     }
   },
   "packages/viewport3d/src/load3d/HDRIManager.test.ts": {
@@ -358,11 +343,6 @@
       "count": 6
     }
   },
-  "src/core/graph/serialization/graphSerializer.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
   "src/core/graph/subgraph/migration/proxyWidgetMigration.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
@@ -471,12 +451,12 @@
   },
   "src/lib/litegraph/src/CanvasPointer.ts": {
     "comfy/no-comments": {
-      "count": 34
+      "count": 11
     }
   },
   "src/lib/litegraph/src/ContextMenu.ts": {
     "comfy/no-comments": {
-      "count": 5
+      "count": 4
     },
     "comfy/no-positional-boolean-params": {
       "count": 1
@@ -489,7 +469,7 @@
   },
   "src/lib/litegraph/src/DragAndScale.ts": {
     "comfy/no-comments": {
-      "count": 12
+      "count": 8
     },
     "comfy/no-new-error-throw": {
       "count": 1
@@ -500,7 +480,7 @@
   },
   "src/lib/litegraph/src/LGraph.ts": {
     "comfy/no-comments": {
-      "count": 80
+      "count": 33
     },
     "comfy/no-new-error-throw": {
       "count": 16
@@ -524,7 +504,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-comments": {
-      "count": 137
+      "count": 96
     },
     "comfy/no-new-error-throw": {
       "count": 82
@@ -535,7 +515,7 @@
   },
   "src/lib/litegraph/src/LGraphGroup.ts": {
     "comfy/no-comments": {
-      "count": 15
+      "count": 10
     },
     "comfy/no-new-error-throw": {
       "count": 1
@@ -546,7 +526,7 @@
   },
   "src/lib/litegraph/src/LGraphNode.ts": {
     "comfy/no-comments": {
-      "count": 144
+      "count": 85
     },
     "comfy/no-new-error-throw": {
       "count": 18
@@ -557,12 +537,12 @@
   },
   "src/lib/litegraph/src/LLink.ts": {
     "comfy/no-comments": {
-      "count": 26
+      "count": 16
     }
   },
   "src/lib/litegraph/src/LiteGraphGlobal.ts": {
     "comfy/no-comments": {
-      "count": 67
+      "count": 30
     },
     "comfy/no-new-error-throw": {
       "count": 2
@@ -573,7 +553,7 @@
   },
   "src/lib/litegraph/src/Reroute.ts": {
     "comfy/no-comments": {
-      "count": 26
+      "count": 18
     },
     "comfy/no-new-error-throw": {
       "count": 1
@@ -597,7 +577,7 @@
   },
   "src/lib/litegraph/src/canvas/LinkConnector.ts": {
     "comfy/no-comments": {
-      "count": 22
+      "count": 17
     }
   },
   "src/lib/litegraph/src/canvas/MovingInputLink.ts": {
@@ -620,37 +600,25 @@
   },
   "src/lib/litegraph/src/canvas/RenderLink.ts": {
     "comfy/no-comments": {
-      "count": 11
+      "count": 3
     }
   },
   "src/lib/litegraph/src/canvas/ToInputFromIoNodeLink.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 5
     }
   },
   "src/lib/litegraph/src/canvas/ToInputRenderLink.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 4
     }
   },
   "src/lib/litegraph/src/canvas/ToOutputFromIoNodeLink.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 5
     }
   },
   "src/lib/litegraph/src/canvas/ToOutputRenderLink.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    },
     "comfy/no-new-error-throw": {
       "count": 4
     }
@@ -667,16 +635,11 @@
   },
   "src/lib/litegraph/src/draw.ts": {
     "comfy/no-comments": {
-      "count": 10
+      "count": 5
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/idAllocation.ts": {
-    "comfy/no-comments": {
       "count": 1
     }
   },
@@ -687,17 +650,17 @@
   },
   "src/lib/litegraph/src/infrastructure/CustomEventTarget.ts": {
     "comfy/no-comments": {
-      "count": 6
+      "count": 3
     }
   },
   "src/lib/litegraph/src/infrastructure/LGraphCanvasEventMap.ts": {
     "comfy/no-comments": {
-      "count": 8
+      "count": 2
     }
   },
   "src/lib/litegraph/src/infrastructure/Rectangle.ts": {
     "comfy/no-comments": {
-      "count": 44
+      "count": 15
     }
   },
   "src/lib/litegraph/src/litegraph.ts": {
@@ -715,7 +678,7 @@
   },
   "src/lib/litegraph/src/measure.ts": {
     "comfy/no-comments": {
-      "count": 3
+      "count": 1
     }
   },
   "src/lib/litegraph/src/node/NodeInputSlot.ts": {
@@ -730,7 +693,7 @@
   },
   "src/lib/litegraph/src/node/SlotBase.ts": {
     "comfy/no-comments": {
-      "count": 2
+      "count": 1
     }
   },
   "src/lib/litegraph/src/node/slotLinks.ts": {
@@ -763,7 +726,7 @@
   },
   "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
     "comfy/no-comments": {
-      "count": 12
+      "count": 8
     },
     "comfy/no-new-error-throw": {
       "count": 13
@@ -781,12 +744,12 @@
   },
   "src/lib/litegraph/src/subgraph/SubgraphIONodeBase.ts": {
     "comfy/no-comments": {
-      "count": 6
+      "count": 1
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphInput.ts": {
     "comfy/no-comments": {
-      "count": 4
+      "count": 3
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphInputNode.ts": {
@@ -796,7 +759,7 @@
   },
   "src/lib/litegraph/src/subgraph/SubgraphNode.ts": {
     "comfy/no-comments": {
-      "count": 7
+      "count": 4
     },
     "comfy/no-new-error-throw": {
       "count": 2
@@ -812,7 +775,7 @@
   },
   "src/lib/litegraph/src/subgraph/SubgraphSlotBase.ts": {
     "comfy/no-comments": {
-      "count": 6
+      "count": 1
     }
   },
   "src/lib/litegraph/src/subgraph/subgraphUtils.ts": {
@@ -827,40 +790,20 @@
   },
   "src/lib/litegraph/src/types/panel.ts": {
     "comfy/no-comments": {
-      "count": 5
+      "count": 1
     }
   },
   "src/lib/litegraph/src/types/utility.ts": {
     "comfy/no-comments": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/widgets/BaseSteppedWidget.ts": {
-    "comfy/no-comments": {
-      "count": 6
+      "count": 1
     }
   },
   "src/lib/litegraph/src/widgets/BaseWidget.ts": {
     "comfy/no-comments": {
-      "count": 19
+      "count": 7
     }
   },
   "src/lib/litegraph/src/widgets/BoundingBoxWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/ButtonWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/ChartWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/ColorWidget.ts": {
     "comfy/no-comments": {
       "count": 1
     }
@@ -875,17 +818,7 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/widgets/FileUploadWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/widgets/GalleriaWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/ImageCompareWidget.ts": {
     "comfy/no-comments": {
       "count": 1
     }
@@ -900,37 +833,7 @@
       "count": 1
     }
   },
-  "src/lib/litegraph/src/widgets/MarkdownWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/MultiSelectWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/NumberWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
   "src/lib/litegraph/src/widgets/PainterWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/SelectButtonWidget.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/SliderWidget.ts": {
-    "comfy/no-comments": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/widgets/TextWidget.ts": {
     "comfy/no-comments": {
       "count": 1
     }
@@ -1218,7 +1121,7 @@
   },
   "src/platform/billing/subscription/constants/teamPlanCreditStops.ts": {
     "comfy/no-comments": {
-      "count": 9
+      "count": 8
     }
   },
   "src/platform/billing/subscription/constants/tierPricing.ts": {
@@ -1283,11 +1186,6 @@
   },
   "src/platform/customNodes/useReconnectNodeDefinitionRefresh.ts": {
     "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/platform/distribution/types.ts": {
-    "comfy/no-comments": {
       "count": 1
     }
   },
@@ -1408,7 +1306,7 @@
   },
   "src/platform/workflow/management/stores/comfyWorkflow.ts": {
     "comfy/no-comments": {
-      "count": 14
+      "count": 12
     },
     "comfy/no-new-error-throw": {
       "count": 3
@@ -1424,12 +1322,7 @@
   },
   "src/platform/workflow/management/stores/workflowStoreTypes.ts": {
     "comfy/no-comments": {
-      "count": 4
-    }
-  },
-  "src/platform/workflow/persistence/base/draftTypes.ts": {
-    "comfy/no-comments": {
-      "count": 1
+      "count": 2
     }
   },
   "src/platform/workflow/persistence/base/storageIO.ts": {
@@ -1596,9 +1489,6 @@
     }
   },
   "src/renderer/core/canvas/litegraph/litegraphLinkAdapter.ts": {
-    "comfy/no-comments": {
-      "count": 1
-    },
     "comfy/no-positional-boolean-params": {
       "count": 1
     }
@@ -1774,9 +1664,6 @@
     }
   },
   "src/scripts/app.ts": {
-    "comfy/no-comments": {
-      "count": 11
-    },
     "comfy/no-new-error-throw": {
       "count": 12
     },
@@ -1842,7 +1729,7 @@
   },
   "src/services/dialogServiceTypes.ts": {
     "comfy/no-comments": {
-      "count": 5
+      "count": 3
     }
   },
   "src/services/litegraphService.ts": {
@@ -1917,7 +1804,7 @@
   },
   "src/stores/userFileStore.ts": {
     "comfy/no-comments": {
-      "count": 8
+      "count": 4
     },
     "comfy/no-new-error-throw": {
       "count": 3
@@ -1935,12 +1822,12 @@
   },
   "src/types/comfy.ts": {
     "comfy/no-comments": {
-      "count": 61
+      "count": 39
     }
   },
   "src/types/domWidget.ts": {
     "comfy/no-comments": {
-      "count": 8
+      "count": 3
     }
   },
   "src/types/extensionTypes.ts": {

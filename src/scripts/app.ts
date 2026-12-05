@@ -446,7 +446,7 @@ export class ComfyApp implements IComfyApp {
     this.rootGraphRef.value = graph
   }
 
-  /** @deprecated Use {@link rootGraph} instead */
+  /** @deprecated */
   get graph() {
     return this.rootGraphInternal!
   }
@@ -462,17 +462,12 @@ export class ComfyApp implements IComfyApp {
     return this.rootGraphInternal
   }
 
-  /**
-   * Whether the root graph has been initialized. Safe to check without
-   * triggering error logs, and reactive, so it can be watched.
-   */
   get isGraphReady(): boolean {
     return !!this.rootGraphInternal
   }
 
   private canvasInternal: LGraphCanvas | undefined
 
-  /** The canvas, once {@link setup} has created it. Accessing it earlier is a bug. */
   get canvas(): LGraphCanvas {
     return this.canvasInternal!
   }
@@ -481,7 +476,6 @@ export class ComfyApp implements IComfyApp {
     this.canvasInternal = value
   }
 
-  /** Same as {@link canvas}, but `undefined` before {@link setup} creates it. */
   get canvasOrUndefined(): LGraphCanvas | undefined {
     return this.canvasInternal
   }
@@ -523,25 +517,17 @@ export class ComfyApp implements IComfyApp {
     return useExecutionErrorStore().lastExecutionError
   }
 
-  /**
-   * @deprecated Use useExecutionStore().executingNodeId instead
-   * TODO: Update to support multiple executing nodes. This getter returns only the first executing node.
-   * Consider updating consumers to handle multiple nodes or use executingNodeIds array.
-   */
+  /** @deprecated */
   get runningNodeId(): SerializedNodeId | null {
     return useExecutionStore().executingNodeId
   }
 
-  /**
-   * @deprecated Use useWorkspaceStore().shiftDown instead
-   */
+  /** @deprecated */
   get shiftDown(): boolean {
     return useWorkspaceStore().shiftDown
   }
 
-  /**
-   * @deprecated Use useWidgetStore().widgets instead
-   */
+  /** @deprecated */
   get widgets(): Record<
     string,
     ComfyWidgetConstructor | CustomComfyWidgetConstructor
@@ -558,16 +544,12 @@ export class ComfyApp implements IComfyApp {
     return 'server'
   }
 
-  /**
-   * @deprecated storage migration is no longer needed.
-   */
+  /** @deprecated */
   get isNewUserSession() {
     return false
   }
 
-  /**
-   * @deprecated Use useExtensionStore().extensions instead
-   */
+  /** @deprecated */
   get extensions(): ComfyExtension[] {
     return useExtensionStore().extensions
   }
@@ -895,7 +877,6 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  /** Create a root graph wired with the app's per-graph lifecycle hooks. */
   createRootGraph(): LGraph {
     const graph = new LGraph()
     graph.events.addEventListener('subgraph-created', (e) => {
@@ -1311,7 +1292,6 @@ export class ComfyApp implements IComfyApp {
     return failure
   }
 
-  /** Run `operation` after every earlier graph load or root graph switch has settled. */
   enqueueGraphLoad<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.graphLoadQueue.then(operation)
     this.graphLoadQueue = result.then(

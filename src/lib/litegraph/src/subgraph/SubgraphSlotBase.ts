@@ -43,7 +43,6 @@ interface SubgraphSlotDrawOptions {
   editorAlpha?: number
 }
 
-/** Shared base class for the slots used on Subgraph . */
 export abstract class SubgraphSlot
   extends SlotBase
   implements SubgraphIO, Hoverable, Serialisable<SubgraphIO>
@@ -81,12 +80,10 @@ export abstract class SubgraphSlot
     this._pos[1] = value[1]
   }
 
-  /** Whether this slot is connected to another slot. */
   override get isConnected() {
     return this.linkIds.length > 0
   }
 
-  /** The display name of this slot. */
   get displayName() {
     return this.label ?? this.localized_name ?? this.name
   }
@@ -154,9 +151,6 @@ export abstract class SubgraphSlot
     afterRerouteId?: RerouteId
   ): LLink | undefined
 
-  /**
-   * Disconnects all links connected to this slot.
-   */
   disconnect(): void {
     const { subgraph } = this.parent
 
@@ -167,11 +161,6 @@ export abstract class SubgraphSlot
     this.linkIds.length = 0
   }
 
-  /**
-   * Checks if this slot is a valid target for a connection from the given slot.
-   * @param fromSlot The slot that is being dragged to connect to this slot.
-   * @returns true if the connection is valid, false otherwise.
-   */
   abstract isValidTarget(
     fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
   ): boolean

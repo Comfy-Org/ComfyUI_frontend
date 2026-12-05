@@ -106,7 +106,6 @@ export interface ExtensionManager {
   /**
    * Renders a markdown string to sanitized HTML.
    * Uses marked (GFM) + DOMPurify. Safe for direct use with innerHTML.
-   * @param markdown - The markdown string to render.
    * @param baseUrl - Optional base URL for resolving relative image/media paths.
    */
   renderMarkdownToHtml(markdown: string, baseUrl?: string): string

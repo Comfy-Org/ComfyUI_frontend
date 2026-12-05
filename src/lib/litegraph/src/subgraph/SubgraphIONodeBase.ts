@@ -148,10 +148,7 @@ export abstract class SubgraphIONodeBase<
   abstract readonly slots: TSlot[]
   abstract get allSlots(): TSlot[]
 
-  constructor(
-    /** The subgraph that this node belongs to. */
-    readonly subgraph: Subgraph
-  ) {}
+  constructor(readonly subgraph: Subgraph) {}
 
   move(deltaX: number, deltaY: number): void {
     this.pos = [this.pos[0] + deltaX, this.pos[1] + deltaY]
@@ -245,25 +242,11 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  /**
-   * Renames an IO slot in the subgraph.
-   * @param slot The slot to rename.
-   * @param name The new name for the slot.
-   */
   abstract renameSlot(slot: TSlot, name: string): void
 
-  /**
-   * Removes an IO slot from the subgraph.
-   * @param slot The slot to remove.
-   */
   abstract removeSlot(slot: TSlot): void
 
-  /**
-   * Gets the slot at a given position in canvas space.
-   * @param x The x coordinate of the position.
-   * @param y The y coordinate of the position.
-   * @returns The slot at the given position, otherwise `undefined`.
-   */
+  /** Gets the slot at a given position in canvas space. */
   getSlotInPosition(x: number, y: number): TSlot | undefined {
     for (const slot of this.allSlots) {
       if (slot.boundingRect.containsXy(x, y)) {
@@ -272,11 +255,6 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  /**
-   * Handles double-click on an IO slot to rename it.
-   * @param slot The slot that was double-clicked.
-   * @param event The event that triggered the double-click.
-   */
   protected handleSlotDoubleClick(
     slot: TSlot,
     event: CanvasPointerEvent
@@ -286,11 +264,6 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  /**
-   * Shows the context menu for an IO slot.
-   * @param slot The slot to show the context menu for.
-   * @param event The event that triggered the context menu.
-   */
   protected showSlotContextMenu(slot: TSlot, event: CanvasPointerEvent): void {
     const options: (IContextMenuValue | null)[] = this._getSlotMenuOptions(slot)
     if (!(options.length > 0)) return

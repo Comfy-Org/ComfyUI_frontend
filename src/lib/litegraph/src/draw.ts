@@ -13,7 +13,6 @@ export enum SlotType {
   Event = -1
 }
 
-/** @see RenderShape */
 export enum SlotShape {
   Box = RenderShape.BOX,
   Arrow = RenderShape.ARROW,
@@ -22,7 +21,6 @@ export enum SlotShape {
   HollowCircle = RenderShape.HollowCircle
 }
 
-/** @see LinkDirection */
 export enum SlotDirection {}
 
 export enum LabelPosition {
@@ -31,21 +29,20 @@ export enum LabelPosition {
 }
 
 export interface IDrawBoundingOptions {
-  /** The shape to render */
   shape?: RenderShape
   /** The radius of the rounded corners for {@link RenderShape.ROUND} and {@link RenderShape.CARD} */
   round_radius?: number
-  /** Shape will extend above the Y-axis 0 by this amount @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /**
+   * Shape will extend above the Y-axis 0 by this amount @deprecated This is node-specific
+   */
   title_height?: number
-  /** @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** @deprecated This is node-specific */
   title_mode?: TitleMode
-  /** The color that should be drawn */
   color?: CanvasColour
   /** The distance between the edge of the {@link area} and the middle of the line */
   padding?: number
-  /** @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** @deprecated This is node-specific */
   collapsed?: boolean
-  /** Thickness of the line drawn (`lineWidth`) */
   lineWidth?: number
 }
 

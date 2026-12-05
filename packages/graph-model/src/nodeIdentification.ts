@@ -51,7 +51,6 @@ export type NodeLocatorId = string & { readonly __brand: 'NodeLocatorId' }
 
 /**
  * An execution identifier representing a node's position in nested subgraphs.
- * Also known as ExecutionId in some contexts.
  *
  * Format: Colon-separated path of node IDs
  * Example: "123:456:789" (node 789 in subgraph 456 in subgraph 123)
@@ -77,25 +76,14 @@ function nodeExecutionIdFromString(value: string): NodeExecutionId | null {
     : null
 }
 
-/**
- * Type guard to check if a value is a NodeLocatorId
- */
 export function isNodeLocatorId(value: unknown): value is NodeLocatorId {
   return typeof value === 'string' && parseNodeLocatorId(value) !== null
 }
 
-/**
- * Type guard to check if a value is a NodeExecutionId
- */
 export function isNodeExecutionId(value: unknown): value is NodeExecutionId {
   return typeof value === 'string' && nodeExecutionIdFromString(value) !== null
 }
 
-/**
- * Parse a NodeLocatorId into its components
- * @param id The NodeLocatorId to parse
- * @returns The subgraph UUID and local node ID, or null if invalid
- */
 export function parseNodeLocatorId(id: string): ParsedNodeLocatorId | null {
   if (id.startsWith(ENCODED_ROOT_LOCATOR_PREFIX)) {
     const localNodeId = decodeNodeId(
@@ -129,9 +117,7 @@ export function parseNodeLocatorId(id: string): ParsedNodeLocatorId | null {
 }
 
 /**
- * Create a NodeLocatorId from components
  * @param subgraphUuid The UUID of the immediate containing subgraph
- * @param localNodeId The local node ID within that subgraph
  * @returns A locator that encodes local IDs that are not plain segments, or
  * `null` when the containing subgraph ID is not a UUID
  */
@@ -159,8 +145,6 @@ export function createNodeLocatorId(
 }
 
 /**
- * Parse a NodeExecutionId into its component node IDs
- * @param id The NodeExecutionId to parse
  * @returns Array of node IDs from root to target, or null if not an execution ID
  */
 export function parseNodeExecutionId(id: string): NodeId[] | null {
@@ -171,7 +155,6 @@ export function parseNodeExecutionId(id: string): NodeId[] | null {
 }
 
 /**
- * Create a NodeExecutionId from an array of node IDs
  * @param nodeIds Array of node IDs from root to target
  * @returns A properly formatted NodeExecutionId, or null when any segment is invalid
  */

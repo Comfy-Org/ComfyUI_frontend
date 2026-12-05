@@ -76,10 +76,6 @@ interface LinkConnectorExport {
   network: LinkNetwork
 }
 
-/**
- * Component of {@link LGraphCanvas} that handles connecting and moving links.
- * @see {@link LLink}
- */
 export class LinkConnector {
   /**
    * Link connection state POJO. Source of truth for state of link drag operations.
@@ -131,7 +127,6 @@ export class LinkConnector {
     return this.state.draggingExistingLinks
   }
 
-  /** Drag an existing link to a different input. */
   moveInputLink(
     network: LinkNetwork,
     node: LGraphNode,
@@ -406,12 +401,6 @@ export class LinkConnector {
     this._setLegacyLinks(true)
   }
 
-  /**
-   * Drags a new link from an output slot to an input slot.
-   * @param network The network that the link being connected belongs to
-   * @param node The node the link is being dragged from
-   * @param output The output slot that the link is being dragged from
-   */
   dragNewFromOutput(
     network: LinkNetwork,
     node: LGraphNode,
@@ -432,12 +421,6 @@ export class LinkConnector {
     this._setLegacyLinks(false)
   }
 
-  /**
-   * Drags a new link from an input slot to an output slot.
-   * @param network The network that the link being connected belongs to
-   * @param node The node the link is being dragged from
-   * @param input The input slot that the link is being dragged from
-   */
   dragNewFromInput(
     network: LinkNetwork,
     node: LGraphNode,
@@ -506,11 +489,7 @@ export class LinkConnector {
     this._setLegacyLinks(true)
   }
 
-  /**
-   * Drags a new link from a reroute to an input slot.
-   * @param network The network that the link being connected belongs to
-   * @param reroute The reroute that the link is being dragged from
-   */
+  /** Drags a new link from a reroute to an input slot. */
   dragFromReroute(network: LinkNetwork, reroute: Reroute): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -576,11 +555,6 @@ export class LinkConnector {
     this._setLegacyLinks(false)
   }
 
-  /**
-   * Drags a new link from a reroute to an output slot.
-   * @param network The network that the link being connected belongs to
-   * @param reroute The reroute that the link is being dragged from
-   */
   dragFromRerouteToOutput(network: LinkNetwork, reroute: Reroute): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -674,10 +648,7 @@ export class LinkConnector {
     this._setLegacyLinks(false)
   }
 
-  /**
-   * Connects the links being dropped
-   * @param event Contains the drop location, in canvas space
-   */
+  /** @param event Contains the drop location, in canvas space */
   dropLinks(graph: LGraph, event: CanvasPointerEvent): void {
     if (!this.isConnecting) {
       const mayContinue = this.events.dispatch('before-drop-links', {
@@ -927,7 +898,6 @@ export class LinkConnector {
   }
 
   /**
-   * Disconnects all moving links.
    * @remarks This is called when the links are dropped on the canvas.
    * May be called by consumers to e.g. drag links into a bin / void.
    */
@@ -944,7 +914,6 @@ export class LinkConnector {
 
   /**
    * Connects the links being dropped onto a node to the first matching slot.
-   * @param node The node that the links are being dropped on
    * @param event Contains the drop location, in canvas space
    */
   connectToNode(node: LGraphNode, event: CanvasPointerEvent): void {
@@ -1046,8 +1015,6 @@ export class LinkConnector {
   }
 
   /**
-   * Checks if a reroute is a valid drop target for any of the links being connected.
-   * @param reroute The reroute that would be dropped on.
    * @returns `true` if any of the current links being connected are valid for the given reroute.
    */
   isRerouteValidDrop(reroute: Reroute): boolean {
@@ -1091,12 +1058,7 @@ export class LinkConnector {
     this._setConnectingLinks(links)
   }
 
-  /**
-   * Exports the current state of the link connector.
-   * @param network The network that the links being connected belong to.
-   * @returns A POJO with the state of the link connector, links being connected, and their network.
-   * @remarks Other than {@link network}, all properties are shallow cloned.
-   */
+  /** @remarks Other than {@link network}, all properties are shallow cloned. */
   export(network: LinkNetwork): LinkConnectorExport {
     return {
       renderLinks: [...this.renderLinks],
@@ -1110,8 +1072,6 @@ export class LinkConnector {
 
   /**
    * Adds an event listener that will be automatically removed when the reset event is fired.
-   * @param eventName The event to listen for.
-   * @param listener The listener to call when the event is fired.
    */
   listenUntilReset<K extends keyof LinkConnectorEventMap>(
     eventName: K,
@@ -1126,11 +1086,7 @@ export class LinkConnector {
     )
   }
 
-  /**
-   * Resets everything to its initial state.
-   *
-   * Effectively cancels moving or connecting links.
-   */
+  /** Effectively cancels moving or connecting links. */
   reset(force = false): void {
     const mayContinue = this.events.dispatch('reset', force)
     if (!mayContinue) return

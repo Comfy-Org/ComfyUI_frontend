@@ -22,8 +22,6 @@ import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 
 import type { RenderLink } from './RenderLink'
 
-/** Connecting TO an input slot. */
-
 export class ToInputFromIoNodeLink implements RenderLink {
   readonly toType = 'input'
   readonly fromSlotIndex: SlotIndex

@@ -12,7 +12,6 @@ interface HeldJobsResumed {
   not_resumed: BudgetHeldJobNotResumed[]
 }
 
-/** What one resume run moved and left held, or why the server refused it. */
 export type HeldJobsResumeOutcome =
   | ({ ok: true } & HeldJobsResumed)
   | ({

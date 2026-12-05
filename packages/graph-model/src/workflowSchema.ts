@@ -440,7 +440,6 @@ interface ComfyWorkflow1BaseOutput extends ComfyWorkflow1BaseType {
   }
 }
 
-/** Schema version 1 */
 export const zComfyWorkflow1 = zBaseExportableGraph
   .extend({
     id: z.guid().optional(),

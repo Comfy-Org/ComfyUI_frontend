@@ -250,7 +250,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
   }
 
   /**
-   * Custom JSON serialization to prevent circular reference errors.
    * Returns only serializable slot properties without the node back-reference.
    */
   toJSON(): INodeSlot {

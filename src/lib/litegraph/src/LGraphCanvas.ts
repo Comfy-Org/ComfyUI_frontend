@@ -569,17 +569,12 @@ interface SnappingLink {
 
 const MAX_FAILED_FRAMES = 60
 
-/**
- * This class is in charge of rendering one graph inside a canvas. And provides all the interaction required.
- * Valid callbacks are: onNodeSelected, onNodeDeselected, onShowNodePanel, onNodeDblClicked
- */
 export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap> {
   static DEFAULT_BACKGROUND_IMAGE =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAQBJREFUeNrs1rEKwjAUhlETUkj3vP9rdmr1Ysammk2w5wdxuLgcMHyptfawuZX4pJSWZTnfnu/lnIe/jNNxHHGNn//HNbbv+4dr6V+11uF527arU7+u63qfa/bnmh8sWLBgwYJlqRf8MEptXPBXJXa37BSl3ixYsGDBMliwFLyCV/DeLIMFCxYsWLBMwSt4Be/NggXLYMGCBUvBK3iNruC9WbBgwYJlsGApeAWv4L1ZBgsWLFiwYJmCV/AK3psFC5bBggULloJX8BpdwXuzYMGCBctgwVLwCl7Be7MMFixYsGDBsu8FH1FaSmExVfAxBa/gvVmwYMGCZbBg/W4vAQYA5tRF9QYlv/QAAAAASUVORK5CYII='
 
   static DEFAULT_EVENT_LINK_COLOR = '#A86'
 
-  /** Link type to colour dictionary. */
   static link_type_colors: Dictionary<string> = {
     '-1': LGraphCanvas.DEFAULT_EVENT_LINK_COLOR,
     number: '#AAA',
@@ -609,7 +604,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   private _draggingItems = false
 
-  /** The state of this canvas, e.g. whether it is being dragged or read-only. */
   state: LGraphCanvasState = {
     draggingItems: false,
     draggingCanvas: false,
@@ -624,7 +618,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   subgraph?: Subgraph
 
   /**
-   * The location of the fps info widget. Leaving an element unset will use the default position for that element.
+   * Leaving an element unset will use the default position for that element.
    */
   fpsInfoLocation:
     | [x: number | null | undefined, y: number | null | undefined]
@@ -767,7 +761,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   private _maximumFrameGap = 0
-  /** Maximum frames per second to render. 0: unlimited. Default: 0 */
+  /** 0: unlimited. Default: 0 */
   public get maximumFps() {
     return this._maximumFrameGap > Number.EPSILON
       ? 1000 / this._maximumFrameGap
@@ -845,7 +839,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   default_connection_color_byType: Dictionary<CanvasColour>
   default_connection_color_byTypeOff: Dictionary<CanvasColour>
 
-  /** Gets link colours. Extremely basic impl. until the legacy object dictionaries are removed. */
   colourGetter: DefaultConnectionColors = {
     getConnectedColor: (type: string) =>
       this.default_connection_color_byType[type] ||
@@ -903,13 +896,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.updateLowQualityThreshold()
     }
   }
-  /** mouse in canvas coordinates, where 0,0 is the top-left corner of the blue rectangle */
+  /** mouse in canvas coordinates */
   readonly mouse: Point
-  /** mouse in graph coordinates, where 0,0 is the top-left corner of the blue rectangle */
+  /** mouse in graph coordinates */
   readonly graph_mouse: Point
-  /** @deprecated LEGACY: REMOVE THIS, USE {@link graph_mouse} INSTEAD */
+  /** @deprecated USE {@link graph_mouse} INSTEAD */
   canvas_mouse: Point
-  /** to personalize the search box */
   onSearchBox?: (
     helper: HTMLDivElement,
     str: string,
@@ -934,12 +926,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   connections_width: number
   /** The current node being drawn by {@link drawNode}.  This should NOT be used to determine the currently selected node.  See {@link selectedItems} */
   current_node: LGraphNode | null
-  /** used for widgets */
   node_widget?: [LGraphNode, IBaseWidget] | null
   /** The link to draw a tooltip for. */
   over_link_center?: LinkSegment
   last_mouse_position: Point
-  /** The visible area of this canvas.  Tightly coupled with {@link ds}. */
+  /** Tightly coupled with {@link ds}. */
   visible_area: Rectangle
   /** Contains all links and reroutes that were rendered.  Repopulated every render cycle. */
   renderedPaths: Set<LinkSegment> = new Set()
@@ -948,7 +939,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** @deprecated This array is populated and cleared to support legacy extensions. The contents are ignored by Litegraph. */
   connecting_links: ConnectingLink[] | null
   linkConnector = new LinkConnector((links) => (this.connecting_links = links))
-  /** The viewport of this canvas.  Tightly coupled with {@link ds}. */
+  /** Tightly coupled with {@link ds}. */
   readonly viewport?: Rect
   autoresize: boolean
   private static _activeCanvas: LGraphCanvas
@@ -1004,11 +995,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.selectItems([...items].filter((item) => ownsSelectable(this, item)))
   }
 
-  /** The group currently being resized. */
   resizingGroup: LGraphGroup | null = null
   /** @deprecated See {@link LGraphCanvas.selectedItems} */
   selected_group: LGraphGroup | null = null
-  /** The nodes that are currently visible on the canvas. */
   visible_nodes: LGraphNode[] = []
   private _visible_node_ids: Set<SerializedNodeId> = new Set()
   private _passLinkRenderContext: LinkRenderContext | null = null
@@ -1078,7 +1067,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   dirty_canvas: boolean = true
   dirty_bgcanvas: boolean = true
-  /** A map of nodes that require selective-redraw */
   dirty_nodes = new Map<SerializedNodeId, LGraphNode>()
   dirty_area?: Rect | null
   /** @deprecated Unused */
@@ -1136,7 +1124,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _snapToGrid?: number
   private _shiftDown: boolean = false
 
-  /** Link rendering adapter for litegraph-to-canvas integration */
   linkRenderer: LitegraphLinkAdapter | null = null
 
   private _dpr: number = 1
@@ -1155,7 +1142,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.updateLowQualityThreshold()
   }
 
-  /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
+  /** Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
   private _dragZoomStart: {
     pos: Point
@@ -1163,7 +1150,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     readOnly: boolean
   } | null = null
 
-  /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
+  /** Nodes are selected/deselected in real-time. */
   liveSelection: boolean = false
 
   getMenuOptions?(): IContextMenuValue<string>[]
@@ -1172,14 +1159,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     options: (IContextMenuValue<string> | null)[]
   ): (IContextMenuValue<string> | null)[]
   static active_node: LGraphNode
-  /** called before modifying the graph */
   onBeforeChange?(graph: LGraph): void
-  /** called after modifying the graph */
   onAfterChange?(graph: LGraph): void
   onClear?: () => void
-  /** called after moving a node @deprecated Does not handle multi-node move, and can return the wrong node. */
+  /**
+   * @deprecated Does not handle multi-node move, and can return the wrong node.
+   */
   onNodeMoved?: (node_dragged: LGraphNode | undefined) => void
-  /** @deprecated Called with the deprecated {@link selected_nodes} when the selection changes. Replacement not yet impl. */
+  /**
+   * @deprecated Called with the deprecated {@link selected_nodes} when the selection changes.
+   */
   onSelectionChange?: (selected: Dictionary<Positionable>) => void
   private selectionNotificationDepth = 0
 
@@ -1197,7 +1186,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.onSelectionChange?.(this.selectionView.selectedNodes)
   }
 
-  /** called when rendering a tooltip */
   onDrawLinkTooltip?: (
     ctx: CanvasRenderingContext2D,
     link: LLink | null,
@@ -1217,12 +1205,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   onNodeDeselected?: (node: LGraphNode) => void
   onRender?: (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => void
 
-  /**
-   * Creates a new instance of LGraphCanvas.
-   * @param canvas The canvas HTML element (or its id) to use, or null / undefined to leave blank.
-   * @param graph The graph that owns this canvas.
-   * @param options
-   */
   constructor(
     canvas: HTMLCanvasElement,
     graph: LGraph,
@@ -1426,9 +1408,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /**
    * @deprecated Functionality moved to {@link getBoundaryNodes}.  The new function returns null on failure, instead of an object with all null properties.
-   * Determines the furthest nodes in each direction
-   * @param nodes the nodes to from which boundary nodes will be extracted
-   * @returns
    */
   static getBoundaryNodes(
     nodes: LGraphNode[] | Dictionary<LGraphNode>
@@ -1446,8 +1425,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /**
    * @deprecated Functionality moved to {@link alignNodes}.  The new function does not set dirty canvas.
-   * @param nodes a list of nodes
-   * @param direction Direction to align the nodes
    * @param align_to Node to align to (if null, align to the furthest node in the given direction)
    */
   static alignNodes(
@@ -1646,10 +1623,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   static onMenuCollapseAll() {}
   static onMenuNodeEdit() {}
 
-  /** @param _options Parameter is never used */
   static showMenuNodeOptionalOutputs(
     _v: unknown,
-    /** Unused - immediately overwritten */
     _options: INodeOutputSlot[],
     e: MouseEvent,
     prev_menu: ContextMenu<INodeSlotContextItem>,
@@ -2181,9 +2156,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.visible_area.set([0, 0, 0, 0])
   }
 
-  /**
-   * Assigns a new graph to this canvas.
-   */
   setGraph(newGraph: LGraph | Subgraph): void {
     const { graph } = this
     if (graph) {
@@ -2260,10 +2232,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Sets the current HTML canvas element.
    * Calls bindEvents to add input event listeners, and (re)creates the background canvas.
-   * @param canvas The canvas element to assign, or its HTML element ID.  If null or undefined, the current reference is cleared.
-   * @param skip_events If true, events on the previous canvas will not be removed.  Has no effect on the first invocation.
+   * @param canvas The canvas element to assign, or its HTML element ID.
    */
   setCanvas(canvas: string | HTMLCanvasElement, skip_events?: boolean) {
     const element = this._validateCanvas(canvas)
@@ -2307,7 +2277,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return false
   }
 
-  /** Prevents default for middle-click auxclick only. */
   _preventMiddleAuxClick(e: MouseEvent): void {
     if (isMiddleButtonEvent(e)) e.preventDefault()
   }
@@ -2318,9 +2287,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return true
   }
 
-  /**
-   * binds mouse, keyboard, touch and drag events to the canvas
-   */
   bindEvents(): void {
     if (this._events_binded) {
       console.warn('LGraphCanvas: events already bound')
@@ -2360,9 +2326,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this._events_binded = true
   }
 
-  /**
-   * unbinds mouse events from the canvas
-   */
   unbindEvents(): void {
     this.ds.stopAnimation()
     const wasBlocked = this._ghostPlacementBlocked
@@ -2420,9 +2383,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Ensures the canvas will be redrawn on the next frame by setting the dirty flag(s).
-   * Without parameters, this function does nothing.
-   * @todo Impl. `setDirty()` or similar as shorthand to redraw everything.
    * @param fgcanvas If true, marks the foreground canvas as dirty (nodes and anything drawn on top of them).  Default: false
    * @param bgcanvas If true, mark the background canvas as dirty (background, groups, links).  Default: false
    */
@@ -2467,19 +2427,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
   }
 
-  /**
-   * Used to attach the canvas in a popup
-   * @returns returns the window where the canvas is attached (the DOM root node)
-   */
   getCanvasWindow(): Window {
     const doc = this.canvas.ownerDocument
     return doc.defaultView ?? window
   }
 
-  /**
-   * starts rendering the content of the canvas when needed
-   *
-   */
   startRendering(): void {
     if (this.is_rendering) return
 
@@ -2566,10 +2518,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
   }
 
-  /**
-   * stops rendering the content of the canvas (to save resources)
-   *
-   */
   stopRendering(): void {
     this.is_rendering = false
   }
@@ -2580,9 +2528,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Gets the widget at the current cursor position.
-   * @param node Optional node to check for widgets under cursor
-   * @returns The widget located at the current cursor position, if any is found.
    * @deprecated Use {@link LGraphNode.getWidgetOnPos} instead.
    * ```ts
    * const [x, y] = canvas.graph_mouse
@@ -2596,10 +2541,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /**
    * Clears highlight and mouse-over information from nodes that should not have it.
-   *
-   * Intended to be called when the pointer moves away from a node.
    * @param node The node that the mouse is now over
-   * @param e MouseEvent that is triggering this
    */
   updateMouseOverNodes(node: LGraphNode | null, e: CanvasPointerEvent): void {
     if (!this.graph) throw new NullGraphError()
@@ -3454,9 +3396,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.read_only = start.readOnly
   }
 
-  /**
-   * Called when a mouse move event has to be processed
-   */
   processMouseMove(e: PointerEvent): void {
     if (this._dragZoomStart && !e.buttons) {
       this._finishDragZoom()
@@ -3920,10 +3859,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Starts ghost placement mode for a node.
    * The node will be semi-transparent and follow the cursor until the user
    * clicks to place it, or presses Escape/right-clicks to cancel.
-   * @param node The node to place
    * @param dragEvent Optional mouse event for positioning under cursor
    */
   startGhostPlacement(node: LGraphNode, dragEvent?: MouseEvent): void {
@@ -4080,9 +4017,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     finish?.(cancelled)
   }
 
-  /**
-   * Called when a mouse up event has to be processed
-   */
   processMouseUp(e: PointerEvent): void {
     if (!e.isPrimary) return
 
@@ -4162,10 +4096,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return
   }
 
-  /**
-   * Called when the mouse moves off the canvas.  Clears all node hover states.
-   * @param e
-   */
+  /** Clears all node hover states. */
   processMouseOut(e: PointerEvent): void {
     this.adjustMouseEvent(e)
     this.updateMouseOverNodes(null, e)
@@ -4178,9 +4109,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
   }
 
-  /**
-   * Called when a mouse wheel event has to be processed
-   */
   processMouseWheel(e: WheelEvent): void {
     if (!this.graph || !this.allow_dragcanvas) return
 
@@ -4225,9 +4153,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return
   }
 
-  /**
-   * process a key event
-   */
   processKey(e: KeyboardEvent): void {
     this._shiftDown = e.shiftKey
 
@@ -4329,14 +4254,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )
   }
 
-  /** @todo Refactor to where it belongs - e.g. Deleting / creating nodes is not actually canvas event. */
   emitBeforeChange(): void {
     this.emitEvent({
       subType: 'before-change'
     })
   }
 
-  /** @todo See {@link emitBeforeChange} */
   emitAfterChange(): void {
     this.emitEvent({
       subType: 'after-change'
@@ -4486,12 +4409,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Determines whether to select or deselect an item that has received a pointer event.  Will deselect other nodes if
-   * @param item Canvas item to select/deselect
-   * @param e The MouseEvent to handle
    * @param sticky Prevents deselecting individual nodes (as used by aux/right-click)
-   * @remarks
-   * Accessibility: anyone using {@link mutli_select} always deselects when clicking empty space.
    */
   processSelect<TPositionable extends Positionable = LGraphNode>(
     item: TPositionable | null | undefined,
@@ -4517,8 +4435,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Selects a {@link Positionable} item.
-   * @param item The canvas item to add to the selection.
    * @param options.notify `false` skips the {@link onSelectionChange} report; selection hooks still run.
    */
   select<TPositionable extends Positionable = LGraphNode>(
@@ -4536,8 +4452,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Deselects a {@link Positionable} item.
-   * @param item The canvas item to remove from the selection.
    * @param options.notify `false` skips the {@link onSelectionChange} report; selection hooks still run.
    */
   deselect<TPositionable extends Positionable = LGraphNode>(
@@ -4579,9 +4493,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Selects several items.
    * @param items Items to select - if falsy, all items on the canvas will be selected
-   * @param add_to_current_selection If set, the items will be added to the current selection instead of replacing it
    */
   selectItems(
     items?: Positionable[],
@@ -4601,10 +4513,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
   }
 
-  /**
-   * selects several nodes (or adds them to the current selection)
-   * @deprecated See {@link LGraphCanvas.selectItems}
-   */
+  /** @deprecated See {@link LGraphCanvas.selectItems} */
   selectNodes(nodes?: LGraphNode[], add_to_current_selection?: boolean): void {
     this.selectItems(nodes, add_to_current_selection)
   }
@@ -4672,17 +4581,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.emitAfterChange()
   }
 
-  /**
-   * deletes all nodes in the current selection from the graph
-   * @deprecated See {@link LGraphCanvas.deleteSelected}
-   */
+  /** @deprecated See {@link LGraphCanvas.deleteSelected} */
   deleteSelectedNodes(): void {
     this.deleteSelected()
   }
 
-  /**
-   * centers the camera on a given node
-   */
   centerOnNode(node: LGraphNode): void {
     const { dpr } = this
     this.ds.offset[0] =
@@ -4754,9 +4657,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     ])
   }
 
-  /**
-   * brings a node to front (above all other nodes)
-   */
   bringToFront(node: LGraphNode): void {
     const { graph } = this
     if (!graph) throw new NullGraphError()
@@ -4768,9 +4668,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )
   }
 
-  /**
-   * sends a node to the back (below all other nodes)
-   */
   sendToBack(node: LGraphNode): void {
     const { graph } = this
     if (!graph) throw new NullGraphError()
@@ -4799,11 +4696,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return visible_nodes
   }
 
-  /**
-   * Checks if a node is visible on the canvas.
-   * @param node The node to check
-   * @returns `true` if the node is visible, otherwise `false`
-   */
   isNodeVisible(node: LGraphNode): boolean {
     return this._visible_node_ids.has(node.id)
   }
@@ -5252,9 +5144,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     ctx.strokeStyle = strokeStyle
   }
 
-  /**
-   * draws some useful stats in the corner of the canvas
-   */
   renderInfo(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     const lineHeight = 13
     const lineCount = (this.graph ? 3 : 1) + (this.info_text ? 1 : 0)
@@ -5322,9 +5211,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (redrawFrontCanvas) this.dirty_canvas = true
   }
 
-  /**
-   * draws the given node inside the canvas
-   */
   drawNode(node: LGraphNode, ctx: CanvasRenderingContext2D): void {
     this.current_node = node
 
@@ -5444,11 +5330,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /**
    * Draws the link mouseover effect and tooltip.
-   * @param ctx Canvas 2D context to draw on
-   * @param link The link to render the mouseover effect for
    * @remarks
    * Called against {@link LGraphCanvas.over_link_center}.
-   * @todo Split tooltip from hover, so it can be drawn / eased separately
    */
   drawLinkTooltip(ctx: CanvasRenderingContext2D, link: LinkSegment): void {
     const pos = link._pos
@@ -5506,13 +5389,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Draws the shape of the given node on the canvas
-   * @param node The node to draw
-   * @param ctx 2D canvas rendering context used to draw
    * @param size Size of the background to draw, in graph units.  Differs from node size if collapsed, etc.
    * @param fgcolor Foreground colour - used for text
-   * @param bgcolor Background colour of the node
-   * @param _selected Whether to render the node as selected.  Likely to be removed in future, as current usage is simply the selected property of the node.
    */
   drawNodeShape(
     node: LGraphNode,
@@ -5616,17 +5494,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       node.action_triggered--
   }
 
-  /**
-   * Draws a snap guide for a {@link Positionable} item.
-   *
-   * Initial design was a simple white rectangle representing the location the
-   * item would land if dropped.
-   * @param ctx The 2D canvas context to draw on
-   * @param item The item to draw a snap guide for
-   * @param shape The shape of the snap guide to draw
-   * @todo Update to align snapping with boundingRect
-   * @todo Shapes
-   */
   drawSnapGuide(
     ctx: CanvasRenderingContext2D,
     item: Positionable,
@@ -6193,16 +6060,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * draws a link between two points
-   * @param ctx Canvas 2D rendering context
-   * @param a start pos
-   * @param b end pos
-   * @param link the link object with all the link info
    * @param skip_border ignore the shadow of the link
    * @param flow show flow animation (for events)
-   * @param color the color for the link
-   * @param start_dir the direction enum
-   * @param end_dir the direction enum
    */
   renderLink(
     ctx: CanvasRenderingContext2D,
@@ -6227,7 +6086,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       startControl?: Readonly<Point>
       /** Offset of the bezier curve control point from {@link b point b} (input side) */
       endControl?: Readonly<Point>
-      /** Number of sublines (useful to represent vec3 or rgb) @todo If implemented, refactor calculations out of the loop */
       num_sublines?: number
       /** Whether this is a floating link segment */
       disabled?: boolean
@@ -6293,11 +6151,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     ctx.globalAlpha = 1
   }
 
-  /**
-   * draws the widgets stored inside a node
-   * @deprecated Use {@link LGraphNode.drawWidgets} instead.
-   * @remarks Currently there are extensions hijacking this function, so we cannot remove it.
-   */
+  /** @deprecated Use {@link LGraphNode.drawWidgets} instead. */
   drawNodeWidgets(
     node: LGraphNode,
     _posY: null,
@@ -6309,9 +6163,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     })
   }
 
-  /**
-   * draws every group area in the background
-   */
   drawGroups(_canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): void {
     if (!this.graph) return
 
@@ -6379,9 +6230,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   onNodeSelectionChange(): void {}
 
-  /**
-   * Determines the furthest nodes in each direction for the currently selected nodes
-   */
   boundaryNodesForSelection(): NullableProperties<IBoundaryNodes> {
     return LGraphCanvas.getBoundaryNodes(selectedCanvasNodes(this))
   }
@@ -8517,17 +8365,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
   }
 
-  /**
-   * Starts an animation to fit the view around the specified selection of nodes.
-   * @param bounds The bounds to animate the view to, defined by a rectangle.
-   */
   animateToBounds(bounds: ReadOnlyRect, options: AnimationOptions = {}) {
     const setDirty = () => this.setDirty(true, true)
     this.ds.animateToBounds(bounds, setDirty, options)
   }
 
   /**
-   * Fits the view to the selected nodes with animation.
    * If nothing is selected, the view is fitted around all items in the graph.
    */
   fitViewToSelectionAnimated(options: AnimationOptions = {}) {
@@ -8544,7 +8387,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.ds.animateToBounds(bounds, setDirty, options)
   }
 
-  /** Moves each node to its given position. */
   applyNodePositions(positions: NewNodePosition[]): void {
     for (const { node, newPos } of positions) {
       node.setPos(newPos.x, newPos.y)
@@ -8552,7 +8394,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * Custom JSON serialization to prevent circular reference errors.
    * LGraphCanvas should not be serialized directly - serialize the graph instead.
    */
   toJSON(): { ds: { scale: number; offset: [number, number] } } {

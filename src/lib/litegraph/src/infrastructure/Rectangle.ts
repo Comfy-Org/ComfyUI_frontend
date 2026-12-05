@@ -9,14 +9,6 @@ import { isInRectangle } from '@/lib/litegraph/src/measure'
 
 /**
  * A rectangle, represented as a float64 array of 4 numbers: [x, y, width, height].
- *
- * This class is a subclass of Float64Array, and so has all the methods of that class.  Notably,
- * {@link Rectangle.from} can be used to convert a {@link ReadOnlyRect}. Typing of this however,
- * is broken due to the base TS lib returning Float64Array rather than `this`.
- *
- * Sub-array properties ({@link Float64Array.subarray}):
- * - {@link pos}: The position of the top-left corner of the rectangle.
- * - {@link size}: The size of the rectangle.
  */
 export class Rectangle extends Float64Array {
   private _pos: Float64Array<ArrayBuffer> | undefined
@@ -40,13 +32,7 @@ export class Rectangle extends Float64Array {
     return new Rectangle(x, y, width, height)
   }
 
-  /**
-   * Creates a new rectangle positioned at the given centre, with the given width/height.
-   * @param centre The centre of the rectangle, as an `[x, y]` point
-   * @param width The width of the rectangle
-   * @param height The height of the rectangle.  Default: {@link width}
-   * @returns A new rectangle whose centre is at {@link x}
-   */
+  /** @param height The height of the rectangle.  Default: {@link width} */
   static fromCentre(
     [x, y]: Readonly<Point>,
     width: number,
@@ -102,7 +88,6 @@ export class Rectangle extends Float64Array {
     this[3] = value[1]
   }
 
-  /** The x co-ordinate of the top-left corner of this rectangle. */
   get x() {
     return this[0]
   }
@@ -111,7 +96,6 @@ export class Rectangle extends Float64Array {
     this[0] = value
   }
 
-  /** The y co-ordinate of the top-left corner of this rectangle. */
   get y() {
     return this[1]
   }
@@ -120,7 +104,6 @@ export class Rectangle extends Float64Array {
     this[1] = value
   }
 
-  /** The width of this rectangle. */
   get width() {
     return this[2]
   }
@@ -129,7 +112,6 @@ export class Rectangle extends Float64Array {
     this[2] = value
   }
 
-  /** The height of this rectangle. */
   get height() {
     return this[3]
   }
@@ -138,7 +120,6 @@ export class Rectangle extends Float64Array {
     this[3] = value
   }
 
-  /** The x co-ordinate of the left edge of this rectangle. */
   get left() {
     return this[0]
   }
@@ -147,7 +128,6 @@ export class Rectangle extends Float64Array {
     this[0] = value
   }
 
-  /** The y co-ordinate of the top edge of this rectangle. */
   get top() {
     return this[1]
   }
@@ -156,7 +136,6 @@ export class Rectangle extends Float64Array {
     this[1] = value
   }
 
-  /** The x co-ordinate of the right edge of this rectangle. */
   get right() {
     return this[0] + this[2]
   }
@@ -165,7 +144,6 @@ export class Rectangle extends Float64Array {
     this[0] = value - this[2]
   }
 
-  /** The y co-ordinate of the bottom edge of this rectangle. */
   get bottom() {
     return this[1] + this[3]
   }
@@ -174,20 +152,14 @@ export class Rectangle extends Float64Array {
     this[1] = value - this[3]
   }
 
-  /** The x co-ordinate of the centre of this rectangle. */
   get centreX() {
     return this[0] + this[2] * 0.5
   }
 
-  /** The y co-ordinate of the centre of this rectangle. */
   get centreY() {
     return this[1] + this[3] * 0.5
   }
 
-  /**
-   * Updates the rectangle to the values of {@link rect}.
-   * @param rect The rectangle to update to.
-   */
   updateTo(rect: ReadOnlyRect) {
     this[0] = rect[0]
     this[1] = rect[1]
@@ -195,32 +167,18 @@ export class Rectangle extends Float64Array {
     this[3] = rect[3]
   }
 
-  /**
-   * Checks if the point [{@link x}, {@link y}] is inside this rectangle.
-   * @param x The x-coordinate to check
-   * @param y The y-coordinate to check
-   * @returns `true` if the point is inside this rectangle, otherwise `false`.
-   */
   containsXy(x: number, y: number): boolean {
     const [left, top, width, height] = this
     return x >= left && x < left + width && y >= top && y < top + height
   }
 
-  /**
-   * Checks if {@link point} is inside this rectangle.
-   * @param point The point to check
-   * @returns `true` if {@link point} is inside this rectangle, otherwise `false`.
-   */
   containsPoint([x, y]: Readonly<Point>): boolean {
     const [left, top, width, height] = this
     return x >= left && x < left + width && y >= top && y < top + height
   }
 
   /**
-   * Checks if {@link other} is a smaller rectangle inside this rectangle.
    * One **must** be larger than the other; identical rectangles are not considered to contain each other.
-   * @param other The rectangle to check
-   * @returns `true` if {@link other} is inside this rectangle, otherwise `false`.
    */
   containsRect(other: ReadOnlyRect): boolean {
     const { right, bottom } = this
@@ -242,11 +200,6 @@ export class Rectangle extends Float64Array {
     )
   }
 
-  /**
-   * Checks if {@link rect} overlaps with this rectangle.
-   * @param rect The rectangle to check
-   * @returns `true` if {@link rect} overlaps with this rectangle, otherwise `false`.
-   */
   overlaps(rect: ReadOnlyRect): boolean {
     return (
       this.x < rect[0] + rect[2] &&
@@ -257,9 +210,6 @@ export class Rectangle extends Float64Array {
   }
 
   /**
-   * Finds the corner (if any) of this rectangle that contains the point [{@link x}, {@link y}].
-   * @param x The x-coordinate to check
-   * @param y The y-coordinate to check
    * @param cornerSize Each corner is treated as an inset square with this width and height.
    * @returns The compass direction of the corner that contains the point, or `undefined` if the point is not in any corner.
    */
@@ -274,12 +224,10 @@ export class Rectangle extends Float64Array {
     if (this.isInBottomRightCorner(x, y, cornerSize)) return 'SE'
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the top-left corner of this rectangle, otherwise `false`. */
   isInTopLeftCorner(x: number, y: number, cornerSize: number): boolean {
     return isInRectangle(x, y, this.x, this.y, cornerSize, cornerSize)
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the top-right corner of this rectangle, otherwise `false`. */
   isInTopRightCorner(x: number, y: number, cornerSize: number): boolean {
     return isInRectangle(
       x,
@@ -291,7 +239,6 @@ export class Rectangle extends Float64Array {
     )
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the bottom-left corner of this rectangle, otherwise `false`. */
   isInBottomLeftCorner(x: number, y: number, cornerSize: number): boolean {
     return isInRectangle(
       x,
@@ -303,7 +250,6 @@ export class Rectangle extends Float64Array {
     )
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the bottom-right corner of this rectangle, otherwise `false`. */
   isInBottomRightCorner(x: number, y: number, cornerSize: number): boolean {
     return isInRectangle(
       x,
@@ -315,12 +261,10 @@ export class Rectangle extends Float64Array {
     )
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the top edge of this rectangle, otherwise `false`. */
   isInTopEdge(x: number, y: number, edgeSize: number): boolean {
     return isInRectangle(x, y, this.x, this.y, this.width, edgeSize)
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the bottom edge of this rectangle, otherwise `false`. */
   isInBottomEdge(x: number, y: number, edgeSize: number): boolean {
     return isInRectangle(
       x,
@@ -332,12 +276,10 @@ export class Rectangle extends Float64Array {
     )
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the left edge of this rectangle, otherwise `false`. */
   isInLeftEdge(x: number, y: number, edgeSize: number): boolean {
     return isInRectangle(x, y, this.x, this.y, edgeSize, this.height)
   }
 
-  /** @returns `true` if the point [{@link x}, {@link y}] is in the right edge of this rectangle, otherwise `false`. */
   isInRightEdge(x: number, y: number, edgeSize: number): boolean {
     return isInRectangle(
       x,
@@ -354,12 +296,10 @@ export class Rectangle extends Float64Array {
     return [this.centreX, this.centreY]
   }
 
-  /** @returns The area of this rectangle. */
   getArea(): number {
     return this.width * this.height
   }
 
-  /** @returns The perimeter of this rectangle. */
   getPerimeter(): number {
     return 2 * (this.width + this.height)
   }
@@ -389,7 +329,6 @@ export class Rectangle extends Float64Array {
     return [this[0] - x, this[1] - y]
   }
 
-  /** Resizes the rectangle without moving it, setting its top-left corner to [{@link x}, {@link y}]. */
   resizeTopLeft(x1: number, y1: number) {
     this[2] += this[0] - x1
     this[3] += this[1] - y1
@@ -398,7 +337,6 @@ export class Rectangle extends Float64Array {
     this[1] = y1
   }
 
-  /** Resizes the rectangle without moving it, setting its bottom-left corner to [{@link x}, {@link y}]. */
   resizeBottomLeft(x1: number, y2: number) {
     this[2] += this[0] - x1
     this[3] = y2 - this[1]
@@ -406,7 +344,6 @@ export class Rectangle extends Float64Array {
     this[0] = x1
   }
 
-  /** Resizes the rectangle without moving it, setting its top-right corner to [{@link x}, {@link y}]. */
   resizeTopRight(x2: number, y1: number) {
     this[2] = x2 - this[0]
     this[3] += this[1] - y1
@@ -414,7 +351,6 @@ export class Rectangle extends Float64Array {
     this[1] = y1
   }
 
-  /** Resizes the rectangle without moving it, setting its bottom-right corner to [{@link x}, {@link y}]. */
   resizeBottomRight(x2: number, y2: number) {
     this[2] = x2 - this[0]
     this[3] = y2 - this[1]
@@ -438,7 +374,6 @@ export class Rectangle extends Float64Array {
     return new Rectangle(this[0], this[1], this[2], this[3])
   }
 
-  /** Alias of {@link export}. */
   toArray() {
     return this.export()
   }

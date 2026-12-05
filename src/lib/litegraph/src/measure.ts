@@ -10,12 +10,6 @@ import {
   hasFlag
 } from '@comfyorg/graph-model/globalEnums'
 
-/**
- * Calculates the distance between two points (2D vector)
- * @param a Point a as `x, y`
- * @param b Point b as `x, y`
- * @returns Distance between point {@link a} & {@link b}
- */
 export function distance(a: Readonly<Point>, b: Readonly<Point>): number {
   return Math.sqrt(
     (b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])
@@ -59,19 +53,9 @@ export function isInRect(x: number, y: number, rect: ReadOnlyRect): boolean {
 }
 
 /**
- * Determines whether a point (`x, y`) is inside a rectangle.
- *
- * This is the original litegraph implementation.  It returns `false` if `x` is equal to `left`, or `y` is equal to `top`.
+ * It returns `false` if `x` is equal to `left`, or `y` is equal to `top`.
  * @deprecated
  * Use {@link isInRectangle} to match inclusive of top left.
- * This function returns a false negative when an integer point (e.g. pixel) is on the leftmost or uppermost edge of a rectangle.
- * @param x Point x
- * @param y Point y
- * @param left Rect x
- * @param top Rect y
- * @param width Rect width
- * @param height Rect height
- * @returns `true` if the point is inside the rect, otherwise `false`
  */
 export function isInsideRectangle(
   x: number,
@@ -84,12 +68,6 @@ export function isInsideRectangle(
   return left < x && left + width > x && top < y && top + height > y
 }
 
-/**
- * Determines if two rectangles have any overlap
- * @param a Rectangle A as `x, y, width, height`
- * @param b Rectangle B as `x, y, width, height`
- * @returns `true` if rectangles overlap, otherwise `false`
- */
 export function overlapBounding(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
   const aRight = a[0] + a[2]
   const aBottom = a[1] + a[3]

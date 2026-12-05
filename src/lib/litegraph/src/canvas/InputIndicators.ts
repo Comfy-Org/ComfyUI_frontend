@@ -3,16 +3,6 @@ import { isMiddleButtonHeld } from '@/base/pointerUtils'
 
 /**
  * A class that can be added to the render cycle to show pointer / keyboard status symbols.
- *
- * Used to create videos of feature changes.
- *
- * Example usage with ComfyUI_frontend, via console / devtools:
- *
- * ```ts
- * const inputIndicators = new InputIndicators(canvas)
- * // Dispose:
- * inputIndicators.dispose()
- * ```
  */
 export class InputIndicators implements Disposable {
   radius = 8

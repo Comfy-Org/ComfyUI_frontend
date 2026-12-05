@@ -250,9 +250,6 @@ export interface SettingParams<TValue = unknown> extends FormItem {
   hideInVueNodes?: boolean
 }
 
-/**
- * The base form item for rendering in a form.
- */
 export type ServerConfigValue = string | number | boolean | null | undefined
 
 export interface FormItem {

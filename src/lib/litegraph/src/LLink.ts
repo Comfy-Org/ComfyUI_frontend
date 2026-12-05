@@ -230,16 +230,13 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
   _data?: unknown
   /** Centre point of the link, calculated during render only - can be inaccurate */
   _pos: Point
-  /** @todo Clean up - never implemented in comfy. */
   _last_time?: number
-  /** The last canvas 2D path that was used to render this link */
   path?: Path2D
   _centreAngle?: number
 
   _dragging?: boolean
 
   private _color?: CanvasColour | null
-  /** Custom colour for this link only */
   public get color(): CanvasColour | null | undefined {
     return this._color
   }
@@ -306,11 +303,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     )
   }
 
-  /**
-   * LLink static factory: creates a new LLink from the provided data.
-   * @param data Serialised LLink data to create the link from
-   * @returns A new LLink
-   */
   static create(data: SerialisableLLink): LLink {
     return new LLink(
       toLinkId(data.id),
@@ -345,7 +337,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   /**
    * Finds the reroute in the chain after the provided reroute ID.
-   * @param network The network this link belongs to
    * @param linkSegment The starting point of the search (input side).
    * Typically the LLink object itself, but can be any link segment.
    * @param rerouteId The matching reroute will have this set as its {@link parentId}.
@@ -362,12 +353,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
       ?.findNextReroute(rerouteId)
   }
 
-  /**
-   * Gets the origin node of a link.
-   * @param network The network to search
-   * @param linkId The ID of the link to get the origin node of
-   * @returns The origin node of the link, or `undefined` if the link is not found or the origin node is not found
-   */
   static getOriginNode(
     network: BasicReadonlyNetwork,
     linkId: LinkId
@@ -376,12 +361,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     return network.getNodeById(id) ?? undefined
   }
 
-  /**
-   * Gets the target node of a link.
-   * @param network The network to search
-   * @param linkId The ID of the link to get the target node of
-   * @returns The target node of the link, or `undefined` if the link is not found or the target node is not found
-   */
   static getTargetNode(
     network: BasicReadonlyNetwork,
     linkId: LinkId
@@ -390,15 +369,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     return network.getNodeById(id) ?? undefined
   }
 
-  /**
-   * Resolves a link ID to the link, node, and slot objects.
-   * @param linkId The {@link id} of the link to resolve
-   * @param network The link network to search
-   * @returns An object containing the input and output nodes, as well as the input and output slots.
-   * @remarks This method is heavier than others; it will always resolve all objects.
-   * Whilst the performance difference should in most cases be negligible,
-   * it is recommended to use simpler methods where appropriate.
-   */
   static resolve(
     linkId: LinkId | null | undefined,
     network: BasicReadonlyNetwork
@@ -406,14 +376,7 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     return network.getLink(linkId)?.resolve(network)
   }
 
-  /**
-   * Resolves a list of link IDs to the link, node, and slot objects.
-   * Discards invalid link IDs.
-   * @param linkIds An iterable of link {@link id}s to resolve
-   * @param network The link network to search
-   * @returns An array of resolved connections.  If a link is not found, it is not included in the array.
-   * @see {@link LLink.resolve}
-   */
+  /** Discards invalid link IDs. */
   static resolveMany(
     linkIds: Iterable<LinkId>,
     network: BasicReadonlyNetwork
@@ -426,14 +389,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     return resolved
   }
 
-  /**
-   * Resolves the primitive ID values stored in the link to the referenced objects.
-   * @param network The link network to search
-   * @returns An object containing the input and output nodes, as well as the input and output slots.
-   * @remarks This method is heavier than others; it will always resolve all objects.
-   * Whilst the performance difference should in most cases be negligible,
-   * it is recommended to use simpler methods where appropriate.
-   */
   resolve(network: BasicReadonlyNetwork): ResolvedConnection {
     const inputNode =
       this.target_id === UNASSIGNED_NODE_ID
@@ -499,36 +454,19 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
     }
   }
 
-  /**
-   * Checks if the specified node id and output index are this link's origin (output side).
-   * @param nodeId ID of the node to check
-   * @param outputIndex The array index of the node output
-   * @returns `true` if the origin matches, otherwise `false`.
-   */
   hasOrigin(nodeId: SerializedNodeId, outputIndex: number): boolean {
     return (
       this.origin_id === toNodeId(nodeId) && this.origin_slot === outputIndex
     )
   }
 
-  /**
-   * Checks if the specified node id and input index are this link's target (input side).
-   * @param nodeId ID of the node to check
-   * @param inputIndex The array index of the node input
-   * @returns `true` if the target matches, otherwise `false`.
-   */
   hasTarget(nodeId: SerializedNodeId, inputIndex: number): boolean {
     return (
       this.target_id === toNodeId(nodeId) && this.target_slot === inputIndex
     )
   }
 
-  /**
-   * Creates a floating link from this link.
-   * @param slotType The side of the link that is still connected
-   * @param parentId The parent reroute ID of the link
-   * @returns A new LLink that is floating
-   */
+  /** @param slotType The side of the link that is still connected */
   toFloating(slotType: 'input' | 'output', parentId: RerouteId): LLink {
     const exported = this.asSerialisable()
     exported.id = toLinkId(-1)
@@ -547,7 +485,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   /**
    * Disconnects a link and removes it from the graph, cleaning up any reroutes that are no longer used
-   * @param network The container (LGraph) where reroutes should be updated
    * @param keepReroutes If `undefined`, reroutes will be automatically removed if no links remain.
    * If `input` or `output`, reroutes will not be automatically removed, and retain a connection to the input or output, respectively.
    */
@@ -595,7 +532,6 @@ export class LLink implements LinkSegment, Serialisable<SerialisableLLink> {
 
   /**
    * @deprecated Prefer {@link LLink.asSerialisable} (returns an object, not an array)
-   * @returns An array representing this LLink
    */
   serialize(): SerialisedLLinkArray {
     return [

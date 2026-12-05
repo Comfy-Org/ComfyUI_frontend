@@ -53,7 +53,6 @@ import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 export interface DrawWidgetOptions {
   /** The width of the node where this widget will be displayed. */
   width: number
-  /** Synonym for "low quality". */
   showText?: boolean
   /** Transient image source for preview widgets rendered on behalf of another node (e.g. subgraph promotion). */
   previewImages?: HTMLImageElement[]
@@ -115,7 +114,6 @@ export interface WidgetEventOptions {
   canvas: LGraphCanvas
 }
 
-/** A value write from code rather than a pointer event may lack the event and the canvas. */
 export type WidgetValueOptions = Pick<WidgetEventOptions, 'node'> &
   Partial<Pick<WidgetEventOptions, 'e' | 'canvas'>>
 
@@ -132,11 +130,8 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   static margin = 15
   /** From widget edge to tip of arrow button */
   static arrowMargin = 6
-  /** Arrow button width */
   static arrowWidth = 10
-  /** Absolute minimum display width of widget values */
   static minValueWidth = 42
-  /** Minimum gap between label and value */
   static labelValueGap = 5
 
   declare computedHeight?: number
@@ -144,7 +139,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   computeLayoutSize?(node: LGraphNode): WidgetLayoutSize
 
   private _node: LGraphNode
-  /** The node that this widget belongs to. */
   get node() {
     return this._node
   }
@@ -634,13 +628,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     return this.y + this.height * 0.7
   }
 
-  /**
-   * Draws the widget
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   * @remarks Not naming this `draw` as `draw` conflicts with the `draw` method in
-   * custom widgets.
-   */
   abstract drawWidget(
     ctx: CanvasRenderingContext2D,
     options: DrawWidgetOptions
@@ -649,8 +636,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   /**
    * Draws the standard widget shape - elongated capsule. The path of the widget shape is not
    * cleared, and may be used for further drawing.
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
    * @remarks Leaves {@link ctx} dirty.
    */
   protected drawWidgetShape(
@@ -674,12 +659,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     if (showText && !this.computedDisabled) ctx.stroke()
   }
 
-  /**
-   * Draws a placeholder for widgets that only have a Vue implementation.
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   * @param label The label to display (e.g., "ImageCrop", "BoundingBox")
-   */
   protected drawVueOnlyWarning(
     ctx: CanvasRenderingContext2D,
     { width }: DrawWidgetOptions,
@@ -712,7 +691,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   /**
    * Draws only the widget's name for a row whose control is suppressed by an
    * upstream connection. The connected input slot dot is drawn separately by
-   * slot rendering. Called from LGraphNode via toConcreteWidget.
+   * slot rendering.
    */
   drawSuppressedRowLabel(
     ctx: CanvasRenderingContext2D,
@@ -730,10 +709,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     drawTextInArea({ ctx, text: this.displayName, area, align: 'left' })
   }
 
-  /**
-   * A shared routine for drawing a label and value as text, truncated
-   * if they exceed the available width.
-   */
   protected drawTruncatingText({
     ctx,
     width,
@@ -790,23 +765,10 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     drawTextInArea({ ctx, text: _displayValue, area, align: 'right' })
   }
 
-  /**
-   * Handles the click event for the widget
-   * @param options The options for handling the click event
-   */
   abstract onClick(options: WidgetEventOptions): void
 
-  /**
-   * Handles the drag event for the widget
-   * @param options The options for handling the drag event
-   */
   onDrag?(options: WidgetEventOptions): void
 
-  /**
-   * Sets the value of the widget
-   * @param value The value to set
-   * @param options The options for setting the value
-   */
   setValue(
     value: TWidget['value'],
     { e, node, canvas }: WidgetValueOptions = { node: this.node }

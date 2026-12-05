@@ -36,10 +36,8 @@ interface LegacyMouseEvent {
   click_time?: number
 }
 
-/** PointerEvent with canvasX/Y and deltaX/Y properties */
 export interface CanvasPointerEvent extends PointerEvent, CanvasMouseEvent {}
 
-/** MouseEvent with canvasX/Y and deltaX/Y properties */
 export interface CanvasMouseEvent
   extends MouseEvent, Readonly<CanvasPointerExtensions>, LegacyMouseEvent {}
 
@@ -77,9 +75,6 @@ interface NodeDoubleClickEventDetail extends OriginalEvent {
   node: LGraphNode
 }
 
-/**
- * An object that can be hovered over.
- */
 export interface Hoverable extends HasBoundingRect {
   readonly boundingRect: Rectangle
   isPointerOver: boolean

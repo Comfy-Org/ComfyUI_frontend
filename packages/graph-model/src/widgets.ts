@@ -30,7 +30,6 @@ export type { NodeBindable } from './nodeBindable'
 export const CONFIG = Symbol()
 export const GET_CONFIG = Symbol()
 
-/** Identifies the widget a slot is linked to. */
 export interface IWidgetLocator {
   name: string
   type?: string
@@ -52,13 +51,11 @@ export interface IWidgetOptions<TValues = unknown> {
    * The legacy step is scaled up by 10x in the legacy frontend logic.
    */
   step?: number
-  /** The step value for numeric widgets. */
   step2?: number
 
   y?: number
   multiline?: boolean
   property?: string
-  /** If `true`, an input socket will not be created for this widget. */
   socketless?: boolean
   surfaces?: WidgetSurfaces
   /** @deprecated This key stays supported for third-party widgets. */
@@ -66,39 +63,27 @@ export interface IWidgetOptions<TValues = unknown> {
   /**
    * If `true`, the widget still renders on the node but is omitted from the
    * right side panel. Unlike {@link IWidgetOptions.canvasOnly}, the node body
-   * keeps rendering it via the Vue renderer. Used for widgets that hold
-   * non-syncable state (e.g. a Three.js viewport) where a second instance in
-   * the panel would diverge from the one on the node.
+   * keeps rendering it via the Vue renderer.
    */
   hideInPanel?: boolean
-  /** Used as a temporary override for determining the asset type in vue mode*/
   nodeType?: string
 
   /**
    * Whether the widget value should be included in the API prompt sent to
-   * the backend for execution. Checked by {@link executionUtil} when
-   * building the prompt payload.
+   * the backend for execution.
    *
    * This is distinct from {@link IBaseWidget.serialize}, which controls
    * whether the value is persisted in the workflow JSON file.
    *
    * @default true
-   * @see IBaseWidget.serialize — workflow persistence
    */
   serialize?: boolean
-  /**
-   * Rounding value for numeric float widgets.
-   */
   round?: number
-  /**
-   * The minimum size of the node if the widget is present.
-   */
   minNodeSize?: Size
 
   advanced?: boolean
 
   values?: TValues
-  /** Optional function to format values for display (e.g., hash → human-readable name) */
   getOptionLabel?: (value?: string | null) => string
   callback?: IWidget['callback']
   iconClass?: string
@@ -138,9 +123,6 @@ export interface IWidgetAssetOptions extends IWidgetOptions {
 }
 
 /**
- * A widget for a node.
- * All types are based on IBaseWidget - additions can be made there or directly on individual types.
- *
  * Implemented as a discriminative union of widget types, so this type itself cannot be extended.
  * Recommend declaration merging any properties that use IWidget (e.g. {@link LGraphNode.widgets}) with a new type alias.
  * @see ICustomWidget
@@ -186,7 +168,6 @@ export interface IBooleanWidget extends IBaseWidget<boolean, 'toggle'> {
   value: boolean
 }
 
-/** Any widget that uses a numeric backing */
 export interface INumericWidget extends IBaseWidget<number, 'number'> {
   type: 'number'
   value: number
@@ -221,7 +202,6 @@ export interface IKnobWidget extends IBaseWidget<
   options: IWidgetKnobOptions
 }
 
-/** Avoids the type issues with the legacy IComboWidget type */
 export interface IStringComboWidget extends IBaseWidget<
   string,
   'combo',
@@ -236,7 +216,6 @@ export type ComboWidgetValues =
   | Record<string, string>
   | ((widget?: IComboWidget, node?: LGraphNode) => (string | number)[])
 
-/** A combo-box widget (dropdown, select, etc) */
 export interface IComboWidget extends IBaseWidget<
   string | number,
   'combo',
@@ -246,7 +225,6 @@ export interface IComboWidget extends IBaseWidget<
   value: string | number
 }
 
-/** A widget with a string value */
 export interface IStringWidget extends IBaseWidget<
   string,
   'string' | 'text',
@@ -270,14 +248,12 @@ interface ICustomWidget extends IBaseWidget<string | object, 'custom'> {
   value: string | object
 }
 
-/** File upload widget for selecting and uploading files */
 export interface IFileUploadWidget extends IBaseWidget<string, 'fileupload'> {
   type: 'fileupload'
   value: string
   label?: string
 }
 
-/** Color picker widget for selecting colors */
 export interface IColorWidgetOptions extends IWidgetOptions {
   format?: ColorFormat | 'int'
 }
@@ -291,7 +267,6 @@ export interface IColorWidget extends IBaseWidget<
   value: string | number
 }
 
-/** Markdown widget for displaying formatted text */
 export interface IMarkdownWidget extends IBaseWidget<string, 'markdown'> {
   type: 'markdown'
   value: string
@@ -302,7 +277,6 @@ interface IImageWidget extends IBaseWidget<string, 'image'> {
   value: string
 }
 
-/** Tree select widget for hierarchical selection */
 export interface ITreeSelectWidget extends IBaseWidget<
   string | string[],
   'treeselect'
@@ -311,7 +285,6 @@ export interface ITreeSelectWidget extends IBaseWidget<
   value: string | string[]
 }
 
-/** Multi-select widget for selecting multiple options */
 export interface IMultiSelectWidget extends IBaseWidget<
   string[],
   'multiselect'
@@ -320,19 +293,16 @@ export interface IMultiSelectWidget extends IBaseWidget<
   value: string[]
 }
 
-/** Chart widget for displaying data visualizations */
 export interface IChartWidget extends IBaseWidget<object, 'chart'> {
   type: 'chart'
   value: object
 }
 
-/** Gallery widget for displaying multiple images */
 export interface IGalleriaWidget extends IBaseWidget<string[], 'galleria'> {
   type: 'galleria'
   value: string[]
 }
 
-/** Image comparison widget for comparing two images side by side */
 export interface IImageCompareWidget extends IBaseWidget<
   string[],
   'imagecompare'
@@ -341,7 +311,6 @@ export interface IImageCompareWidget extends IBaseWidget<
   value: string[]
 }
 
-/** Select button widget for selecting from a group of buttons */
 export interface ISelectButtonWidget extends IBaseWidget<
   string,
   'selectbutton',
@@ -351,7 +320,6 @@ export interface ISelectButtonWidget extends IBaseWidget<
   value: string
 }
 
-/** Textarea widget for multi-line text input */
 export interface ITextareaWidget extends IBaseWidget<string, 'textarea'> {
   type: 'textarea'
   value: string
@@ -366,13 +334,11 @@ export interface IAssetWidget extends IBaseWidget<
   value: string
 }
 
-/** Image crop widget for cropping image */
 export interface IImageCropWidget extends IBaseWidget<Bounds, 'imagecrop'> {
   type: 'imagecrop'
   value: Bounds
 }
 
-/** Bounding box widget for defining regions with numeric inputs */
 export interface IBoundingBoxWidget extends IBaseWidget<Bounds, 'boundingbox'> {
   type: 'boundingbox'
   value: Bounds
@@ -504,8 +470,6 @@ export interface IResolutionPreviewWidget extends IBaseWidget<
 }
 
 /**
- * Valid widget types.  TS cannot provide easily extensible type safety for this at present.
- * Override linkedWidgets[]
  * Values not in this list will not result in litegraph errors, however they will be treated the same as "custom".
  */
 export type TWidgetType = IWidget['type']
@@ -537,9 +501,6 @@ export type WidgetSizing =
 
 /**
  * The base type for all widgets.  Should not be implemented directly.
- * @template TValue The type of value this widget holds.
- * @template TType A string designating the type of widget, e.g. "toggle" or "string".
- * @template TOptions The options for this widget.
  * @see IWidget
  */
 export interface IBaseWidget<
@@ -559,39 +520,27 @@ export interface IBaseWidget<
   syncLiveDisabled?(): void
 
   label?: string
-  /** Widget type (see {@link TWidgetType}) */
   type: TType
   value?: TValue
 
   /**
    * Whether the widget value is persisted in the workflow JSON
-   * (`widgets_values`). Checked by {@link LGraphNode.serialize} and
-   * {@link LGraphNode.configure}.
+   * (`widgets_values`).
    *
    * This is distinct from {@link IWidgetOptions.serialize}, which controls
    * whether the value is included in the API prompt sent for execution.
    *
    * @default true
-   * @see IWidgetOptions.serialize — API prompt inclusion
    */
   serialize?: boolean
 
-  /**
-   * The computed height of the widget. Used by customized node resize logic.
-   * See scripts/domWidget.ts for more details.
-   * @readonly [Computed] This property is computed by the node.
-   */
+  /** @readonly [Computed] This property is computed by the node. */
   computedHeight?: number
 
-  /**
-   * The starting y position of the widget after layout.
-   * @readonly [Computed] This property is computed by the node.
-   */
+  /** @readonly [Computed] This property is computed by the node. */
   y: number
 
   /**
-   * The y position of the widget after drawing (rendering).
-   * @readonly [Computed] This property is computed by the node.
    * @deprecated There is no longer dynamic y adjustment on rendering anymore.
    * Use {@link IBaseWidget.y} instead.
    */
@@ -624,8 +573,7 @@ export interface IBaseWidget<
 
   /**
    * Canonical visibility component backing the `hidden` / `advanced` /
-   * `options.hideInPanel` facades. Present on concrete widgets; absent on
-   * legacy POJO widgets that have not been adopted yet.
+   * `options.hideInPanel` facades. Absent on legacy POJO widgets.
    */
   readonly visibility?: WidgetVisibilityComponent
 
@@ -639,27 +587,13 @@ export interface IBaseWidget<
     e?: CanvasPointerEvent
   ): void
 
-  /**
-   * Simple callback for pointer events, allowing custom widgets to events relevant to them.
-   * @param event The pointer event that triggered this callback
-   * @param pointerOffset Offset of the pointer relative to {@link node.pos}
-   * @param node The node this widget belongs to
-   * @todo Expose CanvasPointer API to custom widgets
-   */
+  /** @param pointerOffset Offset of the pointer relative to {@link node.pos} */
   mouse?(
     event: CanvasPointerEvent,
     pointerOffset: Point,
     node: LGraphNode
   ): boolean
-  /**
-   * Draw the widget.
-   * @param ctx The canvas context to draw on.
-   * @param node The node this widget belongs to.
-   * @param widget_width The width of the widget.
-   * @param y The y position of the widget.
-   * @param H The height of the widget.
-   * @param lowQuality Whether to draw the widget in low quality.
-   */
+  /** @param H The height of the widget. */
   draw?(
     ctx: CanvasRenderingContext2D,
     node: LGraphNode,
@@ -673,23 +607,12 @@ export interface IBaseWidget<
    * Compatibility method for widgets implementing the draw
    * method when displayed in non-canvas renderers.
    * Set by the current renderer implementation.
-   * When called, performs a draw operation.
    */
   triggerDraw?: () => void
 
-  /**
-   * Compute the size of the widget. Overrides {@link IBaseWidget.computeSize}.
-   * @param width The width of the widget.
-   * @deprecated Use {@link IBaseWidget.computeLayoutSize} instead.
-   * @returns The size of the widget.
-   */
+  /** @deprecated Use {@link IBaseWidget.computeLayoutSize} instead. */
   computeSize?(width?: number): Size
 
-  /**
-   * Compute the layout size of the widget.
-   * @param node The node this widget belongs to.
-   * @returns The layout size of the widget.
-   */
   computeLayoutSize?(this: IBaseWidget, node: LGraphNode): WidgetLayoutSize
 
   /**
@@ -699,9 +622,6 @@ export interface IBaseWidget<
    * This callback is operated early in the pointerdown logic; actions that prevent it from firing are:
    * - `Ctrl + Drag` Multi-select
    * - `Alt + Click/Drag` Clone node
-   * @param pointer The CanvasPointer handling this event
-   * @param node The node this widget belongs to
-   * @param canvas The LGraphCanvas where this event originated
    * @returns Returning `true` from this callback forces Litegraph to ignore the event and
    * not process it any further.
    */
@@ -719,9 +639,6 @@ export interface IBaseWidget<
     index: number
   ): unknown
 
-  /**
-   * Refreshes the widget's value or options from its remote source.
-   */
   refresh?(): unknown
 
   dynamicPrompts?: boolean

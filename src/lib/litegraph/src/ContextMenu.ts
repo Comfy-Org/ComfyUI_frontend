@@ -49,10 +49,6 @@ export interface ContextMenu<TValue = unknown> {
   ) => ContextMenu<TValue>
 }
 
-/**
- * ContextMenu from LiteGUI
- */
-
 export class ContextMenu<TValue = unknown> {
   options: IContextMenuOptions<TValue>
   parentMenu?: ContextMenu<TValue>
@@ -66,11 +62,7 @@ export class ContextMenu<TValue = unknown> {
   controller: AbortController = new AbortController()
 
   /**
-   * @todo Interface for values requires functionality change - currently accepts
-   * an array of strings, functions, objects, nulls, or undefined.
-   * @param values (allows object { title: "Nice text", callback: function ... })
-   * @param options [optional] Some options:\
-   * - title: title to show on top of the menu
+   * @param options
    * - callback: function to call when an option is clicked, it receives the item information
    * - ignore_item_callbacks: ignores the callback inside the item, it just calls the options.callback
    * - event: you can pass a MouseEvent, this way the ContextMenu appears in that position
@@ -227,9 +219,6 @@ export class ContextMenu<TValue = unknown> {
 
   /**
    * Checks if {@link node} is inside this context menu or any of its submenus
-   * @param node The {@link Node} to check
-   * @param visited A set of visited menus to avoid circular references
-   * @returns `true` if {@link node} is inside this context menu or any of its submenus
    */
   containsNode(node: Node, visited: Set<this> = new Set()): boolean {
     if (visited.has(this)) return false
@@ -406,7 +395,7 @@ export class ContextMenu<TValue = unknown> {
     this.current_submenu?.close(e, true)
   }
 
-  /** @deprecated Likely unused, however code search was inconclusive (too many results to check by hand). */
+  /** @deprecated Likely unused. */
   static trigger(
     element: HTMLDivElement,
     event_name: string,

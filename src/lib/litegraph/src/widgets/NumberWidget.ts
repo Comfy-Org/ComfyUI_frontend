@@ -75,10 +75,6 @@ export class NumberWidget
     )
   }
 
-  /**
-   * Handles drag events for the number widget
-   * @param options The options for handling the drag event
-   */
   override onDrag({ e, node, canvas }: WidgetEventOptions) {
     const width = this.width || node.width
     const x = e.canvasX - node.pos[0]

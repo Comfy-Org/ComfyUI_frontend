@@ -12,29 +12,18 @@ export interface BaseDOMWidget<
   value: V
   callback?: (value: V) => void
 
-  /** The unique ID of the widget. */
   readonly id: string
-  /** The node that the widget belongs to. */
   readonly node: LGraphNode
-  /** Whether the widget is visible. */
   isVisible(): boolean
-  /** The margin of the widget. */
   margin: number
 }
 
-/**
- * A DOM widget that wraps a custom HTML element as a litegraph widget.
- */
 export interface DOMWidget<
   T extends HTMLElement,
   V extends object | string
 > extends BaseDOMWidget<V> {
   element: T
-  /**
-   * @deprecated Legacy property used by some extensions for customtext
-   * (textarea) widgets. Use {@link element} instead as it provides the same
-   * functionality and works for all DOMWidget types.
-   */
+  /** @deprecated Use {@link element} instead. */
   inputEl?: T
 }
 
@@ -67,11 +56,7 @@ export interface DOMWidgetOptions<
   onDraw?: (widget: BaseDOMWidget<V>) => void
   margin?: number
   /**
-   * @deprecated Use `afterResize` instead. This callback is a legacy API
-   * that fires before resize happens, but it is no longer supported. Now it
-   * fires after resize happens.
-   * The resize logic has been upstreamed to litegraph in
-   * https://github.com/Comfy-Org/ComfyUI_frontend/pull/2557
+   * @deprecated Use `afterResize` instead. Now it fires after resize happens.
    */
   beforeResize?: (this: BaseDOMWidget<V>, node: LGraphNode) => void
   afterResize?: (this: BaseDOMWidget<V>, node: LGraphNode) => void

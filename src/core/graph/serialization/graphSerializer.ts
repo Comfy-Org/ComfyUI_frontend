@@ -35,7 +35,6 @@ type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
 >
 
-/** The current `version` of serialised graph and subgraph documents. */
 export const GRAPH_SCHEMA_VERSION = 1
 
 export type SerialisedGraphDocument = SerialisableGraph & GraphDocumentParts

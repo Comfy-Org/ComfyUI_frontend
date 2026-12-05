@@ -30,10 +30,8 @@ export interface SettledCommand {
  * A subscribe response as the checkout reads it. `requiredPayment` is set only
  * by the SDK rail, where `status` is always the settled `subscribed`: it says
  * whether the server had to take a payment from the customer to get there.
- * The legacy path leaves it unset — there a `subscribed` response is a plan
- * that was already active, and the poller it never started is what drew the
- * same line. `operationObserved` is set on the same rail, for the same reason
- * as on `SettledCommand`.
+ * The legacy path leaves it unset. `operationObserved` is set on the same rail,
+ * for the same reason as on `SettledCommand`.
  */
 export interface SettledSubscribeResponse
   extends SubscribeResponse, Partial<SettledCommand> {

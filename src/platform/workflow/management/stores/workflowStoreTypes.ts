@@ -68,10 +68,8 @@ export interface WorkflowStore {
   /** Called once startup tab restoration settles, including when startup fails first. */
   markTabsRestored: () => void
 
-  /** `true` if any subgraph is currently being viewed. */
   isSubgraphActive: boolean
   activeSubgraph: Subgraph | undefined
-  /** Updates the {@link subgraphNamePath} and {@link isSubgraphActive} values. */
   updateActiveGraph: () => void
   executionIdToCurrentId: (id: string) => string | undefined
   nodeIdToNodeLocatorId: (nodeId: NodeId, subgraph?: Subgraph) => NodeLocatorId

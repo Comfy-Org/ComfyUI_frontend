@@ -12,7 +12,6 @@ export interface CreditStop {
   periodChargeUsd?: { monthly: number; yearly: number }
 }
 
-/** A selected slider stop, as emitted by the pricing table's team column. */
 export interface TeamPlanSelection {
   /** Backend stop identifier (e.g. "team_700"), sent on subscribe. Present for
    *  API-sourced stops; absent only for the hardcoded OSS / pre-deploy fallback. */

@@ -12,11 +12,6 @@ export class SliderWidget
 {
   marker?: number
 
-  /**
-   * Draws the widget
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   */
   override drawWidget(
     ctx: CanvasRenderingContext2D,
     { width, showText = true }: DrawWidgetOptions
@@ -63,9 +58,6 @@ export class SliderWidget
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 
-  /**
-   * Handles click events for the slider widget
-   */
   override onClick(options: WidgetEventOptions) {
     if (this.options.read_only) return
 
@@ -82,9 +74,6 @@ export class SliderWidget
     }
   }
 
-  /**
-   * Handles drag events for the slider widget
-   */
   override onDrag(options: WidgetEventOptions) {
     if (this.options.read_only) return false
 

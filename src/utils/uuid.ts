@@ -16,15 +16,8 @@ function getWebCrypto(): Crypto | undefined {
 }
 
 /**
- * Creates a UUIDv4 string.
- * @returns A new UUIDv4 string
  * @throws {UuidGenerationError} When neither {@link crypto.randomUUID} nor
  * {@link crypto.getRandomValues} is available.
- * @remarks
- * Original implementation from https://gist.github.com/jed/982883?permalink_comment_id=852670#gistcomment-852670
- *
- * Prefers the {@link crypto.randomUUID} method if available, falling back to
- * {@link crypto.getRandomValues} for insecure contexts.
  */
 export function createUuidv4(): UUID {
   const webCrypto = getWebCrypto()

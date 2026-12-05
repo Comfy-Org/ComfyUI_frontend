@@ -35,9 +35,6 @@ import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "input" is both an input AND an output.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
- * You have "Subgraph Inputs", because they are coming into the subgraph, which then connect to "node inputs".
- *
  * Functionally, however, when editing a subgraph, that "subgraph input" is the "origin" or "output side" of a link.
  */
 export class SubgraphInput extends SubgraphSlot {
@@ -172,12 +169,6 @@ export class SubgraphInput extends SubgraphSlot {
     return widgets
   }
 
-  /**
-   * Validates that the connection between the new slot and the existing widget is valid.
-   * Used to prevent connections between widgets that are not of the same type.
-   * @param otherWidget The widget to compare to.
-   * @returns `true` if the connection is valid, otherwise `false`.
-   */
   matchesWidget(otherWidget: IBaseWidget): boolean {
     const widget = this._widgetRef?.deref()
     if (!widget) return true
@@ -219,7 +210,6 @@ export class SubgraphInput extends SubgraphSlot {
   }
 
   /**
-   * Checks if this slot is a valid target for a connection from the given slot.
    * For SubgraphInput (which acts as an output inside the subgraph),
    * the fromSlot should be an input slot.
    */

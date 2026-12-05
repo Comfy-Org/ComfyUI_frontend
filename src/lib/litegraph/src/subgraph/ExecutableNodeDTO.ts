@@ -22,9 +22,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 export type ExecutionId = string
 
-/**
- * Interface describing the data transfer objects used when compiling a graph for execution.
- */
 export type ExecutableLGraphNode = Omit<
   ExecutableNodeDTO,
   'graph' | 'node' | 'subgraphNode'
@@ -37,16 +34,11 @@ type ResolvedInput = {
   widgetInfo?: { value: unknown }
 }
 
-/**
- * Concrete implementation of {@link ExecutableLGraphNode}.
- * @remarks This is the class that is used to create the data transfer objects for executable nodes.
- */
 export class ExecutableNodeDTO implements ExecutableLGraphNode {
   applyToGraph?(
     ...args: Parameters<NonNullable<LGraphNode['applyToGraph']>>
   ): ReturnType<NonNullable<LGraphNode['applyToGraph']>>
 
-  /** The graph that this node is a part of. */
   readonly graph: LGraph | Subgraph
 
   /** Own inputs, then ones owned via the subgraph node (`ownerSlot`). */
@@ -105,7 +97,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   constructor(
-    /** The actual node that this DTO wraps. */
     readonly node: LGraphNode | SubgraphNode,
     /** A list of subgraph instance node IDs from the root graph to the containing instance. @see {@link id} */
     readonly subgraphNodePath: readonly SerializedNodeId[],
@@ -187,12 +178,9 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   /**
-   * Resolves the executable node & link IDs for a given input slot.
-   * @param slot The slot index of the input.
    * @param visited Leave empty unless overriding this method.
    * A set of unique IDs, used to guard against infinite recursion.
    * If overriding, ensure that the set is passed on all recursive calls.
-   * @returns The node and the origin ID / slot index of the output.
    */
   resolveInput(
     slot: number,
@@ -270,11 +258,8 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   /**
-   * Determines whether this output is a valid endpoint for a link (non-virtual, non-bypass).
-   * @param slot The slot index of the output.
    * @param type The type of the input
    * @param visited A set of unique IDs to guard against infinite recursion. See {@link resolveInput}.
-   * @returns The node and the origin ID / slot index of the output.
    */
   resolveOutput(
     slot: number,

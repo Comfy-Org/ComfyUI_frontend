@@ -1,8 +1,3 @@
-/**
- * Distribution types and compile-time constants for managing
- * multi-distribution builds (Desktop, Localhost, Cloud)
- */
-
 declare global {
   const __DISTRIBUTION__: 'desktop' | 'localhost' | 'cloud'
   const __IS_NIGHTLY__: boolean

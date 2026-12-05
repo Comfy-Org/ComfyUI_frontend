@@ -15,11 +15,6 @@ export class TextWidget
     this.value = extensionValue(widget.value)?.toString() ?? ''
   }
 
-  /**
-   * Draws the widget
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   */
   override drawWidget(
     ctx: CanvasRenderingContext2D,
     options: DrawWidgetOptions

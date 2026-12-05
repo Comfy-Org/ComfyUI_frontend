@@ -7,9 +7,6 @@ export type EventListeners<T> = {
     | null
 }
 
-/**
- * Has strongly-typed overrides of {@link EventTarget.addEventListener} and {@link EventTarget.removeEventListener}.
- */
 export interface ICustomEventTarget<
   EventMap extends Record<Keys, unknown>,
   Keys extends keyof EventMap & string = keyof EventMap & string
@@ -30,10 +27,6 @@ export interface ICustomEventTarget<
   dispatchEvent(event: never): boolean
 }
 
-/**
- * Capable of dispatching strongly-typed events via {@link dispatch}.
- * Overloads are used to ensure detail param is correctly optional.
- */
 export interface CustomEventDispatcher<
   EventMap extends Record<Keys, unknown>,
   Keys extends keyof EventMap & string = keyof EventMap & string
@@ -56,25 +49,8 @@ export interface CustomEventDispatcher<
  *    }
  *    ```
  *
- * 2. Create an event emitter
+ * 2. Dispatch events
  *    ```ts
- *    // By subclassing
- *    class MyClass extends CustomEventTarget<CustomEventMap> {
- *      // ...
- *    }
- *
- *    // Or simply create an instance:
- *    const events = new CustomEventTarget<CustomEventMap>()
- *    ```
- *
- * 3. Dispatch events
- *    ```ts
- *    // Extended class
- *    const myClass = new MyClass()
- *    myClass.dispatch("my-event", { message: "Hello, world!" })
- *    myClass.dispatch("simple-event")
- *
- *    // Instance
  *    const events = new CustomEventTarget<CustomEventMap>()
  *    events.dispatch("my-event", { message: "Hello, world!" })
  *    events.dispatch("simple-event")
@@ -87,13 +63,6 @@ export class CustomEventTarget<
   extends EventTarget
   implements ICustomEventTarget<EventMap, Keys>
 {
-  /**
-   * Type-safe event dispatching.
-   * @see {@link EventTarget.dispatchEvent}
-   * @param type Name of the event to dispatch
-   * @param detail A custom object to send with the event
-   * @returns `true` if the event was dispatched successfully, otherwise `false`.
-   */
   dispatch<T extends keyof NeverNever<EventMap>>(
     type: T,
     detail: EventMap[T]
