@@ -332,6 +332,20 @@ export class SubgraphHelper {
     })
   }
 
+  /** Asserts the canvas input node spans exactly the Vue input panel. */
+  async expectInputNodeOnPanel(when: string): Promise<void> {
+    await expect(async () => {
+      const panel = await this.inputPanel.boundingBox()
+      if (!panel) throw new Error(`Input panel has no box ${when}`)
+      const node = await this.getInputBounds()
+      expect(node.width, `input node width ${when}`).toBeCloseTo(panel.width, 0)
+      expect(node.height, `input node height ${when}`).toBeCloseTo(
+        panel.height,
+        0
+      )
+    }).toPass({ timeout: 5000 })
+  }
+
   /**
    * Connect a regular node output to a subgraph input.
    * This creates a new input slot on the subgraph if targetInputName is not provided.
