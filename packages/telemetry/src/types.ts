@@ -143,7 +143,8 @@ export interface ImageLoadFailureMetadata {
    * (`/api/viewvideo`) failed and the lightbox retries the plain URL.
    * `false`: the plain URL failed, so the player had nothing left to try.
    * Count `false` reports for dead players; each report stands alone and does
-   * not depend on arrival order or on a later report.
+   * not depend on arrival order or on a later report. That count misses one
+   * case: a `true` report with no plain URL to retry leaves the player dead.
    */
   vhs_preview?: boolean
   /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
