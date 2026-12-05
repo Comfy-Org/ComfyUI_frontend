@@ -214,6 +214,30 @@ describe('API Feature Flags', () => {
       }
     })
 
+    it('still delivers mirrored Agent stream frames to a registered listener', () => {
+      void api.init()
+      const onDelta = vi.fn()
+      api.addEventListener(
+        'agent_message_delta' as never,
+        onDelta as unknown as EventListener
+      )
+      onTestFinished(() =>
+        api.removeEventListener(
+          'agent_message_delta' as never,
+          onDelta as unknown as EventListener
+        )
+      )
+      const data = { text: 'hi' }
+
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'agent_message_delta', data })
+      })
+
+      expect(onDelta).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: data })
+      )
+    })
+
     it('still logs a genuinely unknown message type once', () => {
       void api.init()
       const send = () =>
