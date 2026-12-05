@@ -3873,6 +3873,8 @@ watch(
       }
       const attached = await attachment.addFiles([file])
       if (!attached) markUnavailable()
+      else if (pending.isCurrent())
+        composerStore.markErrorReportAttached(pending.chipId)
     } catch (error) {
       reportError(error, {
         surface: 'agent',

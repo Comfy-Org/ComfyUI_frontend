@@ -68,13 +68,18 @@ function formatProblemRef(problem: AgentErrorProblem): string | undefined {
   return `   Ref: ${dataText(JSON.stringify(ref))}`
 }
 
-function truncateDetails(details: string): string {
+function truncateDetails(details: string, reportAttached: boolean): string {
   const trimmed = details.trim()
-  if (trimmed.length <= MAX_PROBLEM_DETAILS_LENGTH) return trimmed
+  if (reportAttached || trimmed.length <= MAX_PROBLEM_DETAILS_LENGTH)
+    return trimmed
   return `${trimmed.slice(0, MAX_PROBLEM_DETAILS_LENGTH)}… (truncated)`
 }
 
-function formatProblem(problem: AgentErrorProblem, index: number): string {
+function formatProblem(
+  problem: AgentErrorProblem,
+  index: number,
+  reportAttached: boolean
+): string {
   const reference = formatNodeReference(problem)
   const lines = [
     `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
@@ -85,18 +90,26 @@ function formatProblem(problem: AgentErrorProblem, index: number): string {
   const ref = formatProblemRef(problem)
   if (ref) lines.push(ref)
   if (problem.details?.trim()) {
-    const details = dataText(truncateDetails(problem.details)).replaceAll(
-      '\n',
-      '\n   '
-    )
+    const details = dataText(
+      truncateDetails(problem.details, reportAttached)
+    ).replaceAll('\n', '\n   ')
     lines.push(`   Details: ${details}`)
   }
   return lines.join('\n')
 }
 
+export interface FormatAgentErrorContextOptions {
+  /**
+   * The full report reached the agent as a file, so the inline block can list every problem with
+   * untruncated detail. Without a file the inline block is the whole payload and the caps stay.
+   */
+  reportAttached?: boolean
+}
+
 export function formatAgentErrorContext(
   context: AgentErrorContext,
-  userText = ''
+  userText = '',
+  { reportAttached = false }: FormatAgentErrorContextOptions = {}
 ): string {
   const header: string[] = [
     (context.entryPoint && ENTRY_POINTS[context.entryPoint].intro) ??
@@ -108,7 +121,9 @@ export function formatAgentErrorContext(
     ? [`Workflow: ${singleLine(context.workflowName)}`]
     : []
 
-  const listed = context.problems.slice(0, MAX_LISTED_PROBLEMS)
+  const listed = reportAttached
+    ? context.problems
+    : context.problems.slice(0, MAX_LISTED_PROBLEMS)
   const omitted = context.problems.length - listed.length
   const hasRef = listed.some((problem) => problem.catalogId || problem.jobId)
   const block = [
@@ -117,7 +132,9 @@ export function formatAgentErrorContext(
     'Problems:',
     FENCE,
     ...workflowLine,
-    ...listed.map(formatProblem),
+    ...listed.map((problem, index) =>
+      formatProblem(problem, index, reportAttached)
+    ),
     ...(omitted > 0 ? [`${omitted} more problems not listed`] : []),
     FENCE,
     '',

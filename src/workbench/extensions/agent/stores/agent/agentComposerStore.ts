@@ -347,6 +347,19 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function markErrorReportMissing(chipId: string): void {
     chipsMissingReport.add(chipId)
   }
+  const chipsWithReport = shallowReactive(new Set<string>())
+  /**
+   * Whether the full report reached the agent as a file for the current error chip. Not the
+   * inverse of `errorReportMissing`: a missing-model handoff needs no report, so neither is set
+   * and the inline summary stays the whole payload.
+   */
+  const errorReportAttached = computed(
+    () =>
+      errorChipId.value !== undefined && chipsWithReport.has(errorChipId.value)
+  )
+  function markErrorReportAttached(chipId: string): void {
+    chipsWithReport.add(chipId)
+  }
   // Set by the affordance that supplied the text; read once at submission and
   // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
@@ -1654,6 +1667,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     errorChipId,
     errorContext,
     errorReportMissing,
+    errorReportAttached,
+    markErrorReportAttached,
     markErrorReportMissing,
     insertionPoint,
     gateHold,

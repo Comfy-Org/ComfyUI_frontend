@@ -27,6 +27,61 @@ function context(
   }
 }
 
+function manyProblems(n: number) {
+  return Array.from({ length: n }, (_, i) => ({
+    category: 'execution_failure' as const,
+    message: `problem ${i + 1}`
+  }))
+}
+
+describe('formatAgentErrorContext with the report attached as a file', () => {
+  it('lists every problem instead of capping the list at 40', () => {
+    const ctx = context({ count: 45, problems: manyProblems(45) })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('5 more problems not listed')
+    expect(capped).not.toContain('problem 45')
+    expect(full).toContain('problem 45')
+    expect(full).not.toContain('more problems not listed')
+  })
+
+  it('keeps detail untruncated, because the file carries it either way', () => {
+    const details = 'x'.repeat(1600)
+    const ctx = context({
+      problems: [{ category: 'execution_failure', message: 'boom', details }]
+    })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('… (truncated)')
+    expect(full).not.toContain('… (truncated)')
+    expect(full).toContain('x'.repeat(1600))
+  })
+
+  it('still caps a single pathological line', () => {
+    // MAX_LINE_LENGTH is not about where the detail lives: one enormous line destroys the chat
+    // block whether or not a file was attached, so it survives the lift.
+    const ctx = context({
+      problems: [{ category: 'execution_failure', message: 'y'.repeat(900) }]
+    })
+
+    expect(
+      formatAgentErrorContext(ctx, '', { reportAttached: true })
+    ).toContain('…')
+  })
+
+  it('caps by default, so a handoff with no file loses nothing it used to send', () => {
+    const ctx = context({ count: 45, problems: manyProblems(45) })
+
+    expect(formatAgentErrorContext(ctx, '')).toBe(
+      formatAgentErrorContext(ctx, '', { reportAttached: false })
+    )
+  })
+})
+
 describe('formatAgentErrorContext', () => {
   it('opens with the entry point intro instead of the issue count', () => {
     const block = formatAgentErrorContext(
