@@ -446,6 +446,14 @@
     {
       "path": "src/workbench/extensions/agent/crdt/__fixtures__/agentSocket.ts",
       "role": "infrastructure"
+    },
+    {
+      "path": "src/workbench/extensions/agent/composables/agent/useAgentConsent.test.ts",
+      "role": "integration"
+    },
+    {
+      "path": "src/workbench/extensions/agent/stores/agent/agentComposerStore.errorContext.test.ts",
+      "role": "integration"
     }
   ],
   "publicEntryPoints": [],

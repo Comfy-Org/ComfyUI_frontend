@@ -24,8 +24,8 @@ import { api } from '@/scripts/api'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import {
   REDACTED,
-  sanitizeArgv,
-  sanitizeSecrets
+  sanitizeArgv as redactArgv,
+  sanitizeSecrets as redactSecrets
 } from '@/platform/telemetry/redact'
 import { fence, truncate } from '@/utils/diagnosticReportFormat'
 
@@ -265,7 +265,7 @@ function systemSection(stats: SystemStats): string {
     `- **Python:** ${system.python_version ?? '?'}`,
     `- **Embedded Python:** ${system.embedded_python ?? '?'}`,
     `- **PyTorch:** ${system.pytorch_version ?? '?'}`,
-    `- **Arguments:** ${sanitizeArgv(argv)}`,
+    `- **Arguments:** ${redactArgv(argv)}`,
     `- **RAM:** ${system.ram_free ?? '?'} free / ${system.ram_total ?? '?'} total`
   ]
   if (system.cloud_version)
@@ -358,10 +358,7 @@ function serializeWorkflow(
       status: 'failed (see source section)',
       section: fence(
         'text',
-        truncate(
-          String(sanitizeSecrets(input.workflowError)),
-          MAX_SECTION_CHARS
-        )
+        truncate(String(redactSecrets(input.workflowError)), MAX_SECTION_CHARS)
       )
     }
   }
@@ -375,7 +372,7 @@ function serializeWorkflow(
       status: 'failed (see source section)',
       section: fence(
         'text',
-        truncate(String(sanitizeSecrets(String(error))), MAX_SECTION_CHARS)
+        truncate(String(redactSecrets(String(error))), MAX_SECTION_CHARS)
       )
     }
   }
@@ -411,7 +408,7 @@ function fitToolCalls(
   context: string,
   trailerFor: (retained: readonly RetainedToolCall[]) => string
 ) {
-  const redactedCalls = calls.map((call) => sanitizeSecrets(call))
+  const redactedCalls = calls.map((call) => redactSecrets(call))
   function render(start: number) {
     return [
       context,
@@ -496,7 +493,7 @@ function collectTurnThinking(
 
 function fitTurnThinking(turns: readonly RetainedTurnThinking[]) {
   function fits(candidate: readonly RetainedTurnThinking[]) {
-    return json(sanitizeSecrets(candidate)).length <= MAX_THINKING_CHARS
+    return json(redactSecrets(candidate)).length <= MAX_THINKING_CHARS
   }
   if (fits(turns)) return { turns, omittedTurns: 0 }
   const firstFittingTurn = turns.findIndex((_, index) =>
@@ -548,7 +545,7 @@ function thinkingTrailer(
   return [
     'Model thinking time per retained turn, measured in this tab: one entry per thinking part, null where no timing was observed.',
     ...omissions,
-    fence('json', json(sanitizeSecrets(fitted.turns)))
+    fence('json', json(redactSecrets(fitted.turns)))
   ].join('\n\n')
 }
 
@@ -636,7 +633,7 @@ export async function collectCrdtDebugReport(
     settings,
     `${SHARING_WARNING} Values under keys that look like credentials are replaced with \`${REDACTED}\`, at every depth — but a custom node may name a secret anything.`,
     (value) =>
-      fence('json', truncate(json(sanitizeSecrets(value)), MAX_SECTION_CHARS))
+      fence('json', truncate(json(redactSecrets(value)), MAX_SECTION_CHARS))
   )
   const workflow = serializeWorkflow(input)
   const mediaUiDiagnostics =

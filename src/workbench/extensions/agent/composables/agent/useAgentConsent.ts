@@ -391,6 +391,10 @@ export function useAgentConsent() {
       panelStore.pendingErrorContext = errorContext
     }
     if (errorContext && saved && identity.value !== saved) return
+    restoreSignInDraft(draft)
+  }
+
+  function restoreSignInDraft(draft: string): void {
     if (
       draft &&
       !composerStore.draft &&

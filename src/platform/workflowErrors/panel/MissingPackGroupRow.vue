@@ -40,7 +40,7 @@
       <span class="flex min-w-0 flex-1 items-center gap-2">
         <span class="flex min-w-0 items-center gap-2.5">
           <button
-            v-if="hasMultipleNodeTypes && !group.isResolving"
+            v-if="showPackToggle"
             type="button"
             :class="
               cn(
@@ -79,7 +79,7 @@
             </span>
           </span>
           <Button
-            v-if="showInfoButton && group.packId !== null"
+            v-if="showPackInfo"
             variant="muted-textonly"
             size="icon-sm"
             class="size-6 shrink-0 hover:bg-transparent hover:text-foreground focus-visible:ring-inset"
@@ -102,7 +102,7 @@
           variant="secondary"
           size="sm"
           class="shrink-0 focus-visible:ring-inset"
-          :disabled="isPackInstalled || isInstalling"
+          :disabled="installDisabled"
           @click="handlePackInstallClick"
         >
           <DotSpinner
@@ -112,13 +112,7 @@
             class="mr-1.5 shrink-0"
           />
           <span class="min-w-0 truncate text-foreground">
-            {{
-              isInstalling
-                ? t('rightSidePanel.missingNodePacks.installing')
-                : isPackInstalled
-                  ? t('rightSidePanel.missingNodePacks.installed')
-                  : t('g.install')
-            }}
+            {{ installLabel }}
           </span>
         </Button>
       </div>
@@ -318,6 +312,20 @@ const packDisplayName = computed(() => {
 const isPackInstalled = computed(
   () => group.packId !== null && manager.isPackInstalled(group.packId)
 )
+
+const showPackToggle = computed(
+  () => hasMultipleNodeTypes.value && !group.isResolving
+)
+const showPackInfo = computed(() => showInfoButton && group.packId !== null)
+const installDisabled = computed(
+  () => isPackInstalled.value || isInstalling.value
+)
+const installLabel = computed(() => {
+  if (isInstalling.value) return t('rightSidePanel.missingNodePacks.installing')
+  if (isPackInstalled.value)
+    return t('rightSidePanel.missingNodePacks.installed')
+  return t('g.install')
+})
 
 const showInstallAction = computed(
   () =>

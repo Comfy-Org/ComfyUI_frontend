@@ -11,7 +11,6 @@ import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
@@ -19,7 +18,7 @@ import type { ErrorCardData } from './types'
 
 export interface SharedReportInputs {
   systemStats: SystemStats | null
-  workflow: ISerialisedGraph | null
+  workflow: ReturnType<typeof app.rootGraph.serialize> | null
 }
 
 export async function collectReportInputs(): Promise<SharedReportInputs> {

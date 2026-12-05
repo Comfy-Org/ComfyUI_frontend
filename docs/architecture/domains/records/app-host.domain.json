@@ -86,6 +86,10 @@
     {
       "path": "src/vite-env.d.ts",
       "role": "domain"
+    },
+    {
+      "path": "src/App.askAgentPort.test.ts",
+      "role": "integration"
     }
   ],
   "publicEntryPoints": [],
