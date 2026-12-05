@@ -22,6 +22,34 @@ describe('MarkdownStream', () => {
     expect(screen.getByText('bold', { selector: 'strong' })).toBeInTheDocument()
   })
 
+  it.for([
+    'The shot is set to ~81 frames @ 16fps (~5s).',
+    'The shot is set to ~81 frames @ 16fps~ (5s).'
+  ])('keeps single tildes as text instead of striking out: %s', (text) => {
+    const { container } = renderMarkdownStream({ props: { text } })
+
+    expect(
+      screen.queryByText(/81 frames/, { selector: 'del' })
+    ).not.toBeInTheDocument()
+    expect(container).toHaveTextContent(text)
+  })
+
+  it('keeps single tildes as text inside a table cell', () => {
+    renderMarkdownStream({
+      props: { text: '| Length |\n| --- |\n| ~81 frames (~5s) |' }
+    })
+
+    expect(
+      screen.getByRole('cell', { name: '~81 frames (~5s)' })
+    ).toBeInTheDocument()
+  })
+
+  it('strikes out text wrapped in double tildes', () => {
+    renderMarkdownStream({ props: { text: 'Use ~~24fps~~ 16fps' } })
+
+    expect(screen.getByText('24fps', { selector: 'del' })).toBeInTheDocument()
+  })
+
   it('renders empty text without error or content', () => {
     const { container } = renderMarkdownStream({ props: { text: '' } })
     expect(container.textContent).toBe('')

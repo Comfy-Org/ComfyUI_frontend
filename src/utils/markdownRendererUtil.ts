@@ -56,9 +56,11 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
+type RendererOverrides = Partial<Pick<Renderer, 'table' | 'del'>>
+
 function createMarkdownRenderer(
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  { table, del }: RendererOverrides = {}
 ): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
@@ -78,19 +80,20 @@ function createMarkdownRenderer(
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
     return `<a href="${escapeHtml(target)}" ${titleAttr} target="_blank" rel="noopener noreferrer">${linkText}</a>`
   }
-  if (renderTable) renderer.table = renderTable
+  if (table) renderer.table = table
+  if (del) renderer.del = del
   return renderer
 }
 
 export function renderMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  overrides?: RendererOverrides
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl, renderTable),
+    renderer: createMarkdownRenderer(baseUrl, overrides),
     gfm: true
   }) as string
 
