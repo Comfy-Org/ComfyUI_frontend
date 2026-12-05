@@ -412,6 +412,10 @@ export interface ExecutionErrorMetadata {
   nodeId?: string
   nodeType?: string
   error?: string
+  /** Python exception class from the execution_error message. */
+  exceptionType?: string
+  /** Error catalog id the runtime matcher resolves; 'execution_failed' when no rule matches. */
+  catalogId?: string
 }
 
 export interface WorkflowExecutionContext {
