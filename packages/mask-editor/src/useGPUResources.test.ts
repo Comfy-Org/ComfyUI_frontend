@@ -32,6 +32,8 @@ vi.mock<unknown>(import('./gpu/GPUBrushRenderer'), () => ({
 let mockStore: ReturnType<typeof useMaskEditorStore>
 
 import { resetDirtyRect } from './brushDrawingUtils'
+import { MaskBlendMode } from './types'
+import { useCanvasManager } from './useCanvasManager'
 import { useGPUResources } from './useGPUResources'
 
 let scope: EffectScope | null = null
@@ -241,6 +243,200 @@ describe('gpuRender', () => {
     expect(mockRenderer.renderStrokeToAccumulator).toHaveBeenCalledWith(
       expect.any(Array),
       expect.objectContaining({ coverage: 1 })
+    )
+  })
+})
+
+const BLEND_TEXTURE_EDGE = 2
+
+function filledMaskPixels(
+  red: number,
+  green: number,
+  blue: number,
+  alpha: number
+): Uint8ClampedArray {
+  const pixels = new Uint8ClampedArray(
+    BLEND_TEXTURE_EDGE * BLEND_TEXTURE_EDGE * 4
+  )
+  for (let index = 0; index < pixels.length; index += 4) {
+    pixels[index] = red
+    pixels[index + 1] = green
+    pixels[index + 2] = blue
+    pixels[index + 3] = alpha
+  }
+  return pixels
+}
+
+function repeatedChannels(
+  red: number,
+  green: number,
+  blue: number,
+  alpha: number
+): number[] {
+  const channels = [red, green, blue, alpha]
+  return Array.from(
+    { length: BLEND_TEXTURE_EDGE * BLEND_TEXTURE_EDGE },
+    () => channels
+  ).flat()
+}
+
+function copyBufferSource(data: BufferSource): Uint8Array {
+  const view = ArrayBuffer.isView(data)
+    ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    : new Uint8Array(data)
+  return view.slice()
+}
+
+function canvasContext(pixels: Uint8ClampedArray): CanvasRenderingContext2D {
+  return fromPartial<CanvasRenderingContext2D>({
+    clearRect: vi.fn(),
+    drawImage: vi.fn(),
+    fillStyle: '',
+    getImageData: vi.fn(() =>
+      fromPartial<ImageData>({
+        data: new Uint8ClampedArray(pixels),
+        height: BLEND_TEXTURE_EDGE,
+        width: BLEND_TEXTURE_EDGE
+      })
+    ),
+    globalCompositeOperation: 'source-over',
+    putImageData: vi.fn((imageData: ImageData) => {
+      pixels.set(imageData.data)
+    })
+  })
+}
+
+type MaskTextureWrite = {
+  bytes: Uint8Array
+  texture: object
+}
+
+async function uploadInitialMask(alpha: number): Promise<{
+  maskPixels: Uint8ClampedArray
+  maskTexture: object
+  writes: MaskTextureWrite[]
+}> {
+  vi.stubGlobal('GPUTextureUsage', {
+    COPY_DST: 0x0002,
+    COPY_SRC: 0x0001,
+    RENDER_ATTACHMENT: 0x0010,
+    STORAGE_BINDING: 0x0008,
+    TEXTURE_BINDING: 0x0004
+  })
+  Object.defineProperty(navigator, 'gpu', {
+    configurable: true,
+    value: { getPreferredCanvasFormat: vi.fn(() => 'rgba8unorm') }
+  })
+
+  const maskPixels = filledMaskPixels(0, 0, 0, alpha)
+  const rgbPixels = filledMaskPixels(0, 0, 0, 255)
+  const maskCtx = canvasContext(maskPixels)
+  const rgbCtx = canvasContext(rgbPixels)
+  const imgCtx = fromPartial<CanvasRenderingContext2D>({
+    clearRect: vi.fn(),
+    drawImage: vi.fn()
+  })
+  const writes: MaskTextureWrite[] = []
+  const maskTexture = { createView: vi.fn(), destroy: vi.fn() }
+  const rgbTexture = { createView: vi.fn(), destroy: vi.fn() }
+  const device = {
+    createTexture: vi
+      .fn()
+      .mockReturnValueOnce(maskTexture)
+      .mockReturnValueOnce(rgbTexture),
+    queue: {
+      writeTexture: vi.fn(
+        (destination: { texture: object }, data: BufferSource) => {
+          writes.push({
+            bytes: copyBufferSource(data),
+            texture: destination.texture
+          })
+        }
+      )
+    }
+  }
+  mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>({
+    device
+  })
+  mockStore.maskCanvas = fromPartial<HTMLCanvasElement>({
+    getContext: vi.fn(() => maskCtx),
+    height: BLEND_TEXTURE_EDGE,
+    style: { mixBlendMode: '', opacity: '' },
+    width: BLEND_TEXTURE_EDGE
+  })
+  mockStore.rgbCanvas = fromPartial<HTMLCanvasElement>({
+    getContext: vi.fn(() => rgbCtx),
+    height: BLEND_TEXTURE_EDGE,
+    width: BLEND_TEXTURE_EDGE
+  })
+  mockStore.imgCanvas = fromPartial<HTMLCanvasElement>({
+    getContext: vi.fn(() => imgCtx),
+    height: BLEND_TEXTURE_EDGE,
+    width: BLEND_TEXTURE_EDGE
+  })
+  mockStore.maskCtx = maskCtx
+  mockStore.rgbCtx = rgbCtx
+  mockStore.imgCtx = imgCtx
+  mockStore.maskBlendMode = MaskBlendMode.Black
+
+  const resources = setup()
+  await resources.initGPUResources()
+  return { maskPixels, maskTexture, writes }
+}
+
+function maskUploads(
+  writes: MaskTextureWrite[],
+  maskTexture: object
+): Uint8Array[] {
+  return writes
+    .filter((write) => write.texture === maskTexture)
+    .map((write) => write.bytes)
+}
+
+describe('mask blend GPU texture', () => {
+  it.for([
+    { label: 'White', mode: MaskBlendMode.White },
+    { label: 'Negative', mode: MaskBlendMode.Negative }
+  ])(
+    're-uploads the recoloured mask to the GPU after switching Black -> $label',
+    async ({ mode }) => {
+      const { maskPixels, maskTexture, writes } = await uploadInitialMask(255)
+      const initial = maskUploads(writes, maskTexture)
+      expect(Array.from(initial[0] ?? [])).toEqual(
+        repeatedChannels(0, 0, 0, 255)
+      )
+
+      mockStore.maskBlendMode = mode
+      await useCanvasManager().updateMaskColor()
+      await nextTick()
+
+      const white = repeatedChannels(255, 255, 255, 255)
+      const uploaded = maskUploads(writes, maskTexture)
+      expect(Array.from(maskPixels)).toEqual(white)
+      expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(
+        Array.from(maskPixels)
+      )
+    }
+  )
+
+  it('re-uploads the mask texture when initializeImages recolours the canvas', async () => {
+    const { maskPixels, maskTexture, writes } = await uploadInitialMask(0)
+    const initial = maskUploads(writes, maskTexture)
+    expect(Array.from(initial[0] ?? [])).toEqual(repeatedChannels(0, 0, 0, 0))
+
+    mockStore.maskBlendMode = MaskBlendMode.White
+    const image = fromPartial<HTMLImageElement>({
+      height: BLEND_TEXTURE_EDGE,
+      width: BLEND_TEXTURE_EDGE
+    })
+    await useCanvasManager().initializeImages(image, image)
+    await nextTick()
+
+    const white = repeatedChannels(255, 255, 255, 255)
+    const uploaded = maskUploads(writes, maskTexture)
+    expect(Array.from(maskPixels)).toEqual(white)
+    expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(
+      Array.from(maskPixels)
     )
   })
 })

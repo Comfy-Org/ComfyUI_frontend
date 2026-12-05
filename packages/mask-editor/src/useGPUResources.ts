@@ -62,6 +62,15 @@ export function useGPUResources() {
   )
 
   watch(
+    () => store.maskColorSyncTrigger,
+    async () => {
+      if (isSavingHistory.value) return
+      await updateGPUFromCanvas()
+      if (renderer && previewContext) renderer.clearPreview(previewContext)
+    }
+  )
+
+  watch(
     () => store.gpuTexturesNeedRecreation,
     async (needsRecreation) => {
       if (
