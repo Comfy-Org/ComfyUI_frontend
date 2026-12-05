@@ -3938,6 +3938,60 @@ describe('attachDocOpMinter', () => {
     ])
   })
 
+  it('reports distinct bound and visible roots for a late widget write', async () => {
+    const boundGraph = new LGraph()
+    rootGraphId = toRootGraphId(boundGraph.id)
+    const staleGraph = new LGraph()
+    const { source } = seedGraph(staleGraph)
+
+    source.widgets![0].value = 21
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'agent_crdt_widget_owner_unresolved',
+        context: expect.objectContaining({
+          graphId: staleGraph.id,
+          boundRootGraphId: boundGraph.id,
+          visibleRootGraphId: graph.id
+        })
+      })
+    )
+  })
+
+  it('reports a registered widget owner without a subgraph instance', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const source = new TestSource()
+    withGraphIntentSource('load', () => subgraph.add(source))
+
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId: subgraph.id,
+      nodeId: source.id,
+      name: 'steps',
+      value: 21,
+      previous: 20
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'agent_crdt_widget_owner_unresolved',
+        context: expect.objectContaining({
+          graphId: subgraph.id,
+          ownerRootGraphId: graph.id,
+          ownerResolved: true,
+          intentGraphRegistered: true
+        })
+      })
+    )
+  })
+
   it('mints a set_widget that names a subgraph owner with the subgraph-node path', async () => {
     const subgraph = createTestSubgraph({ rootGraph: graph })
     const host = createTestSubgraphNode(subgraph)

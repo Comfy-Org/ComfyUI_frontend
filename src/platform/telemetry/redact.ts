@@ -129,6 +129,7 @@ const CONTENT_KEYS = new Set([
 const STRUCTURAL_STRING_KEYS = new Set([
   'actor',
   'added',
+  'bound_root_graph_id',
   'class_type',
   'code',
   'context',
@@ -137,6 +138,7 @@ const STRUCTURAL_STRING_KEYS = new Set([
   'frame_type',
   'graph_id',
   'id',
+  'intent_source',
   'kind',
   'level',
   'name',
@@ -146,6 +148,7 @@ const STRUCTURAL_STRING_KEYS = new Set([
   'op_ids',
   'operations',
   'outcome',
+  'owner_root_graph_id',
   'phase',
   'prompt_id',
   'reason',
@@ -163,6 +166,7 @@ const STRUCTURAL_STRING_KEYS = new Set([
   'target',
   'type',
   'v',
+  'visible_root_graph_id',
   'workflow_id'
 ])
 const STRUCTURAL_VALUE = /^[A-Za-z0-9_.:@+/-]{0,64}$/
