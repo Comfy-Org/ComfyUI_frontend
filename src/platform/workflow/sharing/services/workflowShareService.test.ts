@@ -398,52 +398,6 @@ describe(useWorkflowShareService, () => {
     })
   })
 
-  it('maps the Hub cover a signed-out share read returns to the example', async () => {
-    vi.mocked(api.fetchApi).mockResolvedValue(
-      mockJsonResponse({
-        share_id: 'share-123',
-        workflow_id: 'wf-123',
-        name: 'Test Workflow',
-        listed: true,
-        publish_time: null,
-        workflow_json: { nodes: [] },
-        assets: [],
-        thumbnail_type: 'image_comparison',
-        thumbnail_url: 'https://comfy-hub-assets.comfy.org/uploads/before.png',
-        thumbnail_comparison_url:
-          'https://comfy-hub-assets.comfy.org/uploads/after.png'
-      })
-    )
-
-    const shared =
-      await useWorkflowShareService().getSharedWorkflow('share-123')
-
-    expect(shared.example).toEqual({
-      kind: 'image',
-      src: 'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/after.png'
-    })
-  })
-
-  it('has no example when the share read carries no cover', async () => {
-    vi.mocked(api.fetchApi).mockResolvedValue(
-      mockJsonResponse({
-        share_id: 'share-123',
-        workflow_id: 'wf-123',
-        name: 'Test Workflow',
-        listed: true,
-        publish_time: null,
-        workflow_json: { nodes: [] },
-        assets: [],
-        thumbnail_url: null
-      })
-    )
-
-    const shared =
-      await useWorkflowShareService().getSharedWorkflow('share-123')
-
-    expect(shared.example).toBeUndefined()
-  })
-
   it('throws when shared workflow request fails', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, false, 404))
 

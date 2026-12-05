@@ -17,7 +17,13 @@
   background: var(--color-charcoal-800);
   color: var(--color-white);
   font-family:
-    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    Inter,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Arial,
+    sans-serif;
 }
 
 .lite-page {
@@ -40,6 +46,21 @@
   line-height: 1.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lite-description {
+  display: -webkit-box;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  color: var(--color-smoke-800);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.lite-description[hidden] {
+  display: none;
 }
 
 .lite-example {

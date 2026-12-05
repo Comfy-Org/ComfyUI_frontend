@@ -75,16 +75,20 @@ function resultVideo(): HTMLVideoElement {
   return screen.getByTestId<HTMLVideoElement>('shared-app-landing-result-video')
 }
 
-const COVER =
-  'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
-const COVER_VIDEO = 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+const COVER = '/api/v1/catalog/media/media-1/version-1'
+const COVER_VIDEO = '/api/v1/catalog/media/media-2/version-2'
+const POSTER = '/api/v1/catalog/media/still-1/version-3'
 
 function setExample(
-  example: { kind: 'image' | 'video'; src: string } | undefined
+  example:
+    | { kind: 'image' | 'video'; src: string; poster?: string }
+    | undefined,
+  description?: string
 ) {
   useSharedAppLanding().value = {
     shareId: 'share1',
     title: 'Mouse to video',
+    description,
     inputs: [],
     example
   }
@@ -119,7 +123,7 @@ describe('SharedAppLanding', () => {
     setExample({ kind: 'image', src: COVER })
   })
 
-  it('shows the Hub cover picture before anything has run', () => {
+  it('shows the catalog example picture before anything has run', () => {
     renderLanding()
 
     expect(
@@ -129,8 +133,8 @@ describe('SharedAppLanding', () => {
     expect(screen.queryByTestId('shared-app-landing-result')).toBeNull()
   })
 
-  it('plays a video Hub cover muted on a loop', () => {
-    setExample({ kind: 'video', src: COVER_VIDEO })
+  it('plays a video example muted on a loop with its still as the poster', () => {
+    setExample({ kind: 'video', src: COVER_VIDEO, poster: POSTER })
 
     renderLanding()
 
@@ -138,6 +142,7 @@ describe('SharedAppLanding', () => {
       'shared-app-landing-example-video'
     )
     expect(example.getAttribute('src')).toBe(COVER_VIDEO)
+    expect(example.getAttribute('poster')).toBe(POSTER)
     expect(example.autoplay).toBe(true)
     expect(example.muted).toBe(true)
     expect(example.loop).toBe(true)
@@ -157,7 +162,7 @@ describe('SharedAppLanding', () => {
       testId: 'shared-app-landing-example-video'
     }
   ])(
-    'hides a $kind cover that fails to load and keeps the no-example layout',
+    'hides a $kind example that fails to load and keeps the no-example layout',
     async ({ kind, src, testId }) => {
       setExample({ kind, src })
       renderLanding()
@@ -169,7 +174,23 @@ describe('SharedAppLanding', () => {
     }
   )
 
-  it('keeps the no-example layout for a share with no Hub cover', () => {
+  it('shows the catalog description under the title', () => {
+    setExample(undefined, 'Turn one picture into a short video.')
+
+    renderLanding()
+
+    expect(
+      screen.getByTestId('shared-app-landing-description').textContent
+    ).toBe('Turn one picture into a short video.')
+  })
+
+  it('shows no description line when the share has none', () => {
+    renderLanding()
+
+    expect(screen.queryByTestId('shared-app-landing-description')).toBeNull()
+  })
+
+  it('keeps the no-example layout for a share with no catalog example', () => {
     setExample(undefined)
 
     renderLanding()

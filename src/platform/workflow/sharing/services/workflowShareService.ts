@@ -2,7 +2,6 @@ import type { HubWorkflowDetail, AssetInfo } from '@comfyorg/ingest-types'
 import { zGetHubWorkflowResponse } from '@comfyorg/ingest-types/zod'
 
 import { assetService } from '@/platform/assets/services/assetService'
-import { shareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import type {
   PublishPrefill,
   SharedWorkflowPayload,
@@ -141,8 +140,7 @@ function decodeSharedWorkflowPayload(
     listed: r.listed,
     publishedAt: r.publish_time ? parsePublishedAt(r.publish_time) : null,
     workflowJson: r.workflow_json as ComfyWorkflowJSON,
-    assets: r.assets,
-    example: shareExample(r)
+    assets: r.assets
   }
 }
 

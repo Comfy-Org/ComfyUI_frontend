@@ -11,16 +11,15 @@ import { openLite } from '@/platform/cloud/signedOutPreview/lite/liteLandingView
 
 const GRAPH_ID = '33333333-3333-4333-8333-333333333333'
 const PROMPT_ID = `${GRAPH_ID}:105:prompt`
-const COVER = 'https://comfy-hub-assets.comfy.org/uploads/cover.png'
-const RESIZED_COVER =
-  'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
-const COVER_VIDEO = 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+const LOOKUP_URL = '/api/v1/catalog/legacy/hub/share1'
+const ITEMS_URL =
+  '/api/v1/catalog/items?type=workflow&slug=mouse-to-video-share1'
+const EXAMPLE = '/api/v1/catalog/media/aa11/bb22'
+const EXAMPLE_STILL = '/api/v1/catalog/media/cc33/dd44'
 
 const SHARE = {
   share_id: 'share1',
   name: 'Mouse to video',
-  thumbnail_type: 'image',
-  thumbnail_url: COVER,
   assets: [
     { name: 'mouse.png', preview_url: 'https://storage.example/b/7a83.png' }
   ],
@@ -53,14 +52,56 @@ const SHARE = {
   }
 }
 
+type Catalog = (url: string) => Promise<Response>
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status })
+}
+
+function catalogRecord(exampleType = 'video/mp4') {
+  return {
+    title: 'MiniMax H3: Image to Video',
+    description: 'Turn one picture into a six second video.',
+    website_media: {
+      '$.examples[0].media': '/catalog-media/aa11/bb22',
+      '$.examples[0].static_thumb': '/catalog-media/cc33/dd44'
+    },
+    website_media_types: {
+      '$.examples[0].media': exampleType,
+      '$.examples[0].static_thumb': 'image/webp'
+    }
+  }
+}
+
+function catalogWith(record: unknown): Catalog {
+  return async (url) => {
+    if (url === LOOKUP_URL)
+      return json({
+        slug: 'mouse-to-video-share1',
+        type: 'workflow',
+        path: '/hub/workflows/mouse-to-video-share1/'
+      })
+    if (url === ITEMS_URL) return json({ items: [{ data: record }] })
+    return json({}, 404)
+  }
+}
+
 function server({
   share = 200,
   session = 401,
-  body = SHARE
-}: { share?: number; session?: number; body?: unknown } = {}) {
+  body = SHARE,
+  catalog = async () => json({}, 404)
+}: {
+  share?: number
+  session?: number
+  body?: unknown
+  catalog?: Catalog
+} = {}) {
   return vi.fn<typeof fetch>(async (input) => {
-    if (String(input) === '/api/auth/session')
+    const url = String(input)
+    if (url === '/api/auth/session')
       return new Response('{}', { status: session })
+    if (url.startsWith('/api/v1/catalog/')) return catalog(url)
     return new Response(share === 200 ? JSON.stringify(body) : '{}', {
       status: share
     })
@@ -84,6 +125,18 @@ function litePage() {
 
 function exampleBox() {
   return document.querySelector<HTMLElement>('[data-testid="lite-example"]')!
+}
+
+function description() {
+  return document.querySelector<HTMLElement>(
+    '[data-testid="lite-description"]'
+  )!
+}
+
+function catalogCalls(fetchImpl: Mock<typeof fetch>) {
+  return fetchImpl.mock.calls
+    .map(([input]) => String(input))
+    .filter((url) => url.startsWith('/api/v1/catalog/'))
 }
 
 let replace: Mock<(url: string) => void>
@@ -133,66 +186,108 @@ describe('openLite', () => {
     expect(litePage().hidden).toBe(true)
   })
 
-  it('draws the title, the example, the picture and the prompt', async () => {
-    await openLite(document, '?share=share1', server())
+  it('draws the title, the picture and the prompt before the catalog answers', async () => {
+    const fetchImpl = server({ catalog: () => new Promise(() => {}) })
+
+    await openLite(document, '?share=share1', fetchImpl)
 
     expect(replace).not.toHaveBeenCalled()
     expect(litePage().hidden).toBe(false)
     expect(document.querySelector('h1')?.textContent).toBe('Mouse to video')
     expect(document.title).toBe('Mouse to video')
-    expect(exampleBox().querySelector('img')?.getAttribute('src')).toBe(
-      RESIZED_COVER
-    )
-    expect(exampleBox().dataset.shape).toBe('square')
+    expect(description().hidden).toBe(true)
+    expect(exampleBox().children).toHaveLength(0)
+    expect(exampleBox().dataset.shape).toBeUndefined()
     expect(litePage().textContent).not.toContain('Made with')
     expect(document.querySelector('.lite-media')?.getAttribute('src')).toBe(
       'https://storage.example/b/7a83.png'
     )
     expect(document.querySelector('textarea')?.value).toBe('a mouse')
+    expect(catalogCalls(fetchImpl)).toEqual([LOOKUP_URL])
   })
 
-  it('draws no example for a share with no Hub cover', async () => {
-    const body = {
-      ...SHARE,
-      thumbnail_type: undefined,
-      thumbnail_url: undefined
-    }
+  it('fills in the catalog title, description and video example with its still as the poster', async () => {
+    const fetchImpl = server({ catalog: catalogWith(catalogRecord()) })
 
-    await openLite(document, '?share=share1', server({ body }))
+    await openLite(document, '?share=share1', fetchImpl)
 
-    expect(litePage().hidden).toBe(false)
-    expect(exampleBox().children).toHaveLength(0)
-    expect(exampleBox().dataset.shape).toBeUndefined()
-  })
-
-  it('plays a video Hub cover muted, looping and inline', async () => {
-    const body = {
-      ...SHARE,
-      thumbnail_type: 'video',
-      thumbnail_url: COVER_VIDEO
-    }
-
-    await openLite(document, '?share=share1', server({ body }))
-
+    await vi.waitFor(() =>
+      expect(exampleBox().querySelector('video')).not.toBeNull()
+    )
     const video = exampleBox().querySelector('video')
-    expect(video?.getAttribute('src')).toBe(COVER_VIDEO)
+    expect(video?.getAttribute('src')).toBe(EXAMPLE)
+    expect(video?.getAttribute('poster')).toBe(EXAMPLE_STILL)
     expect(video?.muted).toBe(true)
     expect(
       ['muted', 'autoplay', 'loop', 'playsinline'].filter(
         (flag) => !video?.hasAttribute(flag)
       )
     ).toEqual([])
-    expect(exampleBox().querySelector('img')).toBeNull()
+    expect(exampleBox().dataset.shape).toBe('square')
+    expect(document.querySelector('h1')?.textContent).toBe(
+      'MiniMax H3: Image to Video'
+    )
+    expect(document.title).toBe('MiniMax H3: Image to Video')
+    expect(description().hidden).toBe(false)
+    expect(description().textContent).toBe(
+      'Turn one picture into a six second video.'
+    )
+    expect(catalogCalls(fetchImpl)).toEqual([LOOKUP_URL, ITEMS_URL])
+  })
+
+  it('shows an image example as is', async () => {
+    await openLite(
+      document,
+      '?share=share1',
+      server({ catalog: catalogWith(catalogRecord('image/png')) })
+    )
+
+    await vi.waitFor(() =>
+      expect(exampleBox().querySelector('img')?.getAttribute('src')).toBe(
+        EXAMPLE
+      )
+    )
+    expect(exampleBox().querySelector('video')).toBeNull()
   })
 
   it.for([
-    { kind: 'image', url: COVER, tag: 'img' },
-    { kind: 'video', url: COVER_VIDEO, tag: 'video' }
+    { name: 'the share is not in the catalog', status: 404 },
+    { name: 'the catalog is off', status: 503 }
+  ])('leaves the page as drawn when $name', async ({ status }) => {
+    const fetchImpl = server({ catalog: async () => json({}, status) })
+
+    await openLite(document, '?share=share1', fetchImpl)
+    await vi.waitFor(() => expect(catalogCalls(fetchImpl)).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(document.querySelector('h1')?.textContent).toBe('Mouse to video')
+    expect(description().hidden).toBe(true)
+    expect(exampleBox().children).toHaveLength(0)
+    expect(document.querySelector('textarea')?.value).toBe('a mouse')
+  })
+
+  it('asks the catalog nothing when the page leaves', async () => {
+    const fetchImpl = server({ share: 404 })
+
+    await openLite(document, '?share=share1', fetchImpl)
+
+    expect(catalogCalls(fetchImpl)).toEqual([])
+  })
+
+  it.for([
+    { kind: 'image/png', tag: 'img' },
+    { kind: 'video/mp4', tag: 'video' }
   ])(
-    'hides a $kind cover that fails to load and draws the page without it',
-    async ({ kind, url, tag }) => {
-      const body = { ...SHARE, thumbnail_type: kind, thumbnail_url: url }
-      await openLite(document, '?share=share1', server({ body }))
+    'hides a $kind example that fails to load and keeps the page',
+    async ({ kind, tag }) => {
+      await openLite(
+        document,
+        '?share=share1',
+        server({ catalog: catalogWith(catalogRecord(kind)) })
+      )
+      await vi.waitFor(() =>
+        expect(exampleBox().querySelector(tag)).not.toBeNull()
+      )
 
       exampleBox().querySelector(tag)?.dispatchEvent(new Event('error'))
 

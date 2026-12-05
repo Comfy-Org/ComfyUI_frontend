@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
+import { fetchCatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   LANDING_DRAFT_KEY,
   storeLandingDraft
@@ -40,6 +41,7 @@ type Draft = z.infer<typeof zDraft>
 interface Landing {
   shareId: string
   title: string
+  description?: string
   inputs: LinearInput[]
   example?: ShareExample
 }
@@ -179,9 +181,21 @@ export function openSharedAppLanding(
     title: payload.name,
     inputs: authorInputs.length
       ? authorInputs
-      : chooseLandingInputs(useApp().rootGraph.nodes),
-    example: payload.example
+      : chooseLandingInputs(useApp().rootGraph.nodes)
   }
   closeLandingWhenWorkflowChanges()
+  void fillFromCatalog(payload.shareId)
   return true
+}
+
+async function fillFromCatalog(shareId: string) {
+  const catalog = await fetchCatalogShare(shareId)
+  const shown = landing.value
+  if (!catalog || shown?.shareId !== shareId) return
+  landing.value = {
+    ...shown,
+    title: catalog.title ?? shown.title,
+    description: catalog.description,
+    example: catalog.example
+  }
 }

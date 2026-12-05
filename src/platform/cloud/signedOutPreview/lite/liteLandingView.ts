@@ -3,7 +3,11 @@ import type {
   LiteInput,
   LiteShare
 } from '@/platform/cloud/signedOutPreview/lite/liteLanding'
-import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
+import type {
+  CatalogShare,
+  ShareExample
+} from '@/platform/cloud/signedOutPreview/shareExample'
+import { fetchCatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   appPath,
   appSharePath,
@@ -58,12 +62,13 @@ function inputField(
   return field
 }
 
-function loopingVideo(doc: Document, src: string): HTMLVideoElement {
+function loopingVideo(doc: Document, example: ShareExample): HTMLVideoElement {
   const video = doc.createElement('video')
   for (const flag of ['muted', 'autoplay', 'loop', 'playsinline'])
     video.setAttribute(flag, '')
   video.muted = true
-  video.src = src
+  if (example.poster) video.poster = example.poster
+  video.src = example.src
   return video
 }
 
@@ -77,14 +82,14 @@ function picture(doc: Document, src: string): HTMLImageElement {
 
 function exampleMedia(doc: Document, example: ShareExample) {
   return example.kind === 'video'
-    ? loopingVideo(doc, example.src)
+    ? loopingVideo(doc, example)
     : picture(doc, example.src)
 }
 
-function showExample(doc: Document, share: LiteShare) {
+function showExample(doc: Document, example: ShareExample) {
   const box = doc.querySelector<HTMLElement>('.lite-example')
-  if (!box || !share.example) return
-  const media = exampleMedia(doc, share.example)
+  if (!box) return
+  const media = exampleMedia(doc, example)
   media.className = 'lite-fill'
   media.addEventListener(
     'error',
@@ -96,6 +101,20 @@ function showExample(doc: Document, share: LiteShare) {
   )
   box.dataset.shape = 'square'
   box.replaceChildren(media)
+}
+
+function fillFromCatalog(doc: Document, catalog: CatalogShare) {
+  const title = doc.querySelector('.lite-title')
+  if (title && catalog.title) {
+    title.textContent = catalog.title
+    doc.title = catalog.title
+  }
+  const description = doc.querySelector<HTMLElement>('.lite-description')
+  if (description && catalog.description) {
+    description.textContent = catalog.description
+    description.hidden = false
+  }
+  if (catalog.example) showExample(doc, catalog.example)
 }
 
 function renderLite(
@@ -112,7 +131,6 @@ function renderLite(
   const edits: Edits = new Map()
   title.textContent = share.title
   if (share.title) doc.title = share.title
-  showExample(doc, share)
   fields.replaceChildren(
     ...inputs.flatMap((input) => inputField(doc, input, edits) ?? [])
   )
@@ -152,5 +170,9 @@ export async function openLite(
       handOffToSignUp(shareId, share, inputs, edits, campaign)
     )
   })
-  if (drawn) prefetchApp(doc)
+  if (!drawn) return
+  void fetchCatalogShare(shareId, fetchImpl).then(
+    (catalog) => catalog && fillFromCatalog(doc, catalog)
+  )
+  prefetchApp(doc)
 }
