@@ -30,11 +30,13 @@ export function defersEditorRuntime(path: string): boolean {
 }
 
 function downloadEditorRuntime(): Promise<EditorRuntimeModule> {
-  download ??= importEditorRuntime().catch((error: unknown) => {
-    download = undefined
-    throw error
+  if (download) return download
+  const pending = importEditorRuntime()
+  download = pending
+  void pending.catch(() => {
+    if (download === pending) download = undefined
   })
-  return download
+  return pending
 }
 
 /** Starts fetching the editor runtime without installing it. */
@@ -47,17 +49,16 @@ export function ensureEditorRuntime(
   app: App,
   pinia: Pinia
 ): Promise<EditorRuntime> {
-  install ??= downloadEditorRuntime().then(
-    ({ startEditorRuntime }) => {
-      runtime.value = startEditorRuntime(app, pinia)
-      return runtime.value
-    },
-    (error: unknown) => {
-      install = undefined
-      throw error
-    }
-  )
-  return install
+  if (install) return install
+  const pending = downloadEditorRuntime().then(({ startEditorRuntime }) => {
+    runtime.value = startEditorRuntime(app, pinia)
+    return runtime.value
+  })
+  install = pending
+  void pending.catch(() => {
+    if (install === pending) install = undefined
+  })
+  return pending
 }
 
 /** The installed editor runtime, or undefined before it is installed. */

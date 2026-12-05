@@ -1,4 +1,4 @@
-import { createPinia } from 'pinia'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -38,7 +38,9 @@ function appWithRouter() {
       { path: '/cloud/survey', component: Page }
     ]
   })
-  return { router, app: createApp(Page), pinia: createPinia() }
+  const pinia = getActivePinia()
+  if (!pinia) expect.unreachable('vitest.setup.ts provides the testing Pinia')
+  return { router, app: createApp(Page), pinia }
 }
 
 describe('defersEditorRuntime', () => {
