@@ -94,18 +94,42 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     currentUser.value = createCustomerResponse
   }
 
+  // Validation runs from the watcher below, so a caller asking whether a stored
+  // key IS a credential would otherwise read the pre-validation state with no
+  // way to wait for the answer. Keep the in-flight validation so it can be
+  // awaited. Assignment is synchronous with the key change: a promise created
+  // after an `await` would let a caller observe the PREVIOUS, already-settled
+  // validation and conclude the new key had been checked. The rejection is
+  // absorbed because a key that fails validation is cleared by
+  // `initializeUserFromApiKey`, and callers ask `isAuthenticated` afterwards
+  // rather than inspecting this promise.
+  let validation: Promise<void> = Promise.resolve()
+
+  /** Waits for the current key even if it changes during validation. */
+  async function whenValidated(): Promise<void> {
+    let pending: Promise<void>
+    do {
+      pending = validation
+      await pending
+    } while (pending !== validation)
+  }
+
   // The stored key and its validated user form one session value: replacing
   // the key ends the previous user's session immediately instead of exposing
   // the old user while the new key validates.
   watch(
     apiKey,
-    async (watchedApiKey) => {
+    (watchedApiKey) => {
       currentUser.value = null
-      if (watchedApiKey) {
+      if (!watchedApiKey) {
+        validation = Promise.resolve()
+        return
+      }
+      validation = (async () => {
         await nextTick()
         if (apiKey.value !== watchedApiKey) return
-        void initializeUserFromApiKey(watchedApiKey)
-      }
+        await initializeUserFromApiKey(watchedApiKey)
+      })().catch(() => {})
     },
     { immediate: true }
   )
@@ -183,6 +207,7 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     storeApiKey,
     clearStoredApiKey,
     getAuthHeader,
-    getApiKey
+    getApiKey,
+    whenValidated
   }
 })

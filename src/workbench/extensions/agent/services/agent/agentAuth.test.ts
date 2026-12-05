@@ -60,15 +60,19 @@ type CreateCustomerResponse = Awaited<
   ReturnType<ReturnType<typeof useAuthStore>['createCustomer']>
 >
 
-function validationPending(): () => Promise<void> {
+function deferredValidation() {
   let resolveValidation: (value: CreateCustomerResponse) => void = () => {}
-  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
-    new Promise((resolve) => {
-      resolveValidation = resolve
-    })
-  )
+  const promise = new Promise<CreateCustomerResponse>((resolve) => {
+    resolveValidation = resolve
+  })
+  return { promise, resolve: resolveValidation }
+}
+
+function validationPending(): () => Promise<void> {
+  const validation = deferredValidation()
+  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(validation.promise)
   return async () => {
-    resolveValidation({ id: 'api-key-user' })
+    validation.resolve({ id: 'api-key-user' })
     await vi.waitFor(() =>
       expect(useApiKeyAuthStore().isAuthenticated).toBe(true)
     )
@@ -159,29 +163,28 @@ describe('hasAgentCredential', () => {
     expect(hasAgentCredential()).toBe(true)
   })
 
-  it('is true for a stored API key with no account', async () => {
+  it('is true for a validated stored API key with no account', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-persisted')
     const keys = useApiKeyAuthStore()
+    expect(keys.getAuthHeader()).toEqual({ 'X-API-KEY': 'comfyui-persisted' })
 
-    try {
-      expect(keys.getAuthHeader()).toEqual({
-        'X-API-KEY': 'comfyui-persisted'
-      })
-      expect(hasAgentCredential()).toBe(true)
-    } finally {
-      await finishValidation()
-    }
+    await finishValidation()
+
+    expect(hasAgentCredential()).toBe(true)
   })
 
-  it('is true for a persisted key still validating, while the credential is not', async () => {
+  // Previously this returned true while the credential resolved to null, so the send
+  // path skipped ensureSignedIn and the turn left with no credential at all. The gate
+  // and the credential now agree: no credential means the user is asked to sign in.
+  it('is false for a persisted key still validating, matching the credential', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-unvalidated')
     const keys = useApiKeyAuthStore()
 
     try {
       expect(keys.isAuthenticated).toBe(false)
-      expect(hasAgentCredential()).toBe(true)
+      expect(hasAgentCredential()).toBe(false)
       await expect(agentSettingsAuthHeader()).resolves.toBeNull()
     } finally {
       await finishValidation()
@@ -388,6 +391,111 @@ describe('ensureSignedIn', () => {
     )
 
     await expect(ensureSignedIn()).resolves.toBe(true)
+  })
+
+  // The gate and the credential disagreed in both directions. `hasAgentCredential`
+  // accepted a readable header, and `ensureSignedIn` accepted the same one via
+  // `getUserAuthHeader`, so a key still validating skipped the dialog and then
+  // attached nothing: the turn went out with no credential at all.
+  it('waits for a validating key and sends with it, without asking', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-validating')
+    const keys = useApiKeyAuthStore()
+    expect(keys.isAuthenticated).toBe(false)
+    expect(hasAgentCredential()).toBe(false)
+
+    let settled = false
+    const pending = ensureSignedIn().then((answer) => {
+      settled = true
+      return answer
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // It must not answer from the readable-but-unvalidated header: that is the
+    // answer that skipped the dialog and then attached nothing.
+    expect(settled).toBe(false)
+
+    await finishValidation()
+
+    await expect(pending).resolves.toBe(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+    // The credential the send path attaches is now the one the gate allowed.
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-validating'
+    })
+  })
+
+  it('waits for the current key when a replacement is still validating', async () => {
+    const previous = deferredValidation()
+    const current = deferredValidation()
+    const createCustomer = vi
+      .spyOn(useAuthStore(), 'createCustomer')
+      .mockReturnValueOnce(previous.promise)
+      .mockReturnValueOnce(current.promise)
+    localStorage.setItem('comfy_api_key', 'comfyui-previous')
+    const keys = useApiKeyAuthStore()
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledOnce())
+
+    const onSettled = vi.fn()
+    const pending = ensureSignedIn().then(onSettled)
+    await keys.storeApiKey('comfyui-current')
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2))
+    previous.resolve({ id: 'previous-user' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(onSettled).not.toHaveBeenCalled()
+    current.resolve({ id: 'current-user' })
+    await pending
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-current'
+    })
+  })
+
+  // `whenValidated` waits on `createCustomer`, and nothing bounds that request:
+  // no signal, no timeout. Without a bound here a hung validation hangs the
+  // send forever, which is worse than the unauthenticated send this gate
+  // replaced, because the user gets no turn and no dialog either.
+  it('asks the user to sign in rather than waiting forever on a hung validation', async () => {
+    vi.useFakeTimers()
+    try {
+      // Never resolves: the validation request is hung, not slow.
+      vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
+        new Promise(() => {})
+      )
+      vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+      localStorage.setItem('comfy_api_key', 'comfyui-hung')
+
+      let settled = false
+      const pending = ensureSignedIn().then((answer) => {
+        settled = true
+        return answer
+      })
+
+      // Still waiting just before the bound expires.
+      await vi.advanceTimersByTimeAsync(14_000)
+      expect(settled).toBe(false)
+      expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      await expect(pending).resolves.toBe(false)
+      // It gave up on the key and asked, rather than accepting the raw header.
+      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks a user whose stored key fails validation to sign in', async () => {
+    vi.spyOn(useAuthStore(), 'createCustomer').mockRejectedValue(
+      new Error('no associated user')
+    )
+    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+    localStorage.setItem('comfy_api_key', 'comfyui-rejected')
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
   })
 
   it('holds the turn when the sign-in dialog fails to open', async () => {
