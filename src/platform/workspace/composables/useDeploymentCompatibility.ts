@@ -147,6 +147,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   } | null>(null)
   const settledKey = shallowRef<string | null>(null)
   const failedKey = shallowRef<string | null>(null)
+  const retryingKey = shallowRef<string | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
 
@@ -157,6 +158,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       answer.value = null
       settledKey.value = null
       failedKey.value = null
+      retryingKey.value = null
       const current = request.value
       if (key === null || current === null) return
       let recheck: ReturnType<typeof setTimeout> | undefined
@@ -166,6 +168,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         backstop = setTimeout(() => {
           settledKey.value = key
           failedKey.value = key
+          retryingKey.value = null
         }, CHECKING_BACKSTOP_MS)
       }
       onCleanup(() => {
@@ -190,6 +193,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           if (check !== latestCheck) return
           answer.value = { key, compatibility }
           settledKey.value = key
+          retryingKey.value = null
           clearTimeout(backstop)
           if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
         } catch (error) {
@@ -197,10 +201,11 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             clearTimeout(backstop)
             failedKey.value = key
             if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
-              if (answer.value === null) settledKey.value = null
+              retryingKey.value = key
               scheduleRecheck(attempt)
             } else {
               settledKey.value = key
+              retryingKey.value = null
             }
           }
           if (checkFailureReported) return
@@ -251,7 +256,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   )
 
   const retryPending = computed(
-    () => couldNotCheck.value && settledKey.value !== requestKey.value
+    () => couldNotCheck.value && retryingKey.value === requestKey.value
   )
 
   const isChecking = computed(

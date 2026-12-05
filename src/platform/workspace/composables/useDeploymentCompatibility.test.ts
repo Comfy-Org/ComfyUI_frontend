@@ -675,7 +675,7 @@ describe('useDeploymentCompatibility', () => {
     expect(retryPending.value).toBe(false)
   })
 
-  it('has a retry pending when a check past the backstop then fails', async () => {
+  it('has a retry pending, without checking again, when a check past the backstop then fails', async () => {
     vi.useFakeTimers()
     let reject: (error: Error) => void = () => {}
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValueOnce(
@@ -691,7 +691,7 @@ describe('useDeploymentCompatibility', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(retryPending.value).toBe(true)
-    expect(isChecking.value).toBe(true)
+    expect(isChecking.value).toBe(false)
   })
 
   it('keeps the answer, not could-not-check, when a later re-check fails', async () => {
