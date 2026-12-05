@@ -37,6 +37,7 @@ import {
 import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetHeight } from '@/types/widgetTypes'
+import { useApp } from '@/scripts/appInstance'
 import { resolveNode } from '@/utils/litegraphUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -55,7 +56,9 @@ const { t } = useI18n()
 const widgetValueStore = useWidgetValueStore()
 
 const hostNode = useLiveGraphNode(() =>
-  nodeId === undefined ? undefined : resolveNode(nodeId)
+  nodeId === undefined
+    ? undefined
+    : resolveNode(nodeId, useApp().rootGraphOrUndefined)
 )
 
 function siblingValue(name: string): unknown {
