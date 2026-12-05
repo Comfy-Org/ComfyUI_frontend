@@ -20,6 +20,7 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 
 import type {
   CreditTransitionNoticeEvent,
@@ -336,6 +337,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   function close(source: AgentPanelCloseSource): void {
     if (!isOpen.value) return
     isOpen.value = false
+    endAutomaticActivationVisits()
     const openDurationMs = openedAt === null ? null : Date.now() - openedAt
     openedAt = null
     useTelemetry()?.trackAgentPanelClosed({
