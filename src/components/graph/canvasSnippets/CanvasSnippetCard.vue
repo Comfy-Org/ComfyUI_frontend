@@ -91,6 +91,7 @@ function attachFiles(files: File[]): void {
 
 const messages = useTemplateRef<HTMLElement>('messages')
 const FOLLOW_SLACK = 8
+const QUESTION_OFFSET = 48
 let following = true
 
 function onMessagesScroll(): void {
@@ -104,7 +105,17 @@ watch(
   async () => {
     await nextTick()
     const el = messages.value
-    if (el && following) el.scrollTop = el.scrollHeight
+    if (!el) return
+    const question =
+      snippet.status === 'needsYou'
+        ? el.querySelector('[role="radiogroup"], [role="group"]')
+        : null
+    if (question)
+      el.scrollTop +=
+        question.getBoundingClientRect().top -
+        el.getBoundingClientRect().top -
+        QUESTION_OFFSET
+    else if (following) el.scrollTop = el.scrollHeight
   },
   { immediate: true }
 )
