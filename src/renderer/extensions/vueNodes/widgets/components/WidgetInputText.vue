@@ -19,7 +19,22 @@
       size="sm"
       class="absolute top-1/2 left-3 z-10 -translate-y-1/2 text-foreground"
     />
+    <button
+      v-if="pathProvider"
+      :id="inputId"
+      type="button"
+      :aria-label="widgetName(widgetId)"
+      :disabled="isReadOnly"
+      class="absolute inset-0 h-full w-full truncate px-2 text-right text-xs"
+      data-part="widget-text-input"
+      :data-size="size"
+      @pointerdown.stop
+      @click.stop="openPathEditor"
+    >
+      {{ modelValue || $t('pathCompletion.title') }}
+    </button>
     <Input
+      v-else
       v-bind="filteredProps"
       :id="inputId"
       v-model="modelValue"
@@ -39,15 +54,30 @@
       :aria-invalid="invalid || undefined"
       :readonly="isReadOnly"
     />
+    <PathCompletionDialog
+      v-if="session && pathProvider && pathTarget"
+      :provider="pathProvider"
+      :widget="pathTarget"
+      :initial-value="session.value"
+      :label="pathLabel"
+      :maxlength
+      @close="session = undefined"
+      @confirm="confirmPath"
+    />
   </WidgetLayoutField>
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 
 import Loader from '@/components/loader/Loader.vue'
 import Input from '@comfyorg/design-system/input/Input'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import PathCompletionDialog from '@/renderer/extensions/PathCompletionDialog.vue'
 import {
+  widgetLabel,
   widgetName,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -66,13 +96,15 @@ const {
   displayLabel,
   size = 'medium',
   invalid = false,
-  loading = false
+  loading = false,
+  nodeType
 } = defineProps<{
   widgetId: WidgetId
   displayLabel?: string
   size?: 'medium' | 'large'
   invalid?: boolean
   loading?: boolean
+  nodeType?: string
 }>()
 
 const options = computed(() => widgetOptions(widgetId))
@@ -86,5 +118,72 @@ const filteredProps = computed(() =>
 
 const isReadOnly = computed(() =>
   Boolean(options.value.read_only || options.value.disabled)
+)
+
+const { widget: pathTarget, contributions } = useWidgetAugmentations(() => {
+  return nodeType ? { nodeType, widgetName: widgetName(widgetId) } : undefined
+})
+const pathProvider = computed(() => {
+  const providers = contributions.value.flatMap(({ augmentation }) =>
+    augmentation.kind === 'path-completion' ? [augmentation] : []
+  )
+  return providers.length === 1 ? providers[0] : undefined
+})
+const session = shallowRef<{ value: string }>()
+const pathLabel = computed(
+  () => displayLabel || widgetLabel(widgetId) || widgetName(widgetId)
+)
+const maxlength = computed(() =>
+  'maxlength' in filteredProps.value &&
+  typeof filteredProps.value.maxlength === 'number'
+    ? filteredProps.value.maxlength
+    : undefined
+)
+
+watch(
+  contributions,
+  (items) => {
+    if (
+      items.filter(
+        ({ augmentation }) => augmentation.kind === 'path-completion'
+      ).length > 1
+    ) {
+      reportError(new Error('Conflicting path-completion providers'), {
+        errorType: 'error_evaluating_widget_augmentation',
+        surface: 'platform',
+        context: {
+          nodeType,
+          widgetName: widgetName(widgetId)
+        }
+      })
+    }
+  },
+  { immediate: true }
+)
+
+function openPathEditor() {
+  if (!isReadOnly.value) session.value = { value: modelValue.value }
+}
+
+function confirmPath(value: string) {
+  if (
+    session.value &&
+    pathProvider.value &&
+    !isReadOnly.value &&
+    modelValue.value === session.value.value &&
+    value !== modelValue.value
+  ) {
+    modelValue.value = value
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  }
+  session.value = undefined
+}
+
+watch(
+  [pathProvider, isReadOnly, modelValue, () => widgetId],
+  () => {
+    session.value = undefined
+  },
+  { flush: 'sync' }
 )
 </script>

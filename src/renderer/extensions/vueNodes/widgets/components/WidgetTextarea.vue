@@ -79,6 +79,13 @@
       @contextmenu.capture="handleContextMenu"
       @update:model-value="(value) => (modelValue = String(value))"
     />
+    <TextareaAugmentations
+      :element="textareaElement"
+      :enabled="!isReadOnly"
+      :target="{ nodeType, widgetName: widgetName(widgetId) }"
+      :value="text"
+      teleported
+    />
   </div>
 </template>
 
@@ -92,6 +99,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isNodeOptionsOpen } from '@/composables/graph/useMoreOptionsMenu'
+import TextareaAugmentations from '@/renderer/extensions/textEditor/components/TextareaAugmentations.vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
@@ -120,11 +128,13 @@ const actionButtonClass =
 
 const {
   widgetId,
+  nodeType = '',
   nodeId,
   nodeTitle,
   placeholder = ''
 } = defineProps<{
   widgetId: WidgetId
+  nodeType?: string
   nodeId?: NodeId
   nodeTitle?: string
   placeholder?: string
@@ -134,6 +144,11 @@ const options = computed(() => widgetOptions(widgetId))
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 
 const textAreaRef = useTemplateRef('textAreaRef')
+
+function textareaElement(): HTMLTextAreaElement | undefined {
+  const element: unknown = textAreaRef.value?.$el
+  return element instanceof HTMLTextAreaElement ? element : undefined
+}
 
 const modelValue = defineModel<string | number | null>({ default: '' })
 const text = computed(() => String(modelValue.value ?? ''))
@@ -222,6 +237,7 @@ function openTextEditor() {
     readText: () => text.value,
     widgetLabel: displayName.value,
     nodeTitle,
+    augmentationTarget: { nodeType, widgetName: widgetName(widgetId) },
     readOnly: () => isReadOnly.value,
     isInExperiment: canOpenPromptPanel.value,
     onEdit: (text) => (modelValue.value = text),
