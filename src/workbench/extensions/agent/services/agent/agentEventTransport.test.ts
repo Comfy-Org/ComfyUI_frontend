@@ -98,6 +98,16 @@ function thinkingDraft(text: string): AgentChatEvent {
   }
 }
 
+function toolCallDraft(
+  tool_name: string,
+  tool_call_id: string
+): AgentChatEvent {
+  return {
+    type: 'agent_tool_call_draft',
+    data: { tool_call_id, tool_name, message_id: 'm', thread_id: 't' }
+  }
+}
+
 function thinkingTexts(message: AssistantMessage): string[] {
   return message.parts.flatMap((part) =>
     part.type === 'thinking' ? [part.text] : []
@@ -1243,6 +1253,171 @@ describe('agentEventTransport settle lifecycle', () => {
   })
 })
 
+describe('agentEventTransport tool call drafts', () => {
+  it('shows a running row for a tool call the model is still writing', () => {
+    const message = drive([
+      thinkingDraft('Wiring the sampler'),
+      toolCallDraft('run_script', 'call-1')
+    ])
+
+    expect(message.parts.map((part) => part.type)).toEqual(['thinking', 'tool'])
+    expect(message.parts[1]).toMatchObject({
+      callId: 'call-1',
+      name: 'run_script',
+      state: 'streaming'
+    })
+  })
+
+  it("keeps the round's thinking above the call once the round returns", () => {
+    const message = drive([
+      thinkingDraft('Wiring the sampler'),
+      toolCallDraft('run_script', 'call-1'),
+      thinking('Wiring the sampler now.'),
+      toolCall('run_script', 'running', 'call-1'),
+      toolCall('run_script', 'success', 'call-1')
+    ])
+
+    expect(message.parts.map((part) => part.type)).toEqual(['thinking', 'tool'])
+    expect(thinkingTexts(message)).toEqual(['Wiring the sampler now.'])
+    expect(message.parts[1]).toMatchObject({
+      callId: 'call-1',
+      state: 'done',
+      ok: true
+    })
+  })
+
+  it('takes the row back when the attempt is withdrawn', () => {
+    const message = drive([
+      toolCallDraft('run_script', 'call-1'),
+      toolCallDraft('find_nodes', 'call-2'),
+      toolCallDraft('', '')
+    ])
+
+    expect(message.parts).toEqual([])
+  })
+
+  it('does not leave a draft row behind as a finished call when the turn ends', () => {
+    const message = drive([
+      toolCallDraft('run_script', 'call-1'),
+      { type: 'agent_message_done', data: { message_id: 'm', thread_id: 't' } }
+    ])
+
+    expect(message.parts).toEqual([])
+    expect(message.streaming).toBe(false)
+  })
+
+  it('ignores a draft for a call that is already running', () => {
+    const message = drive([
+      toolCall('run_script', 'running', 'call-1'),
+      toolCallDraft('run_script', 'call-1')
+    ])
+
+    expect(message.parts).toHaveLength(1)
+  })
+
+  it('emits the draft removal when the next active tab is unchanged', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(activeTab('wf-1', 'First'))
+    transport.ingest(toolCallDraft('run_script', 'call-1'))
+    transport.ingest(activeTab('wf-1', 'First'))
+
+    expect(emit).toHaveBeenCalledTimes(3)
+    expect(emit.mock.lastCall?.[0].parts).toEqual([
+      {
+        type: 'tabLink',
+        workflowId: 'wf-1',
+        locatorId: undefined,
+        name: 'First'
+      }
+    ])
+  })
+
+  it('does not emit a repeated active tab when there is no draft to remove', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(activeTab('wf-1', 'First'))
+    transport.ingest(activeTab('wf-1', 'First'))
+
+    expect(emit).toHaveBeenCalledOnce()
+  })
+
+  it('removes the draft before showing an extension change', () => {
+    const message = drive([
+      toolCallDraft('install_pack', 'call-1'),
+      zAgentWsEvent.parse({
+        type: 'agent_extension_changed',
+        data: {
+          action: 'enabled',
+          pack: 'comfy-cushions',
+          agent_created: false,
+          restart_required: true,
+          message_id: 'm',
+          thread_id: 't'
+        }
+      })
+    ])
+
+    expect(message.parts).toEqual([
+      {
+        type: 'extensionChange',
+        action: 'enabled',
+        pack: 'comfy-cushions',
+        agentCreated: false,
+        restartRequired: true
+      }
+    ])
+  })
+
+  it('keeps one real call through duplicate and late draft frames', () => {
+    const message = drive([
+      toolCallDraft('run_script', 'call-1'),
+      thinking('Running the script.'),
+      toolCall('run_script', 'running', 'call-1'),
+      toolCallDraft('run_script', 'call-1'),
+      toolCall('run_script', 'success', 'call-1'),
+      toolCallDraft('run_script', 'call-1')
+    ])
+
+    expect(toolParts(message)).toEqual([
+      expect.objectContaining({
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: true
+      })
+    ])
+  })
+
+  it('publishes nothing for a draft frame that changes nothing', () => {
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(createAssistantMessage(T), emit)
+    const ingestAndCount = (event: AgentChatEvent) => {
+      emit.mockClear()
+      transport.ingest(event)
+      return emit.mock.calls.length
+    }
+
+    expect({
+      firstDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      repeatedDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      running: ingestAndCount(toolCall('run_script', 'running', 'call-1')),
+      lateDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      withdrawalWithNoDraft: ingestAndCount(toolCallDraft('', ''))
+    }).toEqual({
+      firstDraft: 1,
+      repeatedDraft: 0,
+      running: 1,
+      lateDraft: 0,
+      withdrawalWithNoDraft: 0
+    })
+  })
+})
+
 describe('agentEventTransport thinking drafts', () => {
   it('shows the thinking while the model is still writing it', () => {
     const message = drive([
@@ -2305,6 +2480,40 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     const callsAfterDispose = emit.mock.calls.length
     vi.advanceTimersByTime(STALE_AFTER_MS)
     expect(emit.mock.calls.length).toBe(callsAfterDispose)
+  })
+
+  it('dispose removes a provisional tool row from the last snapshot', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(toolCallDraft('add_node', 'draft-1'))
+    expect(toolParts(emit.mock.calls.at(-1)![0])).toHaveLength(1)
+
+    transport.dispose()
+
+    expect(toolParts(message)).toEqual([])
+    expect(toolParts(emit.mock.calls.at(-1)![0])).toEqual([])
+  })
+
+  it('dispose drops a provisional tool row while flushing a held part', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit, () => 'awaiting')
+
+    transport.ingest(activeTab(WORKFLOW_ID))
+    transport.ingest(toolCall('add_node', 'success'))
+    transport.ingest(toolCallDraft('run', 'draft-1'))
+    expect(toolParts(message)).toHaveLength(2)
+    const callsBeforeDispose = emit.mock.calls.length
+
+    transport.dispose()
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeDispose + 1)
+    const flushed = toolParts(emit.mock.calls.at(-1)![0])
+    expect(flushed).toHaveLength(1)
+    expect(flushed[0]).toMatchObject({ name: 'add_node', state: 'done' })
+    expect(toolParts(message)).toHaveLength(1)
   })
 
   it('settles a never-resolved tool call without inventing an outcome', () => {
