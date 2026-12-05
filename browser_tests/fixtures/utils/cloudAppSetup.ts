@@ -3,6 +3,7 @@ import type {
   BillingCapabilitiesResponse,
   BillingStatusResponse
 } from '@comfyorg/ingest-types'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type {
@@ -50,6 +51,8 @@ interface CloudAppSetupOptions {
   members?: Member[]
   /** Merged over the default boot features. */
   features?: RemoteConfig
+  settings?: unknown
+  objectInfo?: 'server' | Record<string, ComfyNodeDef>
   billingStatus?: BillingStatusResponse
   billingCapabilities?:
     | BillingCapabilitiesResponse
@@ -68,12 +71,14 @@ export async function setupCloudApp(
     workspace,
     members = [],
     features,
+    settings,
+    objectInfo,
     billingStatus,
     billingCapabilities,
     billingCapabilitiesStatus
   }: CloudAppSetupOptions
 ) {
-  await mockCloudBoot(page, { features: features ?? {} })
+  await mockCloudBoot(page, { features: features ?? {}, settings, objectInfo })
   await mockGraphBootExtras(page)
   await mockBilling(page, {
     workspaceId: workspace.id,
