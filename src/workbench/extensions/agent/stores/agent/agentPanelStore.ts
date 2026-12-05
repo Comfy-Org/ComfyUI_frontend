@@ -1,4 +1,6 @@
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
+import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import { useEventListener, useWindowSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { defineStore } from 'pinia'
@@ -19,6 +21,7 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 
 import type {
   CreditTransitionNoticeEvent,
@@ -119,6 +122,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     openEpoch: number
     recordedAt: number
     read: Promise<boolean>
+    settle: () => void
   } | null>(null)
   const panelOpenEpoch = ref(0)
   let latestBillingRefresh: Promise<void> | undefined
@@ -128,6 +132,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   })
   const pendingCloudHandoff = ref<string | null>(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
+  const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
+  const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
   const workflowStore = useWorkflowStore()
   const targetTracking = ref<TargetTracking>({ mode: 'uninitialized' })
@@ -326,6 +332,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   function close(source: AgentPanelCloseSource): void {
     if (!isOpen.value) return
     isOpen.value = false
+    endAutomaticActivationVisits()
     const openDurationMs = openedAt === null ? null : Date.now() - openedAt
     openedAt = null
     useTelemetry()?.trackAgentPanelClosed({
@@ -441,7 +448,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   function recordAcceptanceBillingRefresh(
     billingType: string,
     identity: string,
-    read: Promise<boolean>
+    read: Promise<boolean>,
+    settle: () => void
   ): void {
     if (isOpen.value) return
     acceptanceBillingRefresh.value = {
@@ -449,14 +457,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       identity,
       openEpoch: panelOpenEpoch.value + 1,
       recordedAt: Date.now(),
-      read
+      read,
+      settle
     }
   }
 
   function acceptanceBillingRefreshForOpen(
     billingType: string,
     identity: string
-  ): Promise<boolean> | null {
+  ): { read: Promise<boolean>; settle: () => void } | null {
     const current = acceptanceBillingRefresh.value
     if (current === null) return null
     if (current.openEpoch < panelOpenEpoch.value) {
@@ -470,7 +479,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       Date.now() - current.recordedAt > ACCEPTANCE_BILLING_REFRESH_WINDOW_MS
     )
       return null
-    return current.read
+    return { read: current.read, settle: current.settle }
   }
 
   function refreshBillingStatus(
@@ -547,14 +556,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   function beginFundsRecheck(
     identity: string,
-    onFinished?: () => void
+    onFinished?: () => void,
+    timeoutMs = FUNDS_RECHECK_TIMEOUT_MS
   ): number {
     const id = ++nextFundsRecheckId
     fundsRechecks.value.set(id, identity)
     if (onFinished) fundsRecheckFinished.set(id, onFinished)
     fundsRecheckTimeouts.set(
       id,
-      setTimeout(() => finishFundsRecheck(id), FUNDS_RECHECK_TIMEOUT_MS)
+      setTimeout(() => finishFundsRecheck(id), timeoutMs)
     )
     return id
   }
@@ -627,6 +637,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     targetTracking,
     followsVisibleWorkflow,
     pendingErrorContext,
+    pendingErrorReport,
+    pendingNodeAsk,
     pendingCloudHandoff,
     initializeTargetTracking,
     retainWorkflowTarget,

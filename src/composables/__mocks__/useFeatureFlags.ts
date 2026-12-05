@@ -43,6 +43,7 @@ const defaultFlags: FeatureFlags = {
   localMcpConnectEnabled: false,
   billingControlEnabled: false,
   memberCreditLimitsEnabled: false,
+  workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
   billingSdkRailEnabled: false,
@@ -51,6 +52,7 @@ const defaultFlags: FeatureFlags = {
   v1PaymentRecovery: false,
   signupTurnstileMode: 'off',
   supportsModelTypeTags: false,
+  projectsEnabled: false,
   assetsEnabled: false,
   agentCrdtDebugEnabled: false,
   agentInAppExperienceEnabled: false

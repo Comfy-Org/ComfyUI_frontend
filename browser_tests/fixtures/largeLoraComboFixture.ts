@@ -67,12 +67,18 @@ function generatedName(i: number) {
   return `${folder}/${adjective}_${noun}_${i.toString(36)}_v${(i % 5) + 1}${epoch}.safetensors`
 }
 
+function compareCaseInsensitive(a: string, b: string) {
+  const left = a.toLocaleLowerCase()
+  const right = b.toLocaleLowerCase()
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
 export const LORA_NAMES = [
   ...EXPLICIT,
   ...Array.from({ length: LORA_COUNT - EXPLICIT.length }, (_, i) =>
     generatedName(i)
   )
-].sort()
+].sort(compareCaseInsensitive)
 
 export const largeLoraComboTest = comfyPageFixture.extend({
   page: async ({ page }, use) => {

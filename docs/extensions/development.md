@@ -50,6 +50,27 @@ _Custom Node JavaScript (loaded dynamically):_
 - **JavaScript extensions** = Frontend enhancements (how nodes look/behave in the UI)
 - A custom node package can have both, just Python, or (rarely) just JavaScript
 
+## Keep a seed input without adding a generation control
+
+If your custom node manages how its seed changes, set `control_after_generate`
+to `False` in the input options returned by `INPUT_TYPES`.
+
+```python
+@classmethod
+def INPUT_TYPES(cls):
+    return {
+        "required": {
+            "seed": ("INT", {"default": 0, "control_after_generate": False}),
+        },
+    }
+```
+
+The frontend creates and saves the seed widget by itself. It normally adds a
+generation control for `INT` inputs named `seed` or `noise_seed` when the
+option is omitted. A JavaScript extension that supplies the configuration can
+set `control_after_generate: false` on the input options in
+`beforeRegisterNodeDef`, before the frontend creates widgets for that node.
+
 ## Why Extensions Don't Load in Dev Server
 
 The development server cannot load custom node JavaScript due to architectural constraints from the TypeScript/Vite migration.

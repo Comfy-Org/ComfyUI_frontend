@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import type { Locator, Page, Route } from '@playwright/test'
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -27,6 +27,7 @@ import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/age
 import { mockAgentIdentity } from '@e2e/fixtures/agentSocket'
 import { cloudAppFixture, waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import {
   AGENT_COMPOSER_THREAD_ID,
   agentComposerRunMode,
@@ -153,6 +154,32 @@ async function mockAgentBoot(
   await page.route('**://t.comfy.org/**', (r) =>
     r.fulfill(jsonRoute({ status: 1 }))
   )
+}
+
+export async function bootSubscribedAgentTab(
+  page: Page,
+  getAgentSocket: () => Promise<WebSocketRoute>,
+  turn: AgentTurnAccepted & { workflow_id: string },
+  prompt: string
+) {
+  await bootAgentApp(page, true, {
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, turn)
+      await mockWorkflowPersistence(page, turn.workflow_id)
+    }
+  })
+  await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
+
+  const agentPanel = new AgentPanel(page)
+  await agentPanel.open()
+  const socket = await getAgentSocket()
+  await subscribeAgentWorkflow({
+    agentPanel,
+    socket,
+    workflowId: turn.workflow_id,
+    prompt
+  })
+  return socket
 }
 
 export async function mockAgentTurnApi(

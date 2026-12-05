@@ -1,14 +1,45 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
+import { fromPartial } from '@total-typescript/shoehorn'
 
 import { i18n } from '@/i18n'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import NewChatScreen from './NewChatScreen.vue'
+
+const overlay = vi.hoisted(() => ({
+  count: 0,
+  context: undefined as unknown
+}))
+vi.mock(
+  import('@/platform/workflowErrors/overlay/useErrorOverlayState'),
+  () => ({
+    useErrorOverlayState: () =>
+      ({
+        totalErrorCount: computed(() => overlay.count),
+        askAgentContext: computed(() => overlay.context)
+      }) as never
+  })
+)
+
+vi.mock(import('@comfyorg/telemetry'))
+
+const askAgentPort = {
+  canAskAgent: ref(true),
+  askAgentAboutIssues: vi.fn(async () => {})
+}
 
 describe('NewChatScreen', () => {
   beforeEach(() => {
     vi.useRealTimers()
+    overlay.count = 0
+    overlay.context = undefined
   })
 
   const loading = {
@@ -26,9 +57,86 @@ describe('NewChatScreen', () => {
       props: {
         ...props
       },
-      global: { plugins: [i18n] }
+      global: {
+        plugins: [i18n],
+        provide: { [AskAgentPortKey]: askAgentPort }
+      }
     })
   }
+
+  describe('when the workflow has issues', () => {
+    const allIssues: AgentErrorContext = {
+      scope: 'all',
+      count: 2,
+      label: 'All issues',
+      severity: 'error',
+      problems: []
+    }
+
+    beforeEach(() => {
+      overlay.count = 2
+      overlay.context = allIssues
+      askAgentPort.canAskAgent.value = true
+      askAgentPort.askAgentAboutIssues.mockClear()
+    })
+
+    it('asks the agent about all issues from the first starter prompt', async () => {
+      const user = userEvent.setup()
+      mount()
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Fix the 2 issues in this workflow'
+        })
+      )
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith({
+        ...allIssues,
+        entryPoint: 'workflow_issues'
+      })
+    })
+
+    it('counts the fix-issues click as a starter prompt click', async () => {
+      const trackAgentStarterPromptClicked = vi.fn()
+      vi.mocked(useTelemetry).mockReturnValue(
+        fromPartial<TelemetryDispatcher>({ trackAgentStarterPromptClicked })
+      )
+      const user = userEvent.setup()
+      mount()
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Fix the 2 issues in this workflow'
+        })
+      )
+
+      expect(trackAgentStarterPromptClicked).toHaveBeenCalledWith(
+        expect.objectContaining({
+          prompt_id: 'fix_issues',
+          prompt_index: 0,
+          draft_was_empty: true
+        })
+      )
+    })
+
+    it('keeps the usual prompts when there is no issue context to send', () => {
+      overlay.context = undefined
+      mount()
+
+      expect(
+        screen.queryByRole('button', { name: /Fix the 2 issues/ })
+      ).toBeNull()
+    })
+
+    it('keeps the usual prompts when the agent cannot be asked', () => {
+      askAgentPort.canAskAgent.value = false
+      mount()
+
+      expect(
+        screen.queryByRole('button', { name: /Fix the 2 issues/ })
+      ).toBeNull()
+    })
+  })
 
   function loadingState() {
     return screen.getByRole('status', {

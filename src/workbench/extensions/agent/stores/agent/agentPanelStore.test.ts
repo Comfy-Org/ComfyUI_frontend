@@ -48,6 +48,21 @@ describe('agentPanelStore funds rechecks', () => {
     expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
   })
 
+  it('supports a longer bound for a multi-read recheck', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const store = useAgentPanelStore()
+    store.beginFundsRecheck('account-a', undefined, 30_000)
+
+    vi.advanceTimersByTime(29_999)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+
   it('stays pending until every admitted recheck for an identity settles', () => {
     const store = useAgentPanelStore()
     const first = store.beginFundsRecheck('account-a')
@@ -99,6 +114,31 @@ describe('agentPanelStore engagement telemetry', () => {
     const store = useAgentPanelStore()
 
     expect(store.comfyAgent).toBeUndefined()
+  })
+
+  it.for(['close_button', 'topbar_button'] as const)(
+    'stops the panel opening by itself after the user closes it (%s)',
+    (source) => {
+      localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+      const store = useConsentedAgentPanelStore()
+      store.open('activation')
+
+      store.close(source)
+
+      expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
+        'true'
+      )
+    }
+  )
+
+  it('keeps the automatic opens when the page goes away without a close', () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const store = useConsentedAgentPanelStore()
+    store.open('activation')
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('emits a restored open only once the rehydrated panel actually docks', async () => {

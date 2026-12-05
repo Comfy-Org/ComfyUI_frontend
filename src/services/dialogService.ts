@@ -4,14 +4,16 @@ import { merge } from 'es-toolkit/compat'
 import type { Component } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
-import { assert } from '@/base/assert'
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import ErrorDialogContent from '@/components/dialog/content/ErrorDialogContent.vue'
 import PromptDialogContent from '@/components/dialog/content/PromptDialogContent.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { withRefusalReason } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import {
+  servedRunRefusal,
+  withRefusalReason
+} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { RunErrorMessageSource } from '@/platform/workflowErrors/errorCatalog/types'
 import type { PromptError } from '@comfyorg/api-client/types'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -20,8 +22,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import type {
   ConfirmOptions,
   CoreDialogService,
-  ExecutionErrorDialogInput,
-  ExtensionDialogService
+  ExecutionErrorDialogInput
 } from '@/services/dialogServiceTypes'
 import type {
   DialogComponentProps,
@@ -53,6 +54,7 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
   if (!parsed.success) return []
 
   const promptError = getCatalogPromptError(parsed.data.error)
+  const { flags } = useFeatureFlags()
   const nodeErrors: Record<string, unknown> = isPlainObject(
     parsed.data.node_errors
   )
@@ -65,8 +67,13 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
           {
             kind: 'prompt' as const,
             error:
-              isCloud && useFeatureFlags().flags.billingNewUxEnabled
-                ? withRefusalReason(promptError, parsed.data.error)
+              isCloud && flags.billingNewUxEnabled
+                ? withRefusalReason(
+                    promptError,
+                    servedRunRefusal(response, {
+                      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+                    })
+                  )
                 : promptError,
             isCloud
           }
@@ -111,10 +118,10 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
 }
 
 function formatDialogError(error: Error): string {
+  if (!(error instanceof PromptExecutionError)) return error.toString()
   try {
     return error.toString()
-  } catch (cause) {
-    if (!(error instanceof PromptExecutionError)) throw cause
+  } catch {
     return JSON.stringify(error.response)
   }
 }
@@ -399,19 +406,3 @@ export type {
   ExecutionErrorDialogInput,
   ExtensionDialogService
 } from '@/services/dialogServiceTypes'
-
-let extensionDialogService: ExtensionDialogService | undefined
-
-export function registerExtensionDialogService(
-  service: ExtensionDialogService
-) {
-  extensionDialogService = service
-}
-
-export function useExtensionDialogService(): ExtensionDialogService {
-  assert(
-    extensionDialogService,
-    'Extension dialog service accessed before registerExtensionDialogService'
-  )
-  return extensionDialogService
-}
