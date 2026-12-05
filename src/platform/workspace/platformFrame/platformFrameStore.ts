@@ -699,10 +699,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
 
   function withListedDeployment(started: FollowedBuild): FollowedBuild {
     if (started.deploymentId) return started
-    const listed = useDeploymentPickStore().deployments.find(
+    const listed = useDeploymentPickStore().deployments.filter(
       (deployment) => deployment.release_id === started.releaseId
     )
-    return listed ? { ...started, deploymentId: listed.deployment_id } : started
+    return listed.length === 1
+      ? { ...started, deploymentId: listed[0].deployment_id }
+      : started
   }
 
   function startedInThisBrowser(owner: BuildOwner): FollowedBuild[] {

@@ -2548,6 +2548,22 @@ describe('following a build after every editor tab closed', () => {
     ])
   })
 
+  it('leaves the deployment unresolved while two deployments share its release', async () => {
+    startWithoutDeployment()
+    const { store, pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...CREATED, deployment_id: 'dep-8', status: 'failed' },
+        CREATED
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', deploymentId: '' })
+    expect(useToast().toasts).toEqual([])
+  })
+
   it('tells a parked build failed once its deployment shows up failed after reopening', async () => {
     startWithoutDeployment()
     const kept = JSON.parse(
