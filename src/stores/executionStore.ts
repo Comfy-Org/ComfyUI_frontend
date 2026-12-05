@@ -680,7 +680,15 @@ export const useExecutionStore = defineStore('execution', () => {
       telemetry?.trackExecutionSuccess({
         jobId
       })
-      void useSettingStore().set(AGENT_COMPLETED_WORKFLOW_SETTING_ID, true)
+      void useSettingStore()
+        .set(AGENT_COMPLETED_WORKFLOW_SETTING_ID, true)
+        .catch((error: unknown) =>
+          reportError(error, {
+            surface: 'graph',
+            errorType: 'warning_completed_workflow_setting_save_failed',
+            level: 'warning'
+          })
+        )
       if (queuedJob.shareId) {
         telemetry?.trackSharedWorkflowRun({
           job_id: jobId,

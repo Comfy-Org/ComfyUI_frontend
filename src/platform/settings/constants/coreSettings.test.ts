@@ -46,3 +46,9 @@ describe('window-dependent setting defaults', () => {
     }
   )
 })
+
+describe('completed workflow setting', () => {
+  it('starts unset, so the first completed workflow is saved', () => {
+    expect(readDefault('Comfy.Agent.CompletedWorkflow')).toBe(false)
+  })
+})
