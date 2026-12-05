@@ -3,6 +3,7 @@
     ref="button"
     variant="secondary"
     size="sm"
+    :loading="offer.kind === 'checking'"
     data-testid="error-overlay-custom-build"
     :title="
       offer.kind === 'switch'
@@ -18,7 +19,9 @@
     {{
       offer.kind === 'switch'
         ? t('errorOverlay.switchBuild')
-        : t('errorOverlay.createCustomBuild')
+        : offer.kind === 'checking'
+          ? t('errorOverlay.checkingBuilds')
+          : t('errorOverlay.createCustomBuild')
     }}
   </Button>
 </template>
