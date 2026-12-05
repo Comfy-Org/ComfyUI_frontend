@@ -26,7 +26,14 @@ const queueStore = useQueueStore()
 const guest = isSignedOutPreview()
 const history = guest ? null : useOutputHistory()
 
-const example = computed(() => landing.value?.example)
+const failedExampleSrc = ref<string>()
+const example = computed(() => {
+  const shown = landing.value?.example
+  return shown && shown.src !== failedExampleSrc.value ? shown : undefined
+})
+function hideExample() {
+  failedExampleSrc.value = example.value?.src
+}
 const result = computed(() => {
   if (!history) return undefined
   for (const asset of toValue(history.outputs.items)) {
@@ -79,6 +86,7 @@ async function run() {
     </header>
     <div class="min-h-0 w-full max-w-120 flex-1 overflow-y-auto pb-28">
       <div
+        data-testid="shared-app-landing-media"
         :class="
           cn(
             'relative overflow-hidden rounded-2xl bg-black',
@@ -106,17 +114,25 @@ async function run() {
           class="size-full object-contain"
           data-testid="shared-app-landing-result"
         />
+        <video
+          v-else-if="example?.kind === 'video'"
+          :src="example.src"
+          autoplay
+          muted
+          loop
+          playsinline
+          class="size-full object-contain"
+          data-testid="shared-app-landing-example-video"
+          @error="hideExample"
+        />
         <img
           v-else-if="example"
           :src="example.src"
           alt=""
+          decoding="async"
           class="size-full object-contain"
           data-testid="shared-app-landing-example"
-        />
-        <span
-          v-if="example && !result"
-          class="absolute top-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white"
-          v-text="t('sharedAppLanding.example', { model: example.model })"
+          @error="hideExample"
         />
         <div
           v-if="statusText"

@@ -1,5 +1,5 @@
 import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,7 +49,6 @@ const i18n = createI18n({
     en: {
       menu: { run: 'Run' },
       sharedAppLanding: {
-        example: 'Made with {model}',
         starting: 'Starting your run',
         queued: 'Your run is in the queue',
         running: 'Running now'
@@ -76,6 +75,25 @@ function resultVideo(): HTMLVideoElement {
   return screen.getByTestId<HTMLVideoElement>('shared-app-landing-result-video')
 }
 
+const COVER =
+  'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
+const COVER_VIDEO = 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+
+function setExample(
+  example: { kind: 'image' | 'video'; src: string } | undefined
+) {
+  useSharedAppLanding().value = {
+    shareId: 'share1',
+    title: 'Mouse to video',
+    inputs: [],
+    example
+  }
+}
+
+function exampleBox(): HTMLElement {
+  return screen.getByTestId('shared-app-landing-media')
+}
+
 function renderLanding() {
   return render(SharedAppLanding, {
     global: {
@@ -98,23 +116,67 @@ describe('SharedAppLanding', () => {
     state.historyCalls = 0
     state.assets = []
     state.outputsByAsset = new Map()
-    useSharedAppLanding().value = {
-      shareId: 'share1',
-      title: 'Mouse to video',
-      inputs: [],
-      example: {
-        src: '/templates/video_minimax_h3_i2v-1.webp',
-        model: 'MiniMax H3'
-      }
-    }
+    setExample({ kind: 'image', src: COVER })
   })
 
-  it('shows the workflow example before anything has run', () => {
+  it('shows the Hub cover picture before anything has run', () => {
     renderLanding()
 
-    expect(screen.getByTestId('shared-app-landing-example')).toBeTruthy()
-    expect(screen.getByText('Made with MiniMax H3')).toBeTruthy()
+    expect(
+      screen.getByTestId('shared-app-landing-example').getAttribute('src')
+    ).toBe(COVER)
+    expect(screen.queryByText(/Made with/)).toBeNull()
     expect(screen.queryByTestId('shared-app-landing-result')).toBeNull()
+  })
+
+  it('plays a video Hub cover muted on a loop', () => {
+    setExample({ kind: 'video', src: COVER_VIDEO })
+
+    renderLanding()
+
+    const example = screen.getByTestId<HTMLVideoElement>(
+      'shared-app-landing-example-video'
+    )
+    expect(example.getAttribute('src')).toBe(COVER_VIDEO)
+    expect(example.autoplay).toBe(true)
+    expect(example.muted).toBe(true)
+    expect(example.loop).toBe(true)
+    expect(example.hasAttribute('playsinline')).toBe(true)
+    expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
+  })
+
+  it.for([
+    {
+      kind: 'image' as const,
+      src: COVER,
+      testId: 'shared-app-landing-example'
+    },
+    {
+      kind: 'video' as const,
+      src: COVER_VIDEO,
+      testId: 'shared-app-landing-example-video'
+    }
+  ])(
+    'hides a $kind cover that fails to load and keeps the no-example layout',
+    async ({ kind, src, testId }) => {
+      setExample({ kind, src })
+      renderLanding()
+
+      await fireEvent.error(screen.getByTestId(testId))
+
+      expect(screen.queryByTestId(testId)).toBeNull()
+      expect(exampleBox().className).toContain('aspect-video')
+    }
+  )
+
+  it('keeps the no-example layout for a share with no Hub cover', () => {
+    setExample(undefined)
+
+    renderLanding()
+
+    expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
+    expect(screen.queryByTestId('shared-app-landing-example-video')).toBeNull()
+    expect(exampleBox().className).toContain('aspect-video')
   })
 
   it("replaces the example with the visitor's finished video, playing muted on a loop", () => {
@@ -130,7 +192,6 @@ describe('SharedAppLanding', () => {
     expect(resultVideo().muted).toBe(true)
     expect(resultVideo().loop).toBe(true)
     expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
-    expect(screen.queryByText('Made with MiniMax H3')).toBeNull()
   })
 
   it('shows a finished picture through the app-mode output preview', () => {

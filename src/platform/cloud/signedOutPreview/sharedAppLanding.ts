@@ -9,6 +9,7 @@ import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   guestReturnPending,
   isSignedOutPreview
@@ -16,7 +17,6 @@ import {
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
-import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp, useAppModeStore } from '@/stores/appModeStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
@@ -27,15 +27,6 @@ const SETTING_NAMES = ['duration', 'aspect_ratio', 'ratio', 'resolution']
 const MAX_SETTINGS = 2
 const UPLOAD_NODE = /^Load(Image|Video)/
 
-const WORKFLOW_EXAMPLES: Readonly<
-  Record<string, { template: string; model: string }>
-> = {
-  'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e': {
-    template: 'video_minimax_h3_i2v',
-    model: 'MiniMax H3'
-  }
-}
-
 const zDraft = z.object({
   shareId: z.string(),
   values: z.record(z.string(), z.custom<TWidgetValue>(isWidgetValue))
@@ -43,16 +34,11 @@ const zDraft = z.object({
 
 type Draft = z.infer<typeof zDraft>
 
-export interface WorkflowExample {
-  src: string
-  model: string
-}
-
 interface Landing {
   shareId: string
   title: string
   inputs: LinearInput[]
-  example?: WorkflowExample
+  example?: ShareExample
 }
 
 const landing = ref<Landing | null>(null)
@@ -92,17 +78,6 @@ export function releaseSplash() {
   if (!splashHeld) return
   splashHeld = false
   document.getElementById('splash-loader')?.remove()
-}
-
-export function workflowExample(
-  workflowId: string | undefined
-): WorkflowExample | undefined {
-  const example = workflowId ? WORKFLOW_EXAMPLES[workflowId] : undefined
-  if (!example) return undefined
-  return {
-    src: api.fileURL(`/templates/${example.template}-1.webp`),
-    model: example.model
-  }
 }
 
 function shortName(widget: IBaseWidget): string {
@@ -203,7 +178,7 @@ export function openSharedAppLanding(
     inputs: authorInputs.length
       ? authorInputs
       : chooseLandingInputs(useApp().rootGraph.nodes),
-    example: workflowExample(payload.workflowJson.id)
+    example: payload.example
   }
   closeLandingWhenWorkflowChanges()
   return true
