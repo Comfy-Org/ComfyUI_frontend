@@ -6827,7 +6827,8 @@
       "problemCount": "{count} problem | {count} problems",
       "allLabel": "All issues",
       "workflowChanged": "The workflow with these errors is no longer open, so nothing was attached.",
-      "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached."
+      "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached.",
+      "reportUnavailable": "The full error report could not be attached. The agent will get the error summary only."
     },
     "skills": "Skills",
     "yourSkills": "Your skills",
