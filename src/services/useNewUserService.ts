@@ -37,6 +37,14 @@ function hasV2DraftHistoryInAnyWorkspace(): boolean {
     )
 }
 
+function reportOpenedLibraryWriteFailure(error: unknown) {
+  reportError(error, {
+    surface: 'platform',
+    errorType: 'failure_writing_templates_opened_library_setting',
+    level: 'warning'
+  })
+}
+
 function _useNewUserService() {
   const settingStore = useSettingStore()
   const pendingCallbacks = shallowRef<Array<() => Promise<void>>>([])
@@ -70,6 +78,30 @@ function _useNewUserService() {
     )
   }
 
+  async function rememberReturningUserForTemplates() {
+    if (
+      settingStore.get('Comfy.TutorialCompleted') ||
+      settingStore.get('Comfy.Templates.HasOpenedLibrary')
+    )
+      return
+    const outcome = await settingStore.setWithOutcome(
+      'Comfy.Templates.HasOpenedLibrary',
+      true
+    )
+    if (outcome.status === 'unconfirmed') {
+      reportOpenedLibraryWriteFailure(outcome.cause)
+    } else if (
+      outcome.status === 'refused' ||
+      outcome.status === 'indeterminate'
+    ) {
+      reportOpenedLibraryWriteFailure(
+        new Error(
+          `Failed to store templates opened-library setting (${outcome.statusCode})`
+        )
+      )
+    }
+  }
+
   async function registerInitCallback(callback: () => Promise<void>) {
     if (isNewUserDetermined.value) {
       if (isNewUserCached.value) {
@@ -92,6 +124,9 @@ function _useNewUserService() {
 
     if (!isNewUserCached.value) {
       pendingCallbacks.value = []
+      void rememberReturningUserForTemplates().catch(
+        reportOpenedLibraryWriteFailure
+      )
       return
     }
 

@@ -208,6 +208,16 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       )
     })
 
+    it('never opens Popular for an existing user, on any open', () => {
+      mockNewUserService.isNewUser.mockReturnValue(false)
+      const dialog = useWorkflowTemplateSelectorDialog()
+
+      for (const source of ['first_run_nudge', 'sidebar', 'menu'] as const) {
+        dialog.show(source)
+        expect(lastInitialCategory()).toBe('all')
+      }
+    })
+
     it('uses explicit initialCategory when provided', () => {
       mockNewUserService.isNewUser.mockReturnValue(true)
 

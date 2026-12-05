@@ -137,6 +137,48 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     })
   })
 
+  test('a returning user who never completed the tutorial never lands on Popular, even after their drafts are cleared', async ({
+    comfyPage
+  }) => {
+    const dialog = comfyPage.templatesDialog
+
+    await test.step('a returning user with saved work and no tutorial flag reloads', async () => {
+      await comfyPage.workflow.loadWorkflow('default')
+      await comfyPage.workflow.waitForDraftPersisted()
+      await comfyPage.settings.setSetting('Comfy.TutorialCompleted', false)
+      await comfyPage.settings.setSetting(
+        'Comfy.Templates.HasOpenedLibrary',
+        false
+      )
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await expect(comfyPage.templates.content).toBeHidden()
+      await expect
+        .poll(() =>
+          comfyPage.settings.getSetting('Comfy.Templates.HasOpenedLibrary')
+        )
+        .toBe(true)
+      expect(
+        await comfyPage.settings.getSetting('Comfy.TutorialCompleted'),
+        'only the templates flag is recorded, so Getting Started eligibility is untouched'
+      ).toBe(false)
+    })
+
+    await test.step('signing out clears their workflow storage; the next session opens All Templates sorted by Newest', async () => {
+      await comfyPage.page.evaluate(() => {
+        for (const storage of [localStorage, sessionStorage]) {
+          for (const key of Object.keys(storage)) {
+            if (key.startsWith('Comfy.Workflow.')) storage.removeItem(key)
+          }
+        }
+      })
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await expect(comfyPage.templates.content).toBeVisible()
+      await expect(dialog.filterByHeading('All Templates')).toBeVisible()
+      await dialog.openFilters()
+      await expect(dialog.sortSelect).toHaveText('Newest')
+    })
+  })
+
   test("dialog should preserve a returning user's Popular sort", async ({
     comfyPage
   }) => {

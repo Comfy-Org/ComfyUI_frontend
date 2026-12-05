@@ -281,6 +281,93 @@ describe('useNewUserService', () => {
       expect(useSettingStore().set).not.toHaveBeenCalled()
     })
 
+    it('records a returning user known only by local drafts as having opened the templates library', async () => {
+      localStorage.setItem(
+        'Comfy.Workflow.DraftIndex.v2:ws-team-123',
+        '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}'
+      )
+
+      await service.initializeIfNewUser()
+
+      expect(service.isNewUser()).toBe(false)
+      await vi.waitFor(() =>
+        expect(api.storeSetting).toHaveBeenCalledWith(
+          'Comfy.Templates.HasOpenedLibrary',
+          true
+        )
+      )
+      expect(
+        useSettingStore().get('Comfy.TutorialCompleted'),
+        'Comfy.TutorialCompleted must stay unset: a deferred new user can have drafts and still needs Getting Started'
+      ).toBeFalsy()
+      expect(api.storeSetting).not.toHaveBeenCalledWith(
+        'Comfy.TutorialCompleted',
+        expect.anything()
+      )
+    })
+
+    it.for([
+      ['the tutorial is completed', 'Comfy.TutorialCompleted'],
+      ['the library was already opened', 'Comfy.Templates.HasOpenedLibrary']
+    ] as const)(
+      'writes nothing for a returning user when %s',
+      async ([, serverFlag]) => {
+        localStorage.setItem('workflow', 'some-workflow')
+        useSettingStore().settingValues = { [serverFlag]: true }
+
+        await service.initializeIfNewUser()
+
+        expect(service.isNewUser()).toBe(false)
+        expect(api.storeSetting).not.toHaveBeenCalled()
+      }
+    )
+
+    it('leaves the templates flag unset for a new user', async () => {
+      await service.initializeIfNewUser()
+
+      expect(service.isNewUser()).toBe(true)
+      expect(api.storeSetting).not.toHaveBeenCalledWith(
+        'Comfy.Templates.HasOpenedLibrary',
+        expect.anything()
+      )
+    })
+
+    it('reports a failed templates flag write for a returning user', async () => {
+      const failure = new Error('offline')
+      vi.mocked(api.storeSetting).mockRejectedValueOnce(failure)
+      localStorage.setItem('workflow', 'some-workflow')
+
+      await service.initializeIfNewUser()
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          surface: 'platform',
+          errorType: 'failure_writing_templates_opened_library_setting',
+          level: 'warning'
+        })
+      )
+    })
+
+    it('reports a templates flag write the server answers with a 500', async () => {
+      vi.mocked(api.storeSetting).mockResolvedValueOnce(
+        new Response(null, { status: 500 })
+      )
+      localStorage.setItem('workflow', 'some-workflow')
+
+      await service.initializeIfNewUser()
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: expect.stringContaining('500') }),
+          {
+            surface: 'platform',
+            errorType: 'failure_writing_templates_opened_library_setting',
+            level: 'warning'
+          }
+        )
+      )
+    })
+
     it('should execute pending callbacks for new users', async () => {
       const mockCallback1 = vi.fn().mockResolvedValue(undefined)
       const mockCallback2 = vi.fn().mockResolvedValue(undefined)
