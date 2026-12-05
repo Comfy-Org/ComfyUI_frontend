@@ -119,7 +119,7 @@ test.describe('Share link outside the pilot', { tag: '@cloud' }, () => {
         )
         .toEqual(['SaveImage'])
       await expect.poll(() => activeWorkflowMode(comfyPage)).toBe('graph')
-      await expect(page.getByTestId(TestIds.canvas.main)).toBeVisible()
+      await expect(comfyPage.canvas).toBeVisible()
       await expect(page.getByTestId(TestIds.linear.mobile)).toBeHidden()
     })
   })
