@@ -69,6 +69,24 @@ describe('heldForCustomBuild', () => {
     ).toBe(false)
   })
 
+  it('opens the dialog once when Run is pressed again while it loads', async () => {
+    let finishLoading = (_opened: boolean) => {}
+    vi.mocked(openWorkflowNeedsDeploymentDialog).mockReturnValue(
+      new Promise((resolve) => {
+        finishLoading = resolve
+      })
+    )
+
+    heldForCustomBuild({ trigger_source: 'button' }, undefined)
+    heldForCustomBuild({ trigger_source: 'keybinding' }, undefined)
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
+
+    finishLoading(true)
+    await new Promise((resolve) => setTimeout(resolve))
+    heldForCustomBuild({ trigger_source: 'button' }, undefined)
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps an open Custom Build dialog as it is on a repeated Run', () => {
     vi.mocked(isWorkflowNeedsDeploymentDialogOpen).mockReturnValue(true)
 

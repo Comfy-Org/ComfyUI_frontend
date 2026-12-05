@@ -229,7 +229,7 @@ import {
   pasteVideoNode,
   pasteVideoNodes
 } from '@/renderer/core/clipboard/mediaClipboard'
-import { sanitizeNodeName } from '@/utils/sanitizeNodeName'
+import { sanitizeNodeName as stripUnsafeNodeNameCharacters } from '@/utils/sanitizeNodeName'
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
@@ -292,6 +292,10 @@ function forwardActivationOptions(options?: GraphActivationOptions) {
     ...(options?.initiator && { initiator: options.initiator }),
     ...(collect && { [dropActivationCollector]: collect })
   }
+}
+
+export function sanitizeNodeName(string: string) {
+  return stripUnsafeNodeNameCharacters(string)
 }
 
 function isOwnedByWorkflow(graph: LGraph): boolean {

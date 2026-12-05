@@ -18,6 +18,8 @@ const USER_RUNS: ReadonlySet<ExecutionTriggerSource> = new Set([
   'legacy_ui'
 ])
 
+let offerOpening = false
+
 /** Holds a whole-workflow Run the user asked for when Comfy Cloud lacks its custom nodes, and opens the Custom Build dialog instead. */
 export function heldForCustomBuild(
   intent: WorkflowQueueIntent | undefined,
@@ -27,13 +29,18 @@ export function heldForCustomBuild(
   if (!triggerSource || !USER_RUNS.has(triggerSource)) return false
   if (queueNodeIds?.length) return false
   if (!useWorkflowNeedsDeployment().value) return false
-  if (!isWorkflowNeedsDeploymentDialogOpen()) {
-    openWorkflowNeedsDeploymentDialog('run_button').catch((error: unknown) => {
-      reportError(error, {
-        errorType: 'error_offering_custom_deployment',
-        surface: 'platform'
+  if (!offerOpening && !isWorkflowNeedsDeploymentDialogOpen()) {
+    offerOpening = true
+    openWorkflowNeedsDeploymentDialog('run_button')
+      .catch((error: unknown) => {
+        reportError(error, {
+          errorType: 'error_offering_custom_deployment',
+          surface: 'platform'
+        })
       })
-    })
+      .finally(() => {
+        offerOpening = false
+      })
   }
   return true
 }
