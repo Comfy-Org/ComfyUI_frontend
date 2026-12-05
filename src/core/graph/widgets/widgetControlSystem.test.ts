@@ -90,6 +90,27 @@ describe('value control queue hooks', () => {
     expect(seed.value).toBe(12)
   })
 
+  it('skips the first before-mode run of a control that replaced one that already ran', () => {
+    useControlModeSetting('before')
+    const { node, seed, control } = addSeedNode(new LGraph())
+    queueOnce(control)
+    queueOnce(control)
+    const replacement = addValueControlWidget(
+      node,
+      seed,
+      'increment',
+      undefined,
+      'seed_control'
+    )
+    seed.linkedWidgets = [replacement]
+
+    queueOnce(replacement)
+    expect(seed.value).toBe(11)
+
+    queueOnce(replacement)
+    expect(seed.value).toBe(12)
+  })
+
   it('leaves a widget that takes its value from a link', () => {
     const graph = new LGraph()
     const { node, seed, control } = addSeedNode(graph)

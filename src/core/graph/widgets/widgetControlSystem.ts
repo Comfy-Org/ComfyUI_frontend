@@ -23,7 +23,7 @@ interface ControlTarget {
   widget: IBaseWidget
 }
 
-const queuedTargets = new WeakSet<IBaseWidget>()
+const queuedWidgets = new WeakSet<IBaseWidget>()
 
 function takesValueFromLink({ node, widget }: ControlTarget): boolean {
   return node.inputs.some(
@@ -59,10 +59,11 @@ function advance(
 ): void {
   const runsBefore =
     useSettingStore().get('Comfy.WidgetControlMode') === 'before'
-  const isFirstRun = !queuedTargets.has(target.widget)
   const isHost = target.widget !== control.target
+  const firstRunOwner = isHost ? target.widget : control.widget
+  const isFirstRun = !queuedWidgets.has(firstRunOwner)
   if (phase === 'beforeQueued' && (runsBefore || !isHost)) {
-    queuedTargets.add(target.widget)
+    queuedWidgets.add(firstRunOwner)
   }
   if (runsBefore !== (phase === 'beforeQueued')) return
   if (runsBefore && isFirstRun) return
@@ -84,8 +85,8 @@ function advance(
 
 /**
  * Advances every widget a control drives that holds its own value, in the
- * queue phase the control mode setting selects. Before queueing, a widget
- * advances from its second prompt on.
+ * queue phase the control mode setting selects. Before queueing, the first
+ * prompt of a control, and of each promoted host, leaves the value as shown.
  */
 export function runWidgetControl(
   control: WidgetControl,
