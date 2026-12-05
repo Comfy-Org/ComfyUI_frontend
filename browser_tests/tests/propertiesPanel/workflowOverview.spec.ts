@@ -144,13 +144,19 @@ test.describe('Properties panel - Value controls', () => {
         })
 
         await test.step('Click Locate noise_seed (RandomNoise)', async () => {
-          const offsetBeforeLocate = await comfyPage.canvasOps.getOffset()
+          const [noise] =
+            await comfyPage.nodeOps.getNodeRefsByType('RandomNoise')
+          await expect
+            .poll(() => comfyPage.canvasOps.isNodeInView(noise.id), {
+              message: 'RandomNoise starts outside the visible canvas'
+            })
+            .toBe(false)
           await panel.root
             .getByRole('button', { name: 'Locate noise_seed (RandomNoise)' })
             .click()
           await expect
-            .poll(() => comfyPage.canvasOps.getOffset())
-            .not.toEqual(offsetBeforeLocate)
+            .poll(() => comfyPage.canvasOps.isNodeInView(noise.id))
+            .toBe(true)
         })
       }
     )
