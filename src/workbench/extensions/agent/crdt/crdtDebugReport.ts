@@ -22,6 +22,11 @@ import { DISTRIBUTION } from '@/platform/distribution/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import {
+  REDACTED,
+  sanitizeArgv,
+  sanitizeSecrets
+} from '@/platform/telemetry/redact'
 import { fence, truncate } from '@/utils/diagnosticReportFormat'
 
 import type {
@@ -43,48 +48,10 @@ const MAX_SECTION_CHARS = 60_000
 const MAX_REPORT_CHARS = 256_000
 const MAX_TOOL_CALLS = 50
 const MAX_THINKING_CHARS = 10_000
-const MAX_REDACTION_DEPTH = 12
-const DEPTH_LIMIT_REDACTED = '[redacted at depth limit]'
 const SOURCE_TIMEOUT_MS = 5_000
-
-/**
- * Setting keys whose VALUE is replaced before the report leaves the browser.
- *
- * `addSetting` is public extension API, so the settings dictionary is an open
- * set: any installed node pack can persist whatever it likes there, including
- * service credentials. An allow-list is impossible for the same reason, so
- * this redacts by key shape and the report says so out loud.
- */
-const SECRET_KEY_PATTERN =
-  /(token|secret|password|passwd|credential|api[-_]?key|apikey|auth|bearer|session|cookie|private)/i
-
-const REDACTED = '[redacted by the debug report]'
 
 const SHARING_WARNING =
   'Review before sharing: this section can contain values you did not choose to publish.'
-
-/**
- * Redaction must RECURSE. A single top-level pass reads as sufficient and is
- * not: `Comfy.Server.LaunchArgs` is a `Record<string, string>` of the flags
- * the server was started with, and its own key matches nothing, so a
- * one-level walk emits `{'--api-token': '…'}` whole. Settings values are
- * arbitrary JSON from a public `addSetting` API, so every key at every depth
- * has to be tested.
- */
-function redactSecrets(value: unknown, depth = 0): unknown {
-  if (depth > MAX_REDACTION_DEPTH) return DEPTH_LIMIT_REDACTED
-  if (typeof value === 'string') return redactPrivateValue(value)
-  if (value === null || typeof value !== 'object') return value
-  if (Array.isArray(value)) {
-    return value.map((item) => redactSecrets(item, depth + 1))
-  }
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-      key,
-      SECRET_KEY_PATTERN.test(key) ? REDACTED : redactSecrets(nested, depth + 1)
-    ])
-  )
-}
 
 export interface ReportSources {
   serverLogs: boolean
@@ -283,65 +250,6 @@ function truncateReport(text: string): string {
 
 type SystemStats = Awaited<ReturnType<typeof api.getSystemStats>>
 
-/**
- * A value is anything not starting with `-`; only a leading dash makes a token
- * a flag. Pattern-testing every token instead treated `/home/me/private/x` as
- * a flag — leaking it and blanking the harmless argument after it.
- *
- * Two rules: a credential-shaped FLAG blanks its value, and a value that looks
- * like an absolute path or a URL is blanked whatever names it, because
- * `--output-directory` and `--extra-model-paths-config` carry private paths
- * under a flag no credential pattern matches.
- */
-const PRIVATE_VALUE_PATTERN =
-  /(^|=)(\/|~|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/])|:\/\//
-const BEARER_VALUE_PATTERN = /^(\s*bearer\s+)\S+\s*$/i
-const SECRET_VALUE_PATTERN =
-  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|apikey|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:bearer\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[\s\S])*\2|[^\s,;]+)/gi
-
-function redactPrivateValue(value: string): string {
-  if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
-  return value
-    .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
-    .replace(
-      SECRET_VALUE_PATTERN,
-      (_match, prefix: string, quote: string | undefined) =>
-        `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`
-    )
-}
-
-function redactArgv(argv: readonly string[]): string {
-  const parts: string[] = []
-  let flagWantsSecretValue = false
-
-  for (const arg of argv) {
-    if (flagWantsSecretValue) {
-      parts.push(REDACTED)
-      flagWantsSecretValue = false
-      continue
-    }
-    flagWantsSecretValue = false
-
-    if (!arg.startsWith('-')) {
-      parts.push(redactPrivateValue(arg))
-      continue
-    }
-    const eq = arg.indexOf('=')
-    const flag = eq === -1 ? arg : arg.slice(0, eq)
-    const inlineValue = eq === -1 ? undefined : arg.slice(eq + 1)
-    if (inlineValue !== undefined) {
-      const secret =
-        SECRET_KEY_PATTERN.test(flag) || PRIVATE_VALUE_PATTERN.test(inlineValue)
-      parts.push(secret ? `${flag}=${REDACTED}` : arg)
-      flagWantsSecretValue = false
-      continue
-    }
-    parts.push(arg)
-    flagWantsSecretValue = SECRET_KEY_PATTERN.test(flag)
-  }
-  return parts.join(' ')
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -357,7 +265,7 @@ function systemSection(stats: SystemStats): string {
     `- **Python:** ${system.python_version ?? '?'}`,
     `- **Embedded Python:** ${system.embedded_python ?? '?'}`,
     `- **PyTorch:** ${system.pytorch_version ?? '?'}`,
-    `- **Arguments:** ${redactArgv(argv)}`,
+    `- **Arguments:** ${sanitizeArgv(argv)}`,
     `- **RAM:** ${system.ram_free ?? '?'} free / ${system.ram_total ?? '?'} total`
   ]
   if (system.cloud_version)
@@ -450,7 +358,10 @@ function serializeWorkflow(
       status: 'failed (see source section)',
       section: fence(
         'text',
-        truncate(String(redactSecrets(input.workflowError)), MAX_SECTION_CHARS)
+        truncate(
+          String(sanitizeSecrets(input.workflowError)),
+          MAX_SECTION_CHARS
+        )
       )
     }
   }
@@ -464,7 +375,7 @@ function serializeWorkflow(
       status: 'failed (see source section)',
       section: fence(
         'text',
-        truncate(String(redactSecrets(String(error))), MAX_SECTION_CHARS)
+        truncate(String(sanitizeSecrets(String(error))), MAX_SECTION_CHARS)
       )
     }
   }
@@ -500,7 +411,7 @@ function fitToolCalls(
   context: string,
   trailerFor: (retained: readonly RetainedToolCall[]) => string
 ) {
-  const redactedCalls = calls.map((call) => redactSecrets(call))
+  const redactedCalls = calls.map((call) => sanitizeSecrets(call))
   function render(start: number) {
     return [
       context,
@@ -585,7 +496,7 @@ function collectTurnThinking(
 
 function fitTurnThinking(turns: readonly RetainedTurnThinking[]) {
   function fits(candidate: readonly RetainedTurnThinking[]) {
-    return json(redactSecrets(candidate)).length <= MAX_THINKING_CHARS
+    return json(sanitizeSecrets(candidate)).length <= MAX_THINKING_CHARS
   }
   if (fits(turns)) return { turns, omittedTurns: 0 }
   const firstFittingTurn = turns.findIndex((_, index) =>
@@ -637,7 +548,7 @@ function thinkingTrailer(
   return [
     'Model thinking time per retained turn, measured in this tab: one entry per thinking part, null where no timing was observed.',
     ...omissions,
-    fence('json', json(redactSecrets(fitted.turns)))
+    fence('json', json(sanitizeSecrets(fitted.turns)))
   ].join('\n\n')
 }
 
@@ -725,7 +636,7 @@ export async function collectCrdtDebugReport(
     settings,
     `${SHARING_WARNING} Values under keys that look like credentials are replaced with \`${REDACTED}\`, at every depth — but a custom node may name a secret anything.`,
     (value) =>
-      fence('json', truncate(json(redactSecrets(value)), MAX_SECTION_CHARS))
+      fence('json', truncate(json(sanitizeSecrets(value)), MAX_SECTION_CHARS))
   )
   const workflow = serializeWorkflow(input)
   const mediaUiDiagnostics =
