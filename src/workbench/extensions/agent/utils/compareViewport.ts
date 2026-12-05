@@ -11,7 +11,7 @@ export interface Size {
 }
 
 const MIN_ZOOM = 1
-export const MAX_ZOOM = 8
+const MAX_ZOOM = 8
 
 function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
