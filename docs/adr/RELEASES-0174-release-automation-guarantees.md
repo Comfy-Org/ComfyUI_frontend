@@ -43,7 +43,7 @@ Release sheriff assignment, backport labelling, stranded-fix detection, SDK rele
 - Posts are paced at about one per second per channel. A 429 has no JSON body, so status is checked before parsing; a 200 with `ok: false` is a failure.
 - The section ends at `## ` not `###`, since GitHub emits category subheadings inside What's Changed. PRs are counted by distinct URL because New Contributors repeats them.
 - Duplicate detection matches the release URL with a boundary (v1.56.1 is a prefix of v1.56.10), because un-publishing to roll back Latest re-fires `published`. If the history read lacks `channels:history`, it posts anyway: a silent release is worse than a duplicate.
-- The release JSON is read from a file because a 90 KB body in the environment exceeds Linux's 128 KB `MAX_ARG_STRLEN`. The entry avoids top-level await so `tsx -e` imports still work.
+- The release JSON is read from a file and never enters the environment: release bodies already reach about 90 KB, most of Linux's 128 KB `MAX_ARG_STRLEN`, and a body that grows past it would fail every later step with "Argument list too long". The entry avoids top-level await so `tsx -e` imports still work.
 
 ## Consequences
 

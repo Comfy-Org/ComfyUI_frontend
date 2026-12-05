@@ -14,7 +14,7 @@ Several Vue node widgets are shaped by browser behavior, by Reka UI, or by backe
 
 ### Image preview drawing (`useImagePreviewWidget`)
 
-On Chrome with GPU acceleration and a high DPR, `drawImage(canvas)` and `drawImage(img)` in the same task cause severe slowdowns (FPS of 2 to 10, memory spikes near 18 GB). Image draws are deferred with `queueMicrotask` so they run in a separate task. `requestAnimationFrame` was tried and rejected: it moves the draw to the next frame and the image flickers.
+On Chrome with GPU acceleration and a high DPR, `drawImage(canvas)` and `drawImage(img)` in the same synchronous drawing pass cause severe slowdowns (FPS of 2 to 10, memory spikes near 18 GB). Image draws are deferred with `queueMicrotask`, which moves them out of that pass to the next microtask checkpoint; it does not start a separate task. `requestAnimationFrame` was tried and rejected: it moves the draw to the next frame and the image flickers.
 
 ### Recorded audio (`WidgetRecordAudio`)
 

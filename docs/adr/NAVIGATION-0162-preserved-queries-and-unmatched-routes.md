@@ -17,8 +17,10 @@ comments when the repository adopted a no-comments policy.
 ### Preserved query definitions
 
 Every namespace a loader hydrates must be listed in
-`PRESERVED_QUERY_DEFINITIONS`; a namespace that is only in
-`PRESERVED_QUERY_NAMESPACES` is never captured and the deep link is lost.
+`PRESERVED_QUERY_DEFINITIONS` for the router to capture it automatically; a
+namespace that is only in `PRESERVED_QUERY_NAMESPACES` is captured only if its
+own code calls `capturePreservedQuery` (as `SHARE_AUTH` and
+`PAYMENT_WORKSPACE` do), otherwise the deep link is lost.
 
 ### `stripAfterCapture`
 

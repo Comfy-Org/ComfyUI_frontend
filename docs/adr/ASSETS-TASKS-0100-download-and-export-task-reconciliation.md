@@ -21,11 +21,14 @@ repository adopted a no-comments policy.
   keeps `failed` recheckable and lets a later `completed` replace it, and
   `useUploadModelWizard` keeps watching after `failed` or `cancelled` for the
   same reason.
-- **Bounded cancellation**: `cancellation_pending` is not finished, so the
-  dialog withholds Close. Reconciliation attempts are capped
-  (`MAX_CANCELLATION_RECONCILE_ATTEMPTS`) and then yield a dismissible
+- **Bounded cancellation**: `cancellation_pending` is not finished, but it
+  does not withhold Close: the dialog hides Close only while a download is
+  active, and `clearDismissibleDownloads` removes pending cancellations along
+  with finished rows. Reconciliation attempts that get an authoritative task
+  response are capped (`MAX_CANCELLATION_RECONCILE_ATTEMPTS`) and then yield
   `cancellation_unconfirmed`, so a backend that accepts DELETE and never
-  reports cannot pin the toast open. `finalizeCancellation` leaves `cancelled`
+  reports cannot keep the row pending; lookups that fail for reasons other
+  than a 404 do not count toward the cap. `finalizeCancellation` leaves `cancelled`
   replaceable by a later `completed` and drops stale errors.
 - **404 semantics**: a 404 from `GET /tasks/{id}` is authoritative (the row is
   gone) and settles a pending cancellation; other lookup failures are
@@ -46,6 +49,8 @@ repository adopted a no-comments policy.
 
 ## Consequences
 
-Rows always reach a dismissible state, retried tasks still report success,
+Every row can be dismissed: a pending cancellation settles on a 404 or at the
+attempt cap, and while lookups keep failing it stays `cancellation_pending`
+until the dialog's Close removes it. Retried tasks still report success,
 and exports download once. Whether a failed-then-completed download counts
 as active remains an open product question (tracked separately).

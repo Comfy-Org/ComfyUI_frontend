@@ -26,9 +26,10 @@ policy.
 The prompt format reserves arrays for node connections. Array widget values
 are wrapped as `{ __value__: [...] }`, and curve values as
 `{ __type__: 'CURVE', __value__ }`; the backend unwraps them during execution.
-`unwrapExportedWidgetValue` reverses this for Export (API). Untyped wrappers
-are reserved for arrays, so ordinary objects that happen to contain
-`__value__` pass through unchanged.
+`unwrapExportedWidgetValue` reverses this when `loadApiJson` imports an API
+prompt. It unwraps any object that has a `__value__` key when that value is
+an array or the object's `__type__` is `CURVE`, even when the object has other
+keys; any other object passes through unchanged.
 
 ### `_meta` carries pack identity
 
@@ -46,8 +47,10 @@ Cloud queues prompts asynchronously, so validation errors arrive through
 
 `SIMPLE_ERROR_TYPES` lists errors cleared when the user changes a value or
 makes a connection. A type added there must be checked against
-`isValueStillOutOfRange`, so a range error is not cleared while the value is
-still out of range.
+`isValueStillOutOfRange`, so a widget change (`clearSlotErrorsWithRangeCheck`)
+does not clear a range error while the numeric value is still out of range. A
+connection (`clearSimpleNodeErrors`) clears the slot's simple errors, range
+errors included, without that check.
 
 ### Pre-1.16 workflow values
 

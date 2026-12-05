@@ -20,7 +20,7 @@ These records were moved out of code comments when the repository adopted a no-c
 
 - `useAuthActions` error copy: `localizedAuthErrorCopy` reads the app's own `auth.errors` table through vue-i18n at resolution time, so a code added to `main.json` renders without the account package knowing it. The backend wraps some rejections in a generic code, so a token matched in the message wins over the `auth.errors.${code}` fallback. A non-`auth/` `FirebaseError` (`app/`, `installations/`) still gets localized copy, never raw SDK text.
 - `useCurrentUser.isApiKeyLogin`: a signed-in identity takes precedence on every auth rail, so a stored API key behind one is not an API-key session.
-- `useTurnstile`: binds the shared rules from `@comfyorg/account-core` to this app's flag and per-environment sitekey. OSS and local builds tree-shake the sitekeys via `__DISTRIBUTION__`, so the widget never renders there.
+- `useTurnstile`: binds the shared rules from `@comfyorg/account-core` to this app's flag and per-environment sitekey. OSS and local builds tree-shake the per-environment sitekeys via `__DISTRIBUTION__`, so their production builds never render the widget; their development builds use Cloudflare's always-pass test sitekey, so the widget renders there when the flag is `shadow` or `enforce`.
 - `apiKeyAuthStore`: the stored key and its validated user are one session value; replacing the key ends the previous user's session at once rather than exposing it while the new key validates.
 - `authStore.resetAccountState`: a direct account switch or sign-out re-handshakes the realtime socket on Cloud so the tab stops receiving the old account's events. The first connect belongs to `api.init()`, so only a change after an identity was recorded triggers it.
 - Off Cloud, the store loads a Desktop host account's workspaces itself, dropping any store loaded for a Firebase or API-key account, because Desktop now owns the credential.
@@ -59,8 +59,9 @@ These records were moved out of code comments when the repository adopted a no-c
   workspace is re-established immediately, so nothing meant for the new
   workspace is answered for the old one.
 - **Credential storage.** The credential cache and the operation pointer live in
-  tab-scoped `sessionStorage`, keyed by uid. Script-readable storage is
-  accepted on purpose: an injected script could mint a fresh credential from the
+  tab-scoped `sessionStorage`. The credential cache is keyed by uid;
+  `operationPointerKey` keys the pointer by uid and workspace. Script-readable
+  storage is accepted on purpose: an injected script could mint a fresh credential from the
   identity anyway. What limits the damage is the credential's short, tab-scoped
   lifetime, which matches how the Cloud app caches it.
 - **Refusals.** For `SSO_REQUIRED` while `sso_enabled` is on, the page offers the
@@ -129,8 +130,8 @@ The exchange contract, response schema and error taxonomy match the cloud app's 
 ## Consequences
 
 - Account switches and Desktop-hosted sessions never leak a previous identity's credentials, events or workspace. New credential paths must go through `preferDesktopHost` and respect the identity pinning.
-- Nothing outside `useSignInController` may mint. New mint paths must read the
-  binding live.
+- In billing-web, nothing outside `useSignInController` may mint. New
+  billing-web mint paths must read the binding live.
 - Adding a sign-in path means adding events to the sign-in reducer, not handler
   timing.
 - The package session client and the cloud app's `legacyWorkspaceTokenRail.ts` share an error taxonomy and must change together until the cloud app migrates.

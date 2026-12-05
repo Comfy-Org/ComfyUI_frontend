@@ -47,7 +47,7 @@ Accepted
 - Settled transports still holding tool parts for canvas catch-up are kept in a set so `notifyCanvasCaughtUp` can reach them; a single slot let a later turn strand an earlier one. Messages are replaced by id. Aborts and `reset`/`hydrate` dispose transports instead, so stale timers cannot overwrite replaced content.
 - Approval dedupe is per conversation: kept across remount, dropped on leaving the thread.
 - Resuming a background turn settles an unmatched snapshot it replaces; row ids, persisted ids and `turn_id` differ, so the outcome must not depend on which coincide. Turns are matched by identity, never by user text. A snapshot owned by a stash is demoted and the pairing recorded in `demotedSnapshotByStash`, the only point where ownership is known.
-- An `agent_active_tab` frame without `message_id` on a thread with several live turns is dropped rather than guessed.
+- An `agent_active_tab` frame without `message_id` goes to the active slot when it names the displayed thread or no thread. For a background thread it reaches that thread's turn only when exactly one turn there is unsettled; otherwise it is dropped rather than guessed.
 - A dropped `agent_ask` is reported to telemetry, not shown to the user.
 - `liveTurnMessage` reads the mutable message, not the snapshot copy; `isApprovalShown` catches cards drawn by hydrate.
 - Graph activity counts ignore node materializations whose turn id is no longer the open turn.
@@ -84,7 +84,7 @@ Accepted
 - `answerAsk` refuses to POST without `activeTurnId`, so recovery restores both the card and the turn identity.
 - No code path may approve a run on the user's behalf, whatever the stored preference says.
 - A REST 403 report is deduplicated per session.
-- A tool call's displayed state is held at `streaming` until the canvas catches up (`shouldAwaitCanvasSync` and `notifyCanvasCaughtUp`), bounded by `STALE_AFTER_MS`. This mirrors the doc lifecycle's catch-up probe but is a separate signal. A catch-up that arrives before the terminal frame must not strand the row.
+- A successful tool call that can mutate the canvas has its displayed state held at `streaming` until the canvas catches up (`canvasConfirmation` and `notifyCanvasCaughtUp`), bounded by `STALE_AFTER_MS`. Failed and non-mutating calls settle at once (AGENT-TRANSPORT-0092). This mirrors the doc lifecycle's catch-up probe but is a separate signal. A catch-up that arrives before the terminal frame must not strand the row.
 - While a REST-rebuilt turn has no parts, the live row shows `thinking`. A resumed turn with parts shows `working`.
 - The turn's `draft` is the agent's only picture of the canvas for its first read, so it must match what the user sees.
 - A selected tab with no cloud id is sent as `current_tab_unbound` with its draft, so the server mints a workflow for that tab instead of falling back to the thread's previous one. On any viewport, the agent follows the tab on screen and never silently retargets to another saved workflow.

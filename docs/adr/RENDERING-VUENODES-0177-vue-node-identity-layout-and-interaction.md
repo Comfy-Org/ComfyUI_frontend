@@ -14,7 +14,7 @@ Vue node components, their layout helpers, and their interaction composables rec
 
 ### Node element identity (`GraphCanvas`, `VideoPreview`)
 
-`GraphCanvas` renders one node component per `nodeDataStore` record, keyed by node id. Media previews keep playback state only in their DOM elements. An element survives as long as its node id stays in the store across renders, even when `LiveGraphApplier` recreates the `LGraphNode`, and is lost if the id is missing for one render. `replaceOnNextFrame` therefore clears nothing until the replacement frame arrives. The guarantee rests on `:key="nodeData.id"`; re-keying the list brings back the playback restart and the canvas flicker.
+`GraphCanvas` renders one node component per `nodeDataStore` record of the current graph, keyed by node id. Media previews keep playback state only in their DOM elements. The list exists only while `TransformPane` is mounted, so turning Nodes 2.0 off unmounts every element whatever the ids. While it is mounted, an element survives as long as its node id stays in the current graph's records across renders; switching to a graph without that id removes it from the rendered list even though the record stays in the store, while switching to a graph with a node of the same id reuses the element for that other node. It survives even when `LiveGraphApplier` recreates the `LGraphNode`, and is lost if the id is missing for one render. `replaceOnNextFrame` therefore clears nothing until the replacement frame arrives. The guarantee rests on `:key="nodeData.id"`; re-keying the list brings back the playback restart and the canvas flicker.
 
 ### Legacy layout scale (`ensureCorrectLayoutScale`)
 
@@ -26,7 +26,7 @@ Node error state is read from the error stores. `node.has_errors` is not reactiv
 
 ### Advanced inputs on subgraph nodes
 
-A subgraph node has no advanced section of its own, so its advanced toggle opens or closes the side panel's advanced inputs section.
+A subgraph node has no advanced section of its own, so its advanced toggle uses the side panel: if the properties panel is open, it closes the whole panel, whichever section is selected; if the panel is closed, it opens it focused on `advanced-inputs`. `NodeFooter` emits `toggleAdvanced` only for non-subgraph nodes, so this handler is not reachable from the footer today.
 
 ### `LivePreview` dimensions
 

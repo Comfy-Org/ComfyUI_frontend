@@ -35,7 +35,9 @@ registration-time state.
 ### Naming and values (`drawWidget`, `getWidgetStep`, `coerceNumericWidgetValue`, `proveWidgetForm`)
 
 The draw method is `drawWidget` because custom widgets already define `draw`.
-`step` is scaled by 10 in legacy definitions, so `step2` wins when present.
+`step` is scaled by 10 in legacy definitions, so a non-zero `step2` wins; a
+missing or zero `step2` falls back to `step` times 0.1, using 10 when `step`
+is missing or zero.
 Numeric values are coerced at render time so a bad persisted or extension
 value cannot throw inside the render loop. `proveWidgetForm` must receive the
 array core produced before the extension hook ran; the final array makes the

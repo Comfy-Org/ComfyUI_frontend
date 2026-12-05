@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Run-approval and consent cards (`agent_ask`) are answered through `answerAsk` and resolved by an `ask_resolved` frame. The server commits the first answer and replays the stored selection for every later one. These rules were comments in `useAgentSession.test.ts`, `agentConversationStore.test.ts`, and `agentTranscript.test.ts`. They were moved here when the repository adopted a no-comments policy.
+Run-approval and consent cards (`agent_ask`) are answered through `answerAsk` and resolved by an `agent_ask_resolved` frame. The server commits the first answer and replays the stored selection for every later one. These rules were comments in `useAgentSession.test.ts`, `agentConversationStore.test.ts`, and `agentTranscript.test.ts`. They were moved here when the repository adopted a no-comments policy.
 
 ## Decision
 

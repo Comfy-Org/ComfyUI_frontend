@@ -23,7 +23,7 @@ Litegraph unit tests carried comments explaining why fixtures and assertions are
 
 - Give a fixture graph a real id. `configure` promotes the zero UUID of a bare `new LGraph()` to a fresh one, which changes graph identity on the first restore.
 - Test helpers that create a `SubgraphNode` without `add()` reserve its id in `parentGraph.state.lastNodeId`, so a later `add()` does not mint a duplicate.
-- Bulk-add nodes with `skipComputeOrder: true`, as `LGraph.configure` does. Recomputing execution order per node is O(n²).
+- Bulk-add nodes with `skipComputeOrder: true`, then call `updateExecutionOrder()` once, as `LGraph.configure` does. Recomputing execution order per node is O(n²), and skipping the final call leaves the new nodes out of the execution order.
 - A failed-configure fixture uses a reroute whose link does not exist. A completed load discards it, so its presence marks how far the load got.
 
 ### Value semantics in assertions

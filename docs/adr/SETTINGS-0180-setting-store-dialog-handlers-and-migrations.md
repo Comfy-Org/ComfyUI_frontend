@@ -53,8 +53,11 @@ failure.
   threshold. It resets on panel change and unmount so a reopen does not start
   collapsed.
 - `?settings=` is stripped in a single replace whatever its value, and the
-  loader resolves only after the strip lands, so the next URL loader reads a
-  clean query.
+  loader resolves only after the replace settles, so the next URL loader reads a
+  clean query. If `router.replace` rejects, the error is logged and the loader
+  still resolves; if it resolves with a navigation failure, such as when another
+  navigation cancels it, nothing is logged. Either way `settings` can remain in
+  the query.
 
 ### Change handling and migration ordering in `@comfyorg/settings-core`
 

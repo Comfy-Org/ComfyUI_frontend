@@ -76,11 +76,11 @@ In schema 0.4 the reroute that a link passes through is not stored on the link. 
 
 #### Unregistered node types are not restored
 
-`configure` does not re-create nodes whose type is not registered. A subgraph or graph round trip preserves IO and links but drops such nodes.
+`configure` keeps a node whose type is not registered as an errored placeholder that serialises its original data, so a round trip preserves it. Registering the type later does not upgrade the placeholder; the real node appears only when the workflow is loaded again.
 
 #### Positional and named widget values
 
-`widgets_values` and `widgets_values_named` are produced from a single read, so they are equal by construction. A named map holds one value per name. Diffing the two registers compares each widget instance individually, because collapsing positional values into a name-keyed map hides the value of an earlier same-named widget.
+`widgets_values` and `widgets_values_named` are produced from a single read, so each named value matches a positional one. A named map holds one value per name, so when names repeat it keeps only the last widget's value and is not a lossless replacement for `widgets_values`. Diffing the two registers compares each widget instance individually, because collapsing positional values into a name-keyed map hides the value of an earlier same-named widget.
 
 #### Duplicate link survivor rule
 

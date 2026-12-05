@@ -26,7 +26,7 @@ The agent event socket, the identity lookup and the local agent's owner handoff 
 
 **Live tool frames key on `tool_call_id`.** A restored part is matched by the provider `tool_call_id`, never by the audit row id.
 
-**`message_id` is optional on `agent_active_tab`.** The thread alone must be enough to place the tab link.
+**`message_id` is optional on `agent_active_tab`.** The thread alone must be enough to place the tab link, except when a background thread has more than one unsettled turn: `soleLiveBackgroundTurn` then finds no single recipient and the frame is dropped rather than guessed.
 
 ## Consequences
 

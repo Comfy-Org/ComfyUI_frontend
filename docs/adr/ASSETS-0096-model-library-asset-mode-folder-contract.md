@@ -22,8 +22,8 @@ no-comments policy.
   bucketing. Flipping that default would drop bare-tagged assets.
 - A backend can report `supports_model_type_tags` before its `loader_path`
   writer has run; the walk then skips every asset and
-  the tree empties. A spec pins that window so the cross-repo ordering
-  dependency fails visibly in CI.
+  the tree empties. A spec pins the frontend's behaviour in that window with a
+  pre-cutover fixture; it does not check a real backend's writer ordering.
 
 ## Consequences
 

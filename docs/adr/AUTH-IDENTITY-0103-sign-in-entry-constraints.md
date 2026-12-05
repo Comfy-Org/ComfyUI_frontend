@@ -42,7 +42,7 @@ The Cloud OAuth server rotates refresh tokens on every success and revokes the f
 
 ### Turnstile, webviews and telemetry (`turnstile.ts`, `webviewDetection.ts`, `telemetry.ts`)
 
-- An unknown Turnstile mode resolves to `off`, mirroring the server, so a bad value never leaves a widget rendered but unenforced. Hosts with no site key (OSS and local builds) never render it; their exemption is server-side (the loopback-IP check in CreateCustomer).
+- An unknown Turnstile mode resolves to `off`, mirroring the server, so a bad value never leaves a widget rendered but unenforced. Hosts with no site key (OSS and local production builds) never render it; a non-cloud development build gets the always-pass test key from `getTurnstileSiteKey`, so it can render the widget in `shadow` or `enforce` mode. OSS and local hosts are exempted server-side (the loopback-IP check in CreateCustomer).
 - Embedded app browsers block Google's popup sign-in, so both hosts show the same notice.
 - Auth event names match the cloud app's `TelemetryEvents` verbatim so an outcome is one queryable event across hosts; the package never calls a telemetry API.
 - SSO flow ids use `getRandomValues` because `randomUUID` is unavailable outside a secure context.

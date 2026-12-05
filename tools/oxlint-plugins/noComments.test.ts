@@ -1,7 +1,14 @@
+import path from 'node:path'
+
 import { RuleTester } from 'oxlint/plugins-dev'
 import { describe, it } from 'vitest'
 
 import { noComments } from './noComments'
+
+const repoFile = (relative: string) =>
+  path.resolve(import.meta.dirname, '../..', relative)
+const publishedTypesFile = repoFile('src/lib/litegraph/src/LGraphGroup.ts')
+const ambientTypesFile = repoFile('src/types/axios-augmentation.d.ts')
 
 RuleTester.describe = describe
 RuleTester.it = it
@@ -14,6 +21,7 @@ new RuleTester({
       name: 'machine instructions with no prose',
       code: `/// <reference types="vite/client" />
 /* global process */
+/* eslint no-console: "off", complexity: ["error", 5] */
 /** @vitest-environment happy-dom */
 // oxlint-disable-next-line no-console, eslint/no-alert
 console.log(1)
@@ -61,6 +69,36 @@ const args = { spec: null }
  * @returns {{ spec: string | null }}
  */
 function parse(argv) {}
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+function identity(value) {}
+`
+    },
+    {
+      name: 'JSDoc on exports of a file that ships in the published types',
+      filename: publishedTypesFile,
+      code: `/** Bounding box in graph coordinates. */
+export const bounding = [0, 0, 0, 0]
+export class Group {
+  /** Marks the canvas dirty. */
+  recomputeInsideNodes() {}
+  /** @deprecated Use {@link recomputeInsideNodes}. */
+  recompute() {}
+}
+`
+    },
+    {
+      name: 'JSDoc in an ambient block of a file the types build includes',
+      filename: ambientTypesFile,
+      code: `declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Sends once, skipping the shared 429/502/503/504 retry. */
+    __skipStatusRetry?: boolean
+  }
+}
 `
     }
   ],
@@ -89,8 +127,10 @@ const a: string = 1
 /* c8 ignore start — requires a live GPU device */
 /** @vitest-environment happy-dom
  * because the canvas needs a DOM */
+/* eslint no-console: "off" -- logging util */
 `,
       errors: [
+        { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
@@ -152,6 +192,55 @@ export const g = () => ({
 import { i } from './i'
 `,
       errors: Array.from({ length: 6 }, () => ({ messageId: 'jsdoc' }))
+    },
+    {
+      name: 'other comments in a file that ships in the published types',
+      filename: publishedTypesFile,
+      code: `/** Module-private helper. */
+function a() {}
+export class Group {
+  /** Private member of an exported class. */
+  private b = 1
+  run() {
+    // explains the next line
+    return a()
+  }
+}
+/* a block note */
+export const c = 1
+`,
+      errors: [
+        { messageId: 'jsdoc' },
+        { messageId: 'jsdoc' },
+        { messageId: 'line' },
+        { messageId: 'block' }
+      ]
+    },
+    {
+      name: 'exported JSDoc outside the ambient block of a file the types build includes',
+      filename: ambientTypesFile,
+      code: `declare module 'axios' {
+  interface AxiosRequestConfig {
+    __skipStatusRetry?: boolean
+  }
+}
+/** Retry budget shared by every request. */
+export declare const retryBudget: number
+`,
+      errors: [{ messageId: 'exportedJsdoc' }]
+    },
+    {
+      name: 'exported JSDoc in a file outside the published types',
+      filename: repoFile('src/utils/linkFixer.ts'),
+      code: `/** Bounding box in graph coordinates. */
+export const bounding = [0, 0, 0, 0]
+/** @deprecated Use {@link bounding}. */
+export const box = bounding
+`,
+      errors: [
+        { messageId: 'exportedJsdoc' },
+        { messageId: 'instructionWithProse' }
+      ]
     },
     {
       name: 'JSDoc type annotations are documentation in a TypeScript file',

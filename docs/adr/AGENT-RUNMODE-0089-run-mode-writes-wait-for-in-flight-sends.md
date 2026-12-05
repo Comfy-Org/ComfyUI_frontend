@@ -18,7 +18,7 @@ The server pins a turn's run mode when the turn POST arrives, not when the user 
 
 ### The gate has a backstop
 
-A send is bounded only up to its response headers, so a stalled body could hold the gate for the page's lifetime. `begin()` returns a single-use release that also fires after `MAX_HOLD_MS`, which keeps the control usable. Past that point only a stalled response body remains, and the server has already pinned the mode. `MAX_HOLD_MS` is derived from the same `api.ts` timeouts as the request window; a hand-summed value once fell below its own window. That derivation is the guard, so no test compares the two values.
+A send is bounded only up to its response headers, so a stalled body could hold the gate for the page's lifetime. `begin()` returns a single-use release that also fires after `MAX_HOLD_MS`, which keeps the control usable. Once response headers have arrived, the server has already pinned the mode, so releasing on a stalled body is safe. The steps before the first response timer, `getAuthHeader()` among them, have no deadline of their own and are covered by a budget inside `MAX_HOLD_MS` rather than a bound, so a hung authentication read can still be pending when the backstop releases the gate. `MAX_HOLD_MS` is derived from the same `api.ts` timeouts as the request window; a hand-summed value once fell below its own window. That derivation is the guard, so no test compares the two values.
 
 ### Run-mode saves wait behind the gate
 
@@ -30,5 +30,5 @@ A parked save does not bump `saveRevision` again while it waits, so a GET taken 
 
 ## Consequences
 
-- Run-mode writes are ordered after the sends they follow. Anything that must not overtake a sent message must use the send gate.
+- Run-mode writes from the same page are ordered after the sends they follow. The order does not cover the first-send consent wait, which runs before `sendMessage` takes the hold, a send whose steps before the first response timer are still pending when the backstop releases the gate, a send that fails client-side with a headers timeout or network error, which releases the gate although the server may already have queued the POST, or writes from another tab, which the server orders against that tab's own sends. Anything that must not overtake a sent message must use the send gate.
 - Changes to the api timeouts move `MAX_HOLD_MS` with them.

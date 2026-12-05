@@ -1,4 +1,5 @@
 import type { AnyNode, Rule } from './astTypes'
+import { publishedTypeScope } from './publishedTypes.ts'
 
 type ReportedKind =
   | 'line'
@@ -10,6 +11,7 @@ type ReportedKind =
 type CommentClass =
   | { readonly kind: ReportedKind }
   | { readonly kind: 'machineInstruction'; readonly instruction: string }
+  | { readonly kind: 'publishedTypeJsdoc' }
 
 interface ScriptComment {
   readonly type: string
@@ -30,6 +32,8 @@ interface Instruction {
 
 const RULE_LIST = String.raw`(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?`
 
+const CONFIG_ENTRY = String.raw`[\w$@/-]+(?::\s*(?:"[^"]*"|'[^']*'|\[[^\]]*\]|[\w-]+))?`
+
 export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'oxlint/eslint directive',
@@ -39,8 +43,9 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   },
   {
     name: 'eslint config comment',
-    pattern:
-      /^(?:eslint|eslint-env|globals?|exported)\s+[\w$:@/-]+(?:\s*,\s*[\w$:@/-]+)*/,
+    pattern: new RegExp(
+      String.raw`^(?:eslint|eslint-env|globals?|exported)\s+${CONFIG_ENTRY}(?:\s*,\s*${CONFIG_ENTRY})*`
+    ),
     blockOnly: true
   },
   {
@@ -87,7 +92,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'JSDoc type annotation in a JavaScript file',
     pattern:
-      /^(?:@(?:type|typedef|satisfies|param|returns?|template)\s+\{[^]*?\}(?:\s+[\w.[\]=]+)?\s*)+$/,
+      /^(?:(?:@(?:type|typedef|satisfies|param|returns?|template)\s+\{[^]*?\}(?:\s+[\w.[\]=]+)?|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+$/,
     javaScriptOnly: true
   }
 ]
@@ -332,13 +337,27 @@ function moduleExports(program: AnyNode, filename: string): ModuleExports {
   }
 }
 
+function isInsideAmbientModule(node: AnyNode): boolean {
+  return (
+    isAmbientModule(node) ||
+    (node.parent !== null && isInsideAmbientModule(node.parent))
+  )
+}
+
+function isPublishedTypeDoc(node: AnyNode, filename: string): boolean {
+  const scope = publishedTypeScope(filename)
+  return (
+    scope === 'exports' || (scope === 'ambient' && isInsideAmbientModule(node))
+  )
+}
+
 function classifyComments(
   sourceCode: SourceCodeLike & {
     readonly ast: AnyNode
     getAllComments(): readonly ScriptComment[]
   },
   filename: string
-): { comment: ScriptComment; class: CommentClass; node: AnyNode | null }[] {
+): { comment: ScriptComment; class: CommentClass }[] {
   const comments = sourceCode
     .getAllComments()
     .filter((comment) => comment.type !== 'Shebang')
@@ -348,19 +367,23 @@ function classifyComments(
   const exports = moduleExports(sourceCode.ast, filename)
   return comments.map((comment) => {
     const instruction = matchInstruction(comment, filename)
-    if (instruction) return { comment, class: instruction, node: null }
+    if (instruction?.kind === 'machineInstruction') {
+      return { comment, class: instruction }
+    }
     if (comment.type === 'Line') {
-      return { comment, class: { kind: 'line' }, node: null }
+      return { comment, class: instruction ?? { kind: 'line' } }
     }
     if (!isJsdoc(comment)) {
-      return { comment, class: { kind: 'block' }, node: null }
+      return { comment, class: instruction ?? { kind: 'block' } }
     }
     const node = documentedNode(sourceCode, comment, commentsByStart)
     const exported = node !== null && isExported(node, exports)
+    if (exported && isPublishedTypeDoc(node, filename)) {
+      return { comment, class: { kind: 'publishedTypeJsdoc' } }
+    }
     return {
       comment,
-      class: { kind: exported ? 'exportedJsdoc' : 'jsdoc' },
-      node
+      class: instruction ?? { kind: exported ? 'exportedJsdoc' : 'jsdoc' }
     }
   })
 }
@@ -392,11 +415,10 @@ export const noComments: Rule = {
           context.sourceCode,
           context.filename
         )) {
-          if (entry.class.kind === 'machineInstruction') continue
-          context.report({
-            loc: entry.comment.loc,
-            messageId: entry.class.kind
-          })
+          const { kind } = entry.class
+          if (kind === 'machineInstruction' || kind === 'publishedTypeJsdoc')
+            continue
+          context.report({ loc: entry.comment.loc, messageId: kind })
         }
       }
     }
