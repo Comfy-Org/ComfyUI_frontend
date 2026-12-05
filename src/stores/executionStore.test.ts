@@ -16,6 +16,7 @@ import '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
 import { MAX_PROGRESS_JOBS, useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import {
   createNodeExecutionId,
@@ -2384,6 +2385,52 @@ describe('useExecutionStore - WebSocket event handlers', () => {
   })
 
   describe('execution_success', () => {
+    function queueJob(id: string) {
+      store.storeJob({
+        nodes: ['a'],
+        id,
+        promptOutput: { a: createPromptNode('Node A', 'NodeA') },
+        workflow: createQueuedWorkflow(),
+        mode: 'graph'
+      })
+    }
+
+    it('records the first workflow this client completed in a setting', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue(undefined)
+      queueJob('job-1')
+
+      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      expect(set).toHaveBeenCalledExactlyOnceWith(
+        'Comfy.Agent.CompletedWorkflow',
+        true
+      )
+    })
+
+    it('leaves the completed-workflow setting alone once it is set', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue(undefined)
+      useSettingStore().settingValues['Comfy.Agent.CompletedWorkflow'] = true
+      queueJob('job-1')
+
+      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      expect(set).not.toHaveBeenCalled()
+    })
+
+    it('does not record a workflow another client queued', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue(undefined)
+
+      fire('execution_success', { prompt_id: 'foreign-job', timestamp: 0 })
+
+      expect(set).not.toHaveBeenCalled()
+    })
+
     it('clears active job and progress state', () => {
       fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
 

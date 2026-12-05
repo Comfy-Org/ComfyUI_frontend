@@ -7,6 +7,7 @@ import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
 import { TOUR_SEEN_SETTING } from '@/platform/onboarding/onboardingTours'
 import { CANVAS_NAVIGATION_PRESETS } from '@/platform/settings/constants/canvasNavigation'
 import {
+  AGENT_COMPLETED_WORKFLOW_SETTING_ID,
   AGENT_CONSENT_OFFER_DECLINED_SETTING_ID,
   AGENT_ONBOARDED_SCOPES_SETTING_ID
 } from '@/platform/settings/constants/agent'
@@ -317,6 +318,12 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: AGENT_CONSENT_OFFER_DECLINED_SETTING_ID,
     name: 'Agent consent offer declined',
+    type: 'hidden',
+    defaultValue: false
+  },
+  {
+    id: AGENT_COMPLETED_WORKFLOW_SETTING_ID,
+    name: 'A workflow has completed in this install',
     type: 'hidden',
     defaultValue: false
   },
