@@ -70,6 +70,10 @@ export function defineWidgetComponentStore<
       set(next, component)
     }
 
+    function hasNode(graphId: UUID, nodeId: NodeId): boolean {
+      return !!components.get(graphId)?.get(String(nodeId))?.size
+    }
+
     function clearNode(graphId: UUID, nodeId: NodeId): void {
       const nodes = components.get(graphId)
       nodes?.delete(String(nodeId))
@@ -118,6 +122,7 @@ export function defineWidgetComponentStore<
       set,
       keep,
       move,
+      hasNode,
       clearNode,
       clearGraph,
       writeNode,

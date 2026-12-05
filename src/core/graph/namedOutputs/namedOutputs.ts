@@ -97,6 +97,36 @@ function namedHiddenLinks(graph: LGraph, { node, slot }: SlotRef) {
   )
 }
 
+/** Named outputs whose name no hidden link shows, which carry their own nametag like a Set node. */
+export function getUnshownOutputNames(
+  graph: LGraph
+): (SlotRef & { label: string })[] {
+  const store = useOutputNameStore()
+  return graph.nodes.flatMap((node) =>
+    store.hasNode(graph.rootGraph.id, node.id)
+      ? node.outputs.flatMap((_, slot) => {
+          const label = getOutputLabel(graph, { node, slot })
+          return label && !namedHiddenLinks(graph, { node, slot }).length
+            ? [{ node, slot, label }]
+            : []
+        })
+      : []
+  )
+}
+
+/** Names other outputs of the same type hold while hidden links show them, which `output` can take over. */
+export function getTakeableOutputNames(
+  graph: LGraph,
+  output: SlotRef
+): (SlotRef & { label: string })[] {
+  return sameTypeNames(graph, output).flatMap((holder) => {
+    const label = getOutputLabel(graph, holder)
+    return label && namedHiddenLinks(graph, holder).length
+      ? [{ node: holder.node, slot: holder.slot, label }]
+      : []
+  })
+}
+
 function showsOutputName(
   presentation: Readonly<LinkPresentation> | undefined
 ): boolean {
@@ -193,8 +223,8 @@ function rebind(graph: LGraph, holder: SlotRef, output: SlotRef): void {
   moveOutputName(graph, holder, output)
 }
 
-/** Moves an output's name and the hidden links that show it to another output, as one undo step. */
-export function moveOutputNameTo(
+/** Moves the name `holder` gives its output, with the hidden links that show it, onto `output`, as one undo step. */
+export function takeOutputName(
   host: LinkMutationHost,
   graph: LGraph,
   holder: SlotRef,

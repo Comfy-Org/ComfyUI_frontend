@@ -35,6 +35,15 @@ interface BadgeHitArea extends HasBoundingRect {
   readonly boundingRect: Rect
 }
 
+/** A named output's tag, drawn at its socket while no hidden link shows the name. */
+export interface OutputNameTag {
+  nodeId: NodeId
+  slot: number
+  socket: Point
+  label: string
+  color: string
+}
+
 export interface HiddenLinkBadge {
   link: LLink
   presentation: Readonly<LinkPresentation>
@@ -94,7 +103,10 @@ export function queryLinkBadgeHitAtPoint(
 ): Readonly<BadgeHitArea> | undefined {
   return endpointsByHost
     .get(host)
-    ?.find(({ hitArea }) => containsPoint(hitArea.boundingRect, x, y))?.hitArea
+    ?.find(
+      ({ hitArea }) =>
+        hitArea.linkIds.length && containsPoint(hitArea.boundingRect, x, y)
+    )?.hitArea
 }
 
 export function queryLinkBadgeAtPoint(
@@ -304,7 +316,8 @@ function groupStackedLinks(
 }
 
 interface EndpointSpec {
-  link: LLink
+  nodeId: NodeId
+  slot: number
   side: BadgeSide
   rank: BadgeRank
   groupOrder: number
@@ -322,7 +335,8 @@ function createBadgeEndpoint(
   ctx: CanvasRenderingContext2D,
   spec: EndpointSpec
 ): BadgeEndpoint {
-  const { link, side, rank, socket, text, color, linkIds, stackKey } = spec
+  const { nodeId, slot, side, rank, socket, text, color, linkIds, stackKey } =
+    spec
   const { groupOrder, memberOfStack, socketKey } = spec
   const layers = spec.layers ?? 0
   const badge = makeBadge(text, color)
@@ -335,7 +349,8 @@ function createBadgeEndpoint(
     ? socket[0] + BADGE_GAP
     : socket[0] - BADGE_GAP - width - layerExtent
   return {
-    ...socketOf(link, side),
+    nodeId,
+    slot,
     side,
     rank,
     groupOrder,
@@ -374,7 +389,7 @@ function compareBadgeEndpoints(
     first.rank - second.rank ||
     first.groupOrder - second.groupOrder ||
     Number(!first.hitArea.stackKey) - Number(!second.hitArea.stackKey) ||
-    first.hitArea.linkIds[0] - second.hitArea.linkIds[0]
+    (first.hitArea.linkIds[0] ?? -1) - (second.hitArea.linkIds[0] ?? -1)
   )
 }
 
@@ -382,7 +397,8 @@ export function layoutHiddenLinkBadges(
   host: object,
   ctx: CanvasRenderingContext2D,
   hiddenLinks: readonly HiddenLinkBadge[],
-  graphId?: string
+  graphId?: string,
+  nameTags: readonly OutputNameTag[] = []
 ): Map<LinkId, LinkBadgePair> {
   const stacks = groupStackedLinks(hiddenLinks, graphId)
   const expanded = expandedStacksByHost.get(host)
@@ -429,7 +445,7 @@ export function layoutHiddenLinkBadges(
     const { link, presentation, color } = hidden
     const stackKey = stackKeyOf(hidden, side, graphId)
     const spec: EndpointSpec = {
-      link,
+      ...socketOf(link, side),
       side,
       socket,
       color,
@@ -452,6 +468,19 @@ export function layoutHiddenLinkBadges(
       input: placeEndpoint(hidden, 'input', hidden.endPos)
     })
   }
+  for (const { nodeId, slot, socket, label, color } of nameTags)
+    addEndpoint({
+      nodeId,
+      slot,
+      side: 'output',
+      socket,
+      color,
+      rank: BADGE_RANK.labelled,
+      groupOrder: -1,
+      text: label,
+      linkIds: [],
+      socketKey: `output:${nodeId}:${slot}`
+    })
   endpoints.sort(compareBadgeEndpoints)
 
   const hitAreas: BadgeHitArea[] = []

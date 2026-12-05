@@ -17,8 +17,9 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import {
   connectWithHiddenLink,
   getOutputLabel,
-  moveOutputNameTo,
-  setOutputName
+  getTakeableOutputNames,
+  setOutputName,
+  takeOutputName
 } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
 
@@ -77,31 +78,21 @@ function inputTargetPicker(
     .sort(byLabel)
 }
 
-function sameTypeOutputPicker(
+function takeNamePicker(
   graph: LGraph,
   output: SlotRef,
-  pick: (target: SlotRef) => void
+  pick: (holder: SlotRef) => void
 ): SubMenuOption[] {
-  const type = String(output.node.outputs[output.slot].type)
-  return graph.nodes
-    .flatMap((node) =>
-      node.outputs.flatMap((candidate, slot) =>
-        (node !== output.node || slot !== output.slot) &&
-        String(candidate.type) === type
-          ? [
-              {
-                label: `${nodeLabel(node)} · ${slotLabel(candidate)}`,
-                action: () => pick({ node, slot })
-              }
-            ]
-          : []
-      )
-    )
+  return getTakeableOutputNames(graph, output)
+    .map(({ node, slot, label }) => ({
+      label: `${label} (${nodeLabel(node)})`,
+      action: () => pick({ node, slot })
+    }))
     .sort(byLabel)
 }
 
 function picker(
-  id: 'connectNamedOutput' | 'connectToInput' | 'moveOutputName',
+  id: 'connectNamedOutput' | 'connectToInput' | 'takeOutputName',
   label: string,
   icon: string,
   submenu: SubMenuOption[]
@@ -153,18 +144,14 @@ export function getNamedLinkSlotOptions(
         connectWithHiddenLink(host, graph, ref, input)
       )
     ),
-    ...(getOutputLabel(graph, ref) === undefined
-      ? []
-      : [
-          picker(
-            'moveOutputName',
-            t('contextMenu.Move Name To'),
-            'icon-[lucide--arrow-right-left]',
-            sameTypeOutputPicker(graph, ref, (target) =>
-              moveOutputNameTo(host, graph, ref, target)
-            )
-          )
-        ])
+    picker(
+      'takeOutputName',
+      t('contextMenu.Take Name'),
+      'icon-[lucide--arrow-down-to-dot]',
+      takeNamePicker(graph, ref, (holder) =>
+        takeOutputName(host, graph, holder, ref)
+      )
+    )
   ]
 }
 

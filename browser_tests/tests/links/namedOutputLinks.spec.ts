@@ -173,11 +173,11 @@ for (const { renderer, tag } of [
         await expectUndoSteps(15)
       })
 
-      await test.step('Move Name To in the output slot menu moves the name and its links to the picked output', async () => {
-        await linkVisibility.openSlotMenu(loaderTwo, 'output', 'CLIP')
+      await test.step('Take Name in the new source output slot menu takes the name and its links', async () => {
+        await linkVisibility.openSlotMenu(loaderThree, 'output', 'CLIP')
         await linkVisibility.chooseMenuPath(
-          'Move Name To',
-          'Load Checkpoint #3 · CLIP'
+          'Take Name',
+          'clip_one (Load Checkpoint #2)'
         )
         await expectClipFrom(encodeOne, loaderThree, hidden)
         await expectClipFrom(encodeTwo, loaderThree, hidden)
@@ -213,7 +213,7 @@ for (const { renderer, tag } of [
       }
     })
 
-    test('names an output inline, connects an empty input by name, and moves the name', async ({
+    test('names an output inline, connects an empty input by name, and takes the name onto another output', async ({
       comfyPage,
       linkVisibility
     }) => {
@@ -250,11 +250,11 @@ for (const { renderer, tag } of [
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(2)
       })
 
-      await test.step('Move Name To retargets the name and its hidden link to another output', async () => {
-        await linkVisibility.clickSlot(loaderThree, 'output', 'CLIP')
-        await toolbox.getByRole('button', { name: 'Move Name To' }).click()
+      await test.step('Take Name on another output retargets the name and its hidden link to it', async () => {
+        await linkVisibility.clickSlot(loaderOne, 'output', 'CLIP')
+        await toolbox.getByRole('button', { name: 'Take Name' }).click()
         await comfyPage.page
-          .getByRole('menuitem', { name: 'Load Checkpoint #1 · CLIP' })
+          .getByRole('menuitem', { name: 'clip_three (Load Checkpoint #3)' })
           .click()
         await expect
           .poll(() => linkVisibility.getLinkInto(encodeTwo, 'clip'))

@@ -4,13 +4,19 @@ import type { HiddenLinkBadge } from './linkBadges'
 import type { LinkConnector } from './LinkConnector'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { getOutputLabel } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  getOutputLabel,
+  getUnshownOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint
 } from './linkBadges'
-import { getLinkEndpointPositions } from './linkGeometry'
+import {
+  getLinkEndpointPositions,
+  renderedSocketPosition
+} from './linkGeometry'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
@@ -106,5 +112,21 @@ export function layoutGraphLinkBadges(
         defaultLinkColor
     })
   }
-  return layoutHiddenLinkBadges(host, ctx, hiddenLinks, scope.owningGraphId)
+  const nameTags = getUnshownOutputNames(graph)
+    .filter(({ node }) => !node.flags.collapsed)
+    .map(({ node, slot, label }) => ({
+      nodeId: node.id,
+      slot,
+      label,
+      socket: renderedSocketPosition(node, slot, 'output'),
+      color:
+        linkTypeColors[slotTypeKey(node.outputs[slot].type)] || defaultLinkColor
+    }))
+  return layoutHiddenLinkBadges(
+    host,
+    ctx,
+    hiddenLinks,
+    scope.owningGraphId,
+    nameTags
+  )
 }

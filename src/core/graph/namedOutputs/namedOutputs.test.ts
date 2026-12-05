@@ -58,7 +58,7 @@ function nameOf(graph: LGraph, node: LGraphNode, slot = 0) {
   return getOutputLabel(graph, { node, slot })
 }
 
-function badgeTexts(graph: LGraph): Set<unknown> {
+function badgeTextCalls(graph: LGraph): unknown[] {
   const host = {}
   const ctx = createMockCanvasRenderingContext2D({
     measureText: vi
@@ -67,7 +67,11 @@ function badgeTexts(graph: LGraph): Set<unknown> {
   })
   layoutGraphLinkBadges(host, ctx, graph, {}, '#fff')
   drawHiddenLinkBadges(ctx, host, [-1e6, -1e6, 2e6, 2e6])
-  return new Set(vi.mocked(ctx.fillText).mock.calls.map(([text]) => text))
+  return vi.mocked(ctx.fillText).mock.calls.map(([text]) => text)
+}
+
+function badgeTexts(graph: LGraph): Set<unknown> {
+  return new Set(badgeTextCalls(graph))
 }
 
 describe('named outputs', () => {
@@ -311,13 +315,21 @@ describe('named outputs', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
-  it('moves a name with its hidden links to the same-type output picked under Move Name To, in one undo step', () => {
+  it('offers a target output the same-type names other outputs hold with getters, and takes one with its hidden links in one undo step', () => {
     const graph = new LGraph()
     const original = createTestNode(graph, [], ['CLIP'], 'Loader')
     setOutputName(createHost(), graph, { node: original, slot: 0 }, 'clip_one')
     const holder = original.clone()
     assert.exists(holder)
     graph.add(holder)
+    const modelHolder = createTestNode(graph, [], ['MODEL'], 'Model')
+    const sampler = createTestNode(graph, ['MODEL'], [], 'Sampler')
+    connectWithHiddenLink(
+      createHost(),
+      graph,
+      { node: modelHolder, slot: 0 },
+      { node: sampler, slot: 0 }
+    )
     const target = createTestNode(graph, [], ['MODEL', 'CLIP'], 'Target')
     const encoders = [1, 2].map((n) =>
       createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
@@ -330,19 +342,16 @@ describe('named outputs', () => {
         { node: encoder, slot: 0 }
       )
     const events: string[] = []
-    const move = getNamedLinkSlotOptions(
+    const take = getNamedLinkSlotOptions(
       createHost(events),
       graph,
-      { node: holder, slot: 0, direction: 'output' },
+      { node: target, slot: 1, direction: 'output' },
       () => Promise.resolve(null)
-    ).find(({ id }) => id === 'moveOutputName')
+    ).find(({ id }) => id === 'takeOutputName')
 
-    expect(labels(move?.submenu)).toEqual([
-      `Loader #${original.id} · output_0`,
-      `Target #${target.id} · output_1`
-    ])
+    expect(labels(take?.submenu)).toEqual([`clip_one (Loader #${holder.id})`])
 
-    move?.submenu?.[1].action?.()
+    take?.submenu?.[0].action?.()
 
     expect(
       encoders.map((encoder) => inputLink(graph, encoder.id, 0)?.origin_id)
@@ -357,6 +366,25 @@ describe('named outputs', () => {
       { output_1: { name: 'clip_one#1', label: 'clip_one' } }
     ])
     expect(events).toEqual(['before', 'after'])
+  })
+
+  it('draws a nametag at a named output only while no hidden link shows its name', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'])
+    const target = createTestNode(graph, ['MODEL'])
+    const output = { node: source, slot: 0 }
+    setOutputName(createHost(), graph, output, 'backbone')
+    const tagged = badgeTextCalls(graph)
+
+    connectWithHiddenLink(createHost(), graph, output, {
+      node: target,
+      slot: 0
+    })
+
+    expect([tagged, badgeTextCalls(graph)]).toEqual([
+      ['backbone'],
+      ['backbone', 'backbone']
+    ])
   })
 
   it('rebinds a name to an output without a slot name, leaving links that would connect its node to itself', () => {
