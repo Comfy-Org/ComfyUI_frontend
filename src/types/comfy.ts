@@ -205,9 +205,12 @@ export interface ComfyApp {
     silent?: boolean
     reloadDefs?: boolean
   }): Promise<MissingModelPipelineResult>
-  graphToPrompt(
-    graph?: LGraph
-  ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }>
+  graphToPrompt(graph?: LGraph): Promise<{
+    workflow: ComfyWorkflowJSON
+    output: ComfyApiWorkflow
+    aborted?: boolean
+    abortReason?: string
+  }>
   queuePrompt(
     number: number,
     batchCount?: number,

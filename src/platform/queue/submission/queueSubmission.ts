@@ -34,6 +34,8 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import { notifyEcsExecutionEvent } from '@/platform/extApiEcs/registryAccess'
+import type { DocumentUid } from '@/platform/extApiEcs/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
@@ -188,6 +190,26 @@ function unshapedPromptFailure(
   }
 }
 
+function ecsDocUidForGraph(graph: LGraph): DocumentUid {
+  return `doc:${graph.rootGraph.id}` as DocumentUid
+}
+
+function notifyEcsRejected(graph: LGraph, reason?: string): void {
+  notifyEcsExecutionEvent('execution:rejected', {
+    docUid: ecsDocUidForGraph(graph),
+    reason
+  })
+}
+
+function notifyEcsAfterRun(graph: LGraph, promptIds: readonly string[]): void {
+  if (promptIds.length === 0) return
+  notifyEcsExecutionEvent('execution:afterRun', {
+    docUid: ecsDocUidForGraph(graph),
+    promptIds,
+    at: Date.now()
+  })
+}
+
 function withCloudRefusalReason(promptError: PromptError, error: unknown) {
   return isCloud
     ? withRefusalReason(promptError, servedRefusal(error))
@@ -335,6 +357,7 @@ export class QueueSubmission {
         const { queueingGraph, queueingGraphGeneration } = queueingScope
         let queuedCount = 0
         let acceptedCount = 0
+        const acceptedPromptIds: string[] = []
         const workflowExecutionIntent: WorkflowExecutionIntent = {
           trigger_source: normalizeExecutionTriggerSource(
             workflowQueueIntent?.trigger_source
@@ -396,6 +419,12 @@ export class QueueSubmission {
               })
               throw error
             })
+          if (p.aborted) {
+            useToast().warning(p.abortReason ?? 'Prompt aborted')
+            notifyEcsRejected(queueingGraph, p.abortReason)
+            queueResultOverride = false
+            break
+          }
           if (
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
@@ -467,7 +496,10 @@ export class QueueSubmission {
               res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
             )
             activeSubmission = undefined
-            if (!res.prompt_id) {
+            if (res.prompt_id) {
+              acceptedPromptIds.push(res.prompt_id)
+            } else {
+              notifyEcsRejected(queueingGraph, 'submission_failed')
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: responseReceivedAt,
@@ -579,6 +611,7 @@ export class QueueSubmission {
             if (ownerRefusal) {
               showOwnerBudgetRefusalDialog(ownerRefusal)
               console.error(error)
+              notifyEcsRejected(queueingGraph, 'owner_budget_refusal')
               break
             }
             trackMemberBudgetRefusalViewed(servedBudgetRefusal(error)?.response)
@@ -618,6 +651,7 @@ export class QueueSubmission {
               )
               if (opened) {
                 console.error(error)
+                notifyEcsRejected(queueingGraph, 'account_precondition')
                 break
               }
             }
@@ -658,6 +692,10 @@ export class QueueSubmission {
               })
             }
             console.error(error)
+            notifyEcsRejected(
+              queueingGraph,
+              error instanceof Error ? error.message : String(error)
+            )
 
             if (error instanceof PromptExecutionError) {
               const nodeErrors = error.response.node_errors
@@ -708,6 +746,8 @@ export class QueueSubmission {
             })
           )
         }
+
+        notifyEcsAfterRun(queueingGraph, acceptedPromptIds)
 
         if (queuedCount > 0) {
           this.app.canvas.draw(true, true)

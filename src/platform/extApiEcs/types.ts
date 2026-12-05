@@ -1000,6 +1000,7 @@ export interface EcsExtensionDefinition {
   readonly doubleClickHandlers?: readonly DoubleClickContribution[]
   readonly widgetRenderers?: readonly WidgetRendererContribution[]
   readonly attachedWidgets?: readonly AttachedWidgetContribution[]
+  readonly typeColors?: Readonly<Record<string, string>>
   readonly setup?: (ctx: {
     readonly signal: AbortSignal
     readonly resource: <T>(token: ResourceToken<T>) => Readonly<T>

@@ -2529,7 +2529,6 @@ export class EcsWorld {
    * Removes all presentation contributions (widgets, badges, node UI, chrome) owned by `packId`.
    * Invoked by `EcsRegistries.unregisterPack` via a type-only `EcsWorld` reference.
    */
-  // fallow-ignore-next-line unused-class-member
   clearPackPresentation(packId: string): void {
     this.clearPackWidgetPresentations(packId)
     this.clearPackBadges(packId)
@@ -2543,7 +2542,6 @@ export class EcsWorld {
    * Removes all execution-phase outputs (previews and exec badges) owned by `packId`.
    * Invoked by `EcsRegistries.unregisterPack` via a type-only `EcsWorld` reference.
    */
-  // fallow-ignore-next-line unused-class-member
   clearPackExecutionOutputs(packId: string): void {
     this.clearPackPreviews(packId)
     this.clearPackBadges(packId, 'exec')
