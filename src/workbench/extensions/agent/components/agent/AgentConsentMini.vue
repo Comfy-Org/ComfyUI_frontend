@@ -94,7 +94,7 @@ onKeyStroke('Escape', (event) => {
       <div ref="contentRef" class="w-max">
         <div
           v-if="!expanded"
-          class="group relative flex w-75 items-center gap-3 floating-panel p-2 pr-9"
+          class="group relative flex w-64 flex-col gap-2.5 floating-panel p-2 pb-3"
         >
           <Button
             variant="textonly"
@@ -103,17 +103,19 @@ onKeyStroke('Escape', (event) => {
             :aria-label="$t('agent.consent.mini.expand')"
             @click="morphTo(true)"
           />
-          <Video
-            :sources="offer.props.videoSources"
-            :poster-src="offer.props.posterSrc"
-            autoplay
-            muted
-            loop
-            plays-inline
-            class="pointer-events-none relative aspect-video w-24 shrink-0 rounded-lg object-cover"
-          />
+          <div class="pointer-events-none relative">
+            <Video
+              :sources="offer.props.videoSources"
+              :poster-src="offer.props.posterSrc"
+              autoplay
+              muted
+              loop
+              plays-inline
+              class="aspect-4/3 w-full rounded-lg object-cover"
+            />
+          </div>
           <div
-            class="pointer-events-none relative flex min-w-0 flex-col gap-0.5"
+            class="pointer-events-none relative flex min-w-0 flex-col gap-0.5 px-1"
           >
             <p class="my-0 text-sm/5 font-medium text-foreground">
               {{ offer.props.title }}
@@ -123,13 +125,13 @@ onKeyStroke('Escape', (event) => {
             </p>
           </div>
           <Button
-            variant="muted-textonly"
-            size="icon-sm"
-            class="absolute top-2 right-2 rounded-sm"
+            variant="secondary"
+            size="icon"
+            class="absolute top-4 right-4 rounded-full"
             :aria-label="$t('agent.consent.mini.dismiss')"
             @click.stop="dismiss"
           >
-            <i class="icon-[lucide--x] size-3.5" />
+            <i class="icon-[lucide--x]" />
           </Button>
         </div>
 
