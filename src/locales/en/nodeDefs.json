@@ -11117,7 +11117,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "Sharpen Image",
+    "display_name": "Sharpen Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -11134,6 +11134,7 @@
     },
     "outputs": {
       "0": {
+        "name": "sharpened",
         "tooltip": null
       }
     }
