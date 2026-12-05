@@ -53,7 +53,7 @@
                 data-testid="workflow-dirty-indicator"
                 :class="
                   cn(
-                    'absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] @max-[0.25rem]/close-space:group-focus-within/tab:invisible @max-[0.25rem]/close-space:group-hover/tab:invisible',
+                    'absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] touch:right-[max(calc(100%+0.25rem),1rem)] @max-[0.25rem]/close-space:group-focus-within/tab:invisible @max-[0.25rem]/close-space:group-hover/tab:invisible @max-[0.25rem]/close-space:touch:invisible',
                     isActiveTab ? 'bg-foreground' : 'bg-muted-foreground'
                   )
                 "
@@ -64,7 +64,7 @@
         <Button
           :class="
             cn(
-              'close-button absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 group-focus-within/tab:visible group-hover/tab:visible',
+              'close-button absolute top-1/2 right-2 size-4 -translate-y-1/2 rounded-none p-0 group-focus-within/tab:visible group-hover/tab:visible touch:visible',
               closeButtonVisibility
             )
           "
