@@ -16,6 +16,7 @@ const consent = vi.hoisted(() => ({
   withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>()
 }))
 
+vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
   () => ({
