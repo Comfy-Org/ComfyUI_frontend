@@ -2612,7 +2612,7 @@ export class ComfyApp implements IComfyApp {
       if (node.widgets) {
         const nodeInputs = def.input
         for (const widget of node.widgets) {
-          if (widget.type === 'combo') {
+          if (widget.type === 'combo' && node.type !== 'CustomCombo') {
             const resolved = resolveDynamicInputSpec(
               nodeInputs,
               widget.name,

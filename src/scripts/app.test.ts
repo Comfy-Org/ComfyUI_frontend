@@ -7667,6 +7667,39 @@ describe('ComfyApp', () => {
   })
 
   describe('reloadNodeDefs', () => {
+    it('preserves Custom Combo choices built from its option widgets', async () => {
+      const rootGraph = createTestRootGraph()
+      const node = new LGraphNode('Custom Combo', 'CustomCombo')
+      rootGraph.add(node)
+      const values = ['1', '2', '3']
+      const choice = node.addWidget('combo', 'choice', '2', null, { values })
+      for (const [index, value] of values.entries())
+        node.addWidget('text', `option${index + 1}`, value, null)
+      Reflect.set(app, 'rootGraphInternal', rootGraph)
+      vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
+      const defs: Record<string, ComfyNodeDef> = {
+        CustomCombo: {
+          name: 'CustomCombo',
+          display_name: 'Custom Combo',
+          category: 'utils',
+          python_module: 'nodes',
+          description: '',
+          input: { required: { choice: [[], {}] }, optional: {} },
+          output: ['STRING', 'INT'],
+          output_name: ['STRING', 'INDEX'],
+          output_tooltips: [],
+          output_node: false,
+          deprecated: false,
+          experimental: false
+        }
+      }
+
+      await app.reloadNodeDefs(defs)
+
+      expect(choice.options.values).toEqual(['1', '2', '3'])
+      expect(choice.value).toBe('2')
+    })
+
     it('syncs refreshed combo options into promoted combo host state', async () => {
       const initialOptions = ['missing.safetensors']
       const refreshedOptions = ['missing.safetensors', 'present.safetensors']
