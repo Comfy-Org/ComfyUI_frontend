@@ -26,6 +26,14 @@ export type SnippetStatus =
   | 'needsYou'
   | 'failed'
 
+/** A box on screen in CSS px: where an open card grows from, or sits. */
+export interface SnippetScreenBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 /** A node a snippet is about. */
 export interface SnippetNode {
   id: string
@@ -48,6 +56,7 @@ export interface CanvasSnippet {
 const THINK_MS = 700
 const CHUNK_MS = 70
 const HIGHLIGHT_MS = 2000
+const READ_AFTER_CLOSE_MS = 3000
 
 const setKey = (ids: readonly string[]) => [...ids].sort().join(',')
 
@@ -69,6 +78,8 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
   const entries = ref<ConversationEntry[]>([])
   const snippets = ref<CanvasSnippet[]>([])
   const openId = ref<string | null>(null)
+  const openFrom = ref<SnippetScreenBox | null>(null)
+  const openAt = ref<SnippetScreenBox | null>(null)
   const highlightedTurnIds = ref<TurnId[]>([])
   const timers = new Set<ReturnType<typeof setTimeout>>()
   const queue = useAgentPromptQueueStore()
@@ -423,10 +434,43 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     highlightedTurnIds.value = []
   }
 
+  /**
+   * Opens a snippet's card, growing out of `from` (its badge, or the
+   * composer it was sent from), and pinned at `at` when given.
+   */
+  function open(
+    id: string,
+    from: SnippetScreenBox | null,
+    at: SnippetScreenBox | null = null
+  ): void {
+    openId.value = id
+    openFrom.value = from
+    openAt.value = at
+  }
+
+  /**
+   * Closes the open card at once. What it showed counts as read a moment
+   * later, so the badge it collapses into shows its state before it goes.
+   */
+  function shut(): void {
+    const id = openId.value
+    if (id)
+      later(READ_AFTER_CLOSE_MS, () => {
+        if (openId.value !== id) markRead(id)
+      })
+    openId.value = null
+    openFrom.value = null
+    openAt.value = null
+  }
+
   return {
     entries,
     snippets,
     openId,
+    openFrom,
+    openAt,
+    open,
+    shut,
     highlightedTurnIds,
     exchangeOf,
     ask,

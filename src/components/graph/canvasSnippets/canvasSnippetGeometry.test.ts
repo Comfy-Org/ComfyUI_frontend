@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { badgePoint, clusterBadges, placeCard } from './canvasSnippetGeometry'
+import {
+  badgePoint,
+  clearOfBox,
+  clusterBadges,
+  placeCard
+} from './canvasSnippetGeometry'
 
 const VIEW = { scale: 2, offset: [10, 0] as const, origin: { x: 100, y: 50 } }
 
@@ -15,7 +20,7 @@ describe('canvas snippet badges', () => {
         VIEW,
         28
       )
-    ).toEqual({ x: 524, y: 418 })
+    ).toEqual({ x: 528, y: 414 })
     expect(badgePoint([], VIEW, 28)).toBeUndefined()
   })
 
@@ -54,6 +59,23 @@ describe('canvas snippet badges', () => {
         { x: 0, y: 0, width: 2000, height: 1000 },
         others
       )
+    ).toEqual(at)
+  })
+
+  it.for([
+    {
+      name: 'stays where it is when the toolbox is far',
+      toolbox: { x: 0, y: 0, width: 100, height: 40 },
+      at: { x: 300, y: 100 }
+    },
+    {
+      name: 'moves right of the toolbox, 12px clear, when they would touch',
+      toolbox: { x: 100, y: 90, width: 210, height: 40 },
+      at: { x: 322, y: 100 }
+    }
+  ])('a badge $name', ({ toolbox, at }) => {
+    expect(
+      clearOfBox({ x: 300, y: 100, width: 32, height: 32 }, toolbox)
     ).toEqual(at)
   })
 })

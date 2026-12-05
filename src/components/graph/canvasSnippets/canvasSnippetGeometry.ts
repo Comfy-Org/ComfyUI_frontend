@@ -12,16 +12,16 @@ export interface CanvasView {
 }
 
 /**
- * Where a badge for these nodes sits on screen: just past the top-right
- * corner of the rightmost node, from bounds `[x, y, width, height]`. It is
- * right of every node in the group and above that node's sockets, and never
- * floats in the gap between scattered nodes.
+ * Where a badge for these nodes sits on screen: `gap` px off the top-right
+ * corner of the rightmost node on both axes, from bounds `[x, y, width,
+ * height]`. It is outside every node in the group, above that node's
+ * sockets, and never floats in the gap between scattered nodes.
  */
 export function badgePoint(
   bounds: readonly ArrayLike<number>[],
   { scale, offset, origin }: CanvasView,
   size: number,
-  gap = 4
+  gap = 8
 ): ScreenPoint | undefined {
   if (!bounds.length) return undefined
   const right = Math.max(...bounds.map((b) => b[0] + b[2]))
@@ -111,4 +111,21 @@ export function placeCard(
       undefined
     ) ?? candidates[0]
   )
+}
+
+/** Nudges a badge right until it is at least `clearance` px from `obstacle`, such as the selection toolbox. */
+export function clearOfBox(
+  badge: ScreenBox,
+  obstacle: ScreenBox | undefined,
+  clearance = 12
+): ScreenPoint {
+  if (!obstacle) return { x: badge.x, y: badge.y }
+  const near =
+    badge.x < obstacle.x + obstacle.width + clearance &&
+    obstacle.x - clearance < badge.x + badge.width &&
+    badge.y < obstacle.y + obstacle.height + clearance &&
+    obstacle.y - clearance < badge.y + badge.height
+  return near
+    ? { x: obstacle.x + obstacle.width + clearance, y: badge.y }
+    : { x: badge.x, y: badge.y }
 }

@@ -22,7 +22,7 @@ const ICON: Record<SnippetStatus, string> = {
   queued: 'icon-[lucide--clock] text-muted-foreground',
   working:
     'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin',
-  done: 'icon-[lucide--check] text-success',
+  done: 'icon-[lucide--check] text-foreground',
   needsYou: 'icon-[lucide--circle-help] text-warning',
   failed: 'icon-[lucide--circle-alert] text-destructive'
 }
@@ -48,7 +48,7 @@ const DOT: Record<SnippetStatus, string> = {
     :class="
       cn(
         'pointer-events-auto relative min-w-8 border border-border shadow-lg motion-safe:animate-in motion-safe:fade-in',
-        expanded && 'ring-2 ring-primary'
+        expanded && 'bg-accent'
       )
     "
     @click="emit('open')"

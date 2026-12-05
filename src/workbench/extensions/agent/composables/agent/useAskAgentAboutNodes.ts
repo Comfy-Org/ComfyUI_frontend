@@ -32,13 +32,24 @@ export function useAskAgentAboutNodes() {
     const question = text.trim()
     if (!panelStore.enabled || !question || !nodes.length) return
     if (DEV_CANVAS_SNIPPETS) {
-      useCanvasSnippetStore().ask(
+      const snippets = useCanvasSnippetStore()
+      const snippet = snippets.ask(
         question,
         nodes.map((node) => ({
           id: String(node.id),
           title: node.title || node.type
         }))
       )
+      const composer = document
+        .querySelector('[data-testid="ask-agent-composer"]')
+        ?.getBoundingClientRect()
+      const from = composer && {
+        x: composer.x,
+        y: composer.y,
+        width: composer.width,
+        height: composer.height
+      }
+      snippets.open(snippet.id, from ?? null, from ?? null)
       return
     }
     const activeWorkflow = workflowStore.activeWorkflow

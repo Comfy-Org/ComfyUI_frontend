@@ -3,16 +3,27 @@ import {
   useElementBounding,
   useEventListener,
   useElementSize,
-  useIntervalFn
+  useIntervalFn,
+  usePreferredReducedMotion
 } from '@vueuse/core'
-import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { CanvasSnippet } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+import type {
+  CanvasSnippet,
+  SnippetScreenBox
+} from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
 import {
   badgeShows,
   useCanvasSnippetStore
@@ -23,8 +34,13 @@ import CanvasSnippetAnchor from './CanvasSnippetAnchor.vue'
 import CanvasSnippetBadge from './CanvasSnippetBadge.vue'
 import CanvasSnippetCard from './CanvasSnippetCard.vue'
 import CanvasSnippetSeed from './CanvasSnippetSeed.vue'
-import type { ScreenPoint } from './canvasSnippetGeometry'
-import { badgePoint, clusterBadges, placeCard } from './canvasSnippetGeometry'
+import type { ScreenBox, ScreenPoint } from './canvasSnippetGeometry'
+import {
+  badgePoint,
+  clearOfBox,
+  clusterBadges,
+  placeCard
+} from './canvasSnippetGeometry'
 
 const BADGE = 32
 const CARD_GAP = 8
@@ -44,6 +60,9 @@ const STATUS_ORDER = [
 ] as const
 const CARD_HEIGHT_GUESS = 220
 const CANVAS_TOP_BAR = 56
+const MORPH_MS = 220
+const FADE_MS = 150
+const MORPH_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
 
 const { t } = useI18n()
 const store = useCanvasSnippetStore()
@@ -77,12 +96,28 @@ function anchorOf(snippet: CanvasSnippet): ScreenPoint | undefined {
   )
 }
 
+function toolboxBox(): ScreenBox | undefined {
+  const rect = document
+    .querySelector('.selection-toolbox')
+    ?.getBoundingClientRect()
+  return rect?.width
+    ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+    : undefined
+}
+
 const placed = computed(() => {
   void tick.value
+  void store.openId
+  const toolbox = toolboxBox()
   return store.snippets.flatMap((snippet) => {
     if (!badgeShows(snippet) && store.openId !== snippet.id) return []
-    const point = anchorOf(snippet)
-    return point ? [{ snippet, point }] : []
+    const corner = anchorOf(snippet)
+    if (!corner) return []
+    const point = clearOfBox(
+      { ...corner, width: BADGE, height: BADGE },
+      toolbox
+    )
+    return [{ snippet, point }]
   })
 })
 
@@ -130,7 +165,17 @@ function onBadge(snippets: readonly CanvasSnippet[]): void {
     return
   }
   const [snippet] = snippets
-  store.openId = store.openId === snippet.id ? null : snippet.id
+  if (store.openId === snippet.id) return void close()
+  store.open(snippet.id, badgeBox(snippet.id) ?? null)
+}
+
+function badgeBox(id: string): SnippetScreenBox | undefined {
+  const rect = document
+    .querySelector(`[data-snippet-ids~="${id}"]`)
+    ?.getBoundingClientRect()
+  return (
+    rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+  )
 }
 
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
@@ -140,6 +185,23 @@ const open = computed(() => {
   const snippet = store.snippets.find((s) => s.id === store.openId)
   const point = snippet && placed.value.find((p) => p.snippet === snippet)
   if (!snippet || !point) return undefined
+  const content = store.exchangeOf(snippet)
+  const room = {
+    x: canvasLeft.value,
+    y: canvasTop.value + CANVAS_TOP_BAR,
+    width: canvasWidth.value,
+    height: canvasHeight.value - CANVAS_TOP_BAR
+  }
+  if (store.openAt)
+    return {
+      snippet,
+      x: Math.min(
+        Math.max(store.openAt.x, room.x + CARD_GAP),
+        room.x + room.width - CARD_WIDTH - CARD_GAP
+      ),
+      y: Math.max(store.openAt.y, room.y + CARD_GAP),
+      ...content
+    }
   const box = (at: ScreenPoint) => ({ ...at, width: BADGE, height: BADGE })
   const others = badges.value
     .filter((badge) => !badge.ids.includes(snippet.id))
@@ -147,33 +209,85 @@ const open = computed(() => {
   const at = placeCard(
     box(point.point),
     { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
-    {
-      x: canvasLeft.value,
-      y: canvasTop.value + CANVAS_TOP_BAR,
-      width: canvasWidth.value,
-      height: canvasHeight.value - CANVAS_TOP_BAR
-    },
+    room,
     others,
     CARD_GAP
   )
-  return { snippet, ...at, ...store.exchangeOf(snippet) }
+  return { snippet, ...at, ...content }
 })
+
+const reducedMotion = usePreferredReducedMotion()
+let closing = false
+
+function between(
+  from: SnippetScreenBox,
+  to: DOMRect
+): { transform: string; opacity: number } {
+  const x = from.x - to.x
+  const y = from.y - to.y
+  return {
+    transform: `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+    opacity: 0
+  }
+}
+
+function morph(
+  el: HTMLElement,
+  keyframes: Keyframe[],
+  duration: number
+): Animation {
+  el.style.transformOrigin = 'top left'
+  return el.animate(keyframes, { duration, easing: MORPH_EASE })
+}
 
 watch(
   () => store.openId,
-  (id) => {
-    if (id) store.markRead(id)
-  }
-)
-watch(
-  () => open.value?.snippet.status,
-  () => {
-    if (open.value) store.markRead(open.value.snippet.id)
-  }
+  async (id) => {
+    if (!id) return
+    await nextTick()
+    const el = cardEl.value
+    if (!el) return
+    const from = store.openFrom ?? badgeBox(id)
+    if (reducedMotion.value === 'reduce' || !from) {
+      morph(el, [{ opacity: 0 }, { opacity: 1 }], FADE_MS)
+      return
+    }
+    morph(
+      el,
+      [
+        between(from, el.getBoundingClientRect()),
+        { transform: 'none', opacity: 1 }
+      ],
+      MORPH_MS
+    )
+  },
+  { flush: 'post' }
 )
 
 function close(): void {
-  store.openId = null
+  const id = store.openId
+  const el = cardEl.value
+  if (!id || closing) return
+  const into = badgeBox(id)
+  if (!el) return store.shut()
+  closing = true
+  const done = () => {
+    closing = false
+    if (store.openId === id) store.shut()
+  }
+  const animation =
+    reducedMotion.value === 'reduce' || !into
+      ? morph(el, [{ opacity: 1 }, { opacity: 0 }], FADE_MS)
+      : morph(
+          el,
+          [
+            { transform: 'none', opacity: 1 },
+            between(into, el.getBoundingClientRect())
+          ],
+          MORPH_MS
+        )
+  animation.onfinish = done
+  animation.oncancel = done
 }
 
 useEventListener(
@@ -226,8 +340,7 @@ function pause(ms: number): Promise<void> {
 }
 
 async function openInChat(snippet: CanvasSnippet): Promise<void> {
-  close()
-  store.markRead(snippet.id)
+  store.shut()
   const wasShown = panel.isVisible
   panel.view = { screen: 'chat' }
   panel.open('selection_toolbox')
@@ -257,11 +370,18 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
         :status="badge.status"
         :count="badge.snippets.length"
         :label="badgeLabel(badge.snippets)"
+        :data-snippet-ids="badge.ids.join(' ')"
         :expanded="badge.ids.length === 1 && store.openId === badge.ids[0]"
         @open="onBadge(badge.snippets)"
       />
     </CanvasSnippetAnchor>
 
+    <CanvasSnippetSeed />
+  </div>
+  <div
+    data-testid="canvas-snippet-card-layer"
+    class="pointer-events-none fixed inset-0 z-50 overflow-hidden"
+  >
     <CanvasSnippetAnchor v-if="open" :x="open.x" :y="open.y">
       <div ref="cardEl">
         <CanvasSnippetCard
@@ -276,6 +396,5 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
         />
       </div>
     </CanvasSnippetAnchor>
-    <CanvasSnippetSeed />
   </div>
 </template>
