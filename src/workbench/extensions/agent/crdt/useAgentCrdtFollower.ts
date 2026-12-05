@@ -1713,7 +1713,10 @@ function startAgentCrdtFollower(
       connected.value = false
       terminal.value = null
     },
-    refreshSubscription: () => lifecycle.refresh(),
+    refreshSubscription: () => {
+      if (!isTargetActive.value) return
+      lifecycle.refresh()
+    },
     enqueueHumanOperations: (operations: GraphOperation[]) => {
       const sentAdds = sentAddsToCurrentDoc()
       for (const operation of operations)
