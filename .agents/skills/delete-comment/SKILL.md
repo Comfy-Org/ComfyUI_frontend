@@ -14,6 +14,38 @@ notices; the full list is `MACHINE_INSTRUCTIONS` in
 that remain are counted in `oxlint-suppressions.json`; this procedure shrinks
 that baseline.
 
+One kind of comment is exempt instead of suppressed: JSDoc on an exported
+symbol in a file that ships in `@comfyorg/comfyui-frontend-types`. The rule
+derives the scope from the types build itself, so it needs no upkeep: exports
+of the files `src/types/index.ts` reaches under `tsconfig.types.json`, plus
+`declare global` and `declare module` blocks in other files that config
+includes (see `tools/oxlint-plugins/publishedTypes.ts`). Line
+comments, block comments and non-exported JSDoc in the same files are still
+reported, and exported JSDoc anywhere else is too.
+
+## Published-types JSDoc
+
+The rule cannot judge whether an exempt JSDoc earns its place, so a reviewer
+applies this test to every exported JSDoc added or changed in those files,
+and this procedure applies it to the existing ones when its scope covers
+them. Custom nodes depend on these names, so renaming a symbol to say its
+contract would break them; the JSDoc stands in for that rename and nothing
+else.
+
+- **Delete** it when the name, parameters and type already say what it says:
+  "Size of the group" on `size`, a restated signature, `@param x the x`.
+- **Keep** it only for a contract the name and type cannot show: units,
+  coordinate space, a side effect, what `null` or `-1` means, ordering, or
+  which object owns or may mutate the value. Trim the rest of the JSDoc.
+- `@deprecated` and its replacement pointer always stay.
+- When the contract could be made self-explanatory without breaking custom
+  nodes (a branded unit type, a well-named alias with the old name
+  deprecated), say so in the PR description or an issue instead of keeping
+  more prose.
+
+`comment-purge.ts` does not list exempt JSDoc, so review it in the files
+themselves.
+
 ## 1. List the comments in scope
 
 ```sh
