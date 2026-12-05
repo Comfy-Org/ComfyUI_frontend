@@ -2580,6 +2580,18 @@ describe('following a build after every editor tab closed', () => {
     ])
   })
 
+  it('saves the deployment id the first listing resolves', () => {
+    startWithoutDeployment()
+
+    openNewTab([CREATED])
+
+    expect(
+      JSON.parse(localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]')
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' })
+    ])
+  })
+
   it('does not tell a sibling deployment on the same release as ready', async () => {
     startWithoutDeployment()
     const { store, pickStore, load } = openNewTab([])

@@ -703,9 +703,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const listed = useDeploymentPickStore().deployments.filter(
       (deployment) => deployment.release_id === started.releaseId
     )
-    return listed.length === 1
-      ? { ...started, deploymentId: listed[0].deployment_id }
-      : started
+    if (listed.length !== 1) return started
+    const resolved = { ...started, deploymentId: listed[0].deployment_id }
+    keepResolvedForBrowser(resolved)
+    return resolved
   }
 
   function startedInThisBrowser(owner: BuildOwner): FollowedBuild[] {
@@ -917,7 +918,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (isInFlight(next)) {
       keepBuild(next)
       if (!next.adopted) keepForBrowser(next)
-      else keepResolvedForBrowser(next)
     } else {
       markTold(next)
       forgetBuild()
