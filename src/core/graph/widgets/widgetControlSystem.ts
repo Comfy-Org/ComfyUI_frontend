@@ -60,7 +60,10 @@ function advance(
   const runsBefore =
     useSettingStore().get('Comfy.WidgetControlMode') === 'before'
   const isFirstRun = !queuedTargets.has(target.widget)
-  if (phase === 'beforeQueued') queuedTargets.add(target.widget)
+  const isHost = target.widget !== control.target
+  if (phase === 'beforeQueued' && (runsBefore || !isHost)) {
+    queuedTargets.add(target.widget)
+  }
   if (runsBefore !== (phase === 'beforeQueued')) return
   if (runsBefore && isFirstRun) return
   if (takesValueFromLink(target)) return

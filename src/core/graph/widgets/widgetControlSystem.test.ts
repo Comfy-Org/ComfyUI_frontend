@@ -167,6 +167,21 @@ describe('value control queue hooks', () => {
     expect([promotedSeed(first), promotedSeed(second)]).toEqual([12, 11])
   })
 
+  it('skips the first before-mode run of a host that already ran in after mode', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, control } = addSeedNode(subgraph)
+    promote(host, node)
+    queueOnce(control)
+    runAfterQueue(control)
+    useControlModeSetting('before')
+
+    queueOnce(control)
+
+    expect(promotedSeed(host)).toBe(11)
+  })
+
   it('advances a promoted widget whose control was renamed', () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
