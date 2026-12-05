@@ -1722,7 +1722,13 @@ function startAgentCrdtFollower(
       connected.value = false
       terminal.value = null
     },
-    refreshSubscription: () => lifecycle.refresh(),
+    // An inactive tab holds no subscription intent, so a refresh there has
+    // nothing to send: every attempt would fail and the retries would run out
+    // into a "can't sync" give-up. Activating the tab subscribes on its own.
+    refreshSubscription: () => {
+      if (!isTargetActive.value) return
+      lifecycle.refresh()
+    },
     enqueueHumanOperations: (operations: GraphOperation[]) => {
       const sentAdds = sentAddsToCurrentDoc()
       for (const operation of operations)
