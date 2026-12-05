@@ -729,6 +729,8 @@ export const zAgentToolCallData = z.object({
     .max(255)
     .regex(/^[^\x00\n\r\t]+$/)
     .optional(),
+  download_bytes: z.int().gte(0).optional(),
+  download_total_bytes: z.int().gte(1).optional(),
   duration_ms: z.int().optional(),
   error_code: z.string().optional(),
   job_id: z
