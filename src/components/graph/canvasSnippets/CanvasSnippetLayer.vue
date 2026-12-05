@@ -20,6 +20,7 @@ import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { isLGraphNode } from '@/utils/litegraphUtil'
 import type {
   CanvasSnippet,
   SnippetScreenBox
@@ -37,13 +38,13 @@ import CanvasSnippetSeed from './CanvasSnippetSeed.vue'
 import type { ScreenBox, ScreenPoint } from './canvasSnippetGeometry'
 import {
   badgePoint,
+  besideToolbox,
   cardAbove,
-  clearOfBox,
   clusterBadges,
   groupScreenBox
 } from './canvasSnippetGeometry'
 
-const BADGE = 32
+const BADGE = 40
 const CARD_GAP = 8
 const CARD_WIDTH = 320
 const CLUSTER_BELOW_SCALE = 0.5
@@ -117,14 +118,22 @@ const placed = computed(() => {
   void tick.value
   void store.openId
   const toolbox = toolboxBox()
+  const selected = new Set(
+    [...lg.selectedItems].flatMap((item) =>
+      isLGraphNode(item) ? [String(item.id)] : []
+    )
+  )
   return store.snippets.flatMap((snippet) => {
     if (!badgeShows(snippet) && store.openId !== snippet.id) return []
     const corner = anchorOf(snippet)
     if (!corner) return []
-    const point = clearOfBox(
-      { ...corner, width: BADGE, height: BADGE },
-      toolbox
-    )
+    const isSelection =
+      selected.size > 0 && snippet.nodeIds.every((id) => selected.has(id))
+    const box = { ...corner, width: BADGE, height: BADGE }
+    const point = besideToolbox(box, isSelection ? toolbox : undefined)
+    const underToolbox =
+      !isSelection && besideToolbox(box, toolbox, 0).x !== box.x
+    if (underToolbox && store.openId !== snippet.id) return []
     return [{ snippet, point }]
   })
 })

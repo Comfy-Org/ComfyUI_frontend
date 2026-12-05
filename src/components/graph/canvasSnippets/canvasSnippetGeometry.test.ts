@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import {
   badgePoint,
+  besideToolbox,
   cardAbove,
-  clearOfBox,
   clusterBadges
 } from './canvasSnippetGeometry'
 
 const VIEW = { scale: 2, offset: [10, 0] as const, origin: { x: 100, y: 50 } }
 
 describe('canvas snippet badges', () => {
-  it('sits just past the top-right corner of the rightmost node', () => {
+  it('sits level with the toolbox: 12px above all the nodes, 8px past their right edge', () => {
     expect(
       badgePoint(
         [
@@ -18,10 +18,10 @@ describe('canvas snippet badges', () => {
           [150, 200, 50, 100]
         ],
         VIEW,
-        28
+        40
       )
-    ).toEqual({ x: 528, y: 414 })
-    expect(badgePoint([], VIEW, 28)).toBeUndefined()
+    ).toEqual({ x: 528, y: -2 })
+    expect(badgePoint([], VIEW, 40)).toBeUndefined()
   })
 
   it('groups badges close together when zoomed out', () => {
@@ -64,18 +64,18 @@ describe('canvas snippet badges', () => {
 
   it.for([
     {
-      name: 'stays where it is when the toolbox is far',
-      toolbox: { x: 0, y: 0, width: 100, height: 40 },
+      name: 'stays at the nodes when the toolbox is narrower',
+      toolbox: { x: 100, y: 100, width: 150, height: 40 },
       at: { x: 300, y: 100 }
     },
     {
-      name: 'moves right of the toolbox, 12px clear, when they would touch',
-      toolbox: { x: 100, y: 90, width: 210, height: 40 },
-      at: { x: 322, y: 100 }
+      name: 'goes 8px past a wider toolbox, level with it',
+      toolbox: { x: 100, y: 98, width: 260, height: 40 },
+      at: { x: 368, y: 98 }
     }
   ])('a badge $name', ({ toolbox, at }) => {
     expect(
-      clearOfBox({ x: 300, y: 100, width: 32, height: 32 }, toolbox)
+      besideToolbox({ x: 300, y: 100, width: 40, height: 40 }, toolbox)
     ).toEqual(at)
   })
 })

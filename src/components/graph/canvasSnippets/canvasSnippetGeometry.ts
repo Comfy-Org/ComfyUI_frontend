@@ -12,25 +12,23 @@ export interface CanvasView {
 }
 
 /**
- * Where a badge for these nodes sits on screen: `gap` px off the top-right
- * corner of the rightmost node on both axes, from bounds `[x, y, width,
- * height]`. It is outside every node in the group, above that node's
- * sockets, and never floats in the gap between scattered nodes.
+ * Where a snippet badge sits on screen, level with the selection toolbox: its
+ * bottom `lift` px above the box around all the nodes `[x, y, width, height]`
+ * its message referenced, and `gap` px right of their right edge.
  */
 export function badgePoint(
   bounds: readonly ArrayLike<number>[],
   { scale, offset, origin }: CanvasView,
   size: number,
-  gap = 8
+  gap = 8,
+  lift = 12
 ): ScreenPoint | undefined {
   if (!bounds.length) return undefined
   const right = Math.max(...bounds.map((b) => b[0] + b[2]))
-  const top = Math.min(
-    ...bounds.filter((b) => right - (b[0] + b[2]) < 1).map((b) => b[1])
-  )
+  const top = Math.min(...bounds.map((b) => b[1]))
   return {
     x: (right + offset[0]) * scale + origin.x + gap,
-    y: (top + offset[1]) * scale + origin.y - gap - size
+    y: (top + offset[1]) * scale + origin.y - lift - size
   }
 }
 
@@ -114,19 +112,19 @@ export function cardAbove(
   return { x, bottom, overflow }
 }
 
-/** Nudges a badge right until it is at least `clearance` px from `obstacle`, such as the selection toolbox. */
-export function clearOfBox(
+/** Moves a badge `gap` px past the selection toolbox's right end, level with it, when the toolbox would cover it. */
+export function besideToolbox(
   badge: ScreenBox,
-  obstacle: ScreenBox | undefined,
-  clearance = 12
+  toolbox: ScreenBox | undefined,
+  gap = 8
 ): ScreenPoint {
-  if (!obstacle) return { x: badge.x, y: badge.y }
-  const near =
-    badge.x < obstacle.x + obstacle.width + clearance &&
-    obstacle.x - clearance < badge.x + badge.width &&
-    badge.y < obstacle.y + obstacle.height + clearance &&
-    obstacle.y - clearance < badge.y + badge.height
-  return near
-    ? { x: obstacle.x + obstacle.width + clearance, y: badge.y }
+  const covered =
+    toolbox &&
+    badge.x < toolbox.x + toolbox.width + gap &&
+    toolbox.x < badge.x + badge.width &&
+    badge.y < toolbox.y + toolbox.height &&
+    toolbox.y < badge.y + badge.height
+  return covered
+    ? { x: toolbox.x + toolbox.width + gap, y: toolbox.y }
     : { x: badge.x, y: badge.y }
 }

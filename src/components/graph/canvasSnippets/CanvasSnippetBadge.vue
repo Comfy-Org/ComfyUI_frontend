@@ -37,24 +37,24 @@ const DOT: Record<SnippetStatus, string> = {
 </script>
 
 <template>
-  <Button
-    variant="secondary"
-    size="md"
+  <div
     data-testid="canvas-snippet-badge"
     :data-status="status"
     :data-count="count"
-    :aria-label="label"
-    :aria-expanded="expanded"
-    :class="
-      cn(
-        'pointer-events-auto relative min-w-8 border border-border shadow-lg motion-safe:animate-in motion-safe:fade-in',
-        expanded && 'bg-accent'
-      )
-    "
-    @click="emit('open')"
+    class="pointer-events-auto relative floating-panel motion-safe:animate-in motion-safe:fade-in"
   >
-    <span v-if="count > 1" class="text-xs font-medium">{{ count }}</span>
-    <i v-else aria-hidden="true" :class="ICON[status]" />
+    <Button
+      variant="muted-textonly"
+      :aria-label="label"
+      :aria-expanded="expanded"
+      :class="cn('min-w-8', expanded && 'bg-accent')"
+      @click="emit('open')"
+    >
+      <span v-if="count > 1" class="text-xs font-medium text-foreground">{{
+        count
+      }}</span>
+      <i v-else aria-hidden="true" :class="ICON[status]" />
+    </Button>
     <span
       v-if="count > 1"
       aria-hidden="true"
@@ -65,5 +65,5 @@ const DOT: Record<SnippetStatus, string> = {
         )
       "
     />
-  </Button>
+  </div>
 </template>
