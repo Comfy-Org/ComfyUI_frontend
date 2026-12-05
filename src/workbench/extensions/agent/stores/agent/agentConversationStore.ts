@@ -658,6 +658,10 @@ export const useAgentConversationStore = defineStore(
     >()
     const shownApprovalIds = new Set<string>()
     const reportedTurnCredits = new Map<TurnId, number>()
+    const turnWaitProgress = new Map<
+      TurnId,
+      { seen: number; completed: number }
+    >()
     const undeliverableAskReporter = createUndeliverableAskReporter()
     const departedTurns = new Map<string, 'no-live-turn' | 'settled-turn'>()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
@@ -730,8 +734,34 @@ export const useAgentConversationStore = defineStore(
         reportedTurnCredits.set(turnId, message.creditsUsed)
     }
 
+    function recordWaitEpisode(
+      turnId: TurnId,
+      message: AssistantMessage
+    ): void {
+      if (!message.streaming) {
+        turnWaitProgress.delete(turnId)
+        return
+      }
+      const previous = turnWaitProgress.get(turnId)
+      if (message.waitHint !== undefined) {
+        const seen = Math.max(previous?.seen ?? 0, message.waitHint.episode)
+        turnWaitProgress.set(turnId, {
+          seen,
+          completed: previous?.completed ?? 0
+        })
+        return
+      }
+      if (previous !== undefined && previous.seen > previous.completed) {
+        turnWaitProgress.set(turnId, {
+          seen: previous.seen,
+          completed: previous.seen
+        })
+      }
+    }
+
     function publishMessage(turnId: TurnId, message: AssistantMessage): void {
       rememberReportedCharge(turnId, message)
+      recordWaitEpisode(turnId, message)
       replaceActive(message)
       const entry = backgroundTurns.get(turnId)
       if (activeSlot.value?.turnId !== turnId && (!entry || entry.settled))
@@ -2959,6 +2989,7 @@ export const useAgentConversationStore = defineStore(
       const pending = unstashedLiveTurn(transcript)
       if (pending && options?.skipSnapshotTurns?.has(pending.messageId)) {
         settleLiveMessage(pending.message)
+        turnWaitProgress.delete(pending.messageId)
       } else if (pending) {
         activeSlot.value = {
           origin: 'snapshot',
@@ -2971,7 +3002,9 @@ export const useAgentConversationStore = defineStore(
             (snapshot) => publishMessage(pending.messageId, snapshot),
             (workflowId) => canvasSyncGate(workflowId),
             () => canvasSyncOutcomeCount(),
-            reportUndeliverableAskData
+            reportUndeliverableAskData,
+            undefined,
+            turnWaitProgress.get(pending.messageId)?.completed ?? 0
           ),
           tab:
             replacedSlot !== null && replacedSlot.turnId === pending.messageId

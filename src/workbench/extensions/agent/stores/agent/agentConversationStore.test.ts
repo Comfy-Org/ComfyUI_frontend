@@ -409,6 +409,60 @@ describe('useAgentConversationStore', () => {
     expect(restoredAssistant?.waitHint?.messageId).toBe(T1)
   })
 
+  it('advances waitHint.episode across hydrate after real work while keeping the same episode across hydrate mid-wait', () => {
+    const store = useAgentConversationStore()
+    const snapshot = () => [
+      historyRow(1, 'user', 'server-turn-1', 'Wait then work', 'u1'),
+      {
+        ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
+        content: {},
+        status: 'streaming' as const
+      }
+    ]
+    const waitFrame = () => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+    const activeWaitEpisode = () => {
+      const assistant = store.entries.find(
+        (entry) => entry.role === 'assistant'
+      )
+      return assistant?.role === 'assistant'
+        ? assistant.waitHint?.episode
+        : undefined
+    }
+
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'Wait then work')
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.ingest(thinking(T1, 'Inspecting graph'))
+    expect(activeWaitEpisode()).toBeUndefined()
+
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(2)
+
+    store.ingest(thinking(T1, 'Second round of work'))
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(3)
+  })
+
   it('places no tab link when two live stashes on the thread could have sent it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')

@@ -162,7 +162,8 @@ export function createAgentEventTransport(
     reason: UndeliverableAskReason,
     context?: UndeliverableAskContext
   ) => void = createUndeliverableAskReporter().report,
-  initialCanvasSyncOutcomeCount?: number
+  initialCanvasSyncOutcomeCount?: number,
+  initialWaitEpisode = 0
 ): AgentEventTransport {
   let openText: TextPart | null = null
   let draft: TextPart | null = null
@@ -641,7 +642,7 @@ export function createAgentEventTransport(
     return part
   }
 
-  let waitEpisode = 0
+  let waitEpisode = initialWaitEpisode
 
   function sameWaitHint(
     current: TurnWaitHint | undefined,

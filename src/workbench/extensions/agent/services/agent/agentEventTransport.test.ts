@@ -2983,4 +2983,22 @@ describe('agent_turn_status', () => {
     expect(emit.mock.calls.at(-1)?.[0].waitHint).toBeUndefined()
     expect(emit.mock.calls.at(-1)?.[0].streaming).toBe(false)
   })
+
+  it('starts waitHint.episode after initialWaitEpisode when seeded', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(
+      message,
+      emit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      2
+    )
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+
+    expect(emit.mock.calls[0][0].waitHint?.episode).toBe(3)
+  })
 })
