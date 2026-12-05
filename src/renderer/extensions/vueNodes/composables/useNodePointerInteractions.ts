@@ -18,6 +18,7 @@ import {
   reduceGesture
 } from '@/lib/litegraph/src/canvas/reduceGesture'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -55,9 +56,10 @@ export function useNodePointerInteractions(
   const isDragging = ref(false)
 
   function allowsInteraction() {
-    const { canvas } = canvasStore
-    const node = canvasStore.currentGraph?.getNodeById(toValue(nodeStateRef).id)
-    return !!(canvas?.allow_interaction || node?.flags.allow_interaction)
+    return allowsNodeInteraction(
+      canvasStore.canvas,
+      canvasStore.currentGraph?.getNodeById(toValue(nodeStateRef).id)
+    )
   }
 
   function handlesPress() {

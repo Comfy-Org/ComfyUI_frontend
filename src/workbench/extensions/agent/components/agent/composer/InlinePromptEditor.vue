@@ -23,7 +23,7 @@ import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsSto
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
 import type {
-  ComposerInsertionPoint,
+  ComposerCaretRequest,
   ComposerPrompt
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import {
@@ -80,7 +80,7 @@ const {
   editableWorkflowId?: string
   skillScope?: string
   searchHint?: string
-  caretRequest?: ComposerInsertionPoint | null
+  caretRequest?: ComposerCaretRequest | null
 }>()
 const model = defineModel<ComposerPrompt>({
   default: () => ({ text: '', references: [] })
@@ -332,7 +332,7 @@ function assetReferenceView(
   if (reference?.kind !== 'asset') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineAssetReference, {
     name: reference.attachment.name,
     previewUrl: reference.attachment.previewUrl,
@@ -372,7 +372,7 @@ function errorReferenceView(
   if (reference?.kind !== 'error') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineErrorReference, {
     context: reference.context,
     removeLabel: t('agent.errorContext.remove'),
@@ -449,6 +449,7 @@ function nodeReferenceView(
 
 function requestedCaret(doc: Node): number | undefined {
   if (!caretRequest) return
+  if (caretRequest === 'end') return doc.content.size
   return promptInsertionPosition(doc, caretRequest)
 }
 
@@ -713,8 +714,13 @@ watch(
       insertions.clear()
       const state = createState()
       const caret = requestedCaret(state.doc)
+      const previous = promptDraft(view.state.doc)
+      const wasEmpty = previous.text === '' && previous.references.length === 0
       const position =
-        caret ?? Math.min(view.state.selection.head, doc.content.size)
+        caret ??
+        (wasEmpty
+          ? state.doc.content.size
+          : Math.min(view.state.selection.head, doc.content.size))
       view.updateState(
         state.apply(
           state.tr.setSelection(TextSelection.create(state.doc, position))
@@ -749,6 +755,14 @@ watch(
     )
   },
   { flush: 'post', deep: true }
+)
+
+watch(
+  () => caretRequest,
+  (request) => {
+    if (request) focusRequestedCaret()
+  },
+  { flush: 'post' }
 )
 
 watch(

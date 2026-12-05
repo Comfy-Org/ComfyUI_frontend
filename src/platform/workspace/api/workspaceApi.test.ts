@@ -386,7 +386,10 @@ describe('workspaceApi', () => {
       const data = { items: [], builds_visible: true }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
-      const result = await workspaceApi.listDeployments('ws-1', [])
+      const result = await workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: [],
+        refusedDeploymentIds: []
+      })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments',
@@ -1167,6 +1170,7 @@ describe('workspaceApi', () => {
           can_view_pending_invites: false,
           can_view_team_usage: false,
           can_view_workspace_usage: false,
+          can_view_unallocated_usage: false,
           can_downgrade_to_personal: false
         }
       }
