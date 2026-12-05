@@ -342,6 +342,21 @@ describe('WorkflowNeedsDeploymentCard', () => {
     ])
   })
 
+  it('counts no Create offer as shown when a later listing is refused', async () => {
+    renderCard({
+      checked: { production: { kind: 'missing', nodeTypes: ['RMBG'] } }
+    })
+    vi.mocked(trackBuildOfferShown).mockClear()
+
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = reduceDeploymentPick(pickStore.state, {
+      type: 'loadRefused'
+    })
+    await nextTick()
+
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+  })
+
   it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {
     renderCard({
       checked: {
