@@ -17,13 +17,7 @@
   background: var(--color-charcoal-800);
   color: var(--color-white);
   font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    Arial,
-    sans-serif;
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
 .lite-page {
