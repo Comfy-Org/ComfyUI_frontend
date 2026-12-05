@@ -225,8 +225,6 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
     const page = openPage(DOC_A, undefined, { isTargetActive })
     await nextTick()
     const bridge = bridgeState.built[0]
-    // The real bridge sends nothing (and answers false) while it holds no
-    // subscription intent, which is the state of an inactive tab.
     bridge.resubscribe.mockImplementation(
       () => bridge.subscribedWorkflowId !== null
     )
