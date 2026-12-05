@@ -1,7 +1,10 @@
 import type { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  safeLocalStorage,
+  safeSessionStorage
+} from '@/base/storage/safeStorage'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
@@ -55,6 +58,10 @@ const KEPT_TOLD_KEY = 'Comfy.Deployment.ToldReleases'
 const KEPT_STARTED_KEY = 'Comfy.Deployment.StartedHere'
 
 const KEPT_IDS_LIMIT = 50
+
+const BROWSER_BUILDS_KEY = 'Comfy.Deployment.BrowserBuilds'
+
+const BROWSER_BUILDS_LIMIT = 10
 
 export function startFollowing(
   message: BuildStarted,
@@ -313,6 +320,74 @@ export function readKeptBuild(): FollowedBuild | null {
   return parsed.data
 }
 
+function readStored(storage: typeof safeSessionStorage, key: string): unknown {
+  const outcome = storage.read(key)
+  if (!outcome.ok || outcome.value === null) return null
+  try {
+    return JSON.parse(outcome.value)
+  } catch {
+    return null
+  }
+}
+
+function readFreshBuilds(
+  storage: typeof safeSessionStorage,
+  key: string
+): FollowedBuild[] {
+  const kept = readStored(storage, key)
+  if (!Array.isArray(kept)) return []
+  return kept.flatMap((entry: unknown) => {
+    const parsed = zKeptBuild.safeParse(entry)
+    return parsed.success && !isStale(parsed.data) ? [parsed.data] : []
+  })
+}
+
+export function readBrowserBuilds(): FollowedBuild[] {
+  const kept = readStored(safeLocalStorage, BROWSER_BUILDS_KEY)
+  const fresh = readFreshBuilds(safeLocalStorage, BROWSER_BUILDS_KEY)
+  if (Array.isArray(kept) && kept.length !== fresh.length)
+    keepBrowserBuilds(fresh)
+  return fresh
+}
+
+function keepBrowserBuilds(builds: FollowedBuild[]): void {
+  if (builds.length === 0) {
+    safeLocalStorage.removeItem(BROWSER_BUILDS_KEY)
+    return
+  }
+  safeLocalStorage.setItem(
+    BROWSER_BUILDS_KEY,
+    JSON.stringify(
+      builds
+        .slice(-BROWSER_BUILDS_LIMIT)
+        .map((build) => ({ ...build, progress: null }))
+    )
+  )
+}
+
+export function keepForBrowser(build: FollowedBuild): void {
+  keepBrowserBuilds([
+    ...readBrowserBuilds().filter((kept) => kept.releaseId !== build.releaseId),
+    build
+  ])
+}
+
+export function keepResolvedForBrowser(build: FollowedBuild): void {
+  const kept = readBrowserBuilds()
+  const index = kept.findIndex(
+    (entry) => entry.releaseId === build.releaseId && !entry.deploymentId
+  )
+  if (index === -1 || !build.deploymentId) return
+  kept[index] = { ...kept[index], deploymentId: build.deploymentId }
+  keepBrowserBuilds(kept)
+}
+
+export function forgetForBrowser(releaseId: string): void {
+  const kept = readBrowserBuilds()
+  const left = kept.filter((build) => build.releaseId !== releaseId)
+  if (left.length !== kept.length) keepBrowserBuilds(left)
+}
+
 export function isStale(
   build: Pick<FollowedBuild, 'startedAt'>,
   now = Date.now()
@@ -336,17 +411,7 @@ export function keepParked(builds: FollowedBuild[]): void {
 }
 
 export function readParked(): FollowedBuild[] {
-  const outcome = safeSessionStorage.read(KEPT_PARKED_KEY)
-  if (!outcome.ok || outcome.value === null) return []
-  let kept: unknown
-  try {
-    kept = JSON.parse(outcome.value)
-  } catch {
-    return []
-  }
-  const parsed = z.array(zKeptBuild).safeParse(kept)
-  if (!parsed.success) return []
-  return parsed.data.filter((build) => !isStale(build))
+  return readFreshBuilds(safeSessionStorage, KEPT_PARKED_KEY)
 }
 
 function keepIds(key: string, ids: Iterable<string>): void {
@@ -361,15 +426,9 @@ function keepIds(key: string, ids: Iterable<string>): void {
 }
 
 function readIds(key: string): string[] {
-  const outcome = safeSessionStorage.read(key)
-  if (!outcome.ok || outcome.value === null) return []
-  let kept: unknown
-  try {
-    kept = JSON.parse(outcome.value)
-  } catch {
-    return []
-  }
-  const parsed = z.array(z.string()).safeParse(kept)
+  const parsed = z
+    .array(z.string())
+    .safeParse(readStored(safeSessionStorage, key))
   return parsed.success ? parsed.data : []
 }
 
