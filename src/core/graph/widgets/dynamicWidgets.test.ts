@@ -1194,4 +1194,43 @@ describe('Sibling autogrow groups across a save and restore', () => {
       'ref_images.ref_image_3'
     ])
   })
+
+  test('reconnects a link saved before autogrow groups had their own slot', () => {
+    const { graph, node, sources } = nodeWithImagesConnected(3)
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_render: true,
+      skip_events: true
+    })
+    const copied = canvas._serializeItems([node, sources[2]])
+    const copiedNode = copied.nodes?.find(
+      (info) => info.type === MULTI_AUTOGROW_NODE_TYPE
+    )
+    const copiedLink = copied.links?.find(
+      (link) => link.origin_id === serializeNodeId(sources[2].id)
+    )
+    assert.ok(copiedNode?.inputs && copiedLink, 'copied node and link')
+    copiedNode.inputs = copiedNode.inputs.filter(
+      (input) => !['ref_images', 'ref_audios'].includes(input.name)
+    )
+    copiedLink.target_slot = copiedNode.inputs.findIndex(
+      (input) => input.name === 'ref_images.ref_image_2'
+    )
+
+    const pasted = canvas._deserializeItems(copied, { position: [300, 300] })
+
+    const pastedNode = pasted?.nodes.get(serializeNodeId(node.id))
+    assert.ok(pastedNode, 'pasted node')
+    expect(
+      inputNames(pastedNode).filter((name) => name.startsWith('ref_images.'))
+    ).toEqual([
+      'ref_images.ref_image_0',
+      'ref_images.ref_image_1',
+      'ref_images.ref_image_2*',
+      'ref_images.ref_image_3'
+    ])
+  })
 })

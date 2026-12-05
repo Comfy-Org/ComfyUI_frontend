@@ -58,7 +58,8 @@ interface ClipboardPasteContext {
   graph: LGraph
   items: InitializedClipboardItems
   result: InsertResult
-  targetSlotByLink: Map<LinkId, number>
+  documentInputNames: Map<LGraphNode, readonly string[]>
+  targetNameByLink: Map<LinkId, string>
 }
 
 export interface InsertOptions {
@@ -162,7 +163,8 @@ export function insertItems(
       graph,
       items,
       result,
-      targetSlotByLink: new Map()
+      documentInputNames: new Map(),
+      targetNameByLink: new Map()
     }
 
     remapClipboardSubgraphIds(items)
@@ -182,7 +184,7 @@ export function insertItems(
 
       result.nodes.set(serializeNodeId(info.id), node)
       info.id = -1
-      const linkByInputName = detachSerialisedLinks(info)
+      recordDocumentInputs(context, node, info)
       node.pos = [info.pos[0] + context.dx, info.pos[1] + context.dy]
       try {
         graph.add(node)
@@ -193,11 +195,6 @@ export function insertItems(
       }
       node.configure(info)
 
-      recordClipboardTargetSlots(
-        info,
-        linkByInputName,
-        context.targetSlotByLink
-      )
       configurePastedSubgraphNode(node, info)
     }
     createClipboardReroutes(context)
@@ -336,17 +333,18 @@ function createClipboardSubgraphs(context: ClipboardPasteContext): void {
   }
 }
 
-function recordClipboardTargetSlots(
-  info: ISerialisedNode,
-  linkByInputName: Map<string, LinkId>,
-  targetSlotByLink: Map<LinkId, number>
+function recordDocumentInputs(
+  context: ClipboardPasteContext,
+  node: LGraphNode,
+  info: ISerialisedNode
 ): void {
-  for (const [slot, input] of (info.inputs ?? []).entries()) {
-    const linkId = linkByInputName.get(input.name)
-    if (linkId != null && !targetSlotByLink.has(linkId)) {
-      targetSlotByLink.set(linkId, slot)
-    }
-  }
+  const { documentInputNames, targetNameByLink } = context
+  for (const [name, linkId] of detachSerialisedLinks(info))
+    if (!targetNameByLink.has(linkId)) targetNameByLink.set(linkId, name)
+  documentInputNames.set(
+    node,
+    (info.inputs ?? []).map((input) => input.name)
+  )
 }
 
 function configurePastedSubgraphNode(
@@ -383,15 +381,23 @@ function createClipboardLink(
   context: ClipboardPasteContext,
   info: InitializedClipboardItems['links'][number]
 ): void {
-  const { graph, result, targetSlotByLink } = context
+  const { graph, result, documentInputNames, targetNameByLink } = context
   const targetNode = result.nodes.get(serializeNodeId(info.target_id))
   if (!targetNode) return
+
+  const targetName =
+    targetNameByLink.get(toLinkId(info.id)) ??
+    documentInputNames.get(targetNode)?.[info.target_slot]
+  const slotByName = targetNode.inputs.findIndex(
+    (input) => input.name === targetName
+  )
+  const targetSlot = slotByName === -1 ? info.target_slot : slotByName
 
   const [originNode, afterRerouteId] = clipboardLinkOrigin(context, info)
   const link = originNode?.connect(
     info.origin_slot,
     targetNode,
-    targetSlotByLink.get(toLinkId(info.id)) ?? info.target_slot,
+    targetSlot,
     afterRerouteId
   )
   if (!link) return
