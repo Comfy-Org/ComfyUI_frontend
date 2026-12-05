@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
 import type { Locator } from '@playwright/test'
 
 import {
@@ -9,14 +11,20 @@ import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 export class LinkVisibilityHelper {
   public readonly promptInput: Locator
+  private readonly nameInput: Locator
 
   constructor(private readonly comfyPage: ComfyPage) {
     this.promptInput = comfyPage.page
       .locator('.graphdialog')
       .getByRole('textbox')
+    this.nameInput = this.promptInput.or(
+      comfyPage.page.getByRole('dialog').getByRole('textbox')
+    )
   }
 
   async hideFirstLink(): Promise<void> {
@@ -97,11 +105,20 @@ export class LinkVisibilityHelper {
     }
   }
 
-  async openLitegraphSlotMenu(
+  async openSlotMenu(
     nodeId: NodeId,
     direction: 'input' | 'output',
     slotName: string
   ): Promise<void> {
+    if (test.info().tags.includes('@vue-nodes')) {
+      await new VueNodeFixture(
+        this.comfyPage.vueNodes.getNodeLocator(String(nodeId))
+      )
+        .getSlot(slotName)
+        .click({ button: 'right' })
+      await this.comfyPage.contextMenu.ariaMenu.first().waitFor()
+      return
+    }
     const [x, y] = await this.comfyPage.page.evaluate(
       ([nodeId, isInput, slotName]) => {
         const node = window.app!.graph.getNodeById(nodeId)
@@ -119,6 +136,36 @@ export class LinkVisibilityHelper {
     await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
       state: 'visible'
     })
+  }
+
+  menuItem(name: string): Locator {
+    return this.comfyPage.page.getByRole('menuitem', {
+      name: new RegExp(`^${escapeRegExp(name)}( >)?$`)
+    })
+  }
+
+  innermostMenuItems(): Locator {
+    return this.comfyPage.page
+      .locator('.litecontextmenu, [role="menu"]')
+      .last()
+      .getByRole('menuitem')
+  }
+
+  async chooseMenuPath(...names: string[]): Promise<void> {
+    for (const name of names) await this.menuItem(name).click()
+    await this.comfyPage.contextMenu.waitForHidden()
+  }
+
+  async nameOutput(
+    nodeId: NodeId,
+    slotName: string,
+    value: string
+  ): Promise<void> {
+    await this.openSlotMenu(nodeId, 'output', slotName)
+    await this.chooseMenuPath('Name Output')
+    await this.nameInput.fill(value)
+    await this.nameInput.press('Enter')
+    await expect(this.nameInput).toBeHidden()
   }
 
   async showLinksAtOutputBadge(nodeId: NodeId, slot: number): Promise<void> {
