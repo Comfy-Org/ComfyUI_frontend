@@ -285,6 +285,55 @@ test.describe(
       await expect.poll(getTextGHeight).toBeCloseTo(initialTextG + 60, 0)
     })
 
+    test('Fit Height in the context menu fits the height of every selected node in one undo step, keeping each width', async ({
+      comfyPage
+    }) => {
+      const clip = await comfyPage.vueNodes.getFixtureByTitle(
+        'CLIP Text Encode (SDXL)'
+      )
+      const loadImage = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
+      const getSizes = () =>
+        Promise.all(
+          [clip, loadImage].map((node) => requireBoundingBox(node.root))
+        )
+      await clip.getResizeHandle('SE').dblclick()
+      await loadImage.getResizeHandle('SE').dblclick()
+      const [fittedClip, fittedImage] = await getSizes()
+      await clip.resizeFromCorner('SE', 0, 120)
+      await loadImage.resizeFromCorner('SE', -250, 120)
+      await expect
+        .poll(() => heightOf(loadImage.root))
+        .toBeGreaterThan(fittedImage.height + 100)
+      await expect
+        .poll(() => heightOf(clip.root))
+        .toBeGreaterThan(fittedClip.height + 100)
+      const [grownClip, grownImage] = await getSizes()
+
+      await comfyPage.vueNodes.selectNodes(['1', '2'])
+      await clip.header.click({ button: 'right' })
+      await comfyPage.contextMenu.clickMenuItemExact('Fit Height')
+
+      await expect
+        .poll(() => heightOf(clip.root))
+        .toBeCloseTo(fittedClip.height, 0)
+      await expect
+        .poll(() => heightOf(loadImage.root))
+        .toBeLessThan(fittedImage.height)
+      expect(await getSizes()).toEqual([
+        expect.objectContaining({ width: grownClip.width }),
+        expect.objectContaining({ width: grownImage.width })
+      ])
+
+      await comfyPage.keyboard.undo()
+
+      await expect
+        .poll(() => heightOf(clip.root))
+        .toBeCloseTo(grownClip.height, 0)
+      await expect
+        .poll(() => heightOf(loadImage.root))
+        .toBeCloseTo(grownImage.height, 0)
+    })
+
     test('a node whose only widget grows keeps that widget filling the node, and every corner fits the widget', async ({
       comfyPage
     }) => {

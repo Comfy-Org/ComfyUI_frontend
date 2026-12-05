@@ -17,7 +17,7 @@ export function useNodeMenuOptions() {
   const { shapeOptions, applyShape, applyColor, colorOptions } =
     useNodeCustomization()
   const {
-    adjustNodeSize,
+    fitSelectedNodeHeights,
     toggleNodeCollapse,
     toggleNodePin,
     toggleNodeBypass,
@@ -41,12 +41,6 @@ export function useNodeMenuOptions() {
     }))
   })
 
-  const getAdjustSizeOption = (): MenuOption => ({
-    label: t('contextMenu.Adjust Size'),
-    icon: 'icon-[lucide--move-diagonal-2]',
-    action: adjustNodeSize
-  })
-
   const getNodeVisualOptions = (
     states: NodeSelectionState,
     bump: () => void
@@ -64,6 +58,16 @@ export function useNodeMenuOptions() {
         bump()
       }
     },
+    ...(states.collapsed || states.pinned
+      ? []
+      : [
+          {
+            id: 'fitHeight',
+            label: t('contextMenu.Fit Height'),
+            icon: 'icon-[lucide--fold-vertical]',
+            action: fitSelectedNodeHeights
+          } satisfies MenuOption
+        ]),
     {
       id: 'shape',
       label: t('contextMenu.Shape'),
@@ -126,7 +130,6 @@ export function useNodeMenuOptions() {
 
   return {
     getNodeInfoOption,
-    getAdjustSizeOption,
     getNodeVisualOptions,
     getPinOption,
     getBypassOption,

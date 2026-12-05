@@ -107,9 +107,9 @@ function renderNode({
     resizeNode,
     onCommit,
     handle,
+    nodeElement,
     drag,
-    reset,
-    handleEvent
+    reset
   }
 }
 
@@ -176,9 +176,9 @@ describe('useGrowableRegions', () => {
   })
 
   it('shrinks the node to its content and records the change', () => {
-    const { growable, resizeNode, onCommit, handleEvent } = renderNode()
+    const { growable, resizeNode, onCommit, nodeElement } = renderNode()
 
-    growable.fitNode(handleEvent('dblclick', 0))
+    growable.fitNode(nodeElement)
 
     expect(resizeNode).toHaveBeenCalledWith(260)
     expect(onCommit).toHaveBeenCalled()
