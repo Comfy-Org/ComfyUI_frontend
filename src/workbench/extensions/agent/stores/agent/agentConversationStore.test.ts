@@ -3881,6 +3881,7 @@ describe('useAgentConversationStore', () => {
       store.setThreadId('th')
       store.recordApprovalShown('turn-1:call-1', T1, Date.now())
       lose(store)
+      store.reset()
 
       store.recordApprovalShown('turn-1:call-1', T1, Date.now())
 
