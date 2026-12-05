@@ -1,5 +1,6 @@
 import type {
   AgentRunMode,
+  AgentTurnAccepted,
   GetModelFoldersResponse,
   WorkflowListResponse,
   WorkflowResponse
@@ -7,8 +8,6 @@ import type {
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
 import type { Locator, WebSocketRoute } from '@playwright/test'
-
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
@@ -103,7 +102,7 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
       postedWorkflowIds.push(workflow_id)
       reply =
         workflow_id === targetId ? REPLY : 'I could not find Portrait Study.'
-      const accepted: AgentTurnAccepted = {
+      const accepted: AgentTurnAccepted & { workflow_id: string } = {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
         workflow_id: workflow_id ?? originalId
