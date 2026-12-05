@@ -187,29 +187,43 @@ describe('folding Concatenate Text chains into Format Text', () => {
     })
   })
 
-  it('keeps a node whose text is also used elsewhere and folds only the chain after it', () => {
+  it('converts a node whose text is also used elsewhere on its own and keeps both of its consumers', () => {
     const graph = new LGraph()
     const shared = concatenate(graph, textSource(graph, 'A'), 'shared')
     const second = concatenate(graph, shared, 'x')
     concatenate(graph, second, 'y')
-    shared.connect(0, textSink(graph), 0)
+    const sink = textSink(graph)
+    shared.connect(0, sink, 0)
 
-    foldAll(graph)
+    const { applied } = foldAll(graph)
 
-    expect(graph.nodes).toContain(shared)
-    expect(describeFormat(graph, formatNodes(graph)[0])).toEqual({
-      f_string: '{a}xy',
-      values: { 'values.a': 'Concatenate Text' }
-    })
+    expect(applied).toEqual([true, true])
+    const formats = formatNodes(graph).map((node) =>
+      describeFormat(graph, node)
+    )
+    expect(formats).toHaveLength(2)
+    expect(formats).toEqual(
+      expect.arrayContaining([
+        { f_string: '{a}shared', values: { 'values.a': 'A' } },
+        { f_string: '{a}xy', values: { 'values.a': 'Format Text' } }
+      ])
+    )
+    const sinkLink = inputLink(graph, sink.id, 0)
+    expect(graph.getNodeById(sinkLink?.origin_id)?.type).toBe('StringFormat')
   })
 
-  it('leaves a lone Concatenate Text node alone', () => {
+  it('converts a lone Concatenate Text node', () => {
     const graph = new LGraph()
-    concatenate(graph, textSource(graph, 'A'), 'x')
+    concatenate(graph, textSource(graph, 'A'), 'x', '-')
 
-    const { plan } = foldAll(graph)
+    const { applied } = foldAll(graph)
 
-    expect(plan).toEqual({ rewrites: [], skipped: [] })
+    expect(applied).toEqual([true])
+    expect(titlesIn(graph)).toEqual(['A', 'Format Text'])
+    expect(describeFormat(graph, formatNodes(graph)[0])).toEqual({
+      f_string: '{a}-x',
+      values: { 'values.a': 'A' }
+    })
   })
 
   it('does not fold through a bypassed node, and reports it', () => {
@@ -217,12 +231,24 @@ describe('folding Concatenate Text chains into Format Text', () => {
     const first = concatenate(graph, 'a', 'b')
     const bypassed = concatenate(graph, first, 'c')
     bypassed.mode = LGraphEventMode.BYPASS
-    concatenate(graph, bypassed, 'd')
+    const last = concatenate(graph, bypassed, 'd')
 
     const { plan } = foldAll(graph)
 
-    expect(plan.rewrites).toEqual([])
     expect(plan.skipped).toEqual([{ node: bypassed, reason: 'bypassed' }])
+    expect(plan.rewrites.map((rewrite) => rewrite.remove)).toEqual([
+      [first],
+      [last]
+    ])
+    expect(graph.nodes).toContain(bypassed)
+    expect(
+      formatNodes(graph).map((node) => describeFormat(graph, node))
+    ).toEqual(
+      expect.arrayContaining([
+        { f_string: 'ab', values: {} },
+        { f_string: '{a}d', values: { 'values.a': 'Concatenate Text' } }
+      ])
+    )
   })
 
   it('leaves a chain with more sources than Format Text has inputs unchanged', () => {

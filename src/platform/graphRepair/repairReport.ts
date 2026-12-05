@@ -4,7 +4,6 @@ import { t } from '@/i18n'
 interface RepairReport {
   namespace: 'primitiveConversion' | 'rerouteConversion' | 'textFormatFold'
   changed: number
-  changedMessage: string
   unchanged: readonly string[]
 }
 
@@ -37,8 +36,12 @@ export function reportRepair(report: RepairReport) {
       toast.warning(t(`${report.namespace}.title`), { description })
     return
   }
-  toast.success(report.changedMessage, {
-    description,
-    duration: description ? undefined : 3000
-  })
+  toast.success(
+    t(
+      `${report.namespace}.converted`,
+      { count: report.changed },
+      report.changed
+    ),
+    { description, duration: description ? undefined : 3000 }
+  )
 }

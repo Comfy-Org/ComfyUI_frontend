@@ -4,19 +4,20 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 
 const workflow = 'text/concatenate_text_chain'
-const combineOne = 'Combine Concatenate Text Chain into Format Text'
-const combineAll = 'Combine All Concatenate Text Chains into Format Text'
+const convertChain = 'Convert 3 Concatenate Text Nodes to Format Text'
+const convertOne = 'Convert to Format Text'
+const convertAll = 'Convert All Concatenate Text Nodes to Format Text'
 const formatString = '{a}, {b} -- {{literal}} | {c}'
 
 test.describe(
-  'Concatenate Text chain fold',
+  'Concatenate Text conversion',
   { tag: ['@vue-nodes', '@node', '@oss'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(workflow)
     })
 
-    test('Combines a chain from one node menu and undoes it', async ({
+    test('Converts a chain from one node menu and undoes it', async ({
       comfyPage
     }) => {
       const nodeTypes = async () => {
@@ -31,11 +32,11 @@ test.describe(
         await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
       })
 
-      await test.step('Combine the chain', async () => {
-        await comfyPage.contextMenu.clickMenuItemExact(combineOne)
+      await test.step('Convert the chain', async () => {
+        await comfyPage.contextMenu.clickMenuItemExact(convertChain)
         await expect(
           comfyPage.toast.withText(
-            'Combined 1 Concatenate Text chain into a Format Text node'
+            'Converted 3 Concatenate Text nodes to Format Text'
           )
         ).toBeVisible()
         const { nodes, links } = await comfyPage.workflow.getExportedWorkflow()
@@ -76,7 +77,7 @@ test.describe(
       })
     })
 
-    test('Runs to the same text before and after combining every chain', async ({
+    test('Runs to the same text before and after converting every node', async ({
       comfyPage
     }) => {
       const preview = comfyPage.vueNodes
@@ -90,13 +91,13 @@ test.describe(
         )
       })
 
-      await test.step('Combine every chain from the canvas menu', async () => {
+      await test.step('Convert every node from the canvas menu', async () => {
         await comfyPage.canvasOps.rightClick(960, 564)
         await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-        await comfyPage.contextMenu.clickLitegraphMenuItem(combineAll)
+        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
         await expect(
           comfyPage.toast.withText(
-            'Combined 1 Concatenate Text chain into a Format Text node'
+            'Converted 4 Concatenate Text nodes to Format Text'
           )
         ).toBeVisible()
       })
@@ -113,13 +114,24 @@ test.describe(
       })
     })
 
-    test('Omits the Repair action for a lone Concatenate Text node', async ({
+    test('Converts a lone Concatenate Text node from its menu', async ({
       comfyPage
     }) => {
       const { header } = await comfyPage.vueNodes.getFixtureByTitle('Lone')
       await comfyPage.contextMenu.openForVueNode(header)
-      await expect(comfyPage.contextMenu.menuItem('Delete')).toBeVisible()
-      await expect(comfyPage.contextMenu.menuItem(combineOne)).toBeHidden()
+      await comfyPage.contextMenu.clickMenuItemExact(convertOne)
+      await expect(
+        comfyPage.toast.withText(
+          'Converted 1 Concatenate Text node to Format Text'
+        )
+      ).toBeVisible()
+      const { nodes } = await comfyPage.workflow.getExportedWorkflow()
+      expect(
+        nodes.filter((node) => node.type === 'StringFormat')
+      ).toMatchObject([{ widgets_values: ['leftright'] }])
+      expect(
+        nodes.filter((node) => node.type === 'StringConcatenate')
+      ).toHaveLength(3)
     })
   }
 )

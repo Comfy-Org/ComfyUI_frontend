@@ -38,11 +38,6 @@ function reportConversion({ converted, unchanged }: ConversionOutcome) {
   reportRepair({
     namespace: 'rerouteConversion',
     changed: converted,
-    changedMessage: t(
-      'rerouteConversion.converted',
-      { count: converted },
-      converted
-    ),
     unchanged
   })
 }
