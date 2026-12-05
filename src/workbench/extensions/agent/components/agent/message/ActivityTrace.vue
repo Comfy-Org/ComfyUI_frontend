@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
@@ -51,12 +52,36 @@ function skillLabel(
   return t('agent.toolOutcomeUnknown', { tool: activeLabel })
 }
 
+/**
+ * The running label with what the CLI reports received: a whole percent once
+ * the size is known and at least 1% has arrived, else the size received so
+ * far, so the row never reads "0%".
+ */
+function downloadProgressLabel(
+  row: Extract<ActivityRow, { kind: 'tool' }>,
+  file: string
+): string {
+  const received = row.downloadBytes
+  if (received === undefined) return t('agent.toolDownloadingModel', { file })
+  const total = row.downloadTotalBytes
+  if (total !== undefined) {
+    const percent = Math.min(100, Math.floor((received / total) * 100))
+    if (percent >= 1)
+      return t('agent.toolDownloadingModelPercent', { file, percent })
+  }
+  if (received === 0) return t('agent.toolDownloadingModel', { file })
+  return t('agent.toolDownloadingModelBytes', {
+    file,
+    size: formatSize(received)
+  })
+}
+
 function downloadLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
   file: string
 ): string {
   const activeLabel = t('agent.toolDownloadingModel', { file })
-  if (row.state === 'streaming') return activeLabel
+  if (row.state === 'streaming') return downloadProgressLabel(row, file)
   if (row.ok === true) return t('agent.toolDownloadedModel', { file })
   if (row.ok === false) return t('agent.toolFailedDownload', { file })
   return t('agent.toolOutcomeUnknown', { tool: activeLabel })
@@ -103,6 +128,8 @@ function rowSignature(row: ActivityRow): string {
         row.name,
         row.skill,
         row.download,
+        row.downloadBytes,
+        row.downloadTotalBytes,
         row.state,
         row.ok,
         row.runApprovalBlocked,

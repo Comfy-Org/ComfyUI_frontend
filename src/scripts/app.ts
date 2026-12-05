@@ -62,7 +62,10 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
-import type { WorkflowOpenSource } from '@comfyorg/telemetry/types'
+import type {
+  DroppedFileKind,
+  WorkflowOpenSource
+} from '@comfyorg/telemetry/types'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
@@ -244,6 +247,17 @@ interface GraphActivationOptions {
 interface HandleFileOptions extends GraphActivationOptions {
   deferWarnings?: boolean
   onNodeCreated?: (node: LGraphNode) => void
+  /** Alt/Option was held when the file was dropped. */
+  altHeld?: boolean
+}
+
+function droppedFileKind(file: File): DroppedFileKind {
+  if (hasImageType(file)) return 'image'
+  if (hasVideoType(file)) return 'video'
+  if (hasAudioType(file)) return 'audio'
+  if (file.type === 'application/json' || /\.json$/i.test(file.name))
+    return 'json'
+  return 'other'
 }
 
 function reportActiveWorkflowIfCurrent(
@@ -704,6 +718,7 @@ export class ComfyApp implements IComfyApp {
           const createdNodes: LGraphNode[] = []
           const handleFileOptions: HandleFileOptions = {
             deferWarnings: true,
+            altHeld: event.altKey,
             onNodeCreated: (node: LGraphNode) => createdNodes.push(node),
             [dropActivationCollector]: (workflow: ComfyWorkflow) => {
               activatedByDrop = workflow
@@ -969,6 +984,7 @@ export class ComfyApp implements IComfyApp {
       )
     }
     if (previous) unregisterDomWidgets(previous)
+    this.emptyWorkflowReturn?.dispose()
     this.rootGraphInternal = graph
     registerDomWidgets(graph)
     this.canvas.setGraph(graph)
@@ -1017,6 +1033,48 @@ export class ComfyApp implements IComfyApp {
       fit: () => this.fitViewUnlessGraphInView(graph)
     })
     this.scheduleCameraRestore(graph)
+  }
+
+  private emptyWorkflowReturn?: { dispose: () => void }
+
+  /** Frames the first nodes to reach a tab left empty, unless the camera moves. */
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
+    this.emptyWorkflowReturn?.dispose()
+    const { ds } = this.canvas
+    const scale = ds.scale
+    const [x, y] = ds.offset
+    const cameraMoved = () =>
+      ds.scale !== scale || ds.offset[0] !== x || ds.offset[1] !== y
+    const isCurrent = () =>
+      this.emptyWorkflowReturn === armed &&
+      this.rootGraphInternal === graph &&
+      this.canvas.graph === graph
+    const frame = () =>
+      useCanvasScheduler().schedule({
+        key: 'empty-workflow-return-camera',
+        element: this.canvasEl,
+        isCurrent,
+        run: () => {
+          armed.dispose()
+          if (cameraMoved()) return
+          this.fitViewUnlessGraphInView(graph)
+          this.canvas.setDirty(true, true)
+        }
+      })
+    const onNodeAdded = () => {
+      if (!isCurrent()) return armed.dispose()
+      requestAnimationFrame(frame)
+    }
+    const armed = {
+      dispose: () => {
+        graph.events.removeEventListener('node:added', onNodeAdded)
+        if (this.emptyWorkflowReturn === armed)
+          this.emptyWorkflowReturn = undefined
+      }
+    }
+    this.emptyWorkflowReturn = armed
+    graph.events.addEventListener('node:added', onNodeAdded)
+    if (graph.nodes.length > 0) requestAnimationFrame(frame)
   }
 
   private fitViewUnlessGraphInView(graph: LGraph): void {
@@ -1378,6 +1436,7 @@ export class ComfyApp implements IComfyApp {
       checkForRerouteMigration = false,
       openSource,
       shareId,
+      fileDrop,
       deferWarnings = false,
       opening,
       skipAssetScans = false,
@@ -1531,9 +1590,7 @@ export class ComfyApp implements IComfyApp {
                 const replacement = nodeReplacementStore.getReplacementFor(
                   n.type
                 )
-                const cnrId = getCnrIdFromProperties(
-                  n.properties as Record<string, unknown> | undefined
-                )
+                const cnrId = getCnrIdFromProperties(n.properties)
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
                   : String(n.id)
@@ -1730,7 +1787,10 @@ export class ComfyApp implements IComfyApp {
           ),
           missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
           open_source: openSource ?? 'unknown',
-          ...(effectiveShareId ? { share_id: effectiveShareId } : {})
+          ...(effectiveShareId ? { share_id: effectiveShareId } : {}),
+          ...(fileDrop
+            ? { file_kind: fileDrop.fileKind, alt_held: fileDrop.altHeld }
+            : {})
         }
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
@@ -1996,6 +2056,12 @@ export class ComfyApp implements IComfyApp {
             fileName,
             {
               openSource,
+              ...(openSource === 'file_drop' && {
+                fileDrop: {
+                  fileKind: droppedFileKind(file),
+                  altHeld: options?.altHeld === true
+                }
+              }),
               deferWarnings: options?.deferWarnings,
               ...forwardActivationOptions(options)
             }
@@ -2288,7 +2354,9 @@ export class ComfyApp implements IComfyApp {
         for (const id of ids) {
           const data = apiData[id]
           const nodeId = localNodeIdsByApiId.get(id) ?? toNodeId(id)
-          let node = LiteGraph.createNode(data.class_type)
+          let node = LiteGraph.createNode(data.class_type, undefined, {
+            targetGraph: graph
+          })
           let placeholderEntry:
             | Extract<MissingNodeType, { type: string }>
             | undefined
