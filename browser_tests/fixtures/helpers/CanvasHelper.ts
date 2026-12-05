@@ -444,6 +444,16 @@ export class CanvasHelper {
     })
   }
 
+  async isNodeInView(nodeId: NodeId): Promise<boolean> {
+    return this.page.evaluate((id) => {
+      const { canvas } = window.app!
+      const node = canvas.graph?.getNodeById(id)
+      if (!node) return false
+      canvas.ds.computeVisibleArea(canvas.viewport)
+      return canvas.ds.visible_area.overlaps(node.boundingRect)
+    }, nodeId)
+  }
+
   async waitForViewToSettle(): Promise<void> {
     await waitForCanvasViewToSettle(this.page)
   }
