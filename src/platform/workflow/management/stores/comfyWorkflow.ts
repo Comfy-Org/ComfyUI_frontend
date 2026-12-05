@@ -526,6 +526,9 @@ export class ComfyWorkflow extends UserFile {
       this.releaseGraph()
     } finally {
       this.changeTracker = null
+      // Nothing is in memory to compare or save any more, so the tab cannot be
+      // dirty. `load()` recomputes it from the draft on the next open.
+      this.isModified = false
       this.activeMode = null
       super.unload()
     }
