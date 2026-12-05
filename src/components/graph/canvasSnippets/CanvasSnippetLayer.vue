@@ -37,9 +37,10 @@ import CanvasSnippetSeed from './CanvasSnippetSeed.vue'
 import type { ScreenBox, ScreenPoint } from './canvasSnippetGeometry'
 import {
   badgePoint,
+  cardAbove,
   clearOfBox,
   clusterBadges,
-  placeCard
+  groupScreenBox
 } from './canvasSnippetGeometry'
 
 const BADGE = 32
@@ -59,7 +60,7 @@ const STATUS_ORDER = [
   'done'
 ] as const
 const CARD_HEIGHT_GUESS = 220
-const CANVAS_TOP_BAR = 56
+const CANVAS_TOP_BAR = 104
 const MORPH_MS = 220
 const FADE_MS = 150
 const MORPH_EASE = 'cubic-bezier(0.2, 0, 0, 1)'
@@ -83,17 +84,24 @@ function nodesFor(ids: readonly string[]): LGraphNode[] {
   return ids.flatMap((id) => nodes.find((node) => String(node.id) === id) ?? [])
 }
 
-function anchorOf(snippet: CanvasSnippet): ScreenPoint | undefined {
+function view() {
   const { scale, offset } = lg.ds
-  return badgePoint(
-    nodesFor(snippet.nodeIds).map((node) => node.boundingRect),
-    {
-      scale,
-      offset: [offset[0], offset[1]],
-      origin: { x: canvasLeft.value, y: canvasTop.value }
-    },
-    BADGE
-  )
+  return {
+    scale,
+    offset: [offset[0], offset[1]] as const,
+    origin: { x: canvasLeft.value, y: canvasTop.value }
+  }
+}
+
+const boundsOf = (snippet: CanvasSnippet) =>
+  nodesFor(snippet.nodeIds).map((node) => node.boundingRect)
+
+function anchorOf(snippet: CanvasSnippet): ScreenPoint | undefined {
+  return badgePoint(boundsOf(snippet), view(), BADGE)
+}
+
+function nodesBox(snippet: CanvasSnippet): ScreenBox | undefined {
+  return groupScreenBox(boundsOf(snippet), view())
 }
 
 function toolboxBox(): ScreenBox | undefined {
@@ -182,39 +190,39 @@ const cardEl = useTemplateRef<HTMLElement>('cardEl')
 const { height: cardHeight } = useElementSize(cardEl)
 
 const open = computed(() => {
+  void tick.value
   const snippet = store.snippets.find((s) => s.id === store.openId)
   const point = snippet && placed.value.find((p) => p.snippet === snippet)
-  if (!snippet || !point) return undefined
-  const content = store.exchangeOf(snippet)
-  const room = {
-    x: canvasLeft.value,
-    y: canvasTop.value + CANVAS_TOP_BAR,
-    width: canvasWidth.value,
-    height: canvasHeight.value - CANVAS_TOP_BAR
-  }
-  if (store.openAt)
-    return {
-      snippet,
-      x: Math.min(
-        Math.max(store.openAt.x, room.x + CARD_GAP),
-        room.x + room.width - CARD_WIDTH - CARD_GAP
-      ),
-      y: Math.max(store.openAt.y, room.y + CARD_GAP),
-      ...content
-    }
-  const box = (at: ScreenPoint) => ({ ...at, width: BADGE, height: BADGE })
-  const others = badges.value
-    .filter((badge) => !badge.ids.includes(snippet.id))
-    .map(box)
-  const at = placeCard(
-    box(point.point),
+  const nodes = snippet && nodesBox(snippet)
+  if (!snippet || !point || !nodes) return undefined
+  const placement = cardAbove(
+    nodes,
+    point.point.y,
     { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
-    room,
-    others,
+    {
+      x: canvasLeft.value,
+      y: canvasTop.value + CANVAS_TOP_BAR,
+      width: canvasWidth.value,
+      height: canvasHeight.value - CANVAS_TOP_BAR
+    },
     CARD_GAP
   )
-  return { snippet, ...at, ...content }
+  return {
+    snippet,
+    ...placement,
+    y: placement.bottom,
+    ...store.exchangeOf(snippet)
+  }
 })
+
+watch(
+  () => open.value?.overflow ?? 0,
+  (overflow) => {
+    if (!overflow || closing) return
+    lg.ds.offset[1] += overflow / lg.ds.scale
+    lg.setDirty(true, true)
+  }
+)
 
 const reducedMotion = usePreferredReducedMotion()
 let closing = false
@@ -383,7 +391,7 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
     class="pointer-events-none fixed inset-0 z-50 overflow-hidden"
   >
     <CanvasSnippetAnchor v-if="open" :x="open.x" :y="open.y">
-      <div ref="cardEl">
+      <div ref="cardEl" class="-translate-y-full">
         <CanvasSnippetCard
           :snippet="open.snippet"
           :question="open.question"

@@ -79,7 +79,6 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
   const snippets = ref<CanvasSnippet[]>([])
   const openId = ref<string | null>(null)
   const openFrom = ref<SnippetScreenBox | null>(null)
-  const openAt = ref<SnippetScreenBox | null>(null)
   const highlightedTurnIds = ref<TurnId[]>([])
   const timers = new Set<ReturnType<typeof setTimeout>>()
   const queue = useAgentPromptQueueStore()
@@ -434,18 +433,10 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     highlightedTurnIds.value = []
   }
 
-  /**
-   * Opens a snippet's card, growing out of `from` (its badge, or the
-   * composer it was sent from), and pinned at `at` when given.
-   */
-  function open(
-    id: string,
-    from: SnippetScreenBox | null,
-    at: SnippetScreenBox | null = null
-  ): void {
+  /** Opens a snippet's card, growing out of `from`: its badge, or the composer it was sent from. */
+  function open(id: string, from: SnippetScreenBox | null): void {
     openId.value = id
     openFrom.value = from
-    openAt.value = at
   }
 
   /**
@@ -460,7 +451,6 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
       })
     openId.value = null
     openFrom.value = null
-    openAt.value = null
   }
 
   return {
@@ -468,7 +458,6 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     snippets,
     openId,
     openFrom,
-    openAt,
     open,
     shut,
     highlightedTurnIds,

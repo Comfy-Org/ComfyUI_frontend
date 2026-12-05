@@ -73,44 +73,45 @@ export interface ScreenBox {
   height: number
 }
 
-const overlaps = (a: ScreenBox, b: ScreenBox) =>
-  a.x < b.x + b.width &&
-  b.x < a.x + a.width &&
-  a.y < b.y + b.height &&
-  b.y < a.y + a.height
+/** The screen box around nodes' bounds `[x, y, width, height]`. */
+export function groupScreenBox(
+  bounds: readonly ArrayLike<number>[],
+  { scale, offset, origin }: CanvasView
+): ScreenBox | undefined {
+  if (!bounds.length) return undefined
+  const left = Math.min(...bounds.map((b) => b[0]))
+  const top = Math.min(...bounds.map((b) => b[1]))
+  const right = Math.max(...bounds.map((b) => b[0] + b[2]))
+  const bottom = Math.max(...bounds.map((b) => b[1] + b[3]))
+  return {
+    x: (left + offset[0]) * scale + origin.x,
+    y: (top + offset[1]) * scale + origin.y,
+    width: (right - left) * scale,
+    height: (bottom - top) * scale
+  }
+}
 
 /**
- * Where a snippet card goes next to its badge: right of it, else below it,
- * left of it, then above it, taking the first place inside `viewport` that
- * covers the fewest other badges.
+ * Where a snippet card sits: centred over its nodes, where the toolbar
+ * composer was, with its bottom `gap` px above the badge so it grows upward.
+ * It stays inside `room` sideways; `overflow` is how far its top would run
+ * above `room`, which the canvas pans to make up.
  */
-export function placeCard(
-  badge: ScreenBox,
+export function cardAbove(
+  nodes: ScreenBox,
+  badgeTop: number,
   card: { width: number; height: number },
-  viewport: ScreenBox,
-  otherBadges: readonly ScreenBox[],
+  room: ScreenBox,
   gap = 8
-): ScreenPoint {
-  const candidates: ScreenPoint[] = [
-    { x: badge.x + badge.width + gap, y: badge.y },
-    { x: badge.x + badge.width - card.width, y: badge.y + badge.height + gap },
-    { x: badge.x - card.width - gap, y: badge.y },
-    { x: badge.x + badge.width - card.width, y: badge.y - gap - card.height }
-  ]
-  const onScreen = (p: ScreenPoint) =>
-    p.x >= viewport.x + gap &&
-    p.y >= viewport.y + gap &&
-    p.x + card.width <= viewport.x + viewport.width - gap &&
-    p.y + card.height <= viewport.y + viewport.height - gap
-  const covered = (p: ScreenPoint) =>
-    otherBadges.filter((other) => overlaps({ ...p, ...card }, other)).length
-  const fitting = candidates.filter(onScreen)
-  return (
-    fitting.reduce<ScreenPoint | undefined>(
-      (best, p) => (best && covered(best) <= covered(p) ? best : p),
-      undefined
-    ) ?? candidates[0]
+): { x: number; bottom: number; overflow: number } {
+  const centred = nodes.x + nodes.width / 2 - card.width / 2
+  const x = Math.min(
+    Math.max(centred, room.x + gap),
+    room.x + room.width - card.width - gap
   )
+  const bottom = badgeTop - gap
+  const overflow = Math.max(0, room.y + gap - (bottom - card.height))
+  return { x, bottom, overflow }
 }
 
 /** Nudges a badge right until it is at least `clearance` px from `obstacle`, such as the selection toolbox. */

@@ -49,7 +49,7 @@ export function useAskAgentAboutNodes() {
         width: composer.width,
         height: composer.height
       }
-      snippets.open(snippet.id, from ?? null, from ?? null)
+      snippets.open(snippet.id, from ?? null)
       return
     }
     const activeWorkflow = workflowStore.activeWorkflow

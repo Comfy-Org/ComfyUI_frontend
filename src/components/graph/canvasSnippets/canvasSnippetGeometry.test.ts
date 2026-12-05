@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   badgePoint,
+  cardAbove,
   clearOfBox,
-  clusterBadges,
-  placeCard
+  clusterBadges
 } from './canvasSnippetGeometry'
 
 const VIEW = { scale: 2, offset: [10, 0] as const, origin: { x: 100, y: 50 } }
@@ -42,22 +42,22 @@ describe('canvas snippet badges', () => {
 
   it.for([
     {
-      name: 'right of its badge when there is room',
-      others: [],
-      at: { x: 440, y: 100 }
+      name: 'centred over its nodes, bottom 8px above the badge',
+      badgeTop: 400,
+      at: { x: 250, bottom: 392, overflow: 0 }
     },
     {
-      name: 'below its badge when the right would cover another badge',
-      others: [{ x: 600, y: 110, width: 32, height: 32 }],
-      at: { x: 132, y: 140 }
+      name: 'with the overflow the canvas pans to make room',
+      badgeTop: 150,
+      at: { x: 250, bottom: 142, overflow: 66 }
     }
-  ])('opens the card $name', ({ others, at }) => {
+  ])('places the card $name', ({ badgeTop, at }) => {
     expect(
-      placeCard(
-        { x: 400, y: 100, width: 32, height: 32 },
+      cardAbove(
+        { x: 200, y: 300, width: 400, height: 200 },
+        badgeTop,
         { width: 300, height: 200 },
-        { x: 0, y: 0, width: 2000, height: 1000 },
-        others
+        { x: 0, y: 0, width: 2000, height: 1000 }
       )
     ).toEqual(at)
   })
