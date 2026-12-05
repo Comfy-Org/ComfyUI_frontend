@@ -95,6 +95,14 @@ export interface UnifiedAuthRefreshMetadata {
   retry_count?: number
 }
 
+export interface AgentReplyMediaLoadFailureMetadata {
+  media_kind: 'image' | 'video' | 'audio'
+  url_type: 'api_view' | 'external' | 'other'
+  resource_kind?: 'output' | 'temp' | 'input'
+  environment: 'cloud' | 'desktop' | 'local'
+  status?: number
+}
+
 /**
  * One failed image preview. An `<img>` error event reports no status, so
  * everything past `source` is reconstructed by `describeImageLoadFailure()`:
@@ -404,6 +412,10 @@ export interface ExecutionErrorMetadata {
   nodeId?: string
   nodeType?: string
   error?: string
+  /** Python exception class from the execution_error message. */
+  exceptionType?: string
+  /** Error catalog id the runtime matcher resolves; 'execution_failed' when no rule matches. */
+  catalogId?: string
 }
 
 export interface WorkflowExecutionContext {
@@ -518,7 +530,17 @@ export interface WorkflowImportMetadata {
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  /**
+   * Kind of file that carried the workflow. Set only for `file_drop` opens.
+   */
+  file_kind?: DroppedFileKind
+  /**
+   * Whether Alt/Option was held during the drop. Set only for `file_drop` opens.
+   */
+  alt_held?: boolean
 }
+
+export type DroppedFileKind = 'json' | 'image' | 'video' | 'audio' | 'other'
 
 export interface EnterLinearMetadata {
   source?: string
@@ -1963,6 +1985,9 @@ export interface TelemetryProvider {
   trackWebSessionEvent?(event: WebSessionTelemetryEvent): void
   trackSsoEvent?(event: SsoTelemetryEvent): void
   trackImageLoadFailed?(metadata: ImageLoadFailureMetadata): void
+  trackAgentReplyMediaLoadFailed?(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
@@ -2202,6 +2227,7 @@ export const TelemetryEvents = {
   SSO_SIGN_IN_COMPLETED: SSO_TELEMETRY_EVENT.signInCompleted,
   SSO_WORKSPACE_LANDED: SSO_TELEMETRY_EVENT.workspaceLanded,
   IMAGE_LOAD_FAILED: 'app:image_load_failed',
+  AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
@@ -2453,6 +2479,7 @@ export type TelemetryEventProperties =
   | WebSessionTelemetryEvent['properties']
   | SsoTelemetryEvent['properties']
   | ImageLoadFailureMetadata
+  | AgentReplyMediaLoadFailureMetadata
   | AssetDownloadMetadata
   | BootstrapCompleteMetadata
   | SurveyResponses

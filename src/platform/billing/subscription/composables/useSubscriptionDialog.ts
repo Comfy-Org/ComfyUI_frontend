@@ -26,6 +26,7 @@ import { provideSubscriptionDialog } from '@/platform/billing/subscription/compo
 import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import { useAuthStore } from '@/stores/authStore'
@@ -396,3 +397,4 @@ export const useSubscriptionDialog = () => {
 }
 
 provideSubscriptionDialog(useSubscriptionDialog)
+provideProjectPlans(useSubscriptionDialog)

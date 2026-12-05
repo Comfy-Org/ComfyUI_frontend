@@ -740,7 +740,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const isNew = build.value?.buildId !== message.buildId
     const keptRunning = parkRunningBuild(message.releaseId)
     cancelFinishGrace()
-    contentHeight.value = null
     isLimitShown.value = false
     forgetBuildModels(message.releaseId)
     if (!keptRunning) dropBuildModels(build.value)
@@ -749,7 +748,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     const notice = nextBuildNotice()
-    isHidden.value = true
     if (!showBuildModels(build.value)) noticeBuildStarted(build.value, notice)
     void pickStore.load()
   }
@@ -939,23 +937,26 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isUnanswered.value = !handedOff
   }
 
+  function takeReady(signedIn: boolean) {
+    contentHeight.value = null
+    isLimitShown.value = false
+    isSignedOut.value = !signedIn
+    if (session.value?.shownStep)
+      session.value = { ...session.value, shownStep: undefined }
+    stopWaiting()
+    isUnanswered.value = false
+    if (signedIn) cancelRetry()
+    else reloadForSignIn()
+  }
+
   function take(message: FrameMessage) {
-    if (message.type === 'ready') {
-      contentHeight.value = null
-      isLimitShown.value = false
-      isSignedOut.value = !message.signedIn
-      if (session.value?.shownStep)
-        session.value = { ...session.value, shownStep: undefined }
-      stopWaiting()
-      isUnanswered.value = false
-      if (message.signedIn) cancelRetry()
-      else reloadForSignIn()
-    }
+    if (message.type === 'ready') takeReady(message.signedIn)
     if (message.type === 'step-shown') showStep(message.step)
     else if (message.type === 'content-height')
       contentHeight.value = message.height
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
+    else if (message.type === 'dismiss' && followsBuild.value) dismiss()
     else follow(message)
   }
 

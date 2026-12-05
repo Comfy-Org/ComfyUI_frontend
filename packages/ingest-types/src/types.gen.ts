@@ -1233,6 +1233,27 @@ export type AgentThreadSummary = {
  */
 export type AgentToolCallData = {
   /**
+   * Terminal success frame of wait_for_job or get_output only. The before/after pairs the server derived for image outputs of the completed job: each is one output the run made from exactly one input image through a recognised pixel path (upscale or edit). The client may render that output as a compare slider; any output without a pair renders as before. Absence means no recognised pair, not that the output is unrelated to an input. Never part of the text the model reads. align is exact (draw before in after's box) or cover (the path centre-cropped: draw before centred with object-fit cover). job_started_at is when the job started running; a Local client compares it with the before file's Last-Modified and shows no slider when the input changed after the run.
+   */
+  compare_pairs?: Array<{
+    after: {
+      filename: string
+      node_id: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    align: 'exact' | 'cover'
+    before: {
+      filename: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    job_id: string
+    job_started_at: string
+    kind: 'upscale' | 'edit'
+    v: 1
+  }>
+  /**
    * Present with doc_seq. The lineage containing every correlated update, so a follower can detect replacement and resync.
    */
   doc_lineage_seq?: number
@@ -4566,6 +4587,15 @@ export type BulkRevokeApiKeysResponse = {
   revoked_count: number
 }
 
+export type CccAccountNames = {
+  /**
+   * Account ID to display name. Requested accounts without a usable name are absent.
+   */
+  names: {
+    [key: string]: string
+  }
+}
+
 export type CccActivityItem = {
   /**
    * Account ID of the person who saved, published, discarded or reverted
@@ -4781,7 +4811,7 @@ export type Cccjson = {
   readonly draft_generation?: number
   readonly edit_sequence?: number
   /**
-   * Reserved read-only key; a save accepts and ignores it. A later release returns it on the draft item read.
+   * RFC3339 UTC time the record first went public on the Hub; null before that, including while a scheduled launch is still ahead. Draft item read only.
    */
   readonly first_published_at?: string | null
   /**
@@ -4805,7 +4835,7 @@ export type Cccjson = {
    */
   readonly saved_by_uid?: string
   /**
-   * Reserved read-only key; a save accepts and ignores it. A later release returns it on the draft item read.
+   * RFC3339 UTC time the record first went live on cloud_templates or local_templates; null before that, including while a scheduled launch is still ahead. Draft item read only.
    */
   readonly template_first_published_at?: string | null
   /**
@@ -6381,7 +6411,7 @@ export type DeploymentNodeCompatibility = {
    */
   missing_node_types: Array<string>
   /**
-   * True when the node list of the Release this deployment runs could not be read, so it was not checked: the Release is not built yet or is gone, comfy-builder could not be reached or refused the caller, its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when the Release is gone or its archive is corrupt or too large to ever load, see below; for any other fault, an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (the newest deployments' Releases are read first), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
+   * True when the node list of the Release this deployment runs could not be read, so it was not checked: comfy-builder answered its catalog not found within the last 30 seconds (its build has no ready target yet, or the Release is gone; read again after that), comfy-builder could not be reached or refused the caller, its catalog is partial (a declared pack failed to load) and the build's list of unsupported packs could not be read (with the list, a node the partial catalog lacks is answered as a submit to it is: present when Comfy Cloud has it from one of those packs), its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when its archive is corrupt or too large to ever load, see below; for any other fault, the catalog not found or an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (ready deployments' Releases are read first, then the rest, newest first in each), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
    */
   unknown: boolean
 }
@@ -9475,6 +9505,7 @@ export type PreviousPlan = {
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export type Project = {
+  capabilities: ProjectCapabilities
   create_time: string
   /**
    * User who created the project. Absent on the default project, which no one creates.
@@ -9512,6 +9543,20 @@ export type Project = {
    * Whether the project takes writes. False when it is frozen, for example after a plan change; a write is then refused with `project_frozen`. It does not say whether the caller may write; read `permissions` for that.
    */
   writable: boolean
+}
+
+/**
+ * What `PATCH /api/projects/{id}` would let the caller change, by the same checks it makes. Render each as received. Not mutation authorization: the PATCH still checks. Both are false on the default project and on a frozen project.
+ */
+export type ProjectCapabilities = {
+  /**
+   * Whether the caller may change where the project's runs go (`shared_cloud_allowed`). Independent of `can_edit`.
+   */
+  can_change_run_on: boolean
+  /**
+   * Whether the caller may change the project's name and description.
+   */
+  can_edit: boolean
 }
 
 /**
@@ -9687,9 +9732,9 @@ export type ProjectQuotaDenials = {
 }
 
 /**
- * A person's role in one project. A Runner runs existing workflows. A Builder also creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows. A Project admin also manages the project, its members and its deployments.
  */
-export type ProjectRole = 'runner' | 'builder' | 'project_admin'
+export type ProjectRole = 'viewer' | 'editor' | 'project_admin'
 
 /**
  * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
@@ -11000,10 +11045,72 @@ export type TeamCreditStops = {
 }
 
 /**
+ * The template catalog cache of local ComfyUI, for support.
+ */
+export type TemplateCatalogStatus = {
+  /**
+   * Origin of the Comfy Content Catalog, chosen by --comfy-api-base
+   */
+  catalog_url: string
+  /**
+   * The ComfyUI version the cached lists were fetched for
+   */
+  comfyui_version: string
+  lists: Array<{
+    /**
+     * ETag of the cached full list
+     */
+    etag: string | null
+    /**
+     * Unix time of the last successful fetch or 304 check
+     */
+    fetched_at: number
+    /**
+     * Why the last check failed, or null after a successful one
+     */
+    last_error: string | null
+    locale: string
+    /**
+     * snapshot_id of the cached full list
+     */
+    snapshot_id: string
+    /**
+     * catalog, or cache when the last check failed
+     */
+    source: 'catalog' | 'cache'
+    /**
+     * Number of templates in the cached list
+     */
+    templates: number
+  }>
+}
+
+/**
  * One persisted tool call attached to an assistant message's content.tool_calls (services/agent/internal/persist.ToolCallSummary), so a chat reload can render the tool-call history a turn produced. Display data only — raw arguments/results are never projected here. The optional produced_asset field is a strict exception containing only the server-recorded id/hash from a successful asset-producing media call. Only terminal rows (status ok/error) are ever surfaced; a row a dead turn left in pending/running has no wire-status mapping and is dropped rather than shown as a perpetual-progress chip.
  * This object is projected at read time by services/agent/internal/persist.ToolCallsForThread from agent_tool_calls; it is never stored in agent_messages.content, so there is no legacy persisted shape. Because of that projection the contract holds for every row ever served: tool_call_id is always present (it falls back to id for rows written before the column existed), status is always one of the enum values (the audit-table word "ok" is translated by ToolCallWireStatus), and duration_ms is always an integer when present. Clients (the frontend's zPersistedToolCallSummary) must not relax these fields to parse "historical" rows — a row that fails this schema is a server bug (BE-20134).
  */
 export type ToolCallSummary = {
+  /**
+   * The compare pairs a successful wait_for_job or get_output call recorded: the same objects its live agent_tool_call frame carried (see AgentToolCallData.compare_pairs), re-validated field by field when projected. Omitted for every other tool, failed calls, malformed results and rows outside the history window.
+   */
+  compare_pairs?: Array<{
+    after: {
+      filename: string
+      node_id: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    align: 'exact' | 'cover'
+    before: {
+      filename: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    job_id: string
+    job_started_at: string
+    kind: 'upscale' | 'edit'
+    v: 1
+  }>
   /**
    * Omitted when zero.
    */
@@ -11898,9 +12005,13 @@ export type WorkspaceDeploymentList = {
  */
 export type WorkspaceMemberCapabilities = {
   /**
-   * Whether the actor may switch this member to the other supported role. Requires current owner authority and respects directory management, creator protection and the last-owner guard. Non-creator self-demotion is allowed when another owner remains. Always false for a Workspace admin, who changes no role. It does not answer whether the actor may set or clear this member's `workspace_admin`; only an owner may. Not mutation authorization.
+   * Whether the actor may switch this member to the other supported role. Requires current owner authority and respects directory management, creator protection and the last-owner guard. Non-creator self-demotion is allowed when another owner remains. Always false for a Workspace admin, who changes no role. It does not answer whether the actor may set or clear this member's `workspace_admin`; use can_grant_workspace_admin. Not mutation authorization.
    */
   can_change_role: boolean
+  /**
+   * Whether the caller may grant or revoke this member's Workspace admin, from the role and target check that `PUT` (grant) and `DELETE` (revoke) `/api/workspace/members/{userId}/admin` make. True only for a current owner looking at a member who is not an owner; false for an owner's row (the routes answer 409 `target_is_owner`), so false for the caller's own row. Directory management does not refuse it. Absent while Projects is off for the workspace, where nobody is a Workspace admin. Not mutation authorization: the routes still check the credential's OAuth scope. Not permission to change this member's role (can_change_role) or to remove them (can_remove), and not whether they are a Workspace admin now (`Member.workspace_admin`).
+   */
+  can_grant_workspace_admin?: boolean
   /**
    * Whether the actor may remove this member. True for a current owner, and for a Workspace admin when this member is an ordinary member: an admin is never offered an owner or another Workspace admin. Refuses self-removal and protects the creator. Directory management alone does not refuse the existing removal route. Not permission to change this member's role (can_change_role) and not permission to leave the workspace; use can_leave_workspace.
    */
@@ -14332,7 +14443,9 @@ export type ListAssetsData = {
      */
     order?: 'asc' | 'desc'
     /**
-     * Whether to include public/shared assets in results
+     * Whether to include public/shared assets in results. Defaults to
+     * false: leave it out and only the caller's own assets are listed.
+     *
      */
     include_public?: boolean
     /**
@@ -14664,8 +14777,11 @@ export type UpdateAssetData = {
     name?: string
     /**
      * Updated preview asset ID. Must be your own asset in this workspace.
+     * `null` removes the asset's preview link. An EXR or HDR asset can't
+     * be its own preview.
+     *
      */
-    preview_id?: string
+    preview_id?: string | null
     /**
      * Updated custom metadata
      */
@@ -14686,7 +14802,7 @@ export type UpdateAssetData = {
 export type UpdateAssetErrors = {
   /**
    * Invalid request — no fields provided, or `preview_id` is the zero UUID
-   * (`INVALID_PREVIEW_ID`).
+   * or names an EXR or HDR asset itself (`INVALID_PREVIEW_ID`).
    *
    */
   400: ErrorResponse
@@ -15562,7 +15678,9 @@ export type GetAssetTagHistogramData = {
      */
     limit?: number
     /**
-     * Whether to include public/shared assets in results
+     * Whether to include public/shared assets in results. Defaults to
+     * false: leave it out and only the caller's own assets are listed.
+     *
      */
     include_public?: boolean
   }
@@ -19162,6 +19280,14 @@ export type GetFeaturesResponses = {
      */
     supports_preview_metadata?: boolean
     /**
+     * Local ComfyUI only: whether the server serves core workflow templates from the Comfy Content Catalog on /api/v1/catalog/templates and /api/v1/catalog/media. True with --templates-source auto, unless --offline or the ComfyUI version is not a plain x.y.z. Not settable with --feature-flag.
+     */
+    template_catalog?: boolean
+    /**
+     * Whether to offer the unified Platform shell. Evaluates the PostHog rollout for signed-in and signed-out callers. Defaults to false when unavailable.
+     */
+    unified_platform_enabled?: boolean
+    /**
      * Global switch, the same for every caller and readable without credentials. When true, first-party sites send the credentialed /api/features read and take behaviour from its per-user unified_web_session. It grants nothing itself. Defaults to false.
      */
     web_session_probe?: boolean
@@ -21512,7 +21638,7 @@ export type ExecutePromptData = {
 
 export type ExecutePromptErrors = {
   /**
-   * Invalid prompt, or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid). An `error` whose `details` is `deployment_not_permitted` says the run's project may not use the target, and nothing ran: `error.deployment_id` names a picked deployment that belongs to another project, and `error.target` `shared_cloud` says the project does not run on Comfy Cloud. The caller picks another target. It says nothing about the caller's role.
+   * Invalid prompt, or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid). An `error` whose `details` is `deployment_not_permitted` says the run's project may not use the target, and nothing ran: `error.deployment_id` names a picked deployment that belongs to another project, and `error.target` `shared_cloud` says the project does not run on Comfy Cloud. The caller picks another target. It says nothing about the caller's role. An `error` whose `details` is `deployment_stopped` (type `PLATFORM_REFUSED`) says the picked deployment takes no jobs until someone acts on platform.comfy.org, and nothing ran: `error.deployment_id` names it. When ingest read its status itself, `error.deployment_status` is that status (stopping, stop_failed, stopped or failed) and `error.can_start` says whether Start (POST /api/workspaces/{id}/deployments/{deployment_id}/start) brings it back, as the listing's can_start does. When the deployment stopped after ingest read it ready, the platform refused the run and neither is sent: read them from the listing. A cached listing may still show it running: name it in the listing's refused_deployment_id.
    */
   400: PromptErrorResponse
   /**
@@ -22340,7 +22466,10 @@ export type ListTagsData = {
      */
     include_zero?: boolean
     /**
-     * Whether to include public/shared assets when counting tags
+     * Whether to include public/shared assets when counting tags.
+     * Defaults to false: leave it out and only the caller's own assets
+     * are counted.
+     *
      */
     include_public?: boolean
   }
@@ -22547,6 +22676,50 @@ export type GetTaskResponses = {
 }
 
 export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses]
+
+export type RefreshTemplateCatalogData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/templates/refresh'
+}
+
+export type RefreshTemplateCatalogErrors = {
+  /**
+   * Called again within 10 seconds (`REFRESH_TOO_SOON`)
+   */
+  429: ErrorResponse
+}
+
+export type RefreshTemplateCatalogError =
+  RefreshTemplateCatalogErrors[keyof RefreshTemplateCatalogErrors]
+
+export type RefreshTemplateCatalogResponses = {
+  /**
+   * The cache after the check
+   */
+  200: TemplateCatalogStatus
+}
+
+export type RefreshTemplateCatalogResponse =
+  RefreshTemplateCatalogResponses[keyof RefreshTemplateCatalogResponses]
+
+export type GetTemplateCatalogStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/templates/status'
+}
+
+export type GetTemplateCatalogStatusResponses = {
+  /**
+   * The template catalog cache
+   */
+  200: TemplateCatalogStatus
+}
+
+export type GetTemplateCatalogStatusResponse =
+  GetTemplateCatalogStatusResponses[keyof GetTemplateCatalogStatusResponses]
 
 export type UploadImageData = {
   body: {
@@ -23285,6 +23458,50 @@ export type GetUsersInfoResponses = {
 
 export type GetUsersInfoResponse =
   GetUsersInfoResponses[keyof GetUsersInfoResponses]
+
+export type GetCccAccountNamesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * 1 to 100 comma-separated account IDs, for example the saved_by_uid values of a /pages response.
+     */
+    ids: string
+  }
+  url: '/api/v1/catalog/account-names'
+}
+
+export type GetCccAccountNamesErrors = {
+  /**
+   * Missing, unknown, repeated or invalid ids; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Catalog or the Cloud account directory unavailable
+   */
+  503: unknown
+}
+
+export type GetCccAccountNamesError =
+  GetCccAccountNamesErrors[keyof GetCccAccountNamesErrors]
+
+export type GetCccAccountNamesResponses = {
+  /**
+   * Names of the requested accounts that have one; private no-store
+   */
+  200: CccAccountNames
+}
+
+export type GetCccAccountNamesResponse =
+  GetCccAccountNamesResponses[keyof GetCccAccountNamesResponses]
 
 export type GetCccActivityData = {
   body?: never
@@ -25589,7 +25806,7 @@ export type ListCatalogTemplatesData = {
       | 'he'
       | 'it'
     /**
-     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it. Cloud does not.
+     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
      */
     comfyui_version?: string
     /**
@@ -25661,7 +25878,7 @@ export type ListCatalogTemplatesErrors = {
    */
   429: ErrorResponse
   /**
-   * `CATALOG_NOT_READY`: the pod has no snapshot yet, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. A client must treat any 503 as not ready
+   * `CATALOG_NOT_READY`: the pod has no snapshot yet, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. Local ComfyUI answers 503 `CATALOG_NOT_READY` with no Retry-After when it cannot reach the catalog (both modes) and, for `view=full`, has nothing cached. A client must treat any 503 as not ready
    */
   503: ErrorResponse
 }
@@ -28214,6 +28431,10 @@ export type ListWorkspaceDeploymentsData = {
      * The deployments this browser started (POST /api/workspaces/{id}/deployments/{deployment_id}/start answered 202), one parameter each. A cached listing that still offers Start (can_start) on any of them predates its start, so it is listed again; if comfy-deploy cannot be reached for that, the answer is the 503, never the listing from before the start. Send each on every listing until one asked for after its start offers Start on it again or no longer lists it: each ingest server keeps its own cache, so a later listing can reach one that cached the deployment as stopped. An id the listing does not offer Start on costs nothing.
      */
     started_deployment_id?: Array<string>
+    /**
+     * The deployments a run from this browser was refused on as not running (POST /api/prompt answered 400 with `error.details` `deployment_stopped`), one parameter each. A cached listing that still lists any of them in a status other than stopping, stop_failed, stopped or failed may predate the stop, so it is listed again; if comfy-deploy cannot be reached for that, the answer is the 503, never the listing from before the stop. Send each on every listing until one lists it in one of those statuses or no longer lists it, and for no more than 30 s after the refusal (each ingest server keeps its own cache, fresh for 30 s): a deployment started again elsewhere stays running, and naming it longer lists it again on every call. An id the listing already shows as not running, or does not list, costs nothing.
+     */
+    refused_deployment_id?: Array<string>
   }
   url: '/api/workspaces/{id}/deployments'
 }

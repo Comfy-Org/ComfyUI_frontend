@@ -1,5 +1,6 @@
 <template>
   <Button
+    ref="button"
     variant="secondary"
     size="sm"
     :loading="offer.kind === 'checking'"
@@ -26,12 +27,15 @@
 </template>
 
 <script setup lang="ts">
+import { unrefElement } from '@vueuse/core'
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import type { IssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
 import { trackBuildOfferClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 
 const { offer } = defineProps<{ offer: IssuesToastBuildOffer }>()
@@ -56,4 +60,17 @@ function open() {
   if (current) trackBuildOfferClicked(current)
   emit('open')
 }
+
+const button = useTemplateRef('button')
+
+onMounted(() => {
+  const element = unrefElement(button)
+  issuesToastBuildOfferButton.value =
+    element instanceof HTMLElement ? element : null
+})
+
+onBeforeUnmount(() => {
+  if (issuesToastBuildOfferButton.value === unrefElement(button))
+    issuesToastBuildOfferButton.value = null
+})
 </script>

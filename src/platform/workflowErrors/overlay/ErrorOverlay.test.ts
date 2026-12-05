@@ -26,6 +26,8 @@ import {
   trackBuildOfferShown
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
+
 import ErrorOverlay from './ErrorOverlay.vue'
 
 const distribution = vi.hoisted(() => ({
@@ -670,6 +672,20 @@ describe('ErrorOverlay', () => {
       expect(screen.getByRole('status')).not.toHaveTextContent(
         'Replace them with supported nodes.'
       )
+    })
+
+    it('lets the Custom Build dialog hand focus back to the offer until the toast goes', async () => {
+      buildOffer.value = { kind: 'create', basis: 'check' }
+      await showMissingNodesToast()
+
+      expect(issuesToastBuildOfferButton.value).toBe(
+        screen.getByTestId('error-overlay-custom-build')
+      )
+
+      useExecutionErrorStore().dismissErrorOverlay()
+      await nextTick()
+
+      expect(issuesToastBuildOfferButton.value).toBeNull()
     })
 
     it('offers no Custom Build on a toast that shows no missing nodes', async () => {

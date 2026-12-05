@@ -821,6 +821,50 @@ describe('ComfyApp', () => {
       expect(useToast().toasts).toEqual([])
     })
 
+    it('reports the dropped file kind and Alt state on workflow_opened', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const trackWorkflowOpened = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
+        openSource: 'file_drop',
+        fileDrop: { fileKind: 'video', altHeld: false }
+      })
+
+      expect(trackWorkflowOpened).toHaveBeenCalledWith(
+        expect.objectContaining({
+          open_source: 'file_drop',
+          file_kind: 'video',
+          alt_held: false
+        })
+      )
+    })
+
+    it('omits drop detail from workflow_opened for other open sources', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const trackWorkflowOpened = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
+        openSource: 'file_button'
+      })
+
+      expect(trackWorkflowOpened).toHaveBeenCalledOnce()
+      const [payload] = trackWorkflowOpened.mock.calls[0]
+      expect(payload).not.toHaveProperty('file_kind')
+      expect(payload).not.toHaveProperty('alt_held')
+    })
+
     it('replaces canvas ownership after preparing the outgoing workflow', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -8175,6 +8219,58 @@ describe('ComfyApp', () => {
       expect(createNode).not.toHaveBeenCalled()
     })
 
+    it.for([
+      { name: 'workflow.json', type: 'application/json', fileKind: 'json' },
+      { name: 'workflow.json', type: '', fileKind: 'json' },
+      { name: 'ComfyUI_00001_.png', type: 'image/png', fileKind: 'image' },
+      { name: 'clip.mp4', type: 'video/mp4', fileKind: 'video' },
+      { name: 'song.flac', type: 'audio/flac', fileKind: 'audio' },
+      { name: 'model.glb', type: 'model/gltf-binary', fileKind: 'other' }
+    ])(
+      'tags a dropped $name ($type) workflow open as $fileKind',
+      async ({ name, type, fileKind }) => {
+        vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+          workflow: createWorkflowGraphData()
+        })
+        const loadGraphData = vi
+          .spyOn(app, 'loadGraphData')
+          .mockResolvedValue(true)
+
+        await app.handleFile(createTestFile(name, type), 'file_drop', {
+          altHeld: true
+        })
+
+        expect(loadGraphData).toHaveBeenCalledWith(
+          expect.anything(),
+          true,
+          true,
+          expect.any(String),
+          expect.objectContaining({
+            openSource: 'file_drop',
+            fileDrop: { fileKind, altHeld: true }
+          })
+        )
+      }
+    )
+
+    it('adds no drop detail when the workflow did not come from a drop', async () => {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        workflow: createWorkflowGraphData()
+      })
+      const loadGraphData = vi
+        .spyOn(app, 'loadGraphData')
+        .mockResolvedValue(true)
+
+      await app.handleFile(
+        createTestFile('workflow.json', 'application/json'),
+        'file_button'
+      )
+
+      const options = loadGraphData.mock.calls[0]?.[4]
+      expect(options).toMatchObject({ openSource: 'file_button' })
+      expect(options).not.toHaveProperty('fileDrop')
+    })
+
     it('should alert the user when loading an embedded API prompt fails', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
         prompt: { '1': { class_type: 'KSampler', inputs: {} } },
@@ -8689,6 +8785,22 @@ describe('ComfyApp', () => {
           expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
         )
         expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('passes the Alt state of the drop to the file handler', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('workflow.json', 'application/json')
+        ])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+
+        document.dispatchEvent(createDropEvent({ altKey: true }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        expect(handleFile).toHaveBeenCalledWith(
+          expect.any(File),
+          'file_drop',
+          expect.objectContaining({ altHeld: true })
+        )
       })
 
       it('retires the hint once the user Alt-drops', async () => {

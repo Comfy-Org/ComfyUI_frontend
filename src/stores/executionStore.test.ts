@@ -539,6 +539,43 @@ describe('useExecutionStore - workflowStatus', () => {
     store.bindExecutionEvents()
   })
 
+  it('tracks execution_error with the resolved catalog id', () => {
+    callStoreJob('job-1', workflowA)
+    apiEvents.dispatchEvent(
+      new CustomEvent('execution_error', {
+        detail: {
+          prompt_id: 'job-1',
+          node_id: '3',
+          node_type: 'KSampler',
+          exception_message: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+          exception_type: 'torch.OutOfMemoryError',
+          traceback: []
+        }
+      })
+    )
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith({
+      jobId: 'job-1',
+      nodeId: '3',
+      nodeType: 'KSampler',
+      error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+      exceptionType: 'torch.OutOfMemoryError',
+      catalogId: 'out_of_memory'
+    })
+  })
+
+  it('tracks unmatched execution_error as execution_failed', () => {
+    callStoreJob('job-1', workflowA)
+    fireExecutionError('job-1')
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exceptionType: 'Error',
+        catalogId: 'execution_failed'
+      })
+    )
+  })
+
   it('sets running on execution_start when storeJob already ran', () => {
     callStoreJob('job-1', workflowA)
     fireExecutionStart('job-1')
@@ -2295,6 +2332,52 @@ describe('useExecutionStore - primary running node', () => {
       title: 'If/else',
       type: 'ComfySwitchNode'
     })
+  })
+
+  it('keeps a pending job start order when another job triggers eviction', () => {
+    for (let i = 0; i < MAX_PROGRESS_JOBS; i++) {
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: `filler-${i}`,
+        nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: `filler-${i}` } }
+      })
+      vi.advanceTimersToNextFrame()
+    }
+
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'filler-new',
+      nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: 'filler-new' } }
+    })
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: { '12': runningNode('12', 0, 1) }
+    })
+    vi.advanceTimersToNextFrame()
+
+    fireProgressState({
+      '5': runningNode('5', 2, 20),
+      '12': runningNode('12', 0, 1)
+    })
+
+    expect(store.executingNodeId).toBe('5')
+  })
+
+  it('keeps the start order of a running job evicted from the progress cache', () => {
+    fireProgressState({ '12': runningNode('12', 0, 1) })
+    for (let i = 0; i < MAX_PROGRESS_JOBS; i++) {
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: `filler-${i}`,
+        nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: `filler-${i}` } }
+      })
+      vi.advanceTimersToNextFrame()
+    }
+
+    fireProgressState({ '12': runningNode('12', 0, 1) })
+    fireProgressState({
+      '5': runningNode('5', 2, 20),
+      '12': runningNode('12', 0, 1)
+    })
+
+    expect(store.executingNodeId).toBe('5')
   })
 
   it('forgets the start order when the job finishes', () => {
