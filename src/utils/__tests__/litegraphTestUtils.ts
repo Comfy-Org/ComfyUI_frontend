@@ -250,6 +250,7 @@ export function createMockChangeTracker(
     checkState: vi.fn(),
     deactivate: vi.fn(),
     prepareForSave: vi.fn(),
+    keepIssuedIds: vi.fn(),
     reset: vi.fn(),
     restore: vi.fn(),
     store: vi.fn(),

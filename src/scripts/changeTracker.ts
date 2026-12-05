@@ -136,6 +136,43 @@ function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   observeRerouteId(state, issued.lastRerouteId)
 }
 
+function higherIssuedId(saved: unknown, issued: unknown): number | undefined {
+  const savedId = Number(saved)
+  const issuedId = Number(issued)
+  return Number.isFinite(savedId) &&
+    Number.isFinite(issuedId) &&
+    issuedId > savedId
+    ? issuedId
+    : undefined
+}
+
+function withIssuedIds(
+  saved: ComfyWorkflowJSON,
+  { lastNodeId, lastLinkId }: LGraphState
+): ComfyWorkflowJSON {
+  if ('last_node_id' in saved) {
+    const node = higherIssuedId(saved.last_node_id, lastNodeId)
+    const link = higherIssuedId(saved.last_link_id, lastLinkId)
+    if (node === undefined && link === undefined) return saved
+    return {
+      ...saved,
+      ...(node !== undefined && { last_node_id: node }),
+      ...(link !== undefined && { last_link_id: link })
+    }
+  }
+  const node = higherIssuedId(saved.state.lastNodeId, lastNodeId)
+  const link = higherIssuedId(saved.state.lastLinkId, lastLinkId)
+  if (node === undefined && link === undefined) return saved
+  return {
+    ...saved,
+    state: {
+      ...saved.state,
+      ...(node !== undefined && { lastNodeId: node }),
+      ...(link !== undefined && { lastLinkId: link })
+    }
+  }
+}
+
 function withoutSubgraphIdCounters(
   definitions:
     | Partial<NonNullable<ComfyWorkflowJSON['definitions']>>
@@ -741,7 +778,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
             source.push(prevState)
           }
           if (restored) {
-            keepIssuedIds(this.workflow.graph, issuedIds)
+            this.keepIssuedIds(issuedIds)
             this.finishRestore(previousState)
           }
         }
@@ -752,6 +789,14 @@ export class ChangeTracker implements WorkflowChangeTracker {
       restore
     )
     return this.restoreChain
+  }
+
+  /** Raises the workflow graph's id counters, and the active state's, to at least `issued`. */
+  keepIssuedIds(issued: LGraphState | null) {
+    const { graph } = this.workflow
+    if (!graph || !issued) return
+    keepIssuedIds(graph, issued)
+    this.activeState = withIssuedIds(this.activeState, graph.state)
   }
 
   private finishRestore(previousState: ComfyWorkflowJSON) {
