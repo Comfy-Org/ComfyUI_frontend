@@ -10,14 +10,14 @@ import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   bindOperationToCheckoutJourney,
   clearCheckoutJourney,
   resolveCheckoutJourney
 } from '@/platform/billing/utils/checkoutJourney'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { useBillingSdkStore } from './billingSdkStore'

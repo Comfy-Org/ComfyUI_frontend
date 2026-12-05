@@ -13,7 +13,7 @@ import { storeToRefs } from 'pinia'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -69,7 +69,7 @@ vi.mock(import('@/platform/distribution/types'), () => {
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock<unknown>(
   import('@/platform/billing/subscription/composables/useBillingPlans'),

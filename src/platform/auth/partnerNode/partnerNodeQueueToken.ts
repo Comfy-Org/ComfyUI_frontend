@@ -8,7 +8,7 @@ import {
 import type { PartnerNodeTokenTarget } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { isCloud } from '@/platform/distribution/types'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 /**
  * Who mints for `workspaceId`: a signed-in host session with its OAuth access

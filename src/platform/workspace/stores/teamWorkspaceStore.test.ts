@@ -6,11 +6,11 @@ import { computed, nextTick } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   DesktopHostAuthBridge,
@@ -53,7 +53,7 @@ vi.mock(import('@/platform/workflow/persistence/base/storageIO'), () => ({
 const mockEnsureSessionCookie = vi.fn<() => Promise<void>>()
 provideEnsureSessionCookie(mockEnsureSessionCookie)
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 // Mock workspaceApi
 const mockWorkspaceApi = vi.hoisted(() => ({

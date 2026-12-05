@@ -11,7 +11,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
@@ -21,11 +21,11 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('firebase/auth'))
 vi.mock(import('@comfyorg/telemetry'))

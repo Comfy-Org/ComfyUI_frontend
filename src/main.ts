@@ -119,7 +119,7 @@ function startLocalBillingWebFlag(pinia: Pinia): void {
 
 async function startLocalOpenOnCloud(pinia: Pinia): Promise<void> {
   if (isCloud) return
-  const { useAuthStore } = await import('@/stores/authStore')
+  const { useAuthStore } = await import('@/platform/auth/stores/authStore')
   const authStore = useAuthStore(pinia)
   const stop = startLocalOpenOnCloudRollout(
     () => authStore.userId,

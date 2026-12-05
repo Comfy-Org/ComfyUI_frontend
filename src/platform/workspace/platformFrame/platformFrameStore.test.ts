@@ -19,9 +19,9 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 

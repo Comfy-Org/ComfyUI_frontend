@@ -5,10 +5,10 @@ import { createI18n } from 'vue-i18n'
 import type { Router } from 'vue-router'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import CloudForgotPasswordView from '@/platform/cloud/onboarding/CloudForgotPasswordView.vue'
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 async function renderView(): Promise<{ router: Router; unmount: () => void }> {
   const router = createRouter({

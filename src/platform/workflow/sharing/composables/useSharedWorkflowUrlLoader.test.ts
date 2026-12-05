@@ -6,7 +6,7 @@ import type { App } from 'vue'
 import { computed, createApp, defineComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 
@@ -28,7 +28,7 @@ vi.mock(
 
 vi.mock(import('vue-router'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@comfyorg/telemetry'))
 

@@ -1,4 +1,4 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -10,7 +10,7 @@ import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingCont
 import { useAccountPreconditionDialog } from './useAccountPreconditionDialog'
 
 vi.mock(import('@/services/dialogService'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))

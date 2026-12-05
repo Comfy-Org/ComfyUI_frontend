@@ -5,8 +5,8 @@ import {
   readsSignedInWebSession,
   useCloudWebSessionStore
 } from '@/platform/auth/session/cloudWebSessionStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 export type CloudSignIn = 'signed_in' | 'signed_out' | 'pending'
 

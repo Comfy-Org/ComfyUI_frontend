@@ -13,7 +13,7 @@ import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQuery
 import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN
 const DESKTOP_LOGIN_CODE_KEY = 'desktop_login_code'

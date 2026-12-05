@@ -6,7 +6,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import { useSkillDraftStore } from './skillDraftStore'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 
 const PORTRAIT = {

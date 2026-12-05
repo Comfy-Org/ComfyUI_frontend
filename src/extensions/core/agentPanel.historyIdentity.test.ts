@@ -6,13 +6,13 @@ import type { User } from 'firebase/auth'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import type * as DistributionTypes from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { ComfyExtension } from '@/types/comfy'
-import { replayIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { replayIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useAgentChatHistoryRefresh } from '@/workbench/extensions/agent/composables/agent/useAgentChatHistoryRefresh'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -21,7 +21,7 @@ import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(

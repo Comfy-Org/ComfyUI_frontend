@@ -11,7 +11,7 @@ const railState = vi.hoisted(() => ({
   rail: null as { readPlans: ReturnType<typeof vi.fn> } | null
 }))
 const identityState = vi.hoisted(() => ({ userId: 'user-1' }))
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () => ({
     resolvedUserInfo: computed(() => ({ id: identityState.userId }))
   })

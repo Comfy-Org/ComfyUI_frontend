@@ -2,7 +2,7 @@ import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type {
   WorkspaceDeployment,
@@ -19,7 +19,7 @@ import {
   notRunningRefusal
 } from './notRunningDeploymentRun'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))

@@ -6,7 +6,7 @@ import { AuthErrorCodes } from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import type {
   DesktopHostAuthBridge,
@@ -24,12 +24,12 @@ import {
 } from '@/platform/billing/localBillingHandoff'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { signInFirebaseUser } from '@/utils/__tests__/stubAccountIdentityPort'
+import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/i18n'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/refreshOnReturn'), () => ({
   registerRefreshOnReturn: vi.fn(() => () => {})
