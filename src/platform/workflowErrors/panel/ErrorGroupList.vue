@@ -448,6 +448,8 @@ import {
 } from './buildAgentErrorContext'
 import { useErrorGroups } from './useErrorGroups'
 import type { SwapNodeGroup } from './useErrorGroups'
+import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+
 import type { ErrorGroup, ErrorGroupSeverity } from './types'
 import { isExecutionItemListGroup } from './executionItemList'
 import { selectionEmphasisClass } from './selectionEmphasis'
@@ -1027,12 +1029,23 @@ watch(
   { immediate: true }
 )
 
+function cardsOf(groups: readonly ErrorGroup[]) {
+  return groups.flatMap((group) =>
+    group.type === 'execution' ? group.cards : []
+  )
+}
+
+function reportFor(groups: readonly ErrorGroup[]) {
+  return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
+}
+
 function handleAskAgent() {
   const groups = filteredGroups.value
   if (groups.length === 0) return
   if (groups.length === 1) {
     askAgentAboutIssues(
-      buildGroupErrorContext(groups[0], missingGroupContext.value)
+      buildGroupErrorContext(groups[0], missingGroupContext.value),
+      reportFor(groups)
     )
     return
   }
@@ -1040,13 +1053,14 @@ function handleAskAgent() {
     buildAllErrorContext(groups, missingGroupContext.value, {
       label: hero.value.title,
       scope: 'card'
-    })
+    }),
+    reportFor(groups)
   )
 }
 
 function askAboutAllIssues() {
   if (allIssuesContext.value.count === 0) return
-  askAgentAboutIssues(allIssuesContext.value)
+  askAgentAboutIssues(allIssuesContext.value, reportFor(allErrorGroups.value))
 }
 
 defineExpose({ askAboutAllIssues })

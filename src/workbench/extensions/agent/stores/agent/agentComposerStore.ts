@@ -114,12 +114,24 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const nodeScope = ref<string | null>(null)
   let skillScope: string | null = null
   const promptEpoch = ref(0)
+  const errorChipId = computed(
+    () => prompt.value.references.find((item) => item.kind === 'error')?.id
+  )
   const errorContext = computed<AgentErrorContext | null>(() => {
     const reference = prompt.value.references.find(
       (item) => item.kind === 'error'
     )
     return reference?.kind === 'error' ? reference.context : null
   })
+  const chipsMissingReport = shallowReactive(new Set<string>())
+  const errorReportMissing = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      chipsMissingReport.has(errorChipId.value)
+  )
+  function markErrorReportMissing(chipId: string): void {
+    chipsMissingReport.add(chipId)
+  }
   // Set by the affordance that supplied the text; read once at submission and
   // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
@@ -301,13 +313,14 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = source ?? null
   }
 
-  function setErrorContext(context: AgentErrorContext): void {
+  function setErrorContext(context: AgentErrorContext): string {
     const references = prompt.value.references.filter(
       (item) => item.kind !== 'error'
     )
+    const chipId = uuidv4()
     const inserted = insertComposerReference(
       { text: draft.value, references },
-      { kind: 'error', id: uuidv4(), context, textOffset: 0 },
+      { kind: 'error', id: chipId, context, textOffset: 0 },
       {
         textOffset: insertionPoint.value.textOffset,
         referenceIndex: prompt.value.references
@@ -321,6 +334,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     resetPromptHistory()
     pendingCaret.value = inserted.insertion
     updateDraft(inserted.prompt)
+    return chipId
   }
 
   function clearPendingCaret(): void {
@@ -727,7 +741,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     promptEpoch,
     promptOrigin,
     starterPrompt,
+    errorChipId,
     errorContext,
+    errorReportMissing,
+    markErrorReportMissing,
     insertionPoint,
     submission,
     pendingCaret,

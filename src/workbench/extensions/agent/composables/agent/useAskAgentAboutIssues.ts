@@ -1,3 +1,5 @@
+import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
+
 import { computed } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -15,31 +17,47 @@ export function useAskAgentAboutIssues() {
   const canAskAgent = computed(() => panelStore.enabled)
 
   async function askAgentAboutIssues(
-    context: AgentErrorContext
+    context: AgentErrorContext,
+    { beforeAttach, report }: AskAgentOptions = {}
   ): Promise<void> {
     if (!panelStore.enabled) return
-    const origin = workflowStore.activeWorkflow
-    const request: AgentErrorContext = {
+    const requestIn = (
+      workflow: typeof workflowStore.activeWorkflow
+    ): AgentErrorContext => ({
       ...context,
-      workflowName: context.workflowName ?? origin?.filename,
-      workflowPath: origin?.path ?? null
-    }
+      workflowName: context.workflowName ?? workflow?.filename,
+      workflowPath: workflow?.path ?? null
+    })
+    const request = requestIn(workflowStore.activeWorkflow)
 
-    const attach = (): void => {
+    const attach = async (): Promise<void> => {
+      if (beforeAttach && !(await beforeAttach())) return
       if (!panelStore.enabled) return
       panelStore.view = { screen: 'chat' }
       panelStore.open('error_context')
-      panelStore.pendingErrorContext = request
+      panelStore.pendingErrorReport = report ?? null
+      panelStore.pendingErrorContext = beforeAttach
+        ? requestIn(workflowStore.activeWorkflow)
+        : request
+    }
+
+    const attachReportingFailure = (): void => {
+      attach().catch((error: unknown) =>
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'agent_ask_attach_failure'
+        })
+      )
     }
 
     if (panelStore.isVisible) {
-      attach()
+      await attach()
       return
     }
 
     panelStore.suppressRestoredOpen()
     try {
-      await withConsent('button_click', attach, { errorContext: request })
+      await withConsent('button_click', attachReportingFailure, { errorContext: request })
     } catch (error) {
       reportError(error, {
         surface: 'agent',

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import './agentPanel.css'
 
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
@@ -14,6 +15,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -22,6 +24,11 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  buildErrorReportFile,
+  produceErrorReport
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
   AgentCoachReleaseReason,
   AgentErrorMetadata,
@@ -106,6 +113,7 @@ import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import RunNoticeBanner from './components/agent/RunNoticeBanner.vue'
 import { agentBoundWorkflowIdKey } from './components/agent/agentBoundWorkflowId'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
 import {
@@ -208,6 +216,12 @@ const CrdtDevPanel = defineAsyncComponent(
 const { t } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
+const errorReportToAttach = shallowRef<{
+  produce: AgentErrorReportProducer
+  context: AgentErrorContext
+  chipId: string
+  isCurrent: () => boolean
+} | null>(null)
 onBeforeUnmount(() => {
   errorAttachRun++
 })
@@ -2097,23 +2111,26 @@ function warnNoOriginWorkflow(): void {
 async function openChatForErroredWorkflow(
   workflow: ComfyWorkflow,
   run: number
-): Promise<boolean> {
+): Promise<number | null> {
   await followTab(workflow)
-  if (run !== errorAttachRun) return false
+  if (run !== errorAttachRun) return null
   if (workflowStore.activeWorkflow?.path !== workflow.path) {
     warnWorkflowChanged()
-    return false
+    return null
   }
-  if (selectedTarget.value?.path === workflow.path) return true
+  if (selectedTarget.value?.path === workflow.path) return run
   if (composerStore.hasDraft) {
     toast.warning(t('agent.errorContext.draftBlocked'), { duration: 5000 })
-    return false
+    return null
   }
   onNewChat('new_chat_button')
-  return true
+  return errorAttachRun
 }
 
-async function attachErrorContext(context: AgentErrorContext): Promise<void> {
+async function attachErrorContext(
+  context: AgentErrorContext,
+  report: AgentErrorReportProducer | null
+): Promise<void> {
   const workflow = workflowStore.activeWorkflow
   if (
     context.workflowPath !== undefined &&
@@ -2123,18 +2140,35 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
     else warnWorkflowChanged()
     return
   }
-  const run = ++errorAttachRun
-  if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
+  let run = ++errorAttachRun
+  if (workflow) {
+    const opened = await openChatForErroredWorkflow(workflow, run)
+    if (opened === null) return
+    run = opened
+  }
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(context)
+  const chipId = composerStore.setErrorContext(context)
+  if (!report) return
+  const scope = threadId.value
+  errorReportToAttach.value = {
+    produce: report,
+    context,
+    chipId,
+    isCurrent: () =>
+      run === errorAttachRun &&
+      composerStore.errorChipId === chipId &&
+      threadId.value === scope
+  }
 }
 
 watch(
   () => agentPanelStore.pendingErrorContext,
   (context) => {
     if (!context) return
+    const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
-    void attachErrorContext(context)
+    agentPanelStore.pendingErrorReport = null
+    void attachErrorContext(context, report)
   },
   { immediate: true }
 )
@@ -2484,6 +2518,55 @@ watch(
   attachment.forgetUploads
 )
 
+watch(
+  errorReportToAttach,
+  async (pending) => {
+    if (!pending) return
+    errorReportToAttach.value = null
+    const markUnavailable = () => {
+      if (pending.isCurrent())
+        composerStore.markErrorReportMissing(pending.chipId)
+    }
+    try {
+      const outcome = await produceErrorReport(pending.produce)
+      if (outcome.status === 'timed_out') {
+        reportError('Error report not ready in time', {
+          surface: 'agent',
+          errorType: 'agent_error_report_timeout',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const { report } = outcome
+      if (!pending.isCurrent() || report.status === 'not_needed') return
+      if (report.status === 'unavailable') {
+        markUnavailable()
+        return
+      }
+      const file = buildErrorReportFile(report.text, pending.context)
+      if (!file) {
+        reportError('Error report too large or empty to attach', {
+          surface: 'agent',
+          errorType: 'agent_error_report_unattachable',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const attached = await attachment.addFiles([file])
+      if (!attached) markUnavailable()
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_error_report_attachment_failure'
+      })
+      markUnavailable()
+    }
+  },
+  { immediate: true }
+)
+
 function notifyDuplicateAttachments(names: string[]): void {
   toast.info(
     t(
@@ -2772,6 +2855,9 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
           context="followFailed"
           :workflow-name="followFailure.filename"
           @retry="onRetryFollow"
+        />
+        <AgentErrorReportUnavailableNotice
+          :visible="composerStore.errorReportMissing"
         />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
