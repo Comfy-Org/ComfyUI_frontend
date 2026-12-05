@@ -229,6 +229,7 @@ import {
   pasteVideoNode,
   pasteVideoNodes
 } from '@/renderer/core/clipboard/mediaClipboard'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
@@ -294,18 +295,7 @@ function forwardActivationOptions(options?: GraphActivationOptions) {
 }
 
 export function sanitizeNodeName(string: string) {
-  const entityMap = {
-    '&': '',
-    '<': '',
-    '>': '',
-    '"': '',
-    "'": '',
-    '`': '',
-    '=': ''
-  }
-  return string.replace(/[&<>"'`=]/g, function fromEntityMap(s) {
-    return entityMap[s as keyof typeof entityMap]
-  })
+  return stripUnsafeNodeNameCharacters(string)
 }
 
 function isOwnedByWorkflow(graph: LGraph): boolean {
