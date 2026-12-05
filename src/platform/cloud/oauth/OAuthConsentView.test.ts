@@ -126,6 +126,22 @@ const renderConsent = (overrides: Partial<OAuthConsentChallenge> = {}) =>
     }
   })
 
+async function loadConsentFromUrl(
+  overrides: Partial<OAuthConsentChallenge> = {}
+) {
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({ ...challenge, ...overrides })
+  )
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/oauth/consent', component: OAuthConsentView }]
+  })
+  await router.push(
+    `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`
+  )
+  render(OAuthConsentView, { global: { plugins: [i18n, router] } })
+}
+
 describe('OAuthConsentView', () => {
   beforeEach(() => {
     mockSubmitOAuthConsentDecision.mockResolvedValue(undefined)
@@ -375,6 +391,22 @@ describe('OAuthConsentView', () => {
     expect(screen.getByText('mcp:unknown:test')).toBeVisible()
   })
 
+  const renderWithEnglishCatalog = (
+    overrides: Partial<OAuthConsentChallenge>
+  ) =>
+    render(OAuthConsentView, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: enMessages }
+          })
+        ]
+      },
+      props: { initialChallenge: { ...challenge, ...overrides } }
+    })
+
   it.for([
     {
       scope: 'comfy-router:models:invoke',
@@ -392,28 +424,106 @@ describe('OAuthConsentView', () => {
   ])(
     'renders $scope as "$label" from the English catalog',
     ({ scope, label }) => {
-      render(OAuthConsentView, {
-        global: {
-          plugins: [
-            createI18n({
-              legacy: false,
-              locale: 'en',
-              messages: { en: enMessages }
-            })
-          ]
-        },
-        props: {
-          initialChallenge: {
-            ...challenge,
-            resource_display_name: 'Comfy Router',
-            scopes: [scope]
-          }
-        }
+      renderWithEnglishCatalog({
+        resource_display_name: 'Comfy Router',
+        scopes: [scope]
       })
 
       expect(screen.getByText(label)).toBeVisible()
     }
   )
+
+  const DESKTOP_SCOPES = [
+    'comfy-cloud:user:read',
+    'comfy-cloud:workspace-token:mint'
+  ]
+
+  it.for([
+    {
+      case: 'the personal workspace',
+      workspaces: [challenge.workspaces[1], challenge.workspaces[0]],
+      expected: 'personal-workspace'
+    },
+    {
+      case: 'the first workspace when there is no personal one',
+      workspaces: [
+        challenge.workspaces[1],
+        { id: 'studio', name: 'Studio', type: 'team', role: 'owner' }
+      ],
+      expected: 'team-workspace'
+    }
+  ] as const)(
+    'approves a Desktop sign-in with $case and never shows the consent',
+    async ({ workspaces, expected }) => {
+      await loadConsentFromUrl({
+        scopes: DESKTOP_SCOPES,
+        workspaces: [...workspaces]
+      })
+
+      await waitFor(() => {
+        expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledExactlyOnceWith({
+          oauthRequestId: challenge.oauth_request_id,
+          csrfToken: 'csrf-token',
+          decision: 'allow',
+          workspaceId: expected,
+          expectedRedirectUri: 'http://127.0.0.1:50632/cb'
+        })
+      })
+      expect(screen.getByText('Loading authorization request…')).toBeVisible()
+      expect(
+        screen.queryByText('Comfy Desktop wants access')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Continue' })
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it.for([
+    {
+      case: 'a first-party sign-in without the workspace-token mint scope',
+      overrides: { scopes: ['comfy-cloud:user:read'] }
+    },
+    {
+      case: 'a dynamic client asking for the workspace-token mint scope',
+      overrides: { scopes: DESKTOP_SCOPES, client_provenance: 'dynamic' }
+    },
+    {
+      case: 'a Desktop sign-in with no eligible workspace',
+      overrides: { scopes: DESKTOP_SCOPES, workspaces: [] }
+    }
+  ] satisfies { case: string; overrides: Partial<OAuthConsentChallenge> }[])(
+    'still asks for consent on $case',
+    async ({ overrides }) => {
+      await loadConsentFromUrl(overrides)
+
+      expect(
+        await screen.findByText('Comfy Desktop wants access')
+      ).toBeVisible()
+      expect(mockSubmitOAuthConsentDecision).not.toHaveBeenCalled()
+    }
+  )
+
+  it('shows the consent with the error when a Desktop sign-in cannot be approved, so another workspace can be picked', async () => {
+    mockSubmitOAuthConsentDecision.mockRejectedValueOnce(
+      new OAuthApiError('workspace not accessible', 400)
+    )
+    const user = userEvent.setup()
+    await loadConsentFromUrl({ scopes: DESKTOP_SCOPES })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This consent request has expired or has already been used.'
+    )
+    await user.click(screen.getByRole('radio', { name: /Team/ }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(mockSubmitOAuthConsentDecision).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        decision: 'allow',
+        workspaceId: 'team-workspace'
+      })
+    )
+  })
 
   it('falls back to the English credit-spending label for an untranslated locale', () => {
     render(OAuthConsentView, {

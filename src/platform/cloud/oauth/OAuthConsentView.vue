@@ -279,8 +279,10 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
+  grantsEveryWorkspace,
   isFirstPartyClient,
   redirectHost,
+  signsInWithoutConsent,
   submitOAuthConsentDecision,
   verifiedClient,
   verifiedClientIcon
@@ -308,7 +310,14 @@ const { userEmail, userPhotoUrl } = useCurrentUser()
 function getDefaultWorkspaceId(
   source: OAuthConsentChallenge | undefined
 ): string | undefined {
-  return source?.workspaces.length === 1 ? source.workspaces[0].id : undefined
+  if (!source) return undefined
+  if (grantsEveryWorkspace(source)) {
+    const personal = source.workspaces.find(
+      (workspace) => workspace.type === 'personal'
+    )
+    return (personal ?? source.workspaces[0])?.id
+  }
+  return source.workspaces.length === 1 ? source.workspaces[0].id : undefined
 }
 
 const challenge = ref<OAuthConsentChallenge | null>(initialChallenge ?? null)
@@ -393,8 +402,14 @@ async function loadChallenge() {
   }
   try {
     const next = await fetchOAuthConsentChallenge(oauthRequestId)
+    const workspaceId = getDefaultWorkspaceId(next)
+    if (workspaceId && signsInWithoutConsent(next)) {
+      const failure = await decisionFailure(next, 'allow', workspaceId)
+      if (!failure) return
+      errorMessage.value = failure
+    }
     challenge.value = next
-    selectedWorkspaceId.value = getDefaultWorkspaceId(next)
+    selectedWorkspaceId.value = workspaceId
   } catch (error) {
     if (error instanceof OAuthApiError && error.code === 'login_required') {
       errorMessage.value = t('oauth.consent.loginRequired')
@@ -437,19 +452,28 @@ async function submit(decision: 'allow' | 'deny') {
 
   errorMessage.value = ''
   submitting.value = decision
+  errorMessage.value =
+    (await decisionFailure(challenge.value, decision, workspaceId)) ?? ''
+  submitting.value = null
+}
+
+async function decisionFailure(
+  source: OAuthConsentChallenge,
+  decision: 'allow' | 'deny',
+  workspaceId: string
+): Promise<string | undefined> {
   try {
     await submitOAuthConsentDecision({
-      oauthRequestId: challenge.value.oauth_request_id,
-      csrfToken: challenge.value.csrf_token,
+      oauthRequestId: source.oauth_request_id,
+      csrfToken: source.csrf_token,
       decision,
       workspaceId,
-      expectedRedirectUri: challenge.value.redirect_uri
+      expectedRedirectUri: source.redirect_uri
     })
     clearOAuthRequestId()
+    return undefined
   } catch (error) {
-    errorMessage.value = messageForError(error)
-  } finally {
-    submitting.value = null
+    return messageForError(error)
   }
 }
 
