@@ -20,8 +20,7 @@ import {
   getGraphLoadGeneration,
   isGraphLoading
 } from '@/core/graph/graphLoadState'
-import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { t } from '@/i18n'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
@@ -364,13 +363,15 @@ export class QueueSubmission {
             }
           }
 
-          const queuedNodes = collectAllNodes(queueingGraph)
+          const queuedNodes = [...new Set(collectAllNodes(queueingGraph))]
 
+          const visitedNodes = new Set<LGraphNode>()
           forEachNode(queueingGraph, (node) => {
-            for (const widget of node.widgets ?? []) {
-              widget.beforeQueued?.({ isPartialExecution })
-            }
-            applyPromotedWidgetControl(node, 'beforeQueued')
+            if (visitedNodes.has(node)) return
+            visitedNodes.add(node)
+            executeWidgetsCallback([node], 'beforeQueued', {
+              isPartialExecution
+            })
           })
 
           const queuedWorkflow = useWorkspaceStore().workflow
@@ -692,9 +693,6 @@ export class QueueSubmission {
           executeWidgetsCallback(queuedNodes, 'afterQueued', {
             isPartialExecution
           })
-          for (const node of queuedNodes) {
-            applyPromotedWidgetControl(node, 'afterQueued')
-          }
           useFreeTierQuota().trackRun()
         }
 

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
 import { useWidgetComponents } from './widgetComponents'
 
@@ -61,10 +61,9 @@ export interface WidgetRenderState {
   tooltip?: string
 }
 
-export interface WidgetControlLink {
-  targetId: WidgetId
-  controlId: WidgetId
-}
+type WidgetControlTargets = ReadonlyMap<WidgetId, readonly WidgetId[]>
+
+const NO_CONTROL_TARGETS: WidgetControlTargets = new Map()
 
 interface WidgetRestorationState {
   positional: readonly WidgetValue[]
@@ -129,6 +128,19 @@ export function stripGraphPrefix(scopedId: SerializedNodeId): NodeId | null {
     separatorIndex = rest.indexOf(':')
   }
   return parseNodeId(rest)
+}
+
+function moveWidgetReferences(
+  widgets: Iterable<WidgetEntity>,
+  oldId: WidgetId,
+  newId: WidgetId
+): void {
+  for (const { render } of widgets) {
+    if (render.control === oldId) render.control = newId
+    if (render.promotion?.sourceWidgetId === oldId) {
+      render.promotion.sourceWidgetId = newId
+    }
+  }
 }
 
 export const useWidgetValueStore = defineStore('widgetValue', () => {
@@ -391,23 +403,32 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     const render = getWidgetRenderState(widgetId)
     if (!render) return undefined
     const sourceWidgetId = render.promotion?.sourceWidgetId
-    const controlId =
-      render.control ??
-      (sourceWidgetId && getWidgetRenderState(sourceWidgetId)?.control)
+    const controlId = sourceWidgetId
+      ? getWidgetRenderState(sourceWidgetId)?.control
+      : render.control
     return controlId && isOnItsNode(controlId) ? controlId : undefined
   }
 
+  const controlTargets = computed(() => {
+    const byGraph = new Map<UUID, Map<WidgetId, WidgetId[]>>()
+    for (const [graphId, widgets] of graphWidgets.value) {
+      const targets = new Map<WidgetId, WidgetId[]>()
+      for (const targetId of widgets.keys()) {
+        const controlId = isOnItsNode(targetId) && getWidgetControl(targetId)
+        if (!controlId) continue
+        targets.set(controlId, [...(targets.get(controlId) ?? []), targetId])
+      }
+      byGraph.set(graphId, targets)
+    }
+    return byGraph
+  })
+
   /**
-   * Every widget in a root graph that a control widget drives, with that
-   * control. A widget its node removed from its widgets is left out.
+   * The widgets each control widget in a root graph drives, keyed by control.
+   * A widget its node removed from its widgets is left out.
    */
-  function getWidgetControls(graphId: UUID): WidgetControlLink[] {
-    const widgets = graphWidgets.value.get(graphId)
-    if (!widgets) return []
-    return [...widgets.keys()].flatMap((targetId) => {
-      const controlId = isOnItsNode(targetId) && getWidgetControl(targetId)
-      return controlId ? [{ targetId, controlId }] : []
-    })
+  function getWidgetControls(graphId: UUID): WidgetControlTargets {
+    return controlTargets.value.get(graphId) ?? NO_CONTROL_TARGETS
   }
 
   /** Writes the given render facts for a widget, skipping the write when none changed. */
@@ -560,6 +581,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     widgets.delete(oldId)
     entity.state.name = name
     widgets.set(newId, entity)
+    moveWidgetReferences(widgets.values(), oldId, newId)
     components.move(oldId, newId)
     if (index === -1) order.push(newId)
     else order.splice(index, 1, newId)
