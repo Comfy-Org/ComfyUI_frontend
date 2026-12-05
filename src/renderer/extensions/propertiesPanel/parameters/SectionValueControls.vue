@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { camelCase } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -12,62 +11,28 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
 import {
   widgetControl,
-  widgetLabel,
-  widgetLive,
-  widgetName
+  widgetLive
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import type { UUID } from '@/utils/uuid'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import { activeValueControls } from './valueControls'
+import type { ValueControlRow } from './useValueControlRows'
 
-const { graphId, query = '' } = defineProps<{
-  graphId: UUID
-  query?: string
+const { rows, isFiltered = false } = defineProps<{
+  rows: ValueControlRow[]
+  isFiltered?: boolean
 }>()
 
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
-const nodeStore = useNodeDataStore()
 const { focusNodeInstance } = useFocusNode()
 
-const allRows = computed(() =>
-  activeValueControls(graphId).flatMap(({ targetId }) => {
-    const control = widgetControl(targetId)
-    if (!control) return []
-    const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
-    return [
-      {
-        targetId,
-        label: widgetLabel(targetId) || widgetName(targetId),
-        nodeTitle: resolveNodeDisplayName(
-          nodeStore.getNode(graphId, parseWidgetId(targetId).nodeId),
-          { emptyLabel: fallbackNodeTitle, untitledLabel: fallbackNodeTitle }
-        ),
-        mode: control.value,
-        modeOptions: control.modes.map((mode) => ({
-          value: mode,
-          name: t(`widgets.valueControl.${camelCase(mode)}`)
-        }))
-      }
-    ]
-  })
-)
+const isAllFixed = computed(() => rows.every(({ mode }) => mode === 'fixed'))
 
-const rows = computed(() => {
-  const needle = query.trim().toLocaleLowerCase()
-  if (!needle) return allRows.value
-  return allRows.value.filter(({ label, nodeTitle }) =>
-    `${label} ${nodeTitle}`.toLocaleLowerCase().includes(needle)
-  )
-})
-
-const isAllFixed = computed(() =>
-  rows.value.every(({ mode }) => mode === 'fixed')
+const fixLabel = computed(() =>
+  isFiltered
+    ? t('rightSidePanel.valueControls.setTargetedFixed')
+    : t('rightSidePanel.valueControls.setAllFixed')
 )
 
 function setMode(targetId: WidgetId, mode: string | number | undefined) {
@@ -76,8 +41,7 @@ function setMode(targetId: WidgetId, mode: string | number | undefined) {
 }
 
 function fixAll() {
-  for (const { targetId } of rows.value)
-    widgetControl(targetId)?.update('fixed')
+  for (const { targetId } of rows) widgetControl(targetId)?.update('fixed')
   canvasStore.canvas?.setDirty(true)
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
@@ -103,7 +67,7 @@ async function locate(targetId: WidgetId) {
         @click="fixAll"
       >
         <i aria-hidden="true" class="icon-[lucide--pencil-off]" />
-        {{ t('rightSidePanel.valueControls.setAllFixed') }}
+        {{ fixLabel }}
       </Button>
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
         <li

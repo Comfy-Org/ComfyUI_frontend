@@ -1,4 +1,4 @@
-import { widgetLinkedUpstream } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { UUID } from '@/utils/uuid'
 import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
@@ -15,13 +15,16 @@ function isOnNodeOf(targetId: WidgetId, controlId: WidgetId): boolean {
 
 /**
  * One entry per control widget in a root graph that changes a value when the
- * workflow runs, with the widget it drives on its own node.
+ * workflow runs, with the widget it drives on its own node. A control whose
+ * widgets are all linked or disabled is left out.
  */
 export function activeValueControls(graphId: UUID): ValueControl[] {
   const controls = useWidgetValueStore().getWidgetControls(graphId)
   return [...controls].flatMap(([controlId, targetIds]) => {
-    const hasUnlinkedTarget = targetIds.some((id) => !widgetLinkedUpstream(id))
-    if (!hasUnlinkedTarget) return []
+    const hasEditableTarget = targetIds.some(
+      (id) => !widgetOptions(id).disabled
+    )
+    if (!hasEditableTarget) return []
     const targetId =
       targetIds.find((id) => isOnNodeOf(id, controlId)) ?? targetIds[0]
     return [{ controlId, targetId }]

@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { useFocusNode as realUseFocusNode } from '@/composables/canvas/useFocusNode'
@@ -11,6 +12,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { app } from '@/scripts/app'
 
 import SectionValueControls from './SectionValueControls.vue'
+import { useValueControlRows } from './useValueControlRows'
 
 type FocusNode = ReturnType<typeof realUseFocusNode>
 
@@ -44,6 +46,8 @@ const i18n = createI18n({
         valueControls: {
           title: 'Value controls',
           setAllFixed: 'Set all to fixed',
+          setTargetedFixed: 'Set targeted to fixed',
+          nodeWithId: '{title} #{id}',
           modeFor: 'Control mode for {item}'
         }
       },
@@ -68,9 +72,27 @@ function addSeedNode(graph: LGraph, title: string, mode: string) {
   return { node, control }
 }
 
+const SearchedSection = defineComponent({
+  props: {
+    graphId: { type: String, required: true },
+    query: { type: String, required: true }
+  },
+  setup(props) {
+    const { rows, isFiltered } = useValueControlRows(
+      () => props.graphId,
+      () => props.query
+    )
+    return () =>
+      h(SectionValueControls, {
+        rows: rows.value,
+        isFiltered: isFiltered.value
+      })
+  }
+})
+
 function renderSection(graph: LGraph, query = '') {
   vi.mocked(app).rootGraph = graph
-  return render(SectionValueControls, {
+  return render(SearchedSection, {
     props: { graphId: graph.id, query },
     global: { plugins: [i18n] }
   })
@@ -108,6 +130,39 @@ describe('SectionValueControls', () => {
     expect(
       screen.getByRole('button', { name: 'Locate seed (Up & down)' })
     ).toBeVisible()
+  })
+
+  it('adds the node id to the rows of nodes that share a title', () => {
+    const graph = new LGraph()
+    const first = addSeedNode(graph, 'KSampler', 'randomize')
+    const second = addSeedNode(graph, 'KSampler', 'randomize')
+    addSeedNode(graph, 'RandomNoise', 'randomize')
+
+    renderSection(graph)
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Locate / })
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual([
+      `Locate seed (KSampler #${first.node.id})`,
+      `Locate seed (KSampler #${second.node.id})`,
+      'Locate seed (RandomNoise)'
+    ])
+  })
+
+  it('finds a row that shares its title by its node id', () => {
+    const graph = new LGraph()
+    addSeedNode(graph, 'KSampler', 'randomize')
+    const second = addSeedNode(graph, 'KSampler', 'randomize')
+
+    renderSection(graph, `#${second.node.id}`)
+
+    expect(
+      screen
+        .getAllByRole('combobox')
+        .map((select) => select.getAttribute('aria-label'))
+    ).toEqual([`Control mode for seed (KSampler #${second.node.id})`])
   })
 
   it('renders nothing when the graph has no controls', () => {
@@ -164,6 +219,38 @@ describe('SectionValueControls', () => {
     expect(
       screen.getByRole('button', { name: 'Set all to fixed' })
     ).toBeDisabled()
+  })
+
+  it('sets only the controls the search targets to fixed', async () => {
+    const graph = new LGraph()
+    const sampler = addSeedNode(graph, 'KSampler', 'randomize')
+    const noise = addSeedNode(graph, 'RandomNoise', 'increment')
+    const user = userEvent.setup()
+    renderSection(graph, 'noise')
+
+    expect(
+      screen.queryByRole('button', { name: 'Set all to fixed' })
+    ).toBeNull()
+    await user.click(
+      screen.getByRole('button', { name: 'Set targeted to fixed' })
+    )
+
+    expect([sampler.control.value, noise.control.value]).toEqual([
+      'randomize',
+      'fixed'
+    ])
+  })
+
+  it('offers to set all when the search hides no control', () => {
+    const graph = new LGraph()
+    addSeedNode(graph, 'KSampler', 'randomize')
+    addSeedNode(graph, 'RandomNoise', 'increment')
+
+    renderSection(graph, 'seed')
+
+    expect(
+      screen.getByRole('button', { name: 'Set all to fixed' })
+    ).toBeEnabled()
   })
 
   it('records the fixed modes for undo after setting every control', async () => {
