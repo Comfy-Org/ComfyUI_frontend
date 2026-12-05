@@ -1,6 +1,7 @@
 import type {
   MenuItem,
   MenuItemCommandEvent,
+  MenuItemFilter,
   MenuItemRadioGroup,
   MenuItemSubmenu
 } from '@comfyorg/design-system/lib/menu/types'
@@ -26,6 +27,15 @@ interface Presentation {
 }
 
 const presentation = new WeakMap<IContextMenuValue, Presentation>()
+const filters = new WeakMap<IContextMenuValue, MenuItemFilter>()
+
+/** Gives a legacy submenu a filter in the Vue menu; the native menu ignores it. */
+export function setLegacyMenuFilter(
+  item: IContextMenuValue,
+  filter: MenuItemFilter
+) {
+  filters.set(item, filter)
+}
 
 export function toLegacyNodeMenu(
   options: MenuOption[],
@@ -102,7 +112,10 @@ function projectItem(
     class: item.className
   }
   if (item.submenu)
-    return { ...base, ...projectSubmenu(item.submenu, metadata) }
+    return {
+      ...base,
+      ...projectSubmenu(item.submenu, metadata, filters.get(item))
+    }
   return {
     ...base,
     command:
@@ -120,7 +133,8 @@ function legacyLabel(item: IContextMenuValue): string {
 
 function projectSubmenu(
   submenu: NonNullable<IContextMenuValue['submenu']>,
-  metadata: Presentation | undefined
+  metadata: Presentation | undefined,
+  filter: MenuItemFilter | undefined
 ): MenuItemSubmenu | MenuItemRadioGroup {
   const children = projectLegacyMenu(submenu.options, submenu)
   const shape = metadata?.shape
@@ -128,7 +142,7 @@ function projectSubmenu(
     shape === undefined ||
     children.some((child) => child.disabled || child.separator || child.items)
   )
-    return { items: children }
+    return { items: children, filter }
   return {
     radioGroup: {
       value: shape,
