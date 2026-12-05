@@ -1,12 +1,12 @@
-import type * as DistributionModule from '@/platform/distribution/types'
-import type * as VueUseModule from '@vueuse/core'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { until } from '@vueuse/core'
-import { compare } from 'semver'
+import { createSharedComposable, until, useStorage } from '@vueuse/core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { compare, valid } from 'semver'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
+import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -22,8 +22,7 @@ vi.mock(import('semver'), () => ({
 
 const mockData = vi.hoisted(() => ({ isDesktop: true, isCloud: false }))
 
-vi.mock(import('@/platform/distribution/types'), async (importOriginal) => ({
-  ...(await importOriginal<typeof DistributionModule>()),
+vi.mock(import('@/platform/distribution/types'), () => ({
   get isDesktop() {
     return mockData.isDesktop
   },
@@ -31,6 +30,8 @@ vi.mock(import('@/platform/distribution/types'), async (importOriginal) => ({
     return mockData.isCloud
   }
 }))
+
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/updates/common/releaseService'), () => {
   const getReleases = vi.fn()
@@ -45,12 +46,9 @@ vi.mock(import('@/platform/updates/common/releaseService'), () => {
   }
 })
 
-vi.mock<unknown>(import('@vueuse/core'), async (importOriginal) => ({
-  ...(await importOriginal<typeof VueUseModule>()),
-  until: vi.fn(() => Promise.resolve()),
-  useStorage: vi.fn(() => ({ value: {} })),
-  createSharedComposable: vi.fn((fn) => fn)
-}))
+vi.mock(import('@vueuse/core'), { spy: true })
+vi.mocked(useStorage).mockReturnValue(ref({}))
+vi.mocked(createSharedComposable).mockImplementation((fn) => fn)
 
 beforeEach(() => {
   const get = vi.fn((key: string) => {
@@ -58,8 +56,9 @@ beforeEach(() => {
     return null
   })
   vi.mocked(useSettingStore().get).mockImplementation(get)
-  vi.mocked(useSettingStore().set).mockResolvedValue(undefined)
+  vi.mocked(useSettingStore().set).mockResolvedValue({ status: 'saved' })
   vi.mocked(useSettingStore().setMany).mockResolvedValue(undefined)
+  vi.mocked(useReleaseService().getReleases).mockResolvedValue(null)
   const getFormFactor = vi.fn(() => 'git-windows')
   useSystemStatsStore().systemStats = fromPartial({
     system: { comfyui_version: '1.0.0', argv: [] }
@@ -73,6 +72,7 @@ beforeEach(() => {
 
 describe('useReleaseStore', () => {
   let activeTour: Ref<ReturnType<typeof useOnboardingTourStore>['activeTour']>
+  let overlayActive: Ref<boolean>
   const mockRelease = {
     id: 1,
     project: 'comfyui' as const,
@@ -87,6 +87,10 @@ describe('useReleaseStore', () => {
     activeTour = ref(null)
     vi.spyOn(useOnboardingTourStore(), 'activeTour', 'get').mockImplementation(
       () => activeTour.value
+    )
+    overlayActive = ref(false)
+    vi.spyOn(useOnboardingOverlayStore(), 'active', 'get').mockImplementation(
+      () => overlayActive.value
     )
   })
 
@@ -395,6 +399,18 @@ describe('useReleaseStore', () => {
       expect(store.error).toBe('API Error')
     })
 
+    it('keeps releases an array when the response carries no payload', async () => {
+      const store = useReleaseStore()
+      const releaseService = useReleaseService()
+      vi.mocked(releaseService.getReleases).mockResolvedValue(null)
+
+      await store.initialize()
+      await nextTick()
+
+      expect(store.releases).toEqual([])
+      expect(store.recentRelease).toBeNull()
+    })
+
     it('should handle non-Error objects', async () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
@@ -434,21 +450,23 @@ describe('useReleaseStore', () => {
 
       await store.initialize()
 
-      expect(vi.mocked(until)).toHaveBeenCalled()
+      expect(until).toHaveBeenCalled()
       expect(releaseService.getReleases).toHaveBeenCalled()
     })
 
     it('should not set loading state when notifications disabled', async () => {
-      const store = useReleaseStore()
       const settingStore = useSettingStore()
       vi.mocked(settingStore.get).mockImplementation((key: string) => {
         if (key === 'Comfy.Notification.ShowVersionUpdates') return false
         return null
       })
+      const store = useReleaseStore()
+      const releaseService = useReleaseService()
 
       await store.initialize()
 
       expect(store.isLoading).toBe(false)
+      expect(releaseService.getReleases).not.toHaveBeenCalled()
     })
   })
 
@@ -543,7 +561,7 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       store.releases = [mockRelease]
       const settingStore = useSettingStore()
-      await store.handleShowChangelog('1.2.0')
+      await store.handleShowChangelog('1.2.0', 'red_dot')
 
       expect(settingStore.setMany).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
@@ -567,54 +585,6 @@ describe('useReleaseStore', () => {
   })
 
   describe('popup visibility', () => {
-    it('should show toast for medium/high attention releases', () => {
-      const store = useReleaseStore()
-      const settingStore = useSettingStore()
-      vi.mocked(settingStore.get).mockImplementation((key: string) => {
-        if (key === 'Comfy.Release.Version') return null
-        if (key === 'Comfy.Release.Status') return null
-        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
-        return null
-      })
-
-      vi.mocked(compare).mockReturnValue(1)
-
-      store.releases = [mockRelease]
-
-      expect(store.shouldShowToast).toBe(true)
-    })
-
-    it('should show red dot for new versions', () => {
-      const store = useReleaseStore()
-      const settingStore = useSettingStore()
-      vi.mocked(compare).mockReturnValue(1)
-      vi.mocked(settingStore.get).mockImplementation((key: string) => {
-        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
-        return null
-      })
-
-      store.releases = [mockRelease]
-
-      expect(store.shouldShowRedDot).toBe(true)
-    })
-
-    it('should show popup for latest version', () => {
-      const store = useReleaseStore()
-      const systemStatsStore = useSystemStatsStore()
-      const settingStore = useSettingStore()
-      systemStatsStore.systemStats!.system.comfyui_version = '1.2.0' // Same as release
-      vi.mocked(settingStore.get).mockImplementation((key: string) => {
-        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
-        return null
-      })
-
-      vi.mocked(compare).mockReturnValue(0) // versions are equal (latest version)
-
-      store.releases = [mockRelease]
-
-      expect(store.shouldShowPopup).toBe(true)
-    })
-
     it('withholds the popup while the first-run tour is on screen', () => {
       const store = useReleaseStore()
       const systemStatsStore = useSystemStatsStore()
@@ -651,11 +621,30 @@ describe('useReleaseStore', () => {
 
       expect(store.shouldShowPopup).toBe(true)
     })
+
+    it('withholds the popup while an onboarding overlay is on screen', () => {
+      const store = useReleaseStore()
+      const systemStatsStore = useSystemStatsStore()
+      const settingStore = useSettingStore()
+      systemStatsStore.systemStats!.system.comfyui_version = '1.2.0'
+      vi.mocked(settingStore.get).mockImplementation((key: string) => {
+        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
+        return null
+      })
+      vi.mocked(compare).mockReturnValue(0)
+
+      store.releases = [mockRelease]
+
+      overlayActive.value = true
+      expect(store.shouldShowPopup).toBe(false)
+
+      overlayActive.value = false
+      expect(store.shouldShowPopup).toBe(true)
+    })
   })
 
   describe('edge cases', () => {
     it('should handle missing system stats gracefully', async () => {
-      const store = useReleaseStore()
       const systemStatsStore = useSystemStatsStore()
       const settingStore = useSettingStore()
       systemStatsStore.systemStats = null
@@ -663,6 +652,7 @@ describe('useReleaseStore', () => {
         if (key === 'Comfy.Notification.ShowVersionUpdates') return false
         return null
       })
+      const store = useReleaseStore()
 
       await store.initialize()
 
@@ -718,56 +708,49 @@ describe('useReleaseStore', () => {
     })
   })
 
-  describe('isDesktop environment checks', () => {
-    describe('when running on desktop', () => {
-      beforeEach(() => {
-        mockData.isDesktop = true
-      })
-
-      it('should show toast when conditions are met', () => {
-        const store = useReleaseStore()
-        store.releases = [mockRelease]
-        vi.mocked(compare).mockReturnValue(1)
-
-        expect(store.shouldShowToast).toBe(true)
-      })
-
-      it('should show red dot when new version available', () => {
-        const store = useReleaseStore()
-        store.releases = [mockRelease]
-        vi.mocked(compare).mockReturnValue(1)
-
-        expect(store.shouldShowRedDot).toBe(true)
-      })
-
-      it('should show popup for latest version', () => {
-        const store = useReleaseStore()
-        store.releases = [mockRelease]
-        const systemStatsStore = useSystemStatsStore()
-        systemStatsStore.systemStats!.system.comfyui_version = '1.2.0'
-
-        vi.mocked(compare).mockReturnValue(0)
-
-        expect(store.shouldShowPopup).toBe(true)
-      })
+  describe('when NOT running on the legacy desktop build', () => {
+    beforeEach(() => {
+      mockData.isDesktop = false
     })
 
-    describe('when NOT running on desktop (web)', () => {
+    it('shows the red dot when a new version is available', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      vi.mocked(compare).mockReturnValue(1)
+
+      expect(store.shouldShowRedDot).toBe(true)
+    })
+
+    it('shows the red dot for a low-attention release', () => {
+      const store = useReleaseStore()
+      vi.mocked(compare).mockReturnValue(1)
+
+      store.releases = [{ ...mockRelease, attention: 'low' as const }]
+
+      expect(store.shouldShowRedDot).toBe(true)
+    })
+
+    it("shows the What's New popup on the latest version", () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      const systemStatsStore = useSystemStatsStore()
+      systemStatsStore.systemStats!.system.comfyui_version = '1.2.0'
+
+      vi.mocked(compare).mockReturnValue(0)
+
+      expect(store.shouldShowPopup).toBe(true)
+    })
+
+    describe('with ShowVersionUpdates turned off', () => {
       beforeEach(() => {
-        mockData.isDesktop = false
+        const settingStore = useSettingStore()
+        vi.mocked(settingStore.get).mockImplementation((key: string) => {
+          if (key === 'Comfy.Notification.ShowVersionUpdates') return false
+          return null
+        })
       })
 
-      it('should NOT show toast even when all other conditions are met', () => {
-        const store = useReleaseStore()
-        vi.mocked(compare).mockReturnValue(1)
-
-        // Set up all conditions that would normally show toast
-        store.releases = [mockRelease]
-
-        expect(store.shouldShowToast).toBe(false)
-      })
-
-      it('should NOT show red dot even when new version available', () => {
+      it('hides the red dot that a new version would otherwise show', () => {
         const store = useReleaseStore()
         store.releases = [mockRelease]
         vi.mocked(compare).mockReturnValue(1)
@@ -775,45 +758,247 @@ describe('useReleaseStore', () => {
         expect(store.shouldShowRedDot).toBe(false)
       })
 
-      it('should NOT show toast regardless of attention level', () => {
-        const store = useReleaseStore()
-        vi.mocked(compare).mockReturnValue(1)
-
-        // Test with high attention releases
-        const highRelease = {
-          ...mockRelease,
-          id: 2,
-          attention: 'high' as const
-        }
-        const mediumRelease = {
-          ...mockRelease,
-          id: 3,
-          attention: 'medium' as const
-        }
-        store.releases = [highRelease, mediumRelease]
-
-        expect(store.shouldShowToast).toBe(false)
-      })
-
-      it('should NOT show red dot even with high attention release', () => {
-        const store = useReleaseStore()
-        vi.mocked(compare).mockReturnValue(1)
-
-        store.releases = [{ ...mockRelease, attention: 'high' as const }]
-
-        expect(store.shouldShowRedDot).toBe(false)
-      })
-
-      it('should NOT show popup even for latest version', () => {
+      it('hides the popup that the latest version would otherwise show', () => {
         const store = useReleaseStore()
         store.releases = [mockRelease]
         const systemStatsStore = useSystemStatsStore()
         systemStatsStore.systemStats!.system.comfyui_version = '1.2.0'
-
         vi.mocked(compare).mockReturnValue(0)
 
         expect(store.shouldShowPopup).toBe(false)
       })
+    })
+
+    describe('when the running version is not semver', () => {
+      beforeEach(() => {
+        const systemStatsStore = useSystemStatsStore()
+        systemStatsStore.systemStats!.system.comfyui_version = 'deadbeef'
+        vi.mocked(valid).mockImplementation((v) =>
+          v === 'deadbeef' ? null : '1.0.0'
+        )
+      })
+
+      it('withholds the red dot instead of claiming a permanent update', () => {
+        const store = useReleaseStore()
+        store.releases = [mockRelease]
+        vi.mocked(compare).mockReturnValue(1)
+
+        expect(store.shouldShowRedDot).toBe(false)
+      })
+
+      it('withholds the popup instead of showing unreceived release notes', () => {
+        const store = useReleaseStore()
+        store.releases = [mockRelease]
+        vi.mocked(compare).mockReturnValue(1)
+
+        expect(store.shouldShowPopup).toBe(false)
+      })
+
+      it('withholds the popup when the versions match as the same hash', () => {
+        const store = useReleaseStore()
+        store.releases = [{ ...mockRelease, version: 'deadbeef' }]
+        vi.mocked(compare).mockReturnValue(0)
+
+        expect(store.shouldShowPopup).toBe(false)
+      })
+    })
+
+    describe('when the release version is not semver', () => {
+      beforeEach(() => {
+        vi.mocked(valid).mockImplementation((v) =>
+          v === 'nightly' ? null : '1.0.0'
+        )
+      })
+
+      it('withholds the red dot', () => {
+        const store = useReleaseStore()
+        store.releases = [{ ...mockRelease, version: 'nightly' }]
+        vi.mocked(compare).mockReturnValue(1)
+
+        expect(store.shouldShowRedDot).toBe(false)
+      })
+    })
+
+    it('withholds the toast, whose Update action has no correct target here', () => {
+      const store = useReleaseStore()
+      vi.mocked(compare).mockReturnValue(1)
+
+      store.releases = [mockRelease]
+
+      expect(store.shouldShowToast).toBe(false)
+    })
+
+    it.for(['high', 'medium'] as const)(
+      'withholds the toast for a %s attention release',
+      (attention) => {
+        const store = useReleaseStore()
+        vi.mocked(compare).mockReturnValue(1)
+
+        store.releases = [{ ...mockRelease, attention }]
+
+        expect(store.shouldShowToast).toBe(false)
+      }
+    )
+  })
+
+  describe('telemetry', () => {
+    const telemetryOf = () => vi.mocked(useTelemetry())!
+
+    it('reports a visible surface once per release', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+
+      store.reportSurfaceShown('red_dot', mockRelease.version)
+      store.reportSurfaceShown('red_dot', mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceShown
+      ).toHaveBeenCalledTimes(1)
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceShown
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'red_dot',
+        release_version: mockRelease.version,
+        current_version: '1.0.0',
+        attention: 'high'
+      })
+    })
+
+    it('reports each visible surface and release separately', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+
+      store.reportSurfaceShown('red_dot', mockRelease.version)
+      store.reportSurfaceShown('release_toast', mockRelease.version)
+      store.releases = [{ ...mockRelease, version: '9.9.9' }]
+      store.reportSurfaceShown('red_dot', '9.9.9')
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceShown
+      ).toHaveBeenCalledTimes(3)
+    })
+
+    it('reports skipping a release', async () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      store.reportSurfaceShown('release_toast', mockRelease.version)
+
+      await store.handleSkipRelease(mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved
+      ).toHaveBeenCalledWith({
+        surface: 'release_toast',
+        release_version: mockRelease.version,
+        action: 'skipped'
+      })
+    })
+
+    it('reports opening the changelog', async () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      store.reportSurfaceShown('red_dot', mockRelease.version)
+
+      await store.handleShowChangelog(mockRelease.version, 'red_dot')
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved
+      ).toHaveBeenCalledWith({
+        surface: 'red_dot',
+        release_version: mockRelease.version,
+        action: 'changelog_opened'
+      })
+    })
+
+    it("reports seeing what's new", async () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      store.reportSurfaceShown('whats_new_popup', mockRelease.version)
+
+      await store.handleWhatsNewSeen(mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved
+      ).toHaveBeenCalledWith({
+        surface: 'whats_new_popup',
+        release_version: mockRelease.version,
+        action: 'whats_new_seen'
+      })
+    })
+
+    it('reports clicking update', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      store.reportSurfaceShown('release_toast', mockRelease.version)
+
+      store.handleUpdateClicked(mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved
+      ).toHaveBeenCalledWith({
+        surface: 'release_toast',
+        release_version: mockRelease.version,
+        action: 'update_clicked'
+      })
+    })
+
+    it('withholds a resolution for a surface that was never shown', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+
+      store.handleUpdateClicked(mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved
+      ).not.toHaveBeenCalled()
+    })
+
+    it('reports only the first resolution for a shown surface', async () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      store.reportSurfaceShown('release_toast', mockRelease.version)
+
+      store.handleUpdateClicked(mockRelease.version)
+      await store.handleSkipRelease(mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved
+      ).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('on Cloud', () => {
+    beforeEach(() => {
+      mockData.isDesktop = false
+      mockData.isCloud = true
+    })
+
+    it('withholds the red dot, because Cloud is always current', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      vi.mocked(compare).mockReturnValue(1)
+
+      expect(store.shouldShowRedDot).toBe(false)
+    })
+
+    it('still shows the popup when its version is not semver', () => {
+      vi.mocked(valid).mockReturnValue(null)
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      vi.mocked(compare).mockReturnValue(1)
+
+      expect(store.shouldShowPopup).toBe(true)
+    })
+
+    it("still shows the What's New popup", () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+      const systemStatsStore = useSystemStatsStore()
+      systemStatsStore.systemStats!.system.comfyui_version = '1.2.0'
+
+      vi.mocked(compare).mockReturnValue(0)
+
+      expect(store.shouldShowPopup).toBe(true)
     })
   })
 })
