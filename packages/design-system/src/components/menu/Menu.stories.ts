@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { fn } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -66,6 +66,24 @@ export const FilteredSubmenu: Story = {
         }
       }
     ]
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Open menu' })
+    )
+    await userEvent.hover(
+      await body.findByRole('menuitem', { name: 'Add Node' })
+    )
+    await userEvent.type(
+      await body.findByRole('searchbox', { name: 'Search Nodes' }),
+      'vae'
+    )
+    await waitFor(async () => {
+      await expect(
+        body.getAllByRole('menuitem').map((item) => item.textContent.trim())
+      ).toEqual(['Add Node', 'Load VAE', 'VAE Decode'])
+    })
   }
 }
 
