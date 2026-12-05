@@ -8784,7 +8784,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(sent).toBe(true)
     expect(postMessage).toHaveBeenCalledOnce()
-    expect(postMessage.mock.calls[0][1]).toMatchObject({ workflowId: 'wf-new' })
+    expect(postMessage.mock.calls[0][1]).toMatchObject({
+      workflowId: 'wf-new'
+    })
     expect(adopted).toHaveBeenCalledWith(
       'wf-new',
       expect.objectContaining({
@@ -17795,6 +17797,131 @@ describe('useAgentSession discardThread', () => {
     session.reportWorkflowBound('wf-fg', null, 'restored')
     expect(trackWorkflowBound).not.toHaveBeenCalled()
 
+    session.stop()
+  })
+})
+
+describe('an approval ask that lands after the panel dropped its turn', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(reportError).mockClear()
+  })
+
+  const askRows = (withAsk: boolean): AgentMessages => {
+    const assistant: AgentMessages[number] = {
+      ...historyRow(2, 'assistant', 'turn-x', '', 'msg-1'),
+      content: {},
+      status: 'streaming'
+    }
+    if (withAsk)
+      assistant.pending_ask = {
+        message_id: 'msg-1',
+        ask_id: 'turn-1:call-1',
+        kind: 'run_approval',
+        context: { workflow_id: 'workflow-1' },
+        prompt: 'Run it?',
+        options: [
+          { id: 'run', label: 'Run' },
+          { id: 'cancel', label: 'Cancel' }
+        ],
+        min_selections: 1,
+        max_selections: 1,
+        allow_other: false
+      }
+    return [historyRow(1, 'user', 'turn-x', 'go'), assistant]
+  }
+
+  const approvalCards = () =>
+    useAgentConversationStore()
+      .messages.flatMap((message) => message.parts)
+      .filter((part) => part.type === 'runApproval')
+
+  async function remountPanel(rest: AgentRestClient) {
+    const events = fakeEvents()
+    const first = useAgentSession({ rest: fakeRest(), events: events.source })
+    first.start()
+    await first.sendMessage('go')
+    first.stop()
+    await Promise.resolve()
+    const second = useAgentSession({ rest, events: events.source })
+    second.start()
+    return { events, session: second }
+  }
+
+  it.for([
+    { saved: 'already names the ask', withAsk: true },
+    { saved: 'predates the ask', withAsk: false }
+  ])(
+    'shows one answerable card when the reply being loaded $saved',
+    async ({ withAsk }) => {
+      let release: (rows: AgentMessages) => void = () => {}
+      const getMessages = vi.fn(
+        () =>
+          new Promise<AgentMessages>((resolve) => {
+            release = resolve
+          })
+      )
+      const { events, session } = await remountPanel(fakeRest({ getMessages }))
+      await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
+
+      events.emit(runApproval('msg-1'))
+      release(askRows(withAsk))
+
+      await vi.waitFor(() => expect(approvalCards()).toHaveLength(1))
+      session.stop()
+    }
+  )
+
+  it('restores a lost ask when its chat is reopened, then takes a follow-up', async () => {
+    let parked = false
+    const rest = fakeRest({
+      getMessages: vi.fn(async () => (parked ? askRows(true) : [])),
+      answerAsk: vi.fn(async (): Promise<AgentAnswerAccepted> => ({
+        status: 'answered',
+        selected: ['run']
+      }))
+    })
+    const events = fakeEvents()
+    const first = useAgentSession({ rest, events: events.source })
+    first.start()
+    await first.sendMessage('go')
+    first.newChat()
+    first.stop()
+    await Promise.resolve()
+    const session = useAgentSession({ rest, events: events.source })
+    session.start()
+
+    parked = true
+    events.emit(runApproval('msg-1'))
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'failure_delivering_agent_approval_ask',
+        tags: expect.objectContaining({ departed_by: 'panel-teardown' })
+      })
+    )
+
+    await session.loadThread('th-1')
+    expect(approvalCards()).toHaveLength(1)
+    useAgentConversationStore().recordApprovalShown(
+      'turn-1:call-1',
+      'msg-1',
+      Date.now()
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'agent_undeliverable_approval_ask_shown'
+      })
+    )
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+    events.emit(askResolved('msg-1'))
+    events.emit(done('msg-1'))
+    await session.sendMessage('again')
+
+    expect(rest.answerAsk).toHaveBeenCalledOnce()
+    expect(rest.postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
 })
