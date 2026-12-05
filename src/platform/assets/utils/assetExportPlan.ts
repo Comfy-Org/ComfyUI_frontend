@@ -3,6 +3,7 @@ import type { CreateAssetExportData } from '@comfyorg/ingest-types'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetType } from '@comfyorg/assets-core/metadata'
+import { getHistoryOutputSource } from '@/platform/assets/composables/historyOutputRequests'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 
 export function hasGroupedAssetOutputs(assets: AssetItem[]): boolean {
@@ -18,23 +19,29 @@ export async function expandAssetsForDownload(assets: AssetItem[]) {
       if (!hasGroupedAssetOutputs([asset])) return [asset]
       const metadata = getOutputAssetMetadata(asset.user_metadata)
       if (!metadata) return [asset]
+      const requireComplete = !!getHistoryOutputSource(metadata)
       try {
         const resolved = await resolveOutputAssetItems(metadata, {
-          createdAt: asset.created_at
+          createdAt: asset.created_at,
+          ...(requireComplete ? { requireComplete } : {})
         })
-        return resolved.length > 0 ? resolved : [asset]
+        if (resolved.length > 0) return resolved
+        return requireComplete ? undefined : [asset]
       } catch (error) {
         console.error('Failed to expand grouped asset for download:', error)
-        return [asset]
+        return requireComplete ? undefined : [asset]
       }
     })
   )
+  if (expanded.some((items) => items === undefined)) return undefined
   const seen = new Set<string>()
-  return expanded.flat().filter((asset) => {
-    if (seen.has(asset.id)) return false
-    seen.add(asset.id)
-    return true
-  })
+  return expanded
+    .flatMap((items) => items ?? [])
+    .filter((asset) => {
+      if (seen.has(asset.id)) return false
+      seen.add(asset.id)
+      return true
+    })
 }
 
 export function buildAssetExportRequest(
