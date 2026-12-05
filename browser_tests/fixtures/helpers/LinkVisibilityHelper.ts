@@ -253,6 +253,41 @@ export class LinkVisibilityHelper {
     }
   }
 
+  async keepingCamera(action: () => Promise<void>): Promise<void> {
+    const { page } = this.comfyPage
+    const camera = await page.evaluate(() => {
+      const { scale, offset } = window.app!.canvas.ds
+      return { scale, offset: [offset[0], offset[1]] as const }
+    })
+    await action()
+    await page.evaluate(({ scale, offset }) => {
+      const canvas = window.app!.canvas
+      canvas.ds.stopAnimation()
+      canvas.ds.scale = scale
+      canvas.ds.offset[0] = offset[0]
+      canvas.ds.offset[1] = offset[1]
+      canvas.setDirty(true, true)
+    }, camera)
+    await this.comfyPage.nextFrame()
+  }
+
+  async isNodeCenteredInView(nodeId: NodeId): Promise<boolean> {
+    return this.comfyPage.page.evaluate((nodeId) => {
+      const canvas = window.app!.canvas
+      const node = canvas.graph?.getNodeById(nodeId)
+      if (!node) return false
+      const [x, y] = canvas.ds.convertOffsetToCanvas([
+        node.pos[0] + node.size[0] / 2,
+        node.pos[1] + node.size[1] / 2
+      ])
+      const { clientWidth, clientHeight } = canvas.canvas
+      return (
+        Math.abs(x / clientWidth - 0.5) < 0.2 &&
+        Math.abs(y / clientHeight - 0.5) < 0.2
+      )
+    }, nodeId)
+  }
+
   async getOutputNames(nodeId: NodeId): Promise<unknown> {
     const workflow = await this.comfyPage.workflow.getExportedWorkflow()
     return workflow.nodes.find((node) => String(node.id) === String(nodeId))

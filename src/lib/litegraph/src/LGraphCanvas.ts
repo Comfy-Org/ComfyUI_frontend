@@ -109,12 +109,7 @@ import { LGraphNode } from './LGraphNode'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
-import {
-  inputHasLink,
-  nodeLinkIds,
-  outputLinks,
-  slotLinkIds
-} from './node/slotLinks'
+import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
@@ -141,7 +136,6 @@ import {
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
-  getSlotLinksToHide,
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
@@ -149,7 +143,7 @@ import {
   showLink,
   showLinks
 } from './canvas/linkVisibility'
-import { getNamedLinkCanvasMenu } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { getSlotLinkCanvasMenu } from '@/core/graph/namedOutputs/namedOutputMenu'
 import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
@@ -8697,38 +8691,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (node.getSlotMenuOptions) {
           menu_info = node.getSlotMenuOptions(slot)
         } else {
-          const slotConnected = slot.output
-            ? node.isOutputConnected(slot.slot)
-            : node.isInputConnected(slot.slot)
-          if (slotConnected) {
-            menu_info.push({ content: 'Disconnect Links', slot })
-          }
-
           const { graph } = node
           if (graph) {
-            const scope = graphScopeOf(graph)
-            const direction = slot.output ? 'output' : 'input'
-            const linksToHide = () =>
-              getSlotLinksToHide(
-                scope,
-                direction,
-                slotLinkIds(graph, node.id, direction, slot.slot)
-              )
-            const toHide = linksToHide()
-            if (toHide) {
-              menu_info.push({
-                content: toHide.label,
-                callback: () => {
-                  const current = linksToHide()
-                  if (current) hideLinks(this, scope, current.linkIds)
-                }
-              })
-            }
             menu_info.push(
-              ...getNamedLinkCanvasMenu(
+              ...getSlotLinkCanvasMenu(
                 this,
                 graph,
-                { node, slot: slot.slot, direction },
+                {
+                  node,
+                  slot: slot.slot,
+                  direction: slot.output ? 'output' : 'input'
+                },
                 event
               )
             )
@@ -8849,23 +8822,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           node.removeInput(info.slot)
         } else if (info.output) {
           node.removeOutput(info.slot)
-        }
-        node.graph.afterChange()
-        return
-      } else if (v.content == 'Disconnect Links') {
-        if (!node?.graph) throw new NullGraphError()
-
-        const info = v.slot
-        if (!info)
-          throw new TypeError(
-            'Found-slot info was null when processing context menu.'
-          )
-
-        node.graph.beforeChange()
-        if (info.output) {
-          node.disconnectOutput(info.slot)
-        } else if (info.input) {
-          node.disconnectInput(info.slot, true)
         }
         node.graph.afterChange()
         return

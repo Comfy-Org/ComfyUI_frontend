@@ -145,6 +145,13 @@ function getters(graph: LGraph, { node, slot, label }: NamedSlot): LLink[] {
   )
 }
 
+/** The name a getter gets: the label of a hidden link, or undefined for any other link. */
+export function getterLabel(graph: LGraph, link: LLink): string | undefined {
+  return labelOf(
+    useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+  )
+}
+
 /** Whether a hidden link is a getter of a name its output no longer holds, like a Get node whose Set node is gone. */
 export function isUnboundGetter(
   graph: LGraph,

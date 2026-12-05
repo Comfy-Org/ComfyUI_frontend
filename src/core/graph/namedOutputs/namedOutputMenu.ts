@@ -1,17 +1,40 @@
-import { groupBy } from 'es-toolkit'
+import { groupBy, partition } from 'es-toolkit'
+import { truncate } from 'es-toolkit/compat'
 
-import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LLink
+} from '@comfyorg/graph-model/entityRegistry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 import type { MenuOption, SubMenuOption } from '@/composables/graph/menuOption'
 import { t } from '@/i18n'
+import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
+import {
+  clearLinkSelection,
+  deleteSocketLinks,
+  getLinkDestinations
+} from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSlotLinksToHide,
+  hideLinks,
+  showLinks
+} from '@/lib/litegraph/src/canvas/linkVisibility'
 import type {
   LinkMutationHost,
   LinkRenameHost
 } from '@/lib/litegraph/src/canvas/linkVisibility'
-import { inputHasLink } from '@/lib/litegraph/src/node/slotLinks'
+import {
+  inputHasLink,
+  slotLinkIds,
+  slotLinks
+} from '@/lib/litegraph/src/node/slotLinks'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 import {
@@ -19,6 +42,7 @@ import {
   defaultOutputLabel,
   getOutputLabels,
   getSetterCandidateNames,
+  getterLabel,
   removeOutputName,
   setOutputName,
   makeSetter
@@ -30,7 +54,7 @@ function slotLabel(slot: INodeSlot): string {
 }
 
 function nodeLabel(node: LGraphNode): string {
-  return `${node.title} #${node.id}`
+  return `${truncate(node.title, { length: 28, omission: '…' })} #${node.id}`
 }
 
 function byLabel(a: { label: string }, b: { label: string }): number {
@@ -127,7 +151,9 @@ function picker(
     | 'connectNamedOutput'
     | 'connectToInput'
     | 'makeSetter'
-    | 'removeOutputName',
+    | 'removeOutputName'
+    | 'goToGetters'
+    | 'goToLinkedNode',
   label: string,
   icon: string,
   submenu: SubMenuOption[]
@@ -142,11 +168,170 @@ function picker(
   }
 }
 
-/** Slot menu options for connecting by name and naming outputs; `promptName` asks for a name, resolving null on cancel. */
-export function getNamedLinkSlotOptions(
+type SlotLinks = SlotRef & { direction: SlotDirection }
+
+type SocketRef = { nodeId: NodeId; slot: number; direction: SlotDirection }
+
+/** How a slot's link section asks for a name, resolving null on cancel, and frames a node at the far end of the socket's links. */
+export interface SlotLinkOptionsHost {
+  promptName: (current: string) => Promise<string | null>
+  goTo: (socket: SocketRef, nodeId: NodeId) => void
+}
+
+function destinationLabel(end: LinkEnd): string {
+  switch (end.kind) {
+    case 'subgraphInputs':
+      return t('selectionToolbox.linkDestinations.subgraphInputs')
+    case 'subgraphOutputs':
+      return t('selectionToolbox.linkDestinations.subgraphOutputs')
+    case 'node':
+      return nodeLabel(end.node)
+  }
+}
+
+function destinationPicker(
+  graph: LGraph,
+  links: readonly LLink[],
+  slot: SlotLinks,
+  goTo: (nodeId: NodeId) => void
+): SubMenuOption[] {
+  return getLinkDestinations(graph, links, slot.direction).map((end) => ({
+    label: destinationLabel(end),
+    action: () => goTo(end.node.id)
+  }))
+}
+
+function getterPicker(
+  graph: LGraph,
+  getters: readonly LLink[],
+  slot: SlotLinks,
+  goTo: (nodeId: NodeId) => void
+): SubMenuOption[] {
+  const byName = Object.entries(
+    groupBy(getters, (link) => getterLabel(graph, link) ?? '')
+  )
+  if (byName.length === 1) return destinationPicker(graph, getters, slot, goTo)
+  return byName
+    .map(([label, links]) => ({
+      label,
+      submenu: destinationPicker(graph, links, slot, goTo)
+    }))
+    .sort(byLabel)
+}
+
+function goToOptions(
+  graph: LGraph,
+  links: readonly LLink[],
+  slot: SlotLinks,
+  goTo: (nodeId: NodeId) => void
+): MenuOption[] {
+  const icon = 'icon-[lucide--locate]'
+  const [getters, plain] = partition(
+    links,
+    (link) => getterLabel(graph, link) !== undefined
+  )
+  const options: MenuOption[] = []
+  if (getters.length) {
+    const submenu = getterPicker(graph, getters, slot, goTo)
+    options.push(
+      slot.direction === 'input'
+        ? {
+            id: 'goToSetter',
+            label: t('contextMenu.Go to Setter'),
+            icon,
+            action: submenu[0]?.action
+          }
+        : picker('goToGetters', t('contextMenu.Getters'), icon, submenu)
+    )
+  }
+  const destinations = destinationPicker(graph, plain, slot, goTo)
+  if (destinations.length === 1)
+    options.push({
+      id: 'goToLinkedNode',
+      label: t('selectionToolbox.linkDestinations.goTo', {
+        node: destinations[0].label
+      }),
+      icon,
+      action: destinations[0].action
+    })
+  else if (destinations.length)
+    options.push(
+      picker(
+        'goToLinkedNode',
+        t('selectionToolbox.linkDestinations.goToLinkedNode'),
+        icon,
+        destinations
+      )
+    )
+  return options
+}
+
+function linkOptions(
   host: LinkMutationHost,
   graph: LGraph,
-  slot: SlotRef & { direction: SlotDirection },
+  slot: SlotLinks,
+  navigate: SlotLinkOptionsHost['goTo']
+): MenuOption[] {
+  const links = slotLinks(graph, slot.node.id, slot.direction, slot.slot)
+  if (!links.length) return []
+  const socket = {
+    nodeId: slot.node.id,
+    slot: slot.slot,
+    direction: slot.direction
+  }
+  const goTo = (nodeId: NodeId) => navigate(socket, nodeId)
+  const scope = graphScopeOf(graph)
+  const linkIds = () =>
+    slotLinkIds(graph, slot.node.id, slot.direction, slot.slot)
+  const linksToHide = () => getSlotLinksToHide(scope, slot.direction, linkIds())
+  const toHide = linksToHide()
+  const showLabel = slot.direction === 'output' ? 'Show Links' : 'Show Link'
+  return [
+    ...goToOptions(graph, links, slot, goTo),
+    toHide
+      ? {
+          id: 'hideSlotLinks',
+          label: toHide.label,
+          icon: 'icon-[lucide--eye-off]',
+          action: () => {
+            const current = linksToHide()
+            if (!current) return
+            hideLinks(host, scope, current.linkIds)
+            clearLinkSelection()
+          }
+        }
+      : {
+          id: 'showSlotLinks',
+          label: t(`contextMenu.${showLabel}`),
+          icon: 'icon-[lucide--eye]',
+          action: () => showLinks(host, scope, linkIds())
+        },
+    {
+      id: 'disconnectSlotLinks',
+      label: t('contextMenu.Disconnect Links'),
+      icon: 'icon-[lucide--trash-2]',
+      action: () => deleteSocketLinks(host, graph, socket)
+    }
+  ]
+}
+
+/** A slot's link section, shared by its action bar and context menus: go to the far ends, show or hide, disconnect, and connect by name. */
+export function getSlotLinkOptions(
+  host: LinkMutationHost,
+  graph: LGraph,
+  slot: SlotLinks,
+  { promptName, goTo }: SlotLinkOptionsHost
+): MenuOption[] {
+  return [
+    ...linkOptions(host, graph, slot, goTo),
+    ...namedLinkOptions(host, graph, slot, promptName)
+  ]
+}
+
+function namedLinkOptions(
+  host: LinkMutationHost,
+  graph: LGraph,
+  slot: SlotLinks,
   promptName: (current: string) => Promise<string | null>
 ): MenuOption[] {
   const ref = { node: slot.node, slot: slot.slot }
@@ -216,26 +401,32 @@ function toCanvasMenu(
           has_submenu: true,
           submenu: { options: toCanvasMenu(submenu) }
         }
-      : { content: label, callback: action }
+      : {
+          content: label,
+          callback:
+            action &&
+            (() => {
+              action()
+            })
+        }
   )
 }
 
-/** The named-link slot options as classic canvas menu entries, prompting with the canvas. */
-export function getNamedLinkCanvasMenu(
-  canvas: LinkRenameHost,
+/** The slot link section as classic canvas menu entries: prompts with the canvas and asks the app to frame destinations. */
+export function getSlotLinkCanvasMenu(
+  canvas: LinkRenameHost & Pick<LGraphCanvas, 'dispatch'>,
   graph: LGraph,
-  slot: SlotRef & { direction: SlotDirection },
+  slot: SlotLinks,
   event: CanvasPointerEvent
 ): IContextMenuValue[] {
   return toCanvasMenu(
-    getNamedLinkSlotOptions(
-      canvas,
-      graph,
-      slot,
-      (current) =>
+    getSlotLinkOptions(canvas, graph, slot, {
+      promptName: (current) =>
         new Promise((resolve) =>
           canvas.prompt(t('contextMenu.Name Output'), current, resolve, event)
-        )
-    )
+        ),
+      goTo: (socket, nodeId) =>
+        canvas.dispatch('litegraph:go-to-link-destination', { socket, nodeId })
+    })
   )
 }

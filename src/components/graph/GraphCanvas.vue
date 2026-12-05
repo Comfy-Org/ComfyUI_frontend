@@ -181,6 +181,7 @@ import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvasEventMap } from '@/lib/litegraph/src/infrastructure/LGraphCanvasEventMap'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
@@ -197,6 +198,7 @@ import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/w
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -566,6 +568,16 @@ watch(
     }
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
     await useWorkflowService().reloadCurrentWorkflow()
+  }
+)
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+useEventListener(
+  () => canvasStore.canvas?.canvas,
+  'litegraph:go-to-link-destination',
+  ({
+    detail
+  }: CustomEvent<LGraphCanvasEventMap['litegraph:go-to-link-destination']>) => {
+    goToSocketLinkDestination(detail.socket, detail.nodeId)
   }
 )
 useEventListener(

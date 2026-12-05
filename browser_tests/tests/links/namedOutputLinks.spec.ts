@@ -215,6 +215,30 @@ for (const { renderer, tag } of [
         await expectUndoSteps(18)
       })
 
+      await test.step('Getters and Go to Setter in the slot menus frame the far end of a named link', async () => {
+        await linkVisibility.keepingCamera(async () => {
+          await linkVisibility.openSlotMenu(loaderThree, 'output', 'CLIP')
+          await comfyPage.contextMenu.menuItem('Getters').click()
+          await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
+            'clip_alt',
+            'clip_one'
+          ])
+          await linkVisibility.chooseMenuPath(
+            'clip_one',
+            'CLIP Text Encode (Prompt) #5'
+          )
+          await softExpect
+            .poll(() => linkVisibility.isNodeCenteredInView(encodeTwo))
+            .toBe(true)
+          await linkVisibility.openSlotMenu(encodeTwo, 'input', 'clip')
+          await linkVisibility.chooseMenuPath('Go to Setter')
+          await softExpect
+            .poll(() => linkVisibility.isNodeCenteredInView(loaderThree))
+            .toBe(true)
+          await expectUndoSteps(18)
+        })
+      })
+
       await test.step('Show Links on each badge shows every noodle again, keeping the names', async () => {
         await linkVisibility.showLinksAtOutputBadge(loaderOne, clipSlot)
         await linkVisibility.showLinksAtOutputBadge(loaderThree, clipSlot)
@@ -295,6 +319,24 @@ for (const { renderer, tag } of [
           .poll(() => linkVisibility.getOutputNames(loaderThree))
           .toBeUndefined()
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(3)
+      })
+
+      await test.step('Go to Setter and Getters in the bar go between a getter and its setter', async () => {
+        await linkVisibility.clickSlot(encodeTwo, 'input', 'clip')
+        await toolbox.getByRole('button', { name: 'Go to Setter' }).click()
+        await expect
+          .poll(() => linkVisibility.isNodeCenteredInView(loaderOne))
+          .toBe(true)
+        await toolbox.getByRole('button', { name: 'Getters' }).click()
+        await comfyPage.page
+          .getByRole('menuitem', { name: 'CLIP Text Encode (Prompt) #5' })
+          .click()
+        await expect
+          .poll(() => linkVisibility.isNodeCenteredInView(encodeTwo))
+          .toBe(true)
+        await expect(
+          toolbox.getByRole('button', { name: 'Go to Setter' })
+        ).toBeVisible()
       })
     })
   })

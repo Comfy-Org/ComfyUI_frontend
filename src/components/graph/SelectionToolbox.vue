@@ -22,9 +22,11 @@
           />
           <div v-else class="flex h-8 gap-1">
             <template v-if="hasLinkSelection">
-              <NamedLinkActions :options="namedLinkOptions" />
-              <template v-if="hasSelectedLinks">
-                <VerticalDivider v-if="namedLinkOptions.length" />
+              <SlotLinkActions
+                v-if="slotLinkOptions.length"
+                :options="slotLinkOptions"
+              />
+              <template v-else-if="hasSelectedLinks">
                 <LinkDestinationButton />
                 <ToolboxButton
                   v-if="linksHidden"
@@ -173,8 +175,8 @@ import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
-import NamedLinkActions from '@/components/graph/selectionToolbox/NamedLinkActions.vue'
 import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
+import SlotLinkActions from '@/components/graph/selectionToolbox/SlotLinkActions.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
@@ -184,7 +186,7 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { getNamedLinkSlotOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { getSlotLinkOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
 import {
   areSelectedLinksHidden,
   getSelectedLinkIds,
@@ -193,6 +195,7 @@ import {
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
@@ -213,6 +216,7 @@ const linkSelectionStore = useLinkSelectionStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const { frameNodes } = useFrameNodes()
 const { isRefreshable, refreshSelected } = useRefreshableSelection()
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
 
 const toolboxRef = ref<HTMLElement | undefined>()
 const lift = ref(0)
@@ -326,19 +330,17 @@ watch(visible, (shown) => {
   if (!shown) answerNamePrompt(null)
 })
 
-const namedLinkOptions = computed(() => {
+const slotLinkOptions = computed(() => {
   const canvas = canvasStore.canvas
   const graph = canvas?.graph
   const socket =
     linkSelectionStore.selection && graph && getSelectedSocket(graph)
   if (!canvas || !graph || !socket) return []
-  return getNamedLinkSlotOptions(
-    canvas,
-    graph,
-    socket,
-    (current) =>
-      new Promise((resolve) => (namePrompt.value = { current, resolve }))
-  )
+  return getSlotLinkOptions(canvas, graph, socket, {
+    promptName: (current) =>
+      new Promise((resolve) => (namePrompt.value = { current, resolve })),
+    goTo: goToSocketLinkDestination
+  })
 })
 
 const linksHidden = computed(() => {

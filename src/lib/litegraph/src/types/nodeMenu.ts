@@ -1,6 +1,11 @@
 export const NODE_MENU_SECTIONS = {
   slot: [
+    'goToSetter',
+    'goToGetters',
+    'goToLinkedNode',
     'hideSlotLinks',
+    'showSlotLinks',
+    'disconnectSlotLinks',
     'nameOutput',
     'connectNamedOutput',
     'connectToInput',

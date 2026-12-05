@@ -18,7 +18,7 @@ import {
   createMockCanvasRenderingContext2D
 } from '@/utils/__tests__/canvasTestUtils'
 
-import { getNamedLinkSlotOptions } from './namedOutputMenu'
+import { getSlotLinkOptions } from './namedOutputMenu'
 import {
   connectWithHiddenLink,
   getOutputLabels,
@@ -47,13 +47,14 @@ function pickerLabels(
   node: LGraphNode,
   direction: 'input' | 'output'
 ): unknown[] {
-  const options = getNamedLinkSlotOptions(
+  const options = getSlotLinkOptions(
     createHost(),
     graph,
     { node, slot: 0, direction },
-    () => Promise.resolve(null)
+    { promptName: () => Promise.resolve(null), goTo: vi.fn() }
   )
-  return labels(options.find(({ hasSubmenu }) => hasSubmenu)?.submenu)
+  const id = direction === 'input' ? 'connectNamedOutput' : 'connectToInput'
+  return labels(options.find((option) => option.id === id)?.submenu)
 }
 
 function nameOf(graph: LGraph, node: LGraphNode, slot = 0) {
@@ -400,11 +401,11 @@ describe('named outputs', () => {
         { node: encoder, slot: 0 }
       )
     const events: string[] = []
-    const makeSetterOption = getNamedLinkSlotOptions(
+    const makeSetterOption = getSlotLinkOptions(
       createHost(events),
       graph,
       { node: target, slot: 1, direction: 'output' },
-      () => Promise.resolve(null)
+      { promptName: () => Promise.resolve(null), goTo: vi.fn() }
     ).find(({ id }) => id === 'makeSetter')
 
     expect(labels(makeSetterOption?.submenu)).toEqual([
@@ -426,6 +427,66 @@ describe('named outputs', () => {
       { output_1: [{ name: 'clip_one#1', label: 'clip_one' }] }
     ])
     expect(events).toEqual(['before', 'after'])
+  })
+
+  it('leads the slot link section with Go to Setter on a getter and Getters grouped by name on its output, beside the plain links', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['CLIP'], 'Loader')
+    const [first, second, third, plain] = [1, 2, 3, 4].map((n) =>
+      createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
+    )
+    const output = { node: source, slot: 0 }
+    setOutputName(createHost(), graph, output, 'clip_b')
+    connectWithHiddenLink(createHost(), graph, output, { node: first, slot: 0 })
+    connectWithHiddenLink(createHost(), graph, output, { node: third, slot: 0 })
+    setOutputName(createHost(), graph, output, 'clip_a')
+    connectWithHiddenLink(
+      createHost(),
+      graph,
+      output,
+      { node: second, slot: 0 },
+      'clip_a'
+    )
+    source.connect(0, plain, 0)
+    const goTo = vi.fn()
+    const options = (node: LGraphNode, direction: 'input' | 'output') =>
+      getSlotLinkOptions(
+        createHost(),
+        graph,
+        { node, slot: 0, direction },
+        { promptName: () => Promise.resolve(null), goTo }
+      )
+    const section = (node: LGraphNode, direction: 'input' | 'output') =>
+      options(node, direction).map(({ id, label, submenu }) =>
+        submenu ? { [`${id}: ${label}`]: labels(submenu) } : `${id}: ${label}`
+      )
+
+    expect(section(source, 'output').slice(0, 4)).toEqual([
+      {
+        'goToGetters: Getters': [
+          { clip_a: [`Encode 2 #${second.id}`] },
+          { clip_b: [`Encode 1 #${first.id}`, `Encode 3 #${third.id}`] }
+        ]
+      },
+      `goToLinkedNode: Go to Encode 4 #${plain.id}`,
+      'hideSlotLinks: Hide Links',
+      'disconnectSlotLinks: Disconnect Links'
+    ])
+    expect(section(first, 'input').slice(0, 3)).toEqual([
+      'goToSetter: Go to Setter',
+      'showSlotLinks: Show Link',
+      'disconnectSlotLinks: Disconnect Links'
+    ])
+    expect(section(plain, 'input').slice(0, 1)).toEqual([
+      `goToLinkedNode: Go to Loader #${source.id}`
+    ])
+
+    options(first, 'input')[0].action?.()
+
+    expect(goTo).toHaveBeenCalledWith(
+      { nodeId: first.id, slot: 0, direction: 'input' },
+      source.id
+    )
   })
 
   it('draws a nametag at a named output only while no hidden link shows its name', () => {
