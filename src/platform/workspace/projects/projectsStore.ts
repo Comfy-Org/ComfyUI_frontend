@@ -35,7 +35,10 @@ export const useProjectsStore = defineStore('projects', () => {
   const quota = shallowRef<ProjectQuota | null>(null)
   const selectedProjectId = ref<string | undefined>()
 
-  watch(selectedProjectId, setSelectedProjectId, { immediate: true })
+  watch(selectedProjectId, setSelectedProjectId, {
+    immediate: true,
+    flush: 'sync'
+  })
 
   let latestRequest = 0
 

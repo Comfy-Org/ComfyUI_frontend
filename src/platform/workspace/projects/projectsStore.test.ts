@@ -13,7 +13,7 @@ import {
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { selectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -254,7 +254,7 @@ describe('useProjectsStore selection', () => {
     const store = await loadedStore()
 
     expect(store.selectedProject?.id).toBe('proj-default')
-    expect(selectedProjectId()).toBeUndefined()
+    expect(currentProjectId()).toBeUndefined()
   })
 
   it('sends the project chosen, and none again for the default', async () => {
@@ -263,12 +263,12 @@ describe('useProjectsStore selection', () => {
     store.select('proj-studio')
     await nextTick()
     expect(store.selectedProject?.id).toBe('proj-studio')
-    expect(selectedProjectId()).toBe('proj-studio')
+    expect(currentProjectId()).toBe('proj-studio')
 
     store.select('proj-default')
     await nextTick()
     expect(store.selectedProject?.id).toBe('proj-default')
-    expect(selectedProjectId()).toBeUndefined()
+    expect(currentProjectId()).toBeUndefined()
   })
 
   it('ignores a project that is not in the list', async () => {
@@ -277,7 +277,7 @@ describe('useProjectsStore selection', () => {
     store.select('proj-unknown')
     await nextTick()
 
-    expect(selectedProjectId()).toBeUndefined()
+    expect(currentProjectId()).toBeUndefined()
   })
 
   it('falls back to the default when the project leaves the list', async () => {
@@ -293,7 +293,7 @@ describe('useProjectsStore selection', () => {
     await store.load()
     await nextTick()
 
-    expect(selectedProjectId()).toBeUndefined()
+    expect(currentProjectId()).toBeUndefined()
   })
 
   it('falls back to the default when projects are not available', async () => {
@@ -306,7 +306,25 @@ describe('useProjectsStore selection', () => {
     await store.load()
     await nextTick()
 
-    expect(selectedProjectId()).toBeUndefined()
+    expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('falls back to the default when projects are turned off', async () => {
+    const store = await loadedStore()
+    store.select('proj-studio')
+
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+    await nextTick()
+
+    expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('sends the project as soon as it is chosen', async () => {
+    const store = await loadedStore()
+
+    store.select('proj-studio')
+
+    expect(currentProjectId()).toBe('proj-studio')
   })
 
   it('falls back to the default on a workspace switch', async () => {
@@ -316,6 +334,6 @@ describe('useProjectsStore selection', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
     await nextTick()
 
-    expect(selectedProjectId()).toBeUndefined()
+    expect(currentProjectId()).toBeUndefined()
   })
 })

@@ -1,6 +1,6 @@
 let selected: string | undefined
 
-export function selectedProjectId(): string | undefined {
+export function currentProjectId(): string | undefined {
   return selected
 }
 

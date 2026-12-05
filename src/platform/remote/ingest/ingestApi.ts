@@ -11,7 +11,7 @@ import {
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { createWebSessionAdapter } from './webSessionAdapter'
 import { attachCapabilityRevisionInterceptor } from './capabilityRevision'
-import { selectedProjectId } from './selectedProject'
+import { currentProjectId } from './selectedProject'
 import {
   NO_WORKSPACE_ACCESS,
   NoWorkspaceAccessError,
@@ -46,7 +46,7 @@ export function requireIngestApiAuth(): IngestApiAuth {
 }
 
 function projectHeaders(): Record<string, string> {
-  const projectId = selectedProjectId()
+  const projectId = currentProjectId()
   return projectId ? { 'X-Comfy-Project-ID': projectId } : {}
 }
 

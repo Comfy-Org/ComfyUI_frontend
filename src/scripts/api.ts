@@ -4,7 +4,7 @@ import type { FreeMemoryResult } from '@comfyorg/api-client/ComfyApi'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { selectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 
@@ -47,5 +47,5 @@ export const api = new ComfyApi({
   },
   featureFlagOverride,
   onFreeMemory: notifyFreeMemory,
-  projectId: selectedProjectId
+  projectId: currentProjectId
 })
