@@ -593,6 +593,46 @@ test.describe(
       await expect.poll(getTextHeight).toBeGreaterThan(initialText + 50)
     })
 
+    test('double-clicking a resize corner fits both the promoted textarea to its text and the promoted preview to its image', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'subgraphs/subgraph-with-promoted-preview-and-textarea'
+      )
+      await comfyPage.command.executeCommand('Comfy.QueuePrompt')
+      const host = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator('8'))
+      const image = host.imagePreview.getByRole('img')
+      await expect(image).toHaveCount(1, { timeout: 30_000 })
+      await expect
+        .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0)
+      const naturalAspectRatio = await image.evaluate(
+        (img: HTMLImageElement) => img.naturalWidth / img.naturalHeight
+      )
+      const getAspectRatio = () => boxAspectRatio(image)
+      await host
+        .widgetRow('value')
+        .getByRole('textbox')
+        .fill(
+          Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join(
+            '\n'
+          )
+        )
+
+      await host.resizeFromCorner('SE', 0, 150)
+      await expect
+        .poll(() => host.textareaLineFitError('value', 8))
+        .toBeGreaterThan(20)
+      await expect.poll(getAspectRatio).toBeLessThan(naturalAspectRatio - 0.1)
+
+      await host.getResizeHandle('NE').dblclick()
+
+      await expect
+        .poll(() => host.textareaLineFitError('value', 8))
+        .toBeLessThanOrEqual(1)
+      await expect.poll(getAspectRatio).toBeCloseTo(naturalAspectRatio, 1)
+    })
+
     test('each preview promoted to a subgraph node resizes on its own', async ({
       comfyPage
     }) => {
