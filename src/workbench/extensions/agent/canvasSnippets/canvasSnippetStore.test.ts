@@ -168,4 +168,19 @@ describe('canvas snippets of the main chat', () => {
 
     expect(badgeShows(store.snippets[0])).toBe(false)
   })
+
+  it('finds the active snippet for exactly these nodes, not a partial overlap or a read one', () => {
+    const store = useCanvasSnippetStore()
+    const snippet = store.ask('What does this do?', OUTPUT)
+
+    expect(store.activeFor(['9', '8'])?.id).toBe(snippet.id)
+    expect(store.activeFor(['8'])).toBeUndefined()
+    expect(store.activeFor(['8', '9', '3'])).toBeUndefined()
+
+    vi.advanceTimersByTime(10_000)
+    store.open(snippet.id, null)
+    store.shut()
+
+    expect(store.activeFor(['8', '9'])).toBeUndefined()
+  })
 })

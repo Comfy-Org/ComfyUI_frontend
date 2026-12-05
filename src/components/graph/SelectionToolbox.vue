@@ -134,7 +134,11 @@
                 :icon="command.icon"
                 @click="commandStore.execute(command.id)"
               />
-              <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
+              <AskAgentButton
+                v-if="canAskAgent"
+                :status="activeSnippet?.status"
+                @click="openAgentComposer"
+              />
               <ExecuteButton v-if="hasOutputNodesSelected" />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
@@ -271,7 +275,30 @@ watch(
   }
 )
 
+const activeSnippet = computed(() =>
+  DEV_CANVAS_SNIPPETS
+    ? snippetStore.activeFor(
+        selectedItems.value.flatMap((item) =>
+          isLGraphNode(item) ? [String(item.id)] : []
+        )
+      )
+    : undefined
+)
+
 function openAgentComposer(): void {
+  if (activeSnippet.value) {
+    const rect = toolboxRef.value
+      ?.querySelector('[data-testid="selection-toolbox-ask-agent"]')
+      ?.getBoundingClientRect()
+    snippetStore.open(
+      activeSnippet.value.id,
+      rect
+        ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+        : null,
+      { focus: true }
+    )
+    return
+  }
   agentComposerFromWidth.value =
     toolboxRef.value?.querySelector<HTMLElement>(
       '.selection-toolbox'

@@ -295,6 +295,8 @@ watch(
     await nextTick()
     const el = cardEl.value
     if (!el) return
+    if (store.focusReply)
+      el.querySelector<HTMLElement>('[contenteditable="true"]')?.focus()
     const from = store.openFrom ?? badgeBox(id)
     if (reducedMotion.value === 'reduce' || !from) {
       morph(el, [{ opacity: 0 }, { opacity: 1 }], FADE_MS)

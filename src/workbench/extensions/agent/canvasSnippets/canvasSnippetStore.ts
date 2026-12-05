@@ -79,6 +79,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
   const snippets = ref<CanvasSnippet[]>([])
   const openId = ref<string | null>(null)
   const openFrom = ref<SnippetScreenBox | null>(null)
+  const focusReply = ref(false)
   const hidesToolbox = ref(false)
   const highlightedTurnIds = ref<TurnId[]>([])
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -435,11 +436,24 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     highlightedTurnIds.value = []
   }
 
-  /** Opens a snippet's card, growing out of `from`: its badge, or the composer it was sent from. Opening it reads it. */
-  function open(id: string, from: SnippetScreenBox | null): void {
+  /** Opens a snippet's card, growing out of `from`: its badge, ✦, or the composer it was sent from. Opening it reads it. */
+  function open(
+    id: string,
+    from: SnippetScreenBox | null,
+    { focus = false }: { focus?: boolean } = {}
+  ): void {
     openId.value = id
     openFrom.value = from
+    focusReply.value = focus
     markRead(id)
+  }
+
+  /** The snippet still showing a badge for exactly these nodes, which ✦ reopens instead of starting a new ask. */
+  function activeFor(nodeIds: readonly string[]): CanvasSnippet | undefined {
+    const key = setKey(nodeIds)
+    return snippets.value.find(
+      (snippet) => setKey(snippet.nodeIds) === key && badgeShows(snippet)
+    )
   }
 
   /** Takes a queued message back out of the queue to edit it in its card; returns its text. */
@@ -467,6 +481,8 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     snippets,
     openId,
     openFrom,
+    focusReply,
+    activeFor,
     hidesToolbox,
     editQueued,
     open,
