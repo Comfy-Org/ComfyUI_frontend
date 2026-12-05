@@ -220,7 +220,7 @@ describe('DeploymentBuildActions', () => {
       usePlatformFrameStore().build = building
       const user = renderActions()
 
-      const link = screen.getByRole('link', { name: 'Building v4' })
+      const link = screen.getByRole('link', { name: /^Building v4/ })
       expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
         '/profile/builds/build-7/releases/rel-4'
       )
@@ -253,7 +253,7 @@ describe('DeploymentBuildActions', () => {
             ...building,
             stage: 'deploying',
             startedAt: Date.now() - 10 * 60_000,
-            progress: { step: 3, of: 6, at: Date.now() - 2 * 60_000 }
+            progress: { step: 3, of: 6 }
           }
         ]
       })
@@ -267,37 +267,37 @@ describe('DeploymentBuildActions', () => {
     })
 
     it('shows the step and time left of a build part way through', () => {
-      vi.useFakeTimers({ now: 10 * 60_000, toFake: ['Date'] })
+      vi.useFakeTimers({ now: 2 * 60_000, toFake: ['Date'] })
       usePlatformFrameStore().build = {
         ...building,
         startedAt: 0,
-        progress: { step: 3, of: 6, at: 8 * 60_000 }
+        progress: { step: 3, of: 6 }
       }
       renderActions()
 
       expect(screen.getByTestId('deployment-row-progress')).toHaveStyle({
         width: '33%'
       })
-      expect(screen.getByText('~14 min left')).toBeInTheDocument()
+      expect(screen.getByText('~10 min left')).toBeInTheDocument()
       vi.useRealTimers()
     })
 
     it('counts the time left down as the build runs', async () => {
       vi.useFakeTimers({
-        now: 10 * 60_000,
+        now: 2 * 60_000,
         toFake: ['Date', 'setInterval', 'clearInterval']
       })
       usePlatformFrameStore().build = {
         ...building,
         startedAt: 0,
-        progress: { step: 3, of: 6, at: 8 * 60_000 }
+        progress: { step: 3, of: 6 }
       }
       renderActions()
-      expect(screen.getByText('~14 min left')).toBeInTheDocument()
+      expect(screen.getByText('~10 min left')).toBeInTheDocument()
 
       await vi.advanceTimersByTimeAsync(4 * 60_000)
 
-      expect(screen.getByText('~10 min left')).toBeInTheDocument()
+      expect(screen.getByText('~6 min left')).toBeInTheDocument()
       vi.useRealTimers()
     })
 

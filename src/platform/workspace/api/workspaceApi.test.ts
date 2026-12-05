@@ -43,6 +43,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import type { IngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import { DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 const auth = {
   getWorkspaceAuthHeader: vi.fn<IngestApiAuth['getWorkspaceAuthHeader']>(),
   getFirebaseAuthHeader: vi.fn<IngestApiAuth['getFirebaseAuthHeader']>(),
@@ -953,7 +954,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/compatibility',
         { node_types: ['KSampler', 'Power Lora Loader (rgthree)'] },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS }
       )
       expect(result).toEqual(data)
     })

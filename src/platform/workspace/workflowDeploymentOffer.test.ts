@@ -34,6 +34,7 @@ interface OfferCase {
   when: string
   cloud?: DeploymentCompatibilityMark | null
   workflow?: CheckedWorkflow
+  failedCheckNodeTypes?: readonly string[]
   marks: Record<string, DeploymentCompatibilityMark | null>
   offer: { kind: string; ids?: string[] }
 }
@@ -43,6 +44,36 @@ const CASES: OfferCase[] = [
     when: 'the check has not answered',
     cloud: null,
     marks: { a: null, b: null },
+    offer: { kind: 'unchecked' }
+  },
+  {
+    when: 'the check could not answer, from the editor’s missing list',
+    cloud: null,
+    failedCheckNodeTypes: WORKFLOW.nodeTypes,
+    marks: { a: null, b: null },
+    offer: { kind: 'noneRunIt' }
+  },
+  {
+    when: 'the check for another workflow’s nodes could not answer',
+    cloud: null,
+    failedCheckNodeTypes: ['SaveImage'],
+    marks: { a: null, b: null },
+    offer: { kind: 'unchecked' }
+  },
+  {
+    when: 'the check could not answer and the only missing nodes are muted',
+    cloud: null,
+    failedCheckNodeTypes: ['SaveImage'],
+    workflow: { nodeTypes: ['SaveImage'], missingNodeTypes: ['BiRefNet'] },
+    marks: { a: null },
+    offer: { kind: 'unchecked' }
+  },
+  {
+    when: 'the check could not answer and the editor finds nothing missing',
+    cloud: null,
+    failedCheckNodeTypes: WORKFLOW.nodeTypes,
+    workflow: { ...WORKFLOW, missingNodeTypes: [] },
+    marks: { a: null },
     offer: { kind: 'unchecked' }
   },
   {
@@ -135,11 +166,18 @@ const CASES: OfferCase[] = [
 describe(workflowDeploymentOffer, () => {
   it.for(CASES)(
     'offers $offer.kind when $when',
-    ({ cloud = MISSING, workflow = WORKFLOW, marks, offer }) => {
+    ({
+      cloud = MISSING,
+      workflow = WORKFLOW,
+      failedCheckNodeTypes = null,
+      marks,
+      offer
+    }) => {
       const result = workflowDeploymentOffer(
         Object.keys(marks).map(deployment),
         (id) => (id === null ? cloud : (marks[id] ?? null)),
-        workflow
+        workflow,
+        { failedCheckNodeTypes }
       )
 
       expect({

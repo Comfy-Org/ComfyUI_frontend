@@ -3,6 +3,8 @@
     v-if="offer.kind === 'switch'"
     :choices="offer.choices"
     :missing="missing"
+    @create-clicked="trackBuildOfferClicked(shownAs('create'))"
+    @switch-clicked="trackBuildOfferClicked(shownAs('switch'))"
   />
   <CustomDeploymentCard
     v-else
@@ -11,12 +13,15 @@
     :offers-agent="false"
     :frame-request="NEW_DEPLOYMENT_FOR_WORKFLOW"
     :frame-entry="entry"
-    @platform-clicked="trackDeploymentLinkClicked('build_on_platform')"
+    @platform-clicked="createClicked"
   />
 </template>
 
 <script setup lang="ts">
-import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
+import type {
+  CustomDeploymentEntry,
+  CustomDeploymentOfferKind
+} from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -38,7 +43,12 @@ import {
   nodesNeedingDeployment
 } from '@/platform/workspace/missingForDeployment'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
-import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import {
+  trackBuildOfferClicked,
+  trackDeploymentLinkClicked
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
@@ -46,14 +56,17 @@ import {
   canSwitchTo,
   workflowDeploymentOffer
 } from '@/platform/workspace/workflowDeploymentOffer'
-import type { WorkflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
+import type {
+  CheckOutcome,
+  WorkflowDeploymentOffer
+} from '@/platform/workspace/workflowDeploymentOffer'
 
 const { entry = 'workflow_dialog' } = defineProps<{
   entry?: CustomDeploymentEntry
 }>()
 
 const { t } = useI18n()
-const { markFor } = useDeploymentCompatibility()
+const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
 
 const missingNodes = nodesNeedingDeployment(
@@ -74,15 +87,21 @@ const currentOffer = computed<WorkflowDeploymentOffer>(() =>
   workflowDeploymentOffer(
     deploymentPickStore.deployments,
     markFor,
-    checkedWorkflow
+    checkedWorkflow,
+    checkOutcome()
   )
 )
+
+function checkOutcome(): CheckOutcome {
+  return { failedCheckNodeTypes: failedCheckNodeTypes.value }
+}
 const savedOffer = computed<WorkflowDeploymentOffer>((saved) => {
   const current = currentOffer.value
   if (!saved) return current
   const keepSaved =
     workflowStore.activeWorkflow !== openedWorkflow ||
-    (current.kind === 'unchecked' && checkStillPending())
+    (current.kind === 'unchecked' && checkStillPending()) ||
+    (confirmedByCheck(saved) && fellBackToEditorList(current))
   return keepSaved ? saved : current
 })
 const offer = computed<WorkflowDeploymentOffer>(() =>
@@ -90,6 +109,32 @@ const offer = computed<WorkflowDeploymentOffer>(() =>
     ? currentOffer.value
     : withCurrentDeployments(savedOffer.value, currentOffer.value)
 )
+
+function shownAs(kind: CustomDeploymentOfferKind): BuildOfferShown {
+  const basis =
+    kind === 'switch'
+      ? 'check'
+      : deploymentPickStore.deployments.length === 0
+        ? 'no_builds'
+        : offer.value.kind === 'noneRunIt'
+          ? offer.value.basis
+          : 'check'
+  return { surface: 'dialog', offer: kind, basis }
+}
+
+watchBuildOfferShown(() =>
+  !deploymentPickStore.isVisible ||
+  (offer.value.kind === 'unchecked' &&
+    deploymentPickStore.deployments.length > 0 &&
+    checkStillPending())
+    ? null
+    : shownAs(offer.value.kind === 'switch' ? 'switch' : 'create')
+)
+
+function createClicked() {
+  trackDeploymentLinkClicked('build_on_platform')
+  trackBuildOfferClicked(shownAs('create'))
+}
 
 function withCurrentDeployments(
   saved: WorkflowDeploymentOffer,
@@ -112,6 +157,17 @@ function withCurrentDeployments(
       ...choices.filter((choice) => !canSwitchTo(choice))
     ]
   }
+}
+
+function confirmedByCheck(saved: WorkflowDeploymentOffer): boolean {
+  return (
+    saved.kind === 'switch' ||
+    (saved.kind === 'noneRunIt' && saved.basis === 'check')
+  )
+}
+
+function fellBackToEditorList(current: WorkflowDeploymentOffer): boolean {
+  return current.kind === 'noneRunIt' && current.basis === 'editor_missing_list'
 }
 
 function checkStillPending(): boolean {

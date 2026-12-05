@@ -21,7 +21,11 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
-import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown,
+  trackDeploymentLinkClicked
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
@@ -32,15 +36,27 @@ const marks = await vi.hoisted(async () => {
   const { reactive } = await import('vue')
   return reactive(new Map<string, DeploymentCompatibilityMark | null>())
 })
+const failedCheck = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive<{ nodeTypes: string[] | null; retryPending: boolean }>({
+    nodeTypes: null,
+    retryPending: false
+  })
+})
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
-  () => ({
-    workflowNodeTypes: vi.fn(() => []),
-    useDeploymentCompatibility: () =>
-      fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
-        markFor: (id: string | null) => marks.get(id ?? '') ?? null
-      })
-  })
+  async () => {
+    const { computed } = await import('vue')
+    return {
+      workflowNodeTypes: vi.fn(() => []),
+      useDeploymentCompatibility: () =>
+        fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
+          markFor: (id: string | null) => marks.get(id ?? '') ?? null,
+          failedCheckNodeTypes: computed(() => failedCheck.nodeTypes),
+          retryPending: computed(() => failedCheck.retryPending)
+        })
+    }
+  }
 )
 
 vi.mock(import('@/platform/workspace/openWorkflowForCheck'), () => ({
@@ -109,6 +125,8 @@ function renderCard({
   models?: MissingModelCandidate[]
 } = {}) {
   const pinia = getActivePinia()!
+  failedCheck.nodeTypes = null
+  failedCheck.retryPending = false
   marks.clear()
   for (const [id, mark] of Object.entries(checked)) marks.set(id, mark)
   if (marks.size > 0) {
@@ -208,6 +226,16 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(trackDeploymentLinkClicked).toHaveBeenCalledExactlyOnceWith(
       'build_on_platform'
     )
+    expect(trackBuildOfferClicked).toHaveBeenCalledExactlyOnceWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'no_builds'
+    })
+    expect(trackBuildOfferShown).toHaveBeenCalledExactlyOnceWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'no_builds'
+    })
   })
 
   it('shows the first name as written and counts the rest in a row that lists several', () => {
@@ -296,6 +324,37 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(
       screen.queryByRole('link', { name: /Create a Custom Build/ })
     ).not.toBeInTheDocument()
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ surface: 'dialog', offer: 'create', basis: 'check' }],
+      [{ surface: 'dialog', offer: 'switch', basis: 'check' }]
+    ])
+  })
+
+  it('counts the Create offer as shown only once the check answers', async () => {
+    renderCard({ checked: { production: null } })
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ surface: 'dialog', offer: 'create', basis: 'check' }]
+    ])
+  })
+
+  it('counts no Create offer as shown when a later listing is refused', async () => {
+    renderCard({
+      checked: { production: { kind: 'missing', nodeTypes: ['RMBG'] } }
+    })
+    vi.mocked(trackBuildOfferShown).mockClear()
+
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = reduceDeploymentPick(pickStore.state, {
+      type: 'loadRefused'
+    })
+    await nextTick()
+
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
   })
 
   it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {
@@ -311,6 +370,68 @@ describe('WorkflowNeedsDeploymentCard', () => {
     await nextTick()
 
     expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps offering Switch when a new check of the workflow fails or hangs', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.set('', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps the checked Create offer when a new check of the workflow fails', async () => {
+    renderCard({
+      checked: { production: { kind: 'missing', nodeTypes: ['RMBG'] } },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.set('', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+    expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'check'
+    })
+    vi.mocked(trackBuildOfferShown).mockClear()
+
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+  })
+
+  it('offers to create a Custom Build from the editor’s missing list once every retry of the check has failed', async () => {
+    renderCard({
+      checked: { production: null },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+    expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'editor_missing_list'
+    })
   })
 
   it('stops offering Switch when the deployment it offered stops', async () => {

@@ -835,6 +835,7 @@ export type CustomDeploymentEntry =
   | 'preinstall'
   | 'errors_panel'
   | 'issues_toast'
+  | 'run_button'
 
 export type CustomDeploymentStep =
   | 'new'
@@ -844,6 +845,28 @@ export type CustomDeploymentStep =
   | 'preinstall'
 
 export type CustomDeploymentLink = 'build_on_platform' | 'manage_deployments'
+
+export type CustomDeploymentOfferSurface = 'dialog' | 'issues_toast'
+
+export type CustomDeploymentOfferKind = 'create' | 'switch'
+
+export type CustomDeploymentOfferBasis =
+  | 'check'
+  | 'editor_missing_list'
+  | 'no_builds'
+
+export type CustomDeploymentSwitchVia =
+  | 'run_on'
+  | 'build_offer'
+  | 'issues_panel'
+  | 'build_ready'
+
+interface CustomDeploymentOfferProperties {
+  readonly surface: CustomDeploymentOfferSurface
+  readonly offer: CustomDeploymentOfferKind
+  readonly basis: CustomDeploymentOfferBasis
+  readonly workspace_id: string | null
+}
 
 export type CustomDeploymentTelemetryEvent =
   | {
@@ -870,6 +893,22 @@ export type CustomDeploymentTelemetryEvent =
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_LINK_CLICKED
       readonly properties: {
         readonly kind: CustomDeploymentLink
+        readonly workspace_id: string | null
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_SHOWN
+      readonly properties: CustomDeploymentOfferProperties
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_CLICKED
+      readonly properties: CustomDeploymentOfferProperties
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED
+      readonly properties: {
+        readonly via: CustomDeploymentSwitchVia
+        readonly deployment_id: string | null
         readonly workspace_id: string | null
       }
     }
@@ -2375,6 +2414,9 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',
+  CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
+  CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
+  CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
