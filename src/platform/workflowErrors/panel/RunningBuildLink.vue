@@ -31,12 +31,16 @@ import DeploymentSwitcherRowFill from '@/platform/workspace/components/Deploymen
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import type { PlatformLinkSurface } from '@/platform/workspace/utils/platformLink'
 import {
   platformLinkRel,
   platformSurfaceLink
 } from '@/platform/workspace/utils/platformLink'
 
-const { build } = defineProps<{ build: FollowedBuild }>()
+const { build, surface } = defineProps<{
+  build: FollowedBuild
+  surface: PlatformLinkSurface
+}>()
 
 const { t } = useI18n()
 const platformFrames = usePlatformFrameStore()
@@ -68,6 +72,6 @@ const url = computed(() => {
     isFollowed.value && build.stage !== 'building' && build.deploymentId
       ? `/profile/deployments/${encodeURIComponent(build.deploymentId)}`
       : `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`
-  return platformSurfaceLink(path, 'deployment-build-actions')
+  return platformSurfaceLink(path, surface)
 })
 </script>

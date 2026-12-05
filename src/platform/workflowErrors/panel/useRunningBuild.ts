@@ -10,16 +10,13 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 
 const RECHECK_MS = 30_000
 
-export function useRunningBuild(
-  matches: (build: FollowedBuild) => boolean,
-  { includeParked = true }: { includeParked?: boolean } = {}
-) {
+export function useRunningBuild(matches: (build: FollowedBuild) => boolean) {
   const platformFrames = usePlatformFrameStore()
   const now = useTimestamp({ interval: RECHECK_MS })
   return computed(() => {
     const followed = platformFrames.build ? [platformFrames.build] : []
     return (
-      [...followed, ...(includeParked ? platformFrames.parkedBuilds : [])].find(
+      [...followed, ...platformFrames.parkedBuilds].find(
         (build) =>
           isInFlight(build) && !isStale(build, now.value) && matches(build)
       ) ?? null

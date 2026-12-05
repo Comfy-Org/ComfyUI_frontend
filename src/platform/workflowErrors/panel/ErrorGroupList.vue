@@ -89,6 +89,7 @@
             <RunningBuildLink
               v-if="firstBuild"
               :build="firstBuild"
+              surface="errors-summary"
               class="w-auto min-w-0 flex-1"
             />
             <Button
@@ -710,8 +711,11 @@ const offersCustomDeployment = computed(
     filteredGroups.value.some((group) => group.type === 'missing_node')
 )
 const runningFirstBuild = useRunningBuild(
-  (build) => isCloud && !bootDeployment.value && build.kind === 'new',
-  { includeParked: false }
+  (build) =>
+    isCloud &&
+    bootDeployment.value === null &&
+    build.kind === 'new' &&
+    !build.adopted
 )
 const firstBuild = computed(() =>
   filteredGroups.value.some((group) => group.type === 'missing_node')

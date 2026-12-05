@@ -23,7 +23,11 @@
         {{ $t('deploymentSwitcher.reload') }}
       </Button>
     </template>
-    <RunningBuildLink v-else-if="runningBuild" :build="runningBuild" />
+    <RunningBuildLink
+      v-else-if="runningBuild"
+      :build="runningBuild"
+      surface="deployment-build-actions"
+    />
     <template v-else>
       <Button
         variant="inverted"

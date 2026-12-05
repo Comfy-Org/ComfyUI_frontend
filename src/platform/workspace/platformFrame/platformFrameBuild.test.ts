@@ -268,6 +268,12 @@ describe('buildRowProgress', () => {
       expected: { percent: 100, minutesLeft: 8, deploying: false }
     },
     {
+      when: 'the editor adopted the build from the deployment list',
+      build: { ...at('building', { step: 3, of: 5 }), adopted: true as const },
+      now: NOW,
+      expected: { percent: 40, minutesLeft: null, deploying: false }
+    },
+    {
       when: 'the build runs past the typical time',
       build: at('building', { step: 3, of: 5 }),
       now: NOW + 20 * MINUTE,
