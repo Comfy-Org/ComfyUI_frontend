@@ -44,6 +44,7 @@ const i18n = createI18n({
         valueControls: {
           title: 'Value controls',
           setAllFixed: 'Set all to fixed',
+          nodeWithId: '{title} #{id}',
           modeFor: 'Control mode for {item}'
         }
       },
@@ -108,6 +109,39 @@ describe('SectionValueControls', () => {
     expect(
       screen.getByRole('button', { name: 'Locate seed (Up & down)' })
     ).toBeVisible()
+  })
+
+  it('adds the node id to the rows of nodes that share a title', () => {
+    const graph = new LGraph()
+    const first = addSeedNode(graph, 'KSampler', 'randomize')
+    const second = addSeedNode(graph, 'KSampler', 'randomize')
+    addSeedNode(graph, 'RandomNoise', 'randomize')
+
+    renderSection(graph)
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Locate / })
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual([
+      `Locate seed (KSampler #${first.node.id})`,
+      `Locate seed (KSampler #${second.node.id})`,
+      'Locate seed (RandomNoise)'
+    ])
+  })
+
+  it('finds a row that shares its title by its node id', () => {
+    const graph = new LGraph()
+    addSeedNode(graph, 'KSampler', 'randomize')
+    const second = addSeedNode(graph, 'KSampler', 'randomize')
+
+    renderSection(graph, `#${second.node.id}`)
+
+    expect(
+      screen
+        .getAllByRole('combobox')
+        .map((select) => select.getAttribute('aria-label'))
+    ).toEqual([`Control mode for seed (KSampler #${second.node.id})`])
   })
 
   it('renders nothing when the graph has no controls', () => {

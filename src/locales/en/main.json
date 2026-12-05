@@ -5794,6 +5794,7 @@
     "valueControls": {
       "title": "VALUE CONTROLS",
       "setAllFixed": "Set all to fixed",
+      "nodeWithId": "{title} #{id}",
       "modeFor": "Control mode for {item}"
     },
     "missingNodePacks": {
