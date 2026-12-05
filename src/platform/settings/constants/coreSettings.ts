@@ -1224,6 +1224,12 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'hidden',
     defaultValue: 0
   },
+  {
+    id: 'Comfy.Release.SeenNoteIds',
+    name: "Dismissed What's New note document IDs",
+    type: 'hidden',
+    defaultValue: []
+  },
 
   /**
    * Template Library Filter Settings

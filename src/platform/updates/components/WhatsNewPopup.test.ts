@@ -189,6 +189,32 @@ describe('WhatsNewPopup', () => {
     expect(onDismissed).toHaveBeenCalled()
   })
 
+  it('shows again when a different note arrives after being closed', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        content: '# General note'
+      } as ReleaseNote
+    })
+
+    const user = userEvent.setup()
+    renderComponent()
+    await user.click(screen.getByRole('button', { name: /close/i }))
+    expect(screen.queryByRole('button', { name: /close/i })).toBeNull()
+
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 2,
+        version: '1.2.3',
+        content: '# Targeted note'
+      } as ReleaseNote
+    })
+
+    expect(await screen.findByRole('button', { name: /close/i })).toBeTruthy()
+  })
+
   it('fetches releases on mount when not already loaded', async () => {
     Object.assign(useReleaseStore(), { shouldShowPopup: true })
     useReleaseStore().releases = []

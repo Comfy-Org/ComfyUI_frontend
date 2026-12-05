@@ -16915,6 +16915,8 @@ export interface components {
             attention: "low" | "medium" | "high";
             /** @description The content of the release note in markdown format */
             content: string;
+            /** @description Stable identifier for the note, shared by all of its locales and kept when it is republished. Clients should use it, not id, to remember which notes a user has dismissed. */
+            document_id?: string;
             /** @description Unique identifier for the release note */
             id: number;
             /**
@@ -16927,6 +16929,8 @@ export interface components {
              * @description When the release note was published
              */
             published_at: string;
+            /** @description True when the note is shown only to an audience-targeted group of signed-in users rather than to everyone. */
+            targeted?: boolean;
             /** @description The version of the release */
             version: string;
         };
