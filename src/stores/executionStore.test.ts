@@ -2695,6 +2695,52 @@ describe('useExecutionStore - WebSocket event handlers', () => {
   })
 
   describe('execution_success', () => {
+    function queueJob(id: string) {
+      store.storeJob({
+        nodes: ['a'],
+        id,
+        promptOutput: { a: createPromptNode('Node A', 'NodeA') },
+        workflow: createQueuedWorkflow(),
+        mode: 'graph'
+      })
+    }
+
+    it('records the first workflow this client completed in a setting', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue({ status: 'saved' })
+      queueJob('job-1')
+
+      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      expect(set).toHaveBeenCalledExactlyOnceWith(
+        'Comfy.Agent.CompletedWorkflow',
+        true
+      )
+    })
+
+    it('leaves the completed-workflow setting alone once it is set', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue({ status: 'saved' })
+      useSettingStore().settingValues['Comfy.Agent.CompletedWorkflow'] = true
+      queueJob('job-1')
+
+      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      expect(set).not.toHaveBeenCalled()
+    })
+
+    it('does not record a workflow another client queued', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue({ status: 'saved' })
+
+      fire('execution_success', { prompt_id: 'foreign-job', timestamp: 0 })
+
+      expect(set).not.toHaveBeenCalled()
+    })
+
     it('clears active job and progress state', () => {
       fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
 

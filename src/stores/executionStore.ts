@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
+import { AGENT_COMPLETED_WORKFLOW_SETTING_ID } from '@/platform/settings/constants/agent'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { isCloud } from '@/platform/distribution/types'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -861,6 +863,12 @@ export const useExecutionStore = defineStore('execution', () => {
     )
   }
 
+  function recordCompletedWorkflow() {
+    const settingStore = useSettingStore()
+    if (settingStore.get(AGENT_COMPLETED_WORKFLOW_SETTING_ID)) return
+    void settingStore.set(AGENT_COMPLETED_WORKFLOW_SETTING_ID, true)
+  }
+
   function handleExecutionSuccess(e: CustomEvent<ExecutionSuccessWsMessage>) {
     const jobId = e.detail.prompt_id
     pendingExecutionErrorsByJobId.delete(jobId)
@@ -874,6 +882,7 @@ export const useExecutionStore = defineStore('execution', () => {
       telemetry?.trackExecutionSuccess({
         jobId
       })
+      recordCompletedWorkflow()
       if (queuedJob.shareId) {
         telemetry?.trackSharedWorkflowRun({
           job_id: jobId,

@@ -12,6 +12,7 @@ export type BookmarkCustomization = {
 export type PreviewMethod = 'default' | 'none' | 'auto' | 'latent2rgb' | 'taesd'
 
 export type Settings = {
+  'Comfy.Agent.CompletedWorkflow': boolean
   'Comfy.AgentPanel.OnboardedScopes': Array<string>
   'Comfy.ColorPalette': string
   'Comfy.CustomColorPalettes': ThemePresets

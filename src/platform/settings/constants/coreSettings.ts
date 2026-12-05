@@ -7,7 +7,10 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { TOUR_SEEN_SETTING } from '@/platform/onboarding/onboardingTours'
 import { QUEUE_SETTINGS } from '@/platform/queue/settings/queueSettings'
 import { CANVAS_NAVIGATION_PRESETS } from '@comfyorg/settings-core/canvasNavigation'
-import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
+import {
+  AGENT_COMPLETED_WORKFLOW_SETTING_ID,
+  AGENT_ONBOARDED_SCOPES_SETTING_ID
+} from '@/platform/settings/constants/agent'
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { SettingParams } from '@comfyorg/settings-core/types'
@@ -317,6 +320,12 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.Desktop.CloudNotificationShown',
     name: 'Cloud notification shown',
+    type: 'hidden',
+    defaultValue: false
+  },
+  {
+    id: AGENT_COMPLETED_WORKFLOW_SETTING_ID,
+    name: 'A workflow has completed in this install',
     type: 'hidden',
     defaultValue: false
   },
