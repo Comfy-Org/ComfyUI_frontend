@@ -95,6 +95,7 @@ const placement = computed(() => {
 <template>
   <DropdownMenuSubContent
     v-bind="{ ...forwarded, ...placement }"
+    data-part="menu"
     :class="
       cn(
         menuContentClass,
