@@ -198,7 +198,7 @@
     "label": "Load Default Workflow"
   },
   "Comfy_Manager_CustomNodesManager_ShowCustomNodesMenu": {
-    "label": "Custom Nodes Manager"
+    "label": "Show Custom Nodes"
   },
   "Comfy_Manager_CustomNodesManager_ShowLegacyCustomNodesMenu": {
     "label": "Custom Nodes (Legacy)"
@@ -252,7 +252,7 @@
     "label": "Clipspace"
   },
   "Comfy_OpenManagerDialog": {
-    "label": "Manager"
+    "label": "Open Custom Nodes"
   },
   "Comfy_OpenWorkflow": {
     "label": "Open Workflow"
