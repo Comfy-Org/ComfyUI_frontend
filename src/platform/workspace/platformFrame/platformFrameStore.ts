@@ -32,6 +32,7 @@ import {
   isReadyNewsFor,
   isStale,
   keepBuild,
+  keepStartOf,
   keepParked,
   listedBuildStage,
   listedReleaseKey,
@@ -742,7 +743,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isLimitShown.value = false
     forgetBuildModels(message.releaseId)
     if (!keptRunning) dropBuildModels(build.value)
-    build.value = startFollowing(message, running, currentOwner())
+    build.value = keepStartOf(
+      build.value,
+      startFollowing(message, running, currentOwner())
+    )
     buildSessionId.value = session.value?.id ?? null
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
