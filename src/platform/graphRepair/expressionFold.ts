@@ -2,7 +2,11 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type {
+  ISlotType,
+  LGraph,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
@@ -11,21 +15,42 @@ import type {
   GraphRewrite,
   RewiredLink
 } from '@/platform/graphRepair/graphRewrite'
+import { isInstalledFrom } from '@/platform/graphRepair/packIdentity'
+
+/** A node's result in the target's syntax, with `{name}` standing for the node's input of that name. */
+export interface ExpressionTemplate {
+  expression: string
+  /** The target output slot that carries the result. */
+  output: number
+}
+
+export type ExpressionTemplateSource =
+  | ExpressionTemplate
+  | ((node: LGraphNode) => ExpressionTemplate | undefined)
+
+export interface FoldableNodeType {
+  /** The folder under custom_nodes that defines the type; omitted for a core node. */
+  pack?: string
+  template: ExpressionTemplateSource
+}
 
 interface ExpressionTarget {
   type: string
   expressionWidget: string
   inputGroup: string
   variables: readonly string[]
+  minInputs: number
   variable(name: string): string
-  literal(value: unknown): string | undefined
+  literal(value: unknown, type: ISlotType | undefined): string | undefined
+  accepts(type: ISlotType | undefined): boolean
+  /** Returns `text` ready to sit between `before` and `after` inside a larger expression. */
+  embed(text: string, before: string, after: string): string
 }
 
 /** Node types that each read as an expression over their inputs, and the node that can hold several combined. */
 export interface ExpressionFoldRule {
   target: ExpressionTarget
-  /** By node type: its result in the target's syntax, with `{name}` standing for the node's input of that name. */
-  templates: Readonly<Record<string, string>>
+  templates: Readonly<Record<string, FoldableNodeType>>
 }
 
 export type ExpressionFoldSkipReason =
@@ -34,7 +59,10 @@ export type ExpressionFoldSkipReason =
   | 'floatingLink'
   | 'subgraphIO'
   | 'virtualSource'
+  | 'unsupportedOperation'
+  | 'unsupportedSource'
   | 'unsupportedValue'
+  | 'noLinkedInput'
   | 'tooManyInputs'
 
 export interface ExpressionFoldPlan {
@@ -42,13 +70,26 @@ export interface ExpressionFoldPlan {
   skipped: { node: LGraphNode; reason: ExpressionFoldSkipReason }[]
 }
 
-type Part = string | LLink
 type Folded =
-  | { ok: true; parts: Part[] }
+  | { ok: true; text: string }
   | { ok: false; reason: ExpressionFoldSkipReason }
+
+interface Fold {
+  region: Set<LGraphNode>
+  names: Map<string, string>
+  inputs: RewiredLink[]
+}
 
 const foldedKey = 'folded'
 const placeholder = /\{(\w+)\}/
+
+function written(text: string): Folded {
+  return { ok: true, text }
+}
+
+function refused(reason: ExpressionFoldSkipReason): Folded {
+  return { ok: false, reason }
+}
 
 function templateInputs(template: string): string[] {
   return template.split(placeholder).filter((_, index) => index % 2 === 1)
@@ -97,12 +138,29 @@ function skipReason(
 function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   const { target, templates } = rule
 
-  function hasTemplate(node: LGraphNode): boolean {
-    return Object.hasOwn(templates, node.type)
+  function covers(node: LGraphNode): boolean {
+    if (!Object.hasOwn(templates, node.type)) return false
+    const { pack } = templates[node.type]
+    return pack === undefined || isInstalledFrom(node, pack)
   }
 
-  function isFoldable(node: LGraphNode): boolean {
-    return hasTemplate(node) && !skipReason(graph, node)
+  function templateOf(node: LGraphNode): ExpressionTemplate | undefined {
+    if (!covers(node)) return undefined
+    const { template } = templates[node.type]
+    return typeof template === 'function' ? template(node) : template
+  }
+
+  function skipReasonOf(
+    node: LGraphNode
+  ): ExpressionFoldSkipReason | undefined {
+    return (
+      skipReason(graph, node) ??
+      (templateOf(node) ? undefined : 'unsupportedOperation')
+    )
+  }
+
+  function foldableTemplate(node: LGraphNode): ExpressionTemplate | undefined {
+    return skipReason(graph, node) ? undefined : templateOf(node)
   }
 
   function soleConsumer(node: LGraphNode): LGraphNode | undefined {
@@ -110,8 +168,9 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     const consumers = new Set(links.map((link) => link.target_id))
     if (consumers.size !== 1) return undefined
     const consumer = graph.getNodeById(links[0].target_id)
-    if (!consumer || !isFoldable(consumer)) return undefined
-    const folded = new Set(templateInputs(templates[consumer.type]))
+    const template = consumer && foldableTemplate(consumer)
+    if (!template) return undefined
+    const folded = new Set(templateInputs(template.expression))
     return links.every((link) =>
       folded.has(consumer.inputs[link.target_slot]?.name)
     )
@@ -130,67 +189,62 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     }
   }
 
-  function foldInput(
-    node: LGraphNode,
-    name: string,
-    region: Set<LGraphNode>
-  ): Folded {
+  function sourceType(link: LLink): ISlotType | undefined {
+    return graph.getNodeById(link.origin_id)?.outputs[link.origin_slot]?.type
+  }
+
+  function variableFor(link: LLink, fold: Fold): Folded {
+    if (!target.accepts(sourceType(link))) return refused('unsupportedSource')
+    const source = `${link.origin_id}:${link.origin_slot}`
+    const known = fold.names.get(source)
+    if (known !== undefined) return written(target.variable(known))
+    const name = target.variables.at(fold.names.size)
+    if (name === undefined) return refused('tooManyInputs')
+    fold.names.set(source, name)
+    fold.inputs.push({
+      link,
+      target: { key: foldedKey, input: `${target.inputGroup}.${name}` }
+    })
+    return written(target.variable(name))
+  }
+
+  function literalFor(node: LGraphNode, name: string, slot: number): Folded {
+    const value = node.widgets?.find((widget) => widget.name === name)?.value
+    const literal = target.literal(value, node.inputs[slot]?.type)
+    return literal === undefined
+      ? refused('unsupportedValue')
+      : written(literal)
+  }
+
+  function foldInput(node: LGraphNode, name: string, fold: Fold): Folded {
     const slot = node.inputs.findIndex((input) => input.name === name)
     const link = slot === -1 ? undefined : inputLink(graph, node.id, slot)
-    if (!link) {
-      const value = node.widgets?.find((widget) => widget.name === name)?.value
-      const literal = target.literal(value)
-      return literal === undefined
-        ? { ok: false, reason: 'unsupportedValue' }
-        : { ok: true, parts: [literal] }
-    }
+    if (!link) return literalFor(node, name, slot)
     const origin = graph.getNodeById(link.origin_id)
-    return origin && isFoldable(origin) && soleConsumer(origin) === node
-      ? foldNode(origin, region)
-      : { ok: true, parts: [link] }
+    const template = origin && foldableTemplate(origin)
+    return template && soleConsumer(origin) === node
+      ? foldNode(origin, template, fold)
+      : variableFor(link, fold)
   }
 
-  function foldNode(node: LGraphNode, region: Set<LGraphNode>): Folded {
-    region.add(node)
-    const parts: Part[] = []
-    for (const [index, piece] of templates[node.type]
-      .split(placeholder)
-      .entries()) {
+  function foldNode(
+    node: LGraphNode,
+    template: ExpressionTemplate,
+    fold: Fold
+  ): Folded {
+    fold.region.add(node)
+    const pieces = template.expression.split(placeholder)
+    let text = ''
+    for (const [index, piece] of pieces.entries()) {
       if (index % 2 === 0) {
-        parts.push(piece)
+        text += piece
         continue
       }
-      const folded = foldInput(node, piece, region)
+      const folded = foldInput(node, piece, fold)
       if (!folded.ok) return folded
-      parts.push(...folded.parts)
+      text += target.embed(folded.text, pieces[index - 1], pieces[index + 1])
     }
-    return { ok: true, parts }
-  }
-
-  function writeExpression(
-    parts: readonly Part[]
-  ): { expression: string; inputs: RewiredLink[] } | undefined {
-    const names = new Map<string, string>()
-    const inputs: RewiredLink[] = []
-    const written: string[] = []
-    for (const part of parts) {
-      if (typeof part === 'string') {
-        written.push(part)
-        continue
-      }
-      const source = `${part.origin_id}:${part.origin_slot}`
-      const name = names.get(source) ?? target.variables.at(names.size)
-      if (name === undefined) return undefined
-      if (!names.has(source)) {
-        names.set(source, name)
-        inputs.push({
-          link: part,
-          target: { key: foldedKey, input: `${target.inputGroup}.${name}` }
-        })
-      }
-      written.push(target.variable(name))
-    }
-    return { expression: written.join(''), inputs }
+    return written(text)
   }
 
   function rewriteFrom(
@@ -198,35 +252,37 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   ):
     | { ok: true; rewrite: GraphRewrite }
     | { ok: false; reason: ExpressionFoldSkipReason } {
-    const region = new Set<LGraphNode>()
-    const folded = foldNode(root, region)
+    const template = foldableTemplate(root)
+    if (!template) return { ok: false, reason: 'unsupportedOperation' }
+    const fold: Fold = { region: new Set(), names: new Map(), inputs: [] }
+    const folded = foldNode(root, template, fold)
     if (!folded.ok) return folded
-    const written = writeExpression(folded.parts)
-    if (!written) return { ok: false, reason: 'tooManyInputs' }
+    if (fold.inputs.length < target.minInputs)
+      return { ok: false, reason: 'noLinkedInput' }
     return {
       ok: true,
       rewrite: {
-        remove: [...region],
+        remove: [...fold.region],
         add: [
           {
             key: foldedKey,
             type: target.type,
             pos: [root.pos[0], root.pos[1]],
-            widgets: { [target.expressionWidget]: written.expression }
+            widgets: { [target.expressionWidget]: folded.text }
           }
         ],
         rewire: [
-          ...written.inputs,
+          ...fold.inputs,
           ...allOutputLinks(graph, root).map((link) => ({
             link,
-            origin: { key: foldedKey, slot: 0 }
+            origin: { key: foldedKey, slot: template.output }
           }))
         ]
       }
     }
   }
 
-  return { hasTemplate, rootOf, rewriteFrom }
+  return { covers, skipReasonOf, rootOf, rewriteFrom }
 }
 
 /**
@@ -242,8 +298,8 @@ export function planExpressionFold(
   const plan: ExpressionFoldPlan = { rewrites: [], skipped: [] }
   const roots = new Set<LGraphNode>()
   for (const node of nodes) {
-    if (node.graph !== graph || !folder.hasTemplate(node)) continue
-    const reason = skipReason(graph, node)
+    if (node.graph !== graph || !folder.covers(node)) continue
+    const reason = folder.skipReasonOf(node)
     if (reason) plan.skipped.push({ node, reason })
     else roots.add(folder.rootOf(node))
   }
