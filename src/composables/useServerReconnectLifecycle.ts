@@ -10,7 +10,9 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 export function useServerReconnectLifecycle(): void {
   const { onReconnecting, onReconnected, onRevokedSocketEnded } =
     useReconnectingNotification()
-  const refreshQueueOnReconnect = useReconnectQueueRefresh()
+  const refreshQueueOnReconnect = useReconnectQueueRefresh({
+    observeQueue: true
+  })
   const refreshNodeDefinitionsOnReconnect = useReconnectNodeDefinitionRefresh()
 
   useEventListener(api, 'reconnecting', onReconnecting)
