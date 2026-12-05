@@ -3,7 +3,6 @@ import {
   createTimeoutSignal
 } from '@comfyorg/api-client/abortSignal'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetInfo } from '@comfyorg/ingest-types'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
@@ -120,17 +119,6 @@ export function rememberGuestShareFiles(assets: readonly AssetInfo[]) {
 
 export function guestShareFileUrl(filename: string): string | undefined {
   return isSignedOutPreview() ? guestShareFiles.get(filename) : undefined
-}
-
-export function opensAsAppForGuest(
-  workflow: ComfyWorkflowJSON,
-  {
-    narrowScreen,
-    returningGuest = false
-  }: { narrowScreen: boolean; returningGuest?: boolean }
-): boolean {
-  if (!(isSignedOutPreview() || returningGuest) || !narrowScreen) return false
-  return (workflow.extra?.linearData?.outputs?.length ?? 0) > 0
 }
 
 function leaveGuestViewFor(path: (shareId: string) => string): boolean {

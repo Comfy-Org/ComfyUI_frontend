@@ -140,7 +140,7 @@ function dragDrop(e: DragEvent) {
 }
 </script>
 <template>
-  <SharedAppLanding v-if="mobileDisplay && sharedAppLanding" />
+  <SharedAppLanding v-if="sharedAppLanding" />
   <MobileDisplay v-else-if="mobileDisplay" />
   <div v-else class="absolute flex size-full flex-col">
     <div

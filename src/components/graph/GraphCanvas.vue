@@ -125,12 +125,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import {
-  breakpointsTailwind,
-  until,
-  useBreakpoints,
-  useEventListener
-} from '@vueuse/core'
+import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -544,7 +539,6 @@ useEventListener(
 
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
-const narrowScreen = useBreakpoints(breakpointsTailwind).smaller('md')
 const { runUrlActionLoaders } = useUrlActionLoaders()
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
@@ -702,7 +696,7 @@ onMounted(async () => {
     if (!disposed) {
       workflowStore.markTabsRestored()
       if (bootstrapOutcome === 'completed')
-        heldSplash = holdSplashForLanding(narrowScreen.value)
+        heldSplash = holdSplashForLanding()
       finishStartup(bootstrapOutcome, startupError)
     }
   }

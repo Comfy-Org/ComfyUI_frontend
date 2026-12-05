@@ -309,20 +309,16 @@ describe('workflowExample', () => {
 
 describe('openSharedAppLanding', () => {
   it.for([
-    { guest: true, narrowScreen: true, returningGuest: false, opens: true },
-    { guest: true, narrowScreen: false, returningGuest: false, opens: false },
-    { guest: false, narrowScreen: true, returningGuest: true, opens: true },
-    { guest: false, narrowScreen: true, returningGuest: false, opens: false },
-    { guest: false, narrowScreen: false, returningGuest: true, opens: false }
+    { guest: true, returningGuest: false, opens: true },
+    { guest: false, returningGuest: true, opens: true },
+    { guest: false, returningGuest: false, opens: false }
   ])(
-    'guest $guest, phone $narrowScreen, back from sign-up $returningGuest: opens $opens',
-    ({ guest, narrowScreen, returningGuest, opens }) => {
+    'guest $guest, back from sign-up $returningGuest: opens $opens',
+    ({ guest, returningGuest, opens }) => {
       vi.mocked(isSignedOutPreview).mockReturnValue(guest)
       graph.nodes = [generator]
 
-      expect(
-        openSharedAppLanding(payload(), { narrowScreen, returningGuest })
-      ).toBe(opens)
+      expect(openSharedAppLanding(payload(), { returningGuest })).toBe(opens)
       expect(useSharedAppLanding().value !== null).toBe(opens)
     }
   )
@@ -331,7 +327,7 @@ describe('openSharedAppLanding', () => {
     graph.nodes = [loadImage, generator]
     useAppModeStore().selectedInputs = [[idOf(2, 'prompt'), 'Prompt']]
 
-    openSharedAppLanding(payload(), { narrowScreen: true })
+    openSharedAppLanding(payload())
 
     expect(useSharedAppLanding().value).toEqual({
       shareId: 'share1',
@@ -345,9 +341,7 @@ describe('openSharedAppLanding', () => {
     (shareId) => {
       graph.nodes = [generator]
 
-      openSharedAppLanding(payload(shareId, MINIMAX_H3_TEMPLATE_ID), {
-        narrowScreen: true
-      })
+      openSharedAppLanding(payload(shareId, MINIMAX_H3_TEMPLATE_ID))
 
       expect(useSharedAppLanding().value?.example).toEqual({
         src: '/base/templates/video_minimax_h3_i2v-1.webp',
@@ -364,7 +358,7 @@ describe('openSharedAppLanding', () => {
     const shared = fromPartial<LoadedComfyWorkflow>({ path: 'shared.json' })
     workflowStore.activeWorkflow = shared
     graph.nodes = [generator]
-    openSharedAppLanding(payload(), { narrowScreen: true })
+    openSharedAppLanding(payload())
 
     workflowStore.activeWorkflow =
       next === 'another workflow'
@@ -377,9 +371,10 @@ describe('openSharedAppLanding', () => {
 
   it('closes a landing left from an earlier share when it does not apply', () => {
     graph.nodes = [generator]
-    openSharedAppLanding(payload(), { narrowScreen: true })
+    openSharedAppLanding(payload())
 
-    openSharedAppLanding(payload('share2'), { narrowScreen: false })
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    openSharedAppLanding(payload('share2'))
 
     expect(useSharedAppLanding().value).toBeNull()
   })
@@ -404,17 +399,14 @@ describe('the draft kept across sign-up', () => {
     ({ shareId, returningGuest, kept }) => {
       const guestNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
       graph.nodes = [guestNode]
-      openSharedAppLanding(payload(), { narrowScreen: true })
+      openSharedAppLanding(payload())
       editPrompt(guestNode, 'a glowing mouse')
       saveLandingDraft()
 
       vi.mocked(isSignedOutPreview).mockReturnValue(false)
       const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
       graph.nodes = [signedInNode]
-      openSharedAppLanding(payload(shareId), {
-        narrowScreen: true,
-        returningGuest
-      })
+      openSharedAppLanding(payload(shareId), { returningGuest })
 
       expect(promptWidget(signedInNode)?.value).toBe(
         kept ? 'a glowing mouse' : 'a mouse'
@@ -425,25 +417,20 @@ describe('the draft kept across sign-up', () => {
   it('restores the edit once', () => {
     const guestNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
     graph.nodes = [guestNode]
-    openSharedAppLanding(payload(), { narrowScreen: true })
+    openSharedAppLanding(payload())
     editPrompt(guestNode, 'a glowing mouse')
     saveLandingDraft()
     vi.mocked(isSignedOutPreview).mockReturnValue(false)
     graph.nodes = [makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])]
-    openSharedAppLanding(payload(), {
-      narrowScreen: true,
-      returningGuest: true
-    })
+    openSharedAppLanding(payload(), { returningGuest: true })
 
     const again = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
     graph.nodes = [again]
-    openSharedAppLanding(payload(), {
-      narrowScreen: true,
-      returningGuest: true
-    })
+    openSharedAppLanding(payload(), { returningGuest: true })
 
     expect(promptWidget(again)?.value).toBe('a mouse')
   })
+
   it('restores an edit the lite page kept before sign-up', () => {
     storeLandingDraft({
       shareId: 'share1',
@@ -453,28 +440,44 @@ describe('the draft kept across sign-up', () => {
     const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
     graph.nodes = [signedInNode]
 
-    openSharedAppLanding(payload(), {
-      narrowScreen: true,
-      returningGuest: true
-    })
+    openSharedAppLanding(payload(), { returningGuest: true })
 
     expect(promptWidget(signedInNode)?.value).toBe('a mouse from the lite page')
+  })
+
+  it('opens the landing with the edit restored for a guest back from sign-up on a wide screen', () => {
+    vi.stubGlobal('innerWidth', 1440)
+    const guestNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+    graph.nodes = [guestNode]
+    openSharedAppLanding(payload())
+    editPrompt(guestNode, 'a glowing mouse')
+    saveLandingDraft()
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    vi.mocked(guestReturnPending).mockReturnValue(true)
+    const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+    graph.nodes = [signedInNode]
+
+    expect(holdSplashForLanding()).toBe(true)
+    expect(openSharedAppLanding(payload(), { returningGuest: true })).toBe(
+      true
+    )
+    expect(useSharedAppLanding().value?.shareId).toBe('share1')
+    expect(promptWidget(signedInNode)?.value).toBe('a glowing mouse')
   })
 })
 
 describe('the loading logo held for the landing', () => {
   it.for([
-    { guest: true, returning: false, narrowScreen: true, held: true },
-    { guest: false, returning: true, narrowScreen: true, held: true },
-    { guest: true, returning: false, narrowScreen: false, held: false },
-    { guest: false, returning: false, narrowScreen: true, held: false }
+    { guest: true, returning: false, held: true },
+    { guest: false, returning: true, held: true },
+    { guest: false, returning: false, held: false }
   ])(
-    'guest $guest, back from sign-up $returning, phone $narrowScreen: held $held',
-    ({ guest, returning, narrowScreen, held }) => {
+    'guest $guest, back from sign-up $returning: held $held',
+    ({ guest, returning, held }) => {
       vi.mocked(isSignedOutPreview).mockReturnValue(guest)
       vi.mocked(guestReturnPending).mockReturnValue(returning)
 
-      expect(holdSplashForLanding(narrowScreen)).toBe(held)
+      expect(holdSplashForLanding()).toBe(held)
       expect(splashHeldForLanding()).toBe(held)
     }
   )
@@ -487,7 +490,7 @@ describe('the loading logo held for the landing', () => {
 
   it('removes the logo and the hold on release after a hold', () => {
     addSplash()
-    holdSplashForLanding(true)
+    holdSplashForLanding()
 
     releaseSplash()
 
@@ -497,7 +500,8 @@ describe('the loading logo held for the landing', () => {
 
   it('leaves the logo in place on release when this boot did not hold it', () => {
     addSplash()
-    holdSplashForLanding(false)
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    holdSplashForLanding()
 
     releaseSplash()
 

@@ -1,5 +1,4 @@
 import { useToast } from '@/components/ui/toast/toastStore'
-import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -20,7 +19,6 @@ import { useWorkflowShareService } from '@/platform/workflow/sharing/services/wo
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 import {
   isSignedOutPreview,
-  opensAsAppForGuest,
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
@@ -59,7 +57,6 @@ export function useSharedWorkflowUrlLoader() {
   const templateSelectorDialog = useWorkflowTemplateSelectorDialog()
   const { isLoggedIn } = useCurrentUser()
   const { mode, isAppMode, setMode } = useAppMode()
-  const narrowScreen = useBreakpoints(breakpointsTailwind).smaller('md')
   const SHARE_NAMESPACE = PRESERVED_QUERY_NAMESPACES.SHARE
 
   async function ensureShareQueryFromIntent() {
@@ -229,11 +226,9 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user'
           }
         )
-        const opening = { narrowScreen: narrowScreen.value, returningGuest }
         if (
           loaded !== false &&
-          (openSharedAppLanding(payload, opening) ||
-            opensAsAppForGuest(payload.workflowJson, opening))
+          openSharedAppLanding(payload, { returningGuest })
         )
           setMode('app')
       } catch (error) {

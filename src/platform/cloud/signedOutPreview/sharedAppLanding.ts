@@ -74,8 +74,8 @@ function closeLandingWhenWorkflowChanges() {
 
 let splashHeld = false
 
-export function holdSplashForLanding(narrowScreen: boolean): boolean {
-  splashHeld = narrowScreen && (isSignedOutPreview() || guestReturnPending())
+export function holdSplashForLanding(): boolean {
+  splashHeld = isSignedOutPreview() || guestReturnPending()
   return splashHeld
 }
 
@@ -179,12 +179,9 @@ function restoreDraft(draft: Draft) {
 
 export function openSharedAppLanding(
   payload: SharedWorkflowPayload,
-  {
-    narrowScreen,
-    returningGuest = false
-  }: { narrowScreen: boolean; returningGuest?: boolean }
+  { returningGuest = false }: { returningGuest?: boolean } = {}
 ): boolean {
-  if (!narrowScreen || !(isSignedOutPreview() || returningGuest)) {
+  if (!(isSignedOutPreview() || returningGuest)) {
     closeLanding()
     return false
   }

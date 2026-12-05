@@ -71,13 +71,13 @@ async function run() {
 </script>
 <template>
   <section
-    class="absolute flex size-full flex-col bg-background"
+    class="absolute flex size-full flex-col items-center bg-background"
     data-testid="shared-app-landing"
   >
-    <header class="px-4 pt-4 pb-3">
+    <header class="w-full max-w-120 px-4 pt-4 pb-3">
       <h1 class="m-0 truncate text-xl font-semibold" v-text="landing?.title" />
     </header>
-    <div class="min-h-0 flex-1 overflow-y-auto pb-28">
+    <div class="min-h-0 w-full max-w-120 flex-1 overflow-y-auto pb-28">
       <div
         :class="
           cn(
@@ -141,11 +141,11 @@ async function run() {
       </div>
     </div>
     <footer
-      class="absolute inset-x-0 bottom-0 border-t border-border/50 bg-background p-4 pb-6"
+      class="absolute inset-x-0 bottom-0 flex justify-center border-t border-border/50 bg-background p-4 pb-6"
     >
       <Button
         variant="primary"
-        class="h-14 w-full rounded-xl text-lg font-semibold"
+        class="h-14 w-full max-w-md rounded-xl text-lg font-semibold"
         data-testid="shared-app-landing-run"
         :disabled="starting"
         @click="run"
