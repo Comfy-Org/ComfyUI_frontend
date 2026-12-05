@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 import { agentAttachedWorkflowImportTest as test } from '@e2e/tests/agent/agentAttachedWorkflowImportFixture'
 
 test(
@@ -77,6 +79,12 @@ test(
       accept()
     }
 
+    await expect(
+      topbar.getTab(2).getByRole('img', {
+        name: enMessages.g.agentWorking,
+        exact: true
+      })
+    ).toBeVisible()
     await expect(topbar.tabs).toHaveCount(3)
     await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
     await expect(importedResultNode).toHaveCount(0)
