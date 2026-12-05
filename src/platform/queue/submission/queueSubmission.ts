@@ -84,6 +84,7 @@ import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
+  forEachNode,
   getExecutionIdByNode,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
@@ -485,8 +486,13 @@ export class QueueSubmission {
 
           const queuedNodes = [...new Set(collectAllNodes(queueingGraph))]
 
-          executeWidgetsCallback(queuedNodes, 'beforeQueued', {
-            isPartialExecution
+          const visitedNodes = new Set<LGraphNode>()
+          forEachNode(queueingGraph, (node) => {
+            if (visitedNodes.has(node)) return
+            visitedNodes.add(node)
+            executeWidgetsCallback([node], 'beforeQueued', {
+              isPartialExecution
+            })
           })
 
           const queuedWorkflow = useWorkspaceStore().workflow
