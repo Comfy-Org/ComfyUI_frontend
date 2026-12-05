@@ -295,6 +295,23 @@ describe('subgraph input node ports', () => {
     }
   )
 
+  it('does not count a drag as the first click of a rename', async () => {
+    await renderInputNode('inputNode', ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const label = screen.getByText('first')
+    vi.advanceTimersByTime(1)
+
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: label, coords: { x: 0, y: 0 } },
+      { target: label, coords: { x: 40, y: 0 } },
+      { target: label, coords: { x: 0, y: 0 } },
+      { keys: '[/MouseLeft]', target: label },
+      { keys: '[MouseLeft]', target: label, coords: { x: 0, y: 0 } }
+    ])
+
+    expect(useDialogService().prompt).not.toHaveBeenCalled()
+  })
+
   it('ignores Alt+ArrowDown while a handle drag is in progress', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
     const { host } = await renderInputNode()

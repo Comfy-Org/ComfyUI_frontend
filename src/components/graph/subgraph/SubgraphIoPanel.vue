@@ -291,29 +291,52 @@ const portMenuItems = computed(() =>
 )
 const { menuProps, show: showMenu } = usePointMenu()
 
-let lastPress: { port: Port; event: PointerEvent } | undefined
+type PortPress = { port: Port; event: PointerEvent }
+let pressing: PortPress | undefined
+let lastClick: PortPress | undefined
 
-function isSecondPress(event: PointerEvent, port: Port) {
-  const previous = lastPress
-  lastPress = { port, event }
+function drift(from: PointerEvent, to: PointerEvent) {
+  return Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY)
+}
+
+useEventListener(
+  document,
+  'pointermove',
+  (event: PointerEvent) => {
+    if (pressing && drift(pressing.event, event) > CanvasPointer.maxClickDrift)
+      pressing = undefined
+  },
+  { capture: true }
+)
+useEventListener(
+  document,
+  ['pointerup', 'pointercancel'],
+  (event: PointerEvent) => {
+    lastClick = event.type === 'pointerup' ? pressing : undefined
+    pressing = undefined
+  },
+  { capture: true }
+)
+
+function completesDoubleClick(event: PointerEvent, port: Port) {
+  const previous = lastClick
+  lastClick = undefined
+  pressing = { port, event }
   return (
     previous?.port === port &&
     event.timeStamp - previous.event.timeStamp <
       CanvasPointer.doubleClickTime &&
-    Math.hypot(
-      event.clientX - previous.event.clientX,
-      event.clientY - previous.event.clientY
-    ) <= CanvasPointer.maxClickDrift
+    drift(previous.event, event) <= CanvasPointer.maxClickDrift
   )
 }
 
-async function renameOnDoublePress(event: PointerEvent, port: Port) {
+async function renameOnDoubleClick(event: PointerEvent, port: Port) {
   const onControl =
     event.target instanceof Element &&
     !!event.target.closest('.lg-node-widgets, button')
   if (event.button !== 0 || onControl || !isEditable(port)) return
-  if (!isSecondPress(event, port)) return
-  lastPress = undefined
+  if (!completesDoubleClick(event, port)) return
+  pressing = undefined
   event.stopPropagation()
   await renamePort(port)
 }
@@ -457,7 +480,7 @@ function forwardToCanvas(event: PointerEvent) {
         "
         :style="rowStyle(index)"
         @contextmenu="openPortMenu($event, row.port)"
-        @pointerdown="renameOnDoublePress($event, row.port)"
+        @pointerdown="renameOnDoubleClick($event, row.port)"
       >
         <button
           v-if="row.upstream"
