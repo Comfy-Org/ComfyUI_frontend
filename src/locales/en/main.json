@@ -4631,7 +4631,7 @@
     "nothingChangedNoVersion": "Nothing changed: {deployment} still runs as before.",
     "updateUnfinished": "{deployment} didn't finish updating to v{version}.",
     "buildFailure": {
-      "repositoryNotFound": "Couldn't find {repository}. Check the address and that the repository is public.",
+      "repositoryNotFound": "Couldn't read {repository}. It may be private, or the address may be wrong.",
       "versionNotFound": "{pack} has no version {version}.",
       "packUnavailable": "Couldn't fetch {pack}.",
       "repositoryPrivate": "A custom node's GitHub repository is missing or private.",

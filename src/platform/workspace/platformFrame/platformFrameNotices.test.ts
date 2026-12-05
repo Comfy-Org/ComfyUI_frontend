@@ -230,7 +230,7 @@ describe('build notices', () => {
     )
 
     expect(onlyToast().description).toBe(
-      "Couldn't find github.com/octocat/qa-repo. Check the address and that the repository is public."
+      "Couldn't read github.com/octocat/qa-repo. It may be private, or the address may be wrong."
     )
   })
 
