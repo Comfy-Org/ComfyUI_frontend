@@ -1385,7 +1385,27 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_id: AgentStarterPromptId | null
   /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
+  /**
+   * Why the Agent canvas follower considered the target canvas out of date
+   * when the send was dispatched, `null` when it did not. A stale canvas
+   * withholds the draft, so the turn starts without a canvas snapshot.
+   *
+   * Read it with the backend's `canvas_node_count_before` on the turn: `null`
+   * here while the snapshot has 0 nodes on a workflow the Agent already built
+   * means the tab looked current but never received the Agent's nodes. The
+   * withheld-draft Sentry warning carries the same cause, but Sentry drops
+   * most events, so this is the reliable count.
+   */
+  canvas_stale_cause: AgentSendCanvasStaleCause | null
 }
+/** Mirrors the Agent follower's stale causes; kept here so telemetry has no agent dependency. */
+export type AgentSendCanvasStaleCause =
+  | 'doc_reset'
+  | 'schema_error'
+  | 'doc_gap'
+  | 'socket_closed'
+  | 'tab_inactive'
+  | 'projection_failed'
 /** Where a node reference was added from: the `@` picker or the + menu's Nodes picking mode. */
 export type AgentNodeTagSource = 'mention_picker' | 'plus_menu'
 export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
