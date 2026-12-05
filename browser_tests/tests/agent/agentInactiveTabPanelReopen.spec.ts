@@ -1,6 +1,11 @@
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import {
+  SUBSCRIBE_ACK_MAX_TIMEOUTS,
+  SUBSCRIBE_ACK_TIMEOUT_MS,
+  SUBSCRIBE_CATCHUP_GRACE_MS
+} from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -17,7 +22,7 @@ test(
     test.setTimeout(90_000)
     const deletedNode = 7_010_103
     const missedNode = 7_010_102
-    const syncFailure = agent.panel.getByText(
+    const syncFailure = page.getByText(
       enMessages.agent.workflowSyncFailedTitle,
       { exact: true }
     )
@@ -37,6 +42,8 @@ test(
     ).toBeVisible()
     await expect(agent.stopButton).toHaveCount(0)
 
+    await page.clock.install()
+
     await test.step('leave a canvas edit awaiting confirmation', async () => {
       await agent.vueNodes.selectNode(String(deletedNode))
       await page.keyboard.press('Delete')
@@ -50,13 +57,17 @@ test(
       await topbar.newWorkflowButton.click()
       await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
       await expect(agent.node(initialNode)).toHaveCount(0)
-      agent.applyOnHost([addLoadImageNode(missedNode, 1)])
+      agent.applyOnHost([addLoadImageNode(missedNode, 2)])
 
-      await page.clock.install()
       await agent.agentPanel.close()
       await agent.agentPanel.open()
       await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
-      await page.clock.runFor(32_000)
+      await page.clock.runFor(
+        SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS +
+          SUBSCRIBE_CATCHUP_GRACE_MS
+      )
+      await expect(agent.node(initialNode)).toHaveCount(0)
+      await expect(agent.node(missedNode)).toHaveCount(0)
       await expect(syncFailure).toHaveCount(0)
     })
 
@@ -65,6 +76,11 @@ test(
       await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
       await expect(agent.node(initialNode)).toBeVisible()
       await expect(agent.node(missedNode)).toBeVisible()
+      await expect(agent.node(deletedNode)).toHaveCount(0)
+      expect(agent.hostSocket.releaseHeldClientOps()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ op: 'delete_node' })])
+      )
+      await expect(agent.node(deletedNode)).toHaveCount(0)
     })
   }
 )
