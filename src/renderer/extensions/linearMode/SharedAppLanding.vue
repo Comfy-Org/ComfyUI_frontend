@@ -13,6 +13,7 @@ import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutP
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
+import SharedAppLandingExample from '@/renderer/extensions/linearMode/SharedAppLandingExample.vue'
 import { getMediaType } from '@/renderer/extensions/linearMode/mediaTypes'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import Button from '@comfyorg/design-system/button/Button'
@@ -27,12 +28,24 @@ const guest = isSignedOutPreview()
 const history = guest ? null : useOutputHistory()
 
 const failedExampleSrc = ref<string>()
+const stillAspect = ref<{ still: string; aspect: string }>()
 const example = computed(() => {
   const shown = landing.value?.example
   return shown && shown.src !== failedExampleSrc.value ? shown : undefined
 })
-function hideExample() {
-  failedExampleSrc.value = example.value?.src
+const exampleAspect = computed(() => {
+  const size = example.value?.size
+  if (size) return `${size.width} / ${size.height}`
+  const measured = stillAspect.value
+  return measured && measured.still === example.value?.still
+    ? measured.aspect
+    : undefined
+})
+function hideExample(src: string) {
+  failedExampleSrc.value = src
+}
+function sizeFromStill(still: string, aspect: string) {
+  stillAspect.value = { still, aspect }
 }
 const result = computed(() => {
   if (!history) return undefined
@@ -42,6 +55,11 @@ const result = computed(() => {
   }
   return undefined
 })
+const boxStyle = computed(() =>
+  !result.value && exampleAspect.value
+    ? { aspectRatio: exampleAspect.value }
+    : undefined
+)
 const resultVideoSrc = computed(() =>
   result.value && getMediaType(result.value) === 'video'
     ? resultItemUrl(result.value)
@@ -101,6 +119,7 @@ async function run() {
               : 'mx-4 aspect-video'
           )
         "
+        :style="boxStyle"
       >
         <video
           v-if="resultVideoSrc"
@@ -120,26 +139,11 @@ async function run() {
           class="size-full object-contain"
           data-testid="shared-app-landing-result"
         />
-        <video
-          v-else-if="example?.kind === 'video'"
-          :src="example.src"
-          :poster="example.poster"
-          autoplay
-          muted
-          loop
-          playsinline
-          class="size-full object-contain"
-          data-testid="shared-app-landing-example-video"
-          @error="hideExample"
-        />
-        <img
+        <SharedAppLandingExample
           v-else-if="example"
-          :src="example.src"
-          alt=""
-          decoding="async"
-          class="size-full object-contain"
-          data-testid="shared-app-landing-example"
-          @error="hideExample"
+          :example="example"
+          @failed="hideExample"
+          @still-size="sizeFromStill"
         />
         <div
           v-if="statusText"

@@ -9,6 +9,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import { fromAny } from '@total-typescript/shoehorn'
 
 import SharedAppLanding from '@/renderer/extensions/linearMode/SharedAppLanding.vue'
+import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 
 const state = vi.hoisted(() => ({
@@ -77,14 +78,9 @@ function resultVideo(): HTMLVideoElement {
 
 const COVER = '/api/v1/catalog/media/media-1/version-1'
 const COVER_VIDEO = '/api/v1/catalog/media/media-2/version-2'
-const POSTER = '/api/v1/catalog/media/still-1/version-3'
+const STILL = '/api/v1/catalog/media/still-1/version-3'
 
-function setExample(
-  example:
-    | { kind: 'image' | 'video'; src: string; poster?: string }
-    | undefined,
-  description?: string
-) {
+function setExample(example: ShareExample | undefined, description?: string) {
   useSharedAppLanding().value = {
     shareId: 'share1',
     title: 'Mouse to video',
@@ -96,6 +92,29 @@ function setExample(
 
 function exampleBox(): HTMLElement {
   return screen.getByTestId('shared-app-landing-media')
+}
+
+function still(): HTMLImageElement | null {
+  return screen.queryByTestId<HTMLImageElement>(
+    'shared-app-landing-example-still'
+  )
+}
+
+function fullExample(kind: ShareExample['kind']): HTMLElement {
+  return screen.getByTestId(
+    kind === 'video'
+      ? 'shared-app-landing-example-video'
+      : 'shared-app-landing-example'
+  )
+}
+
+function withNaturalSize(
+  image: HTMLImageElement,
+  width: number,
+  height: number
+) {
+  Object.defineProperty(image, 'naturalWidth', { value: width })
+  Object.defineProperty(image, 'naturalHeight', { value: height })
 }
 
 function renderLanding() {
@@ -134,7 +153,7 @@ describe('SharedAppLanding', () => {
   })
 
   it('plays a video example muted on a loop with its still as the poster', () => {
-    setExample({ kind: 'video', src: COVER_VIDEO, poster: POSTER })
+    setExample({ kind: 'video', src: COVER_VIDEO, still: STILL })
 
     renderLanding()
 
@@ -142,13 +161,58 @@ describe('SharedAppLanding', () => {
       'shared-app-landing-example-video'
     )
     expect(example.getAttribute('src')).toBe(COVER_VIDEO)
-    expect(example.getAttribute('poster')).toBe(POSTER)
+    expect(example.getAttribute('poster')).toBe(STILL)
     expect(example.autoplay).toBe(true)
     expect(example.muted).toBe(true)
     expect(example.loop).toBe(true)
     expect(example.hasAttribute('playsinline')).toBe(true)
     expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
   })
+
+  it.for([
+    { kind: 'image' as const, src: COVER, loaded: 'load' as const },
+    { kind: 'video' as const, src: COVER_VIDEO, loaded: 'loadedData' as const }
+  ])(
+    'shows the still at once and swaps in the full $kind example once it has loaded',
+    async ({ kind, src, loaded }) => {
+      setExample({ kind, src, still: STILL })
+      renderLanding()
+
+      expect(still()?.getAttribute('src')).toBe(STILL)
+      expect(fullExample(kind).getAttribute('src')).toBe(src)
+      expect(fullExample(kind).className).toContain('opacity-0')
+
+      await fireEvent[loaded](fullExample(kind))
+
+      expect(still()).toBeNull()
+      expect(fullExample(kind).className).not.toContain('opacity-0')
+    }
+  )
+
+  it.for([
+    { kind: 'image' as const, src: COVER },
+    { kind: 'video' as const, src: COVER_VIDEO }
+  ])(
+    'keeps the still and its box when the full $kind example fails',
+    async ({ kind, src }) => {
+      setExample({
+        kind,
+        src,
+        still: STILL,
+        size: { width: 1280, height: 720 }
+      })
+      renderLanding()
+
+      await fireEvent.error(fullExample(kind))
+
+      expect(still()?.getAttribute('src')).toBe(STILL)
+      expect(
+        screen.queryByTestId('shared-app-landing-example-video')
+      ).toBeNull()
+      expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
+      expect(exampleBox().style.aspectRatio).toBe('1280 / 720')
+    }
+  )
 
   it.for([
     {
@@ -162,7 +226,7 @@ describe('SharedAppLanding', () => {
       testId: 'shared-app-landing-example-video'
     }
   ])(
-    'hides a $kind example that fails to load and keeps the no-example layout',
+    'hides a $kind example with no still that fails to load and keeps the no-example layout',
     async ({ kind, src, testId }) => {
       setExample({ kind, src })
       renderLanding()
@@ -173,6 +237,53 @@ describe('SharedAppLanding', () => {
       expect(exampleBox().className).toContain('aspect-video')
     }
   )
+
+  it('shows a full example with no still at once', () => {
+    renderLanding()
+
+    expect(still()).toBeNull()
+    expect(fullExample('image').className).not.toContain('opacity-0')
+  })
+
+  it('sizes the box from the catalog size and keeps it through the swap', async () => {
+    setExample({
+      kind: 'video',
+      src: COVER_VIDEO,
+      still: STILL,
+      size: { width: 720, height: 1280 }
+    })
+    renderLanding()
+
+    expect(exampleBox().style.aspectRatio).toBe('720 / 1280')
+
+    await fireEvent.loadedData(fullExample('video'))
+
+    expect(still()).toBeNull()
+    expect(exampleBox().style.aspectRatio).toBe('720 / 1280')
+  })
+
+  it("sizes the box from the still's own size when the catalog has none, and keeps it through the swap", async () => {
+    setExample({ kind: 'image', src: COVER, still: STILL })
+    renderLanding()
+    expect(exampleBox().style.aspectRatio).toBe('')
+
+    withNaturalSize(still()!, 960, 540)
+    await fireEvent.load(still()!)
+
+    expect(exampleBox().style.aspectRatio).toBe('960 / 540')
+
+    await fireEvent.load(fullExample('image'))
+
+    expect(still()).toBeNull()
+    expect(exampleBox().style.aspectRatio).toBe('960 / 540')
+  })
+
+  it('leaves the box square when there is no size at all', () => {
+    renderLanding()
+
+    expect(exampleBox().style.aspectRatio).toBe('')
+    expect(exampleBox().className).toContain('aspect-square')
+  })
 
   it('shows the catalog description under the title', () => {
     setExample(undefined, 'Turn one picture into a short video.')
