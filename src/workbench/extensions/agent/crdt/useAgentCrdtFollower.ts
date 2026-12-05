@@ -18,7 +18,6 @@ import {
 import type { Op } from '@comfyorg/comfy-multi-player'
 
 import { assert } from '@/base/assert'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -38,7 +37,6 @@ import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
-import { createLoggedTransport } from './agentCrdtTransport'
 import type { AgentDocFrameTransport } from './agentDocFrameTransport'
 import { recordDevEvent } from './crdtLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
@@ -307,7 +305,6 @@ type AgentCrdtApplierDeps = Omit<
 
 export interface AgentCrdtFollowerOptions {
   transport: AgentDocFrameTransport
-  diagnosticsEnabled?: () => boolean
   userId?: () => string | null
   /** Whether the current authenticated actor may mint and send operations. */
   identityReady?: () => boolean
@@ -398,7 +395,6 @@ function createOwner(
         identityReady: () => consumer.value?.identityReady() ?? true,
         userId: () => consumer.value?.userId() ?? null,
         getGraph: () => consumer.value?.getGraph() ?? null,
-        diagnosticsEnabled: () => consumer.value?.diagnosticsEnabled() ?? false,
         canvasFor: (id) => consumer.value?.canvasFor(id) ?? null,
         knownLineageFor: (id) => consumer.value?.knownLineageFor(id) ?? null,
         events: {
@@ -548,7 +544,6 @@ export function useAgentCrdtFollower(
   workflowId: Ref<string | null>,
   {
     transport,
-    diagnosticsEnabled,
     userId = () => null,
     identityReady = () => true,
     isTargetActive = ref(true),
@@ -560,7 +555,6 @@ export function useAgentCrdtFollower(
   }: AgentCrdtFollowerOptions
 ) {
   const productGate = useAgentPanelStore()
-  const { flags } = useFeatureFlags()
   const follower = shallowRef<AgentFollowerSession>()
   const disabledStatus: AgentCrdtStatus = {
     enabled: false,
@@ -602,9 +596,7 @@ export function useAgentCrdtFollower(
         events,
         applierDeps,
         canvasFor,
-        knownLineageFor,
-        diagnosticsEnabled:
-          diagnosticsEnabled ?? (() => flags.agentCrdtDebugEnabled)
+        knownLineageFor
       }
       const lease = owner.registry.acquire(NOT_A_DOCUMENT_HOLDER)
       if (lease === null) return
@@ -662,7 +654,6 @@ function startAgentCrdtFollower(
   workflowId: Ref<string | null>,
   {
     transport,
-    diagnosticsEnabled,
     userId,
     isTargetActive,
     getGraph,
@@ -702,9 +693,7 @@ function startAgentCrdtFollower(
     dropped: 0
   })
 
-  const client = new DocFrameClient(
-    createLoggedTransport(transport, diagnosticsEnabled)
-  )
+  const client = new DocFrameClient(transport)
   const bridge = new LayoutFollowerBridge(client)
   const lifecycle = new AgentCrdtDocLifecycle(
     () => subscribedWorkflowId.value,

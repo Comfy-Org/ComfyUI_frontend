@@ -35,6 +35,7 @@ import type {
   WebSessionRequests
 } from './webSessionFetch'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from './apiTimeouts'
+import type { PendingIngestClientDocFrame } from './docFrames'
 import { addBreadcrumb } from '@sentry/vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -961,6 +962,31 @@ export class ComfyApi extends EventTarget {
       ),
       options
     )
+  }
+
+  sendDocFrame(frame: PendingIngestClientDocFrame): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false
+    let serialized: string
+    try {
+      serialized = JSON.stringify(frame)
+    } catch {
+      reportError(new Error('Failed to serialize agent document frame'), {
+        surface: 'agent',
+        errorType: 'failure_sending_agent_doc_frame'
+      })
+      return false
+    }
+    this.socket.send(serialized)
+    return true
+  }
+
+  registerFrameHandler(
+    type: string,
+    handler: (data: unknown) => void
+  ): () => void {
+    const listener = (event: CustomEvent<unknown>) => handler(event.detail)
+    this.addCustomEventListener(type, listener)
+    return () => this.removeCustomEventListener(type, listener)
   }
 
   addCustomEventListener(

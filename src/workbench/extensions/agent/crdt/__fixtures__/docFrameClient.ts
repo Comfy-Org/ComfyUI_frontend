@@ -1,11 +1,6 @@
-import type { DocOpsResultData, DocResetData } from '@comfyorg/ingest-types'
+import type { DocOpsResultData } from '@comfyorg/ingest-types'
 
-type ServerFrameType =
-  | 'doc_update'
-  | 'doc_subscribed'
-  | 'doc_ops_result'
-  | 'doc_reset'
-  | 'awareness'
+type ServerFrameType = 'doc_update' | 'doc_ops_result' | 'awareness'
 
 interface CommonWireData {
   v?: unknown
@@ -18,13 +13,6 @@ interface DocUpdateWireData extends CommonWireData {
   update_b64?: unknown
   actor?: unknown
   op_ids?: unknown
-}
-
-interface DocSubscribedWireData extends CommonWireData {
-  ok?: unknown
-  seq?: unknown
-  code?: unknown
-  message?: unknown
 }
 
 interface AwarenessWireData extends CommonWireData {
@@ -49,29 +37,10 @@ export function docUpdateFrame(data: DocUpdateWireData = {}) {
   })
 }
 
-export function docSubscribedFrame(data: DocSubscribedWireData = {}) {
-  return serverFrame('doc_subscribed', { ok: true, seq: 1, ...data })
-}
-
 export function docOpsResultFrame(
   data: Partial<Record<keyof DocOpsResultData, unknown>> = {}
 ) {
   return serverFrame('doc_ops_result', { ok: true, ...data })
-}
-
-export function docResetFrame(
-  data: Partial<Record<keyof DocResetData, unknown>> = {}
-) {
-  return serverFrame('doc_reset', {
-    ...({
-      v: 1,
-      workflow_id: 'wf-1',
-      seq: 1,
-      lineage_seq: 1,
-      actor: 'system:mint'
-    } satisfies DocResetData),
-    ...data
-  })
 }
 
 export function awarenessFrame(data: AwarenessWireData = {}) {

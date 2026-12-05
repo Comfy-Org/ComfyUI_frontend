@@ -13,7 +13,7 @@ import type { Mock } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
-import type { DocOp } from './docFrameClient'
+import type { DocOp } from '@comfyorg/api-client/docFrames'
 import type { GraphOperation } from './graphOperations'
 import { WIRE_MAX_BATCH_BYTES, WIRE_MAX_OPS_PER_BATCH } from './opEnvelope'
 import { createOpSender } from './opSender'

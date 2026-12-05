@@ -12,7 +12,7 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DocOp } from './docFrameClient'
+import type { DocOp } from '@comfyorg/api-client/docFrames'
 import type { GraphOperation } from './graphOperations'
 import { createOpSender } from './opSender'
 import type { OpsResultView } from './opSender'
