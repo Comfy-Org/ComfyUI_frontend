@@ -52,7 +52,7 @@ import {
   useWorkflowService,
   writeWorkflowDraftLineage
 } from '@/platform/workflow/core/services/workflowService'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAppMode } from '@/composables/useAppMode'
@@ -1126,9 +1126,14 @@ function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
   previousWorkflowId: string | null,
-  adoptedThreadId?: string
+  adoptedThreadId?: string,
+  turnId?: TurnId
 ): void {
   if (sent === undefined) return
+  if (isUnshownResultWorkflow(workflowId, sent)) {
+    openResultTab(workflowId, turnId, adoptedThreadId ?? threadId.value)
+    return
+  }
   const tab = originWorkflow(sent)
   if (tab === undefined) return
   const reboundTo = bindingStore.workflowIdFor(tab.path)
@@ -1156,6 +1161,31 @@ function onWorkflowAdopted(
       adoptedThreadId
     )
   }
+}
+
+function openResultTab(
+  workflowId: string,
+  turnId: TurnId | undefined,
+  sendingThreadId: string | null
+): void {
+  if (turnId === undefined) return
+  void enqueueResultTab({
+    workflow_id: workflowId,
+    thread_id: sendingThreadId ?? undefined,
+    message_id: turnId
+  })
+}
+
+function isUnshownResultWorkflow(
+  workflowId: string,
+  sent: WorkflowTurnContext
+): boolean {
+  return (
+    sent.id !== undefined &&
+    sent.id !== workflowId &&
+    bindingStore.tabPathFor(workflowId) === undefined &&
+    storedWorkflowFor(workflowId) === null
+  )
 }
 
 async function onWorkflowRestoredAndBound(
@@ -1780,10 +1810,33 @@ watch(
 )
 
 let activeTabGeneration = 0
+let activeTabsDisposed = false
 let activeTabChain: Promise<void> = Promise.resolve()
 
 function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
   const generation = ++activeTabGeneration
+  const chat = data.thread_id ?? threadId.value
+  return chainActiveTab(data, {
+    stale: () => generation !== activeTabGeneration,
+    ownsSession: () => threadId.value === chat
+  })
+}
+
+function enqueueResultTab(data: AgentActiveTabData): Promise<boolean> {
+  const boundAtEnqueue = boundWorkflowId.value
+  return chainActiveTab(data, {
+    stale: () => activeTabsDisposed,
+    ownsSession: () =>
+      data.thread_id === threadId.value &&
+      (boundWorkflowId.value === boundAtEnqueue ||
+        boundWorkflowId.value === data.workflow_id)
+  })
+}
+
+function chainActiveTab(
+  data: AgentActiveTabData,
+  lifetime: Pick<ActiveTabActivation, 'stale' | 'ownsSession'>
+): Promise<boolean> {
   const turnId =
     data.message_id === undefined
       ? conversationTurnId.value
@@ -1801,7 +1854,14 @@ function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
     }
   }
   const result = activeTabChain.then(() =>
-    onAgentActiveTab(data, generation, turnId, takeTarget)
+    onAgentActiveTab(data, {
+      ...lifetime,
+      showTurnOn: (tab) => {
+        if (turnId !== null)
+          conversationStore.moveTurnToTab(turnId, tab.instanceId)
+      },
+      takeTarget
+    })
   )
   activeTabChain = result.then(() => undefined)
   return result
@@ -1873,29 +1933,48 @@ function agentTabFilename(name: string | undefined): string | undefined {
   return cleaned.length === 0 ? undefined : `${cleaned}.json`
 }
 
+const unnamedAgentTabs = new WeakMap<ComfyWorkflow, string>()
+
+async function applyAnnouncedTabName(
+  tab: ComfyWorkflow,
+  name: string | undefined
+): Promise<void> {
+  const filename = agentTabFilename(name)
+  if (filename === undefined || unnamedAgentTabs.get(toRaw(tab)) !== tab.path)
+    return
+  const path = ComfyWorkflow.basePath + filename
+  if (!tab.isTemporary || workflowStore.getWorkflowByPath(path)) return
+  try {
+    if (await workflowService.renameWorkflow(tab, path))
+      unnamedAgentTabs.delete(toRaw(tab))
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_workflow_tab_rename_failed'
+    })
+  }
+}
+
+function showAgentTab(tab: ComfyWorkflow, activate: boolean): Promise<boolean> {
+  if (activate) return workflowService.openWorkflow(tab)
+  workflowStore.openWorkflowsInBackground({ right: [tab.path] })
+  return Promise.resolve(true)
+}
+
 interface ActiveTabActivation {
   stale: () => boolean
+  ownsSession: () => boolean
   showTurnOn: (tab: ComfyWorkflow) => void
   takeTarget: (tab: ComfyWorkflow) => void
 }
 
 async function onAgentActiveTab(
   data: AgentActiveTabData,
-  generation: number,
-  turnId: TurnId | null,
-  takeTarget: (tab: ComfyWorkflow) => void
+  activation: ActiveTabActivation
 ): Promise<boolean> {
   const previousWorkflowId = boundWorkflowId.value
-  const stale = () => generation !== activeTabGeneration
+  const { stale, ownsSession } = activation
   if (stale()) return false
-  const activation: ActiveTabActivation = {
-    stale,
-    showTurnOn: (tab) => {
-      if (turnId !== null)
-        conversationStore.moveTurnToTab(turnId, tab.instanceId)
-    },
-    takeTarget
-  }
   try {
     const bound = boundOrOpenWorkflowFor(data.workflow_id)
     return bound
@@ -1908,7 +1987,7 @@ async function onAgentActiveTab(
       : await createAndActivateAgentTab(data, previousWorkflowId, activation)
   } catch (error) {
     if (stale()) return false
-    bindWorkflow(data.workflow_id)
+    if (ownsSession()) bindWorkflow(data.workflow_id)
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_workflow_open_failed'
@@ -1928,20 +2007,24 @@ async function activateExistingAgentTab(
   data: AgentActiveTabData,
   bound: ComfyWorkflow,
   previousWorkflowId: string | null,
-  { stale, showTurnOn, takeTarget }: ActiveTabActivation
+  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
-  const opened = await workflowService.openWorkflow(bound)
+  const opened = await showAgentTab(bound, ownsSession())
   if (stale()) return false
   if (!opened) {
     warnWorkflowUnavailable()
     trackWorkflowOpenFailure('toast')
     return false
   }
+  await applyAnnouncedTabName(bound, data.name)
+  if (stale()) return false
   bindingStore.bind(data.workflow_id, bound.path)
-  takeTarget(bound)
   showTurnOn(bound)
-  bindWorkflow(data.workflow_id)
-  reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  if (ownsSession()) {
+    takeTarget(bound)
+    bindWorkflow(data.workflow_id)
+    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  }
   useTelemetry()?.trackAgentWorkflowApplied({
     workflow_id: data.workflow_id,
     target: 'active_tab_switch'
@@ -1952,7 +2035,7 @@ async function activateExistingAgentTab(
 async function createAndActivateAgentTab(
   data: AgentActiveTabData,
   previousWorkflowId: string | null,
-  { stale, showTurnOn, takeTarget }: ActiveTabActivation
+  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
   const creatingStartedAt = Date.now()
   tabActivity.setCreating(true)
@@ -1968,7 +2051,7 @@ async function createAndActivateAgentTab(
   tabActivity.setCreating(false)
   let opened: boolean
   try {
-    opened = await workflowService.openWorkflow(tab)
+    opened = await showAgentTab(tab, ownsSession())
   } catch (error) {
     await workflowService.closeWorkflow(tab, { warnIfUnsaved: false })
     throw error
@@ -1981,11 +2064,15 @@ async function createAndActivateAgentTab(
     }
     return false
   }
+  if (agentTabFilename(data.name) === undefined)
+    unnamedAgentTabs.set(toRaw(tab), tab.path)
   showTurnOn(tab)
   bindingStore.bind(data.workflow_id, tab.path)
-  takeTarget(tab)
-  bindWorkflow(data.workflow_id)
-  reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  if (ownsSession()) {
+    takeTarget(tab)
+    bindWorkflow(data.workflow_id)
+    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  }
   useTelemetry()?.trackAgentWorkflowApplied({
     workflow_id: data.workflow_id,
     target: 'active_tab_open'
@@ -2132,6 +2219,7 @@ onBeforeUnmount(() => {
     },
     invalidateActiveTabGeneration: () => {
       ++activeTabGeneration
+      activeTabsDisposed = true
     },
     clearAgentTurnTabs: () => {
       clearTurnSignals()
