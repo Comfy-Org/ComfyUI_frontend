@@ -21,7 +21,9 @@ import {
 import { getNamedLinkSlotOptions } from './namedOutputMenu'
 import {
   connectWithHiddenLink,
-  getOutputLabel,
+  getOutputLabels,
+  removeOutputName,
+  renameNamedLinks,
   renameOutputSlot,
   setOutputName
 } from './namedOutputs'
@@ -55,7 +57,7 @@ function pickerLabels(
 }
 
 function nameOf(graph: LGraph, node: LGraphNode, slot = 0) {
-  return getOutputLabel(graph, { node, slot })
+  return getOutputLabels(graph, { node, slot })[0]
 }
 
 function badgeTextCalls(graph: LGraph): unknown[] {
@@ -95,7 +97,7 @@ describe('named outputs', () => {
     expect(link.type).toBe('MODEL')
     expect(
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
-    ).toEqual({ hidden: true })
+    ).toEqual({ hidden: true, label: 'model' })
     expect(nameOf(graph, source, 0)).toBe('model')
     expect(events).toEqual(['before', 'after'])
   })
@@ -147,29 +149,63 @@ describe('named outputs', () => {
       'second'
     ])
     expect(node.serialize().properties?.outputNames).toEqual({
-      IMAGE: { name: 'first', label: 'first' },
-      'IMAGE#1': { name: 'second', label: 'second' }
+      IMAGE: [{ name: 'first', label: 'first' }],
+      'IMAGE#1': [{ name: 'second', label: 'second' }]
     })
   })
 
-  it('shows the current output name on its hidden links, except a link with its own label', () => {
+  it('renames an output name with all its getters, and adds a name when only some getters are relabelled', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'])
-    const a = createTestNode(graph, ['MODEL'])
-    const b = createTestNode(graph, ['MODEL'])
+    const [a, b] = [1, 2].map(() => createTestNode(graph, ['MODEL']))
     const host = createHost()
     const output = { node: source, slot: 0 }
-    connectWithHiddenLink(host, graph, output, { node: a, slot: 0 })
-    connectWithHiddenLink(host, graph, output, { node: b, slot: 0 })
-    const labelled = inputLink(graph, b.id, 0)
-    assert.exists(labelled)
-    useLinkPresentationStore().patch(graphScopeOf(graph), labelled.id, {
-      label: 'custom'
+    setOutputName(host, graph, output, 'backbone')
+    const [linkA, linkB] = [a, b].map((node) => {
+      connectWithHiddenLink(host, graph, output, { node, slot: 0 })
+      const link = inputLink(graph, node.id, 0)
+      assert.exists(link)
+      return link.id
     })
 
-    setOutputName(host, graph, output, 'backbone')
+    renameNamedLinks(host, graph, [linkB], 'custom')
+    const split = getOutputLabels(graph, output)
+    renameNamedLinks(host, graph, [linkA], 'trunk')
 
-    expect(badgeTexts(graph)).toEqual(new Set(['backbone', 'custom']))
+    expect(split).toEqual(['backbone', 'custom'])
+    expect(getOutputLabels(graph, output)).toEqual(['custom', 'trunk'])
+    expect(badgeTexts(graph)).toEqual(new Set(['trunk', 'custom']))
+  })
+
+  it('gives an output several names, each with its own getters, offering each to inputs and drawing a nametag for each without getters', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'], 'Loader')
+    const [getter, picker] = [1, 2].map(() => createTestNode(graph, ['MODEL']))
+    const host = createHost()
+    const output = { node: source, slot: 0 }
+    for (const name of ['alpha', 'beta'])
+      setOutputName(host, graph, output, name)
+    connectWithHiddenLink(
+      host,
+      graph,
+      output,
+      { node: getter, slot: 0 },
+      'beta'
+    )
+    const offered = pickerLabels(graph, picker, 'input')
+    const drawn = badgeTextCalls(graph)
+    const events: string[] = []
+
+    removeOutputName(createHost(events), graph, { ...output, label: 'alpha' })
+
+    expect(offered).toEqual([
+      `alpha (Loader #${source.id})`,
+      `beta (Loader #${source.id})`
+    ])
+    expect(new Set(drawn)).toEqual(new Set(['alpha', 'beta']))
+    expect(getOutputLabels(graph, output)).toEqual(['beta'])
+    expect(badgeTextCalls(graph)).toEqual(['beta', 'beta'])
+    expect(events).toEqual(['before', 'after'])
   })
 
   it('groups outputs labelled alike under the label, one entry per output, and offers only type-compatible outputs', () => {
@@ -254,9 +290,9 @@ describe('named outputs', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { output_0: { name: 'backbone', label: 'backbone' } },
-      { output_0: { name: 'backbone#1', label: 'backbone' } },
-      { output_0: { name: 'backbone#2', label: 'backbone' } }
+      { output_0: [{ name: 'backbone', label: 'backbone' }] },
+      { output_0: [{ name: 'backbone#1', label: 'backbone' }] },
+      { output_0: [{ name: 'backbone#2', label: 'backbone' }] }
     ])
   })
 
@@ -303,10 +339,16 @@ describe('named outputs', () => {
         )
       })
     ).toEqual([
-      { origin: third.id, presentation: { hidden: true } },
-      { origin: third.id, presentation: { hidden: true } },
-      { origin: second.id, presentation: { hidden: true } },
-      { origin: second.id, presentation: { hidden: true } }
+      { origin: third.id, presentation: { hidden: true, label: 'clip_one' } },
+      { origin: third.id, presentation: { hidden: true, label: 'clip_one' } },
+      {
+        origin: second.id,
+        presentation: { hidden: true, label: 'clip_the_second' }
+      },
+      {
+        origin: second.id,
+        presentation: { hidden: true, label: 'clip_the_second' }
+      }
     ])
     expect(
       [first, second, third].map((node) => nameOf(graph, node, 0))
@@ -361,9 +403,9 @@ describe('named outputs', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { output_0: { name: 'clip_one', label: 'clip_one' } },
+      { output_0: [{ name: 'clip_one', label: 'clip_one' }] },
       undefined,
-      { output_1: { name: 'clip_one#1', label: 'clip_one' } }
+      { output_1: [{ name: 'clip_one#1', label: 'clip_one' }] }
     ])
     expect(events).toEqual(['before', 'after'])
   })
@@ -429,7 +471,7 @@ describe('named outputs', () => {
       'second'
     ])
     expect(node.serialize().properties?.outputNames).toEqual({
-      'output_0#1': { name: 'second', label: 'second' }
+      'output_0#1': [{ name: 'second', label: 'second' }]
     })
   })
 
@@ -474,19 +516,19 @@ describe('named outputs', () => {
       dragged: 'the output slot',
       links: 'all' as const,
       origins: ['to', 'to', 'to'],
-      names: [undefined, 'clip_one']
+      names: [[], ['clip_one', 'mine']]
     },
     {
       dragged: 'the name badge',
       links: [0, 1],
       origins: ['to', 'to', 'from'],
-      names: [undefined, 'clip_one']
+      names: [['mine'], ['clip_one']]
     },
     {
       dragged: 'a labelled link badge',
       links: [2],
       origins: ['from', 'from', 'to'],
-      names: ['clip_one', undefined]
+      names: [['clip_one'], ['mine']]
     }
   ])(
     'shift-dragging $dragged to another output moves those links and the name they show',
@@ -513,9 +555,7 @@ describe('named outputs', () => {
         assert.exists(link)
         return link.id
       })
-      useLinkPresentationStore().patch(graphScopeOf(graph), linkIds[2], {
-        label: 'mine'
-      })
+      renameNamedLinks(host, graph, [linkIds[2]], 'mine')
       const connector = new LinkConnector(() => {})
 
       connector.moveOutputLink(
@@ -535,7 +575,9 @@ describe('named outputs', () => {
           return origin === to.id ? 'to' : origin === from.id ? 'from' : origin
         })
       ).toEqual(origins)
-      expect([from, to].map((node) => nameOf(graph, node, 0))).toEqual(names)
+      expect(
+        [from, to].map((node) => getOutputLabels(graph, { node, slot: 0 }))
+      ).toEqual(names)
     }
   )
 })

@@ -139,22 +139,19 @@ export function renameLinks(
   })
 }
 
-/** Prompts for one name and gives it to every listed link, seeded with the first link's name. */
+/** Prompts for one name for the listed links, seeded with the first link's name, and renames them with `rename`. */
 export function promptRenameLinkBadge(
   host: LinkRenameHost,
   scope: GraphScope,
   linkIds: readonly LinkId[],
   event: CanvasPointerEvent,
-  onRename?: (value: string) => void
+  rename = (value: string) => renameLinks(host, scope, linkIds, value)
 ): void {
   cancelPendingLinkBadgeStackExpansion(host)
   host.prompt(
     t('contextMenu.Rename'),
     useLinkPresentationStore().getPresentation(scope, linkIds[0])?.label ?? '',
-    (value) => {
-      renameLinks(host, scope, linkIds, value)
-      onRename?.(value)
-    },
+    rename,
     event
   )
 }

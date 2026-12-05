@@ -7,13 +7,17 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { defineWidgetComponentStore } from './widgetComponentStore'
 
 const outputNameText = z.string().trim().min(1)
+const outputName = z.object({ name: outputNameText, label: outputNameText })
 
-/** Names given to output slots, kept in `properties.outputNames` keyed by output name: a unique `name` and the `label` users see. */
+/** One name an output holds: a unique `name` and the `label` users and its getters see. */
+export type OutputName = z.infer<typeof outputName>
+
+/** The names given to output slots, kept in `properties.outputNames` keyed by output name. */
 export const useOutputNameStore = defineWidgetComponentStore({
   id: 'outputName',
   wireKey: 'outputNames',
-  schema: z.object({ name: outputNameText, label: outputNameText }),
-  encode: ({ name, label }) => ({ name, label })
+  schema: z.array(outputName).min(1),
+  encode: (names) => names.map(({ name, label }) => ({ name, label }))
 })
 
 /** The component key of each output, by slot: its slot name made unique, or `#slot` for an output without one. */

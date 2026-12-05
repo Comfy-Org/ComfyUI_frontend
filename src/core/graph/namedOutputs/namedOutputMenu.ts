@@ -16,12 +16,14 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 import {
   connectWithHiddenLink,
-  getOutputLabel,
+  defaultOutputLabel,
+  getOutputLabels,
   getTakeableOutputNames,
+  removeOutputName,
   setOutputName,
   takeOutputName
 } from './namedOutputs'
-import type { SlotRef } from './namedOutputs'
+import type { NamedSlot, SlotRef } from './namedOutputs'
 
 function slotLabel(slot: INodeSlot): string {
   return slot.label || slot.localized_name || slot.name
@@ -38,16 +40,19 @@ function byLabel(a: { label: string }, b: { label: string }): number {
 function namedOutputPicker(
   graph: LGraph,
   input: SlotRef,
-  pick: (output: SlotRef) => void
+  pick: (output: NamedSlot) => void
 ): SubMenuOption[] {
   const inputSlot = input.node.inputs[input.slot]
   const sources = graph.nodes.flatMap((node) =>
-    node.outputs.flatMap((output, slot) => {
-      const name = getOutputLabel(graph, { node, slot })
-      return name && node.canConnectTo(input.node, inputSlot, output)
-        ? [{ name, label: nodeLabel(node), action: () => pick({ node, slot }) }]
+    node.outputs.flatMap((output, slot) =>
+      node.canConnectTo(input.node, inputSlot, output)
+        ? getOutputLabels(graph, { node, slot }).map((name) => ({
+            name,
+            label: nodeLabel(node),
+            action: () => pick({ node, slot, label: name })
+          }))
         : []
-    })
+    )
   )
   return Object.entries(groupBy(sources, ({ name }) => name))
     .map(([name, [first, ...rest]]): SubMenuOption =>
@@ -78,21 +83,51 @@ function inputTargetPicker(
     .sort(byLabel)
 }
 
+function getterTargetPicker(
+  graph: LGraph,
+  output: SlotRef,
+  pick: (input: SlotRef, label?: string) => void
+): SubMenuOption[] {
+  const labels = getOutputLabels(graph, output)
+  if (labels.length < 2) return inputTargetPicker(graph, output, pick)
+  return labels
+    .map((label) => ({
+      label,
+      submenu: inputTargetPicker(graph, output, (input) => pick(input, label))
+    }))
+    .filter(({ submenu }) => submenu.length)
+}
+
 function takeNamePicker(
   graph: LGraph,
   output: SlotRef,
-  pick: (holder: SlotRef) => void
+  pick: (holder: NamedSlot) => void
 ): SubMenuOption[] {
   return getTakeableOutputNames(graph, output)
-    .map(({ node, slot, label }) => ({
-      label: `${label} (${nodeLabel(node)})`,
-      action: () => pick({ node, slot })
+    .map((holder) => ({
+      label: `${holder.label} (${nodeLabel(holder.node)})`,
+      action: () => pick(holder)
     }))
     .sort(byLabel)
 }
 
+function removeNamePicker(
+  graph: LGraph,
+  output: SlotRef,
+  pick: (named: NamedSlot) => void
+): SubMenuOption[] {
+  return getOutputLabels(graph, output).map((label) => ({
+    label,
+    action: () => pick({ ...output, label })
+  }))
+}
+
 function picker(
-  id: 'connectNamedOutput' | 'connectToInput' | 'takeOutputName',
+  id:
+    | 'connectNamedOutput'
+    | 'connectToInput'
+    | 'takeOutputName'
+    | 'removeOutputName',
   label: string,
   icon: string,
   submenu: SubMenuOption[]
@@ -122,7 +157,7 @@ export function getNamedLinkSlotOptions(
         t('contextMenu.Connect to Named Output'),
         'icon-[lucide--link]',
         namedOutputPicker(graph, ref, (output) =>
-          connectWithHiddenLink(host, graph, output, ref)
+          connectWithHiddenLink(host, graph, output, ref, output.label)
         )
       )
     ]
@@ -132,7 +167,11 @@ export function getNamedLinkSlotOptions(
       label: t('contextMenu.Name Output'),
       icon: 'icon-[lucide--tag]',
       action: async () => {
-        const value = await promptName(getOutputLabel(graph, ref) ?? '')
+        const value = await promptName(
+          getOutputLabels(graph, ref).length
+            ? ''
+            : defaultOutputLabel(graph, ref)
+        )
         if (value !== null) setOutputName(host, graph, ref, value)
       }
     },
@@ -140,8 +179,8 @@ export function getNamedLinkSlotOptions(
       'connectToInput',
       t('contextMenu.Connect to Input'),
       'icon-[lucide--cable]',
-      inputTargetPicker(graph, ref, (input) =>
-        connectWithHiddenLink(host, graph, ref, input)
+      getterTargetPicker(graph, ref, (input, label) =>
+        connectWithHiddenLink(host, graph, ref, input, label)
       )
     ),
     picker(
@@ -150,6 +189,14 @@ export function getNamedLinkSlotOptions(
       'icon-[lucide--arrow-down-to-dot]',
       takeNamePicker(graph, ref, (holder) =>
         takeOutputName(host, graph, holder, ref)
+      )
+    ),
+    picker(
+      'removeOutputName',
+      t('contextMenu.Remove Name'),
+      'icon-[lucide--tag-x]',
+      removeNamePicker(graph, ref, (named) =>
+        removeOutputName(host, graph, named)
       )
     )
   ]

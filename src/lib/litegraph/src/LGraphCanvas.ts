@@ -150,6 +150,7 @@ import {
   showLinks
 } from './canvas/linkVisibility'
 import { getNamedLinkCanvasMenu } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -583,7 +584,15 @@ function promptRenameLinkStack(
     graphScopeOf(graph),
     links.map(({ id }) => id),
     event,
-    (label) => collapseRenamedLinkBadgeStack(canvas, stackKey, label)
+    (label) => {
+      renameNamedLinks(
+        canvas,
+        graph,
+        links.map(({ id }) => id),
+        label
+      )
+      collapseRenamedLinkBadgeStack(canvas, stackKey, label)
+    }
   )
 }
 
@@ -2976,7 +2985,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         )
           return this._linkConnectorDrop()
         pointer.onDoubleClick = () =>
-          promptRenameLinkBadge(this, graphScopeOf(graph), [link.id], e)
+          promptRenameLinkBadge(this, graphScopeOf(graph), [link.id], e, (v) =>
+            renameNamedLinks(this, graph, [link.id], v)
+          )
         pointer.onDragStart = () => (this.dragging_canvas = true)
         pointer.finally = () => (this.dragging_canvas = false)
         return
@@ -6832,7 +6843,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           if (link) showLink(this, graphScope, link.id)
           break
         case 'Rename':
-          if (link) promptRenameLinkBadge(this, graphScope, [link.id], e)
+          if (link)
+            promptRenameLinkBadge(this, graphScope, [link.id], e, (v) =>
+              renameNamedLinks(this, graph, [link.id], v)
+            )
           break
         default:
       }

@@ -25,8 +25,14 @@ const samples = {
   },
   outputName: {
     wireKey: 'outputNames',
-    wire: { name: 'backbone#1', label: 'backbone' },
-    component: { name: 'backbone#1', label: 'backbone' }
+    wire: [
+      { name: 'backbone#1', label: 'backbone' },
+      { name: 'refiner', label: 'refiner' }
+    ],
+    component: [
+      { name: 'backbone#1', label: 'backbone' },
+      { name: 'refiner', label: 'refiner' }
+    ]
   }
 } satisfies Record<
   ReturnType<(typeof nodeComponentStores)[number]>['$id'],

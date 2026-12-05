@@ -4,7 +4,8 @@ export const NODE_MENU_SECTIONS = {
     'nameOutput',
     'connectNamedOutput',
     'connectToInput',
-    'takeOutputName'
+    'takeOutputName',
+    'removeOutputName'
   ],
   media: [
     'openImage',

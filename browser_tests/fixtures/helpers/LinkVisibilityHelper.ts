@@ -215,9 +215,13 @@ export class LinkVisibilityHelper {
     return { x, y }
   }
 
-  async showLinksAtOutputBadge(nodeId: NodeId, slot: number): Promise<void> {
+  async showLinksAtOutputBadge(
+    nodeId: NodeId,
+    slot: number,
+    row = 0
+  ): Promise<void> {
     await this.clickClientMenuAction(
-      await this.outputBadgeRowClientPoint(nodeId, slot, 0),
+      await this.outputBadgeRowClientPoint(nodeId, slot, row),
       'Show Link'
     )
   }
