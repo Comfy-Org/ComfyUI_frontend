@@ -20,14 +20,12 @@ const {
   snippet,
   question,
   reply,
-  title = '',
   maxHeight,
   editDraft = ''
 } = defineProps<{
   snippet: CanvasSnippet
   question: string
   reply?: AssistantMessage
-  title?: string
   maxHeight?: number
   editDraft?: string
 }>()
@@ -114,7 +112,7 @@ onUnmounted(() => unregisterEscape?.())
   >
     <header class="flex items-center gap-1">
       <h2 class="m-0 min-w-0 flex-1 truncate text-sm font-medium">
-        {{ title || nodesLabel }}
+        {{ nodesLabel }}
       </h2>
       <Button variant="muted-textonly" size="sm" @click="emit('openInChat')">
         {{ t('agent.canvasSnippets.openInChat') }}
@@ -213,6 +211,7 @@ onUnmounted(() => unregisterEscape?.())
 
     <Composer
       compact
+      :placeholder="t('agent.canvasSnippets.reply')"
       has-workflow-target
       can-attach
       @send="send"

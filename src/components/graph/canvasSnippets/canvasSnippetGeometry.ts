@@ -92,9 +92,8 @@ export function groupScreenBox(
 /**
  * Where a snippet card sits: centred over its nodes, where the toolbar
  * composer was, with its bottom `gap` px above the badge so it grows upward.
- * With no room above it opens below the nodes. When neither side fits it
- * stays above, and `overflow` is how far the canvas pans down to make room.
- * It grows to at most `cap`, then scrolls.
+ * It never flips below; `overflow` is how far the canvas pans down to make
+ * room above. It grows to at most `cap`, then scrolls.
  */
 export function cardPlacement(
   nodes: ScreenBox,
@@ -103,20 +102,16 @@ export function cardPlacement(
   room: ScreenBox,
   cap: number,
   gap = 8
-): { x: number; y: number; below: boolean; overflow: number } {
+): { x: number; y: number; overflow: number } {
   const centred = nodes.x + nodes.width / 2 - card.width / 2
   const x = Math.min(
     Math.max(centred, room.x + gap),
     room.x + room.width - card.width - gap
   )
   const bottom = badgeTop - gap
-  const top = nodes.y + nodes.height + gap
   const above = bottom - room.y - gap
-  const under = room.y + room.height - gap - top
   const height = Math.min(card.height, cap)
-  if (height <= above) return { x, y: bottom, below: false, overflow: 0 }
-  if (height <= under) return { x, y: top, below: true, overflow: 0 }
-  return { x, y: bottom, below: false, overflow: height - above }
+  return { x, y: bottom, overflow: Math.max(0, height - above) }
 }
 
 /** Moves a badge `gap` px past the selection toolbox's right end, level with it, when the toolbox would cover it. */

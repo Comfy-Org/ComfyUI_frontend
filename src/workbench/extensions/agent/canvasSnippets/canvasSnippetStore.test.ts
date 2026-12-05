@@ -167,6 +167,5 @@ describe('canvas snippets of the main chat', () => {
     store.open(snippet.id, null)
 
     expect(badgeShows(store.snippets[0])).toBe(false)
-    expect(store.chatTitle).toBe('Make it sharper')
   })
 })

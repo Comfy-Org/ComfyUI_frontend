@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
 import {
   useElementBounding,
   useEventListener,
@@ -259,6 +258,20 @@ watch(
 )
 
 watch(
+  () => {
+    const snippet = open.value?.snippet
+    if (!snippet) return false
+    const selected = [...lg.selectedItems].filter(isLGraphNode)
+    return (
+      selected.length > 0 &&
+      selected.every((node) => snippet.nodeIds.includes(String(node.id)))
+    )
+  },
+  (covers) => (store.hidesToolbox = covers),
+  { immediate: true }
+)
+
+watch(
   () => open.value?.snippet.status,
   () => {
     if (open.value) store.markRead(open.value.snippet.id)
@@ -438,10 +451,9 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
     class="pointer-events-none fixed inset-0 z-50 overflow-hidden"
   >
     <CanvasSnippetAnchor v-if="open" :x="open.x" :y="open.y">
-      <div ref="cardEl" :class="cn(!open.below && '-translate-y-full')">
+      <div ref="cardEl" class="-translate-y-full">
         <CanvasSnippetCard
           :snippet="open.snippet"
-          :title="store.chatTitle"
           :max-height="cardMaxHeight"
           :question="open.question"
           :edit-draft="editDraft"

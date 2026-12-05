@@ -2,7 +2,7 @@
   <div ref="toolboxRef" class="pointer-events-none fixed top-0 left-0 z-40">
     <Transition name="slide-up">
       <div
-        v-if="visible"
+        v-if="visible && !snippetCardCoversToolbox"
         data-selection-toolbox
         data-testid="selection-toolbox"
         class="selection-toolbox pointer-events-auto floating-panel"
@@ -168,6 +168,7 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
+import { useCanvasSnippetStore } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
 import { DEV_CANVAS_SNIPPETS } from '@/workbench/extensions/agent/canvasSnippets/devCanvasSnippets'
 import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -244,6 +245,10 @@ const showBypass = computed(
 )
 const hasAnyNodeSelected = computed(() =>
   selectedItems.value.some(isLGraphNode)
+)
+const snippetStore = useCanvasSnippetStore()
+const snippetCardCoversToolbox = computed(
+  () => DEV_CANVAS_SNIPPETS && snippetStore.hidesToolbox
 )
 const canAskAgent = computed(
   () =>

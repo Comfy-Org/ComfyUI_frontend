@@ -73,7 +73,8 @@ const {
   derivingWorkflow = false,
   openingChat = false,
   getMentionNodes = () => [],
-  compact = false
+  compact = false,
+  placeholder
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -92,6 +93,7 @@ const {
   openingChat?: boolean
   getMentionNodes?: () => SelectedNode[]
   compact?: boolean
+  placeholder?: string
 }>()
 const emit = defineEmits<{
   send: [
@@ -184,14 +186,16 @@ function withErrorContext(text: string): string {
   return context ? formatAgentErrorContext(context, text) : text
 }
 
-const placeholderLabel = computed(() =>
-  t(
-    openingChat
-      ? 'agent.openingChat'
-      : skills.enabled
-        ? 'agent.placeholder'
-        : 'agent.placeholderWithoutSkills'
-  )
+const placeholderLabel = computed(
+  () =>
+    placeholder ??
+    t(
+      openingChat
+        ? 'agent.openingChat'
+        : skills.enabled
+          ? 'agent.placeholder'
+          : 'agent.placeholderWithoutSkills'
+    )
 )
 const showPlaceholderHint = computed(
   () => !composer.draft.value && !composer.prompt.value.references.length

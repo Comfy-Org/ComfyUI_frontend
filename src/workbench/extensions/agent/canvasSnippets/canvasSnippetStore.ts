@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -57,7 +57,6 @@ export interface CanvasSnippet {
 const THINK_MS = 700
 const CHUNK_MS = 70
 const HIGHLIGHT_MS = 2000
-const TITLE_LENGTH = 40
 
 const setKey = (ids: readonly string[]) => [...ids].sort().join(',')
 
@@ -80,6 +79,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
   const snippets = ref<CanvasSnippet[]>([])
   const openId = ref<string | null>(null)
   const openFrom = ref<SnippetScreenBox | null>(null)
+  const hidesToolbox = ref(false)
   const highlightedTurnIds = ref<TurnId[]>([])
   const timers = new Set<ReturnType<typeof setTimeout>>()
   const queue = useAgentPromptQueueStore()
@@ -442,15 +442,6 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     markRead(id)
   }
 
-  /** The main chat's title: its first message, cut short. */
-  const chatTitle = computed(() => {
-    const first = entries.value.find((entry) => entry.role === 'user')
-    const text = first?.role === 'user' ? first.text : ''
-    return text.length > TITLE_LENGTH
-      ? `${text.slice(0, TITLE_LENGTH - 1)}…`
-      : text
-  })
-
   /** Takes a queued message back out of the queue to edit it in its card; returns its text. */
   function editQueued(id: string): string {
     const snippet = find(id)
@@ -476,7 +467,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     snippets,
     openId,
     openFrom,
-    chatTitle,
+    hidesToolbox,
     editQueued,
     open,
     shut,

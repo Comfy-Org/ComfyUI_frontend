@@ -7125,7 +7125,7 @@
       },
       "snippet": "Agent reply about {nodes}",
       "openInChat": "Open in chat",
-      "reply": "Reply in the chat",
+      "reply": "Reply in chat",
       "thinking": "Thinking…",
       "youChose": "You chose {choice}",
       "queuedNote": "Queued. Runs after the current reply.",
