@@ -695,8 +695,7 @@ onMounted(async () => {
   } finally {
     if (!disposed) {
       workflowStore.markTabsRestored()
-      if (bootstrapOutcome === 'completed')
-        heldSplash = holdSplashForLanding()
+      if (bootstrapOutcome === 'completed') heldSplash = holdSplashForLanding()
       finishStartup(bootstrapOutcome, startupError)
     }
   }
