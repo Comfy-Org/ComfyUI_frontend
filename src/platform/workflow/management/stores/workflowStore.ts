@@ -57,6 +57,26 @@ import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type { WorkflowRenameResult, WorkflowStore } from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
+function isEmptyList(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length === 0)
+}
+
+function isEmptyState(state: unknown): boolean {
+  if (state === null || typeof state !== 'object' || Array.isArray(state))
+    return false
+  const { nodes, groups } = state as { nodes?: unknown; groups?: unknown }
+  return isEmptyList(nodes) && isEmptyList(groups)
+}
+
+function parseCachedState(content: string | null): unknown {
+  if (content === null) return null
+  try {
+    return JSON.parse(content)
+  } catch {
+    return null
+  }
+}
+
 export const useWorkflowStore = defineStore('workflow', () => {
   let changeTrackerClass: ChangeTrackerConstructor | undefined
 
@@ -191,6 +211,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const isOpen = (workflow: ComfyWorkflow) =>
     openWorkflowPathSet.value.has(workflow.path)
 
+  const reusableEmptyTab = (opening: ComfyWorkflow): ComfyWorkflow | null => {
+    if (openWorkflowPaths.value.length !== 1) return null
+    const onlyPath = openWorkflowPaths.value[0]
+    if (onlyPath === opening.path) return null
+    const tab = getWorkflowByPath(onlyPath)
+    if (!tab || !tab.isTemporary || tab.isModified) return null
+    const state = tab.activeState ?? parseCachedState(tab.content)
+    return isEmptyState(state) ? tab : null
+  }
+
   /**
    * Add paths to the list of open workflow paths without loading the files
    * or changing the active workflow.
@@ -241,6 +271,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         )
     }
 
+    const replacedTab = reusableEmptyTab(workflow)
     const addedTab = !openWorkflowPaths.value.includes(workflow.path)
     if (addedTab) openWorkflowPaths.value.push(workflow.path)
     const graphState = useApp().rootGraphOrUndefined?.state
@@ -266,6 +297,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (tabActivationHistory.value.length > MAX_HISTORY_SIZE) {
       tabActivationHistory.value.shift()
     }
+
+    if (replacedTab) await closeWorkflow(replacedTab)
 
     return loadedWorkflow
   }
