@@ -326,16 +326,20 @@ describe('SharedAppLanding', () => {
     expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
   })
 
-  it('shows a finished picture through the app-mode output preview', () => {
+  it("replaces the example with the visitor's finished picture, filling the box", () => {
     state.assets = [fromAny<AssetItem, unknown>({ id: 'asset1' })]
     state.outputsByAsset.set('asset1', [picture])
 
     renderLanding()
 
-    expect(screen.getByTestId('shared-app-landing-result').dataset.file).toBe(
-      'Flux_00001_.png'
+    const image = screen.getByTestId<HTMLImageElement>(
+      'shared-app-landing-result-image'
     )
+    expect(image.getAttribute('src')).toBe('/api/view?filename=Flux_00001_.png')
+    expect(image.className).toContain('size-full')
+    expect(screen.queryByTestId('shared-app-landing-result')).toBeNull()
     expect(screen.queryByTestId('shared-app-landing-result-video')).toBeNull()
+    expect(screen.queryByTestId('shared-app-landing-example')).toBeNull()
   })
 
   it('skips a newer run with no outputs yet and shows the latest finished one', () => {
