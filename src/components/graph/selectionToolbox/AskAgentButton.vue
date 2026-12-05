@@ -27,7 +27,6 @@ const DOT: Record<SnippetStatus, string> = {
     :aria-label="t('agent.nodeAsk.button')"
     data-testid="selection-toolbox-ask-agent"
     :data-snippet-status="status"
-   
     @click="emit('click')"
   >
     <i aria-hidden="true" class="icon-[lucide--astroid]" />
