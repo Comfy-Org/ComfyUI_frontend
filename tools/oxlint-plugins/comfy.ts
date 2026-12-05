@@ -13,6 +13,7 @@ import {
   noUselessPathSegments
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
+import { noComments } from './noComments.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
@@ -53,6 +54,7 @@ export default {
   rules: {
     'no-app-singleton-import': noAppSingletonImport,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
+    'no-comments': noComments,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
     'no-direct-selection-write': noDirectSelectionWrite,
     'no-direct-web-storage': noDirectWebStorage,
