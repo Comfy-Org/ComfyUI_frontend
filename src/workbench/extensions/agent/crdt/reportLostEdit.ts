@@ -28,6 +28,12 @@ export function reportLostEdit(
     widget?: string
     message?: string
     failedIndex?: number
+    intentSource?: string
+    boundRootGraphId?: string | null
+    visibleRootGraphId?: string
+    ownerRootGraphId?: string | null
+    ownerResolved?: boolean
+    intentGraphRegistered?: boolean
     /** Which caller drove the `'unbound'` code. Undefined for every other code. */
     reason?: UnboundAbortReason
   },

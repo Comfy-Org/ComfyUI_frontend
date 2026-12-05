@@ -3912,7 +3912,13 @@ describe('attachDocOpMinter', () => {
         context: expect.objectContaining({
           graphId: staleGraph.id,
           nodeId: stale.id,
-          widget: stale.widgets![0].name
+          widget: stale.widgets![0].name,
+          intentSource: 'local',
+          boundRootGraphId: rootGraphId,
+          visibleRootGraphId: graph.id,
+          ownerRootGraphId: null,
+          ownerResolved: false,
+          intentGraphRegistered: false
         })
       }),
       expect.objectContaining({

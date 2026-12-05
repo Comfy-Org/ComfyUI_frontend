@@ -403,6 +403,14 @@ function documentAcceptsLiveIndex(
   return doc.valueCount === liveNames.length && namesMatch
 }
 
+interface UnresolvedOwnerRoots {
+  boundRootGraphId: string | null
+  visibleRootGraphId: string
+  ownerRootGraphId: string | null
+  ownerResolved: boolean
+  intentGraphRegistered: boolean
+}
+
 function routedWidgetOperation(
   graph: LGraph,
   rootGraphId: string,
@@ -951,7 +959,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (rootGraphId === null) return
     const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
     if ('unresolvedGraphId' in routed) {
-      reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event)
+      reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event, {
+        boundRootGraphId: deps.boundRootGraphId(),
+        visibleRootGraphId: graph.rootGraph.id,
+        ownerRootGraphId:
+          owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id ?? null,
+        ownerResolved: owner !== null,
+        intentGraphRegistered: findSubgraphByUuid(graph, event.graphId) !== null
+      })
       return
     }
     if ('reason' in routed) {
@@ -1024,7 +1039,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function reportUnresolvedWidgetOwner(
     graphId: string,
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
+    roots: UnresolvedOwnerRoots
   ): void {
     const key = `owner:${nodeKey(graphId, event.nodeId)}:${event.name}`
     if (reportedRefusals.has(key)) return
@@ -1034,7 +1050,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       errorType: 'agent_crdt_widget_owner_unresolved',
       graphId,
       nodeId: event.nodeId,
-      widget: event.name
+      widget: event.name,
+      intentSource: event.source,
+      ...roots
     })
   }
 
