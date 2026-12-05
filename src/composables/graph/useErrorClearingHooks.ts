@@ -533,8 +533,8 @@ function scanAncestorSubgraphHosts(execId: string): void {
   }
 }
 
-/** Remove all missing asset errors for a node and, if it's a subgraph
- *  container, for all interior nodes (prefix match on execution ID). */
+/** Remove all missing asset errors and warnings for a node and, if it's a
+ *  subgraph container, for all interior nodes (prefix match on execution ID). */
 function removeNodeErrors(node: LGraphNode, execId: string): void {
   const modelStore = useMissingModelStore()
   const mediaStore = useMissingMediaStore()
@@ -545,6 +545,7 @@ function removeNodeErrors(node: LGraphNode, execId: string): void {
   mediaStore.removeMissingMediaByNodeId(execId)
   nodesStore.removeMissingNodesByNodeId(execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
+  useExecutionErrorStore().removeNodeWarnings(execId)
 
   // For subgraph containers, also remove errors from interior nodes.
   // The trailing colon in the prefix is load-bearing: it prevents sibling

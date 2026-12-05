@@ -25,6 +25,7 @@ import type {
   ExecutionInterruptedWsMessage,
   ExecutionStartWsMessage,
   ExecutionSuccessWsMessage,
+  ExecutionWarningWsMessage,
   JobId,
   NodeProgressState,
   NotificationWsMessage,
@@ -281,16 +282,10 @@ export const useExecutionStore = defineStore('execution', () => {
       update.executionStartedAt ??
       queuedJobs.value[jobId]?.executionStartedAt ??
       existing?.executionStartedAt
-    pendingWorkflowStatusByJobId.delete(jobId)
-    pendingWorkflowStatusByJobId.set(jobId, {
+    bufferByJobId(pendingWorkflowStatusByJobId, jobId, {
       ...update,
       ...(executionStartedAt !== undefined && { executionStartedAt })
     })
-    while (pendingWorkflowStatusByJobId.size > MAX_PROGRESS_JOBS) {
-      const oldest = pendingWorkflowStatusByJobId.keys().next().value
-      if (oldest === undefined) break
-      pendingWorkflowStatusByJobId.delete(oldest)
-    }
   }
 
   function bufferByJobId<T>(buffer: Map<string, T>, jobId: string, value: T) {
@@ -573,6 +568,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.addEventListener('executed', handleExecuted)
     api.addEventListener('progress', handleProgress)
     api.addEventListener('progress_state', handleProgressState)
+    api.addEventListener('execution_warning', handleExecutionWarning)
     api.addEventListener('status', handleStatus)
     api.addEventListener('execution_error', handleExecutionError)
     api.addEventListener('prompt_outputs_skipped', handlePromptOutputsSkipped)
@@ -587,6 +583,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.removeEventListener('executed', handleExecuted)
     api.removeEventListener('progress', handleProgress)
     api.removeEventListener('progress_state', handleProgressState)
+    api.removeEventListener('execution_warning', handleExecutionWarning)
     api.removeEventListener('status', handleStatus)
     api.removeEventListener('execution_error', handleExecutionError)
     api.removeEventListener(
@@ -720,6 +717,9 @@ export const useExecutionStore = defineStore('execution', () => {
         ? (nodeProgressStatesByJob.value[jobId] ?? {})
         : {}
     nodeProgressStates.value = shown
+    if (jobId)
+      executionErrorStore.showNodeWarningsOfJob(jobId, runErrorKeyForJob(jobId))
+    pruneNodeWarnings()
   }
 
   function activateIfIdle(jobId: JobId) {
@@ -884,6 +884,15 @@ export const useExecutionStore = defineStore('execution', () => {
       }
     }
     resetExecutionState(jobId)
+  }
+
+  function handleExecutionWarning(e: CustomEvent<ExecutionWarningWsMessage>) {
+    const { prompt_id: jobId, node, text } = e.detail
+    executionErrorStore.recordNodeWarning(jobId, String(node), text)
+  }
+
+  function pruneNodeWarnings() {
+    executionErrorStore.pruneNodeWarnings((jobId) => jobId in queuedJobs.value)
   }
 
   /**
@@ -1318,6 +1327,7 @@ export const useExecutionStore = defineStore('execution', () => {
       void jobReset.trigger(queuedJobs.value[jobId])
     delete queuedJobs.value[jobId]
     cancelPendingProgressUpdates(jobId)
+    pruneNodeWarnings()
   }
 
   function isJobInitializing(jobId: JobId | number | undefined): boolean {

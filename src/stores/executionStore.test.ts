@@ -2986,6 +2986,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         'progress',
         'progress_state',
         'execution_error',
+        'execution_warning',
         'prompt_outputs_skipped'
       ]
 
@@ -3120,6 +3121,50 @@ describe('useExecutionStore - frames from a background workflow', () => {
 
     expect(store.activeJobId).toBe('job-visible')
     expect(store.nodeProgressStates['1'].prompt_id).toBe('job-visible')
+  })
+
+  it('shows the warnings of the focused job as focus follows the tab', async () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_start', { prompt_id: 'job-background', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_warning', {
+      prompt_id: 'job-background',
+      node: '1',
+      text: 'B'
+    })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    useWorkflowStore().activeWorkflow = backgroundWorkflow
+    await nextTick()
+    errorStore.setActiveGraph('background-graph', backgroundWorkflow.path)
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['B'] })
+  })
+
+  it("keeps a finished run's warnings until the next run takes focus", () => {
+    const errorStore = useExecutionErrorStore()
+    errorStore.setActiveGraph('visible-graph', visibleWorkflow.path)
+    fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
+    fire('execution_warning', {
+      prompt_id: 'job-visible',
+      node: '1',
+      text: 'A'
+    })
+    fire('execution_success', { prompt_id: 'job-visible', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toEqual({ '1': ['A'] })
+
+    queueJob('job-next', visibleWorkflow)
+    fire('execution_start', { prompt_id: 'job-next', timestamp: 0 })
+
+    expect(errorStore.lastNodeWarnings).toBeNull()
   })
 
   it('clears the canvas but keeps tracking the running job when switching to a workflow with no job', async () => {

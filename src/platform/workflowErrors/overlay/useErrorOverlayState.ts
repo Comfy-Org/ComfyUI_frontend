@@ -162,8 +162,15 @@ export function useErrorOverlayState() {
       : []
   )
 
+  const overlayGroups = computed(() => {
+    const actionable = allErrorGroups.value.filter(
+      (group) => group.severity !== 'warning'
+    )
+    return actionable.length > 0 ? actionable : allErrorGroups.value
+  })
+
   const totalErrorCount = computed(() =>
-    allErrorGroups.value.reduce((sum, group) => sum + group.count, 0)
+    overlayGroups.value.reduce((sum, group) => sum + group.count, 0)
   )
 
   const multipleIssueCountLabel = computed(() =>
@@ -181,7 +188,7 @@ export function useErrorOverlayState() {
   }))
 
   const overlayCopy = computed<OverlayCopy | undefined>(() => {
-    const groups = allErrorGroups.value
+    const groups = overlayGroups.value
     if (groups.length === 0) return undefined
     if (groups.length > 1) return aggregateOverlayCopy.value
 
@@ -213,7 +220,7 @@ export function useErrorOverlayState() {
   )
 
   const askAgentContext = computed(() => {
-    const groups = allErrorGroups.value
+    const groups = overlayGroups.value
     if (groups.length === 0) return undefined
     const context = {
       missingPackGroups: missingPackGroups.value,
