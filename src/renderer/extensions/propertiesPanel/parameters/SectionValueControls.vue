@@ -89,6 +89,12 @@ const isAllFixed = computed(() =>
   rows.value.every(({ mode }) => mode === 'fixed')
 )
 
+const fixLabel = computed(() =>
+  rows.value.length < allRows.value.length
+    ? t('rightSidePanel.valueControls.setTargetedFixed')
+    : t('rightSidePanel.valueControls.setAllFixed')
+)
+
 function setMode(targetId: WidgetId, mode: string | number | undefined) {
   widgetControl(targetId)?.update(mode)
   canvasStore.canvas?.setDirty(true)
@@ -122,7 +128,7 @@ async function locate(targetId: WidgetId) {
         @click="fixAll"
       >
         <i aria-hidden="true" class="icon-[lucide--pencil-off]" />
-        {{ t('rightSidePanel.valueControls.setAllFixed') }}
+        {{ fixLabel }}
       </Button>
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
         <li
