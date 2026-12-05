@@ -231,6 +231,11 @@ describe('WorkflowNeedsDeploymentCard', () => {
       offer: 'create',
       basis: 'no_builds'
     })
+    expect(trackBuildOfferShown).toHaveBeenCalledExactlyOnceWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'no_builds'
+    })
   })
 
   it('shows the first name as written and counts the rest in a row that lists several', () => {

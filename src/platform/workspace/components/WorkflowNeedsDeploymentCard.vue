@@ -123,7 +123,9 @@ function shownAs(kind: CustomDeploymentOfferKind): BuildOfferShown {
 }
 
 watchBuildOfferShown(() =>
-  offer.value.kind === 'unchecked' && checkStillPending()
+  offer.value.kind === 'unchecked' &&
+  deploymentPickStore.deployments.length > 0 &&
+  checkStillPending()
     ? null
     : shownAs(offer.value.kind === 'switch' ? 'switch' : 'create')
 )
