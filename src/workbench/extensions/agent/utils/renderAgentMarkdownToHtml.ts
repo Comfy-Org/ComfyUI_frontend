@@ -10,7 +10,12 @@ class DoubleTildeTokenizer extends Tokenizer {
 
   override inlineText(src: string) {
     if (!/^~(?!~)/.test(src)) return super.inlineText(src)
-    return { type: 'text' as const, raw: '~', text: '~', escaped: false }
+    return {
+      type: 'text' as const,
+      raw: '~',
+      text: '~',
+      escaped: this.lexer.state.inRawBlock
+    }
   }
 }
 
