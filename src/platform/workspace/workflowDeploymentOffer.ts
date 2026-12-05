@@ -84,13 +84,14 @@ export function offersFromEditorList(
   workflow: CheckedWorkflow,
   { failedCheckNodeTypes }: CheckOutcome
 ): boolean {
-  return (
+  return pendingServerFact(
+    'BE-27617',
     failedCheckNodeTypes !== null &&
-    isEqual(failedCheckNodeTypes, workflow.nodeTypes) &&
-    markFor(null) === null &&
-    workflow.missingNodeTypes.some((nodeType) =>
-      workflow.nodeTypes.includes(nodeType)
-    )
+      isEqual(failedCheckNodeTypes, workflow.nodeTypes) &&
+      markFor(null) === null &&
+      workflow.missingNodeTypes.some((nodeType) =>
+        workflow.nodeTypes.includes(nodeType)
+      )
   )
 }
 
@@ -126,7 +127,11 @@ export function workflowDeploymentOffer(
   }
   if (choices.some(runs)) return { kind: 'unchecked' }
   const everyDeploymentAnswered = choices.every(({ mark }) => mark !== null)
-  return choices.length > 0 && everyDeploymentAnswered
+  const offersCreate = pendingServerFact(
+    'BE-27617',
+    choices.length > 0 && everyDeploymentAnswered
+  )
+  return offersCreate
     ? { kind: 'noneRunIt', basis: 'check' }
     : { kind: 'unchecked' }
 }
