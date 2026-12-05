@@ -81,7 +81,7 @@
         cn(
           'relative flex flex-1 flex-col',
           !isCollapsed &&
-            '[contain-intrinsic-size:auto_var(--node-width)_auto_var(--node-height)] transform-[translate(0)] [content-visibility:auto] [overflow-clip-margin:16px]'
+            'transform-[translate(0)] [contain-intrinsic-size:auto_var(--node-width)_auto_var(--node-height)] [content-visibility:auto] [overflow-clip-margin:16px]'
         )
       "
     >
