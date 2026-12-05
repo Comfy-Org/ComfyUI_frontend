@@ -25,6 +25,8 @@ export const BADGE_ROW_PITCH = BADGE_HEIGHT + BADGE_STACK_GAP
 const BADGE_CONNECT_INSET = 2
 const STACK_LAYER_OFFSET = 3
 const MAX_STACK_LAYERS = 2
+const NAME_TAG_FILL = 'rgba(0, 0, 0, 0.7)'
+const NAME_TAG_OUTLINE_WIDTH = 1.5
 
 type BadgeSide = 'input' | 'output'
 
@@ -212,11 +214,19 @@ export function linkBadgeText(
   return presentation.label?.trim() || linkTypeText(type)
 }
 
-function makeBadge(text: string, color: string): LGraphBadge {
+function isNameTag({ linkIds }: Pick<BadgeHitArea, 'linkIds'>): boolean {
+  return !linkIds.length
+}
+
+function makeBadge(
+  text: string,
+  color: string,
+  outlined: boolean
+): LGraphBadge {
   return new LGraphBadge({
     text,
-    bgColor: color,
-    fgColor: textOnColor(color),
+    bgColor: outlined ? NAME_TAG_FILL : color,
+    fgColor: outlined ? color : textOnColor(color),
     fontSize: BADGE_FONT_SIZE,
     height: BADGE_HEIGHT,
     cornerRadius: BADGE_HEIGHT / 2,
@@ -339,7 +349,7 @@ function createBadgeEndpoint(
     spec
   const { groupOrder, memberOfStack, socketKey } = spec
   const layers = spec.layers ?? 0
-  const badge = makeBadge(text, color)
+  const badge = makeBadge(text, color, isNameTag(spec))
   const width = badge.getWidth(ctx)
   const layerExtent =
     (stackKey ? Math.min(linkIds.length - 1, MAX_STACK_LAYERS) : layers) *
@@ -570,6 +580,29 @@ function drawStackLayers(
   ctx.restore()
 }
 
+function drawNameTagOutline(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  width: number,
+  color: string
+): void {
+  const inset = NAME_TAG_OUTLINE_WIDTH / 2
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.lineWidth = NAME_TAG_OUTLINE_WIDTH
+  ctx.beginPath()
+  ctx.roundRect(
+    left + inset,
+    top + inset,
+    width - NAME_TAG_OUTLINE_WIDTH,
+    BADGE_HEIGHT - NAME_TAG_OUTLINE_WIDTH,
+    BADGE_HEIGHT / 2 - inset
+  )
+  ctx.stroke()
+  ctx.restore()
+}
+
 function drawBadgeEndpoint(
   ctx: CanvasRenderingContext2D,
   endpoint: BadgeEndpoint,
@@ -585,6 +618,7 @@ function drawBadgeEndpoint(
     drawConnector(ctx, socket, [connectorX, top + BADGE_HEIGHT / 2], color)
     drawStackLayers(ctx, endpoint, left, top)
     badge.draw(ctx, left, top)
+    if (isNameTag(hitArea)) drawNameTagOutline(ctx, left, top, width, color)
   })
 }
 
