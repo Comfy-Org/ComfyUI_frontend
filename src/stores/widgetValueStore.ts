@@ -61,6 +61,11 @@ export interface WidgetRenderState {
   tooltip?: string
 }
 
+export interface WidgetControlLink {
+  targetId: WidgetId
+  controlId: WidgetId
+}
+
 interface WidgetRestorationState {
   positional: readonly WidgetValue[]
   named?: Readonly<Record<string, WidgetValue>>
@@ -371,6 +376,40 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     const { graphId } = parseWidgetId(widgetId)
     return graphWidgets.value.get(graphId)?.get(widgetId)?.render
   }
+
+  function isOnItsNode(widgetId: WidgetId): boolean {
+    const { graphId, nodeId } = parseWidgetId(widgetId)
+    const order = graphNodeWidgetOrders.value.get(graphId)?.get(nodeId)
+    return order?.includes(widgetId) ?? false
+  }
+
+  /**
+   * The control widget that drives a widget, through any subgraph promotion.
+   * A control its node removed from its widgets drives nothing.
+   */
+  function getWidgetControl(widgetId: WidgetId): WidgetId | undefined {
+    const render = getWidgetRenderState(widgetId)
+    if (!render) return undefined
+    const sourceWidgetId = render.promotion?.sourceWidgetId
+    const controlId =
+      render.control ??
+      (sourceWidgetId && getWidgetRenderState(sourceWidgetId)?.control)
+    return controlId && isOnItsNode(controlId) ? controlId : undefined
+  }
+
+  /**
+   * Every widget in a root graph that a control widget drives, with that
+   * control. A widget its node removed from its widgets is left out.
+   */
+  function getWidgetControls(graphId: UUID): WidgetControlLink[] {
+    const widgets = graphWidgets.value.get(graphId)
+    if (!widgets) return []
+    return [...widgets.keys()].flatMap((targetId) => {
+      const controlId = isOnItsNode(targetId) && getWidgetControl(targetId)
+      return controlId ? [{ targetId, controlId }] : []
+    })
+  }
+
   /** Writes the given render facts for a widget, skipping the write when none changed. */
   function setWidgetRenderFacts(
     widgetId: WidgetId,
@@ -645,6 +684,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     getRestoredWidgetValue,
     getWidget: pureRead(getWidget),
     getWidgetRenderState: pureRead(getWidgetRenderState),
+    getWidgetControl: pureRead(getWidgetControl),
+    getWidgetControls: pureRead(getWidgetControls),
     setWidgetRenderFacts,
     getWidgetVisibility: pureRead(getWidgetVisibility),
     setValue,

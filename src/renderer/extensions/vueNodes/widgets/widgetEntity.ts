@@ -230,10 +230,7 @@ export function widgetErrorTarget(
 /** The control-after-generate widget attached to the widget, if any. */
 export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
   const store = widgetStore()
-  const sourceWidgetId = widgetPromotion(id)?.sourceWidgetId
-  const controlId =
-    store.getWidgetRenderState(id)?.control ??
-    (sourceWidgetId && store.getWidgetRenderState(sourceWidgetId)?.control)
+  const controlId = store.getWidgetControl(id)
   const control = controlId && store.getWidget(controlId)
   if (!controlId || !control) return undefined
   const values = control.options.values

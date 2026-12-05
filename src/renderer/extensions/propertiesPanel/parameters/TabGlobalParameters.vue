@@ -2,18 +2,24 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import type { ValidFavoritedWidget } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
+import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
 import { searchWidgets } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
+import SectionValueControls from './SectionValueControls.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { useValueControlRows } from './useValueControlRows'
 
+const canvasStore = useCanvasStore()
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const searchQuery = ref('')
+const searchedQuery = ref('')
 const { t } = useI18n()
 
-const isSearching = ref(false)
+const isSearching = computed(() => searchedQuery.value.trim().length > 0)
 
 const favoritedWidgets = computed(
   () => favoritedWidgetsStore.validFavoritedWidgets
@@ -29,9 +35,32 @@ const searchedFavoritedWidgets = shallowRef<ValidFavoritedWidget[]>(
   favoritedWidgets.value
 )
 
+const { rows: valueControlRows, isFiltered: isValueControlsFiltered } =
+  useValueControlRows(() => canvasStore.rootGraphId, searchedQuery)
+
+const showsFavorites = computed(
+  () => !isSearching.value || searchedFavoritedWidgets.value.length > 0
+)
+
+const hasNoMatch = computed(
+  () => !showsFavorites.value && valueControlRows.value.length === 0
+)
+
+function favoriteNodeTitle({ node }: ValidFavoritedWidget) {
+  const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
+  return resolveNodeDisplayName(node, {
+    emptyLabel: fallbackNodeTitle,
+    untitledLabel: fallbackNodeTitle
+  })
+}
+
 async function searcher(query: string) {
-  isSearching.value = query.trim().length > 0
-  searchedFavoritedWidgets.value = searchWidgets(favoritedWidgets.value, query)
+  searchedQuery.value = query
+  searchedFavoritedWidgets.value = searchWidgets(
+    favoritedWidgets.value,
+    query,
+    favoriteNodeTitle
+  )
 }
 
 function handleReorder({
@@ -57,7 +86,14 @@ function handleReorder({
     :searcher
     :update-key="favoritedWidgets"
   />
+  <p
+    v-if="hasNoMatch"
+    class="px-4 py-10 text-center text-sm text-muted-foreground"
+  >
+    {{ t('rightSidePanel.noneSearchDesc') }}
+  </p>
   <SectionWidgets
+    v-if="showsFavorites"
     :label
     :widgets="searchedFavoritedWidgets"
     :is-draggable="!isSearching"
@@ -69,15 +105,8 @@ function handleReorder({
   >
     <template #empty>
       <div class="px-4 py-10 text-center text-sm text-muted-foreground">
-        <p>
-          {{
-            isSearching
-              ? t('rightSidePanel.noneSearchDesc')
-              : t('rightSidePanel.favoritesNoneDesc')
-          }}
-        </p>
+        <p>{{ t('rightSidePanel.favoritesNoneDesc') }}</p>
         <i18n-t
-          v-if="!isSearching"
           keypath="rightSidePanel.favoritesNoneHint"
           tag="p"
           class="mt-2 text-xs"
@@ -94,4 +123,9 @@ function handleReorder({
       </div>
     </template>
   </SectionWidgets>
+  <SectionValueControls
+    :rows="valueControlRows"
+    :is-filtered="isValueControlsFiltered"
+    class="border-b"
+  />
 </template>
