@@ -93,6 +93,9 @@ function renderLite(
     run.disabled = true
     onRun(edits)
   })
+  doc.defaultView?.addEventListener('pageshow', (event) => {
+    if (event.persisted) run.disabled = false
+  })
   page.hidden = false
 }
 

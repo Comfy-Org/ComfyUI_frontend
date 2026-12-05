@@ -177,4 +177,19 @@ describe('openLite', () => {
     expect(url.searchParams.get('share')).toBe('share1')
     expect(url.searchParams.get('utm_source')).toBe('tiktok')
   })
+
+  it('turns Run back on when Back brings the page from the back/forward cache', async () => {
+    await openLite(document, '?share=share1', server())
+    const run = document.querySelector<HTMLButtonElement>(
+      '[data-testid="lite-run"]'
+    )!
+    run.click()
+    expect(run.disabled).toBe(true)
+
+    window.dispatchEvent(
+      Object.assign(new Event('pageshow'), { persisted: true })
+    )
+
+    expect(run.disabled).toBe(false)
+  })
 })
