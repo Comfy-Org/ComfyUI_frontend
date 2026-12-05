@@ -3657,6 +3657,31 @@ describe('ComfyApp', () => {
       expect(widget.afterQueued).toHaveBeenCalledOnce()
     })
 
+    it('runs the before-queue hooks of the nodes left in the graph by an earlier hook', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(executeWidgetsCallback).mockReset()
+      const first = new LGraphNode('First')
+      const removed = new LGraphNode('Removed')
+      const added = new LGraphNode('Added')
+      app.rootGraph.add(first)
+      app.rootGraph.add(removed)
+      const removedHook = vi.fn()
+      const addedHook = vi.fn()
+      removed.addWidget('number', 'count', 0, () => {}).beforeQueued =
+        removedHook
+      added.addWidget('number', 'count', 0, () => {}).beforeQueued = addedHook
+      first.addWidget('number', 'count', 0, () => {}).beforeQueued = () => {
+        app.rootGraph.remove(removed)
+        app.rootGraph.add(added)
+      }
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job-1' })
+
+      await expect(app.queuePrompt(0, 1)).resolves.toBe(true)
+
+      expect(removedHook).not.toHaveBeenCalled()
+      expect(addedHook).toHaveBeenCalledOnce()
+    })
+
     it('pins a queued batch to the workflow active when it was queued, not the one active once authentication resolves', async () => {
       prepareEmptyPromptQueue()
       let serialised = 0

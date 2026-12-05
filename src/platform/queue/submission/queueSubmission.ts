@@ -20,7 +20,7 @@ import {
   getGraphLoadGeneration,
   isGraphLoading
 } from '@/core/graph/graphLoadState'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { t } from '@/i18n'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
@@ -66,7 +66,7 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
+import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 function ordinaryRunWithoutChat(
@@ -364,8 +364,13 @@ export class QueueSubmission {
 
           const queuedNodes = [...new Set(collectAllNodes(queueingGraph))]
 
-          executeWidgetsCallback(queuedNodes, 'beforeQueued', {
-            isPartialExecution
+          const visitedNodes = new Set<LGraphNode>()
+          forEachNode(queueingGraph, (node) => {
+            if (visitedNodes.has(node)) return
+            visitedNodes.add(node)
+            executeWidgetsCallback([node], 'beforeQueued', {
+              isPartialExecution
+            })
           })
 
           const queuedWorkflow = useWorkspaceStore().workflow
