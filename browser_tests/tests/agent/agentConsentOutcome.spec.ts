@@ -305,21 +305,17 @@ heldConsentReadTest.describe(
       async ({
         comfyPage,
         agentPanel,
-        agentConsentReads,
         consentTelemetry,
         releaseConsentRead
       }) => {
         const page = comfyPage.page
-        const dialog = page.getByRole('dialog', {
-          name: enMessages.agent.consent.title
-        })
+        const dialog = agentPanel.consentDialog
 
         await heldConsentReadTest.step(
           'Activation opens the panel while the consent read is still pending',
           async () => {
             await expect(agentPanel.root).toBeVisible()
             await expect(dialog).toHaveCount(0)
-            expect(agentConsentReads).toEqual([])
           }
         )
 

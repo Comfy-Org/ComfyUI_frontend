@@ -5,7 +5,6 @@ import type { Page } from '@playwright/test'
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import type { CapturedTelemetryEvent } from '@e2e/fixtures/hostTelemetryFixture'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 import { TEAM_WORKSPACE_NAME } from '@e2e/fixtures/data/workspaceSwitcher'
@@ -151,9 +150,7 @@ test.describe(
       agentIdentityReads: _agentIdentityReads,
       hostTelemetry
     }) => {
-      const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
-      })
+      const dialog = agentPanel.consentDialog
       const teamConsentRead = await startTeamOfferAfterPersonalClose(
         page,
         agentPanel,
@@ -182,9 +179,7 @@ test.describe(
       agentIdentityReads: _agentIdentityReads,
       hostTelemetry
     }) => {
-      const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
-      })
+      const dialog = agentPanel.consentDialog
       const teamConsentRead = await startTeamOfferAfterPersonalClose(
         page,
         agentPanel,

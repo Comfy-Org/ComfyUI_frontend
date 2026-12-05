@@ -40,6 +40,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import * as automaticPanelOpens from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import {
   createMockCanvasRenderingContext2D,
@@ -610,6 +611,54 @@ describe('AgentPanel extension flag gate', () => {
         expect.objectContaining({ exit: 'activation_window_complete' })
       )
     })
+
+    it.for([
+      { when: 'before auth restores', beforeAuth: true, otherTab: false },
+      {
+        when: 'while the first workspace loads',
+        beforeAuth: false,
+        otherTab: false
+      },
+      {
+        when: 'in another tab while the first workspace loads',
+        beforeAuth: false,
+        otherTab: true
+      }
+    ])(
+      'does not carry a close made $when to a replacement account',
+      async ({ beforeAuth, otherTab }) => {
+        if (beforeAuth) {
+          currentUser.value = null
+          isAuthInitialized.value = false
+        }
+        Object.assign(workspaceStore, { activeWorkspaceId: null })
+        Object.assign(consentStore, { identity: null })
+
+        await loadEntryAndSetup()
+        await flush()
+        if (otherTab) {
+          const detector = vi
+            .spyOn(automaticPanelOpens, 'isAutomaticPanelOpensEndedEvent')
+            .mockReturnValueOnce(true)
+          window.dispatchEvent(new StorageEvent('storage'))
+          detector.mockRestore()
+        } else {
+          agentStore.close('close_button')
+        }
+
+        if (beforeAuth) {
+          currentUser.value = { id: 'account-a' }
+          isAuthInitialized.value = true
+          await flush()
+        }
+        currentUser.value = { id: 'account-b' }
+        Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+        Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+        await flush()
+
+        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      }
+    )
 
     it('drops a close made while the workspace resolved once that account signs out', async () => {
       Object.assign(workspaceStore, { activeWorkspaceId: null })

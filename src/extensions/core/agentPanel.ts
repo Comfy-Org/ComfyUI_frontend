@@ -189,16 +189,15 @@ export function registerAgentPanelExtension(): void {
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
       const scopesEndedThisPage = new Set<string>()
-      let endedBeforeScopeResolved: 'any' | 'signed-in' | null = null
+      let pendingDismissal: { accountId: string | undefined } | null = null
+      const dismissalAccountId = (): string | undefined =>
+        isAuthInitialized.value ? resolvedUserInfo.value?.id : undefined
       const resolvedScope = (): string | null =>
         isAuthInitialized.value ? introductionStore.scope : null
       const endStartupOfferForThisScope = (): void => {
         const scope = resolvedScope()
         if (scope !== null) scopesEndedThisPage.add(scope)
-        else
-          endedBeforeScopeResolved = isAuthInitialized.value
-            ? 'signed-in'
-            : 'any'
+        else pendingDismissal = { accountId: dismissalAccountId() }
       }
       tryOnScopeDispose(onAutomaticPanelOpensEnded(endStartupOfferForThisScope))
       useEventListener(window, 'storage', (event) => {
@@ -206,16 +205,21 @@ export function registerAgentPanelExtension(): void {
           endStartupOfferForThisScope()
       })
       watch(
-        resolvedScope,
-        (scope) => {
-          if (endedBeforeScopeResolved === null) return
-          if (scope === null) {
-            if (isAuthInitialized.value) endedBeforeScopeResolved = 'signed-in'
+        [resolvedScope, dismissalAccountId],
+        ([scope, accountId]) => {
+          if (!pendingDismissal) return
+          if (
+            pendingDismissal.accountId !== undefined &&
+            pendingDismissal.accountId !== accountId
+          ) {
+            pendingDismissal = null
             return
           }
-          const pending = endedBeforeScopeResolved
-          endedBeforeScopeResolved = null
-          if (pending === 'signed-in' && scope === 'signed-out') return
+          if (scope === null) {
+            pendingDismissal.accountId = accountId
+            return
+          }
+          pendingDismissal = null
           scopesEndedThisPage.add(scope)
         },
         { flush: 'sync' }
@@ -223,7 +227,7 @@ export function registerAgentPanelExtension(): void {
       const startupOfferAnswered = (): boolean => {
         const scope = resolvedScope()
         return scope === null
-          ? endedBeforeScopeResolved !== null
+          ? pendingDismissal !== null
           : scopesEndedThisPage.has(scope)
       }
       whenever(
