@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -96,6 +96,13 @@ function recordHover(node: LGraphNode, calls: [string, number[]?][]) {
 describe('useNodeMouseCallbacks', () => {
   let throwingNodeTypes = 0
 
+  beforeEach(() => {
+    const activeCanvas = LGraphCanvas.active_canvas
+    return () => {
+      LGraphCanvas.active_canvas = activeCanvas
+    }
+  })
+
   it('calls the node hover callbacks with node-relative positions, even when a widget stops propagation', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('Comparer')
@@ -183,7 +190,9 @@ describe('useNodeMouseCallbacks', () => {
     const node = new LGraphNode('Opener')
     node.pos = [100, 200]
     graph.add(node)
+    const otherCanvas = createCanvas(new LGraph())
     const canvas = createCanvas(graph)
+    LGraphCanvas.active_canvas = otherCanvas
     const clicks: {
       event: { type: string; canvasX: number; canvasY: number }
       isPointerEvent: boolean

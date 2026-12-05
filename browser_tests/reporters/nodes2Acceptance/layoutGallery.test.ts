@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest'
+
+import type {
+  LayoutData,
+  SurveyedNode
+} from '@e2e/reporters/nodes2Acceptance/layout'
+import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import {
+  hasOpenProblem,
+  readBaseline,
+  surveyTotals,
+  triageNode
+} from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
+import {
+  hookDrawingOf,
+  surveyed
+} from '@e2e/reporters/nodes2Acceptance/layoutTestData'
+
+const PACK = 'some-pack'
+
+const hiddenOnNodes2 = (users: number): SurveyedNode => ({
+  ...surveyed({}, { rendered: false }),
+  type: 'Broken Node',
+  cloudUsers: users
+})
+
+const unavailableOnClassic = (users: number): SurveyedNode => ({
+  ...surveyed({ rendered: false, errors: ['Construction failed'] }),
+  type: 'Unavailable Classic',
+  cloudUsers: users
+})
+
+const healthy = (users: number): SurveyedNode => ({
+  ...surveyed(),
+  type: 'Healthy Node',
+  cloudUsers: users
+})
+
+function entry(overrides: Partial<BaselineEntry> = {}): BaselineEntry {
+  return {
+    pack: PACK,
+    type: 'Broken Node',
+    kind: 'notRendered',
+    status: 'broken',
+    summary: 'the node never appears',
+    ticket: 'FRONT-1',
+    ...overrides
+  }
+}
+
+const data = (nodes: SurveyedNode[]): LayoutData => ({
+  pack: PACK,
+  commit: 'main abc',
+  finishedAt: '2026-11-30T00:00:00Z',
+  typeCount: 10,
+  nodes
+})
+
+describe('triageNode', () => {
+  it.for([
+    ['a problem the baseline does not know', [], 'new'],
+    ['a known breakage', [entry()], 'stillBroken'],
+    [
+      'a difference accepted as intended',
+      [entry({ status: 'by-design' })],
+      'byDesign'
+    ]
+  ] as const)('marks %s', ([, baseline, status]) => {
+    const triaged = triageNode(PACK, hiddenOnNodes2(5), baseline)
+
+    expect(triaged.findings.map((item) => item.status)).toEqual([status])
+  })
+
+  it('reports a known breakage that no longer shows as fixed', () => {
+    const triaged = triageNode(PACK, { ...healthy(5), type: 'Broken Node' }, [
+      entry()
+    ])
+
+    expect(triaged.fixed).toEqual([entry()])
+    expect(triaged.findings).toEqual([])
+  })
+
+  it('does not report a breakage as fixed when classic gave nothing to measure it against', () => {
+    const drawingHook = entry({ kind: 'drawingMissing' })
+    const unmeasurable = {
+      ...surveyed({ drawing: hookDrawingOf(0) }, { drawCalls: 0 }),
+      type: 'Broken Node'
+    }
+
+    const triaged = triageNode(PACK, unmeasurable, [drawingHook])
+
+    expect(triaged.fixed).toEqual([])
+    expect(triaged.unmeasured).toEqual([drawingHook])
+    expect(hasOpenProblem(triaged)).toBe(true)
+  })
+
+  it('ignores baseline entries for other nodes', () => {
+    const triaged = triageNode(PACK, healthy(5), [entry()])
+
+    expect(triaged.fixed).toEqual([])
+  })
+})
+
+describe('readBaseline', () => {
+  it('accepts valid triage records', () => {
+    expect(readBaseline({ entries: [entry()] })).toEqual([entry()])
+  })
+
+  it('rejects an entry with an unknown kind or status', () => {
+    expect(() =>
+      readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] })
+    ).toThrow('Invalid baseline entries')
+  })
+})
+
+describe('surveyTotals', () => {
+  it('weights the share that behaves the same by Cloud users', () => {
+    const packs = [data([hiddenOnNodes2(25), healthy(75)])]
+    const triaged = packs[0].nodes.map((node) => triageNode(PACK, node, []))
+
+    expect(surveyTotals(packs, triaged)).toMatchObject({
+      surveyed: 2,
+      typeCount: 10,
+      newProblems: 1,
+      cloudUsers: 100,
+      cloudUsersWithoutProblems: 75
+    })
+  })
+
+  it('leaves nodes Litegraph could not render out of the usage share, and counts them', () => {
+    const packs = [data([unavailableOnClassic(900), healthy(100)])]
+    const triaged = packs[0].nodes.map((node) => triageNode(PACK, node, []))
+
+    expect(surveyTotals(packs, triaged)).toMatchObject({
+      newProblems: 0,
+      measuredPairs: 1,
+      classicUnavailable: 1,
+      unavailableComparisons: 1,
+      cloudUsers: 100,
+      cloudUsersWithoutProblems: 100
+    })
+  })
+
+  it('does not count a by-design difference as a problem', () => {
+    const packs = [data([hiddenOnNodes2(25)])]
+    const triaged = packs[0].nodes.map((node) =>
+      triageNode(PACK, node, [entry({ status: 'by-design' })])
+    )
+
+    expect(surveyTotals(packs, triaged).cloudUsersWithoutProblems).toBe(25)
+  })
+})
+
+describe('renderLayoutGallery', () => {
+  it('leads with the usage-weighted share and lists new problems with both screenshots', () => {
+    const html = renderLayoutGallery([data([hiddenOnNodes2(25), healthy(75)])])
+
+    expect(html).toContain('<b>75%</b> of Comfy Cloud use')
+    expect(html).toContain('New problems, need triage (1)')
+    expect(html).toContain('src="layout/img/pack/0.classic.png"')
+    expect(html).toContain('Not rendered')
+  })
+
+  it('lists nodes it could not compare apart from the problems', () => {
+    const html = renderLayoutGallery([
+      data([unavailableOnClassic(5), healthy(5)])
+    ])
+
+    expect(html).toContain(
+      'Measured pairs: 1 · Classic controls unavailable: 1'
+    )
+    expect(html).not.toContain('New problems, need triage')
+    expect(html).toMatch(
+      /Could not compare \(1\)[\s\S]*?Classic control unavailable: Construction failed/
+    )
+  })
+
+  it('lists fixed breakages with their tickets', () => {
+    const html = renderLayoutGallery(
+      [data([{ ...healthy(5), type: 'Broken Node' }])],
+      [entry()]
+    )
+
+    expect(html).toContain('Fixed since the baseline (1)')
+    expect(html).toContain('FRONT-1')
+  })
+})
