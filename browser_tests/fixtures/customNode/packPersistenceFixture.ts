@@ -1,9 +1,16 @@
 import type { Page } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import {
+  comfyExpect as expect,
+  comfyPageFixture
+} from '@e2e/fixtures/ComfyPage'
 import { LocalDesktopTarget } from '@e2e/fixtures/customNode/ComfyTarget'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import {
+  drainBackendToIdle,
+  trackSubmittedPrompts
+} from '@e2e/fixtures/utils/customNodeSuite'
 
 export type LinkTuple = [string, number, string, number]
 
@@ -61,8 +68,16 @@ export const packPersistenceTest = comfyPageFixture.extend<{
   packPersistence: PackPersistenceHelper
   savedWorkflows: SavedWorkflowCleanup
 }>({
-  packPersistence: async ({ page }, use) => {
-    await use(new PackPersistenceHelper(page))
+  packPersistence: async ({ comfyPage }, use) => {
+    trackSubmittedPrompts(comfyPage.page)
+    try {
+      await use(new PackPersistenceHelper(comfyPage.page))
+    } finally {
+      expect(
+        await drainBackendToIdle(comfyPage.page, 10_000),
+        'pack persistence left test-owned backend work running'
+      ).toBe(0)
+    }
   },
   savedWorkflows: async ({ comfyPage }, use) => {
     const cleanup = new SavedWorkflowCleanup(comfyPage)

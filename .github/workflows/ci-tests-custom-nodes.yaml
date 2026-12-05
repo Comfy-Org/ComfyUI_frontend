@@ -155,7 +155,7 @@ jobs:
             proof_row: '9'
           - shard: '5/5'
             proof_row: '9'
-          - shard: 'core:1/2'
+          - shard: 'core:2/2'
             proof_row: '15'
           - shard: '1/5'
             proof_row: '15'

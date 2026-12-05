@@ -2,7 +2,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
@@ -11,12 +11,22 @@ import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { toNodeId } from '@/types/nodeId'
 import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/litegraphTestUtils'
 
 import WidgetLegacy from './WidgetLegacy.vue'
 
 describe('WidgetLegacy', () => {
+  beforeEach(() => {
+    const context = createMockCanvasRenderingContext2D()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      fromPartial<HTMLCanvasElement>({ getContext: () => context }).getContext
+    )
+  })
+
   it('preserves the final legacy widget paint extent through the host body', async () => {
-    const draw = vi.fn()
+    const draw = vi.fn(() => {
+      expect(widget.y).toBe(0)
+    })
     const widget = fromPartial<IBaseWidget>({
       name: 'compare',
       type: 'custom',
@@ -51,6 +61,13 @@ describe('WidgetLegacy', () => {
       'legacy-widget-canvas'
     )
     expect(canvasElement.height).toBe(404)
+    expect(draw).toHaveBeenLastCalledWith(
+      expect.anything(),
+      host,
+      expect.any(Number),
+      1,
+      200
+    )
     expect(fromAny<{ canvasHeight?: number }, unknown>(host).canvasHeight).toBe(
       200
     )
@@ -210,10 +227,6 @@ describe('WidgetLegacy', () => {
 
   it('forwards node-local movement to the rebound host and retains pointer movement', async () => {
     const pointerMove = vi.spyOn(CanvasPointer.prototype, 'move')
-    const context = fromPartial<CanvasRenderingContext2D>({ scale: vi.fn() })
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      fromPartial<HTMLCanvasElement>({ getContext: () => context }).getContext
-    )
     const draw = vi.fn()
     const widget = fromPartial<IBaseWidget>({
       name: 'compare',
@@ -222,16 +235,14 @@ describe('WidgetLegacy', () => {
     })
     const firstMove = vi.fn()
     const reboundMove = vi.fn()
-    const firstHost = fromAny<LGraphNode, unknown>({
-      pos: [20, 30],
-      widgets: [widget],
-      onMouseMove: firstMove
-    })
-    const reboundHost = fromAny<LGraphNode, unknown>({
-      pos: [40, 50],
-      widgets: [widget],
-      onMouseMove: reboundMove
-    })
+    const firstHost = new LGraphNode('first')
+    firstHost.pos = [20, 30]
+    firstHost.widgets = [widget]
+    firstHost.onMouseMove = firstMove
+    const reboundHost = new LGraphNode('rebound')
+    reboundHost.pos = [40, 50]
+    reboundHost.widgets = [widget]
+    reboundHost.onMouseMove = reboundMove
     let currentHost: LGraphNode | undefined = firstHost
     const canvas = fromPartial<LGraphCanvas>({
       graph: {
@@ -239,10 +250,7 @@ describe('WidgetLegacy', () => {
       },
       graph_mouse: [0, 0],
       adjustMouseEvent: (event: PointerEvent) => {
-        fromAny<{ canvasX: number; canvasY: number }, unknown>(event).canvasX =
-          140
-        fromAny<{ canvasX: number; canvasY: number }, unknown>(event).canvasY =
-          280
+        Object.assign(event, { canvasX: 140, canvasY: 280 })
       }
     })
     const canvasStore = useCanvasStore()

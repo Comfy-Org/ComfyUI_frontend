@@ -1,5 +1,6 @@
 const PACK_SPEC_TEST_COUNTS = {
   'ComfyUI-Impact-Pack': 2,
+  'ComfyUI-KJNodes': 2,
   'ComfyUI-VideoHelperSuite': 3,
   'ComfyUI-Easy-Use': 2,
   'ComfyUI-PromptChain': 1,

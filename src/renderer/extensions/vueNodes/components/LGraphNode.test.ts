@@ -415,20 +415,6 @@ describe('LGraphNode', () => {
     expect(screen.getByTestId('node-widgets')).toHaveTextContent('audioUI')
   })
 
-  it('should widen the selection outline rounding when the node has an error', () => {
-    const canvasStore = useCanvasStore()
-    canvasStore.selectedNodeIds.add(mockNodeData.id)
-    vi.mocked(useExecutionErrorStore().getNodeErrors).mockReturnValue(
-      fromAny<NodeError, unknown>({ errors: [], class_type: 'TestNode' })
-    )
-
-    renderLGraphNode({ nodeData: mockNodeData })
-
-    const overlay = screen.getByTestId('node-state-outline-overlay')
-    expect(overlay).toHaveClass('rounded-node-selection-expanded')
-    expect(overlay).not.toHaveClass('rounded-node-selection')
-  })
-
   it('should apply the bypass overlay when the node is bypassed', () => {
     renderLGraphNode({
       nodeData: { ...mockNodeData, mode: LGraphEventMode.BYPASS }

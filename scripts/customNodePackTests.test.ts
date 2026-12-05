@@ -5,6 +5,7 @@ import { packSpecTestCount } from './customNodePackTests'
 describe('packSpecTestCount', () => {
   it.for([
     { pack: 'ComfyUI-Impact-Pack', expected: 2 },
+    { pack: 'ComfyUI-KJNodes', expected: 2 },
     { pack: 'ComfyUI-VideoHelperSuite', expected: 3 },
     { pack: 'ComfyUI-Easy-Use', expected: 2 },
     { pack: 'ComfyUI-PromptChain', expected: 1 },
@@ -19,11 +20,12 @@ describe('packSpecTestCount', () => {
     expect(
       packSpecTestCount([
         { pack: 'comfyui-impact-pack' },
+        { pack: 'comfyui-kjnodes' },
         { pack: 'comfyui-videohelpersuite' },
         { pack: 'comfyui-easy-use' },
         { pack: 'comfyui-promptchain' },
         { pack: 'RGTHREE-COMFY' }
       ])
-    ).toBe(21)
+    ).toBe(23)
   })
 })

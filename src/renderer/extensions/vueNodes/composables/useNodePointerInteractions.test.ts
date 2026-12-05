@@ -1,4 +1,4 @@
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { nextTick, ref } from 'vue'
@@ -7,7 +7,8 @@ import { useNodePointerInteractions } from '@/renderer/extensions/vueNodes/compo
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeLayout } from '@/renderer/core/layout/types'
 import { useAgentNodeSelectionStore } from '@/stores/agentNodeSelectionStore'
 import { useNodeDrag } from '@/renderer/extensions/vueNodes/layout/useNodeDrag'
@@ -121,13 +122,10 @@ const createMouseEvent = (
 
 describe('useNodePointerInteractions', () => {
   it('forwards root hover events to the current host node', () => {
-    const canvas = fromAny<LGraphCanvas, unknown>({
+    const canvas = fromPartial<LGraphCanvas>({
       graph_mouse: [0, 0],
       adjustMouseEvent: (event: PointerEvent) => {
-        fromAny<{ canvasX: number; canvasY: number }, unknown>(event).canvasX =
-          80
-        fromAny<{ canvasX: number; canvasY: number }, unknown>(event).canvasY =
-          90
+        Object.assign(event, { canvasX: 80, canvasY: 90 })
       }
     })
     useCanvasStore().canvas = canvas
@@ -135,11 +133,10 @@ describe('useNodePointerInteractions', () => {
     const firstLeave = vi.fn()
     const secondEnter = vi.fn()
     const secondLeave = vi.fn()
-    let host = fromAny<LGraphNode, unknown>({
-      pos: [10, 20],
-      onMouseEnter: firstEnter,
-      onMouseLeave: firstLeave
-    })
+    let host = new LGraphNode('first')
+    host.pos = [10, 20]
+    host.onMouseEnter = firstEnter
+    host.onMouseLeave = firstLeave
     const { pointerHandlers } = useNodePointerInteractions(
       testNodeState,
       () => host
@@ -147,19 +144,22 @@ describe('useNodePointerInteractions', () => {
     const enterEvent = createPointerEvent('pointerenter')
 
     pointerHandlers.onPointerenter(enterEvent)
-    expect(firstEnter).toHaveBeenCalledWith(enterEvent)
+    expect(firstEnter).toHaveBeenCalledWith(
+      expect.objectContaining({ canvasX: 80, canvasY: 90 })
+    )
 
-    host = fromAny<LGraphNode, unknown>({
-      pos: [30, 40],
-      onMouseEnter: secondEnter,
-      onMouseLeave: secondLeave
-    })
+    host = new LGraphNode('second')
+    host.pos = [30, 40]
+    host.onMouseEnter = secondEnter
+    host.onMouseLeave = secondLeave
     const leaveEvent = createPointerEvent('pointerleave')
     pointerHandlers.onPointerenter(createPointerEvent('pointerenter'))
     pointerHandlers.onPointerleave(leaveEvent)
 
     expect(secondEnter).toHaveBeenCalledOnce()
-    expect(secondLeave).toHaveBeenCalledWith(leaveEvent)
+    expect(secondLeave).toHaveBeenCalledWith(
+      expect.objectContaining({ canvasX: 80, canvasY: 90 })
+    )
     expect(firstLeave).not.toHaveBeenCalled()
   })
 
@@ -172,7 +172,7 @@ describe('useNodePointerInteractions', () => {
     expect(() =>
       pointerHandlers.onPointerenter(createPointerEvent('pointerenter'))
     ).not.toThrow()
-    const callbacklessHost = fromAny<LGraphNode, unknown>({ pos: [0, 0] })
+    const callbacklessHost = new LGraphNode('callbackless')
     expect(() =>
       useNodePointerInteractions(
         testNodeState,

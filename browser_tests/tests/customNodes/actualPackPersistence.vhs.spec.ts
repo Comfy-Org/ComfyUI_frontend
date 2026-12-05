@@ -19,45 +19,46 @@ test.describe(
     })
 
     test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.page.goto('about:blank')
+      await comfyPage.canvasOps.resetView()
     })
 
-    test('VHS format-dependent widgets survive graph.configure()', async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
-      const before = await comfyPage.page.evaluate(() => {
-        const graph = window.app!.graph
-        const video = window.LiteGraph!.createNode('VHS_VideoCombine')!
-        graph.add(video)
-        const format = video.widgets!.find(
-          (widget) => widget.name === 'format'
-        )!
-        format.value = 'video/h264-mp4'
-        format.callback?.('video/h264-mp4')
-        const names = video.widgets!.map((widget) => widget.name)
-        return { workflow: graph.serialize(), nodeId: video.id, names }
-      })
+    test(
+      'VHS format-dependent widgets survive graph.configure()',
+      { tag: ['@vue-nodes'] },
+      async ({ comfyPage }) => {
+        const before = await comfyPage.page.evaluate(() => {
+          const graph = window.app!.graph
+          const video = window.LiteGraph!.createNode('VHS_VideoCombine')!
+          graph.add(video)
+          const format = video.widgets!.find(
+            (widget) => widget.name === 'format'
+          )!
+          format.value = 'video/h264-mp4'
+          format.callback?.('video/h264-mp4')
+          const names = video.widgets!.map((widget) => widget.name)
+          return { workflow: graph.serialize(), nodeId: video.id, names }
+        })
 
-      expect(before.names).toEqual(
-        expect.arrayContaining(['format', 'pix_fmt', 'crf', 'save_metadata'])
-      )
-      await comfyPage.page.evaluate((workflow) => {
-        window.app!.graph.configure(workflow)
-      }, before.workflow)
-
-      await expect
-        .poll(() =>
-          comfyPage.page.evaluate(
-            (nodeId) =>
-              window
-                .app!.graph.getNodeById(nodeId)!
-                .widgets!.map((widget) => widget.name),
-            before.nodeId
-          )
+        expect(before.names).toEqual(
+          expect.arrayContaining(['format', 'pix_fmt', 'crf', 'save_metadata'])
         )
-        .toEqual(before.names)
-    })
+        await comfyPage.page.evaluate((workflow) => {
+          window.app!.graph.configure(workflow)
+        }, before.workflow)
+
+        await expect
+          .poll(() =>
+            comfyPage.page.evaluate(
+              (nodeId) =>
+                window
+                  .app!.graph.getNodeById(nodeId)!
+                  .widgets!.map((widget) => widget.name),
+              before.nodeId
+            )
+          )
+          .toEqual(before.names)
+      }
+    )
 
     for (const renderer of [
       { name: 'legacy', tags: [] },
@@ -116,7 +117,6 @@ test.describe(
                 image: {
                   name: videoName,
                   mimeType: 'video/mp4',
-                  // Generated with ffmpeg from testsrc2 (32x32, 2 fps, 1s) and a 440 Hz sine (8 kHz, 1s), encoded as H.264/AAC.
                   buffer: await readFile(assetPath('vhs_video_with_audio.mp4'))
                 },
                 type: 'input',
