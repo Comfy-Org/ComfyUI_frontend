@@ -49,6 +49,11 @@ import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQuer
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import {
+  admitSignedOutPreview,
+  isSignedOutPreview,
+  leaveForSignedInShare
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 
 /**
  * Determine base path for the router.
@@ -226,12 +231,14 @@ function installCloudAuthGuards(router: Router): void {
         account,
         () => accountFlags.signedOutRerouteEnabled,
         () => remoteConfigStore.loadState,
-        () => authStore.currentUser?.uid
+        () => authStore.currentUser?.uid,
+        () => isSignedOutPreview()
       ],
       ([state, enabled, configState, uid]) => {
         if (uid && lastUid && uid !== lastUid) rerouteEnabled = false
         if (uid) lastUid = uid
         if (state === 'signed_in') {
+          if (leaveForSignedInShare()) return
           hadAccount = true
           if (enabled || AUTHORITATIVE_CONFIG_STATES.has(configState))
             rerouteEnabled = enabled
@@ -340,6 +347,14 @@ function installCloudAuthGuards(router: Router): void {
         previousFullPath: encodeURIComponent(to.fullPath)
       }),
       ...(needsFirebaseForDesktopCode && { switchAccount: 'true' })
+    }
+
+    if (
+      !isLoggedIn &&
+      to.path === '/' &&
+      (isSignedOutPreview() || (await admitSignedOutPreview(to.query)))
+    ) {
+      return
     }
 
     if (to.meta.requiresAuth && !isLoggedIn) {

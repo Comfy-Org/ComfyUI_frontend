@@ -8,6 +8,7 @@ import {
 } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -84,9 +85,10 @@ function resolveMediaMissingState(
   widget: IComboWidget,
   value: string
 ): boolean | undefined {
+  const { filepath, rootFolder } = parseAnnotatedPath(value)
+  if (guestShareFileUrl(filepath)) return false
   if (useFeatureFlags().flags.assetsEnabled) return undefined
   const options = resolveComboValues(widget)
-  const { filepath, rootFolder } = parseAnnotatedPath(value)
   if (rootFolder !== 'input') return options.includes(value) ? false : undefined
   if (options.includes(value) || options.includes(filepath)) return false
   return filepath.includes('/') ? undefined : true
