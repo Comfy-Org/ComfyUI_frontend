@@ -452,6 +452,24 @@ describe('ensureSignedIn', () => {
     })
   })
 
+  it('does not wait on a hung validation once its key is replaced', async () => {
+    const createCustomer = vi
+      .spyOn(useAuthStore(), 'createCustomer')
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce({ id: 'current-user' })
+    localStorage.setItem('comfy_api_key', 'comfyui-hung')
+    const keys = useApiKeyAuthStore()
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledOnce())
+
+    const pending = ensureSignedIn()
+    await keys.storeApiKey('comfyui-current')
+
+    // The test timeout is shorter than the gate's bound, so this only passes
+    // if the superseded request is abandoned.
+    await expect(pending).resolves.toBe(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+  })
+
   // `whenValidated` waits on `createCustomer`, and nothing bounds that request:
   // no signal, no timeout. Without a bound here a hung validation hangs the
   // send forever, which is worse than the unauthenticated send this gate

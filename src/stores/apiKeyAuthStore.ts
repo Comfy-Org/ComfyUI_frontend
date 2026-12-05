@@ -104,6 +104,9 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
   // `initializeUserFromApiKey`, and callers ask `isAuthenticated` afterwards
   // rather than inspecting this promise.
   let validation: Promise<void> = Promise.resolve()
+  // Releases waiters on a validation whose key has since been replaced or
+  // cleared, so a hung request cannot hold them for a key that no longer exists.
+  let supersedeValidation = () => {}
 
   /** Waits for the current key even if it changes during validation. */
   async function whenValidated(): Promise<void> {
@@ -121,15 +124,20 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     apiKey,
     (watchedApiKey) => {
       currentUser.value = null
+      supersedeValidation()
       if (!watchedApiKey) {
         validation = Promise.resolve()
         return
       }
-      validation = (async () => {
+      const superseded = new Promise<void>((resolve) => {
+        supersedeValidation = resolve
+      })
+      const attempt = (async () => {
         await nextTick()
         if (apiKey.value !== watchedApiKey) return
         await initializeUserFromApiKey(watchedApiKey)
       })().catch(() => {})
+      validation = Promise.race([attempt, superseded])
     },
     { immediate: true }
   )
