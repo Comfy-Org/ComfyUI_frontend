@@ -46,7 +46,7 @@ import {
 
 const BADGE = 40
 const CARD_GAP = 8
-const CARD_WIDTH = 320
+const CARD_WIDTH = 372
 const CLUSTER_BELOW_SCALE = 0.5
 const CLUSTER_RADIUS = 36
 const READ_POLL_MS = 400
@@ -300,17 +300,25 @@ watch(
       morph(el, [{ opacity: 0 }, { opacity: 1 }], FADE_MS)
       return
     }
+    const to = el.getBoundingClientRect()
     morph(
       el,
-      [
-        between(from, el.getBoundingClientRect()),
-        { transform: 'none', opacity: 1 }
-      ],
+      from.width >= CARD_WIDTH / 2
+        ? [{ clipPath: revealFrom(from, to) }, { clipPath: revealFrom(to, to) }]
+        : [between(from, to), { transform: 'none', opacity: 1 }],
       MORPH_MS
     )
   },
   { flush: 'post' }
 )
+
+function revealFrom(from: SnippetScreenBox, card: DOMRect): string {
+  const top = Math.max(0, from.y - card.y)
+  const right = Math.max(0, card.right - (from.x + from.width))
+  const bottom = Math.max(0, card.bottom - (from.y + from.height))
+  const left = Math.max(0, from.x - card.x)
+  return `inset(${top}px ${right}px ${bottom}px ${left}px round 12px)`
+}
 
 function close(): void {
   const id = store.openId

@@ -702,7 +702,14 @@ defineExpose({
       @delete="promptQueue.deleteItem"
     />
 
-    <div class="relative rounded-lg border border-border/50 bg-background">
+    <div
+      :class="
+        cn(
+          'relative rounded-lg border border-border/50 bg-background',
+          compact && 'border-none bg-transparent'
+        )
+      "
+    >
       <div
         v-if="mentionVisible"
         :id="REFERENCE_MENU_ID"
@@ -769,7 +776,8 @@ defineExpose({
         :class="
           cn(
             'relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground',
-            compact && 'min-h-10 flex-row items-center'
+            compact &&
+              'min-h-8 flex-row items-center border-none bg-transparent focus-within:border-none'
           )
         "
       >

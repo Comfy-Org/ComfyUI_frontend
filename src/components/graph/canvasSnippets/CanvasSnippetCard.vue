@@ -16,6 +16,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import type { CanvasSnippet } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
+import AgentMessage from '@/workbench/extensions/agent/components/agent/message/AgentMessage.vue'
 import UserMessage from '@/workbench/extensions/agent/components/agent/message/UserMessage.vue'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
@@ -70,16 +71,6 @@ const text = computed(() =>
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('\n\n')
 )
-const ask = computed(() => reply?.parts.find((part) => part.type === 'askUser'))
-const error = computed(() =>
-  reply?.parts.find((part) => part.type === 'notice' && part.level === 'error')
-)
-const chosen = computed(() => {
-  const resolution = ask.value?.type === 'askUser' && ask.value.resolution
-  if (!resolution || resolution.status !== 'answered' || !ask.value) return ''
-  const options = ask.value.type === 'askUser' ? ask.value.options : []
-  return options.find((o) => o.id === resolution.selected[0])?.label ?? ''
-})
 const queued = computed(() => snippet.status === 'queued')
 
 function send(text: string, attachments: ComposerAttachment[]): void {
@@ -109,7 +100,7 @@ function onMessagesScroll(): void {
 }
 
 watch(
-  () => [question, text.value, ask.value, error.value, snippet.status],
+  () => [question, text.value, reply?.parts.length, snippet.status],
   async () => {
     await nextTick()
     const el = messages.value
@@ -136,10 +127,12 @@ onUnmounted(() => unregisterEscape?.())
     data-testid="canvas-snippet-card"
     :aria-label="t('agent.canvasSnippets.snippet', { nodes: nodesLabel })"
     :style="maxHeight ? { maxHeight: `${maxHeight}px` } : undefined"
-    class="pointer-events-auto flex w-80 flex-col gap-2 rounded-xl border border-border bg-background p-3 text-sm text-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in"
+    class="pointer-events-auto flex w-93 flex-col floating-panel text-sm text-foreground"
   >
-    <header class="flex shrink-0 items-center gap-1">
-      <h2 class="m-0 min-w-0 flex-1 truncate text-sm font-medium">
+    <header class="flex shrink-0 items-center gap-1 pl-2">
+      <h2
+        class="m-0 min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground"
+      >
         {{ nodesLabel }}
       </h2>
       <Button variant="muted-textonly" size="sm" @click="emit('openInChat')">
@@ -158,7 +151,7 @@ onUnmounted(() => unregisterEscape?.())
     <div
       ref="messages"
       data-testid="canvas-snippet-messages"
-      class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2"
       @scroll="onMessagesScroll"
     >
       <UserMessage
@@ -198,54 +191,18 @@ onUnmounted(() => unregisterEscape?.())
         </Button>
       </div>
 
-      <div
-        v-if="!queued"
+      <AgentMessage
+        v-if="!queued && reply"
         data-testid="canvas-snippet-reply"
-        class="flex flex-col gap-2"
-      >
-        <p
-          v-if="!text && reply?.thinking"
-          class="m-0 text-muted-foreground motion-safe:animate-pulse"
-        >
-          {{ t('agent.canvasSnippets.thinking') }}
-        </p>
-        <p v-if="text" class="m-0 whitespace-pre-line">
-          {{ text
-          }}<span
-            v-if="reply?.streaming && !ask"
-            aria-hidden="true"
-            class="ml-0.5 inline-block h-3.5 w-1.5 bg-foreground align-middle motion-safe:animate-pulse"
-          />
-        </p>
-        <template v-if="ask?.type === 'askUser'">
-          <p class="m-0 font-medium">{{ ask.prompt }}</p>
-          <p v-if="chosen" class="m-0 text-muted-foreground">
-            {{ t('agent.canvasSnippets.youChose', { choice: chosen }) }}
-          </p>
-          <div v-else role="group" :aria-label="ask.prompt" class="flex gap-1">
-            <Button
-              v-for="(option, index) in ask.options"
-              :key="option.id"
-              :variant="index === 0 ? 'inverted' : 'secondary'"
-              size="sm"
-              @click="emit('answer', ask.askId, option.id)"
-            >
-              {{ option.label }}
-            </Button>
-          </div>
-        </template>
-        <p
-          v-if="error?.type === 'notice'"
-          role="alert"
-          class="m-0 text-destructive"
-        >
-          {{ error.text }}
-        </p>
-      </div>
+        :message="reply"
+        @answer-ask="
+          (askId, answer) => emit('answer', askId, answer.selected[0])
+        "
+      />
     </div>
 
     <Composer
-      class="shrink-0"
+      class="shrink-0 border-t border-border pt-1"
       compact
       :placeholder="t('agent.canvasSnippets.reply')"
       has-workflow-target

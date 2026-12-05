@@ -57,7 +57,8 @@ describe('CanvasSnippetCard', () => {
 
     expect(screen.getByText('Upscale this')).toBeInTheDocument()
     expect(screen.getByText('VAE Decode +1')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '4x-UltraSharp' }))
+    await user.click(screen.getByRole('radio', { name: /4x-UltraSharp/ }))
+    await user.click(screen.getByRole('button', { name: 'Submit' }))
     await user.click(screen.getByRole('button', { name: 'Open in chat' }))
     await user.type(screen.getByRole('textbox'), 'Use 2× instead{Enter}')
     await user.click(screen.getByRole('button', { name: 'Close' }))
