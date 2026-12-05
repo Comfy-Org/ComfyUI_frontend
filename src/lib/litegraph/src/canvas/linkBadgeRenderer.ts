@@ -1,14 +1,19 @@
 import type { LGraph, LLink } from '@comfyorg/graph-model/entityRegistry'
 
 import type { HiddenLinkBadge } from './linkBadges'
+import type { LinkConnector } from './LinkConnector'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { getUnshownOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint
 } from './linkBadges'
-import { getLinkEndpointPositions } from './linkGeometry'
+import {
+  getLinkEndpointPositions,
+  renderedSocketPosition
+} from './linkGeometry'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
@@ -48,6 +53,25 @@ export function queryHiddenLinkStackAtPoint(
   if (links.length) return { stackKey: hit.stackKey, links }
 }
 
+/** Starts dragging the links of an output-side badge to another output; false when their output is gone. */
+export function moveBadgeLinks(
+  connector: LinkConnector,
+  graph: LGraph,
+  links: readonly LLink[]
+): boolean {
+  const [{ origin_id, origin_slot }] = links
+  const node = graph.getNodeById(origin_id)
+  const output = node?.outputs[origin_slot]
+  if (!node || !output) return false
+  connector.moveOutputLink(
+    graph,
+    node,
+    output,
+    links.map(({ id }) => id)
+  )
+  return true
+}
+
 export function layoutGraphLinkBadges(
   host: object,
   ctx: CanvasRenderingContext2D,
@@ -76,5 +100,21 @@ export function layoutGraphLinkBadges(
         defaultLinkColor
     })
   }
-  return layoutHiddenLinkBadges(host, ctx, hiddenLinks, scope.owningGraphId)
+  const nameTags = getUnshownOutputNames(graph)
+    .filter(({ node }) => !node.flags.collapsed)
+    .map(({ node, slot, label }) => ({
+      nodeId: node.id,
+      slot,
+      label,
+      socket: renderedSocketPosition(node, slot, 'output'),
+      color:
+        linkTypeColors[slotTypeKey(node.outputs[slot].type)] || defaultLinkColor
+    }))
+  return layoutHiddenLinkBadges(
+    host,
+    ctx,
+    hiddenLinks,
+    scope.owningGraphId,
+    nameTags
+  )
 }

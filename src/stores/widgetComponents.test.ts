@@ -10,7 +10,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { detachNodeFromStores } from '@/core/graph/nodeShell/nodeShellLifecycle'
 import { useWidgetValueStore } from './widgetValueStore'
 
-import { widgetComponentStores } from './widgetComponents'
+import { nodeComponentStores, widgetComponentStores } from './widgetComponents'
 
 const samples = {
   widgetFolderLock: {
@@ -22,23 +22,36 @@ const samples = {
     wireKey: 'widgetHeights',
     wire: 137,
     component: { height: 137 }
+  },
+  outputName: {
+    wireKey: 'outputNames',
+    wire: [
+      { name: 'backbone#1', label: 'backbone' },
+      { name: 'refiner', label: 'refiner' }
+    ],
+    component: [
+      { name: 'backbone#1', label: 'backbone' },
+      { name: 'refiner', label: 'refiner' }
+    ]
   }
 } satisfies Record<
-  ReturnType<(typeof widgetComponentStores)[number]>['$id'],
+  ReturnType<(typeof nodeComponentStores)[number]>['$id'],
   { wireKey: string; wire: NodeProperty; component: object }
 >
 
-describe.for(
-  widgetComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
-)('$name widget component contract', ({ name, useStore }) => {
-  const sample = samples[name]
-
-  function configure(node: LGraphNode) {
+function configureWith(sample: (typeof samples)[keyof typeof samples]) {
+  return (node: LGraphNode) =>
     node.configure({
       ...node.serialize(),
       properties: { [sample.wireKey]: { model: sample.wire, broken: false } }
     })
-  }
+}
+
+describe.for(
+  nodeComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
+)('$name node component contract', ({ name, useStore }) => {
+  const sample = samples[name]
+  const configure = configureWith(sample)
 
   it('round-trips valid entries even while widgets are absent, and replaces a restored snapshot', () => {
     const graph = new LGraph()
@@ -150,55 +163,6 @@ describe.for(
     )
   })
 
-  it('preserves components while a dynamic option temporarily removes its widgets', () => {
-    const graph = new LGraph()
-    const node = new LGraphNode('component owner')
-    graph.add(node)
-    addDynamicCombo(node, [['STRING'], ['IMAGE']])
-    const selector = node.widgets?.[0]
-    const child = node.widgets?.[1]
-    assert(selector)
-    assert(child)
-    node.configure({
-      ...node.serialize(),
-      properties: { [sample.wireKey]: { [child.name]: sample.wire } }
-    })
-
-    selector.value = '1'
-    selector.value = '0'
-
-    expect(node.widgets?.[1]?.name).toBe(child.name)
-    expect(useStore().get(widgetId(graph.id, node.id, child.name))).toEqual(
-      sample.component
-    )
-    expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      [child.name]: sample.wire
-    })
-  })
-
-  it('moves components with a widget rename and deletes them with the widget', () => {
-    const graph = new LGraph()
-    const node = new LGraphNode('component owner')
-    const widget = node.addWidget('text', 'model', 'value', () => {})
-    graph.add(node)
-    configure(node)
-    const original = widgetId(graph.id, node.id, 'model')
-    const renamed = widgetId(graph.id, node.id, 'renamed')
-
-    widget.name = 'renamed'
-
-    expect(useStore().get(original)).toBeUndefined()
-    expect(useStore().get(renamed)).toEqual(sample.component)
-    expect(node.serialize().properties?.[sample.wireKey]).toEqual({
-      renamed: sample.wire
-    })
-
-    node.removeWidget(widget)
-
-    expect(useStore().get(renamed)).toBeUndefined()
-    expect(node.serialize().properties).not.toHaveProperty(sample.wireKey)
-  })
-
   it('preserves components across node removal and reattachment under a new identity', () => {
     const graph = new LGraph()
     const node = new LGraphNode('component owner')
@@ -282,23 +246,6 @@ describe.for(
     expect(current.value).toBeUndefined()
   })
 
-  it('preserves components for the same widget type but discards them when its id is recycled for another type', () => {
-    const graph = new LGraph()
-    const node = new LGraphNode('owner')
-    node.addWidget('text', 'model', 'value', () => {})
-    graph.add(node)
-    configure(node)
-    const id = widgetId(graph.id, node.id, 'model')
-    const widgets = useWidgetValueStore()
-
-    widgets.registerWidget(id, { type: 'text', value: 'next', options: {} })
-    expect(useStore().get(id)).toEqual(sample.component)
-
-    widgets.registerWidget(id, { type: 'number', value: 17, options: {} })
-
-    expect(node.serialize().properties).not.toHaveProperty(sample.wireKey)
-  })
-
   it('discards node components even when no widget order is registered', () => {
     const graph = new LGraph()
     const node = new LGraphNode('owner')
@@ -368,5 +315,78 @@ describe.for(
     expect(
       useStore().get(widgetId(otherGraph.id, otherNode.id, 'model'))
     ).toEqual(sample.component)
+  })
+})
+
+describe.for(
+  widgetComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
+)('$name widget component contract', ({ name, useStore }) => {
+  const sample = samples[name]
+  const configure = configureWith(sample)
+
+  it('preserves components while a dynamic option temporarily removes its widgets', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('component owner')
+    graph.add(node)
+    addDynamicCombo(node, [['STRING'], ['IMAGE']])
+    const selector = node.widgets?.[0]
+    const child = node.widgets?.[1]
+    assert(selector)
+    assert(child)
+    node.configure({
+      ...node.serialize(),
+      properties: { [sample.wireKey]: { [child.name]: sample.wire } }
+    })
+
+    selector.value = '1'
+    selector.value = '0'
+
+    expect(node.widgets?.[1]?.name).toBe(child.name)
+    expect(useStore().get(widgetId(graph.id, node.id, child.name))).toEqual(
+      sample.component
+    )
+    expect(node.serialize().properties?.[sample.wireKey]).toEqual({
+      [child.name]: sample.wire
+    })
+  })
+
+  it('moves components with a widget rename and deletes them with the widget', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('component owner')
+    const widget = node.addWidget('text', 'model', 'value', () => {})
+    graph.add(node)
+    configure(node)
+    const original = widgetId(graph.id, node.id, 'model')
+    const renamed = widgetId(graph.id, node.id, 'renamed')
+
+    widget.name = 'renamed'
+
+    expect(useStore().get(original)).toBeUndefined()
+    expect(useStore().get(renamed)).toEqual(sample.component)
+    expect(node.serialize().properties?.[sample.wireKey]).toEqual({
+      renamed: sample.wire
+    })
+
+    node.removeWidget(widget)
+
+    expect(useStore().get(renamed)).toBeUndefined()
+    expect(node.serialize().properties).not.toHaveProperty(sample.wireKey)
+  })
+
+  it('preserves components for the same widget type but discards them when its id is recycled for another type', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('owner')
+    node.addWidget('text', 'model', 'value', () => {})
+    graph.add(node)
+    configure(node)
+    const id = widgetId(graph.id, node.id, 'model')
+    const widgets = useWidgetValueStore()
+
+    widgets.registerWidget(id, { type: 'text', value: 'next', options: {} })
+    expect(useStore().get(id)).toEqual(sample.component)
+
+    widgets.registerWidget(id, { type: 'number', value: 17, options: {} })
+
+    expect(node.serialize().properties).not.toHaveProperty(sample.wireKey)
   })
 })

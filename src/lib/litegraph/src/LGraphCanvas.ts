@@ -134,7 +134,10 @@ import {
   queryLinkBadgeHitAtPoint,
   requestLinkBadgeStackToggle
 } from './canvas/linkBadges'
-import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
+import {
+  layoutGraphLinkBadges,
+  moveBadgeLinks
+} from './canvas/linkBadgeRenderer'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
@@ -146,6 +149,8 @@ import {
   showLink,
   showLinks
 } from './canvas/linkVisibility'
+import { getNamedLinkCanvasMenu } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -579,7 +584,15 @@ function promptRenameLinkStack(
     graphScopeOf(graph),
     links.map(({ id }) => id),
     event,
-    (label) => collapseRenamedLinkBadgeStack(canvas, stackKey, label)
+    (label) => {
+      renameNamedLinks(
+        canvas,
+        graph,
+        links.map(({ id }) => id),
+        label
+      )
+      collapseRenamedLinkBadgeStack(canvas, stackKey, label)
+    }
   )
 }
 
@@ -2965,14 +2978,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'linkBadge': {
         const { link } = target
+        if (
+          e.shiftKey &&
+          target.side === 'output' &&
+          moveBadgeLinks(linkConnector, graph, [link])
+        )
+          return this._linkConnectorDrop()
         pointer.onDoubleClick = () =>
-          promptRenameLinkBadge(this, graphScopeOf(graph), [link.id], e)
+          promptRenameLinkBadge(this, graphScopeOf(graph), [link.id], e, (v) =>
+            renameNamedLinks(this, graph, [link.id], v)
+          )
         pointer.onDragStart = () => (this.dragging_canvas = true)
         pointer.finally = () => (this.dragging_canvas = false)
         return
       }
 
       case 'linkBadgeStack': {
+        if (
+          e.shiftKey &&
+          target.side === 'output' &&
+          moveBadgeLinks(linkConnector, graph, target.links)
+        )
+          return this._linkConnectorDrop()
         cancelPendingLinkBadgeStackExpansion(this, target.stackKey)
         pointer.onClick = () =>
           requestLinkBadgeStackToggle(this, target.stackKey, {
@@ -6816,7 +6843,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           if (link) showLink(this, graphScope, link.id)
           break
         case 'Rename':
-          if (link) promptRenameLinkBadge(this, graphScope, [link.id], e)
+          if (link)
+            promptRenameLinkBadge(this, graphScope, [link.id], e, (v) =>
+              renameNamedLinks(this, graph, [link.id], v)
+            )
           break
         default:
       }
@@ -8694,6 +8724,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                 }
               })
             }
+            menu_info.push(
+              ...getNamedLinkCanvasMenu(
+                this,
+                graph,
+                { node, slot: slot.slot, direction },
+                event
+              )
+            )
           }
 
           const _slot = slot.input || slot.output

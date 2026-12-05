@@ -3,6 +3,7 @@ import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { SubMenuOption } from '@/composables/graph/menuOption'
 import { useGroupMenuOptions } from '@/composables/graph/useGroupMenuOptions'
 import { LGraphCanvas, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
@@ -22,7 +23,7 @@ describe('useGroupMenuOptions.getGroupColorOptions', () => {
     const group = new LGraphGroup('Test Group')
     setCanvasSelection([group])
 
-    let submenu: { label: string; action: () => void }[] = []
+    let submenu: SubMenuOption[] = []
     const Wrapper = defineComponent({
       setup() {
         const { getGroupColorOptions } = useGroupMenuOptions()
@@ -37,7 +38,7 @@ describe('useGroupMenuOptions.getGroupColorOptions', () => {
     )
     expect(paleBlueOption).toBeDefined()
 
-    paleBlueOption?.action()
+    paleBlueOption?.action?.()
 
     expect(group.color).toBe(LGraphCanvas.node_colors.pale_blue.groupcolor)
     expect(group.color).not.toBe(LGraphCanvas.node_colors.pale_blue.bgcolor)

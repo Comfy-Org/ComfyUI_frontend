@@ -25,13 +25,25 @@ export const BADGE_ROW_PITCH = BADGE_HEIGHT + BADGE_STACK_GAP
 const BADGE_CONNECT_INSET = 2
 const STACK_LAYER_OFFSET = 3
 const MAX_STACK_LAYERS = 2
+const NAME_TAG_FILL = 'rgba(0, 0, 0, 0.7)'
+const NAME_TAG_OUTLINE_WIDTH = 1.5
 
 type BadgeSide = 'input' | 'output'
 
 interface BadgeHitArea extends HasBoundingRect {
   readonly linkIds: readonly LinkId[]
+  readonly side: BadgeSide
   readonly stackKey?: string
   readonly boundingRect: Rect
+}
+
+/** A named output's tag, drawn at its socket while no hidden link shows the name. */
+export interface OutputNameTag {
+  nodeId: NodeId
+  slot: number
+  socket: Point
+  label: string
+  color: string
 }
 
 export interface HiddenLinkBadge {
@@ -93,7 +105,10 @@ export function queryLinkBadgeHitAtPoint(
 ): Readonly<BadgeHitArea> | undefined {
   return endpointsByHost
     .get(host)
-    ?.find(({ hitArea }) => containsPoint(hitArea.boundingRect, x, y))?.hitArea
+    ?.find(
+      ({ hitArea }) =>
+        hitArea.linkIds.length && containsPoint(hitArea.boundingRect, x, y)
+    )?.hitArea
 }
 
 export function queryLinkBadgeAtPoint(
@@ -199,11 +214,19 @@ export function linkBadgeText(
   return presentation.label?.trim() || linkTypeText(type)
 }
 
-function makeBadge(text: string, color: string): LGraphBadge {
+function isNameTag({ linkIds }: Pick<BadgeHitArea, 'linkIds'>): boolean {
+  return !linkIds.length
+}
+
+function makeBadge(
+  text: string,
+  color: string,
+  outlined: boolean
+): LGraphBadge {
   return new LGraphBadge({
     text,
-    bgColor: color,
-    fgColor: textOnColor(color),
+    bgColor: outlined ? NAME_TAG_FILL : color,
+    fgColor: outlined ? color : textOnColor(color),
     fontSize: BADGE_FONT_SIZE,
     height: BADGE_HEIGHT,
     cornerRadius: BADGE_HEIGHT / 2,
@@ -303,7 +326,8 @@ function groupStackedLinks(
 }
 
 interface EndpointSpec {
-  link: LLink
+  nodeId: NodeId
+  slot: number
   side: BadgeSide
   rank: BadgeRank
   groupOrder: number
@@ -321,10 +345,11 @@ function createBadgeEndpoint(
   ctx: CanvasRenderingContext2D,
   spec: EndpointSpec
 ): BadgeEndpoint {
-  const { link, side, rank, socket, text, color, linkIds, stackKey } = spec
+  const { nodeId, slot, side, rank, socket, text, color, linkIds, stackKey } =
+    spec
   const { groupOrder, memberOfStack, socketKey } = spec
   const layers = spec.layers ?? 0
-  const badge = makeBadge(text, color)
+  const badge = makeBadge(text, color, isNameTag(spec))
   const width = badge.getWidth(ctx)
   const layerExtent =
     (stackKey ? Math.min(linkIds.length - 1, MAX_STACK_LAYERS) : layers) *
@@ -334,7 +359,8 @@ function createBadgeEndpoint(
     ? socket[0] + BADGE_GAP
     : socket[0] - BADGE_GAP - width - layerExtent
   return {
-    ...socketOf(link, side),
+    nodeId,
+    slot,
     side,
     rank,
     groupOrder,
@@ -347,6 +373,7 @@ function createBadgeEndpoint(
     memberOfStack,
     hitArea: {
       linkIds,
+      side,
       stackKey,
       boundingRect: [
         left,
@@ -372,7 +399,7 @@ function compareBadgeEndpoints(
     first.rank - second.rank ||
     first.groupOrder - second.groupOrder ||
     Number(!first.hitArea.stackKey) - Number(!second.hitArea.stackKey) ||
-    first.hitArea.linkIds[0] - second.hitArea.linkIds[0]
+    (first.hitArea.linkIds[0] ?? -1) - (second.hitArea.linkIds[0] ?? -1)
   )
 }
 
@@ -380,7 +407,8 @@ export function layoutHiddenLinkBadges(
   host: object,
   ctx: CanvasRenderingContext2D,
   hiddenLinks: readonly HiddenLinkBadge[],
-  graphId?: string
+  graphId?: string,
+  nameTags: readonly OutputNameTag[] = []
 ): Map<LinkId, LinkBadgePair> {
   const stacks = groupStackedLinks(hiddenLinks, graphId)
   const expanded = expandedStacksByHost.get(host)
@@ -427,7 +455,7 @@ export function layoutHiddenLinkBadges(
     const { link, presentation, color } = hidden
     const stackKey = stackKeyOf(hidden, side, graphId)
     const spec: EndpointSpec = {
-      link,
+      ...socketOf(link, side),
       side,
       socket,
       color,
@@ -450,6 +478,19 @@ export function layoutHiddenLinkBadges(
       input: placeEndpoint(hidden, 'input', hidden.endPos)
     })
   }
+  for (const { nodeId, slot, socket, label, color } of nameTags)
+    addEndpoint({
+      nodeId,
+      slot,
+      side: 'output',
+      socket,
+      color,
+      rank: BADGE_RANK.labelled,
+      groupOrder: -1,
+      text: label,
+      linkIds: [],
+      socketKey: `output:${nodeId}:${slot}`
+    })
   endpoints.sort(compareBadgeEndpoints)
 
   const hitAreas: BadgeHitArea[] = []
@@ -539,6 +580,29 @@ function drawStackLayers(
   ctx.restore()
 }
 
+function drawNameTagOutline(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  width: number,
+  color: string
+): void {
+  const inset = NAME_TAG_OUTLINE_WIDTH / 2
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.lineWidth = NAME_TAG_OUTLINE_WIDTH
+  ctx.beginPath()
+  ctx.roundRect(
+    left + inset,
+    top + inset,
+    width - NAME_TAG_OUTLINE_WIDTH,
+    BADGE_HEIGHT - NAME_TAG_OUTLINE_WIDTH,
+    BADGE_HEIGHT / 2 - inset
+  )
+  ctx.stroke()
+  ctx.restore()
+}
+
 function drawBadgeEndpoint(
   ctx: CanvasRenderingContext2D,
   endpoint: BadgeEndpoint,
@@ -554,6 +618,7 @@ function drawBadgeEndpoint(
     drawConnector(ctx, socket, [connectorX, top + BADGE_HEIGHT / 2], color)
     drawStackLayers(ctx, endpoint, left, top)
     badge.draw(ctx, left, top)
+    if (isNameTag(hitArea)) drawNameTagOutline(ctx, left, top, width, color)
   })
 }
 

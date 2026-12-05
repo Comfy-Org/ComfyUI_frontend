@@ -14,28 +14,42 @@
             :from-width="agentComposerFromWidth"
             @close="agentComposerOpen = false"
           />
+          <OutputNameField
+            v-else-if="namePrompt"
+            :value="namePrompt.current"
+            @submit="answerNamePrompt"
+            @cancel="answerNamePrompt(null)"
+          />
           <div v-else class="flex h-8 gap-1">
             <template v-if="hasLinkSelection">
-              <LinkDestinationButton />
-              <ToolboxButton
-                v-if="linksHidden"
-                :label="$t('commands.Comfy_Canvas_ShowSelectedLinks.label')"
-                icon="icon-[lucide--eye]"
-                @click="commandStore.execute('Comfy.Canvas.ShowSelectedLinks')"
-              />
-              <ToolboxButton
-                v-else
-                :label="$t('commands.Comfy_Canvas_HideSelectedLinks.label')"
-                icon="icon-[lucide--eye-off]"
-                @click="commandStore.execute('Comfy.Canvas.HideSelectedLinks')"
-              />
-              <ToolboxButton
-                :label="$t('commands.Comfy_Canvas_DeleteSelectedLinks.label')"
-                icon="icon-[lucide--trash-2]"
-                @click="
-                  commandStore.execute('Comfy.Canvas.DeleteSelectedLinks')
-                "
-              />
+              <NamedLinkActions :options="namedLinkOptions" />
+              <template v-if="hasSelectedLinks">
+                <VerticalDivider v-if="namedLinkOptions.length" />
+                <LinkDestinationButton />
+                <ToolboxButton
+                  v-if="linksHidden"
+                  :label="$t('commands.Comfy_Canvas_ShowSelectedLinks.label')"
+                  icon="icon-[lucide--eye]"
+                  @click="
+                    commandStore.execute('Comfy.Canvas.ShowSelectedLinks')
+                  "
+                />
+                <ToolboxButton
+                  v-else
+                  :label="$t('commands.Comfy_Canvas_HideSelectedLinks.label')"
+                  icon="icon-[lucide--eye-off]"
+                  @click="
+                    commandStore.execute('Comfy.Canvas.HideSelectedLinks')
+                  "
+                />
+                <ToolboxButton
+                  :label="$t('commands.Comfy_Canvas_DeleteSelectedLinks.label')"
+                  icon="icon-[lucide--trash-2]"
+                  @click="
+                    commandStore.execute('Comfy.Canvas.DeleteSelectedLinks')
+                  "
+                />
+              </template>
             </template>
             <template v-else>
               <ToolboxButton
@@ -150,7 +164,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
 import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
@@ -159,6 +173,8 @@ import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
+import NamedLinkActions from '@/components/graph/selectionToolbox/NamedLinkActions.vue'
+import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
@@ -168,7 +184,12 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
+import { getNamedLinkSlotOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
+import {
+  areSelectedLinksHidden,
+  getSelectedLinkIds,
+  getSelectedSocket
+} from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -281,6 +302,44 @@ const hasLinkSelection = computed(
 const isDeletable = computed(() =>
   selectedItems.value.some((item) => item.removable !== false)
 )
+
+const hasSelectedLinks = computed(() => {
+  const graph = canvasStore.canvas?.graph
+  return (
+    !!linkSelectionStore.selection &&
+    !!graph &&
+    getSelectedLinkIds(graph).length > 0
+  )
+})
+
+const namePrompt = shallowRef<{
+  current: string
+  resolve: (value: string | null) => void
+}>()
+
+function answerNamePrompt(value: string | null): void {
+  namePrompt.value?.resolve(value)
+  namePrompt.value = undefined
+}
+
+watch(visible, (shown) => {
+  if (!shown) answerNamePrompt(null)
+})
+
+const namedLinkOptions = computed(() => {
+  const canvas = canvasStore.canvas
+  const graph = canvas?.graph
+  const socket =
+    linkSelectionStore.selection && graph && getSelectedSocket(graph)
+  if (!canvas || !graph || !socket) return []
+  return getNamedLinkSlotOptions(
+    canvas,
+    graph,
+    socket,
+    (current) =>
+      new Promise((resolve) => (namePrompt.value = { current, resolve }))
+  )
+})
 
 const linksHidden = computed(() => {
   if (!linkSelectionStore.selection) return false

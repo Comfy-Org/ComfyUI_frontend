@@ -6,6 +6,8 @@ import {
   getSlotLinksToHide,
   hideLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
+import { getNamedLinkSlotOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { useDialogService } from '@/services/dialogService'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
@@ -178,6 +180,28 @@ export function useMoreOptionsMenu() {
     }
   }
 
+  function getNamedLinkOptions(
+    context: NodeOptionsContext | undefined
+  ): MenuOption[] {
+    const slot = context?.slot
+    const graph = canvasStore.currentGraph
+    const canvas = canvasStore.canvas
+    if (!slot || !canvas || graph?.id !== slot.graphId) return []
+    const node = graph.getNodeById(context.nodeId)
+    if (!node) return []
+    return getNamedLinkSlotOptions(
+      canvas,
+      graph,
+      { node, slot: slot.index, direction: slot.direction },
+      (current) =>
+        useDialogService().prompt({
+          title: t('contextMenu.Name Output'),
+          message: t('g.enterNewName'),
+          defaultValue: current
+        })
+    )
+  }
+
   const menuOptions = computed((): MenuOption[] => {
     void optionsVersion.value
     const states = computeSelectionFlags()
@@ -318,6 +342,7 @@ export function useMoreOptionsMenu() {
 
     const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
     if (hideSlotLinks) options.push(hideSlotLinks)
+    options.push(...getNamedLinkOptions(invocationContext.value))
 
     options.push(
       getDeleteOption(
