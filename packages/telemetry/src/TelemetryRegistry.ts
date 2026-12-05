@@ -31,6 +31,7 @@ import type {
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
@@ -174,6 +175,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     this.dispatch((provider) => provider.trackImageLoadFailed?.(metadata))
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentReplyMediaLoadFailed?.(metadata)
+    )
   }
 
   trackAssetDownload(metadata: AssetDownloadMetadata): void {
