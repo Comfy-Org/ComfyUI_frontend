@@ -386,7 +386,10 @@ describe('workspaceApi', () => {
       const data = { items: [], builds_visible: true }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
-      const result = await workspaceApi.listDeployments('ws-1', [])
+      const result = await workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: [],
+        refusedDeploymentIds: []
+      })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments',

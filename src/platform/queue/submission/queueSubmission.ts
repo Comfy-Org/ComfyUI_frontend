@@ -1,6 +1,7 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type { PromptError } from '@comfyorg/api-client/types'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -36,6 +37,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
+import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -54,6 +56,7 @@ import {
   handledReleaseChange,
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
+import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
@@ -61,11 +64,55 @@ import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+
+function ordinaryRunWithoutChat(
+  output: ComfyApiWorkflow,
+  requested: NodeExecutionId[] | undefined
+) {
+  const blocked = new Set(
+    Object.keys(output).filter((id) =>
+      isEmbeddedChatNode(output[id].class_type)
+    )
+  )
+  if (!blocked.size) return undefined
+  const consumers = new Map<string, string[]>()
+  for (const [id, { inputs }] of Object.entries(output)) {
+    for (const value of Object.values(inputs)) {
+      if (
+        !Array.isArray(value) ||
+        value.length !== 2 ||
+        !Number.isInteger(value[1])
+      )
+        continue
+      const source = String(value[0])
+      const destinations = consumers.get(source)
+      if (destinations) destinations.push(id)
+      else consumers.set(source, [id])
+    }
+  }
+  for (const id of blocked)
+    for (const consumer of consumers.get(id) ?? []) blocked.add(consumer)
+  const remaining = Object.entries(output).filter(([id]) => !blocked.has(id))
+  const targets = requested?.length
+    ? requested.filter((id) => !blocked.has(id))
+    : undefined
+  const { getNodeDefByName } = useNodeDefStore()
+  return {
+    targets,
+    output: Object.fromEntries(remaining),
+    hasOutputs: targets
+      ? targets.length > 0
+      : remaining.some(
+          ([, node]) => getNodeDefByName(node.class_type)?.output_node !== false
+        )
+  }
+}
 
 function hasQueueingGraphReloadedInPlace(
   graph: LGraph,
@@ -154,6 +201,7 @@ export class QueueSubmission {
     requestId: number
     queueNodeIds?: NodeExecutionId[]
     workflowQueueIntent?: WorkflowQueueIntent
+    submission?: QueuePromptOptions['submission']
   })[] = []
   private nextQueueRequestId = 1
   private processingQueue = false
@@ -169,6 +217,11 @@ export class QueueSubmission {
       ? { queueNodeIds: optionsOrQueueNodeIds }
       : optionsOrQueueNodeIds
     const { queueNodeIds, intent } = options
+    const submission = options.submission
+    if (submission && (batchCount !== 1 || !api.clientId)) {
+      submission.settle('rejected')
+      return false
+    }
     if (
       intent?.trigger_source === 'auto_queue' &&
       partnerRunGateBlocksAutoQueue()
@@ -185,6 +238,7 @@ export class QueueSubmission {
       queueNodeIds,
       requestId,
       workflowQueueIntent: intent,
+      submission: options.submission,
       queueingWorkflowKey:
         queueingWorkflow?.instanceId ?? queueingWorkflow?.path,
       queueingGraph: queueingWorkflow?.graph ?? this.app.rootGraph,
@@ -208,61 +262,65 @@ export class QueueSubmission {
     executionErrorStore.clearRunErrors()
     let queueResultOverride: boolean | null = null
 
-    const teamWorkspaceStore = useTeamWorkspaceStore()
+    let activeSubmission: QueuePromptOptions['submission']
     try {
-      await teamWorkspaceStore.waitForWorkspaceSwitch()
-    } catch (error) {
-      useDialogService().showErrorDialog(error, {
-        title: t('errorDialog.promptExecutionError'),
-        reportType: 'promptExecutionError'
-      })
-      this.queueItems.length = 0
-      this.processingQueue = false
-      return false
-    }
-    const workspaceIdBeforeAuthentication = teamWorkspaceStore.activeWorkspaceId
-    const workspaceGenerationBeforeAuthentication =
-      teamWorkspaceStore.workspaceTransitionGeneration
-    const workspaceAuthToken = await useAuthStore().getWorkspaceAuthToken()
-    const executionWorkspaceId = teamWorkspaceStore.activeWorkspaceId
-    const executionWorkspaceGeneration =
-      teamWorkspaceStore.workspaceTransitionGeneration
-    const comfyOrgAuthToken = await queueAuthToken(
-      workspaceAuthToken,
-      executionWorkspaceId
-    )
-    const workspaceChangedWhileAuthenticating =
-      (workspaceIdBeforeAuthentication !== executionWorkspaceId ||
-        workspaceGenerationBeforeAuthentication !==
-          executionWorkspaceGeneration) &&
-      (isCloud || workspaceIdBeforeAuthentication !== null)
-    const desktopHostAuth = isDesktopHostSignedIn()
-    const comfyOrgApiKey = desktopHostAuth
-      ? null
-      : useApiKeyAuthStore().getApiKey()
-    const isApiKeySessionExecution =
-      !desktopHostAuth &&
-      !useAuthStore().currentUser &&
-      !useAuthStore().sessionOnlyUser &&
-      useApiKeyAuthStore().isAuthenticated
-    if (
-      executionWorkspaceId &&
-      !comfyOrgAuthToken &&
-      !isApiKeySessionExecution
-    ) {
-      useDialogService().showErrorDialog(
-        new Error(t('toastMessages.userNotAuthenticated')),
-        {
+      const teamWorkspaceStore = useTeamWorkspaceStore()
+      try {
+        await teamWorkspaceStore.waitForWorkspaceSwitch()
+      } catch (error) {
+        useDialogService().showErrorDialog(error, {
           title: t('errorDialog.promptExecutionError'),
           reportType: 'promptExecutionError'
-        }
+        })
+        for (const item of this.queueItems.splice(0))
+          item.submission?.settle('rejected')
+        this.processingQueue = false
+        return false
+      }
+      const workspaceIdBeforeAuthentication =
+        teamWorkspaceStore.activeWorkspaceId
+      const workspaceGenerationBeforeAuthentication =
+        teamWorkspaceStore.workspaceTransitionGeneration
+      const workspaceAuthToken = await useAuthStore().getWorkspaceAuthToken()
+      const executionWorkspaceId = teamWorkspaceStore.activeWorkspaceId
+      const executionWorkspaceGeneration =
+        teamWorkspaceStore.workspaceTransitionGeneration
+      const comfyOrgAuthToken = await queueAuthToken(
+        workspaceAuthToken,
+        executionWorkspaceId
       )
-      this.queueItems.length = 0
-      this.processingQueue = false
-      return false
-    }
+      const workspaceChangedWhileAuthenticating =
+        (workspaceIdBeforeAuthentication !== executionWorkspaceId ||
+          workspaceGenerationBeforeAuthentication !==
+            executionWorkspaceGeneration) &&
+        (isCloud || workspaceIdBeforeAuthentication !== null)
+      const desktopHostAuth = isDesktopHostSignedIn()
+      const comfyOrgApiKey = desktopHostAuth
+        ? null
+        : useApiKeyAuthStore().getApiKey()
+      const isApiKeySessionExecution =
+        !desktopHostAuth &&
+        !useAuthStore().currentUser &&
+        !useAuthStore().sessionOnlyUser &&
+        useApiKeyAuthStore().isAuthenticated
+      if (
+        executionWorkspaceId &&
+        !comfyOrgAuthToken &&
+        !isApiKeySessionExecution
+      ) {
+        useDialogService().showErrorDialog(
+          new Error(t('toastMessages.userNotAuthenticated')),
+          {
+            title: t('errorDialog.promptExecutionError'),
+            reportType: 'promptExecutionError'
+          }
+        )
+        for (const item of this.queueItems.splice(0))
+          item.submission?.settle('rejected')
+        this.processingQueue = false
+        return false
+      }
 
-    try {
       while (this.queueItems.length) {
         const {
           number,
@@ -270,8 +328,10 @@ export class QueueSubmission {
           queueNodeIds,
           requestId,
           workflowQueueIntent,
+          submission,
           ...queueingScope
         } = this.queueItems.pop()!
+        activeSubmission = submission
         const { queueingGraph, queueingGraphGeneration } = queueingScope
         let queuedCount = 0
         let acceptedCount = 0
@@ -369,26 +429,50 @@ export class QueueSubmission {
             queueResultOverride = false
             break
           }
+          const ordinaryRun = submission
+            ? undefined
+            : ordinaryRunWithoutChat(p.output, queueNodeIds)
+          const output = submission
+            ? submission.prepare(p.output)
+            : (ordinaryRun?.output ?? p.output)
+          if (!output) break
+          const targets = ordinaryRun?.targets
+          if (ordinaryRun && !ordinaryRun.hasOutputs) {
+            useToast().warning(t('chat.useSend'))
+            queueResultOverride = false
+            break
+          }
+          if (submission && !api.clientId) break
+          const runSentAt = Date.now()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
             api.loadedReleaseId = loadedReleaseId()
             executionErrorStore.recordNodeErrors(null, queuedRunErrorKey)
-            const res = await api.queuePrompt(number, p, {
-              partialExecutionTargets: queueNodeIds,
-              previewMethod
-            })
+            const res = await api.queuePrompt(
+              number,
+              { ...p, output },
+              {
+                partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
+                previewMethod,
+                promptId: submission?.promptId
+              }
+            )
             const responseReceivedAt = performance.now()
             delete api.authToken
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
+            activeSubmission?.settle(
+              res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
+            )
+            activeSubmission = undefined
             if (!res.prompt_id) {
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: responseReceivedAt,
                 success: false,
-                failureReason: 'submission_rejected',
+                failureReason: 'submission_failed',
                 ...workflowExecutionIntent,
                 ...(workflowContext && { workflowContext })
               })
@@ -403,8 +487,8 @@ export class QueueSubmission {
               if (res.prompt_id) {
                 executionStore.storeJob({
                   id: res.prompt_id,
-                  nodes: Object.keys(p.output),
-                  promptOutput: p.output,
+                  nodes: Object.keys(output),
+                  promptOutput: output,
                   startTime,
                   submissionAcceptedAt: responseReceivedAt,
                   workflow: queuedWorkflow,
@@ -426,6 +510,16 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
+            const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
+            const outcome =
+              outageRetryAfterSeconds !== undefined ||
+              (error instanceof PromptExecutionError &&
+                error.status !== undefined &&
+                error.status < 500)
+                ? 'rejected'
+                : 'unknown'
+            activeSubmission?.settle(outcome)
+            activeSubmission = undefined
             telemetry?.trackExecutionOutcome({
               startTime,
               endTime: performance.now(),
@@ -440,34 +534,41 @@ export class QueueSubmission {
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
             }
-            if (handledReleaseChange(error)) {
+            if (
+              handledReleaseChange(error) ||
+              handledNotRunningDeployment(error, runSentAt)
+            ) {
               queueResultOverride = false
               break
             }
-            const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
+            if (submission && outcome === 'unknown') {
+              queueResultOverride = false
+              break
+            }
             if (outageRetryAfterSeconds !== undefined) {
               const remainingBatchCount = batchCount - i
-              showBudgetCheckUnavailableDialog({
-                retryAfterSeconds: outageRetryAfterSeconds,
-                onTryAgain: () => {
-                  if (
-                    hasQueueingScopeChanged(
-                      this.app.rootGraph,
-                      queueingScope
-                    ) ||
-                    teamWorkspaceStore.workspaceTransitionGeneration !==
-                      executionWorkspaceGeneration
-                  )
-                    return 'workflow_changed'
-                  this.app
-                    .queuePrompt(number, remainingBatchCount, {
-                      queueNodeIds,
-                      intent: workflowQueueIntent
-                    })
-                    .catch(useErrorHandling().toastErrorHandler)
-                  return 'resubmitted'
-                }
-              })
+              if (!submission)
+                showBudgetCheckUnavailableDialog({
+                  retryAfterSeconds: outageRetryAfterSeconds,
+                  onTryAgain: () => {
+                    if (
+                      hasQueueingScopeChanged(
+                        this.app.rootGraph,
+                        queueingScope
+                      ) ||
+                      teamWorkspaceStore.workspaceTransitionGeneration !==
+                        executionWorkspaceGeneration
+                    )
+                      return 'workflow_changed'
+                    this.app
+                      .queuePrompt(number, remainingBatchCount, {
+                        queueNodeIds,
+                        intent: workflowQueueIntent
+                      })
+                      .catch(useErrorHandling().toastErrorHandler)
+                    return 'resubmitted'
+                  }
+                })
               reportError(error, {
                 surface: 'billing',
                 errorType: 'error_checking_workspace_budget'
@@ -597,6 +698,8 @@ export class QueueSubmission {
           useFreeTierQuota().trackRun()
         }
 
+        activeSubmission?.settle('rejected')
+        activeSubmission = undefined
         if (stoppedOnWorkflowChange) {
           useToast().warning(
             t('toastMessages.batchStoppedOnWorkflowChange', {
@@ -622,6 +725,12 @@ export class QueueSubmission {
         }
       }
     } finally {
+      activeSubmission?.settle('rejected')
+      this.queueItems = this.queueItems.filter((item) => {
+        if (!item.submission) return true
+        item.submission.settle('rejected')
+        return false
+      })
       this.processingQueue = false
     }
     return queueResultOverride ?? !executionErrorStore.lastNodeErrors
