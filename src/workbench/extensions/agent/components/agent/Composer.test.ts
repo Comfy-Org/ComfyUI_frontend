@@ -107,6 +107,20 @@ describe('Composer', () => {
     expect(screen.getByTestId('composer-input-box')).toBeVisible()
   })
 
+  it('in compact mode keeps only the text field and send', () => {
+    const queue = useAgentPromptQueueStore()
+    queue.enqueueFromComposer('waiting', [], [])
+    mount({ compact: true })
+
+    expect(screen.getByTestId('composer-input-box')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+    expect(screen.queryByTestId('agent-prompt-queue')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Add to prompt' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('model-run-chevron')).not.toBeInTheDocument()
+  })
+
   it('lists only waiting messages, not the one the agent is working on', async () => {
     const composer = useAgentComposerStore()
     const queue = useAgentPromptQueueStore()

@@ -7113,6 +7113,27 @@
       "subscribe": "Subscribe",
       "upgradePlan": "Upgrade plan"
     },
+    "canvasSnippets": {
+      "badge": "Agent reply about {nodes}: {status}",
+      "cluster": "{count} agent replies here",
+      "status": {
+        "queued": "queued",
+        "working": "working",
+        "done": "finished, not read",
+        "needsYou": "needs your answer",
+        "failed": "failed"
+      },
+      "snippet": "Agent reply about {nodes}",
+      "openInChat": "Open in chat",
+      "reply": "Reply in chat",
+      "thinking": "Thinking…",
+      "youChose": "You chose {choice}",
+      "queuedNote": "Queued. Runs after the current reply.",
+      "seedQueued": "A working, B queued",
+      "devSeed": "Snippets (dev)",
+      "seedStates": "Seed 4 states",
+      "clear": "Clear"
+    },
     "nodeAsk": {
       "button": "Ask agent",
       "placeholder": "Ask about the selected nodes",

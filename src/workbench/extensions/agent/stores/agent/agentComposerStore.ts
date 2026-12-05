@@ -1,5 +1,6 @@
 import { StorageSerializers, createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
+import type { InjectionKey } from 'vue'
 import {
   computed,
   onScopeDispose,
@@ -288,7 +289,7 @@ function withAsk(prompt: ComposerPrompt, ask: string): ComposerPrompt {
   return { ...prompt, text: `${prompt.text}${separator}${ask}` }
 }
 
-export const useAgentComposerStore = defineStore('agentComposer', () => {
+function agentComposerSetup() {
   const keptDrafts = new Map<string, KeptDraft>()
   const activeCaptures = new Set<CapturedReferenceInsertion>()
   let activeDraftKey: string | null = null
@@ -1702,4 +1703,24 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     discardDraft,
     trackDraftThread
   }
-})
+}
+
+export const useAgentComposerStore = defineStore(
+  'agentComposer',
+  agentComposerSetup
+)
+
+/** A composer draft of its own, for the compact composer in a canvas snippet. */
+export const useCanvasSnippetComposerStore = defineStore(
+  'canvasSnippetComposer',
+  agentComposerSetup
+)
+
+/** Either composer draft; a composer uses the one provided under `composerStoreKey`, else the panel's. */
+export type AgentComposerStore =
+  | ReturnType<typeof useAgentComposerStore>
+  | ReturnType<typeof useCanvasSnippetComposerStore>
+
+/** Provides the draft store a composer below it edits. */
+export const composerStoreKey: InjectionKey<() => AgentComposerStore> =
+  Symbol('composerStore')
