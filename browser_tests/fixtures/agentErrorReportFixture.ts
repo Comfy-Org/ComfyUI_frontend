@@ -10,6 +10,10 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
+export const SUMMARY_LINE =
+  /^1\. \[Execution failure\][^\n]*: Synthetic sampler failure[^\n]*$/m
+export const INLINE_DETAILS =
+  /^ {3}Details: RuntimeError: Synthetic sampler failure/m
 export const UPLOADED_REPORT = 'ksampler-report.md'
 export const SYNTHETIC_SECRET = 'e2e-synthetic-secret-24768'
 export const SYNTHETIC_LOG_LINE = 'synthetic-server-log-24768'

@@ -86,7 +86,7 @@ function formatProblem(
   }`
   const message = singleLine(problem.message)
   const ref = formatProblemRef(problem)
-  if (reportAttached) {
+  if (reportAttached && problem.category === 'execution_failure') {
     return `${heading}: ${message}${ref ? ` ${ref.trimStart()}` : ''}`
   }
   const lines = [heading, `   ${message}`]
@@ -142,7 +142,10 @@ export function formatAgentErrorContext(
     context.problems,
     reportAttached
   )
-  const omitted = context.problems.length - problems.length
+  const omitted = context.problems.slice(problems.length)
+  const reportCoversOmitted =
+    reportAttached &&
+    omitted.every((problem) => problem.category === 'execution_failure')
   const block = [
     ...header,
     '',
@@ -150,9 +153,9 @@ export function formatAgentErrorContext(
     FENCE,
     ...workflowLine,
     ...problems,
-    ...(omitted > 0
+    ...(omitted.length > 0
       ? [
-          `${omitted} more problems not listed${reportAttached ? ' (see attached report)' : ''}`
+          `${omitted.length} more problems not listed${reportCoversOmitted ? ' (see attached report)' : ''}`
         ]
       : []),
     FENCE,

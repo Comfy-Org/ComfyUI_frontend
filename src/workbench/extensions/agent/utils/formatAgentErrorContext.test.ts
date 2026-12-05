@@ -62,6 +62,28 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     expect(full).not.toContain('Details:')
   })
 
+  it('keeps bounded validation details inline beside a runtime report', () => {
+    const ctx = context({
+      scope: 'all',
+      count: 2,
+      problems: [
+        { category: 'execution_failure', message: 'boom', details: 'trace' },
+        {
+          category: 'validation',
+          message: 'Invalid input',
+          details: `Expected an integer: ${'x'.repeat(1600)}`
+        }
+      ]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('1. [Execution failure]: boom')
+    expect(message).not.toContain('Details: trace')
+    expect(message).toContain('Details: Expected an integer:')
+    expect(message).toContain('… (truncated)')
+  })
+
   it('bounds summaries and points to the report for omitted problems', () => {
     const ctx = context({
       count: 80,

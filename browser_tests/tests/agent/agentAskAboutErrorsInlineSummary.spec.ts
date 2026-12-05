@@ -2,17 +2,11 @@ import { expect } from '@playwright/test'
 
 import {
   agentErrorReportTest as test,
+  INLINE_DETAILS,
+  SUMMARY_LINE,
   UPLOADED_REPORT
 } from '@e2e/fixtures/agentErrorReportFixture'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
-
-// Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24977
-// With the full report attached as a file, the chat message carries a one-line
-// summary per problem and leaves the traceback to the attachment. Removing the
-// report from the draft restores the inline details.
-const SUMMARY_LINE =
-  /^1\. \[Execution failure\][^\n]*: Synthetic sampler failure[^\n]*$/m
-const INLINE_DETAILS = /^ {3}Details: RuntimeError: Synthetic sampler failure/m
 
 test.describe(
   'Ask agent about errors: inline summary beside the report',
