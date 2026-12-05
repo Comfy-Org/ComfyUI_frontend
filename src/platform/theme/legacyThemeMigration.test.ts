@@ -105,30 +105,51 @@ describe('saved legacy theme migration', () => {
     }
   )
 
-  it('avoids occupied IDs and does not migrate again on reload', async () => {
-    const custom = { ...DEFAULT_THEME_PRESET, name: 'Legacy dark' }
-    const occupied = { ...custom, id: 'dark-custom', name: 'Another theme' }
-    vi.mocked(api.getSettings).mockResolvedValue(
-      fromPartial<Settings>({
-        'Comfy.CustomColorPalettes': { dark: custom, 'dark-custom': occupied },
-        'Comfy.ColorPalette': 'light'
+  it.for(['light', 'dark-custom'])(
+    'preserves the selected preset %s when renaming a conflicting preset',
+    async (selected) => {
+      const custom = { ...DEFAULT_THEME_PRESET, name: 'Legacy dark' }
+      const occupied = { ...custom, id: 'dark-custom', name: 'Another theme' }
+      vi.mocked(api.getSettings).mockResolvedValue(
+        fromPartial<Settings>({
+          'Comfy.CustomColorPalettes': {
+            dark: custom,
+            'dark-custom': occupied
+          },
+          'Comfy.ColorPalette': selected
+        })
+      )
+      const settings = useSettingStore()
+      await settings.load()
+      CORE_SETTINGS.forEach(settings.addSetting)
+      const service = useThemeService()
+
+      await service.loadCustomThemePresets()
+
+      const migrated = {
+        'dark-custom': occupied,
+        'dark-custom-2': { ...custom, id: 'dark-custom-2' }
+      }
+      expect(useThemeStore().customPresets).toEqual(migrated)
+      expect(settings.get('Comfy.ColorPalette')).toBe(selected)
+      expect(api.storeSettings).toHaveBeenCalledWith({
+        'Comfy.CustomColorPalettes': migrated
       })
-    )
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
-    const service = useThemeService()
 
-    await service.loadCustomThemePresets()
+      vi.mocked(api.getSettings).mockResolvedValue(
+        fromPartial<Settings>({
+          'Comfy.CustomColorPalettes': migrated,
+          'Comfy.ColorPalette': selected
+        })
+      )
+      await settings.load()
+      await service.loadCustomThemePresets()
 
-    expect(useThemeStore().customPresets).toEqual({
-      'dark-custom': occupied,
-      'dark-custom-2': { ...custom, id: 'dark-custom-2' }
-    })
-    expect(settings.get('Comfy.ColorPalette')).toBe('light')
-    await service.loadCustomThemePresets()
-    expect(api.storeSettings).toHaveBeenCalledTimes(1)
-  })
+      expect(useThemeStore().customPresets).toEqual(migrated)
+      expect(settings.get('Comfy.ColorPalette')).toBe(selected)
+      expect(api.storeSettings).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it.for([undefined, { blue: { ...DEFAULT_THEME_PRESET, id: 'blue' } }])(
     'restores non-conflicting presets without writing settings (%j)',
