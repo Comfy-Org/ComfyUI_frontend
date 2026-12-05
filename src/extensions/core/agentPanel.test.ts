@@ -708,9 +708,9 @@ describe('AgentPanel extension flag gate', () => {
 
         await relaunch()
         expect(agentStore.isVisible).toBe(false)
-        expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
-          'true'
-        )
+        expect(
+          localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+        ).not.toBeNull()
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
 
         await relaunch()

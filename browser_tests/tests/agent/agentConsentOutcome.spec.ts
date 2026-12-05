@@ -301,7 +301,7 @@ heldConsentReadTest.describe(
     heldConsentReadTest.use({ agentConsentAccepted: false })
 
     heldConsentReadTest(
-      'keeps the card closed when the panel was closed in another tab',
+      'keeps a pending card closed after another tab closes the panel again',
       async ({
         comfyPage,
         agentPanel,
@@ -326,6 +326,9 @@ heldConsentReadTest.describe(
         await heldConsentReadTest.step(
           'Another tab closes the panel and saves the answer',
           async () => {
+            await page.evaluate(() => {
+              localStorage.setItem('Comfy.AgentPanel.autoOpenEnded', 'true')
+            })
             const otherTab = await page.context().newPage()
             const otherTabUrl = `${new URL(page.url()).origin}/__other-agent-tab`
             await otherTab.route(otherTabUrl, (route) =>
@@ -334,7 +337,10 @@ heldConsentReadTest.describe(
             await otherTab.goto(otherTabUrl)
             await otherTab.evaluate(() => {
               localStorage.setItem('Comfy.AgentPanel.open', 'false')
-              localStorage.setItem('Comfy.AgentPanel.autoOpenEnded', 'true')
+              localStorage.setItem(
+                'Comfy.AgentPanel.autoOpenEnded',
+                crypto.randomUUID()
+              )
             })
             await otherTab.close()
             await expect(agentPanel.root).toHaveCount(0)
