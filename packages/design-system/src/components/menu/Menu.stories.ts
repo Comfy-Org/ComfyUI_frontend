@@ -43,6 +43,32 @@ export const Nested: Story = {
   }
 }
 
+const nodeNames = ['Load VAE', 'VAE Decode', 'Load Checkpoint', 'KSampler']
+
+export const FilteredSubmenu: Story = {
+  args: {
+    items: [
+      {
+        label: 'Add Node',
+        items: [
+          { label: 'loaders', items: [{ label: 'Load VAE', command: fn() }] },
+          { label: 'sampling', items: [{ label: 'KSampler', command: fn() }] }
+        ],
+        filter: {
+          placeholder: 'Search Nodes',
+          emptyLabel: 'No Results',
+          search: (query) =>
+            nodeNames
+              .filter((name) =>
+                name.toLowerCase().includes(query.trim().toLowerCase())
+              )
+              .map((label) => ({ label, command: fn() }))
+        }
+      }
+    ]
+  }
+}
+
 export const Badges: Story = {
   args: {
     items: [

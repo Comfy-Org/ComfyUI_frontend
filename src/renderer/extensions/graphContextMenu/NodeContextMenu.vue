@@ -16,6 +16,12 @@
         <i v-else-if="item.icon" :class="item.icon" />
         <span class="flex-1">{{ item.label }}</span>
         <span
+          v-if="item.description"
+          class="max-w-40 truncate text-xs text-muted-foreground"
+        >
+          {{ toValue(item.description) }}
+        </span>
+        <span
           v-if="item.shortcut"
           class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
         >
@@ -28,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef, toValue } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import Menu from '@comfyorg/design-system/menu/Menu'

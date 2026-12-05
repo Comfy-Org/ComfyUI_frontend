@@ -209,6 +209,34 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
         .toBe(true)
     })
   })
+
+  test('Adds a node found by searching across every category', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await addNodeMenu
+      .getByRole('searchbox', { name: 'Search Nodes' })
+      .fill('vae decode tiled')
+    await expect(
+      addNodeMenu.getByRole('menuitem', { name: 'model', exact: true })
+    ).toBeHidden()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await comfyPage.contextMenu.waitForHidden()
+
+    await expect
+      .poll(
+        async () =>
+          (await comfyPage.nodeOps.getNodeRefsByType('VAEDecodeTiled')).length
+      )
+      .toBe(1)
+  })
 })
 
 test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {

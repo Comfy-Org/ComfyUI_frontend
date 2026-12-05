@@ -2,6 +2,7 @@ import { countBy } from 'es-toolkit'
 import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
+import { createTermSearch } from '@/base/common/termSearch'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
@@ -114,25 +115,17 @@ export function useComboOptions(
         ? (fileParts(selected)?.slice(0, -1) ?? [])
         : []
   })
-  const searchIndex = computed(() =>
-    scoped.value.map((option) => ({
-      option,
-      text: `${option.value}\n${option.label}`.toLocaleLowerCase()
-    }))
+  const search = computed(() =>
+    createTermSearch(
+      scoped.value,
+      (option) => `${option.value}\n${option.label}`
+    )
   )
-  const browseOptions = computed(() => {
-    const terms = searchQuery.value
-      .toLocaleLowerCase()
-      .split(/\s+/)
-      .filter(Boolean)
-    if (!hasFolders.value || terms.length)
-      return terms.length
-        ? searchIndex.value
-            .filter(({ text }) => terms.every((term) => text.includes(term)))
-            .map(({ option }) => option)
-        : scoped.value
-    return getComboFolderRows(scoped.value, directory.value)
-  })
+  const browseOptions = computed(() =>
+    hasFolders.value && !searchQuery.value.trim()
+      ? getComboFolderRows(scoped.value, directory.value)
+      : search.value(searchQuery.value)
+  )
   const parentDirectory = computed(() =>
     hasFolders.value &&
     !searchQuery.value.trim() &&
