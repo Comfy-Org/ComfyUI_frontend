@@ -972,7 +972,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       updated = workspaceAdmin
         ? await projectsApi.grantWorkspaceAdmin(userId)
         : await projectsApi.revokeWorkspaceAdmin(userId)
-    } catch {
+    } catch (error) {
+      reportError(error, {
+        errorType: 'failure_updating_workspace_admin',
+        surface: 'workspace'
+      })
       return { ok: false, failure: 'request-failed' }
     }
     const member = mapApiMemberToWorkspaceMember(updated)

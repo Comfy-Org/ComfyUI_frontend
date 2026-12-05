@@ -2031,6 +2031,12 @@ describe('useTeamWorkspaceStore', () => {
         failure: 'request-failed'
       })
       expect(store.members[0].workspaceAdmin).toBe(false)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'failure_updating_workspace_admin'
+        })
+      )
     })
 
     it('setMemberWorkspaceAdmin fails without an active workspace', async () => {
