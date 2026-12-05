@@ -1244,6 +1244,14 @@ export type AgentToolCallData = {
    * bash only. The model file a `comfy model download` in the call's command fetches (its --filename, else the last segment of its --url), on its running frame and on its terminal frame, so the client can name the download while it runs. Omitted on every other tool and command.
    */
   download?: string
+  /**
+   * bash model download running frame only. Bytes of that download received so far, read from the comfy CLI's download record while the call runs. The running frame is re-sent as it grows; at most download_total_bytes when that is present. Omitted until the CLI reports any bytes or a size, on terminal frames, and on every other tool.
+   */
+  download_bytes?: number
+  /**
+   * With download_bytes, once the server has said how big the file is. The download's full size in bytes. Omitted while the size is unknown; then show the byte count, never a percent.
+   */
+  download_total_bytes?: number
   duration_ms?: number
   error_code?: string
   /**
