@@ -146,13 +146,19 @@ export async function loadRemoteConfigUntilReady(): Promise<void> {
       if (getFirebaseConfigSource() === 'server') return
       unnamedProjectReads++
       if (unnamedProjectReads === 1) {
+        const firebaseConfigIncomplete =
+          useRemoteConfigStore().config.firebase_config != null
         reportError(
           new Error(
-            'Startup read answered without naming the Firebase project'
+            firebaseConfigIncomplete
+              ? 'Startup read answered with an incomplete Firebase config'
+              : 'Startup read answered without naming the Firebase project'
           ),
           {
             surface: 'workspace',
-            errorType: 'startup_remote_config_without_firebase_project',
+            errorType: firebaseConfigIncomplete
+              ? 'startup_remote_config_malformed_firebase_project'
+              : 'startup_remote_config_without_firebase_project',
             level: 'warning',
             context: { localCloud: servesLocalCloud() }
           }
