@@ -1064,8 +1064,8 @@ export class LGraphNode
    */
   onAfterGraphConfigured?(): void
   onGraphConfigured?(): void
-  /** Called with the node's execution output, which may carry custom keys. */
-  onExecuted?(output: NodeExecutionOutput): void
+  /** Called with the node's execution output, which may carry custom keys; `null` when a cached node has no output. */
+  onExecuted?(output: NodeExecutionOutput | null): void
   onExecutionStart?(): unknown
   refreshComboInNode?(defs?: Record<string, ComfyNodeDef>): void
   /** Flattens a subgraph node into its executable inner nodes. */

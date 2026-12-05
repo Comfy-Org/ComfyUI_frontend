@@ -7,14 +7,20 @@ type InputPreviewOutput = Pick<NodeExecutionOutput, 'images'> & {
   images: ResultItem[]
 }
 
+/** Values keyed by locator, plus each subgraph instance's own values grouped by locator and keyed by execution ID. */
+export interface NodeOutputLayers<T = NodeExecutionOutput> {
+  shared: Partial<Record<string, T>>
+  instances: Partial<Record<string, Partial<Record<string, T>>>>
+}
+
 export function isInputPreviewOutput(
-  output: Pick<NodeExecutionOutput, 'images'> | undefined
+  output: { images?: (ResultItem | null)[] } | undefined
 ): output is InputPreviewOutput {
   const images = output?.images
   return (
     Array.isArray(images) &&
     images.length > 0 &&
-    images.every((image) => image.type === 'input')
+    images.every((image) => image?.type === 'input')
   )
 }
 

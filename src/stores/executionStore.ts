@@ -24,6 +24,7 @@ import type {
   ExecutionErrorWsMessage,
   ExecutionInterruptedWsMessage,
   ExecutionStartWsMessage,
+  NodeExecutionOutput,
   ExecutionSuccessWsMessage,
   JobId,
   NodeProgressState,
@@ -105,7 +106,7 @@ export interface QueuedJob {
    * This stays stable even if the user switches workflows or edits the canvas.
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
-  outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
+  outputs?: Partial<Record<string, NodeExecutionOutput | null>>
   /**
    * Share attribution snapshotted at queue time. Read this instead of
    * `workflow.shareId`, which can gain attribution after the job was queued.
@@ -840,7 +841,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const executionId = detail.display_node || detail.node
     const existing = outputs[executionId]
     outputs[executionId] =
-      detail.merge && existing
+      detail.merge && existing && detail.output
         ? mergeNodeOutput(existing, detail.output)
         : detail.output
   }

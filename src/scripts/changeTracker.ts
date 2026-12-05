@@ -42,7 +42,16 @@ import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
-import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
+import {
+  executionIdsOfLocator,
+  getNodeByLocatorId
+} from '@/utils/graphTraversalUtil'
+import {
+  executedWrite,
+  resolveExecutionLocator,
+  writeExecutedOutput
+} from '@/utils/nodeOutputLayers'
+import type { NodeOutputLayers } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
 import { emitGraphRestored } from './graphRestore'
@@ -430,7 +439,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   ds?: { scale: number; offset: [number, number] }
   /** Whether the graph had no nodes when this tracker last stored its view. */
   leftEmpty = false
-  nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
+  nodeOutputs?: NodeOutputLayers
 
   private subgraphState?: {
     navigation: string[]
@@ -924,13 +933,27 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
       if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return
-      changeTracker.nodeOutputs ??= {}
-      const nodeOutputs = changeTracker.nodeOutputs
-      const output = nodeOutputs[detail.node]
-      nodeOutputs[detail.node] =
-        detail.merge && output
-          ? mergeNodeOutput(output, detail.output)
-          : detail.output
+      const graph = workflow.graph ?? undefined
+      const resolved = resolveExecutionLocator(
+        graph,
+        detail.display_node || detail.node
+      )
+      if (!resolved) return
+      const write = executedWrite(
+        graph && getNodeByLocatorId(graph, resolved.locatorId)?.comfyClass,
+        detail.output,
+        { merge: detail.merge }
+      )
+      if (!write) return
+      changeTracker.nodeOutputs ??= { shared: {}, instances: {} }
+      writeExecutedOutput(
+        changeTracker.nodeOutputs,
+        resolved.locatorId,
+        resolved.executionId,
+        write.outputs,
+        write.options,
+        () => executionIdsOfLocator(graph, resolved.locatorId)
+      )
     })
   }
 

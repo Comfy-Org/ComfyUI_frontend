@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +12,11 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
+import {
+  CANVAS_IMAGE_PREVIEW_WIDGET,
+  SUBGRAPH_HOST_PREVIEW
+} from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { computed, nextTick, ref, shallowRef } from 'vue'
@@ -41,20 +46,29 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import type { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
+import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 
 type ResizeCallback = (
   result: ResizeCallbackPayload,
   element: HTMLElement
 ) => void
 
+type PromotedPreviews = ReturnType<
+  typeof usePromotedPreviews
+>['promotedPreviews']['value']
+
 const mockData = vi.hoisted(() => ({
   mockExecuting: false,
   mockProgress: undefined as number | undefined,
   mockLgraphNode: null as Record<string, unknown> | null,
-  resizeCallback: null as ResizeCallback | null
+  resizeCallback: null as ResizeCallback | null,
+  livePreviewUrl: '',
+  promotedPreviews: [] as PromotedPreviews
 }))
 const baseLgraphNodeMock = {
   hideOutputImages: false,
+  inputs: [],
   isSubgraphNode: () => false,
   computeSize: (): [number, number] => [140, 26]
 }
@@ -140,11 +154,17 @@ vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/preview/useNodePreviewState'),
   () => ({
     useNodePreviewState: vi.fn(() => ({
-      latestPreviewUrl: computed(() => ''),
-      shouldShowPreviewImg: computed(() => false)
+      latestPreviewUrl: computed(() => mockData.livePreviewUrl),
+      shouldShowPreviewImg: computed(() => !!mockData.livePreviewUrl)
     }))
   })
 )
+
+vi.mock(import('@/composables/node/usePromotedPreviews'), () => ({
+  usePromotedPreviews: vi.fn(() => ({
+    promotedPreviews: computed(() => mockData.promotedPreviews)
+  }))
+}))
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'),
@@ -220,7 +240,9 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
 }
 function seedNodeOutputs(images: ResultItem[]) {
   const outputs = useNodeOutputStore()
-  outputs.nodeOutputs['test-node-123'] = { images }
+  outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
+    images
+  })
   vi.mocked(outputs.getNodeOutputs).mockImplementation(
     () => outputs.nodeOutputs['test-node-123']
   )
@@ -266,13 +288,15 @@ describe('LGraphNode', () => {
   beforeEach(() => {
     vi.mocked(getNodeByLocatorId).mockImplementation(() =>
       fromAny<LiteGraphNode, unknown>(
-        mockData.mockLgraphNode ?? baseLgraphNodeMock
+        mockData.mockLgraphNode ?? { ...baseLgraphNodeMock }
       )
     )
     mockData.mockExecuting = false
     mockData.mockProgress = undefined
     mockData.mockLgraphNode = null
     mockData.resizeCallback = null
+    mockData.livePreviewUrl = ''
+    mockData.promotedPreviews = []
     app.dragOverNode = null
     layoutStore.isDraggingVueNodes.value = false
 
@@ -280,7 +304,6 @@ describe('LGraphNode', () => {
     canvasStore.selectedNodeIds.clear()
     canvasStore.currentGraph = null
     const settingStore = useSettingStore()
-    useNodeOutputStore().nodeOutputs = {}
     useWidgetValueStore().clearGraph('graph-test')
     vi.mocked(settingStore.get).mockImplementation((key) => {
       if (key === 'Comfy.RightSidePanel.ShowErrorsTab') return true
@@ -467,15 +490,15 @@ describe('LGraphNode', () => {
       expect.objectContaining({ position: { x: 10, y: 20 } })
     )
 
-    delete outputs.nodeOutputs['test-node-123']
+    outputs.removeNodeOutputs(toNodeId('test-node-123'))
     await nextTick()
     expect(getNodeRoot(container).style.getPropertyValue('--node-height')).toBe(
       '130px'
     )
 
-    outputs.nodeOutputs['test-node-123'] = {
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       images: [{ filename: 'output.png', type: 'output' }]
-    }
+    })
     await nextTick()
     expect(getNodeRoot(container).style.getPropertyValue('--node-height')).toBe(
       '362px'
@@ -543,49 +566,83 @@ describe('LGraphNode', () => {
   })
 
   it.for([
-    { hideOutputImages: undefined, previewCount: 0 },
-    { hideOutputImages: true, previewCount: 0 },
-    { hideOutputImages: false, previewCount: 1 }
+    { hideOutputImages: undefined, chosen: undefined, previewCount: 0 },
+    { hideOutputImages: true, chosen: undefined, previewCount: 0 },
+    { hideOutputImages: false, chosen: undefined, previewCount: 1 },
+    { hideOutputImages: true, chosen: 'shown' as const, previewCount: 1 },
+    { hideOutputImages: false, chosen: 'hidden' as const, previewCount: 0 }
   ])(
-    'renders $previewCount default previews with hideOutputImages=$hideOutputImages',
-    ({ hideOutputImages, previewCount }) => {
+    'renders $previewCount default previews with hideOutputImages=$hideOutputImages and display $chosen',
+    ({ hideOutputImages, chosen, previewCount }) => {
+      const rootGraph: Record<string, unknown> = {
+        id: 'graph-test',
+        getNodeById: () => mockData.mockLgraphNode,
+        subgraphs: new Map()
+      }
+      rootGraph.rootGraph = rootGraph
+      useCanvasStore().currentGraph = fromAny(rootGraph)
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
+        graph: rootGraph,
         hideOutputImages,
         widgets: [{ name: 'custom_widget', type: 'custom' }],
         onDrawBackground: vi.fn()
       }
+      if (chosen)
+        useWidgetPreviewDisplayStore().set(
+          widgetId('graph-test', mockNodeData.id, CANVAS_IMAGE_PREVIEW_WIDGET),
+          { mode: chosen }
+        )
       seedNodeOutputs([{ filename: 'comparison.png', type: 'temp' }])
 
-      renderLGraphNode({ nodeData: mockNodeData })
+      renderLGraphNode({ nodeData: { ...mockNodeData, graphId: 'graph-test' } })
 
       expect(screen.queryAllByTestId('node-content')).toHaveLength(previewCount)
     }
   )
 
-  it('limits a generic image preview to the images output bucket', () => {
+  it('shows images and a video from one run as separate previews', () => {
     const outputs = seedNodeOutputs([
       { filename: 'output.png', type: 'output' }
     ])
-    outputs.nodeOutputs['test-node-123'] = {
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       images: [{ filename: 'output.png', type: 'output' }],
       video: [{ filename: 'output.webm', type: 'output' }]
-    }
+    })
 
     renderLGraphNode({ nodeData: mockNodeData })
 
-    expect(screen.getByTestId('node-content')).toHaveTextContent(
-      /^output\.png$/
-    )
+    expect(
+      screen.getAllByTestId('node-content').map((el) => el.textContent)
+    ).toEqual(['output.png', 'output.webm'])
+  })
+
+  it('resolves a replacement graph node when node state is rebuilt with the same id', async () => {
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      hideOutputImages: true
+    }
+    seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
+    const { rerender } = renderLGraphNode({ nodeData: mockNodeData })
+
+    expect(screen.queryByTestId('node-content')).not.toBeInTheDocument()
+
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      hideOutputImages: false
+    }
+    await rerender({ nodeData: { ...mockNodeData } })
+
+    expect(screen.getByTestId('node-content')).toHaveTextContent('output.png')
   })
 
   it('keeps legacy video files without adding text outputs to the preview', () => {
     const outputs = seedNodeOutputs([])
-    outputs.nodeOutputs['test-node-123'] = {
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       text: ['Video saved'],
       images: [{ filename: 'output.mp4', type: 'output' }],
       animated: [true]
-    }
+    })
 
     renderLGraphNode({ nodeData: mockNodeData })
 
@@ -638,9 +695,12 @@ describe('LGraphNode', () => {
         id: nodeId,
         graph: fakeRootGraph
       }
-      useNodeOutputStore().nodeOutputs[createNodeLocatorId(null, nodeId)] = {
-        images: [{ filename: 'output.png', type: 'output' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, nodeId),
+        {
+          images: [{ filename: 'output.png', type: 'output' }]
+        }
+      )
 
       renderLGraphNode({
         nodeData: { ...mockNodeData, id: nodeId, graphId: 'graph-test' }
@@ -649,6 +709,121 @@ describe('LGraphNode', () => {
       expect(screen.getByTestId('node-content')).toHaveTextContent('output.png')
     }
   )
+
+  describe('a subgraph node during a run', () => {
+    const exposure = {
+      name: '$$canvas-image-preview',
+      sourceNodeId: toNodeId(10),
+      sourceWidgetName: '$$canvas-image-preview'
+    }
+    const exposedImage: NodePreviewPart = {
+      kind: 'media',
+      type: 'image',
+      items: [
+        {
+          filename: 'exposed.png',
+          mediaType: 'images',
+          nodeId: '10',
+          subfolder: ''
+        }
+      ]
+    }
+
+    it.for<{
+      shows: string
+      promotedPreviews: PromotedPreviews
+      urls: string[]
+    }>([
+      {
+        shows: 'one live preview per interior source running in parallel',
+        promotedPreviews: [],
+        urls: ['blob:ten', 'blob:eleven']
+      },
+      {
+        shows: 'the live previews inside below an exposed final output',
+        promotedPreviews: [{ ...exposure, parts: [exposedImage] }],
+        urls: ['blob:ten', 'blob:eleven']
+      },
+      {
+        shows: 'an exposed source once, in its exposure',
+        promotedPreviews: [
+          {
+            ...exposure,
+            parts: [{ kind: 'live', source: '5:10', url: 'blob:ten' }]
+          }
+        ],
+        urls: ['blob:ten', 'blob:eleven']
+      }
+    ])('shows $shows', ({ promotedPreviews, urls }) => {
+      const rootGraph: Record<string, unknown> = {
+        id: 'graph-test',
+        getNodeById: () => undefined
+      }
+      rootGraph.rootGraph = rootGraph
+      mockData.mockLgraphNode = {
+        ...baseLgraphNodeMock,
+        id: toNodeId(5),
+        graph: rootGraph,
+        isSubgraphNode: () => true
+      }
+      mockData.promotedPreviews = promotedPreviews
+      vi.mocked(useNodeOutputStore().getPreviewImagesInside).mockReturnValue([
+        { executionId: '5:10', urls: ['blob:ten'] },
+        { executionId: '5:11', urls: ['blob:eleven'] }
+      ])
+
+      renderLGraphNode({ nodeData: mockNodeData })
+
+      expect(
+        screen
+          .getAllByRole('img', { name: 'g.liveSamplingPreview' })
+          .map((img) => img.getAttribute('src'))
+      ).toEqual(urls)
+    })
+
+    it('keeps exposed previews first when the preview zone is shown', () => {
+      const rootGraph: Record<string, unknown> = {
+        id: 'graph-test',
+        getNodeById: () => mockData.mockLgraphNode,
+        subgraphs: new Map()
+      }
+      rootGraph.rootGraph = rootGraph
+      useCanvasStore().currentGraph = fromAny(rootGraph)
+      mockData.mockLgraphNode = {
+        ...baseLgraphNodeMock,
+        id: toNodeId(5),
+        graph: rootGraph,
+        isSubgraphNode: () => true
+      }
+      mockData.promotedPreviews = [
+        { ...exposure, parts: [exposedImage] },
+        {
+          ...exposure,
+          name: 'second exposure',
+          parts: [{ kind: 'live', source: '5:11', url: 'blob:eleven' }]
+        }
+      ]
+      useWidgetPreviewDisplayStore().set(
+        widgetId('graph-test', mockNodeData.id, SUBGRAPH_HOST_PREVIEW),
+        { mode: 'shown' }
+      )
+
+      renderLGraphNode({ nodeData: { ...mockNodeData, graphId: 'graph-test' } })
+
+      expect(
+        screen.getAllByTestId('node-preview-region').map((region) => ({
+          output: within(region).queryByText(/exposed\.png/) !== null,
+          live: within(region)
+            .queryByRole('img', { name: 'g.liveSamplingPreview' })
+            ?.getAttribute('src')
+        }))
+      ).toEqual([
+        { output: true, live: undefined },
+        { output: false, live: 'blob:eleven' },
+        { output: false, live: undefined }
+      ])
+    })
+  })
 
   it('restores only the core LoadAudio input player on disconnect', async () => {
     const isAudioLinked = ref(true)

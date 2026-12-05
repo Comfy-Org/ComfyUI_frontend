@@ -17,7 +17,8 @@ import {
   createNodeExecutionId,
   createNodeLocatorId,
   getParentExecutionIds,
-  parseNodeLocatorId
+  parseNodeLocatorId,
+  tryNormalizeNodeExecutionId
 } from '@comfyorg/graph-model/nodeIdentification'
 import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -740,6 +741,36 @@ export function executionIdToNodeLocatorId(
 
   const subgraphUuid = resolved.graph === rootGraph ? null : resolved.graph.id
   return createNodeLocatorId(subgraphUuid, resolved.node.id)
+}
+
+/** The execution IDs of every instance of the node at `locatorId` in `rootGraph`. */
+export function executionIdsOfLocator(
+  rootGraph: LGraph | undefined,
+  locatorId: string
+): NodeExecutionId[] {
+  const parsed = parseNodeLocatorId(locatorId)
+  if (!rootGraph || !parsed) return []
+  const { subgraphUuid, localNodeId } = parsed
+  if (!subgraphUuid) {
+    const own = createLeafNodeExecutionId(localNodeId)
+    return own ? [own] : []
+  }
+
+  function instancesIn(
+    graph: LGraph | Subgraph,
+    hostPath: readonly NodeId[]
+  ): NodeExecutionId[] {
+    return graph.nodes.flatMap((node) => {
+      if (!node.isSubgraphNode()) return []
+      const path = [...hostPath, node.id]
+      const own =
+        node.subgraph.id === subgraphUuid
+          ? tryNormalizeNodeExecutionId([...path, localNodeId].join(':'))
+          : null
+      return [...(own ? [own] : []), ...instancesIn(node.subgraph, path)]
+    })
+  }
+  return instancesIn(rootGraph, [])
 }
 
 /**

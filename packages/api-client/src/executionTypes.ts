@@ -89,7 +89,7 @@ export interface ExecutingWsMessage extends StampedWorkflowId {
 export interface ExecutedWsMessage extends ExecutingWsMessage {
   node: NodeId
   display_node: NodeId
-  output: NodeExecutionOutput
+  output: NodeExecutionOutput | null
   merge?: boolean
 }
 interface ExecutionWsMessageBase extends StampedWorkflowId {
