@@ -388,10 +388,11 @@ function createClipboardLink(
   const targetName =
     targetNameByLink.get(toLinkId(info.id)) ??
     documentInputNames.get(targetNode)?.[info.target_slot]
-  const slotByName = targetNode.inputs.findIndex(
-    (input) => input.name === targetName
+  const slotsByName = targetNode.inputs.flatMap((input, slot) =>
+    input.name === targetName ? [slot] : []
   )
-  const targetSlot = slotByName === -1 ? info.target_slot : slotByName
+  const targetSlot =
+    slotsByName.length === 1 ? slotsByName[0] : info.target_slot
 
   const [originNode, afterRerouteId] = clipboardLinkOrigin(context, info)
   const link = originNode?.connect(
