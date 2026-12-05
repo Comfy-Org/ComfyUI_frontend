@@ -9,11 +9,12 @@ protect each CUJ with one `@smoke` spec that asserts the journey's end result.
 
 ## Where the list lives
 
-`browser_tests/JOURNEYS.md` is the list once it exists: each journey with the
+browser_tests/JOURNEYS.md is the list once it exists: each journey with the
 spec that proves it and the observable that spec asserts. Until then, the
-draft list is in "Phase 1: write the journey inventory and run it as smoke"
-of `docs/testing/e2e-coverage-strategy.md`. Read whichever exists; the list
-changes, and a copy goes stale.
+Behavior coverage section of
+`docs/adr/TESTING-E2E-0027-coverage-measurement-and-test-selection.md` says
+what the list must hold. Read whichever exists; the list changes, and a copy
+goes stale.
 
 Keep the list's order and any priority it records. The list's owners rank it
 by impact; a PR keeps that ranking and its tiers.
