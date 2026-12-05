@@ -156,6 +156,10 @@ function exampleBox() {
   return document.querySelector<HTMLElement>('[data-testid="lite-example"]')!
 }
 
+function exampleAspect() {
+  return exampleBox().style.getPropertyValue('--lite-example-aspect')
+}
+
 function description() {
   return document.querySelector<HTMLElement>(
     '[data-testid="lite-description"]'
@@ -235,6 +239,23 @@ describe('openLite', () => {
     expect(catalogCalls(fetchImpl)).toEqual([LOOKUP_URL])
   })
 
+  it('puts the title, description, inputs and Run in one panel beside the example box', async () => {
+    await openWithCatalog(catalogRecord())
+
+    const panel = document.querySelector('[data-testid="lite-panel"]')!
+    expect(
+      [
+        document.querySelector('h1'),
+        description(),
+        document.querySelector('textarea'),
+        document.querySelector('[data-testid="lite-run"]')
+      ].filter((part) => !part || !panel.contains(part))
+    ).toEqual([])
+    expect(panel.contains(exampleBox())).toBe(false)
+    expect(exampleBox().contains(media(EXAMPLE))).toBe(true)
+    expect(litePage().contains(panel)).toBe(true)
+  })
+
   it('fills in the catalog title, description and video example with its still as the poster', async () => {
     const fetchImpl = server({ catalog: catalogWith(catalogRecord()) })
 
@@ -310,7 +331,7 @@ describe('openLite', () => {
       expect(media(EXAMPLE)).toBeNull()
       expect(media(EXAMPLE_STILL)?.tagName).toBe('IMG')
       expect(exampleBox().dataset.shape).toBe('example')
-      expect(exampleBox().style.aspectRatio).toBe('1280 / 720')
+      expect(exampleAspect()).toBe('1280 / 720')
     }
   )
 
@@ -319,29 +340,29 @@ describe('openLite', () => {
       catalogRecord({ sizes: { '$.examples[0].media': [720, 1280] } })
     )
 
-    expect(exampleBox().style.aspectRatio).toBe('720 / 1280')
+    expect(exampleAspect()).toBe('720 / 1280')
 
     media(EXAMPLE)?.dispatchEvent(new Event('loadeddata'))
 
     expect(media(EXAMPLE_STILL)).toBeNull()
-    expect(exampleBox().style.aspectRatio).toBe('720 / 1280')
+    expect(exampleAspect()).toBe('720 / 1280')
   })
 
   it("sizes the box from the still's own size when the catalog has none and keeps it through the swap", async () => {
     await openWithCatalog(catalogRecord({ exampleType: 'image/png' }))
-    expect(exampleBox().style.aspectRatio).toBe('')
+    expect(exampleAspect()).toBe('')
 
     const still = media(EXAMPLE_STILL)!
     Object.defineProperty(still, 'naturalWidth', { value: 960 })
     Object.defineProperty(still, 'naturalHeight', { value: 540 })
     still.dispatchEvent(new Event('load'))
 
-    expect(exampleBox().style.aspectRatio).toBe('960 / 540')
+    expect(exampleAspect()).toBe('960 / 540')
 
     media(EXAMPLE)?.dispatchEvent(new Event('load'))
 
     expect(media(EXAMPLE_STILL)).toBeNull()
-    expect(exampleBox().style.aspectRatio).toBe('960 / 540')
+    expect(exampleAspect()).toBe('960 / 540')
   })
 
   it.for([
@@ -387,7 +408,7 @@ describe('openLite', () => {
 
       expect(exampleBox().children).toHaveLength(0)
       expect(exampleBox().dataset.shape).toBeUndefined()
-      expect(exampleBox().style.aspectRatio).toBe('')
+      expect(exampleAspect()).toBe('')
       expect(litePage().hidden).toBe(false)
       expect(document.querySelector('textarea')?.value).toBe('a mouse')
     }

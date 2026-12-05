@@ -8,20 +8,22 @@
   </head>
   <body class="lite-body-root">
     <main class="lite-page" hidden>
-      <header class="lite-header">
-        <h1 class="lite-title"></h1>
-        <p class="lite-description" data-testid="lite-description" hidden></p>
-      </header>
       <div class="lite-example" data-testid="lite-example"></div>
-      <div class="lite-fields"></div>
-      <footer class="lite-footer">
-        <button type="button" class="lite-run" data-testid="lite-run">
-          <svg class="lite-run-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 3l14 9-14 9z" />
-          </svg>
-          Run
-        </button>
-      </footer>
+      <div class="lite-panel" data-testid="lite-panel">
+        <header class="lite-header">
+          <h1 class="lite-title"></h1>
+          <p class="lite-description" data-testid="lite-description" hidden></p>
+        </header>
+        <div class="lite-fields"></div>
+        <footer class="lite-footer">
+          <button type="button" class="lite-run" data-testid="lite-run">
+            <svg class="lite-run-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3l14 9-14 9z" />
+            </svg>
+            Run
+          </button>
+        </footer>
+      </div>
     </main>
     <template data-input="text">
       <label class="lite-field">

@@ -21,6 +21,8 @@ import {
 
 type Edits = Map<string, string>
 
+const EXAMPLE_ASPECT = '--lite-example-aspect'
+
 function templateKind(input: LiteInput): string {
   if (input.kind === 'media') return input.video ? 'video' : 'image'
   return input.kind
@@ -99,7 +101,10 @@ function stillPicture(
       'load',
       () => {
         if (still.naturalWidth > 0 && still.naturalHeight > 0)
-          box.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`
+          box.style.setProperty(
+            EXAMPLE_ASPECT,
+            `${still.naturalWidth} / ${still.naturalHeight}`
+          )
       },
       { once: true }
     )
@@ -111,7 +116,10 @@ function showExample(doc: Document, example: ShareExample) {
   if (!box) return
   box.dataset.shape = 'example'
   if (example.size)
-    box.style.aspectRatio = `${example.size.width} / ${example.size.height}`
+    box.style.setProperty(
+      EXAMPLE_ASPECT,
+      `${example.size.width} / ${example.size.height}`
+    )
   const still = example.still
     ? stillPicture(doc, box, example.still, !!example.size)
     : undefined
@@ -131,7 +139,7 @@ function showExample(doc: Document, example: ShareExample) {
       media.remove()
       if (still?.isConnected) return
       delete box.dataset.shape
-      box.style.removeProperty('aspect-ratio')
+      box.style.removeProperty(EXAMPLE_ASPECT)
     },
     { once: true }
   )
