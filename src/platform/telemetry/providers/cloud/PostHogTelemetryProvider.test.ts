@@ -673,6 +673,36 @@ describe('PostHogTelemetryProvider', () => {
       ])
     })
 
+    it('captures the new-tab start screen events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const context = { has_recents: false }
+      provider.trackNewTabScreenShown({ ...context, is_return: false })
+      provider.trackNewTabAction({
+        action: 'search_result',
+        section: 'templates',
+        position: 2,
+        ...context
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual([
+        [
+          TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
+          { ...context, is_return: false }
+        ],
+        [
+          TelemetryEvents.NEW_TAB_ACTION,
+          {
+            action: 'search_result',
+            section: 'templates',
+            position: 2,
+            ...context
+          }
+        ]
+      ])
+    })
+
     it('captures the agent message with its thread, workflow and origin', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

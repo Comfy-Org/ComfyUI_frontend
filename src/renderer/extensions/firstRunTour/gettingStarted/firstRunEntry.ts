@@ -19,7 +19,8 @@ import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftT
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useNewUserService } from '@/services/useNewUserService'
 import { useAuthStore } from '@/stores/authStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'
 
@@ -144,16 +145,20 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
   }
 
-  async function showFirstRunScreen(outcome: StartupOutcome) {
-    const decision = decideFirstRun()
-
+  function skipsFirstRun(
+    outcome: StartupOutcome,
+    decision: FirstRunDecision
+  ): boolean {
     const isReplay =
       isFirstRunReplayRequested(authStore.userId) &&
       decision === 'getting-started'
-    if (!isReplay) {
-      if (outcome === 'restored') return
-      if (settingStore.get('Comfy.TutorialCompleted')) return
-    }
+    if (isReplay) return false
+    return outcome === 'restored' || settingStore.get('Comfy.TutorialCompleted')
+  }
+
+  async function showFirstRunScreen(outcome: StartupOutcome) {
+    const decision = decideFirstRun()
+    if (skipsFirstRun(outcome, decision)) return
     if (!isCloud) localFirstRun.value = true
 
     if (outcome === 'url-intent') {
@@ -167,8 +172,11 @@ export const useFirstRunEntry = createSharedComposable(() => {
       return
     }
 
+    const workflowStore = useWorkflowStore()
+    const startupTab = workflowStore.activeWorkflow
     if (decision === 'complete') await markTutorialCompleted()
-    await useCommandStore().execute('Comfy.BrowseTemplates')
+    if (workflowStore.activeWorkflow === startupTab)
+      useNewTabStartStore().offer(startupTab)
   }
 
   async function handleUrlWorkflow(

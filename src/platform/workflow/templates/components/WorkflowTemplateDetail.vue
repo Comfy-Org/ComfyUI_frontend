@@ -59,7 +59,7 @@ defineExpose({
     data-testid="template-workflow-detail"
     :aria-label="title"
     tabindex="-1"
-    class="@container/template-detail flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground"
+    class="@container/template-detail flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground outline-none"
   >
     <div
       class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden border-t border-border/50 @[48rem]/template-detail:grid-cols-[minmax(20rem,5fr)_minmax(0,6fr)] @[48rem]/template-detail:grid-rows-[auto_minmax(0,1fr)]"

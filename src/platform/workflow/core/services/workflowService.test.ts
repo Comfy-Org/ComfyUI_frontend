@@ -35,7 +35,7 @@ import {
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -93,10 +93,6 @@ beforeEach(() => {
   stubFirebaseAuthHarness()
   vi.mocked(cancelGhostPlacement).mockImplementation(() => {})
 })
-
-function isDefaultWorkflow(data: unknown): boolean {
-  return JSON.stringify(data) === JSON.stringify(getDefaultWorkflow())
-}
 
 function createModeTestWorkflow(
   options: {
@@ -1950,7 +1946,7 @@ describe('useWorkflowService', () => {
       )
     })
 
-    it('falls back to the default workflow when closing the last, inactive workflow', async () => {
+    it('falls back to a blank tab on the start screen when closing the last, inactive workflow', async () => {
       const workflowStore = useWorkflowStore()
       const lastOpen = createWorkflow(null, {
         loadable: true,
@@ -1961,17 +1957,22 @@ describe('useWorkflowService', () => {
       workflowStore.activeWorkflow = null
       const service = useWorkflowService()
 
+      const replacement = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/Unsaved Workflow.json'
+      })
+      vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
+        workflowStore.attachWorkflow(replacement, 1)
+        workflowStore.activeWorkflow = replacement as LoadedComfyWorkflow
+        return true
+      })
+
       await expect(
         service.closeWorkflow(lastOpen, { warnIfUnsaved: false })
       ).resolves.toBe(true)
 
-      expect(app.loadGraphData).toHaveBeenCalledExactlyOnceWith(
-        defaultGraph,
-        true,
-        true,
-        null,
-        {}
-      )
+      expect(app.loadGraphData).toHaveBeenCalledExactlyOnceWith(blankGraph)
+      expect(useNewTabStartStore().isOffered(replacement)).toBe(true)
     })
 
     it('keeps the tab open and its draft intact when the replacement load fails', async () => {
@@ -2739,14 +2740,7 @@ describe('useWorkflowService', () => {
       expect(workflowStore.openWorkflows).not.toContain(closing)
       expect(workflowStore.activeWorkflow.path).toBe(final.path)
       expect(app.loadGraphData).toHaveBeenCalledTimes(2)
-      expect(app.loadGraphData).toHaveBeenNthCalledWith(
-        1,
-        expect.anything(),
-        true,
-        true,
-        null,
-        {}
-      )
+      expect(app.loadGraphData).toHaveBeenNthCalledWith(1, blankGraph)
       expect(app.loadGraphData).toHaveBeenNthCalledWith(
         2,
         expect.anything(),
@@ -3352,12 +3346,12 @@ describe('useWorkflowService', () => {
 
     it.for([
       {
-        name: 'reports the default workflow left active after a user close',
+        name: 'reports the blank tab left active after a user close',
         options: { warnIfUnsaved: false, initiator: 'user' as const },
         expectedPaths: ['Unsaved Workflow.json']
       },
       {
-        name: 'does not report the default workflow for a non-user close',
+        name: 'does not report the blank tab for a non-user close',
         options: { warnIfUnsaved: false },
         expectedPaths: []
       }
@@ -3376,7 +3370,7 @@ describe('useWorkflowService', () => {
         path: 'Unsaved Workflow.json'
       })
       vi.mocked(app.loadGraphData).mockImplementation(async (data) => {
-        if (isDefaultWorkflow(data))
+        if (data === blankGraph)
           useWorkflowStore().activeWorkflow = fallback as LoadedComfyWorkflow
         return true
       })
@@ -3385,13 +3379,7 @@ describe('useWorkflowService', () => {
 
       await useWorkflowService().closeWorkflows([only], options)
 
-      expect(app.loadGraphData).toHaveBeenCalledWith(
-        defaultGraph,
-        true,
-        true,
-        null,
-        {}
-      )
+      expect(app.loadGraphData).toHaveBeenCalledWith(blankGraph)
       expect(activated.mock.calls.map(([workflow]) => workflow.path)).toEqual(
         expectedPaths
       )

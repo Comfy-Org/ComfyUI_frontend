@@ -1,0 +1,91 @@
+<template>
+  <div
+    :class="
+      cn(
+        'flex w-full flex-wrap items-center justify-center gap-2 *:pointer-events-auto *:group-data-dragging/screen:pointer-events-none',
+        START_SCREEN_COLUMN
+      )
+    "
+    data-testid="new-tab-start-chips"
+  >
+    <Button
+      variant="secondary"
+      size="md"
+      :tooltip="t('newTabStart.templatesHint')"
+      @click="emit('templates')"
+    >
+      <i class="icon-[lucide--layout-template]" aria-hidden="true" />
+      {{ t('newTabStart.templates') }}
+    </Button>
+    <Button
+      variant="secondary"
+      size="md"
+      :tooltip="t('newTabStart.openFileHint')"
+      @click="pickFile"
+    >
+      <i class="icon-[lucide--folder-open]" aria-hidden="true" />
+      {{ t('newTabStart.openFile') }}
+    </Button>
+    <Button
+      v-if="showAsk"
+      :variant="composing ? 'inverted' : 'secondary'"
+      size="md"
+      :aria-pressed="composing"
+      :tooltip="t('newTabStart.askAgentHint')"
+      data-testid="new-tab-start-ask-agent"
+      @click="emit('ask')"
+    >
+      <i
+        :class="
+          composing ? 'icon-[comfy--astroid-filled]' : 'icon-[lucide--astroid]'
+        "
+      />
+      {{ t('newTabStart.askAgent') }}
+    </Button>
+    <input
+      ref="fileInputRef"
+      type="file"
+      class="hidden"
+      :accept="WORKFLOW_ACCEPT_STRING"
+      data-testid="new-tab-start-file-input"
+      @change="onFilePicked"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { cn } from '@comfyorg/tailwind-utils'
+
+import Button from '@comfyorg/design-system/button/Button'
+import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
+
+import { START_SCREEN_COLUMN } from './startScreenStyles'
+
+const { composing = false, showAsk = true } = defineProps<{
+  composing?: boolean
+  showAsk?: boolean
+}>()
+
+const emit = defineEmits<{
+  templates: []
+  openFile: [file: File]
+  ask: []
+}>()
+
+const { t } = useI18n()
+const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
+
+function pickFile(): void {
+  fileInputRef.value?.click()
+}
+
+function onFilePicked(): void {
+  const input = fileInputRef.value
+  const file = input?.files?.[0]
+  if (file) emit('openFile', file)
+  if (input) input.value = ''
+}
+</script>

@@ -29,6 +29,7 @@ import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError
 import { useAgentConsent } from './useAgentConsent'
 import { useOpenAgentPanel } from './useOpenAgentPanel'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 
@@ -807,6 +808,74 @@ describe('useAgentConsent', () => {
     expect(onTopbarAccept).toHaveBeenCalledOnce()
     await expect(opener.open('Run on Cloud')).resolves.toBe(true)
     expect(panel.pendingCloudHandoff).toBe('Run on Cloud')
+  })
+
+  it('sends the hand-off prompt instead of pre-filling it in send mode', async ({
+    onTestFinished
+  }) => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+    assert.exists(opener)
+
+    await expect(
+      opener.open('A knitted octopus', () => true, 'send')
+    ).resolves.toBe(true)
+
+    expect(panel.pendingSendPrompt).toMatchObject({ text: 'A knitted octopus' })
+    expect(panel.pendingCloudHandoff).toBeNull()
+  })
+
+  it('hands the whole composer draft to the panel in send mode', async ({
+    onTestFinished
+  }) => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+    assert.exists(opener)
+    const workflowReferences: AgentPromptDraft['workflowReferences'] = [
+      { id: 'wf-1', name: 'Street night', textOffset: 0 }
+    ]
+
+    await opener.open(
+      { text: 'Make it rain', attachments: [], workflowReferences },
+      () => true,
+      'send'
+    )
+
+    expect(panel.pendingSendPrompt).toMatchObject({
+      text: 'Make it rain',
+      attachments: [],
+      workflowReferences
+    })
+  })
+
+  it('hands a draft with only a workflow reference to the panel in send mode', async ({
+    onTestFinished
+  }) => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+    assert.exists(opener)
+    const workflowReferences: AgentPromptDraft['workflowReferences'] = [
+      { id: 'wf-1', name: 'Street night', textOffset: 0 }
+    ]
+
+    await opener.open({ text: '', workflowReferences }, () => true, 'send')
+
+    expect(panel.pendingSendPrompt).toMatchObject({
+      text: '',
+      workflowReferences
+    })
   })
 
   it('does not show consent when the panel becomes unavailable during the consent read', async ({

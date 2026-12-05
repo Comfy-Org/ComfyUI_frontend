@@ -608,7 +608,13 @@ export type WorkflowOpenSource = NonNullable<
  * Template library metadata
  */
 export interface TemplateLibraryMetadata {
-  source: 'sidebar' | 'menu' | 'command' | 'appbuilder' | 'first_run_nudge'
+  source:
+    | 'sidebar'
+    | 'menu'
+    | 'command'
+    | 'appbuilder'
+    | 'first_run_nudge'
+    | 'new_tab'
 }
 
 /**
@@ -890,6 +896,41 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
+/** Carried by every start-screen event: whether the Recent list had rows, rather than popular templates. */
+export interface NewTabContext {
+  has_recents: boolean
+}
+export interface NewTabScreenShownMetadata
+  extends Record<string, unknown>, NewTabContext {
+  /** True when the user came back to a start-screen tab it was already shown on. */
+  is_return: boolean
+}
+export type NewTabAction =
+  | 'templates'
+  | 'open_file'
+  | 'ask_agent'
+  | 'agent_sent'
+  | 'empty_workflow'
+  | 'recent'
+  | 'popular_template'
+  | 'search_opened'
+  | 'search_result'
+  | 'search_ask_agent'
+  | 'search_abandoned'
+  | 'see_all'
+  | 'dismiss_esc'
+  | 'dismiss_double_click'
+/** Detail for an action: a pick's 1-based position, search section and open-tab state, or for agent_sent whether agent consent came before the Ask agent click. */
+export interface NewTabActionDetails {
+  position?: number
+  section?: 'recent' | 'templates'
+  is_open_tab?: boolean
+  already_consented?: boolean
+}
+export interface NewTabActionMetadata
+  extends Record<string, unknown>, NewTabContext, NewTabActionDetails {
+  action: NewTabAction
+}
 export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
   source:
     | 'restored'
@@ -905,6 +946,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'template_search'
     | 'model_search'
     | 'download_failure'
+    | 'new_tab'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
@@ -2081,6 +2123,8 @@ export interface TelemetryProvider {
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
   trackAgentPanelOpened?(metadata: AgentPanelOpenedMetadata): void
+  trackNewTabScreenShown?(metadata: NewTabScreenShownMetadata): void
+  trackNewTabAction?(metadata: NewTabActionMetadata): void
   trackAgentPanelClosed?(metadata: AgentPanelClosedMetadata): void
   trackAgentPanelRenderStalled?(metadata: AgentPanelRenderStalledMetadata): void
   trackAgentEntryButtonClicked?(metadata: AgentEntryButtonClickedMetadata): void
@@ -2299,6 +2343,8 @@ export const TelemetryEvents = {
   // In-App Agent
   AGENT_MESSAGE_FEEDBACK: 'app:agent_message_feedback',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
+  NEW_TAB_SCREEN_SHOWN: 'app:new_tab_screen_shown',
+  NEW_TAB_ACTION: 'app:new_tab_action',
   AGENT_PANEL_CLOSED: 'app:agent_panel_closed',
   AGENT_PANEL_RENDER_STALLED: 'app:agent_panel_render_stalled',
   AGENT_ENTRY_BUTTON_CLICKED: 'app:agent_entry_button_clicked',

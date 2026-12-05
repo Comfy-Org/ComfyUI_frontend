@@ -7,11 +7,12 @@
   >
     <div class="flex gap-x-0.5">
       <div
-        :inert="isActionBarsHidden"
-        :aria-hidden="isActionBarsHidden"
+        :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+        :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
         :class="
           cn(
             'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out',
+            startScreenChromeClass,
             isActionBarsHidden &&
               'max-h-0 -translate-x-8 overflow-hidden opacity-0'
           )
@@ -23,11 +24,12 @@
       <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
         <div
           data-testid="top-menu-actionbars"
-          :inert="isActionBarsHidden"
-          :aria-hidden="isActionBarsHidden"
+          :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+          :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
           :class="
             cn(
               'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
+              startScreenChromeClass,
               isActionBarsHidden &&
                 'max-h-0 translate-x-8 overflow-hidden opacity-0'
             )
@@ -199,6 +201,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
 import PartnerNodesRunCaption from '@/components/actionbar/PartnerNodesRunCaption.vue'
 import SubgraphBreadcrumb from '@/components/breadcrumb/SubgraphBreadcrumb.vue'
@@ -251,6 +254,10 @@ const workspaceStore = useWorkspaceStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const canvasStore = useCanvasStore()
 const isActionBarsHidden = computed(() => canvasStore.isPickingNodes)
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useStartScreenChrome('top')
 const managerState = useManagerState()
 const managerSurveyDialog = useManagerSurveyDialog()
 const { isLoggedIn } = useCurrentUser()

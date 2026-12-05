@@ -57,6 +57,7 @@ import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
+import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
 
 const {
   streaming = false,
@@ -72,7 +73,9 @@ const {
   workflowSelecting = false,
   derivingWorkflow = false,
   openingChat = false,
-  getMentionNodes = () => []
+  getMentionNodes = () => [],
+  framed = true,
+  inputClass
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -90,6 +93,8 @@ const {
   derivingWorkflow?: boolean
   openingChat?: boolean
   getMentionNodes?: () => SelectedNode[]
+  framed?: boolean
+  inputClass?: string
 }>()
 const emit = defineEmits<{
   send: [
@@ -189,6 +194,21 @@ const placeholderLabel = computed(() =>
       : skills.enabled
         ? 'agent.placeholder'
         : 'agent.placeholderWithoutSkills'
+  )
+)
+const frameClass = computed(() =>
+  cn('relative', framed && 'rounded-lg border border-border/50 bg-background')
+)
+const inputBoxClass = computed(() =>
+  cn(
+    'relative flex max-h-[50dvh] min-w-0 flex-col',
+    framed && cn('-m-px min-h-28', COMPOSER_FRAME_CLASS)
+  )
+)
+const inputAreaClass = computed(() =>
+  cn(
+    'flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto',
+    inputClass
   )
 )
 const showPlaceholderHint = computed(
@@ -695,7 +715,7 @@ defineExpose({
       @delete="promptQueue.deleteItem"
     />
 
-    <div class="relative rounded-lg border border-border/50 bg-background">
+    <div :class="frameClass">
       <div
         v-if="mentionVisible"
         :id="REFERENCE_MENU_ID"
@@ -757,10 +777,7 @@ defineExpose({
 
       <slot name="aboveInput" />
 
-      <div
-        data-testid="composer-input-box"
-        class="relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground"
-      >
+      <div data-testid="composer-input-box" :class="inputBoxClass">
         <slot name="insideInput" />
         <AssetTray
           v-if="composer.attachments.value.length"
@@ -789,10 +806,7 @@ defineExpose({
           </template>
         </div>
 
-        <div
-          data-testid="composer-inline-input"
-          class="flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto"
-        >
+        <div data-testid="composer-inline-input" :class="inputAreaClass">
           <div
             v-if="workflowSelecting"
             role="status"
