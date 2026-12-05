@@ -44,7 +44,7 @@ type FolderStructure = {
   [key: string]: FolderStructure | string
 }
 
-type WorkflowOverrides = {
+export type WorkflowOverrides = {
   nodes?: Record<string, Partial<ComfyNode>>
   workflow?: Record<string, unknown>
   fileName?: string
