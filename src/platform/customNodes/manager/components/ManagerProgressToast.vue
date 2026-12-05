@@ -46,21 +46,17 @@ const hasSuccessfulTasks = computed(
   () => comfyManagerStore.succeededTasksIds.length > 0
 )
 
-const completedTasksCount = computed(() => {
-  return (
-    comfyManagerStore.succeededTasksIds.length +
-    comfyManagerStore.failedTasksIds.length
-  )
-})
+const completedTasksCount = computed(
+  () => Object.keys(comfyManagerStore.taskHistory).length
+)
 
 const totalTasksCount = computed(() => {
-  const completedTasks = Object.keys(comfyManagerStore.taskHistory).length
   const taskQueue = comfyManagerStore.taskQueue
   const queuedTasks = taskQueue
     ? (taskQueue.running_queue?.length || 0) +
       (taskQueue.pending_queue?.length || 0)
     : 0
-  return completedTasks + queuedTasks
+  return completedTasksCount.value + queuedTasks
 })
 
 const currentTaskName = computed(() => {
