@@ -699,13 +699,18 @@ onMounted(async () => {
       finishStartup(bootstrapOutcome, startupError)
     }
   }
-  const sharedStatus = await workflowPersistence
-    .loadSharedWorkflowFromUrlIfPresent()
-    .finally(async () => {
-      if (!heldSplash) return
+  let sharedStatus: Awaited<
+    ReturnType<typeof workflowPersistence.loadSharedWorkflowFromUrlIfPresent>
+  >
+  try {
+    sharedStatus =
+      await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
+  } finally {
+    if (heldSplash) {
       await nextTick()
       releaseSplash()
-    })
+    }
+  }
 
   await runUrlActionLoaders()
 
