@@ -1,6 +1,7 @@
 import type { Request, WebSocketRoute } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
 
+import type { NodeError } from '@comfyorg/api-client/types'
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -14,6 +15,25 @@ export const SUMMARY_LINE =
   /^1\. \[Execution failure\][^\n]*: Synthetic sampler failure[^\n]*$/m
 export const INLINE_DETAILS =
   /^ {3}Details: RuntimeError: Synthetic sampler failure/m
+export const VALIDATION_DETAILS = 'Synthetic prompt validation detail 24977'
+export const VALIDATION_INLINE_DETAILS = new RegExp(
+  `^ {3}Details: ${VALIDATION_DETAILS}`,
+  'm'
+)
+export const PROMPT_VALIDATION_ERRORS: Record<string, NodeError> = {
+  '6': {
+    class_type: 'CLIPTextEncode',
+    dependent_outputs: [],
+    errors: [
+      {
+        type: 'invalid_input_type',
+        message: 'Synthetic prompt validation failure',
+        details: VALIDATION_DETAILS,
+        extra_info: { input_name: 'text' }
+      }
+    ]
+  }
+}
 export const UPLOADED_REPORT = 'ksampler-report.md'
 export const SYNTHETIC_SECRET = 'e2e-synthetic-secret-24768'
 export const SYNTHETIC_LOG_LINE = 'synthetic-server-log-24768'
@@ -24,7 +44,10 @@ export const OVERSIZED_MESSAGE = `Synthetic sampler failure ${'x'.repeat(2_200_0
 
 type ErrorReportFixtures = {
   uploads: Request[]
-  failKSampler: (message?: string) => Promise<void>
+  failKSampler: (
+    message?: string,
+    nodeErrors?: Record<string, NodeError>
+  ) => Promise<void>
   askAgentFromErrorsTab: () => Promise<void>
 }
 
@@ -49,9 +72,11 @@ export const agentErrorReportTest = mergeTests(
     await use(uploads)
   },
   failKSampler: async ({ comfyPage, getWebSocket }, use) => {
-    await use(async (message = SYNTHETIC_MESSAGE) => {
+    await use(async (message = SYNTHETIC_MESSAGE, nodeErrors = {}) => {
       const ws: WebSocketRoute = await getWebSocket()
-      const jobId = await new ExecutionHelper(comfyPage, ws).run()
+      const jobId = await new ExecutionHelper(comfyPage, ws).run({
+        nodeErrors
+      })
       ws.send(
         JSON.stringify({
           type: 'execution_error',
