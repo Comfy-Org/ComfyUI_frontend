@@ -77,8 +77,18 @@ const CASES: OfferCase[] = [
     offer: { kind: 'noneRunIt' }
   },
   {
-    when: 'none runs it but one was not checked',
+    when: 'none runs it and one is unknown',
     marks: { a: MISSING, b: UNKNOWN },
+    offer: { kind: 'noneRunIt' }
+  },
+  {
+    when: 'every deployment is unknown',
+    marks: { a: UNKNOWN, b: UNKNOWN },
+    offer: { kind: 'noneRunIt' }
+  },
+  {
+    when: 'the answer leaves a deployment out',
+    marks: { a: MISSING, b: null },
     offer: { kind: 'unchecked' }
   },
   {

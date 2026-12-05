@@ -2917,16 +2917,22 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   it.for([
     {
       stage: 'building',
+      when: 'at step 3 of 5',
       progress: { step: 3, of: 5 },
-      left: '~6 min left'
+      left: '~8 min left'
     },
-    { stage: 'building', progress: null, left: null },
-    { stage: 'deploying', progress: null, left: null }
+    {
+      stage: 'building',
+      when: 'before any step reports',
+      progress: null,
+      left: '~8 min left'
+    },
+    { stage: 'deploying', when: 'after the build', progress: null, left: null }
   ] as const)(
-    'shows a rough time left in place of the deployment name while $stage: $left',
+    'shows a rough time left in place of the deployment name while $stage $when: $left',
     async ({ stage, progress, left }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
-      following(stage, progress && { ...progress, at: Date.now() }, {
+      following(stage, progress, {
         startedAt: Date.now() - 4 * 60_000
       })
       const user = renderSwitcher()

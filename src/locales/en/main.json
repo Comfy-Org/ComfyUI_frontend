@@ -1888,6 +1888,7 @@
     "DevMode": "Dev Mode",
     "LiteGraph": "Lite Graph",
     "Node Widget": "Node Widget",
+    "Combo Widget": "Combo Widget",
     "Node": "Node",
     "Extension": "Extension",
     "Canvas": "Canvas",
@@ -4418,6 +4419,69 @@
       "failedToFetchWorkspaces": "Failed to load workspaces"
     }
   },
+  "projects": {
+    "newProject": "Project",
+    "create": {
+      "title": "Create project",
+      "submit": "Create project",
+      "created": "Project created"
+    },
+    "edit": {
+      "title": "Edit project",
+      "submit": "Save",
+      "saved": "Project updated"
+    },
+    "form": {
+      "workspace": "Workspace",
+      "name": "Name",
+      "namePlaceholder": "Untitled",
+      "description": "Description",
+      "descriptionPlaceholder": "What is this project for?",
+      "members": "Members",
+      "runOn": "Run on",
+      "runOnShared": "Comfy cloud",
+      "runOnOwn": "Own machines only"
+    },
+    "members": {
+      "searchPlaceholder": "Invite by email",
+      "searchLabel": "Search workspace members",
+      "owner": "Owner",
+      "noMatches": "No matching members",
+      "remove": "Remove {name}",
+      "roleFor": "Role for {name}",
+      "inviteRole": "Role for invited members",
+      "clearSearch": "Clear search",
+      "roles": {
+        "admin": "Project admin",
+        "editor": "Editor",
+        "viewer": "Viewer"
+      }
+    },
+    "limit": {
+      "title": "You've reached your project limit",
+      "message": "Your plan includes one project. Upgrade to create more. | Your plan includes {count} projects. Upgrade to create more.",
+      "messageNoCount": "Your plan's project limit has been reached. Upgrade to create more.",
+      "notNow": "Not now",
+      "upgrade": "Upgrade plan"
+    },
+    "frozen": {
+      "title": "This project is read-only",
+      "message": "You can view your work, but editing and running are unavailable while this project is frozen.",
+      "manage": "Manage plan",
+      "workspaceTitle": "Projects are read-only",
+      "workspaceMessage": "Your plan no longer includes projects, so you can't create more. Upgrade to create projects again."
+    },
+    "errors": {
+      "permissionDenied": "You don't have permission to do this in this workspace.",
+      "nameTaken": "A project with this name already exists. Choose another name.",
+      "invalidRequest": "Check the project details and try again.",
+      "notWorkspaceMember": "These people are no longer in the workspace and were removed from the list: {names}. Review the members and try again.",
+      "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
+      "plansUnavailable": "The plans could not be opened. Try again.",
+      "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "teamWorkspacesDialog": {
     "title": "Team Workspaces",
     "subtitle": "Switch to an existing one or create a new workspace",
@@ -4783,6 +4847,7 @@
     "precisionLimit": "Increment/decrement disabled: value exceeds JavaScript precision limit (±2^53)",
     "selectFolder": "Folder: {name}",
     "backFromFolder": "Back: {name}",
+    "goToFolder": "Go to folder: {name}",
     "lockFolder": "Lock folder: {name}",
     "unlockFolder": "Unlock folder: {name}",
     "folderLocked": "Locked to folder: {name}",
@@ -5864,6 +5929,7 @@
     "switchBuild": "Switch build",
     "switchBuildTo": "Switch to {build}",
     "createCustomBuild": "Create Custom Build",
+    "checkingBuilds": "Checking which builds can run this workflow",
     "missingNodesOnCloud": "Required custom nodes aren't supported on Cloud.",
     "missingNodes": "Some nodes are missing and need to be installed",
     "missingModels": "{count} required model is missing | {count} required models are missing",
@@ -6827,7 +6893,8 @@
       "problemCount": "{count} problem | {count} problems",
       "allLabel": "All issues",
       "workflowChanged": "The workflow with these errors is no longer open, so nothing was attached.",
-      "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached."
+      "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached.",
+      "reportUnavailable": "The full error report could not be attached. The agent will get the error summary only."
     },
     "skills": "Skills",
     "yourSkills": "Your skills",
@@ -7050,6 +7117,7 @@
     "removeWorkflowReference": "Remove {name} reference",
     "targetNavigationUnavailable": "This workflow target is no longer available.",
     "ambiguousWorkflowTarget": "This tab cannot be matched to a unique cloud workflow. Rename same-named workflows or tabs, then try again.",
+    "savedWorkflowNotReadyForSend": "ComfyUI couldn't identify this saved workflow. Try again in a moment.",
     "canvasNotReadyForSend": "This tab's canvas isn't ready yet, so your message wasn't sent. Try again in a moment.",
     "workflowSyncFailedTitle": "This workflow can't sync",
     "workflowSyncFailedDetail": "This workflow was created with an incompatible document version. Your canvas has been left unchanged.",

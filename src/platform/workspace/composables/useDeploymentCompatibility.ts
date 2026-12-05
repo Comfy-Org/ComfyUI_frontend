@@ -60,6 +60,9 @@ function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
   return compatibility.deployments.some((d) => d.unknown)
 }
 
+/** How long a sent check counts as checking when it neither answers nor fails. */
+export const CHECKING_BACKSTOP_MS = 20_000
+
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
   return missing.length === 0
     ? { kind: 'runs' }
@@ -67,8 +70,7 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 }
 
 /**
- * Which of the workspace's deployments, and Comfy Cloud, can run the open
- * workflow. Off, it loads nothing, asks nothing and marks nothing.
+ * Which deployments, and Comfy Cloud, can run the open workflow, and isChecking until the first answer.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -143,6 +145,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     key: string
     compatibility: DeploymentCompatibility
   } | null>(null)
+  const settledKey = shallowRef<string | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
 
@@ -151,14 +154,31 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     (key, _previousKey, onCleanup) => {
       const check = ++latestCheck
       answer.value = null
+      settledKey.value = null
       const current = request.value
       if (key === null || current === null) return
       let recheck: ReturnType<typeof setTimeout> | undefined
+      let backstop: ReturnType<typeof setTimeout> | undefined
+      const restartBackstop = () => {
+        clearTimeout(backstop)
+        backstop = setTimeout(() => {
+          settledKey.value = key
+        }, CHECKING_BACKSTOP_MS)
+      }
       onCleanup(() => {
         latestCheck++
         clearTimeout(recheck)
+        clearTimeout(backstop)
       })
+      const scheduleRecheck = (attempt: number) => {
+        if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
+        recheck = setTimeout(
+          () => void ask(attempt + 1),
+          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+        )
+      }
       const ask = async (attempt: number) => {
+        restartBackstop()
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
             current.workspaceId,
@@ -166,16 +186,18 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           )
           if (check !== latestCheck) return
           answer.value = { key, compatibility }
-          if (
-            hasUnknownDeployment(compatibility) &&
-            attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          ) {
-            recheck = setTimeout(
-              () => void ask(attempt + 1),
-              UNKNOWN_RECHECK_DELAYS_MS[attempt]
-            )
-          }
+          settledKey.value = key
+          clearTimeout(backstop)
+          if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
         } catch (error) {
+          if (check === latestCheck) {
+            clearTimeout(backstop)
+            if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
+              scheduleRecheck(attempt)
+            } else {
+              settledKey.value = key
+            }
+          }
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
@@ -212,6 +234,10 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     return missingMark(entry.missing_node_types)
   }
 
+  const isChecking = computed(
+    () => requestKey.value !== null && settledKey.value !== requestKey.value
+  )
+
   const deploymentsThatRunIt = computed<(string | null)[] | null>(() => {
     if (compatibility.value === null) return null
     return [null, ...deployments.value.map((d) => d.deployment_id)].filter(
@@ -219,5 +245,5 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
   })
 
-  return { compatibility, markFor, deploymentsThatRunIt }
+  return { compatibility, markFor, isChecking, deploymentsThatRunIt }
 })

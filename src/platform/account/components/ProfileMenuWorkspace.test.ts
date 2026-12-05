@@ -27,6 +27,7 @@ import {
 import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
@@ -36,6 +37,8 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
   emits: ['select', 'create'],
@@ -520,6 +523,24 @@ describe('ProfileMenuWorkspace', () => {
 
     expect(within(identity).getByText('M')).toBeInTheDocument()
     expect(within(identity).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('offers Create project in the redesigned menu when projects are on', async () => {
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+    renderMenu()
+
+    expect(
+      await screen.findByRole('button', { name: 'Project' })
+    ).toBeInTheDocument()
+  })
+
+  it('has no Create project entry when projects are off', () => {
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+    renderMenu()
+
+    expect(
+      screen.queryByRole('button', { name: 'Project' })
+    ).not.toBeInTheDocument()
   })
 
   it('toggles the workspace switcher from the header row', async () => {
