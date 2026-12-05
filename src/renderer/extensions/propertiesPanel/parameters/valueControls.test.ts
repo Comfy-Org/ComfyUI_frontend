@@ -54,6 +54,15 @@ describe('activeValueControls', () => {
     expect(activeValueControls(graph.id)).toEqual([seedControl(graph, noise)])
   })
 
+  it('omits a control whose widget is disabled', () => {
+    const graph = new LGraph()
+    const { seed } = addSeedNode(graph, 'KSampler')
+    const { node: noise } = addSeedNode(graph, 'RandomNoise')
+    seed.disabled = true
+
+    expect(activeValueControls(graph.id)).toEqual([seedControl(graph, noise)])
+  })
+
   it('lists a promoted control once, on the node that owns it', () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
