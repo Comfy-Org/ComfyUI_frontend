@@ -11,6 +11,7 @@ import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 test(
   'reopening Agent on another tab stays free of sync errors and catches up on return (#24969)',
@@ -67,6 +68,11 @@ test(
         SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS +
           SUBSCRIBE_CATCHUP_GRACE_MS
       )
+      // Inactive refresh retries can fail locally without sending a subscribe.
+      // Give their callbacks a browser frame to render before checking the UI.
+      await nextFrame(page)
+      await expect(agent.agentPanel.composer).toBeEditable()
+      await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
       await expect(agent.node(initialNode)).toHaveCount(0)
       await expect(agent.node(missedNode)).toHaveCount(0)
       await expect(syncFailure).toHaveCount(0)
