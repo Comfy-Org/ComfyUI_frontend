@@ -36,8 +36,7 @@ export function useNodeMenuOptions() {
     return colorOptions.map((colorOption) => ({
       label: colorOption.localizedName,
       color: themeStore.toNodeColor(colorOption.value),
-      action: () =>
-        applyColor(colorOption.name === 'noColor' ? null : colorOption)
+      action: () => applyColor(colorOption)
     }))
   })
 
