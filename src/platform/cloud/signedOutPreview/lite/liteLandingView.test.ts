@@ -193,3 +193,77 @@ describe('openLite', () => {
     expect(run.disabled).toBe(false)
   })
 })
+
+describe('openLite background download of the app', () => {
+  let idle: Mock<typeof requestIdleCallback>
+
+  beforeEach(() => {
+    document.head.replaceChildren()
+    const list = document.createElement('script')
+    list.type = 'application/json'
+    list.id = 'lite-app-files'
+    list.textContent = JSON.stringify([
+      '/assets/index-a1.js',
+      '/assets/GraphView-d4.js'
+    ])
+    document.head.append(list)
+    idle = vi.fn<typeof requestIdleCallback>(() => 1)
+    vi.stubGlobal('requestIdleCallback', idle)
+  })
+
+  function appLinks() {
+    return [...document.head.querySelectorAll('link[href]')].map((link) =>
+      link.getAttribute('href')
+    )
+  }
+
+  it('adds the app files once the page is drawn and the browser is idle', async () => {
+    await openLite(document, '?share=share1', server())
+
+    expect(litePage().hidden).toBe(false)
+    expect(idle).toHaveBeenCalledOnce()
+    expect(appLinks()).toEqual([])
+
+    idle.mock.lastCall?.[0]({ didTimeout: false, timeRemaining: () => 50 })
+
+    expect(appLinks()).toEqual([
+      '/assets/index-a1.js',
+      '/assets/GraphView-d4.js'
+    ])
+  })
+
+  it('adds nothing when the visitor asks to save data', async () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } })
+
+    await openLite(document, '?share=share1', server())
+    vi.runAllTimers()
+
+    expect(litePage().hidden).toBe(false)
+    expect(idle).not.toHaveBeenCalled()
+    expect(appLinks()).toEqual([])
+  })
+
+  it.for([
+    { name: 'the link has no share', search: '?utm_source=tiktok', reply: {} },
+    {
+      name: 'the visitor is signed in',
+      search: '?share=share1',
+      reply: { session: 200 }
+    },
+    {
+      name: 'the share is missing',
+      search: '?share=share1',
+      reply: { share: 404 }
+    }
+  ])(
+    'adds nothing when the page leaves because $name',
+    async ({ search, reply }) => {
+      await openLite(document, search, server(reply))
+      vi.runAllTimers()
+
+      expect(replace).toHaveBeenCalledOnce()
+      expect(idle).not.toHaveBeenCalled()
+      expect(appLinks()).toEqual([])
+    }
+  )
+})

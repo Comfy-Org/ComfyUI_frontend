@@ -1,3 +1,4 @@
+import { prefetchApp } from '@/platform/cloud/signedOutPreview/lite/appPrefetch'
 import type {
   LiteInput,
   LiteShare
@@ -76,12 +77,12 @@ function renderLite(
   share: LiteShare,
   inputs: readonly LiteInput[],
   onRun: (edits: ReadonlyMap<string, string>) => void
-) {
+): boolean {
   const page = doc.querySelector<HTMLElement>('.lite-page')
   const title = doc.querySelector('.lite-title')
   const fields = doc.querySelector('.lite-fields')
   const run = doc.querySelector<HTMLButtonElement>('.lite-run')
-  if (!page || !title || !fields || !run) return
+  if (!page || !title || !fields || !run) return false
   const edits: Edits = new Map()
   title.textContent = share.title
   if (share.title) doc.title = share.title
@@ -97,6 +98,7 @@ function renderLite(
     if (event.persisted) run.disabled = false
   })
   page.hidden = false
+  return true
 }
 
 export async function openLite(
@@ -119,9 +121,10 @@ export async function openLite(
     return
   }
   const inputs = liteInputs(share)
-  renderLite(doc, share, inputs, (edits) => {
+  const drawn = renderLite(doc, share, inputs, (edits) => {
     window.location.assign(
       handOffToSignUp(shareId, share, inputs, edits, campaign)
     )
   })
+  if (drawn) prefetchApp(doc)
 }

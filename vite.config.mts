@@ -25,6 +25,7 @@ import {
   devServerAgentRoutes
 } from './build/devAgentConfig.ts'
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
+import { liteAppFiles } from './build/plugins/liteAppFiles.ts'
 import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
 import {
   hasCompleteSentryUploadConfig,
@@ -555,6 +556,21 @@ export default defineConfig({
     tailwindcss(),
     typegpuPlugin({}),
     comfyAPIPlugin(IS_DEV),
+    ...(DISTRIBUTION === 'cloud'
+      ? [
+          liteAppFiles({
+            root: import.meta.dirname,
+            entry: 'index.html',
+            page: 'lite.html',
+            lazyModules: [
+              'src/platform/cloud/onboarding/onboardingCloudRoutes.ts',
+              'src/platform/cloud/onboarding/components/CloudLayoutView.vue',
+              'src/platform/cloud/onboarding/CloudSignupView.vue',
+              'src/views/GraphView.vue'
+            ]
+          })
+        ]
+      : []),
     {
       name: 'emit-build-manifest',
       generateBundle() {
