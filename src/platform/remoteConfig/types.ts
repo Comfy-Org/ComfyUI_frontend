@@ -121,6 +121,12 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   user_secrets_enabled?: boolean
   node_library_essentials_enabled?: boolean
   supports_model_type_tags?: boolean
+  /** Asset details modal, panel filters, user tags and asset metadata. Requires assets. */
+  asset_management?: boolean
+  /** Asset folders. Requires asset_management. */
+  asset_folders?: boolean
+  /** Search on asset metadata. Requires asset_management. */
+  asset_search?: boolean
   free_tier_credits?: number
   new_free_tier_subscriptions?: boolean
   comfyhub_upload_enabled?: boolean

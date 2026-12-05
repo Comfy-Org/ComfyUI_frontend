@@ -54,6 +54,9 @@ const defaultFlags: FeatureFlags = {
   supportsModelTypeTags: false,
   projectsEnabled: false,
   assetsEnabled: false,
+  assetManagementEnabled: false,
+  assetFoldersEnabled: false,
+  assetSearchEnabled: false,
   agentCrdtDebugEnabled: false,
   agentInAppExperienceEnabled: false
 }
