@@ -65,6 +65,11 @@ const resultVideoSrc = computed(() =>
     ? resultItemUrl(result.value)
     : undefined
 )
+const resultImageSrc = computed(() =>
+  result.value && getMediaType(result.value) === 'images'
+    ? resultItemUrl(result.value)
+    : undefined
+)
 const starting = ref(false)
 const running = computed(() => queueStore.runningTasks.length > 0)
 const waiting = computed(() => queueStore.pendingTasks.length > 0)
@@ -131,6 +136,13 @@ async function run() {
           controls
           class="size-full object-contain"
           data-testid="shared-app-landing-result-video"
+        />
+        <img
+          v-else-if="resultImageSrc"
+          :src="resultImageSrc"
+          alt=""
+          class="size-full object-contain"
+          data-testid="shared-app-landing-result-image"
         />
         <MediaOutputPreview
           v-else-if="result"
