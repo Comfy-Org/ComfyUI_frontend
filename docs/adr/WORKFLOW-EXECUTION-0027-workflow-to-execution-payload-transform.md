@@ -22,7 +22,7 @@ ComfyUI operates with two JSON representations of a workflow:
 graph structure: nodes with positions and widget values, typed links, subgraph
 definitions, metadata, and canvas state. This is what `.json` files and PNG
 `workflow` metadata contain. Defined in
-`src/platform/workflow/validation/schemas/workflowSchema.ts`.
+`packages/graph-model/src/workflowSchema.ts`.
 
 **Execution payload** (`ComfyApiWorkflow`) — the prompt sent to the server.
 A flat dict keyed by node ID: `{ [nodeId]: { inputs, class_type, _meta } }`.
@@ -54,7 +54,7 @@ Several transforms happen outside `graphToPrompt()` and are not visible to it:
 | Transform                                          | Location                                                   | Mechanism                                               |
 | -------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
 | Dynamic prompt `{a\|b}` substitution               | `src/extensions/core/dynamicPrompts.ts`                    | Overrides `widget.serializeValue` on `nodeCreated`      |
-| Promoted widget control (`control_after_generate`) | `src/scripts/promotedWidgetControl.ts`                     | Called from `app.queuePrompt()` before `graphToPrompt`  |
+| Promoted widget control (`control_after_generate`) | `src/core/graph/subgraph/promotedWidgetControl.ts`         | Called from `queueSubmission.ts` before `graphToPrompt` |
 | Widget value propagation for UI feedback           | `src/extensions/core/widgetValuePropagation.ts`            | Separate extension hook, not in prompt path             |
 | Subgraph input promotion resolution                | `src/core/graph/subgraph/resolveConcretePromotedWidget.ts` | Called from within `node.resolveInput()` inside the DTO |
 
