@@ -6,6 +6,7 @@ import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
 import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
@@ -216,6 +217,7 @@ vi.mock(import('@/scripts/metadata/parser'), () => ({
 
 vi.mock(import('@/platform/assets/integration/assetDrop'), { spy: true })
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
+vi.mock(import('@/platform/workspace/runNeedsCustomBuild'), { spy: true })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
@@ -3415,6 +3417,21 @@ describe('ComfyApp', () => {
         })
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends no job when the workflow needs a Custom Build', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+      const post = vi.spyOn(api, 'queuePrompt')
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(false)
+      expect(heldForCustomBuild).toHaveBeenCalledWith({
+        trigger_source: 'button'
+      })
+      expect(app.graphToPrompt).not.toHaveBeenCalled()
+      expect(post).not.toHaveBeenCalled()
     })
 
     it('keeps an unrelated custom Chat output in an ordinary run', async () => {

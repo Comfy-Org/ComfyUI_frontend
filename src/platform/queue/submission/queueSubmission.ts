@@ -57,6 +57,7 @@ import {
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
@@ -226,6 +227,10 @@ export class QueueSubmission {
       intent?.trigger_source === 'auto_queue' &&
       partnerRunGateBlocksAutoQueue()
     ) {
+      return false
+    }
+    if (heldForCustomBuild(intent)) {
+      submission?.settle('rejected')
       return false
     }
     const requestId = this.nextQueueRequestId++
