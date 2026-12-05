@@ -229,7 +229,7 @@ import {
   pasteVideoNode,
   pasteVideoNodes
 } from '@/renderer/core/clipboard/mediaClipboard'
-import { sanitizeNodeName as stripUnsafeNodeNameCharacters } from '@/utils/sanitizeNodeName'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 

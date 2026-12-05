@@ -1,4 +1,4 @@
-export function sanitizeNodeName(string: string) {
+export function stripUnsafeNodeNameCharacters(string: string) {
   const entityMap = {
     '&': '',
     '<': '',

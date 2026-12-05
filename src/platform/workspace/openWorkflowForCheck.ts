@@ -5,7 +5,7 @@ import { workflowNodeTypes } from '@/platform/workspace/composables/useDeploymen
 import { missingNodeTypeName } from '@/platform/workspace/missingForDeployment'
 import type { CheckedWorkflow } from '@/platform/workspace/workflowDeploymentOffer'
 import { useApp } from '@/scripts/appInstance'
-import { sanitizeNodeName } from '@/utils/sanitizeNodeName'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 
 function graphNodeTypes(): string[] {
   if (!useFeatureFlags().flags.deploymentCompatibilityMarksEnabled) return []
@@ -29,7 +29,7 @@ export function openWorkflowForCheck(
   return {
     nodeTypes: graphNodeTypes(),
     missingNodeTypes: missingNodes.map((node) =>
-      sanitizeNodeName(missingNodeTypeName(node))
+      stripUnsafeNodeNameCharacters(missingNodeTypeName(node))
     )
   }
 }
