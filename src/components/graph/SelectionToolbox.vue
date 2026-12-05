@@ -163,7 +163,7 @@ import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
 import { useFrameNodes } from '@/composables/graph/useFrameNodes'
-import { toggleNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
+import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'

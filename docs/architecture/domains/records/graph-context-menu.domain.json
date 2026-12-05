@@ -1,0 +1,57 @@
+{
+  "id": "graph-context-menu",
+  "capability": "Graph context menu",
+  "description": "The Vue node, group, image, and selection context menus: core action producers, section assembly, projection of the final legacy extension menu into Vue items, and the canvas menu translation hooks. The native LiteGraph ContextMenu and its extension-facing types remain in graph-canvas.",
+  "modules": [
+    {
+      "path": "src/renderer/extensions/graphContextMenu/**"
+    }
+  ],
+  "publicEntryPoints": [
+    "src/renderer/extensions/graphContextMenu/NodeContextMenu.vue",
+    "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts",
+    "src/renderer/extensions/graphContextMenu/useGroupContextMenu.ts",
+    "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts",
+    "src/renderer/extensions/graphContextMenu/nodeMenu.ts"
+  ],
+  "characterizationScenarios": [
+    {
+      "name": "Node context menu renders the final extension menu in Vue and runs legacy callbacks only when chosen",
+      "checks": [
+        "src/renderer/extensions/graphContextMenu/NodeContextMenu.test.ts",
+        "src/renderer/extensions/graphContextMenu/nodeMenuBoundary.test.ts",
+        "browser_tests/tests/rightClickMenu.spec.ts",
+        "browser_tests/tests/nodeContextMenuShapeSubmenu.spec.ts"
+      ]
+    },
+    {
+      "name": "Node, group, image, and selection menus offer the right actions and convert to LiteGraph menus",
+      "checks": [
+        "src/renderer/extensions/graphContextMenu/useNodeMenuOptions.test.ts",
+        "src/renderer/extensions/graphContextMenu/useGroupMenuOptions.test.ts",
+        "src/renderer/extensions/graphContextMenu/useImageMenuOptions.test.ts",
+        "src/renderer/extensions/graphContextMenu/useSelectionMenuOptions.test.ts",
+        "src/renderer/extensions/graphContextMenu/contextMenuConverter.test.ts",
+        "src/renderer/extensions/graphContextMenu/useGroupContextMenu.test.ts",
+        "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.test.ts"
+      ]
+    },
+    {
+      "name": "Selection menu operations guard deletes",
+      "checks": [
+        "src/renderer/extensions/graphContextMenu/useSelectionOperations.deleteGuard.test.ts"
+      ]
+    }
+  ],
+  "adrs": [
+    "docs/adr/NODE-MENU-0001-action-identity-for-menu-assembly.md",
+    "docs/adr/NODE-MENU-0002-produce-core-actions-before-extension-mutations.md",
+    "docs/adr/NODE-MENU-0003-run-legacy-node-menu-callbacks-in-vue.md",
+    "docs/adr/NODE-MENU-0067-graph-context-menu-renderer-home.md"
+  ],
+  "compatibilityPromises": [
+    "Extensions keep receiving IContextMenuValue items through getNodeMenuOptions, getCanvasMenuOptions, and getExtraMenuOptions.",
+    "Other modules mount the node menu only through NodeContextMenu.vue and open it only through useMoreOptionsMenu."
+  ],
+  "deepImports": "enforced"
+}

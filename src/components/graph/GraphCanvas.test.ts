@@ -209,12 +209,18 @@ vi.mock(import('@/composables/node/useNodeBadge'), () => ({
 vi.mock(import('@/composables/useGlobalLitegraph'), () => ({
   useGlobalLitegraph: vi.fn()
 }))
-vi.mock(import('@/composables/useContextMenuTranslation'), () => ({
-  useContextMenuTranslation: vi.fn()
-}))
-vi.mock(import('@/composables/graph/useGroupContextMenu'), () => ({
-  useGroupContextMenu: vi.fn()
-}))
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useContextMenuTranslation'),
+  () => ({
+    useContextMenuTranslation: vi.fn()
+  })
+)
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useGroupContextMenu'),
+  () => ({
+    useGroupContextMenu: vi.fn()
+  })
+)
 
 vi.mock(import('@/renderer/core/clipboard/useGraphClipboard'), () => ({
   useGraphClipboard: vi.fn()
