@@ -244,6 +244,42 @@ describe('assetDrop', () => {
       })
     })
 
+    it.for([
+      {
+        uri: 'https://cloud.comfy.org/api/view?filename=ComfyUI_00001_.png&type=output&subfolder=',
+        name: 'ComfyUI_00001_.png'
+      },
+      {
+        uri: 'https://image.civitai.com/abc/f54b/original=true/Jab%20v2.jpeg',
+        name: 'Jab v2.jpeg'
+      },
+      { uri: 'https://example.com/', name: 'example.com' }
+    ])(
+      'names a URI-only drop from the URI, not the full URL ($uri)',
+      ({ uri, name }) => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.setData('text/uri-list', uri)
+
+        expect(getDroppedAsset(dataTransfer)).toMatchObject({ name, uri })
+      }
+    )
+
+    it('names the fetched canvas-drop file from the URI so the workflow name has no URL', async () => {
+      const uri =
+        'https://image.civitai.com/abc/f54b/original=true/Jab.png?token=1'
+      vi.mocked(fetch).mockResolvedValue(
+        new Response(new Blob(['{}'], { type: 'image/png' }))
+      )
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('text/uri-list', uri)
+
+      const [file] = await extractFilesFromDragEvent(
+        new FakeDragEvent('drop', { dataTransfer })
+      )
+
+      expect(file.name).toBe('Jab.png')
+    })
+
     it('returns undefined when a Media card has no URI', () => {
       const dataTransfer = new DataTransfer()
       dataTransfer.setData(

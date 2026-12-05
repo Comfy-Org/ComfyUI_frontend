@@ -23,6 +23,26 @@ function decodedBasename(pathname: string): string {
   }
 }
 
+/**
+ * A short file name for a dropped URI: its `filename` query parameter (the
+ * ComfyUI /api/view form), else its decoded last path segment, else its host.
+ * Never the URI itself: a workflow named after a full URL saves to a nested
+ * `workflows/https://...` path that the server rejects.
+ */
+export function fileNameFromUri(uri: string): string {
+  try {
+    const url = new URL(uri, 'http://localhost')
+    return (
+      url.searchParams.get('filename') ||
+      decodedBasename(url.pathname) ||
+      url.hostname ||
+      uri
+    )
+  } catch {
+    return uri
+  }
+}
+
 function sourceFileName(
   { name, ref }: DroppedFile,
   uri: string,

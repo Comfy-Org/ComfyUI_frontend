@@ -7,6 +7,7 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import type { DroppedFile } from '@/utils/eventUtils'
 import {
   fetchDroppedFile,
+  fileNameFromUri,
   getDroppedFiles,
   getDroppedUri
 } from '@/utils/eventUtils'
@@ -42,7 +43,7 @@ export function getDroppedAsset(
   const name = asset?.display_name ?? asset?.filename
   const uri = getDroppedUri(dataTransfer)
   const ref = asset?.attachment_ref
-  const fallbackName = ref ?? uri
+  const fallbackName = ref ?? (uri && fileNameFromUri(uri))
   if (!fallbackName) return undefined
 
   return {
