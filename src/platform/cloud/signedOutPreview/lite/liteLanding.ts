@@ -15,7 +15,8 @@ import {
   signUpPath,
   storeLandingDraft
 } from '@/platform/cloud/signedOutPreview/guestHandoff'
-import { workflowExampleSource } from '@/platform/cloud/signedOutPreview/workflowExamples'
+import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
+import { shareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 
 export const SHARE_READ_TIMEOUT_MS = 8_000
 export const SESSION_READ_TIMEOUT_MS = 3_000
@@ -63,7 +64,7 @@ export interface LiteShare {
   nodes: LiteNode[]
   authorInputs: unknown[]
   files: ReadonlyMap<string, string>
-  example?: { src: string; model: string }
+  example?: ShareExample
 }
 
 export type LiteInput =
@@ -175,7 +176,6 @@ export function readShare(body: unknown, shareId: string): LiteShare | null {
     isRecord(workflow.extra) && isRecord(workflow.extra.linearData)
       ? workflow.extra.linearData
       : undefined
-  const example = workflowExampleSource(graphId)
   return {
     shareId: optionalString(body.share_id) ?? shareId,
     title: optionalString(body.name) ?? '',
@@ -183,7 +183,7 @@ export function readShare(body: unknown, shareId: string): LiteShare | null {
     nodes: workflow.nodes.flatMap(readNode),
     authorInputs: Array.isArray(linearData?.inputs) ? linearData.inputs : [],
     files: readFiles(body.assets),
-    example: example && { src: example.path, model: example.model }
+    example: shareExample(body)
   }
 }
 

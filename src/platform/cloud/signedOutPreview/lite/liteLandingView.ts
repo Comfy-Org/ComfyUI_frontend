@@ -3,6 +3,7 @@ import type {
   LiteInput,
   LiteShare
 } from '@/platform/cloud/signedOutPreview/lite/liteLanding'
+import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   appPath,
   appSharePath,
@@ -57,19 +58,44 @@ function inputField(
   return field
 }
 
+function loopingVideo(doc: Document, src: string): HTMLVideoElement {
+  const video = doc.createElement('video')
+  for (const flag of ['muted', 'autoplay', 'loop', 'playsinline'])
+    video.setAttribute(flag, '')
+  video.muted = true
+  video.src = src
+  return video
+}
+
+function picture(doc: Document, src: string): HTMLImageElement {
+  const image = doc.createElement('img')
+  image.alt = ''
+  image.decoding = 'async'
+  image.src = src
+  return image
+}
+
+function exampleMedia(doc: Document, example: ShareExample) {
+  return example.kind === 'video'
+    ? loopingVideo(doc, example.src)
+    : picture(doc, example.src)
+}
+
 function showExample(doc: Document, share: LiteShare) {
   const box = doc.querySelector<HTMLElement>('.lite-example')
-  const image = doc.querySelector<HTMLImageElement>('.lite-fill')
-  const badge = doc.querySelector('.lite-badge')
-  if (!box || !image || !badge) return
-  if (!share.example) {
-    image.remove()
-    badge.remove()
-    return
-  }
+  if (!box || !share.example) return
+  const media = exampleMedia(doc, share.example)
+  media.className = 'lite-fill'
+  media.addEventListener(
+    'error',
+    () => {
+      media.remove()
+      delete box.dataset.shape
+    },
+    { once: true }
+  )
   box.dataset.shape = 'square'
-  image.src = share.example.src
-  badge.textContent = `Made with ${share.example.model}`
+  box.replaceChildren(media)
 }
 
 function renderLite(

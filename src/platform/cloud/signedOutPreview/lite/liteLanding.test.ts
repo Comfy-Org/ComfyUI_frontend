@@ -21,7 +21,8 @@ import {
   signUpLink
 } from '@/platform/cloud/signedOutPreview/lite/liteLanding'
 
-const GRAPH_ID = 'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e'
+const GRAPH_ID = '33333333-3333-4333-8333-333333333333'
+const COVER_URL = 'https://comfy-hub-assets.comfy.org/uploads/cover.png'
 const STORED_IMAGE = '7a83.png'
 const IMAGE_URL = `https://storage.example/bucket/${STORED_IMAGE}?signature=1`
 
@@ -72,6 +73,8 @@ function body({
   return {
     share_id: 'share1',
     name: 'Mouse to video',
+    thumbnail_type: 'image',
+    thumbnail_url: COVER_URL,
     assets: [{ name: 'mouse.png', preview_url: IMAGE_URL }],
     workflow_json: {
       id,
@@ -152,11 +155,34 @@ describe('readShare', () => {
     expect(read.title).toBe('Mouse to video')
     expect(read.graphId).toBe(GRAPH_ID)
     expect(read.example).toEqual({
-      src: '/templates/video_minimax_h3_i2v-1.webp',
-      model: 'MiniMax H3'
+      kind: 'image',
+      src: 'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
     })
     expect(read.files.get(STORED_IMAGE)).toBe(IMAGE_URL)
     expect(read.files.get('mouse.png')).toBe(IMAGE_URL)
+  })
+
+  it('reads a video Hub cover as a video example', () => {
+    const read = share({
+      ...body(),
+      thumbnail_type: 'video',
+      thumbnail_url: 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+    })
+
+    expect(read.example).toEqual({
+      kind: 'video',
+      src: 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+    })
+  })
+
+  it('has no example for a share with no Hub cover', () => {
+    const read = share({
+      ...body(),
+      thumbnail_type: undefined,
+      thumbnail_url: undefined
+    })
+
+    expect(read.example).toBeUndefined()
   })
 
   it('falls back to the requested share id', () => {

@@ -9,12 +9,18 @@ import {
 } from '@/platform/cloud/signedOutPreview/guestHandoff'
 import { openLite } from '@/platform/cloud/signedOutPreview/lite/liteLandingView'
 
-const GRAPH_ID = 'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e'
+const GRAPH_ID = '33333333-3333-4333-8333-333333333333'
 const PROMPT_ID = `${GRAPH_ID}:105:prompt`
+const COVER = 'https://comfy-hub-assets.comfy.org/uploads/cover.png'
+const RESIZED_COVER =
+  'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
+const COVER_VIDEO = 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
 
 const SHARE = {
   share_id: 'share1',
   name: 'Mouse to video',
+  thumbnail_type: 'image',
+  thumbnail_url: COVER,
   assets: [
     { name: 'mouse.png', preview_url: 'https://storage.example/b/7a83.png' }
   ],
@@ -47,7 +53,11 @@ const SHARE = {
   }
 }
 
-function server({ share = 200, session = 401, body = SHARE } = {}) {
+function server({
+  share = 200,
+  session = 401,
+  body = SHARE
+}: { share?: number; session?: number; body?: unknown } = {}) {
   return vi.fn<typeof fetch>(async (input) => {
     if (String(input) === '/api/auth/session')
       return new Response('{}', { status: session })
@@ -70,6 +80,10 @@ function loadLitePage() {
 
 function litePage() {
   return document.querySelector<HTMLElement>('.lite-page')!
+}
+
+function exampleBox() {
+  return document.querySelector<HTMLElement>('[data-testid="lite-example"]')!
 }
 
 let replace: Mock<(url: string) => void>
@@ -126,32 +140,68 @@ describe('openLite', () => {
     expect(litePage().hidden).toBe(false)
     expect(document.querySelector('h1')?.textContent).toBe('Mouse to video')
     expect(document.title).toBe('Mouse to video')
-    expect(
-      document
-        .querySelector('[data-testid="lite-example"] img')
-        ?.getAttribute('src')
-    ).toBe('/templates/video_minimax_h3_i2v-1.webp')
-    expect(litePage().textContent).toContain('Made with MiniMax H3')
+    expect(exampleBox().querySelector('img')?.getAttribute('src')).toBe(
+      RESIZED_COVER
+    )
+    expect(exampleBox().dataset.shape).toBe('square')
+    expect(litePage().textContent).not.toContain('Made with')
     expect(document.querySelector('.lite-media')?.getAttribute('src')).toBe(
       'https://storage.example/b/7a83.png'
     )
     expect(document.querySelector('textarea')?.value).toBe('a mouse')
   })
 
-  it('draws no example for a workflow without one', async () => {
+  it('draws no example for a share with no Hub cover', async () => {
     const body = {
       ...SHARE,
-      workflow_json: { ...SHARE.workflow_json, id: 'another-workflow' }
+      thumbnail_type: undefined,
+      thumbnail_url: undefined
     }
 
     await openLite(document, '?share=share1', server({ body }))
 
     expect(litePage().hidden).toBe(false)
-    expect(
-      document.querySelector('[data-testid="lite-example"] img')
-    ).toBeNull()
-    expect(litePage().textContent).not.toContain('Made with')
+    expect(exampleBox().children).toHaveLength(0)
+    expect(exampleBox().dataset.shape).toBeUndefined()
   })
+
+  it('plays a video Hub cover muted, looping and inline', async () => {
+    const body = {
+      ...SHARE,
+      thumbnail_type: 'video',
+      thumbnail_url: COVER_VIDEO
+    }
+
+    await openLite(document, '?share=share1', server({ body }))
+
+    const video = exampleBox().querySelector('video')
+    expect(video?.getAttribute('src')).toBe(COVER_VIDEO)
+    expect(video?.muted).toBe(true)
+    expect(
+      ['muted', 'autoplay', 'loop', 'playsinline'].filter(
+        (flag) => !video?.hasAttribute(flag)
+      )
+    ).toEqual([])
+    expect(exampleBox().querySelector('img')).toBeNull()
+  })
+
+  it.for([
+    { kind: 'image', url: COVER, tag: 'img' },
+    { kind: 'video', url: COVER_VIDEO, tag: 'video' }
+  ])(
+    'hides a $kind cover that fails to load and draws the page without it',
+    async ({ kind, url, tag }) => {
+      const body = { ...SHARE, thumbnail_type: kind, thumbnail_url: url }
+      await openLite(document, '?share=share1', server({ body }))
+
+      exampleBox().querySelector(tag)?.dispatchEvent(new Event('error'))
+
+      expect(exampleBox().children).toHaveLength(0)
+      expect(exampleBox().dataset.shape).toBeUndefined()
+      expect(litePage().hidden).toBe(false)
+      expect(document.querySelector('textarea')?.value).toBe('a mouse')
+    }
+  )
 
   it('keeps the edit and goes to sign-up on Run', async () => {
     await openLite(document, '?share=share1&utm_source=tiktok', server())
