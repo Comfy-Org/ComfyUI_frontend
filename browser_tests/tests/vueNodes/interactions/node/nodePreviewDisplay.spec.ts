@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { mergeTests } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -7,7 +9,12 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { canvasVideo, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
-import { heightOf, requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import {
+  boxAspectRatio,
+  heightOf,
+  requireBoundingBox
+} from '@e2e/fixtures/utils/locatorBox'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
@@ -207,6 +214,144 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
           .getByRole('region', { name: /Image preview/ })
       ).toBeHidden()
     })
+  })
+
+  for (const { title, kind, image, width, height, shape } of [
+    {
+      title: 'Save Image',
+      kind: 'output',
+      image: 'picker-panorama-1600x400.webp',
+      width: 1600,
+      height: 400,
+      shape: '4:1 panorama'
+    },
+    {
+      title: 'KSampler',
+      kind: 'live frame',
+      image: 'picker-tower-300x1200.webp',
+      width: 300,
+      height: 1200,
+      shape: '1:4 tower'
+    }
+  ] as const) {
+    test(`Fit Preview to Image sizes a ${title} node to its ${shape} ${kind} with no gaps, and keeps it fitted while the user drags a corner sideways or down`, async ({
+      comfyPage,
+      getWebSocket
+    }) => {
+      const imagePath = assetPath(`images/${image}`)
+      await mockViewFiles(comfyPage.page, {
+        [image]: { path: imagePath, contentType: 'image/webp' }
+      })
+      await comfyPage.nodeOps.clearGraph()
+      await comfyPage.searchBoxV2.addNode(title)
+      const node = await comfyPage.vueNodes.getFixtureByTitle(title)
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const run = await execution.run()
+      const media =
+        kind === 'output'
+          ? node.imagePreview.getByTestId('main-image')
+          : node.root.getByRole('img', { name: 'Live sampling preview' })
+      const fitError = async () =>
+        (await boxAspectRatio(media)) / (width / height) - 1
+      if (kind === 'output')
+        execution.executed(run, '1', {
+          images: [{ filename: image, subfolder: '', type: 'output' }]
+        })
+      else execution.latentPreview(run, '1', readFileSync(imagePath))
+      await expect
+        .poll(() =>
+          media.evaluate((element: HTMLImageElement) => element.naturalWidth)
+        )
+        .toBe(width)
+      await expect.poll(fitError).not.toBeCloseTo(0, 1)
+
+      await test.step('choosing Fit Preview to Image removes the gaps', async () => {
+        await choose(comfyPage, node, 'Fit Preview to Image')
+        await expect.poll(fitError).toBeCloseTo(0, 1)
+      })
+
+      await test.step('dragging the corner sideways keeps the preview fitted', async () => {
+        await fitToViewInstant(comfyPage, { zoom: 0.5 })
+        const before = await requireBoundingBox(node.root)
+        await node.resizeFromCorner('SE', 160, 0)
+        await expect
+          .poll(async () => (await requireBoundingBox(node.root)).width)
+          .toBeGreaterThan(before.width + 100)
+        await expect.poll(fitError).toBeCloseTo(0, 1)
+      })
+
+      await test.step('dragging the corner down widens the node to keep the preview fitted', async () => {
+        await fitToViewInstant(comfyPage, { zoom: 0.5 })
+        const before = await requireBoundingBox(node.root)
+        await node.resizeFromCorner('SE', 0, 120)
+        await expect
+          .poll(async () => (await requireBoundingBox(node.root)).width)
+          .toBeGreaterThan(before.width)
+        await expect.poll(fitError).toBeCloseTo(0, 1)
+      })
+    })
+  }
+
+  test('Fit Preview to Image removes the gaps around a 4:1 output while Show Preview Zone holds the zone open', async ({
+    comfyPage,
+    getWebSocket
+  }) => {
+    const panorama = 'picker-panorama-1600x400.webp'
+    await mockViewFiles(comfyPage.page, {
+      [panorama]: {
+        path: assetPath(`images/${panorama}`),
+        contentType: 'image/webp'
+      }
+    })
+    await comfyPage.nodeOps.clearGraph()
+    await comfyPage.searchBoxV2.addNode('Save Image')
+    const node = await comfyPage.vueNodes.getFixtureByTitle('Save Image')
+    await choose(comfyPage, node, 'Show Preview Zone')
+    const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+    const run = await execution.run()
+    execution.executed(run, '1', {
+      images: [{ filename: panorama, subfolder: '', type: 'output' }]
+    })
+    const media = node.imagePreview.getByTestId('main-image')
+    await expect
+      .poll(() =>
+        media.evaluate((element: HTMLImageElement) => element.naturalWidth)
+      )
+      .toBe(1600)
+
+    await choose(comfyPage, node, 'Fit Preview to Image')
+
+    await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(4, 1)
+  })
+
+  test('Fit Preview to Image chosen before the first run sizes the node to the 4:1 output once it arrives, without a resize', async ({
+    comfyPage,
+    getWebSocket
+  }) => {
+    const panorama = 'picker-panorama-1600x400.webp'
+    await mockViewFiles(comfyPage.page, {
+      [panorama]: {
+        path: assetPath(`images/${panorama}`),
+        contentType: 'image/webp'
+      }
+    })
+    await comfyPage.nodeOps.clearGraph()
+    await comfyPage.searchBoxV2.addNode('Save Image')
+    const node = await comfyPage.vueNodes.getFixtureByTitle('Save Image')
+    await choose(comfyPage, node, 'Fit Preview to Image')
+    const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+    const run = await execution.run()
+    execution.executed(run, '1', {
+      images: [{ filename: panorama, subfolder: '', type: 'output' }]
+    })
+    const media = node.imagePreview.getByTestId('main-image')
+    await expect
+      .poll(() =>
+        media.evaluate((element: HTMLImageElement) => element.naturalWidth)
+      )
+      .toBe(1600)
+
+    await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(4, 1)
   })
 })
 

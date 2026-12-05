@@ -6,7 +6,10 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import {
   canHavePreview,
   chosenPreviewDisplay,
-  setPreviewDisplay
+  previewFitsMedia,
+  requestPreviewMediaFit,
+  setPreviewDisplay,
+  setPreviewFitsMedia
 } from '@/systems/nodePreviewSystem'
 import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 
@@ -63,4 +66,39 @@ export function previewDisplayChoices(node: LGraphNode): Array<{
       choose: () => choosePreviewDisplay(node, display)
     })
   )
+}
+
+/** The choice to start or stop sizing `node` to its preview media while it is resized, offered only in Vue node mode and never started on a subgraph node. */
+export function previewFitChoice(node: LGraphNode):
+  | {
+      id: NodeMenuItemId
+      label: string
+      icon: string
+      choose: () => void
+    }
+  | undefined {
+  if (!LiteGraph.vueNodesMode) return undefined
+  if (previewFitsMedia(node))
+    return {
+      id: 'previewFit',
+      label: t('contextMenu.Stop Fitting Preview to Image'),
+      icon: 'icon-[lucide--ratio]',
+      choose: () => {
+        setPreviewFitsMedia(node, { fits: false })
+        useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+      }
+    }
+  if (node.isSubgraphNode()) return undefined
+  const display = chosenPreviewDisplay(node)
+  if (display === 'hidden' || (display === 'auto' && !canHavePreview(node)))
+    return undefined
+  return {
+    id: 'previewFit',
+    label: t('contextMenu.Fit Preview to Image'),
+    icon: 'icon-[lucide--ratio]',
+    choose: () => {
+      setPreviewFitsMedia(node, { fits: true })
+      requestPreviewMediaFit(node)
+    }
+  }
 }
