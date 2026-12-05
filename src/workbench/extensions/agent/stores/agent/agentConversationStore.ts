@@ -2472,7 +2472,8 @@ export const useAgentConversationStore = defineStore(
     function dropBackgroundTurns(): void {
       const discarded = Array.from(backgroundTurns.values())
       for (const entry of discarded) {
-        if (!entry.settled) rememberWaitEpisode(entry.messageId, entry.transport)
+        if (!entry.settled)
+          rememberWaitEpisode(entry.messageId, entry.transport)
         rememberDepartedTurn(
           entry.threadId,
           entry.messageId,
