@@ -186,7 +186,7 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { getSlotLinkOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import {
   areSelectedLinksHidden,
   getSelectedLinkIds,

@@ -8,8 +8,7 @@ import type {
 
 import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
 
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ConnectingLink } from '@comfyorg/graph-model/slots'
 
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
@@ -70,12 +69,6 @@ export interface LGraphCanvasEventMap {
   /** The canvas read-only state has changed. */
   'litegraph:read-only-changed': {
     readOnly: boolean
-  }
-
-  /** A slot menu asked to frame a node at the far end of the slot's links. */
-  'litegraph:go-to-link-destination': {
-    socket: { nodeId: NodeId; slot: number; direction: SlotDirection }
-    nodeId: NodeId
   }
 
   /** Item dragging has started or ended. */

@@ -3,7 +3,6 @@ import { truncate } from 'es-toolkit/compat'
 
 import type {
   LGraph,
-  LGraphCanvas,
   LGraphNode,
   LLink
 } from '@comfyorg/graph-model/entityRegistry'
@@ -13,7 +12,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import type { MenuOption, SubMenuOption } from '@/composables/graph/menuOption'
+import type { MenuOption, SubMenuOption } from './menuOption'
 import { t } from '@/i18n'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import {
@@ -35,6 +34,7 @@ import {
   slotLinkIds,
   slotLinks
 } from '@/lib/litegraph/src/node/slotLinks'
+import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 import {
@@ -46,8 +46,8 @@ import {
   removeOutputName,
   setOutputName,
   makeSetter
-} from './namedOutputs'
-import type { NamedSlot, SlotRef } from './namedOutputs'
+} from '@/core/graph/namedOutputs/namedOutputs'
+import type { NamedSlot, SlotRef } from '@/core/graph/namedOutputs/namedOutputs'
 
 function slotLabel(slot: INodeSlot): string {
   return slot.label || slot.localized_name || slot.name
@@ -168,8 +168,6 @@ function picker(
   }
 }
 
-type SlotLinks = SlotRef & { direction: SlotDirection }
-
 type SocketRef = { nodeId: NodeId; slot: number; direction: SlotDirection }
 
 /** How a slot's link section asks for a name, resolving null on cancel, and frames a node at the far end of the socket's links. */
@@ -192,7 +190,7 @@ function destinationLabel(end: LinkEnd): string {
 function destinationPicker(
   graph: LGraph,
   links: readonly LLink[],
-  slot: SlotLinks,
+  slot: SlotMenuTarget,
   goTo: (nodeId: NodeId) => void
 ): SubMenuOption[] {
   return getLinkDestinations(graph, links, slot.direction).map((end) => ({
@@ -204,7 +202,7 @@ function destinationPicker(
 function getterPicker(
   graph: LGraph,
   getters: readonly LLink[],
-  slot: SlotLinks,
+  slot: SlotMenuTarget,
   goTo: (nodeId: NodeId) => void
 ): SubMenuOption[] {
   const byName = Object.entries(
@@ -222,7 +220,7 @@ function getterPicker(
 function goToOptions(
   graph: LGraph,
   links: readonly LLink[],
-  slot: SlotLinks,
+  slot: SlotMenuTarget,
   goTo: (nodeId: NodeId) => void
 ): MenuOption[] {
   const icon = 'icon-[lucide--locate]'
@@ -269,7 +267,7 @@ function goToOptions(
 function linkOptions(
   host: LinkMutationHost,
   graph: LGraph,
-  slot: SlotLinks,
+  slot: SlotMenuTarget,
   navigate: SlotLinkOptionsHost['goTo']
 ): MenuOption[] {
   const links = slotLinks(graph, slot.node.id, slot.direction, slot.slot)
@@ -319,7 +317,7 @@ function linkOptions(
 export function getSlotLinkOptions(
   host: LinkMutationHost,
   graph: LGraph,
-  slot: SlotLinks,
+  slot: SlotMenuTarget,
   { promptName, goTo }: SlotLinkOptionsHost
 ): MenuOption[] {
   return [
@@ -331,7 +329,7 @@ export function getSlotLinkOptions(
 function namedLinkOptions(
   host: LinkMutationHost,
   graph: LGraph,
-  slot: SlotLinks,
+  slot: SlotMenuTarget,
   promptName: (current: string) => Promise<string | null>
 ): MenuOption[] {
   const ref = { node: slot.node, slot: slot.slot }
@@ -412,12 +410,13 @@ function toCanvasMenu(
   )
 }
 
-/** The slot link section as classic canvas menu entries: prompts with the canvas and asks the app to frame destinations. */
+/** The slot link section as classic canvas menu entries, prompting with the canvas. */
 export function getSlotLinkCanvasMenu(
-  canvas: LinkRenameHost & Pick<LGraphCanvas, 'dispatch'>,
+  canvas: LinkRenameHost,
   graph: LGraph,
-  slot: SlotLinks,
-  event: CanvasPointerEvent
+  slot: SlotMenuTarget,
+  event: CanvasPointerEvent,
+  goTo: SlotLinkOptionsHost['goTo']
 ): IContextMenuValue[] {
   return toCanvasMenu(
     getSlotLinkOptions(canvas, graph, slot, {
@@ -425,8 +424,7 @@ export function getSlotLinkCanvasMenu(
         new Promise((resolve) =>
           canvas.prompt(t('contextMenu.Name Output'), current, resolve, event)
         ),
-      goTo: (socket, nodeId) =>
-        canvas.dispatch('litegraph:go-to-link-destination', { socket, nodeId })
+      goTo
     })
   )
 }

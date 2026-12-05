@@ -19,6 +19,7 @@ import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
 import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { getSlotMenuSource } from './canvas/slotMenuSource'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -143,7 +144,6 @@ import {
   showLink,
   showLinks
 } from './canvas/linkVisibility'
-import { getSlotLinkCanvasMenu } from '@/core/graph/namedOutputs/namedOutputMenu'
 import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
@@ -8692,10 +8692,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           menu_info = node.getSlotMenuOptions(slot)
         } else {
           const { graph } = node
-          if (graph) {
+          const slotMenu = getSlotMenuSource(this)
+          if (graph && slotMenu) {
             menu_info.push(
-              ...getSlotLinkCanvasMenu(
-                this,
+              ...slotMenu(
                 graph,
                 {
                   node,

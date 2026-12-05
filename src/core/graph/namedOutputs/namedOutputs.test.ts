@@ -24,7 +24,7 @@ import {
   createMockCanvasRenderingContext2D
 } from '@/utils/__tests__/canvasTestUtils'
 
-import { getSlotLinkOptions } from './namedOutputMenu'
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import {
   connectWithHiddenLink,
   convertOutputsToNamedLinks,

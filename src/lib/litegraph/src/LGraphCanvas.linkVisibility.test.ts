@@ -24,6 +24,8 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas
@@ -116,6 +118,9 @@ describe('LGraphCanvas link visibility interactions', () => {
       otherTarget.addInput('in', 'MODEL')
       graph.add(otherTarget)
       const sibling = createTestLink(graph, source, 0, otherTarget, 0)
+      setSlotMenuSource(canvas, (slotGraph, target, menuEvent) =>
+        getSlotLinkCanvasMenu(canvas, slotGraph, target, menuEvent, vi.fn())
+      )
       const menu = vi
         .spyOn(LiteGraph, 'ContextMenu')
         .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))

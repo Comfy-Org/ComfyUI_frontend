@@ -29,8 +29,10 @@ removal, copy, and snapshot restore treat it the same way as widget components.
 
 The store holds storage and keying only. The rules for names, rebinding, and
 connecting live in `src/core/graph/namedOutputs`, beside
-`transferLinkPresentation`, and both renderers build their slot menus from one
-options builder there.
+`transferLinkPresentation`. Both renderers and the slot action bar build a
+slot's link section from one options builder in `src/composables/graph`; the
+classic canvas reads it through a slot menu source the app registers on the
+canvas, so litegraph imports no app code for it.
 
 The component separates identity from display, as a widget's `name` and
 `label` do. Its `name` is unique among outputs of the same type within one
