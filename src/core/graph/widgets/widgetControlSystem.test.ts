@@ -202,18 +202,21 @@ describe('value control queue hooks', () => {
     expect(promotedSeed(host)).toBe(11)
   })
 
-  it('advances a promoted widget whose control was renamed', () => {
-    const subgraph = createTestSubgraph()
-    const host = createTestSubgraphNode(subgraph)
-    host.rootGraph.add(host)
-    const { node, control } = addSeedNode(subgraph)
-    promote(host, node)
-    control.name = 'seed_control'
+  it.for(['control', 'seed'] as const)(
+    'advances a promoted widget whose %s was renamed',
+    (renamed) => {
+      const subgraph = createTestSubgraph()
+      const host = createTestSubgraphNode(subgraph)
+      host.rootGraph.add(host)
+      const source = addSeedNode(subgraph)
+      promote(host, source.node)
+      source[renamed].name = `renamed_${renamed}`
 
-    runAfterQueue(control)
+      runAfterQueue(source.control)
 
-    expect(promotedSeed(host)).toBe(11)
-  })
+      expect(promotedSeed(host)).toBe(11)
+    }
+  )
 
   it('advances only the outermost host through nested promotion', () => {
     const rootGraph = createTestRootGraph()

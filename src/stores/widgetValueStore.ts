@@ -130,6 +130,19 @@ export function stripGraphPrefix(scopedId: SerializedNodeId): NodeId | null {
   return parseNodeId(rest)
 }
 
+function moveWidgetReferences(
+  widgets: Iterable<WidgetEntity>,
+  oldId: WidgetId,
+  newId: WidgetId
+): void {
+  for (const { render } of widgets) {
+    if (render.control === oldId) render.control = newId
+    if (render.promotion?.sourceWidgetId === oldId) {
+      render.promotion.sourceWidgetId = newId
+    }
+  }
+}
+
 export const useWidgetValueStore = defineStore('widgetValue', () => {
   const components = useWidgetComponents()
   const graphWidgets = ref(new Map<UUID, Map<WidgetId, WidgetEntity>>())
@@ -565,9 +578,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     widgets.delete(oldId)
     entity.state.name = name
     widgets.set(newId, entity)
-    for (const { render } of widgets.values()) {
-      if (render.control === oldId) render.control = newId
-    }
+    moveWidgetReferences(widgets.values(), oldId, newId)
     components.move(oldId, newId)
     if (index === -1) order.push(newId)
     else order.splice(index, 1, newId)
