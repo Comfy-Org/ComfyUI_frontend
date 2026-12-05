@@ -189,19 +189,32 @@ export function classifyAssetUrl(
   if (!filename) return null
   const kind = getMediaTypeFromFilename(filename)
   if (!isReplyAssetKind(kind)) return null
+  const resolved = resolveAgentAssetUrl(href)
   return {
-    url: resolveAgentAssetUrl(href),
+    url: resolved,
     filename,
     kind,
-    ...viewLocation(url)
+    ...viewLocation(parseUrl(resolved, baseUrl))
   }
 }
 
-/** The subfolder and type a `/view` URL addresses, for compare-pair binding. */
+function isOwnOrigin(url: URL): boolean {
+  const { origin } = window.location
+  return (
+    url.origin === origin ||
+    url.origin === parseUrl(api.apiURL('/view'), origin)?.origin
+  )
+}
+
+/**
+ * The subfolder and type this app's own `/view` route addresses, for
+ * compare-pair binding. Another origin's `/view` gets neither, so it can never
+ * be shown as a run's output.
+ */
 function viewLocation(
-  url: URL
+  url: URL | null
 ): Pick<ReplyAsset, 'subfolder' | 'type'> | Record<string, never> {
-  if (!url.pathname.endsWith('/view')) return {}
+  if (!url?.pathname.endsWith('/view') || !isOwnOrigin(url)) return {}
   const subfolder = url.searchParams.get('subfolder') ?? ''
   const type = url.searchParams.get('type')
   return isResultItemType(type) ? { subfolder, type } : { subfolder }

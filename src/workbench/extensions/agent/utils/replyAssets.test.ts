@@ -376,9 +376,7 @@ describe('classifyAssetUrl', () => {
     expect(classifyAssetUrl(view(filename))).toEqual({
       url: view(filename),
       filename,
-      kind,
-      subfolder: '',
-      type: 'output'
+      kind
     })
   })
 
@@ -432,9 +430,7 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Generated asset',
-        subfolder: '',
-        type: 'output'
+        label: 'Generated asset'
       }
     ])
   })

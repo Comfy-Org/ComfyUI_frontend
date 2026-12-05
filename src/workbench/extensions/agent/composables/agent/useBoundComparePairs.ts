@@ -24,24 +24,29 @@ export const AGENT_TURN_COMPARE_PAIRS: InjectionKey<
   MaybeRefOrGetter<readonly ComparePair[]>
 > = Symbol('agentTurnComparePairs')
 
-/* One HEAD per Before per job start, for the page lifetime (I3). */
+/*
+ * Shares one HEAD between concurrent askers. Only a stale answer is kept: a
+ * file never gets older, while a fresh file can be overwritten and a failed
+ * request can succeed later, so both are asked again on the next mount.
+ */
 const freshnessChecks = new Map<string, Promise<boolean>>()
 
-async function readBeforeFreshness(pair: ComparePair): Promise<boolean> {
+async function readBeforeFreshness(
+  pair: ComparePair
+): Promise<'fresh' | 'stale' | 'unknown'> {
   try {
     const response = await api.fetchApi(compareFileViewQuery(pair.before), {
       method: 'HEAD'
     })
-    return (
-      response.ok &&
-      isBeforeFresh({
-        isCloud: false,
-        lastModified: response.headers.get('Last-Modified'),
-        jobStartedAt: pair.job_started_at
-      })
-    )
+    if (!response.ok) return 'unknown'
+    const fresh = isBeforeFresh({
+      isCloud: false,
+      lastModified: response.headers.get('Last-Modified'),
+      jobStartedAt: pair.job_started_at
+    })
+    return fresh ? 'fresh' : 'stale'
   } catch {
-    return false
+    return 'unknown'
   }
 }
 
@@ -53,7 +58,10 @@ function checkFreshness(pair: ComparePair): Promise<boolean> {
   const key = freshnessKey(pair)
   let check = freshnessChecks.get(key)
   if (!check) {
-    check = readBeforeFreshness(pair)
+    check = readBeforeFreshness(pair).then((verdict) => {
+      if (verdict !== 'stale') freshnessChecks.delete(key)
+      return verdict === 'fresh'
+    })
     freshnessChecks.set(key, check)
   }
   return check

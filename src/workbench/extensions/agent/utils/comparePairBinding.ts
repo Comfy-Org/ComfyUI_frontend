@@ -9,7 +9,13 @@ function fileKey(ref: CompareFileRef): string {
 }
 
 function pairKey(pair: ComparePair): string {
-  return JSON.stringify([fileKey(pair.before), fileKey(pair.after), pair.align])
+  return JSON.stringify([
+    fileKey(pair.before),
+    fileKey(pair.after),
+    pair.align,
+    pair.job_id,
+    pair.job_started_at
+  ])
 }
 
 /**
@@ -40,8 +46,8 @@ export function bindComparePair(
 
 /**
  * Local inputs are mutable paths, so a Before is trusted only when its file
- * was last modified strictly before the job started. Both timestamps have
- * whole-second precision, so a write in the same second as the job start is
+ * was last modified strictly before the job started. `Last-Modified` has
+ * whole-second precision, so the job start is truncated to match: a write in the same second as the job start is
  * ambiguous and fails closed, as does a missing or unparseable header. Cloud
  * inputs are content-addressed and skip the check.
  */
@@ -59,7 +65,7 @@ export function isBeforeFresh({
   const modified = Date.parse(lastModified)
   const started = Date.parse(jobStartedAt)
   if (Number.isNaN(modified) || Number.isNaN(started)) return false
-  return modified < started
+  return modified < Math.floor(started / 1000) * 1000
 }
 
 /** The `/view` query for a file a pair names. */

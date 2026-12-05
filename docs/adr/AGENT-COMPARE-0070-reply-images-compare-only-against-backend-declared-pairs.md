@@ -26,14 +26,15 @@ binds a reply image to a declared pair and renders it; it holds no node
 semantics.**
 
 - **Binding** (`utils/comparePairBinding.ts`): a reply image binds only when
-  its `/view` URL carries an explicit `type`, and exactly one distinct pair from
+  its URL is this app's own `/view` route with an explicit `type`, and exactly one distinct pair from
   the same assistant turn matches its filename + subfolder + type. The same
   pair repeated by two waits on one output counts once; two different pairs
   for one file bind nothing.
 - **Local freshness**: Local inputs are mutable paths. On Local only, the
-  Before's `/view` `Last-Modified` must be no later than `job_started_at`; a
-  missing or unparseable header fails closed. One HEAD per Before per job
-  start, cached for the page. Cloud inputs are content-addressed and skip it.
+  Before's `/view` `Last-Modified` must be earlier than `job_started_at`
+  truncated to whole seconds; a missing or unparseable header fails closed.
+  Only a stale answer is cached: a fresh or failed one is asked again on the
+  next mount. Cloud inputs are content-addressed and skip it.
 - **Alignment**: `align: "exact"` draws Before stretched to the After's frame;
   `align: "cover"` (centre-cropping edits such as Kontext / Qwen) draws Before
   with centred `object-fit: cover`. The tile frame takes the After's aspect so

@@ -142,6 +142,7 @@ function onPointerDown(event: PointerEvent): void {
     event.target.closest('[role="slider"]')
   )
     return
+  if (event.button !== 0) return
   pointers.set(event.pointerId, localPoint(event))
   viewportEl.value?.setPointerCapture(event.pointerId)
 }
@@ -158,7 +159,7 @@ function onPointerMove(event: PointerEvent): void {
     const zoomed = zoomAt(
       view.value,
       view.value.zoom * (after.distance / before.distance),
-      after.mid,
+      before.mid,
       natural.value,
       viewport.value
     )
@@ -233,6 +234,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
           @pointercancel="onPointerUp"
+          @lostpointercapture="onPointerUp"
         >
           <div
             data-testid="agent-compare-transform"

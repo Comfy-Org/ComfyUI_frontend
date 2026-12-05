@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { onBeforeUnmount, provide } from 'vue'
+import { onBeforeUnmount } from 'vue'
 
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { MessagePart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import { AGENT_TURN_COMPARE_PAIRS } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import '@/workbench/extensions/agent/agentPanel.css'
 
@@ -32,14 +31,28 @@ function viewUrl(filename: string): string {
   return `/api/view?filename=${filename}&subfolder=&type=output`
 }
 
-function tool(callId: string, name: string, durationMs: number): MessagePart {
-  return { type: 'tool', callId, name, state: 'done', ok: true, durationMs }
+function tool(
+  callId: string,
+  name: string,
+  durationMs: number,
+  comparePairs?: ComparePair[]
+): MessagePart {
+  return {
+    type: 'tool',
+    callId,
+    name,
+    state: 'done',
+    ok: true,
+    durationMs,
+    comparePairs
+  }
 }
 
 function conversation(
   prompt: string,
   reply: string,
-  image: { alt: string; filename: string }
+  image: { alt: string; filename: string },
+  comparePairs?: ComparePair[]
 ): ConversationEntry[] {
   return [
     { id: toTurnId('user-1'), role: 'user', text: prompt },
@@ -50,7 +63,7 @@ function conversation(
       thinking: false,
       parts: [
         tool('c1', 'run', 1200),
-        tool('c2', 'wait_for_job', 14_000),
+        tool('c2', 'wait_for_job', 14_000, comparePairs),
         {
           type: 'text',
           state: 'done',
@@ -71,10 +84,8 @@ const meta: Meta<typeof AgentPanel> = {
     activeTab: { path: 'workflows/upscale.json', name: 'upscale' }
   },
   decorators: [
-    (_story, context) => ({
+    () => ({
       setup() {
-        const pairs = (context.parameters.comparePairs ?? []) as ComparePair[]
-        provide(AGENT_TURN_COMPARE_PAIRS, pairs)
         onBeforeUnmount(
           installStoryViewRoute(
             {
@@ -98,7 +109,6 @@ type Story = StoryObj<typeof meta>
 export const UpscaleReplyShowsSlider: Story = {
   name: 'Upscale reply shows a before/after slider',
   parameters: {
-    comparePairs: [upscalePair],
     docs: {
       description: {
         story:
@@ -110,7 +120,8 @@ export const UpscaleReplyShowsSlider: Story = {
     entries: conversation(
       'Upscale this photo 4x',
       'Done. I ran the 4× SeedVR2 upscaler on your photo. Drag the divider to compare, or open the inspector to zoom.',
-      { alt: 'Upscaled photo', filename: UPSCALED }
+      { alt: 'Upscaled photo', filename: UPSCALED },
+      [upscalePair]
     )
   }
 }
@@ -118,7 +129,6 @@ export const UpscaleReplyShowsSlider: Story = {
 export const TextToImageReplyStaysPlain: Story = {
   name: 'Text-to-image reply stays a plain tile',
   parameters: {
-    comparePairs: [],
     docs: {
       description: {
         story:

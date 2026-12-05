@@ -69,6 +69,13 @@ describe('bindComparePair', () => {
     ).toEqual(declared)
   })
 
+  it("binds nothing for another origin's /view url", () => {
+    const foreign = classifyAssetUrl(
+      'https://x.com/view?filename=up_00001_.png&subfolder=&type=output'
+    )
+    expect(foreign && bindComparePair(foreign, [pair()])).toBeNull()
+  })
+
   it('binds nothing for a past-job image next to a new run', () => {
     const pastJob = replyImage('filename=up_00000_.png&subfolder=&type=output')
     expect(bindComparePair(pastJob, [pair()])).toBeNull()
@@ -106,6 +113,16 @@ describe('isBeforeFresh', () => {
     expect(isBeforeFresh({ isCloud: false, lastModified, jobStartedAt })).toBe(
       ok
     )
+  })
+
+  it('treats a write in a fractional job start second as ambiguous', () => {
+    expect(
+      isBeforeFresh({
+        isCloud: false,
+        lastModified: 'Fri, 04 Dec 2026 10:00:00 GMT',
+        jobStartedAt: '2026-12-04T10:00:00.500Z'
+      })
+    ).toBe(false)
   })
 
   it('fails closed on an unparseable job start', () => {
