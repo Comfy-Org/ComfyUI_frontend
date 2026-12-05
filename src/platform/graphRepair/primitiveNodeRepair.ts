@@ -1,4 +1,3 @@
-import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -7,42 +6,11 @@ import {
   planPrimitiveNodeConversion
 } from '@/platform/graphRepair/primitiveNodeConversion'
 import type { PrimitiveNodeSkipReason } from '@/platform/graphRepair/primitiveNodeConversion'
+import { reportRepair } from '@/platform/graphRepair/repairReport'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 
 type UnchangedReason = PrimitiveNodeSkipReason | 'failed'
-
-function unchangedSummary(unchanged: UnchangedReason[]): string | undefined {
-  if (!unchanged.length) return undefined
-  const counts = new Map<UnchangedReason, number>()
-  for (const reason of unchanged)
-    counts.set(reason, (counts.get(reason) ?? 0) + 1)
-  const reasons = [...counts]
-    .map(
-      ([reason, count]) =>
-        `${t(`primitiveConversion.reasons.${reason}`)} (${count})`
-    )
-    .join(', ')
-  return t(
-    'primitiveConversion.leftUnchanged',
-    { count: unchanged.length, reasons },
-    unchanged.length
-  )
-}
-
-function report(converted: number, unchanged: UnchangedReason[]) {
-  const toast = useToast()
-  const description = unchangedSummary(unchanged)
-  if (!converted) {
-    if (description)
-      toast.warning(t('primitiveConversion.title'), { description })
-    return
-  }
-  toast.success(
-    t('primitiveConversion.converted', { count: converted }, converted),
-    { description, duration: description ? undefined : 3000 }
-  )
-}
 
 function convertInOneUndoStep(graph: LGraph, nodes: readonly LGraphNode[]) {
   const plan = planPrimitiveNodeConversion(graph, nodes)
@@ -61,12 +29,22 @@ function convertInOneUndoStep(graph: LGraph, nodes: readonly LGraphNode[]) {
       for (const { node } of wasSelected) canvas.deselect(node)
       canvas.selectItems(selected, true)
     }
-    report(converted.length, [
+    const unchanged: UnchangedReason[] = [
       ...plan.skipped.map(({ reason }) => reason),
       ...Array<'failed'>(plan.convertible.length - converted.length).fill(
         'failed'
       )
-    ])
+    ]
+    reportRepair({
+      namespace: 'primitiveConversion',
+      changed: converted.length,
+      changedMessage: t(
+        'primitiveConversion.converted',
+        { count: converted.length },
+        converted.length
+      ),
+      unchanged
+    })
   } finally {
     changeTracker?.afterChange()
   }
