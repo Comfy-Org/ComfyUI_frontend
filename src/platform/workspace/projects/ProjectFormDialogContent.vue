@@ -36,7 +36,7 @@
         v-model="name"
         :placeholder="$t('projects.form.namePlaceholder')"
         :maxlength="NAME_MAX_LENGTH"
-        :disabled="!canEdit"
+        :disabled="!capabilities.can_edit"
         :aria-invalid="failure?.kind === 'name_taken' || undefined"
         :aria-describedby="nameErrorShown ? ERROR_ID : undefined"
         @keydown.enter="onNameEnter"
@@ -52,7 +52,7 @@
         v-model="description"
         :placeholder="$t('projects.form.descriptionPlaceholder')"
         :maxlength="DESCRIPTION_MAX_LENGTH"
-        :disabled="!canEdit"
+        :disabled="!capabilities.can_edit"
       />
     </div>
 
@@ -72,7 +72,7 @@
         :model-value="runOn"
         :options="runOnOptions"
         :accessible-label="$t('projects.form.runOn')"
-        :disabled="!canEditRunOn"
+        :disabled="!capabilities.can_change_run_on"
         @update:model-value="runOn = $event === OWN ? OWN : SHARED"
       >
         <template #icon>
@@ -103,6 +103,7 @@
 <script setup lang="ts">
 import type {
   Project,
+  ProjectCapabilities,
   ProjectMemberInput,
   UpdateProjectRequest
 } from '@comfyorg/ingest-types'
@@ -138,6 +139,14 @@ const NAME_MAX_LENGTH = 80
 const DESCRIPTION_MAX_LENGTH = 500
 const IME_KEY_CODE = 229
 const ERROR_ID = 'project-form-error'
+const CREATOR_CAPABILITIES: ProjectCapabilities = {
+  can_edit: true,
+  can_change_run_on: true
+}
+const FROZEN_CAPABILITIES: ProjectCapabilities = {
+  can_edit: false,
+  can_change_run_on: false
+}
 const BLOCKING_FAILURES: ProjectFailure['kind'][] = [
   'project_frozen',
   'limit_reached',
@@ -210,19 +219,7 @@ const isFrozen = computed(
 const isBlocked = computed(
   () => failure.value !== null && BLOCKING_FAILURES.includes(failure.value.kind)
 )
-const canEdit = computed(
-  () =>
-    project === undefined ||
-    (!isFrozen.value &&
-      !project.is_default &&
-      project.permissions.project === 'write')
-)
-const canEditRunOn = computed(
-  () =>
-    canEdit.value &&
-    (project === undefined ||
-      project.permissions['project.deployments'] === 'write')
-)
+const capabilities = ref(project?.capabilities ?? CREATOR_CAPABILITIES)
 const changes = computed<UpdateProjectRequest>(() => ({
   ...(name.value.trim() !== project?.name.trim() && {
     name: name.value.trim()
@@ -230,14 +227,13 @@ const changes = computed<UpdateProjectRequest>(() => ({
   ...(description.value.trim() !== (project?.description ?? '').trim() && {
     description: description.value.trim()
   }),
-  ...(canEditRunOn.value &&
-    (runOn.value === SHARED) !== (project?.shared_cloud_allowed !== false) && {
-      shared_cloud_allowed: runOn.value === SHARED
-    })
+  ...((runOn.value === SHARED) !==
+    (project?.shared_cloud_allowed !== false) && {
+    shared_cloud_allowed: runOn.value === SHARED
+  })
 }))
 const canSubmit = computed(
   () =>
-    canEdit.value &&
     !isBlocked.value &&
     !saving.value &&
     name.value.trim() !== '' &&
@@ -317,6 +313,9 @@ async function submit() {
   if (!outcome.ok) {
     if (disposed) return
     failure.value = outcome.failure
+    if (outcome.failure.kind === 'project_frozen') {
+      capabilities.value = FROZEN_CAPABILITIES
+    }
     if (outcome.failure.kind === 'not_workspace_member') {
       dropDepartedMembers(outcome.failure.userIds)
     }

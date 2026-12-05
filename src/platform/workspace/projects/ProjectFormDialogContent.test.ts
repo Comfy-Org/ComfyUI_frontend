@@ -468,11 +468,12 @@ describe('ProjectFormDialogContent edit', () => {
     )
   })
 
-  it('lets someone without deployments write rename but not change the machines', async () => {
-    const { 'project.deployments': _omitted, ...withoutDeployments } =
-      projectAsOwner.permissions
+  it('lets someone who may edit but not change Run on rename only', async () => {
     const { user } = renderForm({
-      project: { ...projectAsOwner, permissions: withoutDeployments }
+      project: {
+        ...projectAsOwner,
+        capabilities: { can_edit: true, can_change_run_on: false }
+      }
     })
 
     expect(
@@ -549,14 +550,31 @@ describe('ProjectFormDialogContent edit', () => {
     ).toBeDisabled()
   })
 
-  it('does not let someone without write access edit', () => {
+  it('does not let someone the server says may not edit change anything', () => {
     renderForm({
       project: {
         ...projectAsOwner,
-        permissions: { ...projectAsOwner.permissions, project: 'read' }
+        capabilities: { can_edit: false, can_change_run_on: false }
       }
     })
 
     expect(screen.getByLabelText('projects.form.name')).toBeDisabled()
+    expect(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    ).toBeDisabled()
+  })
+
+  it('lets someone who may only change Run on save that alone', () => {
+    renderForm({
+      project: {
+        ...projectAsOwner,
+        capabilities: { can_edit: false, can_change_run_on: true }
+      }
+    })
+
+    expect(screen.getByLabelText('projects.form.name')).toBeDisabled()
+    expect(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    ).toBeEnabled()
   })
 })
