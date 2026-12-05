@@ -98,6 +98,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const draggedWidth = ref(PANEL_MIN_WIDTH)
   const reservedWorkspaceWidth = ref(SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH)
   const reportedExhaustionIdentity = ref<string | null>(null)
+  const dismissedLowAllowanceIdentities = ref(new Set<string>())
+  const reportedLowAllowanceIdentities = ref(new Set<string>())
   const billingRefreshedAcceptances = ref(0)
   const reportedFreeUseImpression = ref(false)
   const reportedCreditUsageExposure = ref(false)
@@ -598,6 +600,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     flagsSettled,
     comfyAgent,
     reportedExhaustionIdentity,
+    dismissedLowAllowanceIdentities,
+    reportedLowAllowanceIdentities,
     billingRefreshedAcceptances,
     reportedFreeUseImpression,
     reportedCreditUsageExposure,

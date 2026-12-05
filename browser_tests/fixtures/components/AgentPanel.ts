@@ -54,6 +54,7 @@ export class AgentPanel {
   public readonly inlinePaywallCard: Locator
   public readonly loadFailedMessage: Locator
   public readonly loadRetryButton: Locator
+  public readonly lowAllowanceNotice: Locator
   public readonly newChatButton: Locator
   public readonly nodeSelectionBanner: Locator
   public readonly openButton: Locator
@@ -156,6 +157,9 @@ export class AgentPanel {
     )
     this.loadRetryButton = this.dockedPanelShell.getByRole('button', {
       name: enMessages.g.retry
+    })
+    this.lowAllowanceNotice = this.composerStack.getByRole('status', {
+      name: enMessages.agent.lowAllowanceNoticeLabel
     })
     this.newChatButton = this.root.locator('header').getByRole('button', {
       name: enMessages.agent.newChat,

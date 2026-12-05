@@ -120,6 +120,11 @@ import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
+import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
+import {
+  AGENT_LOW_ALLOWANCE_CENTS,
+  isAgentAllowanceLow
+} from './agentLowAllowance'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -215,7 +220,8 @@ import {
   UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
-  toAgentPaywallReason
+  toAgentPaywallReason,
+  toAgentPaywallRemediation
 } from './services/agent/agentPaywallPresentation'
 import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { CanvasConfirmation } from './services/agent/agentEventTransport'
@@ -291,7 +297,10 @@ const {
   type: billingType,
   billingStatus,
   canAccessSubscriptionFeatures,
-  fetchStatus: refreshBillingStatus
+  balance: billingBalance,
+  fetchStatus: refreshBillingStatus,
+  fetchStatusFresh: refreshFreshBillingStatus,
+  fetchBalance: refreshBillingBalance
 } = useBillingContext()
 const conversationStore = useAgentConversationStore()
 const history = useAgentChatHistoryStore()
@@ -1749,11 +1758,29 @@ const canvasEmptyAfterTurn = computed(
     boundCanvasNodeCount.value === 0
 )
 
-function refreshAgentBillingStatus(): void {
-  void refreshBillingStatus().catch((error: unknown) => {
+async function refreshAgentBillingAfterTurn(): Promise<void> {
+  const identity = billingIdentity.value
+  const hadFreeAllowance = freeUseGrantActive.value
+  const statusAdopted = await refreshFreshBillingStatus?.({
+    fresh: true
+  }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
       errorType: 'error_refreshing_agent_billing_status'
+    })
+    return false
+  })
+  // When the status read fails or is superseded, use the pre-read grant to
+  // decide whether to refresh the balance for this workspace.
+  if (identity !== billingIdentity.value) return
+  const shouldReadBalance = statusAdopted
+    ? freeUseGrantActive.value && subscription.value?.hasFunds === false
+    : hadFreeAllowance
+  if (!shouldReadBalance) return
+  await refreshBillingBalance({ fresh: true }).catch((error: unknown) => {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'error_refreshing_agent_billing_balance'
     })
   })
 }
@@ -1778,7 +1805,7 @@ watch(
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      if (billingType.value === 'workspace') refreshAgentBillingStatus()
+      if (billingType.value === 'workspace') void refreshAgentBillingAfterTurn()
     }
   },
   { immediate: true, flush: 'sync' }
@@ -2263,8 +2290,61 @@ const freeUseGrantActive = computed(
     subscription.value.agentScopedHasFunds === true
 )
 
+/**
+ * The free Agent allowance is still drawable but below one typical turn, and
+ * no shared credits back it, so the next request may be refused partway.
+ */
+const agentAllowanceLow = computed(
+  () =>
+    consentAccepted.value &&
+    billingType.value === 'workspace' &&
+    capabilityReadSettled.value &&
+    freeUseGrantActive.value &&
+    subscription.value?.hasFunds === false &&
+    isAgentAllowanceLow(billingBalance.value?.agentScopedBalanceCents)
+)
+const showLowAllowanceNotice = computed(
+  () =>
+    agentAllowanceLow.value &&
+    !agentPanelStore.dismissedLowAllowanceIdentities.has(
+      billingIdentity.value
+    ) &&
+    !unresolvedPaywallPending.value &&
+    !showStandingPaywall.value
+)
+watch(
+  [billingIdentity, () => billingBalance.value?.agentScopedBalanceCents],
+  ([identity, cents]) => {
+    if (cents === undefined || cents < AGENT_LOW_ALLOWANCE_CENTS) return
+    agentPanelStore.dismissedLowAllowanceIdentities.delete(identity)
+    agentPanelStore.reportedLowAllowanceIdentities.delete(identity)
+  },
+  { immediate: true }
+)
+const lowAllowanceRemediation = computed(() =>
+  toAgentPaywallRemediation(paywallPresentation.value)
+)
+function onDismissLowAllowanceNotice(): void {
+  agentPanelStore.dismissedLowAllowanceIdentities.add(billingIdentity.value)
+}
+function onLowAllowanceNoticeShown(): void {
+  if (agentPanelStore.reportedLowAllowanceIdentities.has(billingIdentity.value))
+    return
+  const telemetry = useTelemetry()
+  if (!telemetry) return
+  agentPanelStore.reportedLowAllowanceIdentities.add(billingIdentity.value)
+  telemetry.trackAgentPaywallShown({
+    reason: snapshotAuthoritative.value
+      ? toAgentPaywallReason(paywallPresentation.value)
+      : 'unknown',
+    surface: 'low_allowance'
+  })
+}
+
 const freeUsePlacement = computed(() =>
-  !freeUseGrantActive.value || unresolvedPaywallPending.value
+  !freeUseGrantActive.value ||
+  unresolvedPaywallPending.value ||
+  agentAllowanceLow.value
     ? 'control'
     : freeUseVariant.value
 )
@@ -4246,6 +4326,14 @@ watch(
           data-testid="agent-credit-transition-notice"
           @shown="onCreditTransitionNoticeShown"
           @dismiss="onDismissCreditTransitionNotice"
+        />
+        <AgentLowAllowanceNotice
+          :visible="showLowAllowanceNotice"
+          data-testid="agent-low-allowance-notice"
+          :remediation="lowAllowanceRemediation"
+          @action="onPaywallAction($event, 'low_allowance')"
+          @shown="onLowAllowanceNoticeShown"
+          @dismiss="onDismissLowAllowanceNotice"
         />
       </template>
     </AgentPanel>
