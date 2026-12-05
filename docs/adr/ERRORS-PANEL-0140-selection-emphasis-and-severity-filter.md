@@ -27,10 +27,14 @@ Set-valued computed so watchers fire only on membership changes.
 
 Severity totals are workflow-wide, not search-scoped, so a search that empties
 one severity does not disable an engaged filter. The filter only releases
-itself when a hidden severity gains a member; it never auto-selects, and an
-unchanged selection does not release it. The empty-state block keeps the chips
+itself when a hidden severity gains a member, when the active severity has no
+members left, or when a changed selection emphasises groups of the hidden
+severity; it never auto-selects, and an unchanged selection does not release
+it. The empty-state block keeps the chips
 mounted so they remain the release control. The context strip is a status
-line with workflow-wide numbers, never search-filtered.
+line, never search-filtered: under selection emphasis it shows the selected
+node count and their error count (`selectedNodeCount`,
+`selectionErrorCount`), and otherwise workflow-wide numbers.
 
 ### Copy and styling
 

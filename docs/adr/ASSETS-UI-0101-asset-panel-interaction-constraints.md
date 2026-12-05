@@ -25,7 +25,8 @@ of code comments when the repository adopted a no-comments policy.
 - **`useAssetGridSelection.isPointerInsidePanel`**: `useElementHover` latches
   false when the selection bar under the cursor unmounts on "deselect all", so
   Ctrl/Cmd+A checks the live pointer against the panel rect instead.
-- **`useAssetsUrlLoader`**: `?assets=1` opens the panel so external surfaces
+- **`useAssetsUrlLoader`**: on Cloud only (`useUrlActionLoaders` creates it
+  through `useIfCloud`), `?assets=1` opens the panel so external surfaces
   (comfy.org) can deep-link to the library; any other value is stripped and
   ignored. The tab is assigned, not toggled, so a visitor who already had it
   open keeps it open. The loader resolves after the strip lands so the next URL

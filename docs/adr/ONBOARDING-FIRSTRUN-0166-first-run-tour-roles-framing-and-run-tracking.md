@@ -65,14 +65,14 @@ Unpinned graphs (shared workflows, uncurated template links) get roles from heur
 - A refused submission gets no prompt_id, and account preconditions (sign-in, subscription, credits) are kept out of the error stores by `ComfyApp.queuePrompt`. Only acceptance gets a deadline (`ACCEPT_DEADLINE_MS`), not the run.
 - Acceptance arrives on the queuePrompt response, not the socket, so it disarms the deadline even while the socket is down, and the longer `OFFLINE_GRACE_MS` handles connection loss. Only the first reconnect attempt owns the offline deadline, so repeated `reconnecting` events do not leave timers that one `reconnected` cannot clear.
 - Losing acceptance fails a generating run. Two paths drop a job without writing an outcome: a cloud job cancelled before a worker picks it up, and `handleServiceLevelError` ("Job has stagnated"), which records a prompt error but leaves `running` in `workflowStatus`. The mid-run credits path does not need this: `handleAccountPreconditionError` clears the status (#15161).
-- Only a transition into `running` sets `generating`. The status source re-evaluates whenever `mutateStatus` replaces the map for any workflow, so re-reading a stale `running` would put the card back to "your result lands right here" after the run has failed.
+- In the status watcher, only a transition into `running` sets `generating`; a Run click also sets it directly. The status source re-evaluates whenever `mutateStatus` replaces the map for any workflow, so re-reading a stale `running` would put the card back to "your result lands right here" after the run has failed.
 - A finished run leaves the queue in the same flush that reports its terminal status. The terminal branches overwrite unconditionally, so the outcome wins whichever watcher runs first.
 
 ### Nudge (`FirstRunTourNudge`)
 
 - Every ending arms the nudge, because every ending should leave the user somewhere to go next. Only a tour walked to the end gets congratulation copy; other endings point at the templates.
 - The nudge appears after `APPEAR_DELAY_MS` so the finished workflow is seen first, and waits for a clear screen because it sits below the modal stack.
-- Both nudge telemetry events carry how the tour ended, so a conversion from a finished tour and one from a tour that never started can be told apart.
+- Both nudge telemetry events carry `tour_completed`, so a conversion from a finished tour can be told apart from one after any incomplete ending; the field does not say how an incomplete tour ended.
 
 ## Consequences
 

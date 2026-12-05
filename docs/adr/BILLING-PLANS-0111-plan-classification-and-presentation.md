@@ -12,13 +12,13 @@ Billing surfaces (pricing table, subscription panel, banners, credits tile, memb
 
 ## Decision
 
-### Plan selection stays in the app
+### Plan selection stays out of billing-web
 
-The avatar menu always opens the in-app pricing table, whatever `hosted_billing_destination` says. billing-web's `/v1/pricing` has no personal/team tabs, cycle toggle or credit slider, and rejects per-credit Team plans. Only checkout, started from a Subscribe click inside the table, hands off to billing-web. The pricing step is kept mounted (`v-show`) so plan, cycle and credit stop survive a trip to the confirm step and back.
+The avatar menu never sends plan selection to billing-web, whatever `hosted_billing_destination` says. billing-web's `/v1/pricing` has no personal/team tabs, cycle toggle or credit slider, and rejects per-credit Team plans. The menu calls `showPricingTable`, which opens the platform Plans page (`openPlatformPlans`); with `billingNewUxEnabled` it hands off there only, offering a link dialog if the tab is blocked, and without the flag it falls back to the in-app pricing table when the tab is blocked or a checkout is resuming. Only checkout, started from a Subscribe click inside the table, hands off to billing-web. The pricing step is kept mounted (`v-show`) so plan, cycle and credit stop survive a trip to the confirm step and back.
 
 ### Capabilities decide lifecycle actions
 
-Reactivate, cancel and catalog actions follow the server capabilities alone; billing-api `hideLifecycleCapabilities` closes them for sales-managed tiers and the client adds no guard on top. In `UnifiedPricingTable` each catalog asks whether any billing write reaching it is permitted, because mapping cards to single capabilities would be client policy the response gives no basis for. An unresolved capability snapshot is not a denial: the CTA stays live and the checkout endpoint answers. Whether a card is the current plan describes the card, not permission, so it stays a client check. An ended subscription still reports its slug, tier and credit stop, so it is buyable again and its stop is not proof of something to resume.
+Reactivate, cancel and catalog actions follow the server capabilities alone; billing-api `hideLifecycleCapabilities` closes them for sales-managed tiers and the client adds no guard on top, except that `canCancelPlan` also hides cancel on the free tier and, on the legacy billing path, still checks lifecycle permission, subscription state and the sales-managed tier itself. In `UnifiedPricingTable` each catalog asks whether any billing write reaching it is permitted, because mapping cards to single capabilities would be client policy the response gives no basis for. An unresolved capability snapshot is not a denial: the CTA stays live and the checkout endpoint answers. Whether a card is the current plan describes the card, not permission, so it stays a client check. An ended subscription still reports its slug, tier and credit stop, so it is buyable again and its stop is not proof of something to resume.
 
 ### Tier classification (`tierPricing`)
 

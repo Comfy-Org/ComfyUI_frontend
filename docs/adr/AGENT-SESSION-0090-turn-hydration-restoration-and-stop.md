@@ -84,7 +84,7 @@ Accepted
 - `answerAsk` refuses to POST without `activeTurnId`, so recovery restores both the card and the turn identity.
 - No code path may approve a run on the user's behalf, whatever the stored preference says.
 - A REST 403 report is deduplicated per session.
-- A tool call's displayed state is held at `streaming` until the canvas catches up (`shouldAwaitCanvasSync` and `notifyCanvasCaughtUp`), bounded by `STALE_AFTER_MS`. This mirrors the doc lifecycle's catch-up probe but is a separate signal. A catch-up that arrives before the terminal frame must not strand the row.
+- A successful tool call that can mutate the canvas has its displayed state held at `streaming` until the canvas catches up (`canvasConfirmation` and `notifyCanvasCaughtUp`), bounded by `STALE_AFTER_MS`. Failed and non-mutating calls settle at once (AGENT-TRANSPORT-0092). This mirrors the doc lifecycle's catch-up probe but is a separate signal. A catch-up that arrives before the terminal frame must not strand the row.
 - While a REST-rebuilt turn has no parts, the live row shows `thinking`. A resumed turn with parts shows `working`.
 - The turn's `draft` is the agent's only picture of the canvas for its first read, so it must match what the user sees.
 - A selected tab with no cloud id is sent as `current_tab_unbound` with its draft, so the server mints a workflow for that tab instead of falling back to the thread's previous one. On any viewport, the agent follows the tab on screen and never silently retargets to another saved workflow.

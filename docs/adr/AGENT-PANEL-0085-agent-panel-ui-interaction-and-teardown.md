@@ -38,7 +38,7 @@ The Agent panel composition root, its components, onboarding coach and small uti
 
 ### Interaction and teardown rules
 
-**Teardown steps are contained.** Each unmount step catches and reports its own failure. If a step throws into Vue's error handling, Vue re-throws out of `invokeArrayFns` and skips the remaining hooks and the rest of `unmountComponent`. The reporter is the only part outside its own try/catch, so a telemetry sink torn down before the panel must not stop the remaining releases.
+**Teardown steps are contained.** Each unmount step catches and reports its own failure. If a step throws into Vue's error handling, Vue re-throws out of `invokeArrayFns` and skips the remaining hooks and the rest of `unmountComponent`. The reporter call has its own nested try/catch, so a telemetry sink torn down before the panel does not stop the remaining releases.
 
 **Escape stops a run after a mouse Send.** In Chrome, clicking Send moves focus onto the button, so Escape never reaches the editor-scoped keydown handler. Safari and Firefox do not move focus. A registered Escape override, consulted by `keybindHandler`, covers both cases.
 

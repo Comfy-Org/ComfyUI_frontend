@@ -246,7 +246,9 @@ invalid-consent red is the destructive palette step nearest Figma's `#f87171`.
   own the outcome.
 - **Identity (`billingWebTelemetry.ts`).** PostHog identity lives in a cookie
   that every `*.comfy.org` page shares. The app identifies only when the cookie
-  does not already name the user, and signs out only a user it set itself.
+  does not already name the user, and signs out only a user who signed in on
+  this page, including one the cookie already named, so a visitor never signed
+  in here keeps the identity another page set.
   PostHog stamps `$feature/<flag>` only after flags load, so events wait for the
   load (bounded) to stay in the rollout cohort. Exit events are sent after
   PostHog drains its queue on `pagehide`. The RUM user is the opaque uid only.

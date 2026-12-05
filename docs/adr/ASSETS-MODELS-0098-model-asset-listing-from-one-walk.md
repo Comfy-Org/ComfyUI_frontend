@@ -21,6 +21,8 @@ repository adopted a no-comments policy.
   by `model_type:` tags is grouped by those alone, so a leftover bare-tag twin
   cannot cross-list it. Which folders show is decided by `/experiment/models`.
   Models with no category are dropped with a warning, not hidden silently.
+  The walk (`walkAssetPages`) stops at a fixed batch backstop and returns the
+  truncated listing with a warning, so buckets are complete only below it.
 - **Private-only walk**: the walk excludes public assets, matching the legacy
   per-folder listing it replaced; the local sidebar never showed
   public/community assets.

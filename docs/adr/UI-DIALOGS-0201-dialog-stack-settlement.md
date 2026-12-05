@@ -12,10 +12,10 @@ Accepted
 
 ## Decision
 
-- Prompts sharing a key are serialised FIFO per key so every caller's promise settles; distinct keys stay concurrent. A flow that must survive an open shared prompt passes its own key.
+- Prompts sharing a key are serialised FIFO per key so every caller's promise settles; distinct keys stay concurrent. A flow that must survive an open shared prompt passes its own key. A prompt key must not match a non-prompt dialog's key (such as `global-error`): `showDialog` would raise that open dialog without attaching the prompt's resolver, and the promise would never settle.
 - `onRemoved` fires exactly once when a dialog leaves the stack for any reason, including the 10-dialog cap eviction; promise settlement belongs there. `onClose` carries user-intent side effects and never fires on eviction. Removal matches by identity because reentrant callbacks can replace a dialog under the same key, and the active key falls back only if its dialog is gone.
 - Extension dialogs are prefixed `extension-` so they cannot collide with internal dialogs.
 
 ## Consequences
 
-No prompt promise can hang; new dialogs must settle in `onRemoved`.
+No prompt promise can hang while prompt keys stay distinct from non-prompt dialog keys; new dialogs must settle in `onRemoved`.

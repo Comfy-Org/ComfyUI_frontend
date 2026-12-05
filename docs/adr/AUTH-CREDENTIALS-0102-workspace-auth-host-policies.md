@@ -40,7 +40,7 @@ An API-key session is bound to one server-resolved workspace, and a Desktop buil
 
 ### Reactive 401 re-mint (`remintRetry`)
 
-A cloud `fetch` or axios request that gets a 401 re-mints once and retries exactly once; a persistent 401 or a failed re-mint returns the original response, with no loop. A one-shot stream body cannot be replayed and is not retried. The axios path clones the config so the new bearer never leaks into a caller's reference.
+A cloud `fetch` or axios request that gets a 401 re-mints once and retries exactly once; a persistent 401 surfaces the retry's response (fetch) or the retry's error (axios), and a failed re-mint surfaces the original 401, with no loop. A one-shot stream body cannot be replayed and is not retried. The axios path clones the config so the new bearer never leaks into a caller's reference.
 
 ### Auth telemetry tags (`authRejection`)
 

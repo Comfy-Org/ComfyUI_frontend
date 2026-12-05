@@ -51,6 +51,6 @@ to the kilobyte-scale payload the telemetry measures.
 
 ## Consequences
 
-- Two tabs on the same workspace keep separate pointers but share drafts.
+- Two tabs on the same workspace share drafts and keep separate pointers while each tab's sessionStorage pointers last. A tab that falls back to the localStorage copy restores whichever tab wrote it last.
 - A browser restart restores the last written tab state.
 - Any new storage read that depends on the workspace must read it fresh.

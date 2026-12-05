@@ -32,7 +32,7 @@ Strokes use the centripetal Catmull-Rom variant (alpha 0.5), which avoids the lo
 
 #### Keyboard capture (`useKeyboard`)
 
-Key listeners register in the capture phase. The editor root stops keydown propagation and the dialog's focus trap keeps focus on an in-editor input, so a bubble-phase listener would never see undo, redo or the space-pan key.
+The `keydown` listener registers in the capture phase; `keyup` registers in the bubble phase. The editor root stops keydown propagation and the dialog's focus trap keeps focus on an in-editor input, so a bubble-phase listener would never see undo, redo or the space-pan key.
 
 ## Consequences
 

@@ -20,8 +20,8 @@ Scoped layout keys are `<graphId>:<localId>`. A graph id is a UUID, which never 
 
 #### Version counters
 
-- `layoutVersion` changes when the Yjs node, link, and reroute maps change. Link and reroute geometry live in plain Maps that change without bumping it, so anything that derives geometry keyed on it must read that geometry from this store. It is a per-peer counter, not a CRDT document version, and cannot be compared across peers.
-- `nodeGeometryVersion` changes only when a node is added or removed or its position, size, or bounds is written. `setNodeZIndex` runs on every widget pointerdown, so geometry-derived consumers key on this counter rather than `layoutVersion`. It comes from `observeDeep`, so it also covers nested field writes and remote updates applied through `applyUpdate`.
+- `layoutVersion` changes when the Yjs node, group, and reroute maps change. There is no Yjs link map: link geometry lives in a plain Map that changes without bumping it, so a cache keyed only on `layoutVersion` needs a separate invalidation source for link geometry. It is a per-peer counter, not a CRDT document version, and cannot be compared across peers.
+- `nodeGeometryVersion` changes only when a node is added or removed or its position, size, or bounds is written. `setNodeZIndex` runs on every widget pointerdown, so geometry-derived consumers key on this counter rather than `layoutVersion`. It comes from `observeDeep`, so it also covers nested field writes.
 - Version bumps and node-ref triggers happen in the Yjs observers, not in `finalizeOperation`, so local and remote updates follow the same path.
 - `nodeCount` reads `ynodes.size`. Callers that need only a count use it instead of `getAllNodes()`, which rebuilds the whole layout map.
 

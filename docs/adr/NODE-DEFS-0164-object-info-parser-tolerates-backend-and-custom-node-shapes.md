@@ -15,7 +15,7 @@ Accepted
 - Input spec tuples may omit options because the backend serialises `("IMAGE",)` as `["IMAGE"]` (`zInputSpecTuple`).
 - Numeric inputs accept a list default because many node authors pass lists through INT/FLOAT inputs.
 - `input.hidden` is accepted as an arbitrary record: the frontend does not use it, but custom nodes pass values through it.
-- Remote widget `min` is optional although the backend declares it mandatory with a minimum of 1.
+- The autogrow template `min` (`zAutogrowOptions`, `template.min`) is optional although the backend declares it mandatory with a minimum of 1.
 - V2 CHART inputs carry `chartType`, because `type` is the discriminator key (`transformInputSpecV1ToV2`).
 - A bare `[COMFY_DYNAMICCOMBO_V3, undefined]` tuple migrates to an empty options list; synthetic subgraph-blueprint node definitions produce it.
 - `zDynamicComboSpecV2` leaves `options` unvalidated so one malformed option does not discard its siblings; consumers validate each with `zDynamicComboOption`.

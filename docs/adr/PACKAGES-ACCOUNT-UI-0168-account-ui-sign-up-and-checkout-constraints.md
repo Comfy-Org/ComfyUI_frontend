@@ -29,7 +29,7 @@ Accepted
 ### Stripe payment form (`billing/stripe/StripePaymentForm.vue`, `billing/stripe/index.ts`, `billing/checkout/CheckoutSubscribeConfirm.vue`, `billing/checkout/CheckoutTransitionConfirm.vue`)
 
 - The Stripe surface is its own entry point so a host that wants only the composables never installs `@stripe/stripe-js`.
-- Stripe Elements are configured once on mount from amount and currency; mounting before the quote arrives latches the "payment options are unavailable" error, so the confirm waits for the quote.
+- Stripe Elements are created on mount from amount and currency, and `elements.update` follows later changes to either. A failed creation latches the "payment options are unavailable" error; that includes a missing publishable key or payment-method configuration id and mounting before the quote arrives, so the confirm waits for the quote.
 - The Address Element is the single billing-address source; the card's own address fields are disabled so the issuer never receives an address that contradicts the one collected for AVS.
 - Stripe's card mandate text is disabled because the host's terms note carries the recurring-charge authorization.
 - No confirmation token is emitted after unmount, because the customer may have left the checkout while the token was minting and a confirm would charge them.

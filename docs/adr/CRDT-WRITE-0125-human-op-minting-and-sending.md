@@ -28,7 +28,7 @@ Local edits are minted into semantic operations (`docOpMinter`), enveloped (`opE
 - Each op is serialized once at admission; the wire form and envelope are captured then, so a stateful `toJSON` cannot change what is sent. Serialization failures settle at admission.
 - Admission is synchronous and delivery deferred to end of tick, so retargeting cannot change pinned identity while N-node edits still batch.
 - One in-flight batch, FIFO. Re-entrant admissions are queued behind the current one to keep base_version order.
-- The bound workflow is re-read before every send; an unbound batch settles `unconfirmed` (if transmitted) or `undeliverable`. While the tab is inactive the sender parks instead. `abortIfUnbound` is for earlier unbind signals, not reconnect. `abortAll` on `doc_reset` because the draft that caused it already carries the ops.
+- The bound workflow is re-read before every send; an unbound batch settles `unconfirmed` (if transmitted) or `undeliverable`. While the tab is inactive the sender parks instead. `abortIfUnbound` settles only when the workflow binding has changed, so callers with an earlier unbind signal (a refused resubscribe, a retarget) call it at once; after a credential refusal's `transport.reconnect()`, which re-binds the same id, it is a no-op. `abortAll` on `doc_reset` because the draft that caused it already carries the ops.
 - A Lamport cursor per workflow, reset only by that doc's reset, because the observed sequence reads 0 between subscribe and ack.
 
 ### Widget form

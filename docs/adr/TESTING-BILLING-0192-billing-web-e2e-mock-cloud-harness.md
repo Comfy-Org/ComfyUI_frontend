@@ -29,9 +29,11 @@ no-comments policy. Live coverage is in ADR-TESTING-BILLING-0031.
   `/features` read, as Cloud does.
 - **Known blind spots.** In Chromium, Playwright auto-fulfils CORS preflights
   for routed requests, so the suite cannot catch a Cloud allow-list gap such as
-  a missing `Idempotency-Key` in `Access-Control-Allow-Headers`. The live test
-  plan covers that. Playwright's Chromium disables the back-forward cache, so
-  restores are simulated by dispatching `pageshow` with `persisted: true`.
+  a missing `Idempotency-Key` in `Access-Control-Allow-Headers`. The live smoke
+  test in ADR-TESTING-BILLING-0031 covers only sign-in and billing reads, so
+  this checkout preflight gap still needs live or manual coverage.
+  Playwright's Chromium disables the back-forward cache, so restores are
+  simulated by dispatching `pageshow` with `persisted: true`.
 - **Timing.** The fast-backoff deadline sits above the 8 s poll backoff cap and
   well below the 30 s parked cadence.
 

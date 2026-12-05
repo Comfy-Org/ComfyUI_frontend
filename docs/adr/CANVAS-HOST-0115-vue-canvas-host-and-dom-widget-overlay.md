@@ -18,9 +18,12 @@ no-comments policy.
 ### DOM widget positioning
 
 `lgCanvas.ds.offset`, `ds.scale` and `node.renderArea` are plain non-reactive
-values. `DomWidgets.vue` compares them with the last frame (`lastViewport`)
-and assigns `widgetState.pos` a new array only when they change; an unchanged
-frame keeps the same array identity so downstream watchers do not rerun. In
+values. `DomWidgets.vue` compares the viewport with the last frame
+(`lastViewport`) and the first selected node and its `renderArea` with
+`lastSelected`, and assigns `widgetState.pos` a new array only when the
+viewport or selection changed or the widget's computed coordinates differ; an
+unchanged frame keeps the same array identity so downstream watchers do not
+rerun. In
 `DomWidget.vue`, visibility transitions (for example LOD low-quality flipping)
 also rerun positioning, because an invisible widget's state is not updated
 while hidden and must be repositioned against the current viewport when it

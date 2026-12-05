@@ -34,7 +34,9 @@ the validation resolver.
 #### Runtime matching (`runtimeErrorMatcher`)
 
 Runtime errors share generic exception labels, so targeted matches use narrow,
-stable messages and are exact or prefix matches only. Rules are ordered: the
+stable messages, matched exactly or by prefix where possible. Some signatures,
+such as GPU out-of-memory and content rejection, use `message.includes` and can
+match text in the middle of a message. Rules are ordered: the
 first match wins, so narrow user-actionable signatures come before broad
 fallbacks. Messages that embed a validation response body are left to the more
 specific parser.

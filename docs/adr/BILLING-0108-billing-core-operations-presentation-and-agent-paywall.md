@@ -33,7 +33,7 @@ These records were moved out of code comments when the repository adopted a no-c
 
 - The transport returns any HTTP status as `ok`; only a failure with no response is an error, so status-to-code mapping lives in one place.
 - `BillingSession` is a `Pick` of the session client because the identity seam is contravariant in the user type; requiring the full client would reject hosts with a more specific user.
-- The session transport mirrors the cloud app's `attachUnifiedRemintInterceptor` (re-mint once, retry once) with two deliberate differences: the retry is gated on an idempotency key, not a replayable body, because a write the backend does not deduplicate must never be replayed; and scope comes from the minted credential, so a response that arrives after a workspace switch or sign-out is `SUPERSEDED`.
+- The session transport mirrors the cloud app's `attachUnifiedRemintInterceptor` (re-mint once, retry once) with two deliberate differences: a GET is always retried, but a write is retried only with an idempotency key, not a replayable body, because a write the backend does not deduplicate must never be replayed; and scope comes from the minted credential, so a response that arrives after a workspace switch or sign-out is `SUPERSEDED`.
 - An idempotency key both lets the backend deduplicate a write and makes the 401 retry safe.
 - The credentialed transport (BFF or cookie host) never holds a credential, so it never retries a 401. Without a web session it sends no CSRF header; the JSON content type makes every request non-simple, so cross-site callers must pass a preflight. That protection depends on the cookie's `SameSite` and the backend CORS allowlist, which this code does not enforce; sending a CORS-simple request from it removes the protection. With a web session, a `csrf_invalid` refusal is retried once after re-reading the session, only for the same user, because the server refused before acting.
 - An undefined scope from a scope source means the scope is gone (sign-out or teardown), not "still minting", so it supersedes the response.
@@ -83,7 +83,7 @@ The core needs only user, workspace, role and change notifications. A browser ho
 - One poll per record at a time; a wake mid-poll joins it. Polls are bound to the record, not the id, so an id re-adopted after supersession starts its own observation.
 - An id is observed afresh once the tab stops learning about it (budget exhausted or scope left). One parked for reconciliation, or a success whose credits are still landing, is re-observed only for a caller reading settled operations.
 - A resumed operation with no served link is announced by its first status, not before, so a checkout parked on a card is not announced as processing for a poll.
-- A completed challenge is read back at once. A failed challenge is not a verdict on the payment, since the server may have seen it succeed, so observation continues on the parked cadence.
+- A completed challenge is read back at once. A failed challenge is not a verdict on the payment, since the server may have seen it succeed, so observation continues. `nextPollDelayMs` does not park it directly: it backs off on the capped short cadence and reaches the parked cadence only through the actionless-wait rule below.
 
 #### Policy (`operationPolicy.ts`)
 
@@ -107,7 +107,7 @@ The pointer lives in host-supplied tab-local storage (`sessionStorage` in a brow
 - No command decides for the server whether a transition is allowed (`packages/account-core/docs/billing-command-eligibility.md`). A server code is trusted as state only from a 4xx; a 5xx echoing it is an upstream failure.
 - `previewSubscribe` and `saveAutoTopUp` send no idempotency key, so a stale token surfaces as a reported failure rather than a replay.
 - The hosted top-up checkout has no operation to observe: the purchase happens on the provider page and credits land through a webhook, so it resolves as soon as the session exists and completion is learned from the host's return plus a balance watch. The SDK never fabricates an operation id.
-- The balance watch reads at 0, 2, 5, 10 and 20 s because the webhook usually lands just after the return. Past the run cap a wake still reads once, because the return after the real payment must always read.
+- The balance watch waits 0, 2, 5, 10 and 20 s before successive reads, each gap counted from the previous read, because the webhook usually lands just after the return. Past the run cap a wake still reads once, because the return after the real payment must always read.
 - Cloud honours a scoped-session bearer for an operation outcome read for a while after the session expires, so `readOperationOutcome` sends that bearer alone without cookies.
 
 ### Presentation copy and payment projection
@@ -134,7 +134,7 @@ The `opening` step records whether a browser tab was reserved inside the click, 
 ## Consequences
 
 - A new billing read gets scope fencing, request sharing and publish rules by building on `createScopedReader`; it must not reimplement them.
-- The session transport and `src/platform/auth/unified/remintRetry.ts` implement the same retry policy and must be changed together until the cloud app consumes the package transport.
+- The session transport and `src/platform/auth/unified/remintRetry.ts` share the re-mint-once, retry-once policy apart from the two differences listed under Transport; the shared part must be changed together, and the differences kept, until the cloud app consumes the package transport.
 - Hosts using the credentialed transport must keep the backend CORS allowlist and cookie `SameSite` in place; the transport does not defend against CSRF on its own.
 - Changing poll cadence or budgets here diverges the SDK rail from the cloud app's legacy rail; change both or migrate the legacy rail first.
 - Hosts must supply tab-local pointer storage to survive reloads; without it nothing is recovered.
