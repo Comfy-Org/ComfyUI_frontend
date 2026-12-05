@@ -42,7 +42,6 @@ const REPEAT_SIGN_IN_REFUSAL_WINDOW_MS = 10 * 60 * 1000
 
 let lastSignedInRefusalAt = Number.NEGATIVE_INFINITY
 
-/** A signed-in user's first refusal is a stale run token; a repeat within the window needs a real sign-in. */
 function claimSignedInRetry(): boolean {
   if (!useAuthStore().isAuthenticated) return false
   const now = Date.now()
