@@ -325,6 +325,18 @@ describe('WorkflowNeedsDeploymentCard', () => {
     ])
   })
 
+  it('counts the Create offer as shown only once the check answers', async () => {
+    renderCard({ checked: { production: null } })
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ surface: 'dialog', offer: 'create', basis: 'check' }]
+    ])
+  })
+
   it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {
     renderCard({
       checked: {
