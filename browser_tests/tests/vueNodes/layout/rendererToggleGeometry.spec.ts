@@ -75,7 +75,7 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
   })
 
   test(
-    'keeps the subgraph input node on its panel across a renderer toggle',
+    'keeps the subgraph IO nodes on their panels across a renderer toggle',
     { tag: ['@subgraph'] },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
@@ -83,17 +83,18 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
       await comfyPage.vueNodes.enterSubgraph('2')
       const { subgraph } = comfyPage
       await expect(subgraph.inputPanel).toBeVisible()
-      await subgraph.expectInputNodeOnPanel('in Vue nodes')
+      await expect(subgraph.outputPanel).toBeVisible()
+      await subgraph.expectIoNodesOnPanels('in Vue nodes')
 
       await comfyPage.menu.topbar.setVueNodesEnabled(false)
       await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
       await comfyPage.nextFrame()
-      await subgraph.expectInputNodeOnPanel('after switching to legacy')
+      await subgraph.expectIoNodesOnPanels('after switching to legacy')
 
       await comfyPage.menu.topbar.setVueNodesEnabled(true)
       await expect(comfyPage.vueNodes.nodes).not.toHaveCount(0)
       await comfyPage.nextFrame()
-      await subgraph.expectInputNodeOnPanel('after switching back to Vue')
+      await subgraph.expectIoNodesOnPanels('after switching back to Vue')
     }
   )
 

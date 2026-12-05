@@ -50,6 +50,7 @@ type SubgraphDefinitionInventory = SubgraphDefinitionRow[]
 export class SubgraphHelper {
   public readonly editor: SubgraphEditor
   public readonly inputPanel: Locator
+  public readonly outputPanel: Locator
   public readonly inputPorts: Locator
   public readonly outputPorts: Locator
   public readonly addInputSocket: Locator
@@ -59,13 +60,13 @@ export class SubgraphHelper {
     this.editor = new SubgraphEditor(comfyPage)
     const { subgraphIo, node } = TestIds
     this.inputPanel = comfyPage.page.getByTestId(subgraphIo.inputPanel)
-    const outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
+    this.outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
     this.inputPorts = this.inputPanel.getByTestId(subgraphIo.inputPort)
-    this.outputPorts = outputPanel.getByTestId(subgraphIo.outputPort)
+    this.outputPorts = this.outputPanel.getByTestId(subgraphIo.outputPort)
     this.addInputSocket = this.inputPanel
       .getByTestId(subgraphIo.addInput)
       .getByTestId(node.slotConnectionDot)
-    this.addOutputSocket = outputPanel
+    this.addOutputSocket = this.outputPanel
       .getByTestId(subgraphIo.addOutput)
       .getByTestId(node.slotConnectionDot)
   }
@@ -321,32 +322,42 @@ export class SubgraphHelper {
   }
 
   async getInputBounds(): Promise<Position & Size> {
-    return await this.comfyPage.page.evaluate(() => {
+    return await this.getIoNodeBounds('input')
+  }
+
+  private async getIoNodeBounds(
+    side: 'input' | 'output'
+  ): Promise<Position & Size> {
+    return await this.page.evaluate((side) => {
       const graph = app!.canvas.graph as Subgraph
-      const inputNode = graph.inputNode
-      const { pos, size } = inputNode.boundingRect
+      const ioNode = side === 'input' ? graph.inputNode : graph.outputNode
+      const { pos, size } = ioNode.boundingRect
       const [x, y] = app!.canvas.ds.convertOffsetToCanvas(pos)
       const width = size[0] * app!.canvas.ds.scale
       const height = size[1] * app!.canvas.ds.scale
       return { x, y, width, height }
-    })
+    }, side)
   }
 
-  /** Asserts the canvas input node spans exactly the Vue input panel. */
-  async expectInputNodeOnPanel(when: string): Promise<void> {
+  /** Asserts each canvas IO node spans exactly its Vue IO panel. */
+  async expectIoNodesOnPanels(when: string): Promise<void> {
     await expect(async () => {
-      const panel = await this.inputPanel.boundingBox()
-      if (!panel) throw new Error(`Input panel has no box ${when}`)
       const canvas = await this.comfyPage.canvas.boundingBox()
       if (!canvas) throw new Error(`Canvas has no box ${when}`)
-      const node = await this.getInputBounds()
-      expect(node.x, `input node x ${when}`).toBeCloseTo(panel.x - canvas.x, 0)
-      expect(node.y, `input node y ${when}`).toBeCloseTo(panel.y - canvas.y, 0)
-      expect(node.width, `input node width ${when}`).toBeCloseTo(panel.width, 0)
-      expect(node.height, `input node height ${when}`).toBeCloseTo(
-        panel.height,
-        0
-      )
+      for (const side of ['input', 'output'] as const) {
+        const locator = side === 'input' ? this.inputPanel : this.outputPanel
+        const panel = await locator.boundingBox()
+        if (!panel) throw new Error(`${side} panel has no box ${when}`)
+        const node = await this.getIoNodeBounds(side)
+        const label = `${side} node`
+        expect(node.x, `${label} x ${when}`).toBeCloseTo(panel.x - canvas.x, 0)
+        expect(node.y, `${label} y ${when}`).toBeCloseTo(panel.y - canvas.y, 0)
+        expect(node.width, `${label} width ${when}`).toBeCloseTo(panel.width, 0)
+        expect(node.height, `${label} height ${when}`).toBeCloseTo(
+          panel.height,
+          0
+        )
+      }
     }).toPass({ timeout: 5000 })
   }
 
