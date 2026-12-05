@@ -191,7 +191,7 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
     const reply = [
       '- ![available.png](/api/view?filename=available.png&type=output)',
       '- ![missing.png](/api/view?filename=missing.png&type=output)'
-    ].join('\\n')
+    ].join('\n')
 
     await test.step('send a reply containing available and unavailable images', async () => {
       await agentPanel.open()
