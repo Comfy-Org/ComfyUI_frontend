@@ -513,9 +513,20 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return true
   }
 
+  function withAdoptedDeployment(followed: FollowedBuild): FollowedBuild {
+    return followed.adopted ? withListedDeployment(followed) : followed
+  }
+
   function checkParked() {
-    const waiting = parked.filter((entry) => !isSettledByListing(entry))
-    if (waiting.length !== parked.length) setParked(waiting)
+    const resolved = parked.map((entry) => ({
+      ...entry,
+      build: withAdoptedDeployment(entry.build)
+    }))
+    const waiting = resolved.filter((entry) => !isSettledByListing(entry))
+    const changed = resolved.some(
+      (entry, index) => entry.build !== parked[index].build
+    )
+    if (changed || waiting.length !== parked.length) setParked(waiting)
   }
 
   function letGo() {
@@ -550,8 +561,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function checkCurrent() {
-    const current = build.value
-    if (!current || !isInFlight(current) || buildNotice === undefined) return
+    const followed = build.value
+    if (!followed || !isInFlight(followed) || buildNotice === undefined) return
+    const current = withAdoptedDeployment(followed)
+    if (current !== followed) settle(current)
     const landed = landedDeployment(current)
     if (landed)
       finishFromListing(

@@ -2520,6 +2520,74 @@ describe('following a build after every editor tab closed', () => {
     ])
   })
 
+  function startWithoutDeployment() {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    closeEveryTab(first)
+  }
+
+  it('tells a build failed once its deployment shows up failed after reopening', async () => {
+    startWithoutDeployment()
+    const { store, pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...CREATED, status: 'failed' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({
+      stage: 'failed',
+      deploymentId: 'dep-9'
+    })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'error' })
+    ])
+  })
+
+  it('tells a parked build failed once its deployment shows up failed after reopening', async () => {
+    startWithoutDeployment()
+    const kept = JSON.parse(
+      localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]'
+    )
+    localStorage.setItem(
+      'Comfy.Deployment.BrowserBuilds',
+      JSON.stringify([
+        ...kept,
+        {
+          ...kept[0],
+          releaseId: 'r-10',
+          deploymentId: 'dep-10',
+          startedAt: kept[0].startedAt + 60_000
+        }
+      ])
+    )
+    const NEWER: Deployment = {
+      ...CREATED,
+      deployment_id: 'dep-10',
+      deployment_name: 'newer',
+      release_id: 'r-10',
+      build_id: 'b-10'
+    }
+    const { store, pickStore, load } = openNewTab([NEWER])
+    expect(store.parkedBuilds).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: '' })
+    ])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([NEWER, { ...CREATED, status: 'failed' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.parkedBuilds).toEqual([])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'error' })
+    ])
+  })
+
   it('follows a newer build another editor started and parks the older one', () => {
     closeEveryTab(startInFirstTab().store)
     const NEWER: Deployment = {
