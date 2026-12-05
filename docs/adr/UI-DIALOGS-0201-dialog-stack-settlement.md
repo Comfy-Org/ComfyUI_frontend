@@ -18,4 +18,4 @@ Accepted
 
 ## Consequences
 
-No prompt promise can hang while prompt keys stay distinct from non-prompt dialog keys and neither `onClose` nor `onRemoved` callbacks throw (`closeDialog` calls `onClose` before it removes the dialog, so a throwing `onClose` leaves the dialog open and `onRemoved` never runs); new dialogs must settle in `onRemoved`.
+No prompt promise can hang while prompt keys stay distinct from non-prompt dialog keys and neither `onClose` nor `onRemoved` callbacks throw (`closeDialog` calls `onClose` before it removes the dialog, so a throwing `onClose` can leave the dialog open without calling `onRemoved`, unless `onClose` first opened a dialog that evicted it at the stack cap); new dialogs must settle in `onRemoved`.
