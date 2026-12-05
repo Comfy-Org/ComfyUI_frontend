@@ -2,7 +2,6 @@
 import {
   useElementBounding,
   useEventListener,
-  useElementSize,
   useIntervalFn,
   usePreferredReducedMotion
 } from '@vueuse/core'
@@ -61,7 +60,7 @@ const STATUS_ORDER = [
   'queued',
   'done'
 ] as const
-const CARD_HEIGHT_GUESS = 220
+const CARD_MIN_HEIGHT = 140
 const CANVAS_TOP_BAR = 104
 const BADGE_LIFT = 12
 const MORPH_MS = 220
@@ -218,7 +217,6 @@ function badgeBox(id: string): SnippetScreenBox | undefined {
 }
 
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
-const { height: cardHeight } = useElementSize(cardEl)
 
 const open = computed(() => {
   void tick.value
@@ -229,7 +227,7 @@ const open = computed(() => {
   const placement = cardPlacement(
     nodes,
     nodes.y - BADGE_LIFT,
-    { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
+    CARD_WIDTH,
     {
       x: canvasLeft.value,
       y: canvasTop.value + CANVAS_TOP_BAR,
@@ -237,6 +235,7 @@ const open = computed(() => {
       height: canvasHeight.value - CANVAS_TOP_BAR
     },
     (canvasHeight.value - CANVAS_TOP_BAR) / 2,
+    CARD_MIN_HEIGHT,
     CARD_GAP
   )
   return {
@@ -246,29 +245,16 @@ const open = computed(() => {
   }
 })
 
-const cardMaxHeight = computed(() => (canvasHeight.value - CANVAS_TOP_BAR) / 2)
-
 watch(
-  () => open.value?.overflow ?? 0,
-  (overflow) => {
-    if (!overflow || closing) return
-    lg.ds.offset[1] += overflow / lg.ds.scale
+  () => store.openId,
+  async (id) => {
+    if (!id) return
+    await nextTick()
+    const pan = open.value?.pan ?? 0
+    if (!pan) return
+    lg.ds.offset[1] += pan / lg.ds.scale
     lg.setDirty(true, true)
   }
-)
-
-watch(
-  () => {
-    const snippet = open.value?.snippet
-    if (!snippet) return false
-    const selected = [...lg.selectedItems].filter(isLGraphNode)
-    return (
-      selected.length > 0 &&
-      selected.every((node) => snippet.nodeIds.includes(String(node.id)))
-    )
-  },
-  (covers) => (store.hidesToolbox = covers),
-  { immediate: true }
 )
 
 watch(
@@ -454,7 +440,7 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
       <div ref="cardEl" class="-translate-y-full">
         <CanvasSnippetCard
           :snippet="open.snippet"
-          :max-height="cardMaxHeight"
+          :max-height="open.maxHeight"
           :question="open.question"
           :edit-draft="editDraft"
           :reply="open.reply"

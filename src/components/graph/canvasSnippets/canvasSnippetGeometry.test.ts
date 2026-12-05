@@ -42,25 +42,31 @@ describe('canvas snippet badges', () => {
 
   it.for([
     {
-      name: 'above its nodes, bottom on the badge line, when it fits',
-      badgeTop: 392,
-      overflow: 0
+      name: 'grows into the room above, up to the cap',
+      bottom: 900,
+      at: { maxHeight: 400, pan: 0 }
     },
     {
-      name: 'still above, with the overflow the canvas pans, when it does not',
-      badgeTop: 142,
-      overflow: 66
+      name: 'stops at the room above, then scrolls',
+      bottom: 300,
+      at: { maxHeight: 292, pan: 0 }
+    },
+    {
+      name: 'pans once, at open, only to fit the minimum',
+      bottom: 100,
+      at: { maxHeight: 140, pan: 48 }
     }
-  ])('places the card $name', ({ badgeTop, overflow }) => {
+  ])('a card $name', ({ bottom, at }) => {
     expect(
       cardPlacement(
-        { x: 200, y: 300, width: 400, height: 200 },
-        badgeTop,
-        { width: 300, height: 200 },
+        { x: 200, y: bottom + 12, width: 400, height: 200 },
+        bottom,
+        300,
         { x: 0, y: 0, width: 2000, height: 1000 },
-        400
+        400,
+        140
       )
-    ).toEqual({ x: 250, y: badgeTop, overflow })
+    ).toEqual({ x: 250, y: bottom, ...at })
   })
 
   it.for([
