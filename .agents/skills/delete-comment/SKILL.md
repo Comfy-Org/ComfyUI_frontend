@@ -61,7 +61,10 @@ pnpm exec oxlint --prune-suppressions
 ```
 
 The script deletes every reported comment and keeps the directive of a
-machine instruction while dropping its prose. Then run `pnpm lint:unstaged:fix`,
+machine instruction while dropping its prose. It covers script comments only, Vue
+`<script>` blocks included. For template comments, run
+`pnpm exec eslint --rule '{"template-comments/no-template-comments":"error"}' <vue files>`
+and delete each `<!-- -->` and template-binding comment it reports by hand. Then run `pnpm lint:unstaged:fix`,
 the typecheck that covers the paths, and the unit tests for the paths.
 
 Two lint rules read comments and fail once they are gone:
