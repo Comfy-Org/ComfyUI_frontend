@@ -2768,6 +2768,25 @@ describe('following a build after every editor tab closed', () => {
     expect(store.build).toMatchObject({ releaseId: 'r-9', kind: 'update' })
   })
 
+  it('lets a restored update go quietly once the deployment moved to a later release', async () => {
+    listedOnLoad([{ ...CREATED, status: 'ready' }])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'update', deploymentId: 'dep-9' }, 'pencil')
+    first.attach(frame)
+    receive({ ...started, kind: 'update', version: 2 }, frame)
+    closeEveryTab(first)
+    const { store } = openNewTab([
+      { ...CREATED, status: 'ready', release_id: 'r-10', release_version: 3 }
+    ])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([])
+    expect(localStorage.getItem('Comfy.Deployment.BrowserBuilds')).toBeNull()
+  })
+
   it('keeps the other builds when one kept entry no longer reads', () => {
     closeEveryTab(startInFirstTab().store)
     const kept = JSON.parse(
