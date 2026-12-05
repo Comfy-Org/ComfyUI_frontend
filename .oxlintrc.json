@@ -83,8 +83,9 @@
     "import/no-duplicates": "error",
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "vitest/expect-expect": "off",
-    "vitest/no-conditional-expect": "off",
+    "vitest/no-conditional-expect": "error",
     "vitest/no-disabled-tests": "error",
+    "vitest/prefer-each": "error",
     "vitest/warn-todo": "error",
     "vitest/no-standalone-expect": "off",
     "vitest/valid-title": "off",
@@ -168,6 +169,7 @@
         "**/{__test__,__tests__,__fixtures__}/**/*.{ts,tsx}"
       ],
       "rules": {
+        "comfy/no-conditional-test-logic": "error",
         "comfy/no-import-actual": "error",
         "comfy/no-statically-disabled-test": "error",
         "comfy/use-global-pinia": "error",
@@ -175,6 +177,16 @@
           "error",
           { "ts-expect-error": "allow-with-description" }
         ]
+      }
+    },
+    {
+      "files": [
+        "browser_tests/tests/containAudit.spec.ts",
+        "browser_tests/tests/performance*.spec.ts",
+        "browser_tests/tests/performance/**"
+      ],
+      "rules": {
+        "comfy/no-conditional-test-logic": "off"
       }
     },
     {

@@ -1,0 +1,27 @@
+{
+  "src/auth/PasswordRules.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/auth/regionProbe.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/billing/checkout/CheckoutSuccess.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/billing/checkout/CheckoutTransitionConfirm.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/billing/tab/BillingBanner.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  }
+}
