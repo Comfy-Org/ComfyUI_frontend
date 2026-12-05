@@ -21,6 +21,7 @@ import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 
 import ErrorOverlay from './ErrorOverlay.vue'
 
@@ -640,6 +641,20 @@ describe('ErrorOverlay', () => {
       expect(
         screen.getByTestId('error-overlay-custom-build')
       ).not.toHaveAttribute('title')
+    })
+
+    it('lets the Custom Build dialog hand focus back to the offer until the toast goes', async () => {
+      buildOffer.value = { kind: 'create' }
+      await showMissingNodesToast()
+
+      expect(issuesToastBuildOfferButton.value).toBe(
+        screen.getByTestId('error-overlay-custom-build')
+      )
+
+      useExecutionErrorStore().dismissErrorOverlay()
+      await nextTick()
+
+      expect(issuesToastBuildOfferButton.value).toBeNull()
     })
 
     it('offers no Custom Build on a toast that shows no missing nodes', async () => {
