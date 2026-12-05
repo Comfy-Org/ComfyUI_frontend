@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Locator } from '@playwright/test'
 
 import {
@@ -348,11 +349,10 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
             )
             .not.toBeNull()
           const box = await cropBox.boundingBox()
-          if (!box) throw new Error('Crop box not found')
+          assert(box, 'Crop box not found')
 
           const valueBefore = await getCropValue(comfyPage, 2)
-          if (!valueBefore)
-            throw new Error('Widget value missing — check fixture setup')
+          assert(valueBefore, 'Widget value missing — check fixture setup')
 
           const startX = box.x + box.width / 2
           const startY = box.y + box.height / 2
@@ -490,7 +490,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         const handle = node.getByTestId('crop-resize-right')
         await dragOnLocator(comfyPage, handle, 55, 0)
@@ -524,7 +524,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         await dragOnLocator(
           comfyPage,
@@ -562,7 +562,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         await dragOnLocator(
           comfyPage,
@@ -600,7 +600,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         await dragOnLocator(
           comfyPage,
@@ -639,7 +639,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
           })
 
           const before = await getCropValue(comfyPage, 2)
-          if (!before) throw new Error('missing crop')
+          assert(before, 'missing crop')
 
           await dragOnLocator(
             comfyPage,
@@ -685,7 +685,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
           })
 
           const before = await getCropValue(comfyPage, 2)
-          if (!before) throw new Error('missing crop')
+          assert(before, 'missing crop')
 
           await dragOnLocator(
             comfyPage,
@@ -847,7 +847,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         await node.getByRole('button', { name: 'Lock aspect ratio' }).click()
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         const ratio = before.width / before.height
 
@@ -923,7 +923,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
         const expectedHeight = Math.round(before.width / (16 / 9))
 
         await node.getByRole('combobox').click()
@@ -1023,7 +1023,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         await node.getByRole('button', { name: 'Lock aspect ratio' }).click()
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
         const ratio = before.width / before.height
 
         await dragOnLocator(
@@ -1074,7 +1074,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         await node.getByRole('button', { name: 'Lock aspect ratio' }).click()
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
         const initialRatio = before.width / before.height
 
         await dragOnLocator(
@@ -1176,7 +1176,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         await node
           .getByTestId('bounding-box-x')
@@ -1202,7 +1202,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
 
         const before = await getCropValue(comfyPage, 2)
-        if (!before) throw new Error('missing crop')
+        assert(before, 'missing crop')
 
         await node
           .getByTestId('bounding-box-width')

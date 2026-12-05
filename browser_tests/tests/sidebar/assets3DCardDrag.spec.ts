@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
@@ -99,7 +100,7 @@ test.describe('3D asset card drag', { tag: '@cloud' }, () => {
     const thumbnail = card.locator('img')
     await expect(thumbnail).toBeVisible()
     const box = await thumbnail.boundingBox()
-    if (!box) throw new Error('3D asset thumbnail has no layout box')
+    assert(box, '3D asset thumbnail has no layout box')
 
     using consoleErrors = collectConsoleErrors(comfyPage.page)
 

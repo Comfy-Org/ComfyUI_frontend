@@ -134,7 +134,7 @@ describe('sent message workflow clipboard', () => {
     const label = document
       .createTreeWalker(screen.getByText('Reference B'), NodeFilter.SHOW_TEXT)
       .nextNode()
-    if (!label) throw new Error('Expected workflow label text')
+    assert.exists(label, 'Expected workflow label text')
     const range = document.createRange()
     range.setStart(label, 2)
     range.setEndBefore(screen.getByRole('button', { name: 'Open Reference C' }))

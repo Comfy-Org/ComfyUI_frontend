@@ -1,6 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 vi.mock(import('firebase/auth'))
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
@@ -2464,7 +2465,7 @@ describe('AgentPanel extension flag gate', () => {
     rootGraph.subgraphs.set(subgraph.id, subgraph)
     const composer = useAgentComposerStore()
     const workflow = workflowStore.activeWorkflow
-    if (!workflow) throw new Error('expected an active workflow')
+    assert.exists(workflow, 'expected an active workflow')
     composer.setNodeScope(workflow.instanceId)
     composer.setNodes([
       { id: 'shared', title: 'Old root' },

@@ -1,7 +1,7 @@
 import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
 import type { Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -163,7 +163,8 @@ describe('WidgetResolutionPreview', () => {
     renderPreview()
     const staleNode = resolveNode(NODE_ID)
     const graph = staleNode?.graph
-    if (!staleNode || !graph) throw new Error('Expected a node in a graph')
+    assert.exists(staleNode, 'Expected a node in a graph')
+    assert.exists(graph, 'Expected a node in a graph')
     graph.remove(staleNode)
     const reloadedNode = new LGraphNode('Resolution')
     reloadedNode.id = NODE_ID

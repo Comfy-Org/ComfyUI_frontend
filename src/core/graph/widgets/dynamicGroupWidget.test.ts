@@ -131,7 +131,8 @@ describe('DynamicGroup widgets', () => {
       const graph = new LGraph()
       const source = LiteGraph.createNode(name)
       const restored = LiteGraph.createNode(name)
-      if (!source || !restored) throw new Error('Node construction failed')
+      assert.exists(source, 'Node construction failed')
+      assert.exists(restored, 'Node construction failed')
       graph.add(source)
       graph.add(restored)
       const controller = source.widgets?.find((w) => w.name === 'rows')
@@ -333,7 +334,7 @@ describe('DynamicGroup widgets', () => {
       template: { required: { transient: ['TEST_TRANSIENT_FIELD', {}] } }
     })
     const rows = node.widgets?.find((widget) => widget.name === 'rows')
-    if (!rows) throw new Error('Missing DynamicGroup controller')
+    assert.exists(rows, 'Missing DynamicGroup controller')
     rows.value = 4
     const saved = node.serialize()
     rows.value = 0
@@ -745,7 +746,7 @@ describe('DynamicGroup widgets', () => {
         continue
       expect(restored.node.isWidgetVisible(field)).toBe(false)
       expect(restored.node.isWidgetRowVisible(field)).toBe(false)
-      if (!field.visibility) throw new Error('Missing widget visibility')
+      assert.exists(field.visibility, 'Missing widget visibility')
       expect(
         isWidgetVisibleOnSurface(field.visibility, 'vueNode', {
           showAdvanced: false
@@ -770,7 +771,7 @@ describe('DynamicGroup widgets', () => {
       'after'
     ])
     expect(node.isWidgetVisible(notice)).toBe(true)
-    if (!notice.visibility) throw new Error('Missing notice visibility')
+    assert.exists(notice.visibility, 'Missing notice visibility')
     for (const surface of ['vueNode', 'panel'] as const) {
       expect(
         isWidgetVisibleOnSurface(notice.visibility, surface, {
@@ -1170,7 +1171,8 @@ describe('DynamicGroup widgets', () => {
       node,
       node.findInputSlot('loras.1.strength')
     )
-    if (!retained || !removed) throw new Error('Failed to connect group fields')
+    assert.exists(retained, 'Failed to connect group fields')
+    assert.exists(removed, 'Failed to connect group fields')
 
     widget('loras.1').callback?.(undefined)
 
@@ -1182,7 +1184,7 @@ describe('DynamicGroup widgets', () => {
     )
     expect(graph.getLink(removed.id)).toBeUndefined()
     const id = widget('loras.1.lora_name').widgetId
-    if (!id) throw new Error('Widget not registered')
+    assert.exists(id, 'Widget not registered')
     expect(useWidgetValueStore().getWidget(id)?.value).toBe('C')
     expect(node.widgets?.some((w) => w.name.startsWith('loras.2'))).toBe(false)
     const inputs = (await graphToPrompt(graph)).output[node.id].inputs

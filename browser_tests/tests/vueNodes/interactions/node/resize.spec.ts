@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -158,16 +159,17 @@ test.describe(
         await node.resizeFromCorner('SE', 0, 200)
 
         const expandedBox = await node.boundingBox()
-        if (!expandedBox)
-          throw new Error('Node bounding box not found after SE grow')
+        assert(expandedBox, 'Node bounding box not found after SE grow')
         const bottomEdge = expandedBox.y + expandedBox.height
 
         // Overdrag once to hit the clamp, then again to prove further dragging
         // does not shrink past the minimum (idempotent clamp).
         await node.resizeFromCorner('NE', 0, expandedBox.height + 100)
         const clampedHeight = await getHeight()
-        if (clampedHeight === -1)
-          throw new Error('Node bounding box not found after NE clamp')
+        assert(
+          clampedHeight !== -1,
+          'Node bounding box not found after NE clamp'
+        )
         expect(clampedHeight).toBeLessThan(expandedBox.height)
 
         await node.resizeFromCorner('NE', 0, 200)

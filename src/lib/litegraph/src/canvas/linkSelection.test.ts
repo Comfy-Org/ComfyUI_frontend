@@ -96,7 +96,7 @@ describe('link marquee selection', () => {
   it('selects the link behind a reroute segment drawn under the marquee', () => {
     const { graph, links } = createGraphWithLinks()
     const reroute = graph.createReroute([50, 10], links[0])
-    if (!reroute) throw new Error('createReroute failed')
+    assert.exists(reroute, 'createReroute failed')
     drawHorizontalLink(reroute, 10)
 
     selectLinks(graph, [reroute])
@@ -213,7 +213,7 @@ describe('link marquee selection', () => {
     const origin = createTestNode(subgraph, [], ['number'])
     const outputSlot = subgraph.outputNode.slots[0]
     const link = outputSlot.connect(origin.outputs[0], origin)
-    if (!link) throw new Error('connect failed')
+    assert.exists(link, 'connect failed')
     drawHorizontalLink(link, 10)
     selectLinks(subgraph, [link])
 
@@ -847,7 +847,7 @@ describe('node link toggle', () => {
   it('hides a link through a reroute along its whole length', () => {
     const { graph, links } = createGraphWithLinks()
     const reroute = graph.createReroute([50, 10], links[0])
-    if (!reroute) throw new Error('createReroute failed')
+    assert.exists(reroute, 'createReroute failed')
 
     toggleNodeLinks(toggleHost(graph), [graph.nodes[1]])
 

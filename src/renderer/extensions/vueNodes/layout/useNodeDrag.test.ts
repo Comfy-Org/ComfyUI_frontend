@@ -442,7 +442,7 @@ describe('useNodeDrag auto-pan', () => {
     drag.handleDrag(pointerEvent(790, 300), node1)
 
     const autoPan = testState.capturedAutoPanInstance.current
-    if (!autoPan) throw new Error('Auto-pan controller was not created')
+    assert.exists(autoPan, 'Auto-pan controller was not created')
     expect(autoPan.start).toHaveBeenCalledTimes(1)
     expect(autoPan.updatePointer).toHaveBeenCalledWith(790, 300)
   })
@@ -453,7 +453,7 @@ describe('useNodeDrag auto-pan', () => {
 
     drag.handleDrag(pointerEvent(790, 300), node1)
     const autoPan = testState.capturedAutoPanInstance.current
-    if (!autoPan) throw new Error('Auto-pan controller was not created')
+    assert.exists(autoPan, 'Auto-pan controller was not created')
 
     advanceFrame()
     drag.handleDrag(pointerEvent(795, 305), node1)

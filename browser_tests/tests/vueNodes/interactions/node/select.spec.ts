@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -70,7 +71,7 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
     const initialPos = await checkpointNodeHeader.boundingBox()
-    if (!initialPos) throw new Error('Failed to get header position')
+    assert(initialPos, 'Failed to get header position')
 
     await comfyPage.canvasOps.dragAndDrop(
       { x: initialPos.x + 10, y: initialPos.y + 10 },

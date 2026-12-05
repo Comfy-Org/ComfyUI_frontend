@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
@@ -36,7 +37,7 @@ test.describe(
       await comfyPage.canvasOps.waitForViewToSettle()
 
       const bannerBox = await agentPanel.nodeSelectionBanner.boundingBox()
-      if (!bannerBox) throw new Error('banner is not rendered')
+      assert(bannerBox, 'banner is not rendered')
 
       const topTitleY = await comfyPage.page.evaluate(() => {
         const canvas = window.app!.canvas

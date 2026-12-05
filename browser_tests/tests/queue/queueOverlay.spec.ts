@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, mergeTests } from '@playwright/test'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
@@ -142,10 +143,10 @@ test.describe('Queue overlay', () => {
     await expect(bottomJob).toBeVisible()
 
     const viewportSize = comfyPage.page.viewportSize()
-    if (!viewportSize) throw new Error('Viewport must be available')
+    assert(viewportSize, 'Viewport must be available')
 
     const rowBox = await bottomJob.boundingBox()
-    if (!rowBox) throw new Error('Bottom job row should be measurable')
+    assert(rowBox, 'Bottom job row should be measurable')
     expect(
       rowBox.y + rowBox.height,
       'Test row should be low enough to exercise bottom-edge collision handling'

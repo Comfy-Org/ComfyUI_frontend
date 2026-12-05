@@ -556,7 +556,7 @@ describe('TopMenuSection', () => {
         const host = container.querySelector(
           'queue-notification-banner-host-stub'
         )
-        if (!host) throw new Error('banner host is not mounted')
+        assert.exists(host, 'banner host is not mounted')
         expect(host.classList.contains('hidden')).toBe(hidden)
       }
     )

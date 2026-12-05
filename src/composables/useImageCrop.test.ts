@@ -609,7 +609,7 @@ describe('useImageCrop', () => {
     const container = vm.$el
     const img = container.querySelector('img')
     /* oxlint-enable testing-library/no-node-access */
-    if (!img) throw new Error('expected preview img')
+    assert.exists(img, 'expected preview img')
     Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 0 })
     Object.defineProperty(img, 'naturalHeight', {
       configurable: true,

@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { mapValues } from 'es-toolkit'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { START_LOCATION, createMemoryHistory, createRouter } from 'vue-router'
 import type {
   RouteLocationNormalized,
@@ -362,9 +362,10 @@ describe('legacy /cloud/oauth/consent redirect', () => {
 
   it('preserves the query the backend 302s with', () => {
     const redirect = legacyRoute?.redirect
-    if (typeof redirect !== 'function') {
-      throw new Error('legacy consent route has no redirect function')
-    }
+    assert(
+      typeof redirect === 'function',
+      'legacy consent route has no redirect function'
+    )
 
     const to = {
       name: undefined,

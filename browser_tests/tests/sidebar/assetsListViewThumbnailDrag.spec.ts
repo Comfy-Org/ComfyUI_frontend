@@ -1,9 +1,13 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
-import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import {
+  mockViewFiles,
+  transparentPng
+} from '@e2e/fixtures/utils/viewFileMocks'
 
 declare global {
   interface Window {
@@ -67,8 +71,16 @@ const test = comfyPageFixture.extend<{
           body: JSON.stringify(makeAssetsResponse([IMAGE_ASSET]))
         })
       })
-      await mockViewFiles(page, { [PREVIEW_FILENAME]: {} })
+      const contentPattern = `**${ASSET_CONTENT_PATH}**`
+      await page.route(contentPattern, (route) =>
+        route.fulfill({ contentType: 'image/png', body: transparentPng })
+      )
+      await mockViewFiles(page, {
+        [PREVIEW_FILENAME]: {},
+        [IMAGE_ASSET.name]: {}
+      })
       await use()
+      await page.unroute(contentPattern)
       await page.unroute(pattern)
     },
     { auto: true }
@@ -107,7 +119,7 @@ test.describe('Assets list view thumbnail drag', { tag: '@cloud' }, () => {
     const thumbnail = row.locator('img')
     await expect(thumbnail).toBeVisible()
     const box = await thumbnail.boundingBox()
-    if (!box) throw new Error('list row thumbnail has no layout box')
+    assert(box, 'list row thumbnail has no layout box')
 
     using consoleErrors = collectConsoleErrors(comfyPage.page)
 

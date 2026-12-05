@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { CREDITS_PER_USD, formatCredits } from '@/base/credits/comfyCredits'
 import {
@@ -707,7 +707,7 @@ describe('useNodePricing', () => {
       const stepsWidget = correctedNode.widgets?.find(
         (widget) => widget.name === 'steps'
       )
-      if (!stepsWidget) throw new Error('Expected a steps widget')
+      assert.exists(stepsWidget, 'Expected a steps widget')
       stepsWidget.value = 10
 
       expect(getNodeDisplayPrice(correctedNode)).toBe('')

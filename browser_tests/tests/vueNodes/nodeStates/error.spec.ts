@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { mergeTests } from '@playwright/test'
 
 import {
@@ -279,9 +280,10 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
       await test.step('drop an image onto the Load Image node', async () => {
         const dropPosition =
           await comfyPage.canvasOps.getNodeCenterByTitle('Load Image')
-        if (!dropPosition) {
-          throw new Error('Load Image node center must be available for drop')
-        }
+        assert(
+          dropPosition,
+          'Load Image node center must be available for drop'
+        )
 
         await comfyPage.dragDrop.dragAndDropFile(LOAD_IMAGE_UPLOAD_FILE, {
           dropPosition,

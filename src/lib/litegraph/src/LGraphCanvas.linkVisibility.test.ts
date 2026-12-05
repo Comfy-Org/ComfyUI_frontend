@@ -452,7 +452,7 @@ describe('LGraphCanvas link visibility interactions', () => {
   it('deletes the selected visible link and preserves its hidden shared-reroute sibling', () => {
     const { graph, canvas, link } = createFixture()
     const source = graph.getNodeById(link.origin_id)
-    if (!source) throw new Error('Missing source node')
+    assert.exists(source, 'Missing source node')
     const target = new LGraphNode('Other target')
     target.addInput('in', 'MODEL')
     graph.add(target)
@@ -461,7 +461,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       hidden: true
     })
     const reroute = graph.createReroute([-100, -100], link)
-    if (!reroute) throw new Error('Missing shared reroute')
+    assert.exists(reroute, 'Missing shared reroute')
     visibleLink.parentId = reroute.id
     reroute._pos = [10, 20]
     canvas.linkMarkerShape = LinkMarkerShape.Circle

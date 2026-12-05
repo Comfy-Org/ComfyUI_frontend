@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
 import type { TestInfo } from '@playwright/test'
@@ -112,7 +113,7 @@ test.describe('Node Templates', { tag: ['@canvas'] }, () => {
 
         expect(download.suggestedFilename()).toContain(name)
         const downloadPath = await download.path()
-        if (!downloadPath) throw new Error('Download path unavailable')
+        assert(downloadPath, 'Download path unavailable')
         const parsed = JSON.parse(fs.readFileSync(downloadPath, 'utf-8')) as {
           templates: { name: string; data: string }[]
         }

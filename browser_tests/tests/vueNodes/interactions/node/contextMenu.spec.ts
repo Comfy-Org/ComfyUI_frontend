@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -92,7 +93,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       // Verify drag blocked
       const header = fixture.header
       const posBeforeDrag = await header.boundingBox()
-      if (!posBeforeDrag) throw new Error('Header not found')
+      assert(posBeforeDrag, 'Header not found')
       await comfyPage.canvasOps.dragAndDrop(
         { x: posBeforeDrag.x + 10, y: posBeforeDrag.y + 10 },
         { x: posBeforeDrag.x + 256, y: posBeforeDrag.y + 256 }

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -135,7 +136,7 @@ test.describe(
           const { header } =
             await comfyPage.vueNodes.getFixtureByTitle('New Subgraph')
           const headerBox = await header.boundingBox()
-          if (!headerBox) throw new Error('Subgraph header not found')
+          assert(headerBox, 'Subgraph header not found')
 
           const start = {
             x: headerBox.x + headerBox.width / 2,

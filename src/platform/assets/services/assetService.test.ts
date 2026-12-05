@@ -4,7 +4,15 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
@@ -1342,9 +1350,7 @@ describe(assetService.getAllAssetsByTag, () => {
     expect(api.fetchApi).toHaveBeenCalledTimes(2)
 
     const secondUrl = vi.mocked(api.fetchApi).mock.calls[1]?.[0]
-    if (typeof secondUrl !== 'string') {
-      throw new Error('Expected a second asset request URL')
-    }
+    assert(typeof secondUrl === 'string', 'Expected a second asset request URL')
     const secondParams = new URL(secondUrl, 'http://localhost').searchParams
     expect(secondParams.get('after')).toBe('cursor-next')
   })

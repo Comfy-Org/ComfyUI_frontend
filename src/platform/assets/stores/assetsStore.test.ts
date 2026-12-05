@@ -1822,7 +1822,7 @@ describe('assetsStore - assets.seed.completed', () => {
     const handler = vi
       .mocked(api.addEventListener)
       .mock.calls.findLast(([type]) => type === 'assets.seed.completed')?.[1]
-    if (typeof handler !== 'function') throw new Error('no listener')
+    assert(typeof handler === 'function', 'no listener')
 
     await handler(
       new CustomEvent('assets.seed.completed', {

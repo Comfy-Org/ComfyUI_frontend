@@ -3,6 +3,7 @@ import {
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
@@ -508,7 +509,7 @@ describe('link presentation transfer across recreation flows', () => {
       const origin = createTestNode(rootGraph, [], ['number'])
       const target = createTestNode(rootGraph, ['number'])
       const link = origin.connect(0, target, 0)
-      if (!link) throw new Error('Failed to connect clipboard test link')
+      assert.exists(link, 'Failed to connect clipboard test link')
       if (presentation) {
         useLinkPresentationStore().patch(
           graphScopeOf(rootGraph),
@@ -522,7 +523,7 @@ describe('link presentation transfer across recreation flows', () => {
         canvas._serializeItems([origin, target]),
         {}
       )
-      if (!results) throw new Error('Paste produced no results')
+      assert.exists(results, 'Paste produced no results')
       const { links } = results
 
       const pasted = [...links.values()][0]
@@ -548,7 +549,7 @@ describe('link presentation transfer across recreation flows', () => {
       const origin = createTestNode(rootGraph, [], ['number'])
       const target = createTestNode(rootGraph, ['number'])
       const link = origin.connect(0, target, 0)
-      if (!link) throw new Error('Failed to connect clipboard test link')
+      assert.exists(link, 'Failed to connect clipboard test link')
       const canvas = createCanvas(rootGraph)
       const items = canvas._serializeItems([origin, target])
       localStorage.setItem(
@@ -561,7 +562,7 @@ describe('link presentation transfer across recreation flows', () => {
       onTestFinished(() => localStorage.removeItem('litegrapheditor_clipboard'))
 
       const results = canvas._pasteFromClipboard()
-      if (!results) throw new Error('Paste produced no results')
+      assert.exists(results, 'Paste produced no results')
       const pasted = [...results.links.values()][0]
 
       expect(pasted).toBeDefined()
@@ -647,7 +648,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     expect(copied.links?.[0]?.target_id).toBe(2)
 
     const copiedTarget = copied.nodes?.[0]
-    if (!copiedTarget) throw new Error('Expected copied target node')
+    assert.exists(copiedTarget, 'Expected copied target node')
     copiedTarget.id = '2'
 
     const result = canvas._deserializeItems(copied, {
@@ -656,14 +657,12 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     })
 
     const pastedTarget = result?.nodes.get(2)
-    if (!pastedTarget) throw new Error('Expected pasted target node')
+    assert.exists(pastedTarget, 'Expected pasted target node')
 
     const pastedInputLinkId = pastedTarget.inputs[0].link
     expect(pastedInputLinkId).not.toBeNull()
 
-    if (pastedInputLinkId == null) {
-      throw new Error('Expected pasted input link')
-    }
+    assert(pastedInputLinkId != null, 'Expected pasted input link')
 
     const pastedInputLink = rootGraph.links.get(pastedInputLinkId)
     expect(pastedInputLink?.origin_id).toBe(source.id)
@@ -1082,8 +1081,10 @@ describe('paste-time createNode layout snapshot ordering', () => {
     const createNodeOp = applyOperation.mock.calls
       .map(([op]) => op)
       .find((op) => op.type === 'createNode' && op.nodeId === pastedNode.id)
-    if (createNodeOp?.type !== 'createNode')
-      throw new Error('expected a createNode layout operation')
+    assert(
+      createNodeOp?.type === 'createNode',
+      'expected a createNode layout operation'
+    )
 
     expect(createNodeOp.layout.position).toEqual({
       x: pastedNode.pos[0],

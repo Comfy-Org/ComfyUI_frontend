@@ -757,9 +757,11 @@ describe('load3dService', () => {
       await copyLoad3dState(source, target)
 
       const line = clone.children[0]
-      if (!(line instanceof THREE.LineSegments)) {
-        throw new Error('Expected the copied child to be line segments')
-      }
+      assert.instanceOf(
+        line,
+        THREE.LineSegments,
+        'Expected the copied child to be line segments'
+      )
       expect(line.geometry).toBe(geometry)
       expect(line.material).not.toBe(material)
     })

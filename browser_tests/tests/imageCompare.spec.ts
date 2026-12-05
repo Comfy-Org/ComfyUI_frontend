@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -348,9 +349,9 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       .toBe(true)
 
     const box = await compareArea.boundingBox()
-    if (!box || box.width <= 0 || box.height <= 0) {
-      throw new Error('Compare viewport layout not ready')
-    }
+    assert(box, 'Compare viewport layout not ready')
+    assert(box.width > 0, 'Compare viewport layout not ready')
+    assert(box.height > 0, 'Compare viewport layout not ready')
 
     await comfyPage.page.mouse.move(box.x, box.y + box.height / 2)
     await expect

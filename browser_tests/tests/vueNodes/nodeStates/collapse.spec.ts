@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -16,8 +17,10 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
     const body = vueNode.body
     await expect(body).toBeVisible()
     const expandedBoundingBox = await vueNode.boundingBox()
-    if (!expandedBoundingBox)
-      throw new Error('Failed to get node bounding box before collapse')
+    assert(
+      expandedBoundingBox,
+      'Failed to get node bounding box before collapse'
+    )
 
     // Collapse the node
     await vueNode.toggleCollapse()

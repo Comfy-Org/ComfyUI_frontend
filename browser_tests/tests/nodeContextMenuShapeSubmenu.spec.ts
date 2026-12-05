@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
@@ -107,7 +108,7 @@ test.describe(
     }) => {
       const menu = await openMoreOptionsMenu(comfyPage, 'KSampler')
       const initialBox = await menu.boundingBox()
-      if (!initialBox) throw new Error('Node context menu is not visible')
+      assert(initialBox, 'Node context menu is not visible')
 
       const expectedDelta = await comfyPage.page.evaluate(() => {
         const { ds } = window.app!.canvas

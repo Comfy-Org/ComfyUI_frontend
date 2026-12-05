@@ -1870,7 +1870,7 @@ describe('useWorkflowService', () => {
         path: 'workflows/active-noop.json'
       })
       const activeTracker = active.changeTracker
-      if (!activeTracker) throw new Error('Expected loaded workflow')
+      assert.exists(activeTracker, 'Expected loaded workflow')
       workflowStore.activeWorkflow = active as LoadedComfyWorkflow
       bindCanvasTracker(activeTracker)
       const service = useWorkflowService()

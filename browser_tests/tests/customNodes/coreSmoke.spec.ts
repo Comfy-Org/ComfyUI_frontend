@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -80,8 +81,7 @@ test.describe('smoke: core workflow @custom-nodes', () => {
           smokeWorkflow,
           'core smoke fixture must be a valid workflow'
         ).not.toBeNull()
-        if (!smokeWorkflow)
-          throw new Error('core smoke fixture validation failed')
+        assert(smokeWorkflow, 'core smoke fixture validation failed')
         const consoleErrors = collectConsoleErrors(comfyPage.page)
         await comfyPage.workflow.loadGraphData(smokeWorkflow)
         await comfyPage.nextFrame()
