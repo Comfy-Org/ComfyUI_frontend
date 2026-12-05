@@ -36,7 +36,6 @@ const { afterUrl, beforeUrl, align, name } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-/** Divider position, % of the viewport width. */
 const position = defineModel<number>('position', { default: 50 })
 
 const { t } = useI18n()

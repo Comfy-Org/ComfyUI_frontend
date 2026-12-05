@@ -1,8 +1,3 @@
-/**
- * Pure geometry for the compare lightbox. One transform
- * (`translate(x, y) scale(scale)`, origin top-left) is applied to a container
- * at the After image's natural size; both images live in it.
- */
 export interface CompareView {
   /** Zoom relative to the fitted size, 1–8. */
   zoom: number
@@ -35,7 +30,6 @@ function clampAxis(offset: number, content: number, viewport: number) {
   return Math.min(0, Math.max(viewport - content, offset))
 }
 
-/** Keeps the image centred when it fits an axis, and covering it otherwise. */
 function clampView(
   view: CompareView,
   natural: Size,

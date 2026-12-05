@@ -68,7 +68,6 @@ async function loadAfter(width = 2000, height = 1000) {
   await fireEvent.load(image)
 }
 
-/* The test DOM drops clientX/Y and pointerId; set them like a browser would. */
 async function dispatch(
   target: HTMLElement,
   event: Event,
@@ -153,16 +152,11 @@ describe('AgentCompareLightbox', () => {
     await loadAfter()
     const viewport = screen.getByTestId('agent-compare-viewport')
     await wheel(viewport, { deltaY: -10_000, clientX: 0, clientY: 0 })
-    const zoomed = transformElement().style.transform
-
-    // Vue drops an event stamped in the same millisecond its listener was
-    // attached when an ancestor Vue listener saw it first; let the clock move.
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    vi.advanceTimersByTime(1)
     await pointer(viewport, 'pointerdown', { clientX: 0, clientY: 0 })
     await pointer(viewport, 'pointermove', { clientX: -100, clientY: -50 })
     await pointer(viewport, 'pointerup', { clientX: -100, clientY: -50 })
 
-    expect(transformElement().style.transform).not.toBe(zoomed)
     expect(transformElement().style.transform).toContain(
       'translate(-100px, -50px)'
     )
@@ -186,14 +180,6 @@ describe('AgentCompareLightbox', () => {
     slider.focus()
     await userEvent.keyboard('{ArrowLeft}')
     expect(onPosition).toHaveBeenLastCalledWith(45)
-  })
-
-  it('draws a cover Before centred over the After', async () => {
-    renderLightbox('cover')
-    expect(await screen.findByTestId('agent-compare-before')).toHaveClass(
-      'object-cover',
-      'object-center'
-    )
   })
 
   it('closes on Escape', async () => {

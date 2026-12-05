@@ -10,7 +10,6 @@ import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair
 import type { ReplyVisualAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 
 const { asset, beforeUrl, align, multi } = defineProps<{
-  /** The reply image; it is the After. */
   asset: ReplyVisualAsset
   beforeUrl: string
   align: ComparePair['align']
@@ -22,7 +21,6 @@ const emit = defineEmits<{ inspect: []; open: []; unavailable: [] }>()
 const { t } = useI18n()
 
 const KEY_STEP = 5
-/* A single tile is never taller than this; wide results shrink in height. */
 const SINGLE_MAX_HEIGHT_REM = 20
 
 const position = defineModel<number>('position', { default: 50 })
@@ -45,7 +43,6 @@ function readNaturalSize(event: Event): void {
   }
 }
 
-/* The frame takes the After's aspect so a `cover` Before lines up with it. */
 const frameStyle = computed(() => {
   const { width, height } = natural.value
   const ratio = width / height
@@ -61,7 +58,6 @@ const beforeClip = computed(() => ({
   clipPath: `inset(0 ${100 - position.value}% 0 0)`
 }))
 
-/* Drags the result alone, as dragging a plain reply image would. */
 function dragResult(event: DragEvent): void {
   const url = new URL(asset.url, window.location.href).href
   event.dataTransfer?.setData('text/uri-list', url)

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  MAX_ZOOM,
   dividerInImage,
   fitScale,
   fittedView,
@@ -35,7 +34,7 @@ describe('compareViewport', () => {
   it('clamps zoom to 1–8×', () => {
     const start = fittedView(natural, viewport)
     const center = { x: 500, y: 500 }
-    expect(zoomAt(start, 50, center, natural, viewport).zoom).toBe(MAX_ZOOM)
+    expect(zoomAt(start, 50, center, natural, viewport).zoom).toBe(8)
     expect(zoomAt(start, 0.1, center, natural, viewport)).toEqual(start)
   })
 

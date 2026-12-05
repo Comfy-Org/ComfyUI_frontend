@@ -46,9 +46,8 @@ semantics.**
 - **Fail closed**: no pair, an ambiguous pair, a stale Local input, or a failed
   image load renders today's plain tile.
 
-`ComparePair` lives in `types/comparePair.ts` until the generated ingest types
-carry `compare_pairs`; the turn provides its pairs through
-`AGENT_TURN_COMPARE_PAIRS`.
+`ComparePair` derives from the generated ingest contract. The turn provides
+its pairs through `AGENT_TURN_COMPARE_PAIRS`.
 
 ## Alternatives considered
 

@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import '@/workbench/extensions/agent/agentPanel.css'
 
-/* One CC0 photo; provenance in __fixtures__/compare/SOURCE.md. */
 import upscaleAfter from './__fixtures__/compare/alhambra-after.jpg'
 import upscaleBefore from './__fixtures__/compare/alhambra-before-quarter.jpg'
 import kontextAfter from './__fixtures__/compare/alhambra-kontext-graded.jpg'

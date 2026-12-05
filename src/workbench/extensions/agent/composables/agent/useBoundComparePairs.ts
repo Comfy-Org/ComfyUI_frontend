@@ -16,10 +16,6 @@ export interface BoundCompare {
   beforeUrl: string
 }
 
-/**
- * The compare pairs of the assistant turn a reply belongs to. Provided by the
- * turn's renderer, read by `ReplyAssetGroup`.
- */
 export const AGENT_TURN_COMPARE_PAIRS: InjectionKey<
   MaybeRefOrGetter<readonly ComparePair[]>
 > = Symbol('agentTurnComparePairs')
@@ -39,9 +35,12 @@ async function readBeforeFreshness(
       method: 'HEAD'
     })
     if (!response.ok) return 'unknown'
+    const lastModified = response.headers.get('Last-Modified')
+    if (!lastModified || Number.isNaN(Date.parse(lastModified)))
+      return 'unknown'
     const fresh = isBeforeFresh({
       isCloud: false,
-      lastModified: response.headers.get('Last-Modified'),
+      lastModified,
       jobStartedAt: pair.job_started_at
     })
     return fresh ? 'fresh' : 'stale'
@@ -67,16 +66,10 @@ function checkFreshness(pair: ComparePair): Promise<boolean> {
   return check
 }
 
-/** Test seam: forget cached Local freshness answers. */
 export function resetCompareFreshnessCache(): void {
   freshnessChecks.clear()
 }
 
-/**
- * Binds each reply image to its turn's compare pair and, on Local, holds the
- * pair back until its Before passes the freshness check. Until then, and on
- * any doubt, the asset has no binding and renders as a plain tile.
- */
 export function useBoundComparePairs(
   assets: MaybeRefOrGetter<readonly ReplyAsset[]>,
   pairs: MaybeRefOrGetter<readonly ComparePair[]>

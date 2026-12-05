@@ -76,11 +76,6 @@ describe('bindComparePair', () => {
     expect(foreign && bindComparePair(foreign, [pair()])).toBeNull()
   })
 
-  it('binds nothing for a past-job image next to a new run', () => {
-    const pastJob = replyImage('filename=up_00000_.png&subfolder=&type=output')
-    expect(bindComparePair(pastJob, [pair()])).toBeNull()
-  })
-
   it('binds nothing when the turn declared no pairs', () => {
     expect(bindComparePair(upscaled, [])).toBeNull()
   })

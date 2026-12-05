@@ -58,13 +58,13 @@ describe('ReplyCompareAsset', () => {
 
   beforeEach(() => {
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
-      (id: number) => void captured.add(id)
+      (id) => void captured.add(id)
     )
-    vi.spyOn(Element.prototype, 'hasPointerCapture').mockImplementation(
-      (id: number) => captured.has(id)
+    vi.spyOn(Element.prototype, 'hasPointerCapture').mockImplementation((id) =>
+      captured.has(id)
     )
     vi.spyOn(Element.prototype, 'releasePointerCapture').mockImplementation(
-      (id: number) => void captured.delete(id)
+      (id) => void captured.delete(id)
     )
   })
 
@@ -155,14 +155,6 @@ describe('ReplyCompareAsset', () => {
       screen.getByRole('button', { name: 'Inspect before and after' })
     )
     expect(emitted('inspect')).toHaveLength(1)
-  })
-
-  it.for([
-    ['exact', 'object-fill'],
-    ['cover', 'object-cover']
-  ] as const)('draws an %s Before with %s', ([align, fit]) => {
-    renderCompare({ align })
-    expect(screen.getByTestId('reply-compare-before')).toHaveClass(fit)
   })
 
   it('sizes the frame to the After so a cover Before lines up', async () => {

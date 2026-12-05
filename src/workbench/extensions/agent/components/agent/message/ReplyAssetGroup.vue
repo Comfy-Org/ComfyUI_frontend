@@ -48,7 +48,6 @@ import ReplyVisualAsset from './ReplyVisualAsset.vue'
 
 const { assets, comparePairs } = defineProps<{
   assets: ReplyAsset[]
-  /** The turn's compare pairs; defaults to the injected turn pairs. */
   comparePairs?: readonly ComparePair[]
 }>()
 
@@ -97,7 +96,6 @@ const { boundCompareFor } = useBoundComparePairs(
   () => assets,
   () => comparePairs ?? toValue(injectedComparePairs)
 )
-/* A compare whose image fails to load falls back to today's plain tile. */
 const compareFailedUrls = ref(new Set<string>())
 
 function compareFor(asset: ReplyVisualAssetData): BoundCompare | null {

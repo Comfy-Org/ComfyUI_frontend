@@ -18,13 +18,6 @@ function pairKey(pair: ComparePair): string {
   ])
 }
 
-/**
- * The one pair from the same assistant turn whose output is this reply image,
- * or null. The asset must carry an explicit `type` from its `/view` URL, and
- * exactly one distinct pair must match its filename + subfolder + type: the
- * same pair repeated by two waits on one output counts once, while two
- * different pairs for the same file are ambiguous and bind nothing.
- */
 export function bindComparePair(
   asset: ReplyAsset,
   turnPairs: readonly ComparePair[]
@@ -44,13 +37,6 @@ export function bindComparePair(
   return pair
 }
 
-/**
- * Local inputs are mutable paths, so a Before is trusted only when its file
- * was last modified strictly before the job started. `Last-Modified` has
- * whole-second precision, so the job start is truncated to match: a write in the same second as the job start is
- * ambiguous and fails closed, as does a missing or unparseable header. Cloud
- * inputs are content-addressed and skip the check.
- */
 export function isBeforeFresh({
   isCloud,
   lastModified,
@@ -68,7 +54,6 @@ export function isBeforeFresh({
   return modified < Math.floor(started / 1000) * 1000
 }
 
-/** The `/view` query for a file a pair names. */
 export function compareFileViewQuery(ref: CompareFileRef): string {
   const params = new URLSearchParams({
     filename: ref.filename,

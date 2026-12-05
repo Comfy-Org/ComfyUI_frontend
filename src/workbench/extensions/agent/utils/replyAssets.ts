@@ -194,27 +194,22 @@ export function classifyAssetUrl(
     url: resolved,
     filename,
     kind,
-    ...viewLocation(parseUrl(resolved, baseUrl))
+    ...viewLocation(parseUrl(resolved, baseUrl), baseUrl)
   }
 }
 
-function isOwnOrigin(url: URL): boolean {
-  const { origin } = window.location
-  return (
-    url.origin === origin ||
-    url.origin === parseUrl(api.apiURL('/view'), origin)?.origin
-  )
+function isOwnViewRoute(url: URL, baseUrl: string): boolean {
+  return [api.apiURL('/view'), api.fileURL('/view')].some((route) => {
+    const own = parseUrl(route, baseUrl)
+    return own?.origin === url.origin && own.pathname === url.pathname
+  })
 }
 
-/**
- * The subfolder and type this app's own `/view` route addresses, for
- * compare-pair binding. Another origin's `/view` gets neither, so it can never
- * be shown as a run's output.
- */
 function viewLocation(
-  url: URL | null
+  url: URL | null,
+  baseUrl: string
 ): Pick<ReplyAsset, 'subfolder' | 'type'> | Record<string, never> {
-  if (!url?.pathname.endsWith('/view') || !isOwnOrigin(url)) return {}
+  if (!url || !isOwnViewRoute(url, baseUrl)) return {}
   const subfolder = url.searchParams.get('subfolder') ?? ''
   const type = url.searchParams.get('type')
   return isResultItemType(type) ? { subfolder, type } : { subfolder }

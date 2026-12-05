@@ -42,7 +42,6 @@ export interface ToolPart {
   ok?: boolean
   runApprovalBlocked?: boolean
   durationMs?: number
-  /** Before/after pairs the server derived for this call's output images. */
   comparePairs?: ComparePair[]
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
   startedAtMs?: number

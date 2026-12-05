@@ -400,6 +400,15 @@ describe('classifyAssetUrl', () => {
     expect(asset).not.toHaveProperty('type')
   })
 
+  it.for(['/other/view', '/other/api/view'])(
+    'gives %s no compare location on the app origin',
+    (path) => {
+      const asset = classifyAssetUrl(`${path}?filename=a.png&type=output`)
+      expect(asset).not.toHaveProperty('subfolder')
+      expect(asset).not.toHaveProperty('type')
+    }
+  )
+
   it('rejects non-media and extensionless references', () => {
     expect(classifyAssetUrl(view('notes.txt'))).toBeNull()
     expect(classifyAssetUrl('https://cloud.comfy.org/api/view')).toBeNull()

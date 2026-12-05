@@ -20,7 +20,6 @@ const REPLY =
   '![upscaled.png](/api/view?filename=upscaled.png&subfolder=&type=output)\n\n' +
   '![controlled.png](/api/view?filename=controlled.png&subfolder=&type=output)'
 
-/* The backend pairs the upscale only; a ControlNet result gets no pair. */
 const messages: AgentMessage[] = [
   {
     id: 'compare-reply',

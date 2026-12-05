@@ -1,10 +1,3 @@
-/**
- * Storybook has no ComfyUI server, so in-chat compare stories answer the
- * `/view` route themselves: `<img>` sources naming a known `filename` load the
- * matching fixture, and the Local freshness HEAD gets a `Last-Modified` from
- * before the job. Install in a decorator's setup; call the returned function
- * on unmount.
- */
 export function installStoryViewRoute(
   files: Record<string, string>,
   lastModified: string

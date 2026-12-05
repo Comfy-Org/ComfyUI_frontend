@@ -172,6 +172,24 @@ describe('ReplyAssetGroup compare pairs', () => {
       }
     )
 
+    it.for([null, 'not a date'])(
+      'asks again on the next mount after an unusable header (%s)',
+      async (header) => {
+        const unusable = lastModified(header)
+        const first = renderGroup([upscaled], { pairs: [pair] })
+        await waitFor(() => expect(unusable).toHaveBeenCalled())
+        await new Promise((resolve) => setTimeout(resolve))
+        first.unmount()
+
+        lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
+        renderGroup([upscaled], { pairs: [pair] })
+
+        expect(
+          await screen.findByTestId('reply-compare-asset')
+        ).toBeInTheDocument()
+      }
+    )
+
     it('checks each Before once across renders', async () => {
       const fetchApi = lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
       renderGroup([upscaled], { pairs: [pair] })
