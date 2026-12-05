@@ -7,6 +7,7 @@ import type {
 } from '@/platform/graphRepair/expressionFold'
 import { applyGraphRewrite } from '@/platform/graphRepair/graphRewrite'
 import type { GraphRewrite } from '@/platform/graphRepair/graphRewrite'
+import { mathExpressionFold } from '@/platform/graphRepair/mathExpressionFold'
 import { reportRepair } from '@/platform/graphRepair/repairReport'
 import { textFormatFold } from '@/platform/graphRepair/textFormatFold'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -15,12 +16,17 @@ type UnchangedReason = ExpressionFoldSkipReason | 'failed'
 
 interface Fold {
   rule: ExpressionFoldRule
-  namespace: 'textFormatFold'
+  namespace: 'textFormatFold' | 'mathExpressionFold'
   id: string
 }
 
 const folds: readonly Fold[] = [
-  { rule: textFormatFold, namespace: 'textFormatFold', id: 'ConcatenateText' }
+  { rule: textFormatFold, namespace: 'textFormatFold', id: 'ConcatenateText' },
+  {
+    rule: mathExpressionFold,
+    namespace: 'mathExpressionFold',
+    id: 'MathNodes'
+  }
 ]
 
 function nodeCount(rewrites: readonly GraphRewrite[]): number {

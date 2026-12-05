@@ -2,7 +2,11 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 
 interface RepairReport {
-  namespace: 'primitiveConversion' | 'rerouteConversion' | 'textFormatFold'
+  namespace:
+    | 'primitiveConversion'
+    | 'rerouteConversion'
+    | 'textFormatFold'
+    | 'mathExpressionFold'
   changed: number
   unchanged: readonly string[]
 }
