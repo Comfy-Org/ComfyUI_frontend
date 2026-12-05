@@ -30,5 +30,5 @@ A parked save does not bump `saveRevision` again while it waits, so a GET taken 
 
 ## Consequences
 
-- Run-mode writes from the same page are ordered after the sends they follow. The order does not cover the first-send consent wait, which runs before `sendMessage` takes the hold, a send whose steps before the first response timer are still pending when the backstop releases the gate, or writes from another tab, which the server orders against that tab's own sends. Anything that must not overtake a sent message must use the send gate.
+- Run-mode writes from the same page are ordered after the sends they follow. The order does not cover the first-send consent wait, which runs before `sendMessage` takes the hold, a send whose steps before the first response timer are still pending when the backstop releases the gate, a send that fails client-side with a headers timeout or network error, which releases the gate although the server may already have queued the POST, or writes from another tab, which the server orders against that tab's own sends. Anything that must not overtake a sent message must use the send gate.
 - Changes to the api timeouts move `MAX_HOLD_MS` with them.
