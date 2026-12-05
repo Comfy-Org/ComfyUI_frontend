@@ -65,7 +65,7 @@ const timeLeft = computed(() =>
 )
 const url = computed(() => {
   const path: `/${string}` =
-    isFollowed.value && build.stage !== 'building'
+    isFollowed.value && build.stage !== 'building' && build.deploymentId
       ? `/profile/deployments/${encodeURIComponent(build.deploymentId)}`
       : `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`
   return platformSurfaceLink(path, 'deployment-build-actions')

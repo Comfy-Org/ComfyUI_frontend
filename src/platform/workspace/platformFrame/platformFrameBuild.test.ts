@@ -271,7 +271,7 @@ describe('buildRowProgress', () => {
       when: 'the build runs past the typical time',
       build: at('building', { step: 3, of: 5 }),
       now: NOW + 20 * MINUTE,
-      expected: { percent: 40, minutesLeft: 1, deploying: false }
+      expected: { percent: 40, minutesLeft: null, deploying: false }
     },
     {
       when: 'it deploys, with no time from Platform',

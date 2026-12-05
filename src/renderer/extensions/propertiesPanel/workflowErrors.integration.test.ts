@@ -673,6 +673,19 @@ describe('ErrorGroupList selection emphasis', () => {
       ).toBeInTheDocument()
     })
 
+    it('shows no first build row for a build the editor only parked', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).parkedBuilds = [firstBuild]
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Set up a Custom Build' })
+      ).toBeInTheDocument()
+    })
+
     it('shows no first build row once the build finished', () => {
       const pinia = showMissingCustomNodesOnComfyCloud()
       usePlatformFrameStore(pinia).build = { ...firstBuild, stage: 'failed' }

@@ -709,8 +709,14 @@ const offersCustomDeployment = computed(
     (customDeploymentSetup?.offered.value ?? false) &&
     filteredGroups.value.some((group) => group.type === 'missing_node')
 )
-const firstBuild = useRunningBuild(
-  (build) => isCloud && !bootDeployment.value && build.kind === 'new'
+const runningFirstBuild = useRunningBuild(
+  (build) => isCloud && !bootDeployment.value && build.kind === 'new',
+  { includeParked: false }
+)
+const firstBuild = computed(() =>
+  filteredGroups.value.some((group) => group.type === 'missing_node')
+    ? runningFirstBuild.value
+    : null
 )
 const showsCustomDeploymentActions = computed(
   () => offersCustomDeployment.value || firstBuild.value !== null

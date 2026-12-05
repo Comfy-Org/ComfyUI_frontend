@@ -115,7 +115,7 @@ export function followingListed(
     previousVersion: null,
     stage: 'building',
     progress: null,
-    startedAt: now,
+    startedAt: Math.min(listedCreatedAt(deployment), now),
     adopted: true
   }
 }
@@ -182,6 +182,7 @@ const TYPICAL_BUILD_MS = 12 * MS_PER_MINUTE
 function minutesLeft(build: FollowedBuild, now: number): number | null {
   if (build.stage !== 'building') return null
   const left = TYPICAL_BUILD_MS - Math.max(0, now - build.startedAt)
+  if (left <= 0) return null
   return Math.max(1, Math.round(left / MS_PER_MINUTE))
 }
 
