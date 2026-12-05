@@ -51,19 +51,15 @@ function projectHeaders(): Record<string, string> {
 }
 
 export async function requestAuth() {
+  const headers = projectHeaders()
   if (webSessionRequests()) {
     const send = await webSessionSend()
-    if (send) {
-      return {
-        adapter: createWebSessionAdapter(send),
-        headers: projectHeaders()
-      }
-    }
+    if (send) return { adapter: createWebSessionAdapter(send), headers }
   }
   return {
     headers: {
       ...(await requireIngestApiAuth().getWorkspaceAuthHeader()),
-      ...projectHeaders()
+      ...headers
     }
   }
 }

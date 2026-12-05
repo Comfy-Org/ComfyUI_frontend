@@ -757,6 +757,7 @@ export class ComfyApi extends EventTarget {
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
     const headers = copyHeaders(requestOptions.headers)
+    const projectId = this.ports.isCloud ? this.ports.projectId?.() : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -784,7 +785,6 @@ export class ComfyApi extends EventTarget {
     }
 
     addHeaderEntry(headers, 'Comfy-User', this.user)
-    const projectId = this.ports.isCloud ? this.ports.projectId?.() : undefined
     if (projectId) addHeaderEntry(headers, 'X-Comfy-Project-ID', projectId)
 
     const timeout =

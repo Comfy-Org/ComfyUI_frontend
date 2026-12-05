@@ -48,4 +48,16 @@ describe('ingest requestAuth project header', () => {
     expect(auth.headers).toEqual({ 'X-Comfy-Project-ID': 'proj-studio' })
     expect(auth).toHaveProperty('adapter')
   })
+
+  it('keeps the project chosen when the request started', async () => {
+    setSelectedProjectId('proj-studio')
+
+    const auth = requestAuth()
+    setSelectedProjectId(undefined)
+
+    expect((await auth).headers).toEqual({
+      Authorization: 'Bearer token',
+      'X-Comfy-Project-ID': 'proj-studio'
+    })
+  })
 })

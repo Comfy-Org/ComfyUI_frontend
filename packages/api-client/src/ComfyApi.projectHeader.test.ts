@@ -65,4 +65,21 @@ describe('ComfyApi project header', () => {
       )
     ).toBeNull()
   })
+
+  it('keeps the project chosen when the request started', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response())
+    let projectId: string | undefined = 'proj-studio'
+    const api = new ComfyApi({
+      isCloud: true,
+      featureFlagOverride: () => undefined,
+      onFreeMemory: () => {},
+      projectId: () => projectId
+    })
+
+    const request = api.fetchApi('/jobs')
+    projectId = undefined
+    await request
+
+    expect(sentHeaders().get('X-Comfy-Project-ID')).toBe('proj-studio')
+  })
 })
