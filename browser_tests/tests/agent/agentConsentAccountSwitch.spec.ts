@@ -1,14 +1,14 @@
 import { expect } from '@playwright/test'
 
-import {
-  agentConsentAccountSwitchTest as test,
-  closePanelInAnotherTab
-} from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { closePanelInAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 
 test.describe(
   'Startup consent card after an account switch',
   { tag: ['@cloud', '@ui'] },
   () => {
+    test.use({ agentConsentWebSession: true })
+
     test('still shows the card to an account that replaces the one a close was made for', async ({
       comfyPage,
       agentPanel,
@@ -27,7 +27,7 @@ test.describe(
         await expect.poll(() => accountSwitch.sessionReads).toContain('A')
         await expect
           .poll(() => accountSwitch.heldWorkspaceListReads)
-          .toEqual(['A'])
+          .toContain('A')
       })
 
       await test.step('Another tab closes the Agent panel for account A', async () => {

@@ -1,14 +1,11 @@
-import { expect, mergeTests } from '@playwright/test'
+import { expect } from '@playwright/test'
 
+import { closePanelInAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import {
-  closeInAnotherTab,
+  repeatTabCloseTest as test,
   shownTriggers,
   startTeamOfferAfterPersonalClose
 } from '@e2e/fixtures/helpers/AgentConsentRepeatTabClose'
-import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
-import { agentWorkspaceSwitcherTest } from '@e2e/tests/agent/agentWorkspaceSwitchFixture'
-
-const test = mergeTests(agentWorkspaceSwitcherTest, hostTelemetryFixture)
 
 test.describe(
   'Startup card after repeated closes in another tab',
@@ -20,19 +17,21 @@ test.describe(
       page,
       agentPanel,
       agentIdentityReads: _agentIdentityReads,
-      hostTelemetry
+      hostTelemetry,
+      teamConsentRead
     }) => {
       const dialog = agentPanel.consentDialog
-      const teamConsentRead = await startTeamOfferAfterPersonalClose(
+      await startTeamOfferAfterPersonalClose(
         page,
         agentPanel,
-        hostTelemetry
+        hostTelemetry,
+        teamConsentRead
       )
 
       await test.step('Another tab closes the panel again; the team offer ends without the card', async () => {
         await expect(dialog).toHaveCount(0)
-        await closeInAnotherTab(page)
-        teamConsentRead.release()
+        await closePanelInAnotherTab(page)
+        await teamConsentRead.complete(page)
         await expect
           .poll(() =>
             hostTelemetry
@@ -56,17 +55,19 @@ test.describe(
       page,
       agentPanel,
       agentIdentityReads: _agentIdentityReads,
-      hostTelemetry
+      hostTelemetry,
+      teamConsentRead
     }) => {
       const dialog = agentPanel.consentDialog
-      const teamConsentRead = await startTeamOfferAfterPersonalClose(
+      await startTeamOfferAfterPersonalClose(
         page,
         agentPanel,
-        hostTelemetry
+        hostTelemetry,
+        teamConsentRead
       )
 
       await test.step('The team offer shows its own card', async () => {
-        teamConsentRead.release()
+        await teamConsentRead.complete(page)
         await expect(dialog).toBeVisible()
         await expect
           .poll(() => shownTriggers(hostTelemetry))

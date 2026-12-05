@@ -1,11 +1,14 @@
-import type { Page } from '@playwright/test'
-
-import type { ErrorResponse } from '@comfyorg/ingest-types'
+import type {
+  ErrorResponse,
+  ExchangeTokenResponse,
+  WebSessionResponse
+} from '@comfyorg/ingest-types'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 import { agentConsentTelemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
-import { WEB_SESSION, WEB_SESSION_MINT } from '@e2e/fixtures/data/webSession'
+import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
+import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const SWITCHED_ACCOUNTS = {
@@ -38,37 +41,7 @@ interface AccountSwitch {
   signInInAnotherTab: (next: SwitchedAccount) => Promise<void>
 }
 
-async function inAnotherTab(
-  page: Page,
-  write: (otherTab: Page) => Promise<void>
-): Promise<void> {
-  const otherTab = await page.context().newPage()
-  const otherTabUrl = `${new URL(page.url()).origin}/__other-agent-tab`
-  await otherTab.route(otherTabUrl, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<html></html>' })
-  )
-  await otherTab.goto(otherTabUrl)
-  await write(otherTab)
-  await otherTab.close()
-}
-
-/** Writes what closing the Agent panel writes in another tab. */
-export async function closePanelInAnotherTab(page: Page): Promise<void> {
-  await inAnotherTab(page, (otherTab) =>
-    otherTab.evaluate(() => {
-      localStorage.setItem('Comfy.AgentPanel.open', 'false')
-      localStorage.setItem(
-        'Comfy.AgentPanel.autoOpenEnded',
-        crypto.randomUUID()
-      )
-    })
-  )
-}
-
-/**
- * The account the page boots with has accepted the Agent. Accounts A and B,
- * signed in later from another tab, have not.
- */
+/** Boots with consent accepted and switches to accounts that have yet to consent. */
 export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
   accountSwitch: AccountSwitch
 }>({
@@ -101,14 +74,13 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
               id: SWITCHED_ACCOUNTS[account].uid,
               email: SWITCHED_ACCOUNTS[account].email
             }
-          })
+          } satisfies WebSessionResponse)
         )
       })
       await page.route('**/api/auth/token', async (route) => {
         if (account === 'boot') return route.fallback()
         await route.fulfill(
           jsonRoute({
-            ...WEB_SESSION_MINT,
             token: SWITCHED_ACCOUNTS[account].workspaceToken,
             expires_at: '2100-01-01T00:00:00.000Z',
             user_id: SWITCHED_ACCOUNTS[account].uid,
@@ -119,7 +91,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
             },
             role: 'owner',
             permissions: ['owner:*']
-          })
+          } satisfies ExchangeTokenResponse)
         )
       })
       await page.route(

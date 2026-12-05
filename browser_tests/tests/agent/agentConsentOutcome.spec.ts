@@ -1,3 +1,4 @@
+import { closePanelInAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -325,20 +326,7 @@ heldConsentReadTest.describe(
             await page.evaluate(() => {
               localStorage.setItem('Comfy.AgentPanel.autoOpenEnded', 'true')
             })
-            const otherTab = await page.context().newPage()
-            const otherTabUrl = `${new URL(page.url()).origin}/__other-agent-tab`
-            await otherTab.route(otherTabUrl, (route) =>
-              route.fulfill({ contentType: 'text/html', body: '<html></html>' })
-            )
-            await otherTab.goto(otherTabUrl)
-            await otherTab.evaluate(() => {
-              localStorage.setItem('Comfy.AgentPanel.open', 'false')
-              localStorage.setItem(
-                'Comfy.AgentPanel.autoOpenEnded',
-                crypto.randomUUID()
-              )
-            })
-            await otherTab.close()
+            await closePanelInAnotherTab(page)
             await expect(agentPanel.root).toHaveCount(0)
           }
         )

@@ -4,6 +4,7 @@ import type {
   ExchangeTokenRequest,
   ListMembersResponse
 } from '@comfyorg/ingest-types'
+import type { Page } from '@playwright/test'
 import { mergeTests } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -34,10 +35,17 @@ export const agentWorkspaceSwitcherTest = base.extend<{
   agentIdentityReads: AgentIdentityRead[]
   agentPanel: AgentPanel
   agentWorkspaceFeatures: Partial<RemoteConfig>
+  agentWorkspaceBeforeNavigate: (page: Page) => Promise<void>
 }>({
   agentWorkspaceFeatures: [{}, { option: true }],
+  agentWorkspaceBeforeNavigate: async ({}, use) => use(async () => {}),
   agentIdentityReads: async (
-    { page, agentFlagEnabled, agentWorkspaceFeatures },
+    {
+      page,
+      agentFlagEnabled,
+      agentWorkspaceFeatures,
+      agentWorkspaceBeforeNavigate
+    },
     use
   ) => {
     const reads: AgentIdentityRead[] = []
@@ -136,6 +144,7 @@ export const agentWorkspaceSwitcherTest = base.extend<{
           }
           return route.fulfill(jsonRoute(identity))
         })
+        await agentWorkspaceBeforeNavigate(page)
       }
     })
 
