@@ -200,6 +200,61 @@ describe('SubgraphConversion', () => {
   })
 
   describe('Subgraph Unpacking Functionality', () => {
+    function unpackWideNodeBeside(addSurroundings: (graph: LGraph) => void) {
+      const subgraph = createTestSubgraph()
+      const inner = createTestNode(subgraph, [], [], 'inner')
+      inner.pos = [0, 0]
+      inner.size = [400, 200]
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+      subgraphNode.pos = [100, 100]
+      subgraphNode.size = [200, 100]
+      addSurroundings(graph)
+
+      graph.unpackSubgraph(subgraphNode)
+
+      const unpacked = graph.nodes.find((node) => node.title === 'inner')
+      assert(unpacked)
+      return [...unpacked.pos]
+    }
+
+    it.for<{ name: string; addNeighbour: (graph: LGraph) => void }>([
+      {
+        name: 'node',
+        addNeighbour: (graph) => {
+          const neighbour = createTestNode(graph)
+          neighbour.pos = [320, 100]
+          neighbour.size = [200, 100]
+        }
+      },
+      {
+        name: 'group',
+        addNeighbour: (graph) => {
+          const neighbour = new LGraphGroup('neighbour')
+          graph.add(neighbour)
+          neighbour.pos = [320, 70]
+          neighbour.size = [200, 130]
+        }
+      }
+    ])(
+      'moves unpacked contents clear of a neighbouring $name',
+      ({ addNeighbour }) => {
+        expect(unpackWideNodeBeside(addNeighbour)).toEqual([-120, 50])
+      }
+    )
+
+    it('keeps unpacked contents centred inside the group that held the subgraph node', () => {
+      const position = unpackWideNodeBeside((graph) => {
+        const frame = new LGraphGroup('frame')
+        graph.add(frame)
+        frame.pos = [50, 0]
+        frame.size = [300, 300]
+      })
+
+      expect(position).toEqual([0, 50])
+    })
+
     it('keeps a shared definition link registered while copying it to the parent', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
