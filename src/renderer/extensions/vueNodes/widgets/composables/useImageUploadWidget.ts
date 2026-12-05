@@ -19,9 +19,9 @@ import { addToComboValues } from '@/utils/litegraphUtil'
 import {
   ACCEPTED_IMAGE_TYPES,
   ACCEPTED_VIDEO_TYPES,
+  appendToMediaSelection,
   isUntypedOrVideoWithoutExtension,
   isUploadableVideo,
-  appendToMediaSelection,
   toMediaSelection
 } from '@/utils/mediaUploadUtil'
 
