@@ -1233,6 +1233,27 @@ export type AgentThreadSummary = {
  */
 export type AgentToolCallData = {
   /**
+   * Terminal success frame of wait_for_job or get_output only. The before/after pairs the server derived for image outputs of the completed job: each is one output the run made from exactly one input image through a recognised pixel path (upscale or edit). The client may render that output as a compare slider; any output without a pair renders as before. Absence means no recognised pair, not that the output is unrelated to an input. Never part of the text the model reads. align is exact (draw before in after's box) or cover (the path centre-cropped: draw before centred with object-fit cover). job_started_at is when the job started running; a Local client compares it with the before file's Last-Modified and shows no slider when the input changed after the run.
+   */
+  compare_pairs?: Array<{
+    after: {
+      filename: string
+      node_id: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    align: 'exact' | 'cover'
+    before: {
+      filename: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    job_id: string
+    job_started_at: string
+    kind: 'upscale' | 'edit'
+    v: 1
+  }>
+  /**
    * Present with doc_seq. The lineage containing every correlated update, so a follower can detect replacement and resync.
    */
   doc_lineage_seq?: number
@@ -1244,6 +1265,14 @@ export type AgentToolCallData = {
    * bash only. The model file a `comfy model download` in the call's command fetches (its --filename, else the last segment of its --url), on its running frame and on its terminal frame, so the client can name the download while it runs. Omitted on every other tool and command.
    */
   download?: string
+  /**
+   * bash model download running frame only. Bytes of that download received so far, read from the comfy CLI's download record while the call runs. The running frame is re-sent as it grows; at most download_total_bytes when that is present. Omitted until the CLI reports any bytes or a size, on terminal frames, and on every other tool.
+   */
+  download_bytes?: number
+  /**
+   * With download_bytes, once the server has said how big the file is. The download's full size in bytes. Omitted while the size is unknown; then show the byte count, never a percent.
+   */
+  download_total_bytes?: number
   duration_ms?: number
   error_code?: string
   /**
@@ -2470,8 +2499,7 @@ export type BillingCapabilities = {
    * reason from their denied_reasons in the same order. This fallback
    * stays closed whenever can_top_up is false.
    * - Not: authorization to enable, edit or charge auto top-up, and not
-   * setup readiness, which auto_top_up_setup reports. auto_top_up_enabled
-   * still gates the rollout.
+   * setup readiness, which auto_top_up_setup reports.
    *
    */
   can_view_auto_top_up: boolean
@@ -2488,7 +2516,7 @@ export type BillingCapabilities = {
    * - When billing-api omits this field, ingest serves true for a member
    * who is not an owner, with no reason.
    * - Not: authorization to buy credits or change auto top-up.
-   * auto_top_up_enabled still gates the rollout.
+   * Auto top-up availability does not grant management permission.
    *
    */
   can_view_auto_top_up_member_notice: boolean
@@ -2535,11 +2563,10 @@ export type BillingCapabilities = {
  */
 export type BillingCapabilitiesResponse = {
   /**
-   * Whether auto top-up is rolled out to this user: the auto_top_up_enabled
-   * rollout flag, evaluated by ingest the same way GET /api/features
-   * evaluates it. Any evaluation failure reads as false. It gates
-   * visibility only; capabilities.can_manage_auto_top_up still decides
-   * who may manage auto top-up.
+   * Whether auto top-up is available to this authenticated user. Always true;
+   * retained for client compatibility after permanent availability. This
+   * is not authorization or setup readiness: capabilities.can_manage_auto_top_up
+   * decides who may manage it, and auto_top_up_setup reports prerequisites.
    *
    */
   auto_top_up_enabled: boolean
@@ -3886,7 +3913,7 @@ export type BillingOpStatusResponse = {
   phase?: 'awaiting_payment_method' | 'awaiting_invoice_payment' | 'in_progress'
   plan?: BillingOpReceiptPlan
   /**
-   * Typed next action for a failed operation. Absent for pending and succeeded operations.
+   * General next action for a failed operation. For a carried-balance top-up with a hosted recovery offer, use topup_checkout_recovery instead.
    */
   recovery_action?:
     | 'retry'
@@ -3907,6 +3934,16 @@ export type BillingOpStatusResponse = {
    *
    */
   status: 'pending' | 'succeeded' | 'failed' | 'reconciliation_needed'
+  /**
+   * When present, offer hosted Checkout at this exact amount for the
+   * failed interactive top-up. Only the initiating owner sees the
+   * offer after a carried debit prevented payment and invoice cleanup
+   * succeeded. Send the original purchase ID and this operation ID to
+   * POST /api/billing/topup/checkout/recover, which rechecks current
+   * purchase eligibility. Absent means no hosted checkout offer.
+   *
+   */
+  topup_checkout_recovery?: TopUpPurchaseAmount
   topup_purchase_amount?: TopUpPurchaseAmount
 }
 
@@ -4550,6 +4587,15 @@ export type BulkRevokeApiKeysResponse = {
   revoked_count: number
 }
 
+export type CccAccountNames = {
+  /**
+   * Account ID to display name. Requested accounts without a usable name are absent.
+   */
+  names: {
+    [key: string]: string
+  }
+}
+
 export type CccActivityItem = {
   /**
    * Account ID of the person who saved, published, discarded or reverted
@@ -4676,6 +4722,10 @@ export type CccCatalogState = {
 }
 
 export type CccCheckedReviewReceipt = {
+  /**
+   * Present only when publishing this selection needs confirm_large_removal: each template surface it would take more than half, and at least 5, of the Live records off. Absent otherwise, so a client that parses this receipt strictly keeps working until it learns the key. It is not a refusal by itself; publish refuses only without the confirmation.
+   */
+  large_removals?: Array<CccSurfaceRemoval>
   publish_enabled: boolean
   receipt_version: 1
   selected_count: number
@@ -4743,7 +4793,7 @@ export type CccHistoryPage = {
 }
 
 /**
- * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens.
+ * Flat type-versioned CCC JSON. Domain schemas (/api/v1/catalog/schemas/{type}/{version}) constrain authored fields. The readOnly properties are server metadata returned by reads; a save may send them back unchanged and they are ignored, never applied. expected_draft_rev and expected_revision_uid are the save concurrency tokens. A create needs expected_draft_rev equal to the current Draft. A write to an existing resource (save, archive, restore, media delete) is refused with 409 when expected_revision_uid is not its current head or expected_draft_rev is newer than the current Draft; an older expected_draft_rev, for example from before a publication of other resources, is accepted.
  */
 export type Cccjson = {
   /**
@@ -4760,6 +4810,10 @@ export type Cccjson = {
   readonly digest?: string
   readonly draft_generation?: number
   readonly edit_sequence?: number
+  /**
+   * RFC3339 UTC time the record first went public on the Hub; null before that, including while a scheduled launch is still ahead. Draft item read only.
+   */
+  readonly first_published_at?: string | null
   /**
    * Tombstone flag. false may be sent back; true is refused (use restore).
    */
@@ -4780,6 +4834,10 @@ export type Cccjson = {
    * Account that saved this edit.
    */
   readonly saved_by_uid?: string
+  /**
+   * RFC3339 UTC time the record first went live on cloud_templates or local_templates; null before that, including while a scheduled launch is still ahead. Draft item read only.
+   */
+  readonly template_first_published_at?: string | null
   /**
    * Server-assigned logical resource UID.
    */
@@ -4803,6 +4861,10 @@ export type CccLegacyTarget = {
 }
 
 export type CccMediaConstraint = {
+  /**
+   * True when a file that is still the file the template importer copied (its content hash equals the import receipt) is exempt from this constraint.
+   */
+  exempt_imported?: boolean
   max_bytes?: number
   max_height?: number
   max_width?: number
@@ -4848,6 +4910,14 @@ export type CccPageRow = {
    * Credited account, not the saver.
    */
   author_uid: string
+  /**
+   * The template list category id of the Draft head template_category, built from its English group and title (lower case, white space as -). Empty unless both are set, and for a removed page.
+   */
+  category_key: string
+  /**
+   * Preserved original creator of the page. For an imported page this is the creator from the source, not the person who ran the import. Saves never change it. An account ID, not a display name, and not the credited author_uid.
+   */
+  created_by_uid: string
   description: string
   /**
    * Show on the Hub in the Draft head; false when unset.
@@ -4889,6 +4959,10 @@ export type CccPageRow = {
    */
   slug: string
   /**
+   * The Draft head sort_order, the position among templates; null when unset and for a removed page.
+   */
+  sort_order: number | null
+  /**
    * The first that applies, in this order. hidden also covers a page that is not on the hub surface.
    */
   status:
@@ -4898,6 +4972,14 @@ export type CccPageRow = {
     | 'hidden'
     | 'scheduled'
     | 'live'
+  /**
+   * The Draft head available_surfaces, in document order, whether or not the page is enabled. Empty when the page lists no surface. It says where the page is listed, not whether it is shown there.
+   */
+  surfaces: Array<string>
+  /**
+   * The Draft head template_name; empty when unset and for a removed page.
+   */
+  template_name: string
   title: string
   type: 'model' | 'workflow' | 'app'
   uid: string
@@ -4982,6 +5064,16 @@ export type CccPublicationRule = {
    * Content type a referenced UID must resolve to as enabled public content; "content" means any type.
    */
   resolves_to?: string
+  /**
+   * Absent means the rule applies to every record of its types. When set, the rule applies only to a record whose available_surfaces lists one of these, and not to a record with enabled false or a visibility other than public. A record value of the wrong shape counts as listed and live, so the rule applies. An editor must read this key before it shows the rule as a requirement. GET /api/v1/catalog/schemas/{type}/{schema_version} lists a rule with this key only when the request sets surface_rules=true. The template rules carry cloud_templates and local_templates.
+   */
+  surfaces?: Array<
+    | 'hub'
+    | 'cloud_templates'
+    | 'local_templates'
+    | 'desktop_starters'
+    | 'nvidia_performance_tests'
+  >
   /**
    * Content types the rule applies to; absent means every type.
    */
@@ -5113,6 +5205,13 @@ export type CccStagingMediaUse = {
 }
 
 export type CccStagingPresentation = {
+  /**
+   * Model, workflow and app rows only: the eligible Live page that holds this row's Hub address now, as the staff Live detail read resolves it. Empty when no Live page holds it. Absent when more than one Live page matches the address or the slug is no page path.
+   */
+  address_owner?: {
+    title?: string
+    uid?: string
+  }
   media_name?: string
   preview?: {
     kind: 'image' | 'video'
@@ -5184,6 +5283,45 @@ export type CccStagingRow = {
   [key: string]: unknown
 }
 
+/**
+ * One available_surfaces value.
+ */
+export type CccSurface = {
+  /**
+   * Which app list the surface is.
+   */
+  description: string
+  id:
+    | 'hub'
+    | 'cloud_templates'
+    | 'local_templates'
+    | 'desktop_starters'
+    | 'nvidia_performance_tests'
+  /**
+   * Short display name for an editor.
+   */
+  label: string
+  /**
+   * True for a workflow templates list. Template publish rules apply only to records on a template surface.
+   */
+  template: boolean
+}
+
+/**
+ * How many Live records a publish takes off one template surface.
+ */
+export type CccSurfaceRemoval = {
+  /**
+   * Live records on the surface before the publish.
+   */
+  live: number
+  /**
+   * Records the publish takes off it: a delete, a disable, staff-only, a later schedule or leaving the surface.
+   */
+  removed: number
+  surface: 'cloud_templates' | 'local_templates'
+}
+
 export type CccTypeSchema = {
   contract_version: string
   environment: string
@@ -5192,6 +5330,9 @@ export type CccTypeSchema = {
    * Content types only.
    */
   publication?: {
+    /**
+     * The type's publication rules. A rule with surfaces, such as a template rule on cloud_templates and local_templates, applies only to a record that lists one of those surfaces and is enabled and public; an editor must not show it as a requirement on any other record.
+     */
     rules: Array<CccPublicationRule>
   }
   /**
@@ -5205,12 +5346,16 @@ export type CccTypeSchema = {
    * Content types only. The readOnly CCCJSON properties; a save never applies them.
    */
   server_fields?: Array<string>
+  /**
+   * Content types only. The available_surfaces values this type allows, in display order, from the same declaration the save validator and the items surface filter read. A surface is one app's whole list. An empty list means this type lists no surface (a template set); an editor shows no surface picker for it.
+   */
+  surfaces?: Array<CccSurface>
   type: 'model' | 'workflow' | 'app' | 'template_set' | 'media'
 }
 
 export type CccWebsiteCardFacet = {
   /**
-   * Staff-only eligible facet count
+   * Eligible facet count. Staff card pages and shelves-shape root tabs only.
    */
   count?: number
   label: string
@@ -5269,6 +5414,10 @@ export type CccWebsiteModelDirectory = {
 export type CccWebsiteRootPageInfo = {
   has_more: boolean
   page_size: 24
+  /**
+   * Eligible cards of this kind. Only on the shelves shape.
+   */
+  total?: number
 }
 
 export type CccWebsiteRootPresentation = {
@@ -5354,6 +5503,181 @@ export type CatalogProvider = {
    * Permanent policy identifier (e.g. "kling", "openai"). Not client-derivable (merged vendors such as OpenAI+Sora).
    */
   provider_id: string
+}
+
+/**
+ * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
+ */
+export type CatalogTemplate = {
+  date?: string
+  /**
+   * The long description when one exists, else the description. Translated when a translation exists.
+   */
+  description: string
+  /**
+   * Left out on `cloud_templates`. On `local_templates` it holds only `local`, `desktop`, `mac` or `windows`.
+   */
+  includeOnDistributions?: Array<string>
+  /**
+   * Sample input file name to its SHA-256, lower-case hex. It has exactly the keys of `inputUrls`.
+   */
+  inputSha256: {
+    [key: string]: string
+  }
+  inputUrls: CatalogTemplateFileUrls
+  /**
+   * The template's sample input and output ports, as in the static file
+   */
+  io?: {
+    [key: string]: unknown
+  }
+  isApp?: boolean
+  logos?: Array<{
+    provider: string | Array<string>
+  }>
+  mediaSubtype: string
+  /**
+   * The thumbnail's media type, for example `image`. With no thumbnail it comes from `mediaSubtype`: mp3, wav, flac and ogg give `audio`, mp4, webm and mov give `video`, and any other value gives `image`.
+   */
+  mediaType: string
+  minComfyUIVersion?: string
+  models?: Array<string>
+  /**
+   * The stable template name, for example `image_z_image_turbo`. Deep links and telemetry use it.
+   */
+  name: string
+  openSource?: boolean
+  requiresCustomNodes?: Array<string>
+  searchRank?: number
+  /**
+   * Download size in bytes. A plain JSON number with no format, as in the static index.json, so generated clients keep it exact (Go int) and sort it with number math (zod number, never BigInt).
+   */
+  size?: number
+  tags?: Array<string>
+  /**
+   * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
+   */
+  thumbnailUrls: Array<string>
+  thumbnailVariant?: string
+  title: string
+  tutorialUrl?: string
+  /**
+   * Popularity: the template's Cloud runs over the last 14 days once the usage sync has run, else the record's own value
+   */
+  usage?: number
+  /**
+   * SHA-256 of the graph file, lower-case hex
+   */
+  workflowSha256: string
+  /**
+   * Path to the graph in catalog media, `/api/v1/catalog/media/<uid>/<version>`
+   */
+  workflowUrl: string
+}
+
+/**
+ * One category of the static file. A category title is translated one time per group, so a template without a translation cannot create a second category.
+ */
+export type CatalogTemplateCategory = {
+  /**
+   * Translated group name, for example 基礎 for Foundation, or English. Templates are grouped by the English name.
+   */
+  category?: string
+  icon?: string
+  isEssential?: boolean
+  moduleName: string
+  templates: Array<CatalogTemplate>
+  /**
+   * Translated category title, or English
+   */
+  title: string
+  type?: string
+}
+
+export type CatalogTemplateFacetValues = Array<{
+  count: number
+  value: string
+}>
+
+/**
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
+ */
+export type CatalogTemplateFacets = {
+  categories: Array<{
+    count: number
+    /**
+     * The sidebar group of a real category: the group's key and its translated title, for example `{"key": "foundation", "title": "基礎"}`. The app shows each category under its group in facet order. All, Popular, Basics and Partner Nodes carry none.
+     */
+    group?: {
+      key: string
+      title: string
+    }
+    icon?: string
+    key: string
+    title?: string
+    type?: string
+  }>
+  models: CatalogTemplateFacetValues
+  runs_on: CatalogTemplateFacetValues
+  tags: CatalogTemplateFacetValues
+}
+
+/**
+ * Sample input file name to its path in catalog media. A file that catalog media cannot store has no entry, and the client keeps its old path.
+ */
+export type CatalogTemplateFileUrls = {
+  [key: string]: string
+}
+
+/**
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ */
+export type CatalogTemplateLogoUrls = {
+  [key: string]: string
+}
+
+/**
+ * One query-mode item. Every field of a full-list template, plus its category key and title.
+ */
+export type CatalogTemplatePageItem = CatalogTemplate & {
+  category: {
+    key: string
+    title: string
+  }
+}
+
+/**
+ * Full-list mode (`view=full`). Every template of the surface and language, grouped by category in the order of the static `/templates/index.json`. Additive only: clients ignore fields they do not know. Its required fields (`categories`) never appear in `CatalogTemplatesPage`, which keeps the 200 `oneOf` exclusive.
+ */
+export type CatalogTemplatesFullList = {
+  categories: Array<CatalogTemplateCategory>
+  logoUrls: CatalogTemplateLogoUrls
+  /**
+   * Names the catalog state. Two pods with the same catalog state give the same id. Not a version to pin.
+   */
+  snapshot_id: string
+}
+
+/**
+ * Query mode (the default). One ranked page. Facets and `logoUrls` come on the first page only. Each facet is counted with its own filter removed. Additive only.
+ */
+export type CatalogTemplatesPage = {
+  facets?: CatalogTemplateFacets
+  items: Array<CatalogTemplatePageItem>
+  logoUrls?: CatalogTemplateLogoUrls
+  /**
+   * Absent on the last page
+   */
+  next_cursor?: string
+  /**
+   * First page only. Templates in the selected category and `is_app` scope (and `distribution` on `local_templates`) before the search and the filters: the modal's "Showing n of total".
+   */
+  scope_total?: number
+  snapshot_id: string
+  /**
+   * Templates that match the query
+   */
+  total: number
 }
 
 /**
@@ -6087,7 +6411,7 @@ export type DeploymentNodeCompatibility = {
    */
   missing_node_types: Array<string>
   /**
-   * True when the node list of the Release this deployment runs could not be read, so it was not checked: the Release is not built yet or is gone, comfy-builder could not be reached or refused the caller, its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when the Release is gone or its archive is corrupt or too large to ever load, see below; for any other fault, an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (the newest deployments' Releases are read first), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
+   * True when the node list of the Release this deployment runs could not be read, so it was not checked: comfy-builder answered its catalog not found within the last 30 seconds (its build has no ready target yet, or the Release is gone; read again after that), comfy-builder could not be reached or refused the caller, its catalog is partial (a declared pack failed to load) and the build's list of unsupported packs could not be read (with the list, a node the partial catalog lacks is answered as a submit to it is: present when Comfy Cloud has it from one of those packs), its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when its archive is corrupt or too large to ever load, see below; for any other fault, the catalog not found or an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (ready deployments' Releases are read first, then the rest, newest first in each), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
    */
   unknown: boolean
 }
@@ -9181,6 +9505,7 @@ export type PreviousPlan = {
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export type Project = {
+  capabilities: ProjectCapabilities
   create_time: string
   /**
    * User who created the project. Absent on the default project, which no one creates.
@@ -9218,6 +9543,20 @@ export type Project = {
    * Whether the project takes writes. False when it is frozen, for example after a plan change; a write is then refused with `project_frozen`. It does not say whether the caller may write; read `permissions` for that.
    */
   writable: boolean
+}
+
+/**
+ * What `PATCH /api/projects/{id}` would let the caller change, by the same checks it makes. Render each as received. Not mutation authorization: the PATCH still checks. Both are false on the default project and on a frozen project.
+ */
+export type ProjectCapabilities = {
+  /**
+   * Whether the caller may change where the project's runs go (`shared_cloud_allowed`). Independent of `can_edit`.
+   */
+  can_change_run_on: boolean
+  /**
+   * Whether the caller may change the project's name and description.
+   */
+  can_edit: boolean
 }
 
 /**
@@ -9393,9 +9732,9 @@ export type ProjectQuotaDenials = {
 }
 
 /**
- * A person's role in one project. A Runner runs existing workflows. A Builder also creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows. A Project admin also manages the project, its members and its deployments.
  */
-export type ProjectRole = 'runner' | 'builder' | 'project_admin'
+export type ProjectRole = 'viewer' | 'editor' | 'project_admin'
 
 /**
  * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
@@ -10706,10 +11045,72 @@ export type TeamCreditStops = {
 }
 
 /**
+ * The template catalog cache of local ComfyUI, for support.
+ */
+export type TemplateCatalogStatus = {
+  /**
+   * Origin of the Comfy Content Catalog, chosen by --comfy-api-base
+   */
+  catalog_url: string
+  /**
+   * The ComfyUI version the cached lists were fetched for
+   */
+  comfyui_version: string
+  lists: Array<{
+    /**
+     * ETag of the cached full list
+     */
+    etag: string | null
+    /**
+     * Unix time of the last successful fetch or 304 check
+     */
+    fetched_at: number
+    /**
+     * Why the last check failed, or null after a successful one
+     */
+    last_error: string | null
+    locale: string
+    /**
+     * snapshot_id of the cached full list
+     */
+    snapshot_id: string
+    /**
+     * catalog, or cache when the last check failed
+     */
+    source: 'catalog' | 'cache'
+    /**
+     * Number of templates in the cached list
+     */
+    templates: number
+  }>
+}
+
+/**
  * One persisted tool call attached to an assistant message's content.tool_calls (services/agent/internal/persist.ToolCallSummary), so a chat reload can render the tool-call history a turn produced. Display data only — raw arguments/results are never projected here. The optional produced_asset field is a strict exception containing only the server-recorded id/hash from a successful asset-producing media call. Only terminal rows (status ok/error) are ever surfaced; a row a dead turn left in pending/running has no wire-status mapping and is dropped rather than shown as a perpetual-progress chip.
  * This object is projected at read time by services/agent/internal/persist.ToolCallsForThread from agent_tool_calls; it is never stored in agent_messages.content, so there is no legacy persisted shape. Because of that projection the contract holds for every row ever served: tool_call_id is always present (it falls back to id for rows written before the column existed), status is always one of the enum values (the audit-table word "ok" is translated by ToolCallWireStatus), and duration_ms is always an integer when present. Clients (the frontend's zPersistedToolCallSummary) must not relax these fields to parse "historical" rows — a row that fails this schema is a server bug (BE-20134).
  */
 export type ToolCallSummary = {
+  /**
+   * The compare pairs a successful wait_for_job or get_output call recorded: the same objects its live agent_tool_call frame carried (see AgentToolCallData.compare_pairs), re-validated field by field when projected. Omitted for every other tool, failed calls, malformed results and rows outside the history window.
+   */
+  compare_pairs?: Array<{
+    after: {
+      filename: string
+      node_id: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    align: 'exact' | 'cover'
+    before: {
+      filename: string
+      subfolder: string
+      type: 'input' | 'output' | 'temp'
+    }
+    job_id: string
+    job_started_at: string
+    kind: 'upscale' | 'edit'
+    v: 1
+  }>
   /**
    * Omitted when zero.
    */
@@ -10763,7 +11164,7 @@ export type TopUpPurchaseAmount = {
 
 /**
  * Turns auto top-up on after this purchase's payment succeeds; the server does it, so never follow with PUT /api/billing/auto-reload. Absent leaves auto top-up unchanged. Owner who may manage auto top-up only. Hosted checkout shows a $0.00 "Auto top-up" line and consent covering future top-ups.
- * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card; 400 AUTO_TOP_UP_NOT_AVAILABLE when first enrollment is outside the rollout.
+ * PUT /api/billing/auto-reload's enabled-save rules apply before anything is charged (400 INVALID_AUTO_TOP_UP); 400 AUTO_TOP_UP_NOT_ELIGIBLE when setup is unavailable or frozen except for a missing default card.
  * Auto top-up charges the default card. With none, the paid card is saved off-session and becomes the default; an existing default is kept and a new card is not saved. On the interactive route a new card's confirmation token must use setup_future_usage off_session exactly when there is no default card.
  * A replay with other settings is refused. The outcome is auto_top_up_activation on the checkout read (hosted) or GET /api/billing/ops/{id} (interactive).
  *
@@ -11604,9 +12005,13 @@ export type WorkspaceDeploymentList = {
  */
 export type WorkspaceMemberCapabilities = {
   /**
-   * Whether the actor may switch this member to the other supported role. Requires current owner authority and respects directory management, creator protection and the last-owner guard. Non-creator self-demotion is allowed when another owner remains. Always false for a Workspace admin, who changes no role. It does not answer whether the actor may set or clear this member's `workspace_admin`; only an owner may. Not mutation authorization.
+   * Whether the actor may switch this member to the other supported role. Requires current owner authority and respects directory management, creator protection and the last-owner guard. Non-creator self-demotion is allowed when another owner remains. Always false for a Workspace admin, who changes no role. It does not answer whether the actor may set or clear this member's `workspace_admin`; use can_grant_workspace_admin. Not mutation authorization.
    */
   can_change_role: boolean
+  /**
+   * Whether the caller may grant or revoke this member's Workspace admin, from the role and target check that `PUT` (grant) and `DELETE` (revoke) `/api/workspace/members/{userId}/admin` make. True only for a current owner looking at a member who is not an owner; false for an owner's row (the routes answer 409 `target_is_owner`), so false for the caller's own row. Directory management does not refuse it. Absent while Projects is off for the workspace, where nobody is a Workspace admin. Not mutation authorization: the routes still check the credential's OAuth scope. Not permission to change this member's role (can_change_role) or to remove them (can_remove), and not whether they are a Workspace admin now (`Member.workspace_admin`).
+   */
+  can_grant_workspace_admin?: boolean
   /**
    * Whether the actor may remove this member. True for a current owner, and for a Workspace admin when this member is an ordinary member: an admin is never offered an owner or another Workspace admin. Refuses self-removal and protects the creator. Directory management alone does not refuse the existing removal route. Not permission to change this member's role (can_change_role) and not permission to leave the workspace; use can_leave_workspace.
    */
@@ -14038,7 +14443,9 @@ export type ListAssetsData = {
      */
     order?: 'asc' | 'desc'
     /**
-     * Whether to include public/shared assets in results
+     * Whether to include public/shared assets in results. Defaults to
+     * false: leave it out and only the caller's own assets are listed.
+     *
      */
     include_public?: boolean
     /**
@@ -14370,8 +14777,11 @@ export type UpdateAssetData = {
     name?: string
     /**
      * Updated preview asset ID. Must be your own asset in this workspace.
+     * `null` removes the asset's preview link. An EXR or HDR asset can't
+     * be its own preview.
+     *
      */
-    preview_id?: string
+    preview_id?: string | null
     /**
      * Updated custom metadata
      */
@@ -14392,7 +14802,7 @@ export type UpdateAssetData = {
 export type UpdateAssetErrors = {
   /**
    * Invalid request — no fields provided, or `preview_id` is the zero UUID
-   * (`INVALID_PREVIEW_ID`).
+   * or names an EXR or HDR asset itself (`INVALID_PREVIEW_ID`).
    *
    */
   400: ErrorResponse
@@ -15268,7 +15678,9 @@ export type GetAssetTagHistogramData = {
      */
     limit?: number
     /**
-     * Whether to include public/shared assets in results
+     * Whether to include public/shared assets in results. Defaults to
+     * false: leave it out and only the caller's own assets are listed.
+     *
      */
     include_public?: boolean
   }
@@ -16258,7 +16670,7 @@ export type GetBillingAutoReloadPreviewErrors = {
    */
   409: ErrorResponse
   /**
-   * `AUTO_TOP_UP_NOT_ELIGIBLE` (setup not ready, or no readable balance) or `AUTO_TOP_UP_NOT_AVAILABLE` (not in the rollout).
+   * `AUTO_TOP_UP_NOT_ELIGIBLE` (setup not ready, or no readable balance).
    */
   422: ErrorResponse
   /**
@@ -17699,6 +18111,80 @@ export type CreateTopupCheckoutResponses = {
 export type CreateTopupCheckoutResponse2 =
   CreateTopupCheckoutResponses[keyof CreateTopupCheckoutResponses]
 
+export type RecoverTopupCheckoutData = {
+  body: CreateTopupCheckoutRequest & {
+    /**
+     * Failed operation that must still be the purchase's latest attempt.
+     */
+    expected_billing_op_id: string
+    /**
+     * Ignored. Billing derives the Stripe key from the purchase and failed operation.
+     */
+    idempotency_key?: string
+    /**
+     * Original purchase for the carried-balance recovery.
+     */
+    purchase_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/topup/checkout/recover'
+}
+
+export type RecoverTopupCheckoutErrors = {
+  /**
+   * Bad request (invalid amount or return URL)
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden. Buying credits is an owner action: the route is
+   * registered on the workspace-owner group, so a workspace member
+   * is rejected by middleware before the handler runs. Email
+   * verification is enforced on the same group.
+   * `TOPUP_PURCHASES_PAUSED` means credit purchases are paused; no
+   * session was created.
+   *
+   */
+  403: ErrorResponse
+  /**
+   * Not found (feature flag disabled for this caller)
+   */
+  404: ErrorResponse
+  /**
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   */
+  409: ErrorResponse
+  /**
+   * `TOPUP_RATE_LIMITED`: the workspace made too many top-ups in a short time; no session was created. A later purchase is admitted again.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+  /**
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase and expected operation.
+   */
+  503: ErrorResponse
+}
+
+export type RecoverTopupCheckoutError =
+  RecoverTopupCheckoutErrors[keyof RecoverTopupCheckoutErrors]
+
+export type RecoverTopupCheckoutResponses = {
+  /**
+   * Checkout session created
+   */
+  200: CreateTopupCheckoutResponse
+}
+
+export type RecoverTopupCheckoutResponse =
+  RecoverTopupCheckoutResponses[keyof RecoverTopupCheckoutResponses]
+
 export type ListTopupCheckoutsData = {
   body?: never
   path?: never
@@ -18793,6 +19279,14 @@ export type GetFeaturesResponses = {
      * Whether the server supports preview metadata
      */
     supports_preview_metadata?: boolean
+    /**
+     * Local ComfyUI only: whether the server serves core workflow templates from the Comfy Content Catalog on /api/v1/catalog/templates and /api/v1/catalog/media. True with --templates-source auto, unless --offline or the ComfyUI version is not a plain x.y.z. Not settable with --feature-flag.
+     */
+    template_catalog?: boolean
+    /**
+     * Whether to offer the unified Platform shell. Evaluates the PostHog rollout for signed-in and signed-out callers. Defaults to false when unavailable.
+     */
+    unified_platform_enabled?: boolean
     /**
      * Global switch, the same for every caller and readable without credentials. When true, first-party sites send the credentialed /api/features read and take behaviour from its per-user unified_web_session. It grants nothing itself. Defaults to false.
      */
@@ -21144,7 +21638,7 @@ export type ExecutePromptData = {
 
 export type ExecutePromptErrors = {
   /**
-   * Invalid prompt, or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid). An `error` whose `details` is `deployment_not_permitted` says the run's project may not use the target, and nothing ran: `error.deployment_id` names a picked deployment that belongs to another project, and `error.target` `shared_cloud` says the project does not run on Comfy Cloud. The caller picks another target. It says nothing about the caller's role.
+   * Invalid prompt, or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid). An `error` whose `details` is `deployment_not_permitted` says the run's project may not use the target, and nothing ran: `error.deployment_id` names a picked deployment that belongs to another project, and `error.target` `shared_cloud` says the project does not run on Comfy Cloud. The caller picks another target. It says nothing about the caller's role. An `error` whose `details` is `deployment_stopped` (type `PLATFORM_REFUSED`) says the picked deployment takes no jobs until someone acts on platform.comfy.org, and nothing ran: `error.deployment_id` names it. When ingest read its status itself, `error.deployment_status` is that status (stopping, stop_failed, stopped or failed) and `error.can_start` says whether Start (POST /api/workspaces/{id}/deployments/{deployment_id}/start) brings it back, as the listing's can_start does. When the deployment stopped after ingest read it ready, the platform refused the run and neither is sent: read them from the listing. A cached listing may still show it running: name it in the listing's refused_deployment_id.
    */
   400: PromptErrorResponse
   /**
@@ -21972,7 +22466,10 @@ export type ListTagsData = {
      */
     include_zero?: boolean
     /**
-     * Whether to include public/shared assets when counting tags
+     * Whether to include public/shared assets when counting tags.
+     * Defaults to false: leave it out and only the caller's own assets
+     * are counted.
+     *
      */
     include_public?: boolean
   }
@@ -22179,6 +22676,50 @@ export type GetTaskResponses = {
 }
 
 export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses]
+
+export type RefreshTemplateCatalogData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/templates/refresh'
+}
+
+export type RefreshTemplateCatalogErrors = {
+  /**
+   * Called again within 10 seconds (`REFRESH_TOO_SOON`)
+   */
+  429: ErrorResponse
+}
+
+export type RefreshTemplateCatalogError =
+  RefreshTemplateCatalogErrors[keyof RefreshTemplateCatalogErrors]
+
+export type RefreshTemplateCatalogResponses = {
+  /**
+   * The cache after the check
+   */
+  200: TemplateCatalogStatus
+}
+
+export type RefreshTemplateCatalogResponse =
+  RefreshTemplateCatalogResponses[keyof RefreshTemplateCatalogResponses]
+
+export type GetTemplateCatalogStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/templates/status'
+}
+
+export type GetTemplateCatalogStatusResponses = {
+  /**
+   * The template catalog cache
+   */
+  200: TemplateCatalogStatus
+}
+
+export type GetTemplateCatalogStatusResponse =
+  GetTemplateCatalogStatusResponses[keyof GetTemplateCatalogStatusResponses]
 
 export type UploadImageData = {
   body: {
@@ -22917,6 +23458,50 @@ export type GetUsersInfoResponses = {
 
 export type GetUsersInfoResponse =
   GetUsersInfoResponses[keyof GetUsersInfoResponses]
+
+export type GetCccAccountNamesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * 1 to 100 comma-separated account IDs, for example the saved_by_uid values of a /pages response.
+     */
+    ids: string
+  }
+  url: '/api/v1/catalog/account-names'
+}
+
+export type GetCccAccountNamesErrors = {
+  /**
+   * Missing, unknown, repeated or invalid ids; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Catalog or the Cloud account directory unavailable
+   */
+  503: unknown
+}
+
+export type GetCccAccountNamesError =
+  GetCccAccountNamesErrors[keyof GetCccAccountNamesErrors]
+
+export type GetCccAccountNamesResponses = {
+  /**
+   * Names of the requested accounts that have one; private no-store
+   */
+  200: CccAccountNames
+}
+
+export type GetCccAccountNamesResponse =
+  GetCccAccountNamesResponses[keyof GetCccAccountNamesResponses]
 
 export type GetCccActivityData = {
   body?: never
@@ -23942,7 +24527,7 @@ export type PublishCccDraftErrors = {
    */
   409: unknown
   /**
-   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known.
+   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud_templates or local_templates) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts.
    */
   422: Cccjson
   /**
@@ -24423,10 +25008,37 @@ export type ListCccAdminItemsData = {
      */
     enabled?: boolean
     /**
+     * true keeps pages whose Draft head lists cloud_templates or local_templates, enabled or not; false keeps pages that list neither. It combines with surface, so surface=hub&template=false lists Hub showcases.
+     */
+    template?: boolean
+    /**
      * Exact page UIDs; repeat to read several pages, for example one page in the editor.
      */
     uid?: Array<string>
     missing?: Array<'cover'>
+    /**
+     * draft has no Live version; published is Live with no saved edits; changes is Live with saved edits. Repeat for OR.
+     */
+    state?: Array<'draft' | 'published' | 'changes'>
+    /**
+     * An available_surfaces id that the Draft head lists, enabled or not, or none for a page that lists no surface. Repeat for OR; the Templates page sends cloud_templates and local_templates.
+     */
+    surface?: Array<
+      | 'hub'
+      | 'cloud_templates'
+      | 'local_templates'
+      | 'desktop_starters'
+      | 'nvidia_performance_tests'
+      | 'none'
+    >
+    /**
+     * public is visibility public; team is any other visibility (staff only). Repeat for OR.
+     */
+    audience?: Array<'public' | 'team'>
+    /**
+     * Account ID of the page's preserved original creator. For an imported page this is the creator from the source, not the person who ran the import.
+     */
+    created_by?: string
     sort?: 'saved_desc' | 'title_asc'
     limit?: number
     cursor?: string
@@ -24873,6 +25485,10 @@ export type GetCccWebsiteRootPresentationData = {
      * Live revision selected once at page entry. Redis requires both this revision and the selected authority pin. On an origin miss the revision must match current Live.
      */
     revision_id?: number
+    /**
+     * shelves returns only what a listing first screen shows: every model and app, and per workflow category the first 24 workflows by recommended rank plus category highlights. The rest is read through cards. Tabs then carry page.total and facet counts over every eligible card, so the body does not grow with the number of workflows, and more than 5000 eligible cards are not refused. Absent returns the complete root, unchanged. Until Ingest caches this shape (Comfy-Org/cloud#21088), a request with shape=shelves skips the Ingest Redis artifact and reaches catalog-api even when pinned, so a pin replaced by a newer publication answers 409 there instead of a cached copy.
+     */
+    shape?: 'shelves'
   }
   url: '/api/v1/catalog/root-presentation'
 }
@@ -24939,7 +25555,12 @@ export type GetCccTypeSchemaData = {
     type: 'model' | 'workflow' | 'app' | 'template_set' | 'media'
     schema_version: number
   }
-  query?: never
+  query?: {
+    /**
+     * true returns every publication rule, including the rules that set surfaces. Omitted or false returns only the rules without surfaces, so a reader that does not read the surfaces key (such as a skill pack downloaded before the key existed) never applies a surface rule to every record. The content editor and current skill packs send surface_rules=true. Publish and final review always check every rule, whatever a reader asked for.
+     */
+    surface_rules?: boolean
+  }
   url: '/api/v1/catalog/schemas/{type}/{schema_version}'
 }
 
@@ -25143,6 +25764,137 @@ export type GetCccSiteTagsResponses = {
 
 export type GetCccSiteTagsResponse =
   GetCccSiteTagsResponses[keyof GetCccSiteTagsResponses]
+
+export type ListCatalogTemplatesData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query: {
+    /**
+     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     */
+    surface: 'cloud_templates' | 'local_templates'
+    /**
+     * The mode. `page` (the default) is query mode. `full` returns the whole list.
+     */
+    view?: 'page' | 'full'
+    /**
+     * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+     */
+    locale?:
+      | 'en'
+      | 'zh'
+      | 'zh-TW'
+      | 'ru'
+      | 'ja'
+      | 'ko'
+      | 'fr'
+      | 'es'
+      | 'ar'
+      | 'tr'
+      | 'pt-BR'
+      | 'fa'
+      | 'he'
+      | 'it'
+    /**
+     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+     */
+    comfyui_version?: string
+    /**
+     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     */
+    distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
+    /**
+     * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+     */
+    q?: string
+    /**
+     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+     */
+    category?: string
+    /**
+     * Query mode. Model names. Values are OR. Parameters are AND.
+     */
+    model?: Array<string>
+    /**
+     * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+     */
+    tag?: Array<string>
+    /**
+     * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+     */
+    runs_on?: Array<string>
+    /**
+     * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+     */
+    media_type?: Array<string>
+    /**
+     * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+     */
+    name?: Array<string>
+    /**
+     * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+     */
+    is_app?: boolean
+    /**
+     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+     */
+    sort?:
+      | 'default'
+      | 'recommended'
+      | 'popular'
+      | 'newest'
+      | 'alphabetical'
+      | 'size'
+      | 'relevance'
+    /**
+     * Query mode. Items on one page.
+     */
+    limit?: number
+    /**
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+     */
+    cursor?: string
+  }
+  url: '/api/v1/catalog/templates'
+}
+
+export type ListCatalogTemplatesErrors = {
+  /**
+   * `INVALID_REQUEST`: an unknown, repeated or invalid parameter, a query string the server cannot parse, a query parameter with `view=full`, or `sort=relevance` without `q`
+   */
+  400: ErrorResponse
+  /**
+   * Sent by the edge to a public caller over the per-IP limit, or by the origin when its search lane or search index memory budget is full (a request with `q`), in the same JSON error format
+   */
+  429: ErrorResponse
+  /**
+   * `CATALOG_NOT_READY`: the pod has no snapshot yet, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. Local ComfyUI answers 503 `CATALOG_NOT_READY` with no Retry-After when it cannot reach the catalog (both modes) and, for `view=full`, has nothing cached. A client must treat any 503 as not ready
+   */
+  503: ErrorResponse
+}
+
+export type ListCatalogTemplatesError =
+  ListCatalogTemplatesErrors[keyof ListCatalogTemplatesErrors]
+
+export type ListCatalogTemplatesResponses = {
+  /**
+   * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
+   */
+  200: CatalogTemplatesFullList | CatalogTemplatesPage
+}
+
+export type ListCatalogTemplatesResponse =
+  ListCatalogTemplatesResponses[keyof ListCatalogTemplatesResponses]
 
 export type GetLegacyUserdataV2Data = {
   body?: never
@@ -27679,6 +28431,10 @@ export type ListWorkspaceDeploymentsData = {
      * The deployments this browser started (POST /api/workspaces/{id}/deployments/{deployment_id}/start answered 202), one parameter each. A cached listing that still offers Start (can_start) on any of them predates its start, so it is listed again; if comfy-deploy cannot be reached for that, the answer is the 503, never the listing from before the start. Send each on every listing until one asked for after its start offers Start on it again or no longer lists it: each ingest server keeps its own cache, so a later listing can reach one that cached the deployment as stopped. An id the listing does not offer Start on costs nothing.
      */
     started_deployment_id?: Array<string>
+    /**
+     * The deployments a run from this browser was refused on as not running (POST /api/prompt answered 400 with `error.details` `deployment_stopped`), one parameter each. A cached listing that still lists any of them in a status other than stopping, stop_failed, stopped or failed may predate the stop, so it is listed again; if comfy-deploy cannot be reached for that, the answer is the 503, never the listing from before the stop. Send each on every listing until one lists it in one of those statuses or no longer lists it, and for no more than 30 s after the refusal (each ingest server keeps its own cache, fresh for 30 s): a deployment started again elsewhere stays running, and naming it longer lists it again on every call. An id the listing already shows as not running, or does not list, costs nothing.
+     */
+    refused_deployment_id?: Array<string>
   }
   url: '/api/workspaces/{id}/deployments'
 }

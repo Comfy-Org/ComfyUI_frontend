@@ -41,9 +41,13 @@ function afterFlush(): Promise<void> {
   return new Promise((resolve) => queueMicrotask(resolve))
 }
 
-function fakeSession(sink: GraphOperation[]): AgentFollowerSession {
+function fakeSession(
+  sink: GraphOperation[],
+  waitingEditWorkflowIds = shallowRef<ReadonlySet<string>>(new Set())
+): AgentFollowerSession {
   return fromPartial<AgentFollowerSession>({
     status: shallowRef({ connected: true }),
+    waitingEditWorkflowIds,
     subscriptionSent: () => true,
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       sink.push(...operations),
@@ -118,6 +122,69 @@ describe('retainDocOpMinterForPage', () => {
     expect(rebound.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
+  it('keeps reporting waiting edits from the page-held session after the panel answers change', async () => {
+    const waiting = shallowRef<ReadonlySet<string>>(new Set())
+    held.value = fakeSession(minted, waiting)
+    const firstPanel: string[][] = []
+    const remountedPanel: string[][] = []
+    const tabPathForWorkflow = (workflowId: string) =>
+      `workflows/${workflowId}.json`
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({
+        tabPathForWorkflow,
+        showWaitingEdits: (paths) => firstPanel.push([...paths])
+      })
+    )
+    expect(firstPanel).toEqual([[]])
+
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({
+        tabPathForWorkflow,
+        showWaitingEdits: (paths) => remountedPanel.push([...paths])
+      })
+    )
+    waiting.value = new Set([VISIBLE_WORKFLOW_ID])
+    await afterFlush()
+
+    expect(firstPanel).toEqual([[]])
+    expect(remountedPanel).toEqual([[`workflows/${VISIBLE_WORKFLOW_ID}.json`]])
+
+    held.value = null
+    await afterFlush()
+    expect(remountedPanel.at(-1)).toEqual([])
+  })
+
+  it('moves the waiting mark when a waiting workflow is rebound to another tab', async () => {
+    const waiting = shallowRef<ReadonlySet<string>>(
+      new Set([VISIBLE_WORKFLOW_ID])
+    )
+    held.value = fakeSession(minted, waiting)
+    const boundPath = shallowRef<string | undefined>('workflows/old.json')
+    const shown: string[][] = []
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({
+        tabPathForWorkflow: () => boundPath.value,
+        showWaitingEdits: (paths) => shown.push([...paths])
+      })
+    )
+    expect(shown).toEqual([['workflows/old.json']])
+
+    boundPath.value = 'workflows/renamed.json'
+    await afterFlush()
+    expect(shown.at(-1)).toEqual(['workflows/renamed.json'])
+
+    boundPath.value = 'workflows/line\nbreak.json'
+    await afterFlush()
+    expect(shown.at(-1)).toEqual(['workflows/line\nbreak.json'])
+
+    boundPath.value = undefined
+    await afterFlush()
+    expect(shown.at(-1)).toEqual([])
+  })
+
   it('attaches one producer across a remount rather than a second', async () => {
     retainDocOpMinterForPage(transport, panelInputs())
     retainDocOpMinterForPage(transport, panelInputs())
@@ -145,6 +212,7 @@ describe('retainDocOpMinterForPage', () => {
     const noted: string[] = []
     held.value = fromPartial<AgentFollowerSession>({
       status: shallowRef({ connected: false }),
+      waitingEditWorkflowIds: shallowRef(new Set()),
       subscriptionSent: () => false,
       noteUnboundLocalIntent: () => noted.push('noted'),
       docInputNames: () => null,
@@ -169,6 +237,7 @@ describe('retainDocOpMinterForPage', () => {
     let subscribed = false
     held.value = fromPartial<AgentFollowerSession>({
       status,
+      waitingEditWorkflowIds: shallowRef(new Set()),
       subscriptionSent: () => subscribed,
       enqueueHumanOperations: (operations: GraphOperation[]) =>
         minted.push(...operations),
@@ -223,6 +292,7 @@ describe('retainDocOpMinterForPage', () => {
     const noted: string[] = []
     held.value = fromPartial<AgentFollowerSession>({
       status: shallowRef({ connected: true }),
+      waitingEditWorkflowIds: shallowRef(new Set()),
       subscriptionSent: () => true,
       noteUnboundLocalIntent: (target?: string) => noted.push(String(target)),
       docInputNames: () => null,

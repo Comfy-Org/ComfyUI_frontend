@@ -240,6 +240,30 @@ describe('useAgentConsent', () => {
     ).toBeNull()
   })
 
+  it('stops the panel opening by itself once the user declines', async () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const request = useAgentConsent().withConsent('first_load', vi.fn())
+    const dialog = await waitForConsentDialog()
+    await renderConsentCard(dialog)
+
+    await clickCardAction('reject')
+    await request
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe('true')
+  })
+
+  it('keeps the automatic opens when the card is dismissed without a decision', async () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const request = useAgentConsent().withConsent('first_load', vi.fn())
+    const dialog = await waitForConsentDialog()
+    await renderConsentCard(dialog)
+
+    useDialogStore().closeDialog({ key: 'agent-consent' })
+    await request
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
+  })
+
   it('reports a rejection as the resolved decision', async () => {
     const onOpen = vi.fn()
     const request = useAgentConsent().withConsent('button_click', onOpen)

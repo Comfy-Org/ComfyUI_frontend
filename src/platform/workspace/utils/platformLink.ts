@@ -23,6 +23,7 @@ export type PlatformLinkSurface =
   | 'deploy-to-comfy-api-card'
   | 'deployment-build-actions'
   | 'deployment-switcher'
+  | 'errors-summary'
   | 'sign-in-dialog'
   | 'switch-deployment-card'
 

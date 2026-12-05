@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useIntersectionObserver } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { useIntersectionObserver, useResizeObserver } from '@vueuse/core'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -54,6 +54,26 @@ useIntersectionObserver(mediaContainerRef, ([entry]) => {
   meshPreviewAttempted.value = true
   void resolveMeshPreview()
 })
+
+const nameElement = useTemplateRef<HTMLSpanElement>('nameElement')
+const nameClamped = ref(false)
+
+function measureNameClamp() {
+  const element = nameElement.value
+  if (!element) return
+  const clampedHeight = element.clientHeight
+  element.style.webkitLineClamp = 'unset'
+  const fullHeight = element.scrollHeight
+  element.style.webkitLineClamp = ''
+  nameClamped.value = fullHeight > clampedHeight + 1
+}
+
+useResizeObserver(nameElement, measureNameClamp)
+
+watch(
+  () => props.label ?? props.name,
+  () => void nextTick(measureNameClamp)
+)
 
 watch(
   () => props.name,
@@ -147,7 +167,7 @@ function handleVideoLoad(event: Event) {
         v-if="displayedSrc && thumbnail.isVideo"
         :src="displayedSrc"
         :aria-label="label ?? name"
-        class="size-full object-cover"
+        class="size-full object-contain"
         preload="metadata"
         muted
         @loadeddata="handleVideoLoad"
@@ -158,7 +178,7 @@ function handleVideoLoad(event: Event) {
         :src="displayedSrc"
         :alt="name"
         draggable="false"
-        class="size-full object-cover"
+        class="size-full object-contain"
         @load="handleImageLoad"
         @error="failedSrc = displayedSrc"
       />
@@ -170,7 +190,6 @@ function handleVideoLoad(event: Event) {
         <i :class="cn(thumbnail.icon, 'size-8 text-muted-foreground')" />
       </div>
     </div>
-    <!-- Name -->
     <div
       :class="
         cn('flex gap-1', {
@@ -181,14 +200,14 @@ function handleVideoLoad(event: Event) {
         })
       "
     >
-      <Tooltip :disabled="layout !== 'grid'">
+      <Tooltip :disabled="!nameClamped">
         <TooltipTrigger as-child>
           <span
+            ref="nameElement"
             :class="
               cn(
-                'line-clamp-2 block overflow-hidden text-xs wrap-break-word',
+                'line-clamp-2 text-xs wrap-break-word',
                 'transition-colors duration-150',
-                // selection
                 !!selected && 'text-foreground'
               )
             "
@@ -198,7 +217,6 @@ function handleVideoLoad(event: Event) {
         </TooltipTrigger>
         <TooltipContent>{{ label ?? name }}</TooltipContent>
       </Tooltip>
-      <!-- Meta Data -->
       <span v-if="actualDimensions" class="block text-xs text-muted-foreground">
         {{ actualDimensions }}
       </span>
