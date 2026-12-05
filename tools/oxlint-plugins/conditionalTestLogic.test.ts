@@ -49,6 +49,7 @@ it('probes', async () => {
       code: `
 it.each([[a ? 1 : 2]])('row %s', (n) => { expect(n).toBe(1) })
 test.skip(({ browserName }) => browserName === 'webkit' ? true : false, 'r')
+it.runIf(a ? b : c)('gated', () => {})
 `
     }
   ],
@@ -92,13 +93,17 @@ it.for([1])('d %s', (n) => { if (n) {} })
 test('e', async () => {
   await test.step('s', async () => { if (a) {} })
 })
+it.runIf(enabled)('f', () => { if (a) {} })
+test.skipIf(disabled)('g', () => { for (const x of xs) {} })
 `,
       errors: [
         error('if'),
         error('for-await-of'),
         error('if'),
         error('if'),
-        error('if')
+        error('if'),
+        error('if'),
+        error('for-of')
       ]
     }
   ]

@@ -13,8 +13,10 @@ const TEST_MODIFIERS = new Set([
   'fixme',
   'for',
   'only',
+  'runIf',
   'sequential',
   'skip',
+  'skipIf',
   'slow'
 ])
 const LOOP_METHODS = new Set(['forEach'])
