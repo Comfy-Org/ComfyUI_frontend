@@ -17254,17 +17254,9 @@ describe('useAgentSession onTurnDispatched', () => {
     session.stop()
   })
 
-  it('reports null when prepare times out even if workflow.current resolves while POST is in flight', async () => {
+  it('refuses to dispatch when a saved tab stays unresolved past the preparation deadline', async () => {
     vi.useFakeTimers()
-    let resolvedId: string | undefined = undefined
-    let resolvePrepare!: (complete: boolean) => void
-    let resolvePost!: (ack: AgentTurnAccepted) => void
-    const postMessage = vi.fn<AgentRestClient['postMessage']>(
-      () =>
-        new Promise<AgentTurnAccepted>((resolve) => {
-          resolvePost = resolve
-        })
-    )
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
     const onTurnDispatched = vi.fn()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -17272,15 +17264,11 @@ describe('useAgentSession onTurnDispatched', () => {
       onTurnDispatched,
       workflow: {
         current: () => ({
-          id: resolvedId,
           tabPath: 'workflows/current.json',
           canMint: false
         }),
         adopted: vi.fn(),
-        prepare: () =>
-          new Promise<boolean>((resolve) => {
-            resolvePrepare = resolve
-          })
+        prepare: () => new Promise<boolean>(() => {})
       }
     })
     session.start()
@@ -17295,20 +17283,9 @@ describe('useAgentSession onTurnDispatched', () => {
     )
     await vi.advanceTimersByTimeAsync(3000)
 
-    expect(postMessage).toHaveBeenCalledOnce()
-    expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
-    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-timeout', null)
-
-    resolvedId = 'wf-late'
-    resolvePrepare(true)
-    await Promise.resolve()
-    resolvePost({
-      thread_id: 'th-1',
-      message_id: 'm-1',
-      workflow_id: 'wf-minted'
-    })
-    expect(await sending).toBe(true)
-    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-timeout', null)
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(onTurnDispatched).not.toHaveBeenCalled()
     session.stop()
   })
 

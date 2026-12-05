@@ -8,6 +8,7 @@ import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -3164,7 +3165,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      await prepareWorkflow(clientMessageId)
+      const listingComplete = await prepareWorkflow(clientMessageId)
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext
@@ -3184,6 +3185,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       )
         return false
+      if (
+        isCloud &&
+        !listingComplete &&
+        wfContext?.canMint === false &&
+        wfContext.id === undefined
+      ) {
+        trackSendRefused('target_unavailable', clientMessageId, origin)
+        recordFailedPendingSend(sendId, origin, {
+          kind: 'request',
+          message: i18n.global.t('agent.savedWorkflowNotReadyForSend')
+        })
+        return false
+      }
       sentContext = wfContext
       const input = buildPostInput(
         threadAtSend,
