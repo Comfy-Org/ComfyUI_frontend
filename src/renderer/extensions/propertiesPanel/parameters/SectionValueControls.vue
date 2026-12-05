@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { camelCase, uniqBy } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -12,85 +11,26 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
 import {
   widgetControl,
-  widgetLabel,
-  widgetLive,
-  widgetName
+  widgetLive
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import type { UUID } from '@/utils/uuid'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import { activeValueControls } from './valueControls'
+import type { ValueControlRow } from './useValueControlRows'
 
-const { graphId, query = '' } = defineProps<{
-  graphId: UUID
-  query?: string
+const { rows, isFiltered = false } = defineProps<{
+  rows: ValueControlRow[]
+  isFiltered?: boolean
 }>()
 
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
-const nodeStore = useNodeDataStore()
 const { focusNodeInstance } = useFocusNode()
 
-const controls = computed(() => {
-  const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
-  return activeValueControls(graphId).flatMap(({ targetId }) => {
-    const control = widgetControl(targetId)
-    if (!control) return []
-    const { nodeId } = parseWidgetId(targetId)
-    const title = resolveNodeDisplayName(nodeStore.getNode(graphId, nodeId), {
-      emptyLabel: fallbackNodeTitle,
-      untitledLabel: fallbackNodeTitle
-    })
-    return [{ targetId, control, nodeId, title }]
-  })
-})
-
-const titlesSharedByNodes = computed(() => {
-  const titles = uniqBy(controls.value, ({ nodeId }) => nodeId).map(
-    ({ title }) => title
-  )
-  return new Set(
-    titles.filter((title, index) => titles.indexOf(title) !== index)
-  )
-})
-
-const allRows = computed(() =>
-  controls.value.map(({ targetId, control, nodeId, title }) => ({
-    targetId,
-    label: widgetLabel(targetId) || widgetName(targetId),
-    nodeTitle: titlesSharedByNodes.value.has(title)
-      ? t(
-          'rightSidePanel.valueControls.nodeWithId',
-          { title, id: nodeId },
-          { escapeParameter: false }
-        )
-      : title,
-    mode: control.value,
-    modeOptions: control.modes.map((mode) => ({
-      value: mode,
-      name: t(`widgets.valueControl.${camelCase(mode)}`)
-    }))
-  }))
-)
-
-const rows = computed(() => {
-  const needle = query.trim().toLocaleLowerCase()
-  if (!needle) return allRows.value
-  return allRows.value.filter(({ label, nodeTitle }) =>
-    `${label} ${nodeTitle}`.toLocaleLowerCase().includes(needle)
-  )
-})
-
-const isAllFixed = computed(() =>
-  rows.value.every(({ mode }) => mode === 'fixed')
-)
+const isAllFixed = computed(() => rows.every(({ mode }) => mode === 'fixed'))
 
 const fixLabel = computed(() =>
-  rows.value.length < allRows.value.length
+  isFiltered
     ? t('rightSidePanel.valueControls.setTargetedFixed')
     : t('rightSidePanel.valueControls.setAllFixed')
 )
@@ -101,8 +41,7 @@ function setMode(targetId: WidgetId, mode: string | number | undefined) {
 }
 
 function fixAll() {
-  for (const { targetId } of rows.value)
-    widgetControl(targetId)?.update('fixed')
+  for (const { targetId } of rows) widgetControl(targetId)?.update('fixed')
   canvasStore.canvas?.setDirty(true)
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }

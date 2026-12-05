@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { useFocusNode as realUseFocusNode } from '@/composables/canvas/useFocusNode'
@@ -11,6 +12,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { app } from '@/scripts/app'
 
 import SectionValueControls from './SectionValueControls.vue'
+import { useValueControlRows } from './useValueControlRows'
 
 type FocusNode = ReturnType<typeof realUseFocusNode>
 
@@ -70,9 +72,27 @@ function addSeedNode(graph: LGraph, title: string, mode: string) {
   return { node, control }
 }
 
+const SearchedSection = defineComponent({
+  props: {
+    graphId: { type: String, required: true },
+    query: { type: String, required: true }
+  },
+  setup(props) {
+    const { rows, isFiltered } = useValueControlRows(
+      () => props.graphId,
+      () => props.query
+    )
+    return () =>
+      h(SectionValueControls, {
+        rows: rows.value,
+        isFiltered: isFiltered.value
+      })
+  }
+})
+
 function renderSection(graph: LGraph, query = '') {
   vi.mocked(app).rootGraph = graph
-  return render(SectionValueControls, {
+  return render(SearchedSection, {
     props: { graphId: graph.id, query },
     global: { plugins: [i18n] }
   })
