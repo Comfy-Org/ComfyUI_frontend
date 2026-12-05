@@ -274,7 +274,8 @@ function rowKind(widget: WidgetGridItem, autogrowGroup?: string) {
   const { slotMetadata, suppressedByConnection } = widget
   if (isConvertedWidgetType(widget.type)) {
     if (!slotMetadata) return undefined
-    return suppressedByConnection ? 'socket' : 'convertedSocket'
+    if (suppressedByConnection) return 'socket'
+    return widget.visible ? 'convertedSocket' : undefined
   }
   if (widget.visible)
     return widget.inputRole === 'socket' ? 'socket' : 'control'
