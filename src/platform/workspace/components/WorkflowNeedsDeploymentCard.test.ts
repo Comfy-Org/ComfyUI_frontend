@@ -28,9 +28,10 @@ import { testI18n } from '@/utils/__tests__/testI18n'
 
 import WorkflowNeedsDeploymentCard from './WorkflowNeedsDeploymentCard.vue'
 
-const marks = vi.hoisted(
-  () => new Map<string, DeploymentCompatibilityMark | null>()
-)
+const marks = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive(new Map<string, DeploymentCompatibilityMark | null>())
+})
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
   () => ({
@@ -275,6 +276,182 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(
       await screen.findByRole('option', { name: /experiments/ })
     ).toHaveTextContent('Missing 1 node')
+  })
+
+  it('turns Create into Switch when a later re-check finds a deployment that runs it', async () => {
+    renderCard({
+      checked: {
+        production: { kind: 'unknown' },
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] }
+      }
+    })
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+
+    marks.set('production', { kind: 'runs' })
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Create a Custom Build/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('stops offering Switch when the deployment it offered stops', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('stops offering Switch when the deployment it offered stops while a new check has not answered yet', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps its offer when another workflow opens behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('offers Switch again when the offered deployment restarts while another workflow is open behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [deployment('experiments'), deployment('production')]
+      })
+    )
+    await nextTick()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('does not offer Switch when the offered deployment restarts on another Release while another workflow is open behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), release_id: 'rel-production-2' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
   })
 
   it('asks for a Custom Build under the same title when the check finds each deployment lacks nodes', () => {

@@ -588,6 +588,37 @@ describe('useDeploymentCompatibility', () => {
     expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
   })
 
+  it('keeps rechecking after a re-check fails', async () => {
+    vi.useFakeTimers()
+    const { markFor } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('comfy-builder unavailable')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks again after the first check fails', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('503')
+    )
+    const { markFor } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(markFor('dep-rgthree')).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(2)
+    expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' })
+  })
+
   it('starts the rechecks over for a new request and drops the old request’s pending recheck', async () => {
     vi.useFakeTimers()
     setup()
