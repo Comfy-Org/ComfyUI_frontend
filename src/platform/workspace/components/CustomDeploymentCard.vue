@@ -42,7 +42,11 @@
       "
     >
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ pitch.title }}
         </DialogTitle>
         <MissingItemsTable
