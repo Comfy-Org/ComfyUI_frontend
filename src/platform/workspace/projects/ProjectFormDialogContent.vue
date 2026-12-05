@@ -21,65 +21,71 @@
       {{ failureMessage }}
     </Message>
 
-    <div v-if="!project" class="flex flex-col gap-1">
-      <span class="font-semibold">{{ $t('projects.form.workspace') }}</span>
-      <span class="text-muted-foreground">{{ workspaceName }}</span>
-    </div>
+    <fieldset
+      :disabled="saving"
+      class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+    >
+      <div v-if="!project" class="flex flex-col gap-1">
+        <span class="font-semibold">{{ $t('projects.form.workspace') }}</span>
+        <span class="text-muted-foreground">{{ workspaceName }}</span>
+      </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="project-name" class="font-semibold">
-        {{ $t('projects.form.name') }}
-      </label>
-      <Input
-        id="project-name"
-        ref="nameInput"
-        v-model="name"
-        :placeholder="$t('projects.form.namePlaceholder')"
-        :maxlength="NAME_MAX_LENGTH"
-        :disabled="!capabilities.can_edit"
-        :aria-invalid="failure?.kind === 'name_taken' || undefined"
-        :aria-describedby="nameErrorShown ? ERROR_ID : undefined"
-        @keydown.enter="onNameEnter"
-      />
-    </div>
+      <div class="flex flex-col gap-2">
+        <label for="project-name" class="font-semibold">
+          {{ $t('projects.form.name') }}
+        </label>
+        <Input
+          id="project-name"
+          ref="nameInput"
+          v-model="name"
+          :placeholder="$t('projects.form.namePlaceholder')"
+          :maxlength="NAME_MAX_LENGTH"
+          :disabled="!capabilities.can_edit"
+          :aria-invalid="failure?.kind === 'name_taken' || undefined"
+          :aria-describedby="nameErrorShown ? ERROR_ID : undefined"
+          @keydown.enter="onNameEnter"
+        />
+      </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="project-description" class="font-semibold">
-        {{ $t('projects.form.description') }}
-      </label>
-      <Textarea
-        id="project-description"
-        v-model="description"
-        :placeholder="$t('projects.form.descriptionPlaceholder')"
-        :maxlength="DESCRIPTION_MAX_LENGTH"
-        :disabled="!capabilities.can_edit"
-      />
-    </div>
+      <div class="flex flex-col gap-2">
+        <label for="project-description" class="font-semibold">
+          {{ $t('projects.form.description') }}
+        </label>
+        <Textarea
+          id="project-description"
+          v-model="description"
+          :placeholder="$t('projects.form.descriptionPlaceholder')"
+          :maxlength="DESCRIPTION_MAX_LENGTH"
+          :disabled="!capabilities.can_edit"
+        />
+      </div>
 
-    <div v-if="!project" class="flex flex-col gap-2">
-      <span class="font-semibold">{{ $t('projects.form.members') }}</span>
-      <ProjectMembersField
-        v-model="members"
-        :candidates
-        :owner-name
-        :owner-email
-      />
-    </div>
+      <div v-if="!project" class="flex flex-col gap-2">
+        <span class="font-semibold">{{ $t('projects.form.members') }}</span>
+        <ProjectMembersField
+          v-model="members"
+          :disabled="saving"
+          :candidates
+          :owner-name
+          :owner-email
+        />
+      </div>
 
-    <div class="flex flex-col gap-2">
-      <span class="font-semibold">{{ $t('projects.form.runOn') }}</span>
-      <SingleSelect
-        :model-value="runOn"
-        :options="runOnOptions"
-        :accessible-label="$t('projects.form.runOn')"
-        :disabled="!capabilities.can_change_run_on"
-        @update:model-value="runOn = $event === OWN ? OWN : SHARED"
-      >
-        <template #icon>
-          <i class="icon-[lucide--cloud]" aria-hidden="true" />
-        </template>
-      </SingleSelect>
-    </div>
+      <div class="flex flex-col gap-2">
+        <span class="font-semibold">{{ $t('projects.form.runOn') }}</span>
+        <SingleSelect
+          :model-value="runOn"
+          :options="runOnOptions"
+          :accessible-label="$t('projects.form.runOn')"
+          :disabled="saving || !capabilities.can_change_run_on"
+          @update:model-value="runOn = $event === OWN ? OWN : SHARED"
+        >
+          <template #icon>
+            <i class="icon-[lucide--cloud]" aria-hidden="true" />
+          </template>
+        </SingleSelect>
+      </div>
+    </fieldset>
 
     <template #footer>
       <Button variant="muted-textonly" @click="close">

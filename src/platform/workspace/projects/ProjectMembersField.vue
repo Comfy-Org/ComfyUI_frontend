@@ -9,10 +9,11 @@
         :placeholder="$t('projects.members.searchPlaceholder')"
         :accessible-label="$t('projects.members.searchLabel')"
         :clear-label="$t('projects.members.clearSearch')"
-        :suggestions="matches"
+        :suggestions="disabled ? [] : matches"
         option-label="name"
         option-key="id"
         :update-model-on-select="false"
+        :disabled
         @select="pick"
       >
         <template #suggestion="{ suggestion }">
@@ -23,6 +24,7 @@
         :model-value="inviteRole"
         :options="roleOptions"
         :accessible-label="$t('projects.members.inviteRole')"
+        :disabled
         @update:model-value="inviteRole = toRole($event, inviteRole)"
       />
     </div>
@@ -64,6 +66,7 @@
             $t('projects.members.roleFor', { name: member.name })
           "
           size="md"
+          :disabled
           @update:model-value="setRole(member.id, $event)"
         />
         <Button
@@ -95,10 +98,16 @@ import {
   toProjectRole
 } from '@/platform/workspace/projects/projectRoles'
 
-const { candidates, ownerName, ownerEmail } = defineProps<{
+const {
+  candidates,
+  ownerName,
+  ownerEmail,
+  disabled = false
+} = defineProps<{
   candidates: { id: string; name: string; email: string }[]
   ownerName: string
   ownerEmail: string
+  disabled?: boolean
 }>()
 
 const members = defineModel<ProjectMemberInput[]>({ required: true })
@@ -146,6 +155,7 @@ function toRole(
 }
 
 function pick(candidate: { id: string }) {
+  if (disabled) return
   members.value = [
     ...members.value,
     { user_id: candidate.id, role: inviteRole.value }
@@ -155,6 +165,7 @@ function pick(candidate: { id: string }) {
 }
 
 function setRole(id: string, value: string | number | undefined) {
+  if (disabled) return
   members.value = members.value.map((member) =>
     member.user_id === id
       ? { ...member, role: toRole(value, member.role) }

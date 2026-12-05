@@ -370,6 +370,86 @@ describe('ProjectFormDialogContent create refusals', () => {
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
   })
 
+  it('locks the draft while a save is pending and unlocks it when refused', async () => {
+    let refuseSave: (reason: unknown) => void = () => {}
+    vi.mocked(projectsApi.create).mockReturnValueOnce(
+      new Promise<Project>((_resolve, reject) => {
+        refuseSave = reject
+      })
+    )
+    const { user } = renderForm()
+    await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
+    await pickMember(user, 'ben', /Ben Ortiz/)
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    expect(
+      screen.getByRole('combobox', { name: 'projects.members.roleFor' })
+    ).toHaveAttribute('data-disabled')
+    expect(screen.getByLabelText('projects.form.name')).toBeDisabled()
+    expect(screen.getByLabelText('projects.form.description')).toBeDisabled()
+    expect(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    ).toHaveAttribute('data-disabled')
+    expect(
+      screen.getByRole('combobox', { name: 'projects.members.inviteRole' })
+    ).toHaveAttribute('data-disabled')
+
+    refuseSave(refuse(409, 'name_taken'))
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('projects.form.name')).toBeEnabled()
+    )
+    expect(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    ).not.toHaveAttribute('data-disabled')
+  })
+
+  it('shows no member results that arrive while a save is pending', async () => {
+    const store = useTeamWorkspaceStore()
+    Object.assign(store, {
+      members: [member('u-alice', 'Alice C', 'alice@example.com')]
+    })
+    let refuseSave: (reason: unknown) => void = () => {}
+    vi.mocked(projectsApi.create).mockReturnValueOnce(
+      new Promise<Project>((_resolve, reject) => {
+        refuseSave = reject
+      })
+    )
+    const { user } = renderForm()
+    await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
+    await user.type(
+      screen.getByRole('combobox', { name: 'projects.members.searchLabel' }),
+      'ben'
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    Object.assign(store, {
+      members: [
+        member('u-alice', 'Alice C', 'alice@example.com'),
+        member('u-ben', 'Ben Ortiz', 'ben@example.com')
+      ]
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByText('projects.members.noMatches')
+      ).not.toBeInTheDocument()
+    )
+    expect(
+      screen.queryByRole('option', { name: /Ben Ortiz/ })
+    ).not.toBeInTheDocument()
+
+    refuseSave(refuse(409, 'name_taken'))
+
+    await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+    expect(
+      screen.getByRole('combobox', { name: 'projects.members.roleFor' })
+    ).toBeInTheDocument()
+  })
+
   it('names the people who left the workspace', async () => {
     await submitRefused(
       refuse(422, 'not_workspace_member', { user_ids: ['u-ben'] })
