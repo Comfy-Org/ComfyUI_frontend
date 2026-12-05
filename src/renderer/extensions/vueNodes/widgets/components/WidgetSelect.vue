@@ -11,6 +11,7 @@
     :upload-subfolder
     :is-asset-mode
     :default-layout-mode
+    :selection-limits="specDescriptor.selectionLimits"
   />
   <WidgetWithControl
     v-else-if="widgetControl(widgetId)"
