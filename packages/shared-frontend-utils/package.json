@@ -56,10 +56,25 @@
       "types": "./dist-types/telemetry.d.ts",
       "default": "./src/telemetry.ts"
     },
+    "./templateCategories": {
+      "@comfyorg/shared-frontend-utils": "./src/templateCategories.ts",
+      "types": "./dist-types/templateCategories.d.ts",
+      "default": "./src/templateCategories.ts"
+    },
+    "./templateFilters": {
+      "@comfyorg/shared-frontend-utils": "./src/templateFilters.ts",
+      "types": "./dist-types/templateFilters.d.ts",
+      "default": "./src/templateFilters.ts"
+    },
     "./templateRanking": {
       "@comfyorg/shared-frontend-utils": "./src/templateRanking.ts",
       "types": "./dist-types/templateRanking.d.ts",
       "default": "./src/templateRanking.ts"
+    },
+    "./templateSearchGolden": {
+      "@comfyorg/shared-frontend-utils": "./src/templateSearchGolden.ts",
+      "types": "./dist-types/templateSearchGolden.d.ts",
+      "default": "./src/templateSearchGolden.ts"
     },
     "./templateSearch": {
       "@comfyorg/shared-frontend-utils": "./src/templateSearch.ts",
@@ -76,9 +91,10 @@
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "typecheck": "tsx ../../scripts/vue-tsc-native.ts --noEmit",
+    "typecheck": "tsx ../../scripts/vue-tsc-native.ts --noEmit && tsx ../../scripts/vue-tsc-native.ts --noEmit -p scripts/tsconfig.json",
     "build": "tsc -b tsconfig.declarations.json",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build",
+    "golden:template-search": "LC_ALL=en_US.UTF-8 tsx scripts/generateTemplateSearchGolden.ts"
   },
   "dependencies": {
     "@comfyorg/object-info-parser": "workspace:*",
