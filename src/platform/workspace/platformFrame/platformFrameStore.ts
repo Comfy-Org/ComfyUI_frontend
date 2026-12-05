@@ -15,7 +15,6 @@ import { switchToDeployment } from '@/platform/workspace/composables/useDeployme
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
-import type { DeploymentPickState } from '@/platform/workspace/deploymentPickState'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import {
   trackDeploymentCreateClicked,
@@ -133,7 +132,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const toldReleases = new Set<string>(readTold())
   const startedHere = new Set<string>(readStartedHere())
   const settledReleases = new Set<string>()
-  const missingFromListing = new Map<string, DeploymentPickState>()
+  const missingFromListing = new Map<string, readonly WorkspaceDeployment[]>()
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
@@ -481,25 +480,28 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     )
   }
 
-  function isMissingFromTwoListings(deploymentId: string): boolean {
-    const { state } = useDeploymentPickStore()
+  function isMissingFromTwoListings(
+    deploymentId: string,
+    deployments: readonly WorkspaceDeployment[]
+  ): boolean {
     const firstMissing = missingFromListing.get(deploymentId)
     if (firstMissing === undefined) {
-      missingFromListing.set(deploymentId, state)
+      missingFromListing.set(deploymentId, deployments)
       return false
     }
-    return firstMissing !== state
+    return firstMissing !== deployments
   }
 
   function isAbandoned(followed: FollowedBuild): boolean {
     if (!followed.adopted || !followed.deploymentId) return false
     const pickStore = useDeploymentPickStore()
     const { state } = pickStore
-    if (!('buildsVisible' in state)) return false
+    if (!('buildsVisible' in state) || !state.buildsVisible) return false
     const listed = pickStore.deployments.find(
       (deployment) => deployment.deployment_id === followed.deploymentId
     )
-    if (!listed) return isMissingFromTwoListings(followed.deploymentId)
+    if (!listed)
+      return isMissingFromTwoListings(followed.deploymentId, state.deployments)
     missingFromListing.delete(followed.deploymentId)
     if (followed.kind !== 'new') return false
     return (
@@ -649,6 +651,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
 
   function markTold(followed: FollowedBuild) {
     forgetForBrowser(followed.releaseId)
+    missingFromListing.delete(followed.deploymentId)
     toldReleases.delete(followed.releaseId)
     toldReleases.add(followed.releaseId)
     keepTold(toldReleases)

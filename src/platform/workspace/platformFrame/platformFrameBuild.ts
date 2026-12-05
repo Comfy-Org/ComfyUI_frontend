@@ -366,9 +366,14 @@ function keepBrowserBuilds(builds: FollowedBuild[]): void {
 }
 
 export function keepForBrowser(build: FollowedBuild): void {
+  const kept = readBrowserBuilds()
+  const deploymentId =
+    build.deploymentId ||
+    kept.find((entry) => entry.releaseId === build.releaseId)?.deploymentId ||
+    ''
   keepBrowserBuilds([
-    ...readBrowserBuilds().filter((kept) => kept.releaseId !== build.releaseId),
-    build
+    ...kept.filter((entry) => entry.releaseId !== build.releaseId),
+    { ...build, deploymentId }
   ])
 }
 

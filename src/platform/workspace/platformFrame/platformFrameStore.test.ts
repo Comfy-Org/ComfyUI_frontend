@@ -26,7 +26,11 @@ import { useAuthStore } from '@/stores/authStore'
 
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 
-import { KEPT_BUILD_KEY, KEPT_BUILD_MAX_AGE_MS } from './platformFrameBuild'
+import {
+  KEPT_BUILD_KEY,
+  KEPT_BUILD_MAX_AGE_MS,
+  keepResolvedForBrowser
+} from './platformFrameBuild'
 import {
   PLATFORM_FRAME_FINISH_GRACE_MS,
   PLATFORM_FRAME_RESUME_CHECK_MS,
@@ -2598,6 +2602,33 @@ describe('following a build after every editor tab closed', () => {
     ])
   })
 
+  it('keeps a saved deployment id when the starting tab saves its build again without one', () => {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    keepResolvedForBrowser({ ...first.build!, deploymentId: 'dep-9' })
+
+    receive(
+      {
+        type: 'build-progress',
+        releaseId: 'r-9',
+        step: 2,
+        of: 7,
+        label: 'Hash'
+      },
+      frame
+    )
+
+    expect(
+      JSON.parse(localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]')
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' })
+    ])
+  })
+
   it('saves the deployment id the first listing resolves', () => {
     startWithoutDeployment()
 
@@ -2709,6 +2740,16 @@ describe('following a build after every editor tab closed', () => {
       releaseId: 'r-9',
       deploymentId: 'dep-9'
     })
+  })
+
+  it('counts a switch that keeps the same listing as one miss, not two', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { store, pickStore } = openNewTab([])
+    pickStore.state = { ...pickStore.state }
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9' })
   })
 
   it('keeps following an update build while its deployment stays stopped', async () => {
