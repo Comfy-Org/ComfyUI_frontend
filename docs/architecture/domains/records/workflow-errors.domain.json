@@ -65,7 +65,19 @@
     },
     {
       "path": "src/utils/errorReportUtil.ts",
-      "role": "domain"
+      "role": "application"
+    },
+    {
+      "path": "src/platform/workflowErrors/panel/buildAgentErrorContext.ts",
+      "role": "application"
+    },
+    {
+      "path": "src/platform/workflowErrors/panel/fallbackExceptionType.ts",
+      "role": "application"
+    },
+    {
+      "path": "src/utils/errorReportUtil.test.ts",
+      "role": "application"
     }
   ],
   "publicEntryPoints": [],

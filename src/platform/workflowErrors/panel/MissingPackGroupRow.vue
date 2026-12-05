@@ -40,7 +40,7 @@
       <span class="flex min-w-0 flex-1 items-center gap-2">
         <span class="flex min-w-0 items-center gap-2.5">
           <button
-            v-if="hasMultipleNodeTypes && !group.isResolving"
+            v-if="showPackToggle"
             type="button"
             :class="
               cn(
@@ -79,7 +79,7 @@
             </span>
           </span>
           <Button
-            v-if="showInfoButton && group.packId !== null"
+            v-if="showPackInfo"
             variant="muted-textonly"
             size="icon-sm"
             class="size-6 shrink-0 hover:bg-transparent hover:text-foreground focus-visible:ring-inset"
@@ -102,7 +102,7 @@
           variant="secondary"
           size="sm"
           class="shrink-0 focus-visible:ring-inset"
-          :disabled="isPackInstalled || isInstalling"
+          :disabled="installDisabled"
           @click="handlePackInstallClick"
         >
           <DotSpinner
@@ -112,13 +112,7 @@
             class="mr-1.5 shrink-0"
           />
           <span class="min-w-0 truncate text-foreground">
-            {{
-              isInstalling
-                ? t('rightSidePanel.missingNodePacks.installing')
-                : isPackInstalled
-                  ? t('rightSidePanel.missingNodePacks.installed')
-                  : t('g.install')
-            }}
+            {{ installLabel }}
           </span>
         </Button>
       </div>
@@ -145,6 +139,20 @@
         >
           <span class="min-w-0 truncate text-foreground">
             {{ t('g.search') }}
+          </span>
+        </Button>
+      </div>
+      <div v-else-if="showAskAgentAction" class="ml-auto shrink-0">
+        <Button
+          variant="secondary"
+          size="sm"
+          class="shrink-0 focus-visible:ring-inset"
+          data-testid="missing-pack-ask-agent"
+          :aria-label="askAgentLabel"
+          @click="handleAskAgent"
+        >
+          <span class="min-w-0 truncate text-foreground">
+            {{ t('rightSidePanel.askAgent') }}
           </span>
         </Button>
       </div>
@@ -249,7 +257,9 @@ import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import LocateNodeButton from '@/platform/workflowErrors/panel/LocateNodeButton.vue'
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
+import { buildMissingPackErrorContext } from '@/platform/workflowErrors/panel/buildAgentErrorContext'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 
@@ -270,6 +280,8 @@ const expandedOverride = ref<boolean | null>(null)
 
 const packTextButtonClass =
   'm-0 inline max-w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left text-xs/relaxed font-normal wrap-break-word outline-none focus:outline-none rounded-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none'
+
+const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
 const manager = useWorkflowErrorManager()
 const { missingNodePacks, isLoading } = manager.useMissingNodes()
@@ -301,6 +313,20 @@ const isPackInstalled = computed(
   () => group.packId !== null && manager.isPackInstalled(group.packId)
 )
 
+const showPackToggle = computed(
+  () => hasMultipleNodeTypes.value && !group.isResolving
+)
+const showPackInfo = computed(() => showInfoButton && group.packId !== null)
+const installDisabled = computed(
+  () => isPackInstalled.value || isInstalling.value
+)
+const installLabel = computed(() => {
+  if (isInstalling.value) return t('rightSidePanel.missingNodePacks.installing')
+  if (isPackInstalled.value)
+    return t('rightSidePanel.missingNodePacks.installed')
+  return t('g.install')
+})
+
 const showInstallAction = computed(
   () =>
     shouldShowManagerButtons.value &&
@@ -323,6 +349,26 @@ const showSearchAction = computed(
     !showInstallAction.value &&
     !showLoadingAction.value
 )
+
+const showAskAgentAction = computed(
+  () =>
+    canAskAgent.value &&
+    !showInstallAction.value &&
+    !showLoadingAction.value &&
+    !showSearchAction.value
+)
+
+const packLabel = computed(
+  () => group.packId ?? t('rightSidePanel.missingNodePacks.unknownPack')
+)
+
+const askAgentLabel = computed(() =>
+  t('rightSidePanel.askAgentAbout', { title: packLabel.value })
+)
+
+function handleAskAgent() {
+  void askAgentAboutIssues(buildMissingPackErrorContext(group, packLabel.value))
+}
 
 const unsupportedPack = computed(() => {
   for (const nodeType of group.nodeTypes) {

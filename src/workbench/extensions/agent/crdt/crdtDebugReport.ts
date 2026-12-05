@@ -22,6 +22,12 @@ import { DISTRIBUTION } from '@/platform/distribution/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import {
+  REDACTED,
+  sanitizeArgv as redactArgv,
+  sanitizeSecrets as redactSecrets
+} from '@/platform/telemetry/redact'
+import { fence, truncate } from '@/utils/diagnosticReportFormat'
 
 import type {
   AssistantMessage,
@@ -42,48 +48,10 @@ const MAX_SECTION_CHARS = 60_000
 const MAX_REPORT_CHARS = 256_000
 const MAX_TOOL_CALLS = 50
 const MAX_THINKING_CHARS = 10_000
-const MAX_REDACTION_DEPTH = 12
-const DEPTH_LIMIT_REDACTED = '[redacted at depth limit]'
 const SOURCE_TIMEOUT_MS = 5_000
-
-/**
- * Setting keys whose VALUE is replaced before the report leaves the browser.
- *
- * `addSetting` is public extension API, so the settings dictionary is an open
- * set: any installed node pack can persist whatever it likes there, including
- * service credentials. An allow-list is impossible for the same reason, so
- * this redacts by key shape and the report says so out loud.
- */
-const SECRET_KEY_PATTERN =
-  /(token|secret|password|passwd|credential|api[-_]?key|apikey|auth|bearer|session|cookie|private)/i
-
-const REDACTED = '[redacted by the debug report]'
 
 const SHARING_WARNING =
   'Review before sharing: this section can contain values you did not choose to publish.'
-
-/**
- * Redaction must RECURSE. A single top-level pass reads as sufficient and is
- * not: `Comfy.Server.LaunchArgs` is a `Record<string, string>` of the flags
- * the server was started with, and its own key matches nothing, so a
- * one-level walk emits `{'--api-token': '…'}` whole. Settings values are
- * arbitrary JSON from a public `addSetting` API, so every key at every depth
- * has to be tested.
- */
-function redactSecrets(value: unknown, depth = 0): unknown {
-  if (depth > MAX_REDACTION_DEPTH) return DEPTH_LIMIT_REDACTED
-  if (typeof value === 'string') return redactPrivateValue(value)
-  if (value === null || typeof value !== 'object') return value
-  if (Array.isArray(value)) {
-    return value.map((item) => redactSecrets(item, depth + 1))
-  }
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-      key,
-      SECRET_KEY_PATTERN.test(key) ? REDACTED : redactSecrets(nested, depth + 1)
-    ])
-  )
-}
 
 export interface ReportSources {
   serverLogs: boolean
@@ -218,18 +186,6 @@ async function attempt<T>(label: string, load: () => Promise<T>) {
   }
 }
 
-function fence(language: string, body: string): string {
-  // Server logs and workflow JSON are untrusted text: a body containing its
-  // own fence would otherwise terminate the block early and let the rest of
-  // the payload render as markdown.
-  const longestRun = [...body.matchAll(/`+/g)].reduce(
-    (max, match) => Math.max(max, match[0].length),
-    0
-  )
-  const delimiter = '`'.repeat(Math.max(3, longestRun + 1))
-  return [delimiter + language, body, delimiter].join('\n')
-}
-
 function json(value: unknown): string {
   try {
     return JSON.stringify(value, devEventReplacer(), 2)
@@ -273,16 +229,6 @@ function redactEventPayloads(value: unknown): unknown {
   )
 }
 
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text
-  const start = text.length - max
-  const safeStart =
-    text.charCodeAt(start) >= 0xdc00 && text.charCodeAt(start) <= 0xdfff
-      ? start + 1
-      : start
-  return `…(${safeStart} earlier characters trimmed)…\n${text.slice(safeStart)}`
-}
-
 function truncateReport(text: string): string {
   if (text.length <= MAX_REPORT_CHARS) return text
 
@@ -303,65 +249,6 @@ function truncateReport(text: string): string {
 }
 
 type SystemStats = Awaited<ReturnType<typeof api.getSystemStats>>
-
-/**
- * A value is anything not starting with `-`; only a leading dash makes a token
- * a flag. Pattern-testing every token instead treated `/home/me/private/x` as
- * a flag — leaking it and blanking the harmless argument after it.
- *
- * Two rules: a credential-shaped FLAG blanks its value, and a value that looks
- * like an absolute path or a URL is blanked whatever names it, because
- * `--output-directory` and `--extra-model-paths-config` carry private paths
- * under a flag no credential pattern matches.
- */
-const PRIVATE_VALUE_PATTERN =
-  /(^|=)(\/|~|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/])|:\/\//
-const BEARER_VALUE_PATTERN = /^(\s*bearer\s+)\S+\s*$/i
-const SECRET_VALUE_PATTERN =
-  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|apikey|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:bearer\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[\s\S])*\2|[^\s,;]+)/gi
-
-function redactPrivateValue(value: string): string {
-  if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
-  return value
-    .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
-    .replace(
-      SECRET_VALUE_PATTERN,
-      (_match, prefix: string, quote: string | undefined) =>
-        `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`
-    )
-}
-
-function redactArgv(argv: readonly string[]): string {
-  const parts: string[] = []
-  let flagWantsSecretValue = false
-
-  for (const arg of argv) {
-    if (flagWantsSecretValue) {
-      parts.push(REDACTED)
-      flagWantsSecretValue = false
-      continue
-    }
-    flagWantsSecretValue = false
-
-    if (!arg.startsWith('-')) {
-      parts.push(redactPrivateValue(arg))
-      continue
-    }
-    const eq = arg.indexOf('=')
-    const flag = eq === -1 ? arg : arg.slice(0, eq)
-    const inlineValue = eq === -1 ? undefined : arg.slice(eq + 1)
-    if (inlineValue !== undefined) {
-      const secret =
-        SECRET_KEY_PATTERN.test(flag) || PRIVATE_VALUE_PATTERN.test(inlineValue)
-      parts.push(secret ? `${flag}=${REDACTED}` : arg)
-      flagWantsSecretValue = false
-      continue
-    }
-    parts.push(arg)
-    flagWantsSecretValue = SECRET_KEY_PATTERN.test(flag)
-  }
-  return parts.join(' ')
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null

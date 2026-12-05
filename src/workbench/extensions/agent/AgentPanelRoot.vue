@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 
@@ -14,6 +16,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -22,6 +25,11 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  buildErrorReportFile,
+  produceErrorReport
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
   AgentCoachReleaseReason,
   AgentErrorMetadata,
@@ -106,6 +114,7 @@ import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import RunNoticeBanner from './components/agent/RunNoticeBanner.vue'
 import { agentBoundWorkflowIdKey } from './components/agent/agentBoundWorkflowId'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
 import {
@@ -207,6 +216,17 @@ const CrdtDevPanel = defineAsyncComponent(
 
 const { t } = useI18n()
 const toast = useToast()
+const ERROR_REPORT_ATTACHMENT_SOURCE = 'ask-agent-error-report:'
+let errorAttachRun = 0
+const errorReportToAttach = shallowRef<{
+  produce: AgentErrorReportProducer
+  context: AgentErrorContext
+  chipId: string
+  isCurrent: () => boolean
+} | null>(null)
+onBeforeUnmount(() => {
+  errorAttachRun++
+})
 const { open: openAccountPrecondition } = useAccountPreconditionDialog()
 const { workspaceRole } = useWorkspaceUI()
 const {
@@ -2040,6 +2060,9 @@ async function onSelectHistory(
   if (currentChatReady.value && id === threadId.value)
     return onShowTarget(isCurrent, warnRestoreFailed)
   composerStore.invalidateSubmission()
+  errorAttachRun++
+  composerStore.clearErrorContext()
+  removeErrorReportAttachments()
   cancelWorkflowSelection()
   agentPanelStore.beginWorkflowRestoration()
   canvasStore.stopNodePicking()
@@ -2079,6 +2102,81 @@ if (
   selectedTarget.value.path !== mountedOn.path
 )
   void followTab(mountedOn)
+
+function warnWorkflowChanged(): void {
+  toast.warning(t('agent.errorContext.workflowChanged'), { duration: 5000 })
+}
+
+function warnNoOriginWorkflow(): void {
+  toast.warning(t('agent.errorContext.noOriginWorkflow'), { duration: 5000 })
+}
+
+async function openChatForErroredWorkflow(
+  workflow: ComfyWorkflow,
+  run: number
+): Promise<number | null> {
+  await followTab(workflow)
+  if (run !== errorAttachRun) return null
+  if (workflowStore.activeWorkflow?.path !== workflow.path) {
+    warnWorkflowChanged()
+    return null
+  }
+  if (selectedTarget.value?.path === workflow.path) return run
+  if (composerStore.hasDraft) {
+    toast.warning(t('agent.errorContext.draftBlocked'), { duration: 5000 })
+    return null
+  }
+  onNewChat('new_chat_button')
+  return errorAttachRun
+}
+
+async function attachErrorContext(
+  context: AgentErrorContext,
+  report: AgentErrorReportProducer | null
+): Promise<void> {
+  const workflow = workflowStore.activeWorkflow
+  if (
+    context.workflowPath !== undefined &&
+    (workflow?.path ?? null) !== context.workflowPath
+  ) {
+    if (context.workflowPath === null) warnNoOriginWorkflow()
+    else warnWorkflowChanged()
+    return
+  }
+  let run = ++errorAttachRun
+  if (workflow) {
+    const opened = await openChatForErroredWorkflow(workflow, run)
+    if (opened === null) return
+    run = opened
+  }
+  agentPanelStore.retainWorkflowTarget()
+  const chipId = composerStore.setErrorContext(context)
+  if (!report) return
+  const thread = threadId.value
+  const workspace = workspaceStore.activeWorkspaceId
+  errorReportToAttach.value = {
+    produce: report,
+    context,
+    chipId,
+    isCurrent: () =>
+      run === errorAttachRun &&
+      composerStore.errorChipId === chipId &&
+      threadId.value === thread &&
+      workspaceStore.activeWorkspaceId === workspace
+  }
+}
+
+watch(
+  () => agentPanelStore.pendingErrorContext,
+  (context) => {
+    if (!context) return
+    const report = agentPanelStore.pendingErrorReport
+    agentPanelStore.pendingErrorContext = null
+    agentPanelStore.pendingErrorReport = null
+    void attachErrorContext(context, report)
+  },
+  { immediate: true }
+)
 
 function buildTranscriptMarkdown(entries: ConversationEntry[]): string {
   return entries
@@ -2294,6 +2392,7 @@ function onNewChat(
   attachment.cancelAllUploads()
   replaceSelectionTags([])
   dismissedSelectionSignature.value = null
+  errorAttachRun++
   composerStore.clearDraft()
   newChat(source)
   agentPanelStore.startFollowingVisibleWorkflow()
@@ -2424,6 +2523,69 @@ watch(
   ],
   attachment.forgetUploads
 )
+
+watch(
+  errorReportToAttach,
+  async (pending) => {
+    if (!pending) return
+    errorReportToAttach.value = null
+    const markUnavailable = () => {
+      if (pending.isCurrent())
+        composerStore.markErrorReportMissing(pending.chipId)
+    }
+    try {
+      const outcome = await produceErrorReport(pending.produce)
+      if (outcome.status === 'timed_out') {
+        reportError('Error report not ready in time', {
+          surface: 'agent',
+          errorType: 'agent_error_report_timeout',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const { report } = outcome
+      if (!pending.isCurrent() || report.status === 'not_needed') return
+      if (report.status === 'unavailable') {
+        markUnavailable()
+        return
+      }
+      const file = buildErrorReportFile(report.text, pending.context)
+      if (!file) {
+        reportError('Error report too large or empty to attach', {
+          surface: 'agent',
+          errorType: 'agent_error_report_unattachable',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const result = await attachment.addDeferredFile(
+        file.name,
+        async () => (pending.isCurrent() ? file : undefined),
+        ERROR_REPORT_ATTACHMENT_SOURCE + pending.chipId
+      )
+      if (result !== 'uploaded') markUnavailable()
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_error_report_attachment_failure'
+      })
+      markUnavailable()
+    }
+  },
+  { immediate: true }
+)
+
+function removeErrorReportAttachments(): void {
+  for (const item of composerStore.attachments) {
+    if (!item.sourceKey?.startsWith(ERROR_REPORT_ATTACHMENT_SOURCE)) continue
+    attachment.cancelUpload(item.id)
+    composerStore.removeAttachment(item.id)
+  }
+}
+
+watch(() => workspaceStore.activeWorkspaceId, removeErrorReportAttachments)
 
 function notifyDuplicateAttachments(names: string[]): void {
   toast.info(
@@ -2719,6 +2881,9 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
           context="followFailed"
           :workflow-name="followFailure.filename"
           @retry="onRetryFollow"
+        />
+        <AgentErrorReportUnavailableNotice
+          :visible="composerStore.errorReportMissing"
         />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
