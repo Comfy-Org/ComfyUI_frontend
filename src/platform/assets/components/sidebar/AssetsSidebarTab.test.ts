@@ -137,8 +137,8 @@ const assetsGridStub = {
 }
 
 const mediaLightboxStub = {
-  props: ['allGalleryItems', 'activeIndex'],
-  template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div>`
+  props: ['items', 'activeIndex'],
+  template: `<div data-testid="lightbox-url" :data-vhs-preview="String(!!items[activeIndex]?.advancedPreviewUrl)">{{ items[activeIndex]?.url }}</div>`
 }
 
 function renderTab({ realTemplate = false, realList = false } = {}) {
@@ -266,10 +266,10 @@ it('opens a 3D asset through a URL that names its file when the assets API is on
 })
 
 it.for([
-  { isCloud: true, expected: 'true' },
-  { isCloud: false, expected: 'false' }
+  { isCloud: true, expected: 'false' },
+  { isCloud: false, expected: 'true' }
 ])(
-  'marks the lightbox item filename as a display name only on Cloud ($isCloud)',
+  'offers the VHS preview for an asset video only off Cloud ($isCloud)',
   async ({ isCloud, expected }) => {
     distribution.isCloud = isCloud
     useAssetsStore().outputAssets.items = [
@@ -280,7 +280,7 @@ it.for([
     await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
     expect(
-      screen.getByTestId('lightbox-url').getAttribute('data-display-name')
+      screen.getByTestId('lightbox-url').getAttribute('data-vhs-preview')
     ).toBe(expected)
   }
 )

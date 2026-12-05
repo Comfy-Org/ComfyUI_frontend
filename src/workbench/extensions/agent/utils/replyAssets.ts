@@ -4,9 +4,13 @@ import { isMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { isLoopbackHost } from '@/utils/hostWhitelist'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { LightboxItem } from '@/types/lightboxItem'
+import { vhsAdvancedPreviewUrl } from '@/utils/resultItemUrl'
 import type { MediaType } from '@/utils/formatUtil'
-import { getMediaTypeFromFilename } from '@/utils/formatUtil'
+import {
+  getMediaTypeFromFilename,
+  htmlVideoTypeForFilename
+} from '@/utils/formatUtil'
 
 type ReplyAssetKind = Extract<MediaType, 'image' | 'video' | 'audio' | '3D'>
 
@@ -519,17 +523,42 @@ function viewQueryFor(url: string, filename: string): URLSearchParams | null {
   return parsed.searchParams
 }
 
-export function replyAssetResultItem(asset: ReplyAsset): AugmentedResultItem {
-  const view = viewQueryFor(asset.url, asset.filename)
-  const type = view?.get('type') ?? null
-  return {
-    filename: asset.filename,
-    subfolder: view?.get('subfolder') ?? '',
-    type: isResultItemType(type) ? type : 'output',
-    nodeId: '',
-    mediaType: asset.kind === 'image' ? 'images' : asset.kind,
-    mediaTypeIsResolved: true,
-    url: asset.url,
-    filenameIsDisplayName: isCloud || view === null
+function advancedPreviewUrlFor(
+  url: string,
+  filename: string
+): string | undefined {
+  if (isCloud) return undefined
+  const view = viewQueryFor(url, filename)
+  if (!view) return undefined
+  const type = view.get('type')
+  return vhsAdvancedPreviewUrl({
+    filename,
+    subfolder: view.get('subfolder') ?? '',
+    type: isResultItemType(type) ? type : 'output'
+  })
+}
+
+export function replyAssetLightboxItem(
+  asset: ReplyAsset
+): LightboxItem | undefined {
+  const { kind, url, filename } = asset
+  switch (kind) {
+    case 'image':
+      return { kind: 'image', url, alt: filename }
+    case 'video':
+      return {
+        kind: 'video',
+        url,
+        mimeType: htmlVideoTypeForFilename(filename),
+        advancedPreviewUrl: advancedPreviewUrlFor(url, filename)
+      }
+    case 'audio':
+      return { kind: 'audio', url }
+    case '3D':
+      return undefined
+    default: {
+      const unhandledKind: never = kind
+      return unhandledKind
+    }
   }
 }

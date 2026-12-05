@@ -46,7 +46,7 @@
 
   <MediaLightbox
     v-model:active-index="galleryActiveIndex"
-    :all-gallery-items="galleryItems"
+    :items="galleryItems"
   />
 </template>
 
@@ -56,7 +56,7 @@ import { useI18n } from 'vue-i18n'
 
 import QueueOverlayActive from '@/platform/queue/components/QueueOverlayActive.vue'
 import QueueOverlayExpanded from '@/platform/queue/components/QueueOverlayExpanded.vue'
-import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
+import MediaLightbox from '@/components/common/MediaLightbox.vue'
 import { useJobList } from '@/platform/queue/composables/useJobList'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueClearHistoryDialog } from '@/platform/queue/composables/useQueueClearHistoryDialog'

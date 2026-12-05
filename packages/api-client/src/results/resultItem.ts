@@ -2,6 +2,7 @@ import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   getMediaTypeFromFilename,
+  htmlVideoTypeForFilename,
   isHdrImageFilename
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 
@@ -83,9 +84,8 @@ export function isTextResult(item: AugmentedResultItem): boolean {
 export function resultItemHtmlVideoType(
   item: AugmentedResultItem
 ): string | undefined {
-  if (item.filename.endsWith('.webm')) return 'video/webm'
-  if (item.filename.endsWith('.mp4')) return 'video/mp4'
-  if (item.filename.endsWith('.mov')) return 'video/quicktime'
+  const byFilename = htmlVideoTypeForFilename(item.filename)
+  if (byFilename) return byFilename
   if (isVhsFormat(item)) {
     if (item.format?.endsWith('webm')) return 'video/webm'
     if (item.format?.endsWith('mp4')) return 'video/mp4'

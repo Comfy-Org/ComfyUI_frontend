@@ -5,16 +5,13 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { api } from '@/scripts/api'
-import {
-  isAudioResult,
-  isImageResult,
-  isVideoResult
-} from '@comfyorg/api-client/results/resultItem'
+import type { LightboxItem } from '@/types/lightboxItem'
 
+import type { ReplyAsset } from './replyAssets'
 import {
   classifyAssetUrl,
   htmlReplyAssets,
-  replyAssetResultItem,
+  replyAssetLightboxItem,
   resolveAgentAssetUrl,
   rewriteAgentAssetHtml,
   splitReplyParagraph,
@@ -902,121 +899,96 @@ describe('splitReplyParagraph', () => {
   })
 })
 
-describe('replyAssetResultItem', () => {
+describe('replyAssetLightboxItem', () => {
   it.for([
-    { isCloud: true, expected: true },
-    { isCloud: false, expected: false }
+    [
+      'a.png',
+      'image',
+      { kind: 'image', url: 'https://x/y?filename=a.png', alt: 'a.png' }
+    ],
+    [
+      'a.mp4',
+      'video',
+      {
+        kind: 'video',
+        url: 'https://x/y?filename=a.mp4',
+        mimeType: 'video/mp4'
+      }
+    ],
+    ['a.flac', 'audio', { kind: 'audio', url: 'https://x/y?filename=a.flac' }]
+  ] as const satisfies readonly (readonly [
+    string,
+    ReplyAsset['kind'],
+    LightboxItem
+  ])[])(
+    'maps a %s %s asset onto its rendering kind, pinning the source url',
+    ([filename, kind, expected]) => {
+      expect(
+        replyAssetLightboxItem({ url: expected.url, filename, kind })
+      ).toEqual(expected)
+    }
+  )
+
+  it.for([
+    { isCloud: true, url: '/api/view?filename=a.mp4&type=output' },
+    { isCloud: false, url: '/api/assets/abc/content' },
+    { isCloud: false, url: 'https://cdn.example.com/out/a.mp4' },
+    {
+      isCloud: false,
+      url: 'https://other.example.com/api/view?filename=a.mp4&type=output'
+    }
   ])(
-    'marks the filename as a display name only on Cloud ($isCloud)',
-    ({ isCloud, expected }) => {
+    'plays only the source url for $url (Cloud: $isCloud)',
+    ({ isCloud, url }) => {
       distribution.isCloud = isCloud
 
-      const item = replyAssetResultItem({
-        url: `${window.location.origin}/api/view?filename=a.mp4&type=output`,
-        filename: 'a.mp4',
+      expect(
+        replyAssetLightboxItem({ url, filename: 'a.mp4', kind: 'video' })
+      ).toEqual({ kind: 'video', url, mimeType: 'video/mp4' })
+    }
+  )
+
+  it.for([
+    { type: 'temp', expected: 'temp' },
+    { type: 'bogus', expected: 'output' }
+  ])(
+    'offers a VHS preview of the /view file off Cloud (type $type)',
+    ({ type, expected }) => {
+      const item = replyAssetLightboxItem({
+        url: `/api/view?filename=clip.mp4&subfolder=video&type=${type}`,
+        filename: 'clip.mp4',
         kind: 'video'
       })
 
-      expect(item.filenameIsDisplayName).toBe(expected)
-    }
-  )
-
-  it('keeps the subfolder and type of a local /view url so VHS finds the file', () => {
-    distribution.isCloud = false
-
-    const item = replyAssetResultItem({
-      url: '/api/view?filename=kling_seg1_00001_.mp4&subfolder=video&type=temp',
-      filename: 'kling_seg1_00001_.mp4',
-      kind: 'video'
-    })
-
-    expect(item).toMatchObject({
-      filename: 'kling_seg1_00001_.mp4',
-      subfolder: 'video',
-      type: 'temp',
-      filenameIsDisplayName: false
-    })
-  })
-
-  it.for([
-    {
-      case: 'an asset route',
-      url: '/api/assets/abc/content',
-      filename: 'content'
-    },
-    {
-      case: 'an external link',
-      url: 'https://cdn.example.com/out/clip.mp4',
-      filename: 'clip.mp4'
-    },
-    {
-      case: 'a /view url on another origin',
-      url: 'https://other.example.com/api/view?filename=clip.mp4&subfolder=video&type=output',
-      filename: 'clip.mp4'
-    }
-  ])(
-    'off Cloud, plays the url itself when it is not a /view url ($case)',
-    ({ url, filename }) => {
-      distribution.isCloud = false
-
-      const item = replyAssetResultItem({ url, filename, kind: 'video' })
-
-      expect(item.filenameIsDisplayName).toBe(true)
-    }
-  )
-
-  it('falls back to the output type when a /view url names an unknown one', () => {
-    distribution.isCloud = false
-
-    const item = replyAssetResultItem({
-      url: '/api/view?filename=clip.mp4&type=bogus',
-      filename: 'clip.mp4',
-      kind: 'video'
-    })
-
-    expect(item.type).toBe('output')
-  })
-
-  it('pins the exact source url and classifies from the filename', () => {
-    const item = replyAssetResultItem({
-      url: 'https://x/y?filename=a.png',
-      filename: 'a.png',
-      kind: 'image'
-    })
-    expect(item.url).toBe('https://x/y?filename=a.png')
-    expect(isImageResult(item)).toBe(true)
-  })
-
-  it.for([
-    {
-      kind: 'image' as const,
-      filename: 'stored-video.mp4',
-      expected: [true, false, false]
-    },
-    {
-      kind: 'video' as const,
-      filename: 'stored-image.png',
-      expected: [false, true, false]
-    },
-    {
-      kind: 'audio' as const,
-      filename: 'stored-image.png',
-      expected: [false, false, true]
-    }
-  ])(
-    'keeps resolved $kind authoritative over $filename',
-    ({ kind, filename, expected }) => {
-      const item = replyAssetResultItem({
-        url: `https://x/y?filename=${filename}`,
-        filename,
-        kind
+      expect(item).toMatchObject({
+        advancedPreviewUrl: expect.stringContaining(
+          `/viewvideo?filename=clip.mp4&type=${expected}&subfolder=video`
+        )
       })
-
-      expect([
-        isImageResult(item),
-        isVideoResult(item),
-        isAudioResult(item)
-      ]).toEqual(expected)
     }
   )
+
+  it('has no lightbox item for a 3D asset, which its own viewer handles', () => {
+    expect(
+      replyAssetLightboxItem({
+        url: 'https://x/y?filename=a.glb',
+        filename: 'a.glb',
+        kind: '3D'
+      })
+    ).toBeUndefined()
+  })
+
+  it('keeps the resolved kind authoritative over the filename', () => {
+    expect(
+      replyAssetLightboxItem({
+        url: 'https://x/y?filename=stored-video.mp4',
+        filename: 'stored-video.mp4',
+        kind: 'image'
+      })
+    ).toEqual({
+      kind: 'image',
+      url: 'https://x/y?filename=stored-video.mp4',
+      alt: 'stored-video.mp4'
+    })
+  })
 })

@@ -21,7 +21,6 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { findResultIndexByUrl } from '@/utils/resultItemUrl'
 import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
 import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
 
@@ -45,13 +44,6 @@ const inFlightJobAssets = new Map<string, Promise<JobOutputAsset[]>>()
 let latestTaskRequestId: string | null = null
 
 // ===== Task Output Caching =====
-
-export function findActiveIndex(
-  items: readonly AugmentedResultItem[],
-  url?: string
-): number {
-  return findResultIndexByUrl(items, url)
-}
 
 /**
  * Gets previewable outputs for a task, with lazy loading, caching, and request deduping.
