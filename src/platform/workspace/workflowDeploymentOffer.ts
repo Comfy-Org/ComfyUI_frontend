@@ -87,7 +87,9 @@ export function workflowDeploymentOffer(
   }
   if (choices.some(runs)) return { kind: 'unchecked' }
   const everyDeploymentAnswered = choices.every(({ mark }) => mark !== null)
-  return choices.length > 0 && everyDeploymentAnswered
-    ? { kind: 'noneRunIt' }
-    : { kind: 'unchecked' }
+  const offersCreate = pendingServerFact(
+    'BE-27617',
+    choices.length > 0 && everyDeploymentAnswered
+  )
+  return offersCreate ? { kind: 'noneRunIt' } : { kind: 'unchecked' }
 }
