@@ -31,7 +31,7 @@ export type CanvasPointerExtensions = ICanvasPosition &
   IOffsetWorkaround
 
 interface LegacyMouseEvent {
-  /** @deprecated Part of DragAndScale mouse API - incomplete / not maintained */
+  /** @deprecated */
   dragging?: boolean
   click_time?: number
 }

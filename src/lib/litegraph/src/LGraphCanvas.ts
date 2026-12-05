@@ -342,7 +342,7 @@ interface LGraphCanvasState {
   hoveringOver: CanvasItem
   shouldSetCursor: boolean
 
-  /** @deprecated No longer updated. Read selection from the selection store. */
+  /** @deprecated */
   selectionChanged: boolean
 
   ghostNodeId: SerializedNodeId | null

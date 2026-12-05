@@ -313,7 +313,7 @@ export function createWidgetRestorationState(
 }
 
 interface ConnectByTypeOptions {
-  /** @deprecated Events */
+  /** @deprecated */
   createEventInCase?: boolean
   wildcardToTyped?: boolean
   typedToWildcard?: boolean
