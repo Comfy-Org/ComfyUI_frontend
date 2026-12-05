@@ -37,6 +37,7 @@ const { hasSubmenu, item } = defineProps<{
   <i
     v-if="hasSubmenu"
     data-testid="menu-item-submenu-indicator"
+    data-part="menu-submenu-indicator"
     class="ml-auto icon-[lucide--chevron-right]"
   />
   <Switch
@@ -56,6 +57,7 @@ const { hasSubmenu, item } = defineProps<{
   />
   <span
     v-if="!hasSubmenu && toValue(item.shortcut)"
+    data-part="menu-shortcut"
     class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
   >
     {{ toValue(item.shortcut) }}

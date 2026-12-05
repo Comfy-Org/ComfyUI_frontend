@@ -10,6 +10,7 @@
       <div class="flex w-full items-center gap-2">
         <span
           v-if="getItemColor(item)"
+          data-part="menu-item-swatch"
           class="size-5 rounded-full border"
           :style="{ backgroundColor: getItemColor(item) }"
         />
@@ -23,11 +24,16 @@
         </span>
         <span
           v-if="item.shortcut"
+          data-part="menu-shortcut"
           class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
         >
           {{ item.shortcut }}
         </span>
-        <i v-if="hasSubmenu" class="icon-[lucide--chevron-right] opacity-60" />
+        <i
+          v-if="hasSubmenu"
+          data-part="menu-submenu-indicator"
+          class="icon-[lucide--chevron-right] opacity-60"
+        />
       </div>
     </template>
   </Menu>

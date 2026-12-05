@@ -93,6 +93,7 @@ function select(event: Event) {
       :aria-description="toValue(item.description)"
       :disabled="unfocusable"
       :as-child="focusableDisabled"
+      data-part="menu-item"
       :class="
         cn(
           menuItemClass,

@@ -51,6 +51,11 @@ matching node type across all categories. It uses `createTermSearch` from
 and reaches the projected item through `setLegacyMenuFilter`. The native menu
 has no field.
 
+The design-system menu marks its parts with `data-part`. The Classic theme
+preset uses them to give the Vue menus the native menu's metrics: 12px rows,
+square corners, and a `>` with a cyan edge on submenu rows. Other themes keep
+the design-system look.
+
 ## Alternatives
 
 - Keeping the classic renderer on native menus keeps two menu stacks alive.

@@ -1,4 +1,84 @@
 @layer presets {
+  :root[data-theme='classic'] [data-part='menu'] {
+    min-width: 100px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 12px;
+    line-height: normal;
+
+    [data-part='menu-item'] {
+      min-height: 0;
+      gap: calc(var(--spacing) * 1);
+      margin: 2px;
+      padding: 2px;
+      border-radius: 0;
+      font-size: 12px;
+      line-height: normal;
+    }
+
+    [data-part='menu-item'][aria-haspopup='menu'] {
+      border-right: 2px solid cyan;
+    }
+
+    [data-part='menu-submenu-indicator'] {
+      width: auto;
+      height: auto;
+      padding-right: 2px;
+      background-color: transparent;
+      opacity: 1;
+      mask-image: none;
+
+      &::before {
+        content: '>';
+      }
+    }
+
+    [data-part='menu-shortcut'] {
+      padding: 0;
+      border: 0;
+      background-color: transparent;
+      font-size: 10px;
+    }
+
+    [data-part='menu-item-swatch'] {
+      width: 8px;
+      height: 1lh;
+      border: 0;
+      border-radius: 0;
+    }
+
+    [data-part='menu-separator'] {
+      height: 0;
+      margin: 3px 0 2px;
+      border-top: 1px solid var(--border);
+      background-color: transparent;
+    }
+
+    [data-part='menu-label'] {
+      margin: 0;
+      padding: 2px;
+      color: #dde;
+      background-color: #111;
+      font-size: 12px;
+    }
+
+    [data-part='menu-filter'] {
+      width: calc(100% - 10px);
+      height: auto;
+      margin: 2px 5px 5px;
+      padding: 1px 2px;
+      border: 1px solid #999;
+      border-radius: 0;
+      font-size: 12px;
+    }
+
+    [data-part='menu-empty'] {
+      padding: 2px 4px;
+      font-size: 12px;
+    }
+  }
+
   :root[data-theme='classic'] .lg-node {
     [data-part='node-title'],
     [data-part='widget-label'] {
