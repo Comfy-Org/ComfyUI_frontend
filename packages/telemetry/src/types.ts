@@ -915,6 +915,8 @@ export type AgentConsentOfferExit =
   | 'card_already_seen'
   /** This launch is past the panel's automatic-open launches. */
   | 'activation_window_complete'
+  /** Local Desktop did not allow the agent to open by itself on this launch. */
+  | 'host_declined'
   /** The first-run startup probe rejected. */
   | 'startup_probe_failed'
   /**

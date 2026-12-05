@@ -110,8 +110,14 @@ const mocks = vi.hoisted(() => ({
   capturedExtensions: [] as ComfyExtension[],
   failNextRegistration: false,
   isCloud: true,
-  isDesktop: false
+  isDesktop: false,
+  hostAllowsAutoOpen: true
 }))
+
+vi.mock(
+  import('@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'),
+  () => ({ hostAllowsAgentAutoOpen: () => mocks.hostAllowsAutoOpen })
+)
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: __DISTRIBUTION__,
@@ -233,6 +239,7 @@ describe('AgentPanel extension flag gate', () => {
     currentUserService.isLoggedIn = computed(() => currentUser.value !== null)
     mocks.isCloud = true
     mocks.isDesktop = false
+    mocks.hostAllowsAutoOpen = true
     setupScope = effectScope()
     currentUser.value = { id: 'account-a' }
     isAuthInitialized.value = true
@@ -2521,6 +2528,41 @@ describe('AgentPanel extension flag gate', () => {
     )
 
     expect(composer.nodes).toEqual([{ id: '12', title: 'Original title' }])
+  })
+
+  describe('when the Desktop host says no to automatic opens', () => {
+    beforeEach(() => {
+      mocks.isCloud = false
+      mocks.isDesktop = true
+      mocks.hostAllowsAutoOpen = false
+      setAgentReady(true)
+      Object.assign(consentStore, { accepted: false, isChecking: false })
+      agentStore.isOpen = false
+    })
+
+    it('neither opens the panel nor offers the card, and spends no visit', async () => {
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBeNull()
+      expect(await offerExited()).toHaveBeenCalledExactlyOnceWith({
+        exit: 'host_declined',
+        stage: 'startup',
+        retry_armed: false
+      })
+    })
+
+    it('opens the panel and offers the card once the host says yes', async () => {
+      mocks.hostAllowsAutoOpen = true
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).toHaveBeenCalledWith('activation')
+      expect(useAgentConsent().withConsent).toHaveBeenCalled()
+      expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('1')
+    })
   })
 
   describe('an accept the sign-in reload interrupted', () => {
