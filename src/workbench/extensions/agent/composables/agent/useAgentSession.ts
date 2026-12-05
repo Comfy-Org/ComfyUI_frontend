@@ -1914,15 +1914,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  async function prepareWorkflow(clientMessageId?: string): Promise<boolean> {
-    if (!workflow?.prepare) return false
+  async function prepareWorkflow(
+    clientMessageId?: string
+  ): Promise<'settled' | 'timed-out'> {
+    if (!workflow?.prepare) return 'settled'
     return await Promise.race([
-      workflow
-        .prepare(clientMessageId)
-        .then((complete) => complete === true)
-        .catch(() => false),
-      new Promise<false>((resolve) =>
-        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      workflow.prepare(clientMessageId).then(
+        () => 'settled' as const,
+        () => 'settled' as const
+      ),
+      new Promise<'timed-out'>((resolve) =>
+        setTimeout(() => resolve('timed-out'), PREPARE_TIMEOUT_MS)
       )
     ])
   }
@@ -3165,7 +3167,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      const listingComplete = await prepareWorkflow(clientMessageId)
+      const preparation = await prepareWorkflow(clientMessageId)
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext
@@ -3187,7 +3189,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         return false
       if (
         isCloud &&
-        !listingComplete &&
+        preparation === 'timed-out' &&
         wfContext?.canMint === false &&
         wfContext.id === undefined
       ) {

@@ -14799,21 +14799,18 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
-  it('reports workflow_id null when preparation times out and the cloud listing resolves while POST is in flight', async () => {
+  it('does not dispatch a saved-tab send when the workflow listing exceeds the deadline', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     makeTab()
     const bodies: Record<string, unknown>[] = []
     let workflowRequests = 0
     let resolveLateListing!: (response: Response) => void
-    let resolvePost!: (response: Response) => void
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.includes('/messages') && init?.method === 'POST') {
           bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
-          return new Promise<Response>((resolve) => {
-            resolvePost = resolve
-          })
+          return json(202, ack('wf-fresh'))
         }
         if (url.includes('/workflows')) {
           workflowRequests++
@@ -14843,7 +14840,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() => expect(workflowRequests).toBe(2))
 
     await vi.advanceTimersByTimeAsync(3000)
-    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    await screen.findByText(i18n.global.t('agent.savedWorkflowNotReadyForSend'))
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
 
     resolveLateListing(
       json(200, {
@@ -14852,29 +14850,8 @@ describe('AgentPanelRoot workflow binding', () => {
       })
     )
     await vi.advanceTimersByTimeAsync(0)
-    resolvePost(json(202, ack('wf-fresh')))
-    await vi.waitFor(() =>
-      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1)
-    )
-
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
-      [
-        [
-          {
-            attachment_count: 0,
-            node_tag_count: 0,
-            skill_count: 0,
-            thread_id: null,
-            workflow_id: null,
-            client_message_id: 'client-message-1',
-            input_method: 'typed',
-            starter_prompt_id: null,
-            starter_prompt_click_id: null
-          }
-        ]
-      ]
-    )
+    expect(bodies).toHaveLength(0)
+    expect(useTelemetry()!.trackAgentMessageSent).not.toHaveBeenCalled()
   })
 
   it('reports workflow_id null on an unbound temporary tab even after the ack adopts a minted workflow', async () => {
@@ -18556,9 +18533,9 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeUndefined()
   })
 
-  it('does not adopt a minted workflow after cloud preparation times out', async () => {
+  it('sends with the verified saved-tab binding when cloud preparation times out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const tab = makeTab()
+    const tab = makeTab('wf-42')
     const bodies: unknown[] = []
     let workflowRequests = 0
     vi.mocked(fetch).mockImplementation(
@@ -18567,7 +18544,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
         if (url.includes('/messages') && init?.method === 'POST') {
           bodies.push(JSON.parse(String(init.body)))
-          return json(202, ack('wf-fresh'))
+          return json(202, ack('wf-42'))
         }
         if (url.includes('/workflows')) {
           workflowRequests++
@@ -18592,10 +18569,10 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.advanceTimersByTimeAsync(3000)
 
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
-    ).toBeUndefined()
+    expect(bodies[0]).toMatchObject({ workflow_id: 'wf-42' })
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-42'
+    )
   })
 
   it('sends ordinary open tabs without selecting them as references', async () => {
