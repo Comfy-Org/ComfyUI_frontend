@@ -46,6 +46,10 @@ import { useNodeCustomization } from '@/composables/graph/useNodeCustomization'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  getNodeRepairItems,
+  toLitegraphRepairSection
+} from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
@@ -106,7 +110,11 @@ function collectNodeMenu(node: LGraphNode | null | undefined) {
     canvasStore.selectedItems.length !== 1 ||
     !isLGraphNode(canvasStore.selectedItems[0])
   ) {
-    return fallback
+    if (!node) return fallback
+    return [
+      ...fallback,
+      ...toLitegraphRepairSection(getNodeRepairItems(lgCanvas, node))
+    ]
   }
   try {
     return withNodeMenuSource(lgCanvas, source, () =>
