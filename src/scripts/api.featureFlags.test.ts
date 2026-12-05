@@ -197,6 +197,38 @@ describe('API Feature Flags', () => {
       )
     })
 
+    it('does not log Agent stream frames mirrored onto the main socket as unknown types', () => {
+      void api.init()
+      const types = ['agent_message_delta', 'agent_tool_call', 'agent_ask']
+
+      for (const type of types) {
+        wsEventHandlers['message']({
+          data: JSON.stringify({ type, data: {} })
+        })
+      }
+
+      for (const type of types) {
+        expect(console.error).not.toHaveBeenCalledWith(
+          `Unknown message type ${type}`
+        )
+      }
+    })
+
+    it('still logs a genuinely unknown message type once', () => {
+      void api.init()
+      const send = () =>
+        wsEventHandlers['message']({
+          data: JSON.stringify({ type: 'not_a_real_type_for_test', data: {} })
+        })
+
+      send()
+      send()
+
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        'Unknown message type not_a_real_type_for_test'
+      )
+    })
+
     it('takes the agent feature from a handshake reply that follows an earlier agent_status push', () => {
       void api.init()
       const send = (type: string, data: unknown) =>
