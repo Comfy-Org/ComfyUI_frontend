@@ -75,6 +75,29 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
   })
 
   test(
+    'keeps the subgraph input node on its panel across a renderer toggle',
+    { tag: ['@subgraph'] },
+    async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
+      await fitToViewInstant(comfyPage)
+      await comfyPage.vueNodes.enterSubgraph('2')
+      const { subgraph } = comfyPage
+      await expect(subgraph.inputPanel).toBeVisible()
+      await subgraph.expectInputNodeOnPanel('in Vue nodes')
+
+      await comfyPage.menu.topbar.setVueNodesEnabled(false)
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+      await comfyPage.nextFrame()
+      await subgraph.expectInputNodeOnPanel('after switching to legacy')
+
+      await comfyPage.menu.topbar.setVueNodesEnabled(true)
+      await expect(comfyPage.vueNodes.nodes).not.toHaveCount(0)
+      await comfyPage.nextFrame()
+      await subgraph.expectInputNodeOnPanel('after switching back to Vue')
+    }
+  )
+
+  test(
     'preserves frontmost order after a legacy drag',
     { tag: ['@node'] },
     async ({ comfyPage }) => {
