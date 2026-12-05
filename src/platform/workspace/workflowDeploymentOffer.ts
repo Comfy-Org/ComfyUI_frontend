@@ -35,7 +35,6 @@ export interface DeploymentChoice {
   mark: DeploymentCompatibilityMark | null
 }
 
-/** Why no deployment runs the workflow: the check said so, or the check could not answer and the editor's own missing list stands in. */
 type NoneRunItBasis = 'check' | 'editor_missing_list'
 
 export type WorkflowDeploymentOffer =
