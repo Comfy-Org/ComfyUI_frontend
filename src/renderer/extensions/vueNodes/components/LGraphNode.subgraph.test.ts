@@ -11,14 +11,12 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { nextTick } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  LGraphNode as LGLGraphNode,
-  SubgraphNode
-} from '@/lib/litegraph/src/litegraph'
+import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 const SUBGRAPH_ID = '00000000-0000-4000-8000-000000000002'
 const mockApp: {
@@ -63,10 +61,12 @@ describe('Vue Node - Subgraph Functionality', () => {
     mockApp.rootGraph = hasGraph ? rootGraph : undefined
     mockApp.rootGraphOrUndefined = mockApp.rootGraph
 
-    vi.mocked(getNodeByLocatorId).mockReturnValue({
-      isSubgraphNode: (): this is SubgraphNode => isSubgraph,
-      computeSize: (): [number, number] => [140, 26]
-    } as LGLGraphNode)
+    vi.mocked(getNodeByLocatorId).mockReturnValue(
+      createMockLGraphNode({
+        isSubgraphNode: (): this is SubgraphNode => isSubgraph,
+        computeSize: (): [number, number] => [140, 26]
+      })
+    )
   }
 
   beforeEach(() => {

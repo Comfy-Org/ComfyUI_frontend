@@ -130,8 +130,10 @@
             :show-missing-warning="
               errorSeverity === 'missing' && !showErrorsTabEnabled
             "
+            :title-buttons
             @collapse="handleCollapse"
             @update:title="handleHeaderTitleUpdate"
+            @title-button-click="handleTitleButtonClick"
           />
         </div>
 
@@ -275,10 +277,12 @@ import { useI18n } from 'vue-i18n'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { useAppMode } from '@/composables/useAppMode'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -803,6 +807,26 @@ function resolveLGraphNode() {
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+
+const titleButtons = computed(
+  () =>
+    lgraphNode.value?.title_buttons.filter((button) => button.iconClass) ?? []
+)
+
+function handleTitleButtonClick(button: LGraphButton) {
+  const canvas = canvasStore.canvas
+  const node = lgraphNode.value
+  if (!canvas || !node || !allowsNodeInteraction(canvas, node)) return
+  try {
+    node.onTitleButtonClick(button, canvas)
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_invoking_node_title_button_callback',
+      tags: { node_type: node.type, button: button.name ?? '' }
+    })
+  }
+}
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
