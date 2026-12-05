@@ -285,6 +285,38 @@ describe('SharedAppLanding', () => {
     expect(exampleBox().className).toContain('aspect-square')
   })
 
+  it('puts the title, description, inputs and Run in one panel beside the example box', () => {
+    setExample(
+      { kind: 'image', src: COVER },
+      'Turn one picture into a short video.'
+    )
+    renderLanding()
+
+    const panel = screen.getByTestId('shared-app-landing-panel')
+    expect(
+      [
+        screen.getByRole('heading', { name: 'Mouse to video' }),
+        screen.getByTestId('shared-app-landing-description'),
+        screen.getByTestId('shared-app-landing-inputs'),
+        screen.getByTestId('shared-app-landing-run')
+      ].filter((part) => !panel.contains(part))
+    ).toEqual([])
+    expect(panel.contains(exampleBox())).toBe(false)
+    expect(
+      exampleBox().contains(screen.getByTestId('shared-app-landing-example'))
+    ).toBe(true)
+  })
+
+  it('keeps a finished result and the run status in the example box, outside the panel', () => {
+    state.assets = [fromAny<AssetItem, unknown>({ id: 'asset1' })]
+    state.outputsByAsset.set('asset1', [video])
+    renderLanding()
+
+    const panel = screen.getByTestId('shared-app-landing-panel')
+    expect(exampleBox().contains(resultVideo())).toBe(true)
+    expect(panel.contains(resultVideo())).toBe(false)
+  })
+
   it('shows the catalog description under the title', () => {
     setExample(undefined, 'Turn one picture into a short video.')
 
