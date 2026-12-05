@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -61,25 +61,30 @@ const toast = useToast()
 const { t } = useI18n()
 const loading = ref(false)
 
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
+
 function onCancel() {
+  if (loading.value) return
   dialogStore.closeDialog({ key: 'workspace-admin' })
 }
 
 async function onConfirm() {
   loading.value = true
-  try {
-    await workspaceStore.setMemberWorkspaceAdmin(memberId, grant)
-    toast.success(
-      grant
-        ? t('workspacePanel.workspaceAdminDialog.grantSuccess')
-        : t('workspacePanel.workspaceAdminDialog.revokeSuccess'),
-      { duration: 2000 }
-    )
-    dialogStore.closeDialog({ key: 'workspace-admin' })
-  } catch {
+  const outcome = await workspaceStore.setMemberWorkspaceAdmin(memberId, grant)
+  loading.value = false
+  if (!outcome.ok) {
     toast.error(t('workspacePanel.workspaceAdminDialog.error'))
-  } finally {
-    loading.value = false
+    return
   }
+  toast.success(
+    grant
+      ? t('workspacePanel.workspaceAdminDialog.grantSuccess')
+      : t('workspacePanel.workspaceAdminDialog.revokeSuccess'),
+    { duration: 2000 }
+  )
+  if (mounted) dialogStore.closeDialog({ key: 'workspace-admin' })
 }
 </script>

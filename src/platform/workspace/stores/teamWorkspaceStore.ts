@@ -55,6 +55,10 @@ export interface WorkspaceMember {
   monthlyCreditLimit?: number | null
 }
 
+type SetWorkspaceAdminOutcome =
+  | { ok: true; member: WorkspaceMember }
+  | { ok: false; failure: 'no-workspace' | 'request-failed' }
+
 export interface WorkspacePendingInvite {
   id: string
   email: string
@@ -948,7 +952,9 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     if (current) {
       updateWorkspace(workspaceId, {
         members: current.members.map((m) =>
-          m.id === userId ? { ...m, role } : m
+          m.id === userId
+            ? { ...m, role, canGrantWorkspaceAdmin: undefined }
+            : m
         )
       })
     }
@@ -957,21 +963,38 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   async function setMemberWorkspaceAdmin(
     userId: string,
     workspaceAdmin: boolean
-  ): Promise<void> {
+  ): Promise<SetWorkspaceAdminOutcome> {
     const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
-    if (!workspaceId) return
-    if (workspaceAdmin) await projectsApi.grantWorkspaceAdmin(userId)
-    else await projectsApi.revokeWorkspaceAdmin(userId)
-    if (isStaleWorkspace(generation, workspaceId)) return
+    if (!workspaceId) return { ok: false, failure: 'no-workspace' }
+    let updated: Member
+    try {
+      updated = workspaceAdmin
+        ? await projectsApi.grantWorkspaceAdmin(userId)
+        : await projectsApi.revokeWorkspaceAdmin(userId)
+    } catch {
+      return { ok: false, failure: 'request-failed' }
+    }
+    const member = mapApiMemberToWorkspaceMember(updated)
+    if (isStaleWorkspace(generation, workspaceId)) return { ok: true, member }
     const current = workspaces.value.find((w) => w.id === workspaceId)
     if (current) {
       updateWorkspace(workspaceId, {
         members: current.members.map((m) =>
-          m.id === userId ? { ...m, workspaceAdmin } : m
+          m.id === userId
+            ? {
+                ...m,
+                role: member.role,
+                workspaceAdmin: member.workspaceAdmin,
+                canGrantWorkspaceAdmin: updated.capabilities
+                  ? member.canGrantWorkspaceAdmin
+                  : m.canGrantWorkspaceAdmin
+              }
+            : m
         )
       })
     }
+    return { ok: true, member }
   }
 
   /**

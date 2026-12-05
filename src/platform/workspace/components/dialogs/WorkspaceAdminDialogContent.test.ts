@@ -26,9 +26,17 @@ function renderDialog(grant: boolean) {
 }
 
 beforeEach(() => {
-  vi.mocked(useTeamWorkspaceStore().setMemberWorkspaceAdmin).mockResolvedValue(
-    undefined
-  )
+  vi.mocked(useTeamWorkspaceStore().setMemberWorkspaceAdmin).mockResolvedValue({
+    ok: true,
+    member: {
+      id: 'mem-1',
+      name: 'Jane',
+      email: 'jane@example.com',
+      joinDate: new Date(0),
+      role: 'member',
+      isOriginalOwner: false
+    }
+  })
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
 
@@ -81,7 +89,7 @@ describe('WorkspaceAdminDialogContent', () => {
   it('keeps the dialog open and shows a text error on failure', async () => {
     vi.mocked(
       useTeamWorkspaceStore().setMemberWorkspaceAdmin
-    ).mockRejectedValue(new Error('<b>boom</b>'))
+    ).mockResolvedValue({ ok: false, failure: 'request-failed' })
     const { user } = renderDialog(true)
 
     await user.click(
@@ -99,5 +107,54 @@ describe('WorkspaceAdminDialogContent', () => {
       ])
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+  })
+
+  it('ignores Cancel while the request is pending', async () => {
+    vi.mocked(useTeamWorkspaceStore().setMemberWorkspaceAdmin).mockReturnValue(
+      new Promise(() => {})
+    )
+    const { user } = renderDialog(true)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'workspacePanel.workspaceAdminDialog.grantConfirm'
+      })
+    )
+    await user.click(screen.getByRole('button', { name: 'g.cancel' }))
+
+    expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+  })
+
+  it('does not close a replacement dialog when a late request succeeds', async () => {
+    const member = {
+      id: 'mem-1',
+      name: 'Jane',
+      email: 'jane@example.com',
+      joinDate: new Date(0),
+      role: 'member' as const,
+      isOriginalOwner: false
+    }
+    let finish!: (outcome: { ok: true; member: typeof member }) => void
+    vi.mocked(
+      useTeamWorkspaceStore().setMemberWorkspaceAdmin
+    ).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    const first = renderDialog(true)
+    await first.user.click(
+      screen.getByRole('button', {
+        name: 'workspacePanel.workspaceAdminDialog.grantConfirm'
+      })
+    )
+    first.unmount()
+    const second = renderDialog(true)
+
+    finish({ ok: true, member })
+    await waitFor(() => expect(useToast().toasts).toHaveLength(1))
+
+    expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    second.unmount()
   })
 })
