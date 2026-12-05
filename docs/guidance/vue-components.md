@@ -76,7 +76,7 @@ deliberately broken control. The optional pass uses the shared pan and zoom
 gesture harness and saves raw measurements. Treat a single pass as diagnostic:
 layout counters do not measure compositor rebuilds or establish a speedup.
 
-See [Keep Vue node markup small](../adr/RENDERING-DOM-0062-keep-vue-node-markup-small.md).
+See [Keep Vue node markup small](../adr/RENDERING-DOM-keep-vue-node-markup-small.md).
 
 ## Props, Slots & Reactivity
 

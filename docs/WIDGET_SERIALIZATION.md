@@ -2,9 +2,9 @@
 
 Two properties named `serialize` exist at different levels of a widget object. They control different serialization layers and are checked by completely different code paths.
 
-**`widget.serialize`** — Controls **workflow persistence**. Checked by `LGraphNode.serialize()` and `configure()` when reading/writing `widgets_values` in the workflow JSON. When `false`, the widget is skipped in both serialization and deserialization. Used for UI-only widgets (image previews, progress text, audio players). Typed as `IBaseWidget.serialize` in `src/lib/litegraph/src/types/widgets.ts`.
+**`widget.serialize`** — Controls **workflow persistence**. Checked by `LGraphNode.serialize()` and `configure()` when reading/writing `widgets_values` in the workflow JSON. When `false`, the widget is skipped in both serialization and deserialization. Used for UI-only widgets (image previews, progress text, audio players). Typed as `IBaseWidget.serialize` in `packages/graph-model/src/widgets.ts`.
 
-**`widget.options.serialize`** — Controls **prompt/API serialization**. Checked by `executionUtil.ts` when building the API payload sent to the backend. When `false`, the widget is excluded from prompt inputs. Used for client-side-only controls (`control_after_generate`, combo filter lists) that the server doesn't need. Typed as `IWidgetOptions.serialize` in `src/lib/litegraph/src/types/widgets.ts`.
+**`widget.options.serialize`** — Controls **prompt/API serialization**. Checked by `executionUtil.ts` when building the API payload sent to the backend. When `false`, the widget is excluded from prompt inputs. Used for client-side-only controls (`control_after_generate`, combo filter lists) that the server doesn't need. Typed as `IWidgetOptions.serialize` in `packages/graph-model/src/widgets.ts`.
 
 These correspond to the two data formats in `ComfyMetadata` embedded in output files (PNG, GLTF, WebM, AVIF, etc.): `widget.serialize` → `ComfyMetadataTags.WORKFLOW`, `widget.options.serialize` → `ComfyMetadataTags.PROMPT`.
 
@@ -46,7 +46,7 @@ But `control_after_generate` is a **secondary** widget, created by `_createWidge
 
 `PrimitiveNode` does keep a `controlValues` array that preserves secondary widget values across a disconnect/reconnect, but it is deleted on a 15ms timer and lives only on the in-memory instance, so it does not survive the clipboard round trip.
 
-See [ADR-WIDGET-SERIALIZATION-0006](adr/WIDGET-SERIALIZATION-0006-preserve-primitive-widget-values-across-copy-and-paste.md) for proposed fixes and design tradeoffs.
+See [ADR-WIDGET-SERIALIZATION-preserve-primitive-widget-values-across-copy-and-paste](adr/WIDGET-SERIALIZATION-preserve-primitive-widget-values-across-copy-and-paste.md) for proposed fixes and design tradeoffs.
 
 ## Code references
 
