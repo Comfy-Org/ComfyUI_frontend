@@ -734,6 +734,10 @@ export const useAgentConversationStore = defineStore(
         reportedTurnCredits.set(turnId, message.creditsUsed)
     }
 
+    function completedWaitEpisode(turnId: TurnId): number {
+      return turnWaitProgress.get(turnId)?.completed ?? 0
+    }
+
     function recordWaitEpisode(
       turnId: TurnId,
       message: AssistantMessage
@@ -3004,7 +3008,7 @@ export const useAgentConversationStore = defineStore(
             () => canvasSyncOutcomeCount(),
             reportUndeliverableAskData,
             undefined,
-            turnWaitProgress.get(pending.messageId)?.completed ?? 0
+            completedWaitEpisode(pending.messageId)
           ),
           tab:
             replacedSlot !== null && replacedSlot.turnId === pending.messageId
