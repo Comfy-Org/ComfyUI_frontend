@@ -34,6 +34,7 @@ import {
   isStale,
   keepBuild,
   keepForBrowser,
+  keepResolvedForBrowser,
   keepParked,
   listedBuildStage,
   listedReleaseKey,
@@ -916,6 +917,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (isInFlight(next)) {
       keepBuild(next)
       if (!next.adopted) keepForBrowser(next)
+      else keepResolvedForBrowser(next)
     } else {
       markTold(next)
       forgetBuild()

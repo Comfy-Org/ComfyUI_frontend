@@ -372,6 +372,16 @@ export function keepForBrowser(build: FollowedBuild): void {
   ])
 }
 
+export function keepResolvedForBrowser(build: FollowedBuild): void {
+  const kept = readBrowserBuilds()
+  const index = kept.findIndex(
+    (entry) => entry.releaseId === build.releaseId && !entry.deploymentId
+  )
+  if (index === -1 || !build.deploymentId) return
+  kept[index] = { ...kept[index], deploymentId: build.deploymentId }
+  keepBrowserBuilds(kept)
+}
+
 export function forgetForBrowser(releaseId: string): void {
   const kept = readBrowserBuilds()
   const left = kept.filter((build) => build.releaseId !== releaseId)
