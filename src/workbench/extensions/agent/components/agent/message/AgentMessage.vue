@@ -15,7 +15,7 @@ import {
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
 import { cn } from '@comfyorg/tailwind-utils'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
+import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 
 import AgentMessageGroup from './AgentMessageGroup.vue'
 import MessageFeedback from './MessageFeedback.vue'
@@ -74,7 +74,9 @@ const showActions = computed(
 )
 
 const replyAssets = computed(() =>
-  showActions.value ? htmlReplyAssets(renderMarkdownToHtml(markdown.value)) : []
+  showActions.value
+    ? htmlReplyAssets(renderAgentMarkdownToHtml(markdown.value))
+    : []
 )
 
 const composing = computed(

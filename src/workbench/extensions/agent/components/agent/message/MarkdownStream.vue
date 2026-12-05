@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { marked } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, defineAsyncComponent, ref } from 'vue'
 
@@ -8,10 +7,11 @@ import { cn } from '@comfyorg/tailwind-utils'
 import SanitizedHtml from '@/components/common/SanitizedHtml.vue'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@/utils/resultItem'
+import { resolveMarkdownUrl } from '@/utils/markdownRendererUtil'
 import {
-  renderMarkdownToHtml,
-  resolveMarkdownUrl
-} from '@/utils/markdownRendererUtil'
+  lexAgentMarkdown,
+  renderAgentMarkdownToHtml
+} from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
@@ -69,11 +69,11 @@ const segments = computed<Segment[]>(() => {
     }
     out.push({
       type: 'prose',
-      html: rewriteAgentAssetHtml(renderMarkdownToHtml(prose, apiBaseUrl))
+      html: rewriteAgentAssetHtml(renderAgentMarkdownToHtml(prose, apiBaseUrl))
     })
     prose = ''
   }
-  for (const token of marked.lexer(text)) {
+  for (const token of lexAgentMarkdown(text)) {
     if (isFencedCode(token)) {
       flushProse()
       out.push({
