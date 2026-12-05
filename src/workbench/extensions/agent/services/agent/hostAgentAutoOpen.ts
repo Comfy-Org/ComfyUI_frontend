@@ -1,3 +1,5 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 
 /** Desktop decides when the agent opens by itself; without its yes, it never does. */
@@ -9,7 +11,12 @@ export function hostAllowsAgentAutoOpen(): boolean {
     if (bridge?.isRemote?.() ?? window.__comfyDesktop2Remote ?? false)
       return true
     return bridge?.shouldAutoOpenAgent?.() === true
-  } catch {
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'desktop_auto_open_probe_failure',
+      sentryMode: 'once_per_page'
+    })
     return false
   }
 }

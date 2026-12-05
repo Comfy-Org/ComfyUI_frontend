@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false, isDesktop: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -47,6 +51,7 @@ describe('hostAllowsAgentAutoOpen', () => {
     expect(hostAllowsAgentAutoOpen()).toBe(false)
     stubBridge({ isRemote: () => false, shouldAutoOpenAgent: () => true })
     expect(hostAllowsAgentAutoOpen()).toBe(true)
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('blocks legacy Desktop, which has no bridge', () => {
@@ -63,6 +68,13 @@ describe('hostAllowsAgentAutoOpen', () => {
       }
     })
     expect(hostAllowsAgentAutoOpen()).toBe(false)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'boom' }),
+      expect.objectContaining({
+        surface: 'agent',
+        errorType: 'desktop_auto_open_probe_failure'
+      })
+    )
   })
 
   it('blocks when the host isRemote check throws', () => {
