@@ -1,7 +1,6 @@
 import { computed } from 'vue'
 
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
-import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -12,10 +11,7 @@ import type {
 import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import {
-  buildSlotMetadata,
-  createSlotMetadata
-} from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
+import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
 import {
   setWidgetValue,
   widgetErrorTarget,
@@ -23,8 +19,6 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetErrorTarget } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   stripGraphPrefix,
@@ -311,45 +305,4 @@ export function computeProcessedWidgets({
   return Array.from(new Set(ids))
     .map((id) => processWidget(id, ctx))
     .filter((widget): widget is ProcessedWidget => widget !== null)
-}
-
-export function computeInputRows(
-  nodeData: NodeState | undefined,
-  rootGraph: LGraph | null
-): WidgetGridItem[] {
-  const hostNode = nodeData && getHostNode(rootGraph, nodeData)
-  const graphRef = hostNode?.graph
-  if (!nodeData || !hostNode || !graphRef) return []
-  const linkStore = useLinkStore()
-  const scope = graphScopeOf(graphRef)
-  return nodeData.inputs.flatMap((input, index) => {
-    const role = autogrowInputRole(hostNode, input)
-    if (!role) return []
-    const link = linkStore.getInputSlotLink(scope, nodeData.id, index)
-    return [
-      {
-        inputRole: role === 'group' ? 'autogrowGroup' : 'socket',
-        renderKey: `input:${input.name}`,
-        name: input.name,
-        label: input.label ?? input.localized_name,
-        type: String(input.type),
-        value: undefined,
-        slotMetadata: createSlotMetadata(input, index, link, graphRef),
-        visible: role === 'child'
-      }
-    ]
-  })
-}
-
-export function withInputRows(
-  widgets: WidgetGridItem[],
-  inputRows: WidgetGridItem[]
-): WidgetGridItem[] {
-  const rows = [...widgets]
-  for (const row of inputRows) {
-    const index = row.slotMetadata?.index ?? -1
-    const next = rows.findIndex((r) => (r.slotMetadata?.index ?? -1) > index)
-    rows.splice(next === -1 ? rows.length : next, 0, row)
-  }
-  return rows
 }
