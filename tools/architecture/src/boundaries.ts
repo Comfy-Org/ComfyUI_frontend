@@ -1,4 +1,4 @@
-import { contains, modulesBySpecificity } from './records'
+import { contains, modulesBySpecificity, publicFiles } from './records'
 import type { Claim } from './records'
 import type { DomainRecord } from './schema'
 
@@ -39,26 +39,30 @@ function moduleLayers(records: DomainRecord[]): LayeredModule[] {
   return layered
 }
 
-function isAllPublic(domain: DomainRecord): boolean {
-  const entries = new Set(domain.publicEntryPoints)
+function isAllPublic(domain: DomainRecord, entries: string[]): boolean {
   return (
     domain.modules.length > 0 &&
-    domain.modules.every(({ path }) => entries.has(path))
+    domain.modules.every(({ path }) => entries.includes(path))
   )
 }
 
-function domainZones(domain: DomainRecord, layered: LayeredModule[]): Zone[] {
+function domainZones(
+  domain: DomainRecord,
+  layered: LayeredModule[],
+  claims: ReadonlyMap<string, Claim>
+): Zone[] {
   const own = layered.filter(({ record }) => record === domain)
   const prefix = domain.deepImports === 'inventory' ? INVENTORY : domain.id
+  const entries = publicFiles(domain, claims)
   return [
     {
       domain,
       name: `${domain.id}/public`,
-      patterns: domain.publicEntryPoints,
+      patterns: entries,
       isPublic: true,
       layer: -1
     },
-    ...(isAllPublic(domain)
+    ...(isAllPublic(domain, entries)
       ? []
       : [...new Set(own.map(({ layer }) => layer))]
     ).map((layer) => ({
@@ -88,9 +92,14 @@ function allowedTargets(source: Zone, zones: Zone[]): string[] {
     .map(({ name }) => name)
 }
 
-export function buildBoundaries(records: DomainRecord[]): FallowBoundaries {
+export function buildBoundaries(
+  records: DomainRecord[],
+  claims: ReadonlyMap<string, Claim>
+): FallowBoundaries {
   const layered = moduleLayers(records)
-  const zones = records.flatMap((record) => domainZones(record, layered))
+  const zones = records.flatMap((record) =>
+    domainZones(record, layered, claims)
+  )
   const ordered = zones
     .filter(
       (zone, index) =>

@@ -60,7 +60,10 @@ export function runArchitecture(
     )
     return { errors: [], warnings }
   }
-  const boundaries = buildBoundaries(configuration.records)
+  const boundaries = buildBoundaries(
+    configuration.records,
+    configuration.claims
+  )
   if (mode === 'update') {
     const written = writeFormatted(
       repositoryRoot,
