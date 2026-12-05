@@ -72,6 +72,7 @@ import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
   forEachNode,
+  getExecutionIdByNode,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
@@ -219,8 +220,12 @@ function heldBeforeQueueing(
   if (submission) return false
   let chatMayPrune: boolean | undefined
   return heldForCustomBuild(intent, queueNodeIds, (nodeId) => {
-    chatMayPrune ??=
-      collectAllNodes(graph, (node) => isEmbeddedChatNode(node.type)).length > 0
+    chatMayPrune ??= collectAllNodes(graph, (node) =>
+      isEmbeddedChatNode(node.type)
+    ).some((node) => {
+      const executionId = getExecutionIdByNode(graph, node)
+      return executionId !== null && isExecutionPathActive(graph, executionId)
+    })
     if (chatMayPrune) return false
     return nodeId === undefined || isExecutionPathActive(graph, nodeId)
   })
@@ -236,6 +241,7 @@ function refusedAfterChatPruning(
     useToast().warning(t('chat.useSend'))
     return true
   }
+  if (!ordinaryRun) return false
   return heldForCustomBuild(
     intent,
     queueNodeIds,
@@ -480,6 +486,13 @@ export class QueueSubmission {
             : (ordinaryRun?.output ?? p.output)
           if (!output) break
           const targets = ordinaryRun?.targets
+          if (
+            ordinaryRun &&
+            hasQueueingScopeChanged(this.app.rootGraph, queueingScope)
+          ) {
+            stoppedOnWorkflowChange = true
+            break
+          }
           if (
             !submission &&
             refusedAfterChatPruning(

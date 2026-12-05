@@ -3492,6 +3492,35 @@ describe('ComfyApp', () => {
       expect(sendsNode(undefined)).toBe(false)
     })
 
+    it('decides the Custom Build hold before queueing when the Chat node is muted', async () => {
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const graph = new LGraph()
+      const chat = new LGraphNode('Chat')
+      chat.type = 'Chat'
+      const other = new LGraphNode('other')
+      graph.add(chat)
+      graph.add(other)
+      chat.mode = LGraphEventMode.NEVER
+      prepareEmptyPromptQueue(app, graph)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.calls[0][2]
+      expect(sendsNode(String(other.id))).toBe(true)
+    })
+
     it('keeps an unrelated custom Chat output in an ordinary run', async () => {
       prepareEmptyPromptQueue()
       useNodeDefStore().updateNodeDefs([
