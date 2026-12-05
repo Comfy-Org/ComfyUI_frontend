@@ -686,6 +686,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function startedInThisBrowser(owner: BuildOwner): FollowedBuild[] {
+    if (!('buildsVisible' in useDeploymentPickStore().state)) return []
     return readBrowserBuilds().filter(
       (started) => isOwnedBy(started, owner) && !isTracked(started)
     )

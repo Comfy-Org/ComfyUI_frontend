@@ -2513,6 +2513,21 @@ describe('following a build after every editor tab closed', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it('waits for the listing before following the build again', () => {
+    closeEveryTab(startInFirstTab().store)
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = { phase: 'idle' }
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(false)
+
+    pickStore.state = listing([{ ...CREATED, status: 'ready' }])
+    expect(store.followListed()).toBe(true)
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' })
+    ])
+  })
+
   it('leaves the build for its own workspace', () => {
     closeEveryTab(startInFirstTab().store)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
