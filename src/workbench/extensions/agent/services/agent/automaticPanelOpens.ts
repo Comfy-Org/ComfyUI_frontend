@@ -16,11 +16,7 @@ export function onAutomaticPanelOpensEnded(listener: () => void): () => void {
   return () => endListeners.delete(listener)
 }
 
-/**
- * Whether `event` is another tab saving that automatic opens ended. The tab
- * that saved it hears nothing, so this is never a second notice for a close
- * made on this page.
- */
+/** Detects when another tab saves the end of automatic opens. */
 export function isAutomaticPanelOpensEndedEvent(event: StorageEvent): boolean {
   return (
     event.isTrusted &&
