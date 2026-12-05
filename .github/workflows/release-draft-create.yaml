@@ -62,7 +62,7 @@ jobs:
           pnpm build
           pnpm zipdist
       - name: Upload dist artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dist-files
           path: |
@@ -90,7 +90,7 @@ jobs:
       - name: Create release
         id: create_release
         continue-on-error: true
-        uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with: &release_inputs
           token: ${{ steps.retry_token.outputs.token || steps.release_token.outputs.token || secrets.PR_GH_TOKEN }}
           files: |
@@ -129,7 +129,7 @@ jobs:
         with: *release_token_inputs
       - name: Retry create release
         if: steps.create_release.outcome == 'failure'
-        uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with: *release_inputs
 
   publish_types:
