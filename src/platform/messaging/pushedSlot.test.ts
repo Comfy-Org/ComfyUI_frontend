@@ -76,12 +76,50 @@ describe('claimPushedSlot', () => {
     )
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY)).toEqual({
       day: DAY,
       pushedMessageId: 'whatsnew'
     })
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
+  })
+
+  it('charges a render to its confirmation day', async () => {
+    const store = memoryStore()
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), store, {
+        messageId: 'midnight-announcement',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+
+    expect(claim.confirmRender('2026-12-02')).toBe('confirmed')
+    expect(store.read()).toEqual({
+      day: '2026-12-02',
+      pushedMessageId: 'midnight-announcement'
+    })
+  })
+
+  it('refuses a confirmation day whose budget is already spent', async () => {
+    const store = memoryStore({
+      day: '2026-12-02',
+      pushedMessageId: 'earlier-announcement'
+    })
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), store, {
+        messageId: 'late-announcement',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+
+    expect(claim.confirmRender('2026-12-02')).toBe('budget_used')
+    await expect(claim.released).resolves.toBe('released')
+    expect(store.read()).toEqual({
+      day: '2026-12-02',
+      pushedMessageId: 'earlier-announcement'
+    })
   })
 
   it('stops a second tab that decided from a stale budget', async () => {
@@ -158,7 +196,7 @@ describe('claimPushedSlot', () => {
 
     await vi.advanceTimersByTimeAsync(1_000)
     await expect(claim.released).resolves.toBe('render_timeout')
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     const next = await claimPushedSlot(locks, store, {
@@ -167,6 +205,48 @@ describe('claimPushedSlot', () => {
       budget: 'daily'
     })
     expect(next.claimed).toBe(true)
+  })
+
+  it('bounds invalid and excessive render timeouts', async () => {
+    const locks = sharedLocks()
+    const invalid = await claimed(
+      claimPushedSlot(locks, memoryStore(), {
+        messageId: 'invalid-timeout',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: Number.NaN
+      })
+    )
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(
+      await claimPushedSlot(locks, memoryStore(), {
+        messageId: 'still-held',
+        day: DAY,
+        budget: 'daily'
+      })
+    ).toEqual({ claimed: false, reason: 'slot_held' })
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(invalid.released).resolves.toBe('render_timeout')
+
+    const bounded = await claimed(
+      claimPushedSlot(locks, memoryStore(), {
+        messageId: 'bounded-timeout',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: Number.MAX_SAFE_INTEGER
+      })
+    )
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(
+      await claimPushedSlot(locks, memoryStore(), {
+        messageId: 'bounded-still-held',
+        day: DAY,
+        budget: 'daily'
+      })
+    ).toEqual({ claimed: false, reason: 'slot_held' })
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(bounded.released).resolves.toBe('render_timeout')
   })
 
   it('holds the slot while a rendered message stays open', async () => {
@@ -221,7 +301,7 @@ describe('claimPushedSlot with failing storage', () => {
         budget: 'none'
       })
     )
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
   })
 
   it('leaves the claim unconfirmed when the spend cannot be saved', async () => {
@@ -241,11 +321,11 @@ describe('claimPushedSlot with failing storage', () => {
         budget: 'daily'
       })
     )
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     failWrite = false
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY).pushedMessageId).toBe('whatsnew')
   })
 })

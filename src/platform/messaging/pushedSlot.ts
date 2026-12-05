@@ -1,5 +1,6 @@
 const SLOT_LOCK_NAME = 'Comfy.Messaging.PushedSlot'
 const DEFAULT_RENDER_TIMEOUT_MS = 5_000
+const MAX_RENDER_TIMEOUT_MS = 60_000
 
 type BudgetUse = 'none' | 'daily' | 'tester'
 
@@ -37,9 +38,14 @@ export interface SlotRequest {
   renderTimeoutMs?: number
 }
 
-interface SlotClaim {
-  /** Spends the budget; false if the claim ended or the spend was not saved. */
-  confirmRender: () => boolean
+type RenderConfirmation = 'confirmed' | 'budget_used' | 'refused'
+
+export interface SlotClaim {
+  /**
+   * Spends the budget on the render day. `budget_used` frees the slot;
+   * `refused` means the claim ended, was confirmed, or could not be saved.
+   */
+  confirmRender: (day?: string) => RenderConfirmation
   /** Frees the slot. Safe to call more than once. */
   release: () => void
   /** Resolves when the slot is freed, by `release` or the render timeout. */
@@ -95,7 +101,7 @@ export function claimPushedSlot(
   store: BudgetStore,
   request: SlotRequest
 ): Promise<SlotResult> {
-  const timeoutMs = request.renderTimeoutMs ?? DEFAULT_RENDER_TIMEOUT_MS
+  const timeoutMs = renderTimeout(request.renderTimeoutMs)
   return new Promise<SlotResult>((resolveResult, rejectResult) => {
     locks
       .request(SLOT_LOCK_NAME, { ifAvailable: true }, (lock) => {
@@ -114,6 +120,14 @@ export function claimPushedSlot(
       })
       .catch(rejectResult)
   })
+}
+
+function renderTimeout(requested: number | undefined): number {
+  if (requested === undefined) return DEFAULT_RENDER_TIMEOUT_MS
+  if (!Number.isFinite(requested) || requested <= 0) {
+    return DEFAULT_RENDER_TIMEOUT_MS
+  }
+  return Math.min(requested, MAX_RENDER_TIMEOUT_MS)
 }
 
 function holdSlot(
@@ -138,12 +152,14 @@ function holdSlot(
   }, timeoutMs)
 
   onClaim({
-    confirmRender: () => {
-      if (ended || rendered) return false
-      if (!saveSpend(store, request)) return false
+    confirmRender: (day = request.day) => {
+      if (ended || rendered) return 'refused'
+      const saved = saveSpend(store, request, day)
+      if (saved === 'budget_used') endWith('released')
+      if (saved !== 'confirmed') return saved
       rendered = true
       clearTimeout(timer)
-      return true
+      return saved
     },
     release: () => endWith('released'),
     released
@@ -151,14 +167,19 @@ function holdSlot(
   return released
 }
 
-function saveSpend(store: BudgetStore, request: SlotRequest): boolean {
-  if (request.budget === 'none') return true
+function saveSpend(
+  store: BudgetStore,
+  request: SlotRequest,
+  day: string
+): RenderConfirmation {
+  if (request.budget === 'none') return 'confirmed'
   try {
-    const budget = readBudget(store, request.day)
+    const budget = readBudget(store, day)
+    if (budgetSpent(budget, request.budget)) return 'budget_used'
     store.write(spend(budget, request.budget, request.messageId))
-    return true
+    return 'confirmed'
   } catch {
-    return false
+    return 'refused'
   }
 }
 
