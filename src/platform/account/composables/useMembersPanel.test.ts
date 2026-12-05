@@ -836,6 +836,82 @@ describe('useMembersPanel', () => {
     })
   })
 
+  describe('Workspace admin menu item', () => {
+    const adminItem = (
+      panel: Awaited<ReturnType<typeof setup>>,
+      member: WorkspaceMember
+    ) =>
+      panel
+        .memberMenuItems(member)
+        .find(
+          (i) =>
+            typeof i.label === 'string' && i.label.includes('WorkspaceAdmin')
+        )
+
+    it('is hidden unless Projects is on', async () => {
+      const panel = await setup()
+      expect(
+        adminItem(panel, createMember({ canGrantWorkspaceAdmin: true }))
+      ).toBeUndefined()
+    })
+
+    it.for([false, undefined])(
+      'is hidden when the member fact is %s',
+      async (fact) => {
+        vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+        const panel = await setup()
+        const member = createMember({ canGrantWorkspaceAdmin: fact })
+        expect(adminItem(panel, member)).toBeUndefined()
+        panel.handleSetWorkspaceAdmin(member)
+        expect(
+          useWorkspaceDialogs().showWorkspaceAdminDialog
+        ).not.toHaveBeenCalled()
+      }
+    )
+
+    it('offers Make Workspace admin when the fact is true', async () => {
+      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+      const panel = await setup()
+      const member = createMember({
+        id: 'mem-7',
+        name: 'Jane',
+        canGrantWorkspaceAdmin: true
+      })
+      const item = adminItem(panel, member)
+      expect(item?.label).toBe(
+        'workspacePanel.members.actions.makeWorkspaceAdmin'
+      )
+
+      item?.command?.({ originalEvent: new Event('click'), item })
+      expect(
+        useWorkspaceDialogs().showWorkspaceAdminDialog
+      ).toHaveBeenCalledWith({
+        memberId: 'mem-7',
+        memberName: 'Jane',
+        grant: true
+      })
+    })
+
+    it('offers Remove Workspace admin for an existing admin', async () => {
+      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+      const panel = await setup()
+      const member = createMember({
+        id: 'mem-7',
+        workspaceAdmin: true,
+        canGrantWorkspaceAdmin: true
+      })
+      const item = adminItem(panel, member)
+      expect(item?.label).toBe(
+        'workspacePanel.members.actions.removeWorkspaceAdmin'
+      )
+
+      item?.command?.({ originalEvent: new Event('click'), item })
+      expect(
+        useWorkspaceDialogs().showWorkspaceAdminDialog
+      ).toHaveBeenCalledWith(expect.objectContaining({ grant: false }))
+    })
+  })
+
   describe('memberMenuItems', () => {
     it('builds a Change role radio group with the current role selected', async () => {
       const panel = await setup()

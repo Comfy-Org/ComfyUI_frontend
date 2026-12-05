@@ -1,11 +1,14 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { WorkspaceMember } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import MemberListItem from './MemberListItem.vue'
+
+vi.mock(import('@/composables/useFeatureFlags'))
 
 const i18n = createI18n({
   legacy: false,
@@ -14,6 +17,11 @@ const i18n = createI18n({
     en: {
       subscription: {
         monthlyUsageProgress: '{used} of {total} monthly credits used'
+      },
+      workspaceSwitcher: {
+        roleOwner: 'Owner',
+        roleMember: 'Member',
+        roleWorkspaceAdmin: 'Workspace admin'
       },
       workspacePanel: {
         members: { columns: { creditsUsed: 'Monthly credits' } }
@@ -37,7 +45,7 @@ function member(overrides: Partial<WorkspaceMember>): WorkspaceMember {
 function renderRow(
   props: Pick<
     ComponentProps<typeof MemberListItem>,
-    'member' | 'showCreditsColumn'
+    'member' | 'showCreditsColumn' | 'showRoleColumn'
   >
 ) {
   return render(MemberListItem, {
@@ -112,5 +120,28 @@ describe('MemberListItem credits column', () => {
       showCreditsColumn: false
     })
     expect(screen.queryByText('546 / 3,000')).not.toBeInTheDocument()
+  })
+})
+
+describe('MemberListItem role label', () => {
+  function renderRole(overrides: Partial<WorkspaceMember>, enabled: boolean) {
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = enabled
+    renderRow({ member: member(overrides), showRoleColumn: true })
+  }
+
+  it('shows Workspace admin for an admin when Projects is on', () => {
+    renderRole({ workspaceAdmin: true }, true)
+    expect(screen.getByText('Workspace admin')).toBeInTheDocument()
+  })
+
+  it('shows Member for an admin when Projects is off', () => {
+    renderRole({ workspaceAdmin: true }, false)
+    expect(screen.getByText('Member')).toBeInTheDocument()
+    expect(screen.queryByText('Workspace admin')).not.toBeInTheDocument()
+  })
+
+  it('shows Owner for an owner even when flagged', () => {
+    renderRole({ role: 'owner', workspaceAdmin: true }, true)
+    expect(screen.getByText('Owner')).toBeInTheDocument()
   })
 })

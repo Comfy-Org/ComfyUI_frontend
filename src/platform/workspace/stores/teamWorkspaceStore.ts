@@ -35,6 +35,7 @@ import type {
   PendingInvite as ApiPendingInvite,
   WorkspaceWithRole
 } from '@/platform/workspace/api/workspaceApi'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   NoWorkspaceAccessError,
@@ -48,6 +49,8 @@ export interface WorkspaceMember {
   joinDate: Date
   role: 'owner' | 'member'
   isOriginalOwner: boolean
+  workspaceAdmin?: boolean
+  canGrantWorkspaceAdmin?: boolean
   creditsUsedThisMonth?: number
   monthlyCreditLimit?: number | null
 }
@@ -82,6 +85,9 @@ function mapApiMemberToWorkspaceMember(member: Member): WorkspaceMember {
     joinDate: new Date(member.joined_at),
     role: member.role,
     isOriginalOwner: member.is_original_owner,
+    workspaceAdmin: member.workspace_admin ?? false,
+    canGrantWorkspaceAdmin:
+      member.capabilities?.can_grant_workspace_admin === true,
     creditsUsedThisMonth: member.credits_used_this_month,
     monthlyCreditLimit: member.monthly_credit_limit
   }
@@ -948,6 +954,26 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
+  async function setMemberWorkspaceAdmin(
+    userId: string,
+    workspaceAdmin: boolean
+  ): Promise<void> {
+    const generation = identityGeneration.value
+    const workspaceId = activeWorkspaceId.value
+    if (!workspaceId) return
+    if (workspaceAdmin) await projectsApi.grantWorkspaceAdmin(userId)
+    else await projectsApi.revokeWorkspaceAdmin(userId)
+    if (isStaleWorkspace(generation, workspaceId)) return
+    const current = workspaces.value.find((w) => w.id === workspaceId)
+    if (current) {
+      updateWorkspace(workspaceId, {
+        members: current.members.map((m) =>
+          m.id === userId ? { ...m, workspaceAdmin } : m
+        )
+      })
+    }
+  }
+
   /**
    * Set or clear a member's monthly credit limit. Local-only until backend
    * persistence lands in FE-1278; `null` removes the cap.
@@ -1242,6 +1268,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     ensureMembersLoaded,
     removeMember,
     changeMemberRole,
+    setMemberWorkspaceAdmin,
     setMemberCreditLimit,
 
     // Invite Actions
