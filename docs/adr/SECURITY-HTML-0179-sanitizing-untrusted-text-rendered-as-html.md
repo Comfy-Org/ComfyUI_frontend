@@ -23,7 +23,8 @@ displays literally instead of being parsed and dropped. `linkifyHtml` matches
 only http(s), ftp, file and www URLs, and its URL character class includes
 `&` and `;`, so an escaped `&amp;` inside a URL stays in the link and the
 `href` decodes to the original URL. A URL that ends in an escaped character
-links only through `&amp`, leaving the `;` outside the link. The result is
+links through the entity without its `;` (`&amp` for `&`, `&lt` for `<`),
+leaving the `;` outside the link. The result is
 sanitized with DOMPurify against a strict allowlist of `a` and `br` with
 `href`, `target` and `rel`, because raw websocket progress text flows into
 this widget.

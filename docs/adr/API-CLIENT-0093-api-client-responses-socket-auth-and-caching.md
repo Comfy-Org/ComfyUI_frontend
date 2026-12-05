@@ -125,6 +125,6 @@ Local edits are filtered through the prompt-relevant projection and only while R
 
 ## Consequences
 
-- Error toasts built through `errorResponseFromBody` or `taskService` never show markup or proxy internals. `ComfyApi.cancelJob` and `cancelJobs` still append the raw response body to their error message, which `QueueProgressOverlay` shows in a toast.
+- Error toasts built through `errorResponseFromBody` never show a raw text body that is markup or oversized, and `taskService` never shows the body at all. A JSON body's `message` field passes through `errorResponseFromBody` unchanged. `ComfyApi.cancelJob` and `cancelJobs` still append the raw response body to their error message, which `QueueProgressOverlay` shows in a toast.
 - New remote config fields that are not booleans need a normalising reader.
 - Changes to socket reconnection, listener registration or error messages must preserve these invariants; tests in `ComfyApi.eventListeners.test.ts` and the socket tests cover part of them. Schema changes on the server side (job counts, asset pagination, traceback) need the lenient parsing revisited.
