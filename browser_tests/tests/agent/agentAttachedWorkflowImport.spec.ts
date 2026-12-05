@@ -51,3 +51,43 @@ test(
     await expect(activeCanvasNode).toHaveCount(0)
   }
 )
+
+test(
+  'opens an imported result in the background without changing the selected workflow',
+  {
+    tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'],
+    annotation: {
+      type: 'source',
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24854'
+    }
+  },
+  async ({ attachedWorkflowImport }) => {
+    const { activeCanvasNode, importedResultNode, topbar } =
+      attachedWorkflowImport
+    await topbar.openBlankTabAndReturn()
+
+    const accept = attachedWorkflowImport.holdTurnAcceptance()
+    try {
+      await attachedWorkflowImport.attachWorkflow()
+      await attachedWorkflowImport.sendTurn()
+      await attachedWorkflowImport.postedTurn()
+      await topbar.getTab(1).click()
+      await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+    } finally {
+      accept()
+    }
+
+    await expect(topbar.tabs).toHaveCount(3)
+    await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+    await expect(importedResultNode).toHaveCount(0)
+
+    await topbar.getTab(2).click()
+    await expect(topbar.getTab(2).and(topbar.getActiveTab())).toBeVisible()
+    await expect(importedResultNode).toBeVisible()
+    await expect(activeCanvasNode).toHaveCount(0)
+
+    await topbar.getTab(0).click()
+    await expect(activeCanvasNode).toBeVisible()
+    await expect(importedResultNode).toHaveCount(0)
+  }
+)
