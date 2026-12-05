@@ -332,7 +332,7 @@ describe('useNewUserService', () => {
       )
     })
 
-    it('reports a failed templates flag write for a returning user', async () => {
+    it('reports an unconfirmed templates flag write and rolls the local flag back', async () => {
       const failure = new Error('offline')
       vi.mocked(api.storeSetting).mockRejectedValueOnce(failure)
       localStorage.setItem('workflow', 'some-workflow')
@@ -346,6 +346,13 @@ describe('useNewUserService', () => {
           level: 'warning'
         })
       )
+      await vi.waitFor(() =>
+        expect(
+          useSettingStore().get('Comfy.Templates.HasOpenedLibrary'),
+          'the server may not hold the flag, so the dialog must still write it on open'
+        ).toBe(false)
+      )
+      expect(api.storeSetting).toHaveBeenCalledTimes(1)
     })
 
     it('reports a templates flag write the server answers with a 500', async () => {

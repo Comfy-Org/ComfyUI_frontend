@@ -154,7 +154,9 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
       await expect(comfyPage.templates.content).toBeHidden()
       await expect
         .poll(() =>
-          comfyPage.settings.getSetting('Comfy.Templates.HasOpenedLibrary')
+          comfyPage.settings.getPersistedSetting(
+            'Comfy.Templates.HasOpenedLibrary'
+          )
         )
         .toBe(true)
       expect(

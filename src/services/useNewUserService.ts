@@ -90,6 +90,10 @@ function _useNewUserService() {
     )
     if (outcome.status === 'unconfirmed') {
       reportOpenedLibraryWriteFailure(outcome.cause)
+      await settingStore.applySettingLocally(
+        'Comfy.Templates.HasOpenedLibrary',
+        false
+      )
     } else if (
       outcome.status === 'refused' ||
       outcome.status === 'indeterminate'
