@@ -94,7 +94,7 @@ export function campaignFrom(search: string): Campaign {
 function withCampaign(path: string, campaign: Campaign): string {
   if (campaign.length === 0) return path
   const joiner = path.includes('?') ? '&' : '?'
-  return `${path}${joiner}${new URLSearchParams([...campaign]).toString()}`
+  return `${path}${joiner}${new URLSearchParams(campaign.map(([key, value]) => [key, value])).toString()}`
 }
 
 export function appSharePath(shareId: string, campaign: Campaign): string {
