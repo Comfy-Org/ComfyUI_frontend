@@ -118,11 +118,12 @@ onMounted(() => {
           )
         "
       >
-        <CreditBadge
+        <div
           data-testid="agent-consent-paid-badge"
-          class="w-fit text-foreground"
-          :text="$t('agent.consent.paidBadge')"
-        />
+          class="flex w-fit text-foreground"
+        >
+          <CreditBadge :text="$t('agent.consent.paidBadge')" />
+        </div>
         <DialogTitle :class="cn('my-0 text-2xl/7.5', layoutClasses.heading)">
           {{ title }}
         </DialogTitle>
