@@ -7,6 +7,11 @@ class DoubleTildeTokenizer extends Tokenizer {
   override del(src: string) {
     return src.startsWith('~~') ? super.del(src) : undefined
   }
+
+  override inlineText(src: string) {
+    if (!/^~(?!~)/.test(src)) return super.inlineText(src)
+    return { type: 'text' as const, raw: '~', text: '~', escaped: false }
+  }
 }
 
 /** Lexes agent reply markdown, where a single `~` means "about". */

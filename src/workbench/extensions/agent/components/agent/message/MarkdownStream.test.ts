@@ -54,6 +54,15 @@ describe('MarkdownStream', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps a code span that starts right after a single tilde', () => {
+    const { container } = renderMarkdownStream({
+      props: { text: 'Use ~`0.5` denoise' }
+    })
+
+    expect(screen.getByText('0.5', { selector: 'code' })).toBeInTheDocument()
+    expect(container).toHaveTextContent('Use ~0.5 denoise')
+  })
+
   it('keeps a link that follows an earlier single tilde', () => {
     renderMarkdownStream({
       props: { text: 'Takes ~5 min, see [docs](https://example.com/~user)' }
