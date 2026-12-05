@@ -67,6 +67,22 @@ describe('nearestClearOffset', () => {
       areas: [area, { ...area, x: 300 }],
       obstacles: [column(60, 260)],
       expected: { x: 270, y: 0 }
+    },
+    {
+      name: 'moves a large batch out of a large scattered graph',
+      areas: Array.from({ length: 40 }, (_, index) => ({
+        x: 2000 + ((index * 331) % 1501),
+        y: 1500 + ((index * 197) % 1103),
+        width: 240,
+        height: 130
+      })),
+      obstacles: Array.from({ length: 1000 }, (_, index) => ({
+        x: (index * 137) % 6007,
+        y: (index * 251) % 4513,
+        width: 210 + (index % 7) * 15,
+        height: 110 + (index % 5) * 20
+      })),
+      expected: { x: 107, y: -2675 }
     }
   ])('$name', ({ areas, obstacles, expected }) => {
     expect(nearestClearOffset(areas, obstacles, 10)).toEqual(expected)

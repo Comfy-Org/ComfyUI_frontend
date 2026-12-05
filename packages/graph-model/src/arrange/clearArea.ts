@@ -4,8 +4,6 @@ import type {
   RectEdges
 } from '@comfyorg/shared-frontend-utils/geometry'
 
-type Interval = [start: number, end: number]
-
 function overlaps(a: Bounds, b: Bounds): boolean {
   return (
     a.x < b.x + b.width &&
@@ -15,21 +13,114 @@ function overlaps(a: Bounds, b: Bounds): boolean {
   )
 }
 
-function nearestFreeDistance(blocked: Interval[]): number {
-  let distance = 0
-  for (const [start, end] of blocked.sort(([a], [b]) => a - b)) {
-    if (start >= distance) break
-    distance = Math.max(distance, end)
-  }
-  return distance
+function ascending(a: number, b: number): number {
+  return a - b
 }
 
-function nearestFreeOffset(blocked: Interval[]): number {
-  const forward = nearestFreeDistance([...blocked])
-  const backward = nearestFreeDistance(
-    blocked.map(([start, end]) => [-end, -start])
+function firstIndexAtLeast(sorted: readonly number[], value: number): number {
+  let low = 0
+  let high = sorted.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (sorted[middle] < value) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
+function coverageCounts(size: number) {
+  const added = new Int32Array(4 * size)
+  const least = new Int32Array(4 * size)
+
+  function add(
+    from: number,
+    to: number,
+    delta: number,
+    node = 1,
+    low = 0,
+    high = size
+  ): void {
+    if (to <= low || high <= from) return
+    if (from <= low && high <= to) {
+      added[node] += delta
+      least[node] += delta
+      return
+    }
+    const middle = (low + high) >> 1
+    add(from, to, delta, 2 * node, low, middle)
+    add(from, to, delta, 2 * node + 1, middle, high)
+    least[node] = added[node] + Math.min(least[2 * node], least[2 * node + 1])
+  }
+
+  function nearestUncovered(
+    origin: number,
+    step: 1 | -1,
+    node = 1,
+    low = 0,
+    high = size,
+    addedAbove = 0
+  ): number {
+    const reachesPastOrigin = step > 0 ? high > origin : low <= origin
+    if (!reachesPastOrigin || least[node] + addedAbove > 0) return -1
+    if (high - low === 1) return low
+    const middle = (low + high) >> 1
+    const addedHere = addedAbove + added[node]
+    const lower = 2 * node
+    const upper = lower + 1
+    if (step > 0) {
+      const found = nearestUncovered(
+        origin,
+        step,
+        lower,
+        low,
+        middle,
+        addedHere
+      )
+      return found >= 0
+        ? found
+        : nearestUncovered(origin, step, upper, middle, high, addedHere)
+    }
+    const found = nearestUncovered(origin, step, upper, middle, high, addedHere)
+    return found >= 0
+      ? found
+      : nearestUncovered(origin, step, lower, low, middle, addedHere)
+  }
+
+  return { add, nearestUncovered }
+}
+
+function nearestClearRowPerColumn(
+  blocked: readonly RectEdges[],
+  columns: readonly number[]
+): Point2D[] {
+  const blocking = blocked.filter(
+    ({ left, right, top, bottom }) => left < right && top < bottom
   )
-  return forward <= backward ? forward : -backward
+  const rows = [
+    ...new Set([0, ...blocking.flatMap(({ top, bottom }) => [top, bottom])])
+  ].sort(ascending)
+  const origin = firstIndexAtLeast(rows, 0)
+  const coverage = coverageCounts(rows.length)
+  const cover = ({ top, bottom }: RectEdges, delta: number) =>
+    coverage.add(
+      firstIndexAtLeast(rows, top) + 1,
+      firstIndexAtLeast(rows, bottom),
+      delta
+    )
+  const entering = [...blocking].sort((a, b) => a.left - b.left)
+  const leaving = [...blocking].sort((a, b) => a.right - b.right)
+
+  let entered = 0
+  let departed = 0
+  return [...columns].sort(ascending).map((x) => {
+    while (entered < entering.length && entering[entered].left < x)
+      cover(entering[entered++], 1)
+    while (departed < leaving.length && leaving[departed].right <= x)
+      cover(leaving[departed++], -1)
+    const down = rows[coverage.nearestUncovered(origin, 1)]
+    const up = rows[coverage.nearestUncovered(origin, -1)]
+    return { x, y: down <= -up ? down : up }
+  })
 }
 
 function blockedOffsets(
@@ -67,16 +158,14 @@ export function nearestClearOffset(
   )
   const columns = [
     ...new Set([0, ...blocked.flatMap(({ left, right }) => [left, right])])
-  ].sort(nearestFirstThenRightward)
+  ]
+  const candidates = nearestClearRowPerColumn(blocked, columns).sort((a, b) =>
+    nearestFirstThenRightward(a.x, b.x)
+  )
 
   let nearest = { x: 0, y: 0, distance: Infinity }
-  for (const x of columns) {
+  for (const { x, y } of candidates) {
     if (Math.abs(x) >= nearest.distance) break
-    const y = nearestFreeOffset(
-      blocked
-        .filter(({ left, right }) => left < x && x < right)
-        .map(({ top, bottom }) => [top, bottom])
-    )
     const distance = Math.hypot(x, y)
     if (distance < nearest.distance) nearest = { x, y, distance }
   }
