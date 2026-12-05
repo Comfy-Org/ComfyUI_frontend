@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -251,7 +252,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
             comfyPage.canvasOps.canvasPosToClientPos([shift, 0])
           ])
           const panel = await comfyPage.subgraph.inputPanel.boundingBox()
-          if (!panel) throw new Error('Input panel has no layout')
+          assert(panel, 'Input panel has no layout')
           const from = { x: panel.x + panel.width / 2, y: panel.y + 6 }
 
           await comfyMouse.move(from)

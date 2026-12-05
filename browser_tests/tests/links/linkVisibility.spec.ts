@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
@@ -122,7 +123,7 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
 
     const serialized = await comfyPage.workflow.getExportedWorkflow()
     const serializedLink = serialized.links?.[0]
-    if (!serializedLink) throw new Error('Exported workflow link was not found')
+    assert(serializedLink, 'Exported workflow link was not found')
     const linkId = String(
       Array.isArray(serializedLink) ? serializedLink[0] : serializedLink.id
     )

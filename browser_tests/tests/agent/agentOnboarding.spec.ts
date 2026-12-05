@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -136,7 +137,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       )
 
       const spotlightBox = await spotlight.boundingBox()
-      if (!spotlightBox) throw new Error('spotlight has no box')
+      assert(spotlightBox, 'spotlight has no box')
       await page.clock.install()
       await page.clock.pauseAt(Date.now() + 1_000)
       await page.mouse.click(
@@ -240,7 +241,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
         settledBox(spotlight, SETTLE_FRAMES),
         settledBox(card, SETTLE_FRAMES)
       ])
-      if (!panelBox) throw new Error('the Agent panel has no box')
+      assert(panelBox, 'the Agent panel has no box')
 
       await test.step(`card "${title}" spotlights inside the panel and stays beside it`, () => {
         expect({

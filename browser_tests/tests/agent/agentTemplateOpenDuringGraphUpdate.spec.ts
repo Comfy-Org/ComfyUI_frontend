@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
@@ -45,7 +46,7 @@ test.describe(
         },
         waitForGraphOpsDelivery: () => graphOpsSeen === 2
       })
-      if (!clicked) throw new Error('the template was never clicked')
+      assert(clicked, 'the template was never clicked')
       const template = await clicked.opened
 
       await test.step('template opens fully once its file is released', async () => {

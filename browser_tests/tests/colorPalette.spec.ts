@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -604,7 +605,7 @@ test.describe(
           .click()
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        if (!node) throw new Error('Workflow should have a first node')
+        assert(node, 'Workflow should have a first node')
         await expectRegionScreenshot(
           comfyPage.page,
           [node],
@@ -620,7 +621,7 @@ test.describe(
           .click()
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        if (!node) throw new Error('Workflow should have a first node')
+        assert(node, 'Workflow should have a first node')
         await expectRegionScreenshot(
           comfyPage.page,
           [node],

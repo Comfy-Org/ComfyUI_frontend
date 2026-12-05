@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -155,7 +156,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       const labelBox = await panel
         .commandLabel(SINGLE_BINDING_COMMAND)
         .boundingBox()
-      if (!labelBox) throw new Error('Command label has no bounding box')
+      assert(labelBox, 'Command label has no bounding box')
       const pointer = { x: labelBox.x + offset.x, y: labelBox.y + offset.y }
       await panel.openContextMenu(SINGLE_BINDING_COMMAND, offset)
 

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -9,7 +10,7 @@ test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
       const checkpointNode =
         comfyPage.vueNodes.getNodeByTitle('Load Checkpoint')
       const nodeBoundingBox = await checkpointNode.boundingBox()
-      if (!nodeBoundingBox) throw new Error('Node bounding box not available')
+      assert(nodeBoundingBox, 'Node bounding box not available')
 
       const nodeMidpointX = nodeBoundingBox.x + nodeBoundingBox.width / 2
       const nodeMidpointY = nodeBoundingBox.y + nodeBoundingBox.height / 2

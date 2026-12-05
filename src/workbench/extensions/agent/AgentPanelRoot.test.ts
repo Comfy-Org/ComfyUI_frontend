@@ -21547,7 +21547,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await startVueNodeSelection()
 
     const active = workflowStore.activeWorkflow
-    if (!active) throw new Error('expected an active workflow')
+    assert.exists(active, 'expected an active workflow')
     active.path = 'workflows/renamed.json'
     active.filename = 'renamed'
     await nextTick()

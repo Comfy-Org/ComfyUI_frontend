@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -726,7 +726,7 @@ it.for([1, 2] as const)(
 
     for (const node of sourceNodes) {
       const executionId = getExecutionIdByNode(rootGraph, node)
-      if (!executionId) throw new Error('Expected a source execution id')
+      assert.exists(executionId, 'Expected a source execution id')
       const errors = liftNodeErrorsToBoundary(rootGraph, {
         [executionId]: nodeError([
           validationError(

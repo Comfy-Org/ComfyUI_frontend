@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
@@ -942,7 +942,7 @@ describe('createHostedTopupCheckout', () => {
       balances: [BASELINE_MICROS, TOPPED_UP_MICROS]
     })
     const session = await hosted()
-    if (session.status !== 'ok') throw new Error(session.code)
+    assert(session.status === 'ok', JSON.stringify(session))
 
     const watch = createBalanceWatch({
       credits,

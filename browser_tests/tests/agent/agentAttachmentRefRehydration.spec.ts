@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import type {
@@ -246,8 +247,10 @@ test(
       (key) => localStorage.getItem(key),
       THREAD_KEY
     )
-    if (storedThreadId === null)
-      throw new Error('Expected the accepted turn to persist its thread ID')
+    assert(
+      storedThreadId !== null,
+      'Expected the accepted turn to persist its thread ID'
+    )
     expect(storedThreadId).toBe(accepted.thread_id)
     attachmentThreadId = storedThreadId
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import type {
   ISerialisedNode,
@@ -378,8 +378,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
     expect(() => nested.configure(failingNestedWorkflow())).toThrow(
       'onConfigure exploded'
     )
-    if (!failedDefinition)
-      throw new Error('Expected failed subgraph definition')
+    assert.exists(failedDefinition, 'Expected failed subgraph definition')
 
     const scope = graphScopeOf(failedDefinition)
     const nodeIds = failedDefinition.nodes.map((node) => node.id)

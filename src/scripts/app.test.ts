@@ -4330,7 +4330,7 @@ describe('ComfyApp', () => {
     it('attributes a queued job to the mode used when submission started', async () => {
       prepareEmptyPromptQueue()
       const workflow = useWorkflowStore().activeWorkflow
-      if (!workflow) throw new Error('Expected an active workflow')
+      assert.exists(workflow, 'Expected an active workflow')
       workflow.activeMode = 'graph'
 
       const registry = new TelemetryRegistry()
@@ -6279,13 +6279,13 @@ describe('ComfyApp', () => {
           inputs: {}
         }
       }
-      if (!app.isApiJson(apiData)) throw new Error('Expected valid API JSON')
+      assert(app.isApiJson(apiData), 'Expected valid API JSON')
 
       try {
         await app.loadApiJson(apiData, 'api-missing')
 
         const placeholder = graph.nodes.at(0)
-        if (!placeholder) throw new Error('Expected missing-node placeholder')
+        assert.exists(placeholder, 'Expected missing-node placeholder')
         expect(placeholder).toMatchObject({
           type: 'UninstalledNode',
           title: missingNodeType,
@@ -6363,13 +6363,13 @@ describe('ComfyApp', () => {
       )
 
       const placeholder = graph.getNodeById(toNodeId(3))
-      if (!placeholder) throw new Error('Expected missing-node placeholder')
+      assert.exists(placeholder, 'Expected missing-node placeholder')
       const imageInput = placeholder.inputs.find(
         (input) => input.name === 'images'
       )
       expect(imageInput).toMatchObject({ name: 'images', type: '*' })
       expect(imageInput?.link).not.toBeNull()
-      if (imageInput?.link == null) throw new Error('Expected input link')
+      assert(imageInput?.link != null, 'Expected input link')
       expect(graph.links.get(imageInput.link)).toMatchObject({
         origin_id: toNodeId(4),
         target_id: toNodeId(3)
@@ -7191,9 +7191,11 @@ describe('ComfyApp', () => {
       await app.loadApiJson({}, 'api-a')
       const importedA = useWorkflowStore().activeWorkflow
       const importedAId = importedA?.activeState.id
-      if (!importedA || !importedAId) {
-        throw new Error('Expected the first imported workflow to have an id')
-      }
+      assert.exists(
+        importedA,
+        'Expected the first imported workflow to have an id'
+      )
+      assert(importedAId, 'Expected the first imported workflow to have an id')
       expect(importedAId).not.toBe(zeroUuid)
       expect(importedAId).toBe(graph.id)
 
@@ -7653,7 +7655,7 @@ describe('ComfyApp', () => {
       rootGraph.add(host)
 
       const hostWidgetId = host.inputs[0].widgetId
-      if (!hostWidgetId) throw new Error('Expected a promoted host widgetId')
+      assert.exists(hostWidgetId, 'Expected a promoted host widgetId')
 
       const widgetValueStore = useWidgetValueStore()
       expect(widgetValueStore.getWidget(hostWidgetId)?.options).toEqual({

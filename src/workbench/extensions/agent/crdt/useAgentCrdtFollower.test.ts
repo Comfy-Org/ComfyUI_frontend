@@ -6,7 +6,7 @@
  * the FE-1901 bounded subscribe retry, the FE-1902 sessionStorage rebind,
  * the frame-handler status surface, and total teardown.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
@@ -327,7 +327,7 @@ describe('useAgentCrdtFollower', () => {
     clearDevEvents()
     const { unmount } = mountFollower('wf-1')
     const transport = clientState.transport
-    if (!transport) throw new Error('Expected the client transport')
+    assert.exists(transport, 'Expected the client transport')
 
     expect(transport.send('not json')).toBe(true)
     expect(transport.send('[1,2]')).toBe(true)

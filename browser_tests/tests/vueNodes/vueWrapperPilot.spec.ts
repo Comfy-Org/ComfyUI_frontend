@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -67,7 +68,7 @@ test(
   },
   async ({ comfyPage }) => {
     const output = process.env.VUE_WRAPPER_PILOT_CAPTURE
-    if (!output) throw new Error('Run pnpm audit:vue-wrapper-mutations')
+    assert(output, 'Run pnpm audit:vue-wrapper-mutations')
     const measureLayout = process.env.VUE_WRAPPER_PILOT_LAYOUT === '1'
     if (measureLayout) test.setTimeout(180_000)
 

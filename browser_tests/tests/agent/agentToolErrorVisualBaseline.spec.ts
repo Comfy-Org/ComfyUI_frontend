@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, mergeTests } from '@playwright/test'
 
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
@@ -33,9 +34,10 @@ test.describe(
       await expect.poll(() => postedMessages.length).toBe(1)
 
       // Pin the failure glyph and tool label for Comfy-Org/ComfyUI_frontend#17530.
-      if (TOOL_CALL_EVENT.type !== 'agent_tool_call') {
-        throw new Error('Expected the fixture tool-call event')
-      }
+      assert(
+        TOOL_CALL_EVENT.type === 'agent_tool_call',
+        'Expected the fixture tool-call event'
+      )
       pushAgentEvent(socket, {
         type: 'agent_tool_call',
         data: {

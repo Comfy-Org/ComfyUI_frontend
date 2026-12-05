@@ -694,7 +694,8 @@ describe('drawConnections hidden links', () => {
     const link = createHiddenLink()
     const source = graph.getNodeById(link.origin_id)
     const target = graph.getNodeById(link.target_id)
-    if (!source || !target) throw new Error('Missing hidden link test nodes')
+    assert.exists(source, 'Missing hidden link test nodes')
+    assert.exists(target, 'Missing hidden link test nodes')
     source.pos = [-1000, -1000]
     target.pos = [-700, -1000]
 
@@ -828,7 +829,7 @@ describe('drawConnections hidden links', () => {
     canvas.drawConnections(createMockCtx())
     const [badgeX, badgeY] = outputBadgePoint(link)
     const source = graph.getNodeById(link.origin_id)
-    if (!source) throw new Error('Missing hidden link source node')
+    assert.exists(source, 'Missing hidden link source node')
     vi.spyOn(graph, 'getNodeOnPos').mockReturnValue(source)
 
     canvas.processMouseMove(
@@ -1096,8 +1097,8 @@ describe('drawConnections hidden links', () => {
       )
       const upperOutputLink = links.find((link) => link.origin_slot === 0)
       const upperInputLink = links.find((link) => link.target_slot === 0)
-      if (!upperOutputLink || !upperInputLink)
-        throw new Error('Missing crossed links')
+      assert.exists(upperOutputLink, 'Missing crossed links')
+      assert.exists(upperInputLink, 'Missing crossed links')
       const scope = graphScopeOf(graph)
       const presentationStore = useLinkPresentationStore()
       for (const link of links.toReversed()) {
@@ -1172,7 +1173,7 @@ describe('drawConnections hidden links', () => {
   it('suppresses reroutes until the full routed link is revealed', () => {
     const link = createHiddenLink()
     const reroute = graph.createReroute([225, 150], link)
-    if (!reroute) throw new Error('Failed to create hidden link test reroute')
+    assert.exists(reroute, 'Failed to create hidden link test reroute')
     const drawReroute = vi.spyOn(reroute, 'draw')
     const renderLink = vi.spyOn(canvas, 'renderLink')
 
@@ -1220,10 +1221,11 @@ describe('drawConnections hidden links', () => {
     ({ hidden }) => {
       const firstLink = createHiddenLink()
       const source = graph.getNodeById(firstLink.origin_id)
-      if (!source) throw new Error('Missing source node')
+      assert.exists(source, 'Missing source node')
       const firstReroute = graph.createReroute([230, 170], firstLink)
       const lastReroute = graph.createReroute([270, 170], firstLink)
-      if (!firstReroute || !lastReroute) throw new Error('Missing reroutes')
+      assert.exists(firstReroute, 'Missing reroutes')
+      assert.exists(lastReroute, 'Missing reroutes')
       const links = [firstLink]
       for (const y of [250, 400]) {
         const target = new LGraphNode('Target')
@@ -1276,9 +1278,9 @@ describe('drawConnections hidden links', () => {
     ({ hidingIndex }) => {
       const firstLink = createHiddenLink()
       const source = graph.getNodeById(firstLink.origin_id)
-      if (!source) throw new Error('Missing source node')
+      assert.exists(source, 'Missing source node')
       const reroute = graph.createReroute([230, 170], firstLink)
-      if (!reroute) throw new Error('Missing reroute')
+      assert.exists(reroute, 'Missing reroute')
       const target = new LGraphNode('Target')
       target.pos = [500, 250]
       target.addInput('in', 'STRING')

@@ -1,6 +1,6 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
@@ -100,7 +100,7 @@ describe('useSubscriptionActions', () => {
 
     it('does not fire telemetry when messaging support in OSS builds', async () => {
       const telemetry = useTelemetry()
-      if (!telemetry) throw new Error('Expected telemetry mock')
+      assert.exists(telemetry, 'Expected telemetry mock')
       mockIsCloud.value = false
       const { handleMessageSupport } = useSubscriptionActions()
 

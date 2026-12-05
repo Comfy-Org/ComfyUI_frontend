@@ -2423,8 +2423,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
               call[0].includes('Legacy proxyWidgets were not migrated')
           )
         expect(migrationCall).toBeDefined()
-        if (!migrationCall)
-          throw new Error('Expected proxy widget migration warning')
+        assert.exists(migrationCall, 'Expected proxy widget migration warning')
         expect(migrationCall[1]).toEqual(
           expect.objectContaining({
             hostNodeId: expect.any(String),

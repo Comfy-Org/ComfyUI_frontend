@@ -15,7 +15,14 @@ import type {
   Op,
   WidgetCatalog
 } from '@comfyorg/comfy-multi-player'
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished
+} from 'vitest'
 import * as Y from 'yjs'
 
 import {
@@ -323,9 +330,14 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     blueprintGraph.add(host)
     const modeWidget = host.widgets.find((w) => w.name === 'mode')
     const stepsWidget = host.widgets.find((w) => w.name === 'steps')
-    if (!modeWidget || !stepsWidget) {
-      throw new Error('blueprint host missing an expected promoted widget')
-    }
+    assert.exists(
+      modeWidget,
+      'blueprint host missing an expected promoted widget'
+    )
+    assert.exists(
+      stepsWidget,
+      'blueprint host missing an expected promoted widget'
+    )
     modeWidget.value = 'randomize'
     stepsWidget.value = 77
 
@@ -638,7 +650,7 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     })
     blueprintGraph.subgraphs.set(subgraphB.id, subgraphB)
     const leafB = LiteGraph.createNode('number-widget')
-    if (!leafB) throw new Error('Failed to create number-widget node')
+    assert.exists(leafB, 'Failed to create number-widget node')
     leafB.id = toNodeId(90)
     subgraphB.add(leafB)
     subgraphB.inputNode.slots[0].connect(leafB.inputs[0], leafB)

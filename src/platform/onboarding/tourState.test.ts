@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import type { CoachStep } from './onboardingTours'
 import { reduceTour } from './tourState'
@@ -140,7 +140,7 @@ describe('reduceTour', () => {
 
   it('records both ends of the journey it is entering on', () => {
     const after = reduceTour(STATES.showing, EVENTS.stepEntering)
-    if (after.phase !== 'entering') throw new Error(`entered ${after.phase}`)
+    assert(after.phase === 'entering', `entered ${after.phase}`)
     expect(after.fromIdx).toBe(STATES.showing.idx)
     expect(after.toIdx).toBe(EVENTS.stepEntering.toIdx)
   })
@@ -152,7 +152,7 @@ describe('reduceTour', () => {
 
   it('holds the awaited step on the one already shown', () => {
     const after = reduceTour(STATES.showing, EVENTS.targetAwaited)
-    if (after.phase !== 'waiting') throw new Error(`entered ${after.phase}`)
+    assert(after.phase === 'waiting', `entered ${after.phase}`)
     expect(
       after.fromIdx,
       'blanking the card while a target is awaited reads as the tour dying'

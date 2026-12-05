@@ -398,8 +398,7 @@ describe('ChangeTracker', () => {
         const keydown = addEventListener.mock.calls.find(
           ([type]) => type === 'keydown'
         )?.[1]
-        if (typeof keydown !== 'function')
-          throw new Error('keydown listener missing')
+        assert(typeof keydown === 'function', 'keydown listener missing')
         onTestFinished(() => {
           app.canvas.selectOnly = false
         })
@@ -577,8 +576,7 @@ describe('ChangeTracker', () => {
         const keydown = addEventListener.mock.calls.find(
           ([type]) => type === 'keydown'
         )?.[1]
-        if (typeof keydown !== 'function')
-          throw new Error('keydown listener missing')
+        assert(typeof keydown === 'function', 'keydown listener missing')
 
         keydown(new KeyboardEvent('keydown', { key: 'a' }))
 
@@ -605,8 +603,7 @@ describe('ChangeTracker', () => {
       const keydown = addEventListener.mock.calls.find(
         ([type]) => type === 'keydown'
       )?.[1]
-      if (typeof keydown !== 'function')
-        throw new Error('keydown listener missing')
+      assert(typeof keydown === 'function', 'keydown listener missing')
 
       keydown(new KeyboardEvent('keydown', { key: 'a' }))
       expect(frames).toHaveLength(1)
@@ -1287,9 +1284,8 @@ describe('ChangeTracker', () => {
           ]
         })
         const initialLink = initial.links?.[0]
-        if (!initialLink || Array.isArray(initialLink)) {
-          throw new Error('Expected a v1 object link')
-        }
+        assert.exists(initialLink, 'Expected a v1 object link')
+        assert(!Array.isArray(initialLink), 'Expected a v1 object link')
         Object.assign(initialLink, {
           origin_slot: '1',
           target_slot: '2'
@@ -1358,9 +1354,8 @@ describe('ChangeTracker', () => {
         })
         const changed = structuredClone(initial)
         const changedLink = changed.links?.[0]
-        if (!changedLink || Array.isArray(changedLink)) {
-          throw new Error('Expected a v1 object link')
-        }
+        assert.exists(changedLink, 'Expected a v1 object link')
+        assert(!Array.isArray(changedLink), 'Expected a v1 object link')
         changedLink.target_slot = 3
         const tracker = createTracker(initial)
         mockCanvasState(changed)
@@ -1449,7 +1444,7 @@ describe('ChangeTracker', () => {
           [2, initial.nodes[1].id, 0, initial.nodes[2].id, 0, '*']
         ]
         const changed = structuredClone(initial)
-        if (!changed.links) throw new Error('links missing')
+        assert.exists(changed.links, 'links missing')
         changed.links.reverse()
         const tracker = createTracker(initial)
         mockCanvasState(changed)
@@ -1552,35 +1547,34 @@ describe('ChangeTracker', () => {
           nodesPerLevel: 1
         })
         const leafNode = nested.leafSubgraph?.nodes[0]
-        if (!leafNode) throw new Error('nested leaf node missing')
+        assert.exists(leafNode, 'nested leaf node missing')
         for (const subgraph of nested.subgraphs) {
           nested.rootGraph.subgraphs.set(subgraph.id, subgraph)
         }
         const initial = await requireValidWorkflow(nested.rootGraph.serialize())
         const leafId = nested.leafSubgraph?.id
-        if (!leafId) throw new Error('nested leaf id missing')
+        assert(leafId, 'nested leaf id missing')
         const rootDefinitions = initial.definitions?.subgraphs
-        if (!rootDefinitions) throw new Error('subgraph definitions missing')
+        assert.exists(rootDefinitions, 'subgraph definitions missing')
         const leafIndex = rootDefinitions.findIndex(
           (subgraph) => subgraph.id === leafId
         )
         const parent = rootDefinitions.find(
           (subgraph) => subgraph.id !== leafId
         )
-        if (leafIndex === -1 || !parent) {
-          throw new Error('nested subgraph definitions missing')
-        }
+        assert(leafIndex !== -1, 'nested subgraph definitions missing')
+        assert.exists(parent, 'nested subgraph definitions missing')
         const [leaf] = rootDefinitions.splice(leafIndex, 1)
         parent.definitions = { subgraphs: [leaf] }
         const initialLeaf = findSubgraphDefinition(initial, leafId)
-        if (!initialLeaf) throw new Error('nested leaf definition missing')
+        assert.exists(initialLeaf, 'nested leaf definition missing')
         const initialLeafNode = initialLeaf.nodes[0]
         initialLeafNode.widgets_values = [1]
         const tracker = createTracker(initial)
 
         const changed = structuredClone(initial)
         const changedLeaf = findSubgraphDefinition(changed, leafId)
-        if (!changedLeaf) throw new Error('nested leaf definition missing')
+        assert.exists(changedLeaf, 'nested leaf definition missing')
         const changedLeafNode = changedLeaf.nodes[0]
         changedLeafNode.widgets_values = [2]
         mockCanvasState(changed)
@@ -1653,7 +1647,7 @@ describe('ChangeTracker', () => {
         const tracker = createTracker(initial)
         const changed = structuredClone(initial)
         const subgraphs = changed.definitions?.subgraphs
-        if (!subgraphs) throw new Error('subgraph definitions missing')
+        assert.exists(subgraphs, 'subgraph definitions missing')
         subgraphs.reverse()
         mockCanvasState(changed)
 

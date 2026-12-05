@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -50,7 +51,7 @@ test.describe(
       const ksamplerHeader = await comfyPage.page
         .getByText('KSampler')
         .boundingBox()
-      if (!ksamplerHeader) throw new Error('KSampler header not found')
+      assert(ksamplerHeader, 'KSampler header not found')
 
       await comfyPage.canvasOps.dragAndDrop(
         { x: ksamplerHeader.x + 50, y: ksamplerHeader.y + 10 },
@@ -74,7 +75,7 @@ test.describe(
 
       const clipNode = comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode')
       const clipBox = await clipNode.boundingBox()
-      if (!clipBox) throw new Error('CLIP node not found')
+      assert(clipBox, 'CLIP node not found')
 
       await comfyPage.page.mouse.click(clipBox.x + 30, clipBox.y + 10)
       await comfyPage.nextFrame()
@@ -104,7 +105,7 @@ test.describe(
       const vaeHeader = await comfyPage.page
         .getByText('VAE Decode')
         .boundingBox()
-      if (!vaeHeader) throw new Error('VAE Decode header not found')
+      assert(vaeHeader, 'VAE Decode header not found')
 
       await comfyPage.canvasOps.dragAndDrop(
         { x: vaeHeader.x + 50, y: vaeHeader.y + 10 },
@@ -130,7 +131,7 @@ test.describe(
 
       const clipNode = comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode')
       const clipBox = await clipNode.boundingBox()
-      if (!clipBox) throw new Error('CLIP node not found')
+      assert(clipBox, 'CLIP node not found')
       await comfyPage.page.mouse.click(clipBox.x + 170, clipBox.y + 80)
       await comfyPage.nextFrame()
 

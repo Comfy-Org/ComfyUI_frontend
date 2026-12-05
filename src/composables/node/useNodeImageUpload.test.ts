@@ -1,6 +1,6 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { fromAny } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
 import { t } from '@/i18n'
@@ -101,9 +101,11 @@ describe('useNodeImageUpload', () => {
     await handleUpload(file)
 
     const body = vi.mocked(api.fetchApi).mock.calls[0][1]?.body
-    if (!(body instanceof FormData)) {
-      throw new Error('Image upload must send multipart form data')
-    }
+    assert.instanceOf(
+      body,
+      FormData,
+      'Image upload must send multipart form data'
+    )
     expect(Object.fromEntries(body.entries())).toEqual({
       image: file,
       type: 'output'

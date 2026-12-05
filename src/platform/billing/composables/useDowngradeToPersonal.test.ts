@@ -1,7 +1,7 @@
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { getActivePinia } from 'pinia'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
@@ -918,7 +918,7 @@ describe('useDowngradeToPersonal', () => {
       await downgradeToPersonal('founder-monthly')
 
       const trackBillingEvent = useTelemetry()?.trackBillingEvent
-      if (!trackBillingEvent) throw new Error('telemetry not mocked')
+      assert.exists(trackBillingEvent, 'telemetry not mocked')
       expect(
         vi
           .mocked(trackBillingEvent)

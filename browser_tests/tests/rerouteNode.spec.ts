@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -146,7 +147,7 @@ test.describe(
         return null
       })
       const pos = await middlePoint.jsonValue()
-      if (!pos) throw new Error('Rendered midpoint for link 5 was not found')
+      assert(pos, 'Rendered midpoint for link 5 was not found')
 
       // Click the middle point of the link to open the context menu.
       await comfyPage.page.mouse.click(pos.x, pos.y)

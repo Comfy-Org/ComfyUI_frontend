@@ -1,5 +1,5 @@
 import { codeChallengeS256 } from '@comfyorg/account-core/oauthPkce'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import type {
@@ -1373,7 +1373,7 @@ describe('across tabs sharing stored tokens', () => {
     })
     first.storage.setItem(TAB_WORKSPACE_KEY, 'ws-2')
     const kept = first.tokens.readWorkspace('ws-1')
-    if (!kept) throw new Error('ws-1 tokens were not kept')
+    assert.exists(kept, 'ws-1 tokens were not kept')
 
     first.tokens.forgetWorkspace('ws-1', kept)
     events.dispatchEvent(storageEvent('Comfy.LocalWebSignIn.WorkspaceTokens'))

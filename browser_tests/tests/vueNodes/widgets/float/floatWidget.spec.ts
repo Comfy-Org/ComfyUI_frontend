@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -146,7 +147,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     const initial = Number(await input.inputValue())
 
     const box = await thumb.boundingBox()
-    if (!box) throw new Error('Slider thumb has no bounding box')
+    assert(box, 'Slider thumb has no bounding box')
     const { mouse } = comfyPage.page
     await mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await mouse.down()

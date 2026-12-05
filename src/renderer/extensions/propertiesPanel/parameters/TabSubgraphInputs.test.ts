@@ -1,5 +1,5 @@
 import { render } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -121,7 +121,7 @@ describe('TabSubgraphInputs', () => {
       'seed'
     )
     const visibility = useWidgetValueStore().getWidgetVisibility(id)
-    if (!visibility) throw new Error('Missing promoted widget visibility')
+    assert.exists(visibility, 'Missing promoted widget visibility')
     visibility.surfaces.panel = 'never'
 
     renderPanel(panelHiddenHost)

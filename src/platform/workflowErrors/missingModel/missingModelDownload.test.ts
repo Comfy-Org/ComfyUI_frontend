@@ -2,7 +2,7 @@ import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useElectronDownloadStore } from '@/stores/electronDownloadStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   clearMetadataCache,
@@ -635,9 +635,10 @@ describe('dispatchModelDownload', () => {
       status: 'host-requested',
       host: 'desktop2'
     })
-    if (outcome.status !== 'host-requested') {
-      throw new Error('Expected a Desktop2 host request')
-    }
+    assert(
+      outcome.status === 'host-requested',
+      'Expected a Desktop2 host request'
+    )
     await expect(outcome.hostResult).resolves.toBe(false)
     expect(mockStartDownload).not.toHaveBeenCalled()
   })
@@ -655,9 +656,10 @@ describe('dispatchModelDownload', () => {
       status: 'host-requested',
       host: 'desktop2'
     })
-    if (outcome.status !== 'host-requested') {
-      throw new Error('Expected a Desktop2 host request')
-    }
+    assert(
+      outcome.status === 'host-requested',
+      'Expected a Desktop2 host request'
+    )
     await expect(outcome.hostResult).rejects.toBe(bridgeError)
   })
 
@@ -674,9 +676,10 @@ describe('dispatchModelDownload', () => {
       status: 'host-requested',
       host: 'electron'
     })
-    if (outcome.status !== 'host-requested') {
-      throw new Error('Expected an Electron host request')
-    }
+    assert(
+      outcome.status === 'host-requested',
+      'Expected an Electron host request'
+    )
     await expect(outcome.hostResult).rejects.toBe(electronError)
   })
 })

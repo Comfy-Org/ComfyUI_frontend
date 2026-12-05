@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -28,7 +29,7 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
 
     const { header } = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     const headerBox = await header.boundingBox()
-    if (!headerBox) throw new Error('KSampler header not found')
+    assert(headerBox, 'KSampler header not found')
 
     const startX = headerBox.x + headerBox.width / 2
     const startY = headerBox.y + headerBox.height / 2
@@ -142,7 +143,8 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
         await comfyPage.vueNodes.getFixtureByTitle('CLIP Text Encode')
       const headerBox = await header.boundingBox()
       const clipBox = await clipHeader.boundingBox()
-      if (!headerBox || !clipBox) throw new Error('Fixture nodes not found')
+      assert(headerBox, 'Fixture nodes not found')
+      assert(clipBox, 'Fixture nodes not found')
 
       await comfyPage.canvasOps.dragAndDrop(
         {
@@ -188,9 +190,8 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
         ),
         bottom: Math.min(ksamplerGeometry.pos[1], clipGeometry.pos[1])
       }
-      if (overlap.left >= overlap.right || overlap.top >= overlap.bottom) {
-        throw new Error('Fixture nodes do not overlap')
-      }
+      assert(overlap.left < overlap.right, 'Fixture nodes do not overlap')
+      assert(overlap.top < overlap.bottom, 'Fixture nodes do not overlap')
 
       const clickPosition = await comfyPage.canvasOps.convertOffsetToCanvas([
         (overlap.left + overlap.right) / 2,

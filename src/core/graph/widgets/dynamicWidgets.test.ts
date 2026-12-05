@@ -156,7 +156,7 @@ describe('Dynamic Combos', () => {
       expect(graph.getLink(link.id)).toBeUndefined()
     }
     for (const source of removedSources) {
-      if (!source) throw new Error('Removed link source node not found')
+      assert.exists(source, 'Removed link source node not found')
       expect(source.isOutputConnected(0)).toBe(false)
     }
     const disconnectedLinks = onConnectionsChange.mock.calls

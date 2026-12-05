@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
@@ -108,7 +108,7 @@ describe('notifyLayoutChanges', () => {
       graph.rootGraph.id,
       node.id
     ).value
-    if (!layout) throw new Error('Expected registered node layout')
+    assert.exists(layout, 'Expected registered node layout')
 
     layoutStore.batchUpdateNodeBounds(
       graph.rootGraph.id,

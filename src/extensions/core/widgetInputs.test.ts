@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
@@ -394,7 +394,7 @@ describe('PrimitiveNode', () => {
 
     const graph = new LGraph()
     const reroute = LiteGraph.createNode('Reroute')
-    if (!reroute) throw new Error('Reroute was not registered')
+    assert.exists(reroute, 'Reroute was not registered')
     graph.add(reroute)
     const target = new LGraphNode('Target')
     graph.add(target)
@@ -405,8 +405,11 @@ describe('PrimitiveNode', () => {
     }
     target.addWidget('number', 'seed', 111, () => {})
     const primitive = LiteGraph.createNode('PrimitiveNode')
-    if (!(primitive instanceof PrimitiveNode))
-      throw new Error('PrimitiveNode was not registered')
+    assert.instanceOf(
+      primitive,
+      PrimitiveNode,
+      'PrimitiveNode was not registered'
+    )
     graph.add(primitive)
     vi.mocked(app).configuringGraph = true
     const primitiveLinkId = toLinkId(1)
@@ -699,7 +702,7 @@ describe('setWidgetConfig', () => {
     }
 
     const primitive = LiteGraph.createNode('PrimitiveNode')
-    if (!(primitive instanceof PrimitiveNode)) throw new Error('not registered')
+    assert.instanceOf(primitive, PrimitiveNode, 'not registered')
     graph.add(primitive)
     primitive.connect(0, compatibleTarget, 0)
     primitive.connect(0, toBeHostBoundTarget, 0)

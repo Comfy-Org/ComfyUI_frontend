@@ -1,5 +1,5 @@
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -202,7 +202,7 @@ describe('runMissingMediaPipeline', () => {
     )
 
     const hostWidget = host.widgets.at(0)
-    if (!hostWidget) throw new Error('Expected promoted image host widget')
+    assert.exists(hostWidget, 'Expected promoted image host widget')
     hostWidget.value = 'user-picked-valid.png'
     resolveVerification()
     await vi.waitFor(() => expect(onVerified).toHaveBeenCalledWith([]))

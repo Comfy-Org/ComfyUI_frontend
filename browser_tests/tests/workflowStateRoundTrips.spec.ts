@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyPageFixture as test,
   comfyExpect as expect
@@ -20,7 +21,7 @@ test.describe(
           const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
           const cfgWidget = await samplerRef.getWidgetByName('cfg')
           const originalBounds = await sampler.boundingBox()
-          if (!originalBounds) throw new Error('KSampler is not rendered')
+          assert(originalBounds, 'KSampler is not rendered')
 
           return {
             sampler,

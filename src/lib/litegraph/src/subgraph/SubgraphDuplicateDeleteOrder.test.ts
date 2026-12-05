@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ExportedSubgraphInstance,
@@ -233,7 +233,7 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     ).toBeUndefined()
 
     const id = promotedId(first)
-    if (!id) throw new Error('expected a promoted widget id')
+    assert.exists(id, 'expected a promoted widget id')
     const before = promotedValueOf(second)
     expect(useWidgetValueStore().setValue(id, 999)).toBe(true)
     expect(promotedValueOf(first)).toBe(999)
@@ -273,7 +273,7 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
       createTestSubgraphData({ name: 'Outer' })
     )
     const outerHost = LiteGraph.createNode(outer.id)
-    if (!outerHost?.isSubgraphNode()) throw new Error('expected a SubgraphNode')
+    assert(outerHost?.isSubgraphNode(), 'expected a SubgraphNode')
     rootGraph.add(outerHost)
     const nested = instantiate(definition, outer, 333)
     const nestedWidgetId = promotedId(nested)

@@ -1,5 +1,5 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -184,7 +184,7 @@ describe('scanNodeMediaCandidates', () => {
     input.widget = { name: widget.name }
     graph.add(node)
     const link = upstream.connect(0, node, 0)
-    if (!link) throw new Error('Expected regular media input link')
+    assert.exists(link, 'Expected regular media input link')
 
     expect(scanNodeMediaCandidates(graph, node)).toEqual([])
   })

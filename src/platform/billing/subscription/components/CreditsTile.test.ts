@@ -1199,7 +1199,7 @@ describe('CreditsTile', () => {
   it('refreshes and reconciles a pending top-up when telemetry is unavailable', async () => {
     activeProSubscription()
     const telemetry = useTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     state.telemetryUnavailable = true
     localStorage.setItem('pending_topup_timestamp', Date.now().toString())
     const events = [

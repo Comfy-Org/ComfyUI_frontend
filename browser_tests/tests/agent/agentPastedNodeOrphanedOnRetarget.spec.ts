@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -68,7 +69,7 @@ test.describe(
           const node = (await readNodes(page)).find(
             (candidate) => !beforeIds.has(candidate.id)
           )
-          if (!node) throw new Error('paste did not add a new node')
+          assert(node, 'paste did not add a new node')
           expect(node.pos[0]).toBeCloseTo(pastePosition[0], 6)
           expect(node.pos[1]).toBeCloseTo(pastePosition[1], 6)
           return node

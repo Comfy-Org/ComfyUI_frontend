@@ -1,5 +1,5 @@
 import { MAX_OVERFLOW_WIDGETS, nodesMap } from '@comfyorg/comfy-multi-player'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -192,7 +192,7 @@ describe('every layer bounds allocation independently', () => {
     graph.add(node)
     addGroup(node)
     const rows = node.widgets?.find((widget) => widget.name === 'rows')
-    if (!rows) throw new Error('Missing DynamicGroup controller')
+    assert.exists(rows, 'Missing DynamicGroup controller')
     rows.value = 2
     const widgetsBefore = [...(node.widgets ?? [])]
 
@@ -209,7 +209,7 @@ describe('every layer bounds allocation independently', () => {
     graph.add(node)
     addGroup(node)
     const rows = node.widgets?.find((widget) => widget.name === 'rows')
-    if (!rows) throw new Error('Missing DynamicGroup controller')
+    assert.exists(rows, 'Missing DynamicGroup controller')
 
     rows.value = MAX + 2
 
@@ -247,7 +247,7 @@ describe('every layer bounds allocation independently', () => {
       }
     })
     const rows = node.widgets?.find((widget) => widget.name === 'rows')
-    if (!rows) throw new Error('Missing mixed DynamicGroup controller')
+    assert.exists(rows, 'Missing mixed DynamicGroup controller')
 
     expect(dynamicGroupRowAllocationBound(rows)).toBe(215)
     expect(dynamicGroupRowAllocationBound(rows)).toBeLessThanOrEqual(

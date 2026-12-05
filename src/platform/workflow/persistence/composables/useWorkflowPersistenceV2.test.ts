@@ -2,6 +2,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
@@ -1213,7 +1214,7 @@ describe('useWorkflowPersistenceV2', () => {
     apiEvents.dispatchEvent(new Event('graphChanged'))
 
     const mounted = mountedApps.pop()
-    if (!mounted) throw new Error('Failed to find mounted persistence app')
+    assert.exists(mounted, 'Failed to find mounted persistence app')
     mounted.app.unmount()
     mounted.container.remove()
 

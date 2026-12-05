@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
@@ -41,7 +42,7 @@ test.describe(
         await expect(agentPanel.nodeSelectionBanner).toBeVisible()
         await comfyPage.canvasOps.waitForViewToSettle()
         const bounds = await inputPanel.boundingBox()
-        if (!bounds) throw new Error('Expected the input node to be rendered')
+        assert(bounds, 'Expected the input node to be rendered')
         await comfyPage.canvasOps.pan(
           { x: 96 - bounds.x, y: 220 - bounds.y },
           { x: 600, y: 650 }

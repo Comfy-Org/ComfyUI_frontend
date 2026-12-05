@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -164,8 +164,8 @@ describe('mounted Vue node measurements', () => {
 
     graph.configure(snapshot, undefined, { preserveMountedNodeSizes: true })
     const restored = graph.subgraphs.get(original.id)
-    if (!restored || restored === original)
-      throw new Error('Expected a rebuilt subgraph')
+    assert.exists(restored, 'Expected a rebuilt subgraph')
+    assert(restored !== original, 'Expected a rebuilt subgraph')
     canvasStore.currentGraph = restored
     await nextTick()
     expect(readMountedNodeSize(restored, id, { collapsed: false })?.width).toBe(
@@ -174,7 +174,7 @@ describe('mounted Vue node measurements', () => {
 
     graph.configure(snapshot)
     const replacement = graph.subgraphs.get(original.id)
-    if (!replacement) throw new Error('Expected a replacement subgraph')
+    assert.exists(replacement, 'Expected a replacement subgraph')
     expect(
       readMountedNodeSize(replacement, id, { collapsed: false })
     ).toBeUndefined()

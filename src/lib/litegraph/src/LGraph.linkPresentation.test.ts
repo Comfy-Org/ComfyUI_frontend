@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { assert, describe, expect, it, onTestFinished } from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
@@ -160,7 +160,7 @@ describe('graph link presentation serialization', () => {
     const source = createTestNode(subgraph, ['MODEL'], ['MODEL'])
     const target = createTestNode(subgraph, ['MODEL'], ['MODEL'])
     const link = source.connect(0, target, 0)
-    if (!link) throw new Error('Failed to connect link presentation test nodes')
+    assert.exists(link, 'Failed to connect link presentation test nodes')
     const store = useLinkPresentationStore()
     store.patch(graphScopeOf(subgraph), link.id, {
       hidden: true,
@@ -178,7 +178,7 @@ describe('graph link presentation serialization', () => {
     onTestFinished(enableSubgraphNodeCreation(restored))
     restored.configure(structuredClone(serialized))
     const restoredSubgraph = restored.subgraphs.get(subgraph.id)
-    if (!restoredSubgraph) throw new Error('Expected restored subgraph')
+    assert.exists(restoredSubgraph, 'Expected restored subgraph')
 
     expect(
       store.getPresentation(graphScopeOf(restoredSubgraph), link.id)
@@ -211,7 +211,7 @@ describe('graph link presentation serialization', () => {
     graph.configure(serialized)
 
     const floatingLink = graph.floatingLinks.values().next().value
-    if (!floatingLink) throw new Error('Expected restored floating link')
+    assert.exists(floatingLink, 'Expected restored floating link')
     const store = useLinkPresentationStore()
     const scope = graphScopeOf(graph)
     expect(floatingLink.id).not.toBe(link.id)
