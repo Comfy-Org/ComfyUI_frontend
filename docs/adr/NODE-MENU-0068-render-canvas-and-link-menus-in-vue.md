@@ -73,3 +73,11 @@ Callbacks that call `getFirstEvent()` or `close()` on the parent menu receive
 none. Extensions that find Add Node by its `onMenuAdd` callback get the app
 item instead. Browser tests that drive these menus query menu roles instead of
 native classes.
+
+Extensions migrate as follows. Add items through the `getCanvasMenuItems` and
+`getNodeMenuItems` extension hooks instead of patching `getCanvasMenuOptions` or
+editing the rendered menu. A callback reads the pointer event from its third
+argument instead of calling `getFirstEvent()`, and returns `true` to keep the
+menu open instead of calling `close()`. An extension that changes an
+item's label between opens returns a new item object each time, so the new
+label is translated too. Labels are plain text.
