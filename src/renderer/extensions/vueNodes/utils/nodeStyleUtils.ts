@@ -1,4 +1,4 @@
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { LGraphEventMode, RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 export interface ShapeClassVariants {
   readonly box: string
@@ -22,4 +22,15 @@ export function shapeVariantClass(
     default:
       return variants.default
   }
+}
+
+/** Opacity of a Vue node: the global node opacity, reduced for ghost, bypassed and muted nodes. */
+export function vueNodeOpacity(
+  { mode, ghost }: { mode?: LGraphEventMode; ghost?: boolean },
+  globalOpacity: number
+): number {
+  if (ghost) return globalOpacity * 0.6
+  if (mode === LGraphEventMode.BYPASS || mode === LGraphEventMode.NEVER)
+    return globalOpacity * 0.5
+  return globalOpacity
 }

@@ -398,9 +398,14 @@ function onLinkOverlayDispose() {
   canvasStore.canvas.overlayCtx = null
 }
 
-watchEffect(() => {
-  LiteGraph.nodeOpacity = settingStore.get('Comfy.Node.Opacity')
-})
+watch(
+  [() => settingStore.get('Comfy.Node.Opacity'), () => canvasStore.canvas],
+  ([opacity, canvas]) => {
+    LiteGraph.nodeOpacity = opacity
+    canvas?.setDirty(true)
+  },
+  { immediate: true }
+)
 
 watchEffect(() => {
   nodeDefStore.showDeprecated = settingStore.get('Comfy.Node.ShowDeprecated')

@@ -333,7 +333,10 @@ import {
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+import {
+  shapeVariantClass,
+  vueNodeOpacity
+} from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
@@ -443,18 +446,12 @@ const stateAttributes = computed(() => ({
   error: hasAnyError.value ? errorSeverity.value : undefined
 }))
 
-const nodeOpacity = computed(() => {
-  const globalOpacity = settingStore.get('Comfy.Node.Opacity') ?? 1
-
-  if (nodeData.flags?.ghost) return globalOpacity * 0.6
-
-  // For muted/bypassed nodes, apply the 0.5 multiplier on top of global opacity
-  if (bypassed.value || muted.value) {
-    return globalOpacity * 0.5
-  }
-
-  return globalOpacity
-})
+const nodeOpacity = computed(() =>
+  vueNodeOpacity(
+    { mode: nodeData.mode, ghost: nodeData.flags?.ghost },
+    settingStore.get('Comfy.Node.Opacity') ?? 1
+  )
+)
 
 const hasInputs = computed(() => nonWidgetedInputs(nodeData.inputs).length > 0)
 
