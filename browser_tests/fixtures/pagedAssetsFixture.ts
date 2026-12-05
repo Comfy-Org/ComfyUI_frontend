@@ -20,8 +20,12 @@ const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
 
 /** Position of an asset in the source list, by the id its card carries. */
-export function pagedAssetPosition(id: string | null) {
-  return PAGED_ASSETS_NEWEST_FIRST.findIndex((asset) => asset.id === id)
+export function pagedAssetPosition(id: string) {
+  const position = PAGED_ASSETS_NEWEST_FIRST.findIndex(
+    (asset) => asset.id === id
+  )
+  if (position === -1) throw new Error(`Rendered unknown asset id: ${id}`)
+  return position
 }
 
 function pageFor(url: URL): { response: ListAssetsResponse; start: number } {

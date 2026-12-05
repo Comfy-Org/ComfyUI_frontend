@@ -570,9 +570,13 @@ export class AssetsSidebarTab extends SidebarTab {
   }
 
   /** `data-asset-id` of every card the virtual grid currently renders. */
-  async renderedAssetIds(): Promise<(string | null)[]> {
+  async renderedAssetIds(): Promise<string[]> {
     return this.assetCards.evaluateAll((cards) =>
-      cards.map((card) => card.getAttribute('data-asset-id'))
+      cards.map((card) => {
+        const id = card.getAttribute('data-asset-id')
+        if (id === null) throw new Error('Asset card has no data-asset-id')
+        return id
+      })
     )
   }
 
