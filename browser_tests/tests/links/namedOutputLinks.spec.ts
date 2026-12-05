@@ -85,7 +85,7 @@ for (const { renderer, tag } of [
 
       await test.step('Connect to Named Output offers only CLIP outputs and connects one', async () => {
         await linkVisibility.openSlotMenu(encodeTwo, 'input', 'clip')
-        await linkVisibility.menuItem('Connect to Named Output').click()
+        await comfyPage.contextMenu.menuItem('Connect to Named Output').click()
         await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
           'clip_one (Load Checkpoint #1)',
           'clip_the_second (Load Checkpoint #2)'

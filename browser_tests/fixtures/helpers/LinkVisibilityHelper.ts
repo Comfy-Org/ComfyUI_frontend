@@ -1,5 +1,4 @@
 import { expect } from '@playwright/test'
-import { escapeRegExp } from 'es-toolkit'
 import type { Locator } from '@playwright/test'
 
 import {
@@ -11,7 +10,7 @@ import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
-import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
+import type { Position } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 export class LinkVisibilityHelper {
@@ -110,38 +109,15 @@ export class LinkVisibilityHelper {
     direction: 'input' | 'output',
     slotName: string
   ): Promise<void> {
-    if (test.info().tags.includes('@vue-nodes')) {
-      await new VueNodeFixture(
-        this.comfyPage.vueNodes.getNodeLocator(String(nodeId))
-      )
-        .getSlot(slotName)
-        .click({ button: 'right' })
-      await this.comfyPage.contextMenu.ariaMenu.first().waitFor()
+    const { contextMenu, page } = this.comfyPage
+    if (this.comfyPage.isVueNodes) {
+      await this.vueSlot(nodeId, slotName).click({ button: 'right' })
+      await contextMenu.ariaMenu.first().waitFor()
       return
     }
-    const [x, y] = await this.comfyPage.page.evaluate(
-      ([nodeId, isInput, slotName]) => {
-        const node = window.app!.graph.getNodeById(nodeId)
-        const slots = isInput ? node?.inputs : node?.outputs
-        const slot = slots?.findIndex(({ name }) => name === slotName) ?? -1
-        if (!node || slot < 0)
-          throw new Error(`Slot ${nodeId}:${slotName} was not found`)
-        return window.app!.canvasPosToClientPos(
-          node.getConnectionPos(isInput, slot)
-        )
-      },
-      [nodeId, direction === 'input', slotName] as const
-    )
-    await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
-    await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
-      state: 'visible'
-    })
-  }
-
-  menuItem(name: string): Locator {
-    return this.comfyPage.page.getByRole('menuitem', {
-      name: new RegExp(`^${escapeRegExp(name)}( >)?$`)
-    })
+    const { x, y } = await this.slotClientPoint(nodeId, direction, slotName)
+    await page.mouse.click(x, y, { button: 'right' })
+    await contextMenu.litegraphContextMenu.waitFor({ state: 'visible' })
   }
 
   innermostMenuItems(): Locator {
@@ -152,8 +128,9 @@ export class LinkVisibilityHelper {
   }
 
   async chooseMenuPath(...names: string[]): Promise<void> {
-    for (const name of names) await this.menuItem(name).click()
-    await this.comfyPage.contextMenu.waitForHidden()
+    const { contextMenu } = this.comfyPage
+    for (const name of names) await contextMenu.menuItem(name).click()
+    await contextMenu.waitForHidden()
   }
 
   async nameOutput(
@@ -172,69 +149,68 @@ export class LinkVisibilityHelper {
     from: { nodeId: NodeId; slotName: string },
     to: { nodeId: NodeId; slotName: string }
   ): Promise<void> {
-    await this.shiftDrag(
-      await this.outputSlotClientPoint(from.nodeId, from.slotName),
-      await this.outputSlotClientPoint(to.nodeId, to.slotName)
+    await this.comfyPage.canvasOps.shiftDrag(
+      await this.slotClientPoint(from.nodeId, 'output', from.slotName),
+      await this.slotClientPoint(to.nodeId, 'output', to.slotName)
     )
+    await this.parkPointer()
   }
 
   async shiftDragOutputBadge(
     from: { nodeId: NodeId; slot: number },
     to: { nodeId: NodeId; slotName: string }
   ): Promise<void> {
-    await this.shiftDrag(
-      await this.outputBadgeRowClientPoint(from.nodeId, from.slot, 0),
-      await this.outputSlotClientPoint(to.nodeId, to.slotName)
+    const [x, y] = await this.outputBadgeRowClientPoint(
+      from.nodeId,
+      from.slot,
+      0
     )
-  }
-
-  private async shiftDrag(from: Point, to: Point): Promise<void> {
-    const { keyboard, mouse } = this.comfyPage.page
-    await mouse.move(...from)
-    await keyboard.down('Shift')
-    await mouse.down()
-    await mouse.move(...to, { steps: 10 })
-    await mouse.up()
-    await keyboard.up('Shift')
+    await this.comfyPage.canvasOps.shiftDrag(
+      { x, y },
+      await this.slotClientPoint(to.nodeId, 'output', to.slotName)
+    )
     await this.parkPointer()
   }
 
-  private async outputSlotClientPoint(
+  private vueSlot(nodeId: NodeId, slotName: string): Locator {
+    return new VueNodeFixture(
+      this.comfyPage.vueNodes.getNodeLocator(String(nodeId))
+    ).getSlot(slotName)
+  }
+
+  private async slotClientPoint(
     nodeId: NodeId,
+    direction: 'input' | 'output',
     slotName: string
-  ): Promise<Point> {
-    if (test.info().tags.includes('@vue-nodes')) {
-      const box = await new VueNodeFixture(
-        this.comfyPage.vueNodes.getNodeLocator(String(nodeId))
-      )
-        .getSlot(slotName)
+  ): Promise<Position> {
+    if (this.comfyPage.isVueNodes) {
+      const box = await this.vueSlot(nodeId, slotName)
         .getByTestId('slot-dot')
         .boundingBox()
       if (!box) throw new Error(`Slot ${nodeId}:${slotName} is not visible`)
-      return [box.x + box.width / 2, box.y + box.height / 2]
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }
-    return this.comfyPage.page.evaluate(
-      ([nodeId, slotName]) => {
+    const [x, y] = await this.comfyPage.page.evaluate(
+      ([nodeId, isInput, slotName]) => {
         const node = window.app!.graph.getNodeById(nodeId)
-        const slot =
-          node?.outputs.findIndex(({ name }) => name === slotName) ?? -1
+        const slots = isInput ? node?.inputs : node?.outputs
+        const slot = slots?.findIndex(({ name }) => name === slotName) ?? -1
         if (!node || slot < 0)
-          throw new Error(`Output ${nodeId}:${slotName} was not found`)
-        return window.app!.canvasPosToClientPos(node.getOutputPos(slot))
+          throw new Error(`Slot ${nodeId}:${slotName} was not found`)
+        return window.app!.canvasPosToClientPos(
+          node.getConnectionPos(isInput, slot)
+        )
       },
-      [nodeId, slotName] as const
+      [nodeId, direction === 'input', slotName] as const
     )
+    return { x, y }
   }
 
   async showLinksAtOutputBadge(nodeId: NodeId, slot: number): Promise<void> {
-    const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, 0)
-    await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
-    await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
-      state: 'visible'
-    })
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Show Link')
-    await this.comfyPage.contextMenu.waitForHidden()
-    await this.parkPointer()
+    await this.clickClientMenuAction(
+      await this.outputBadgeRowClientPoint(nodeId, slot, 0),
+      'Show Link'
+    )
   }
 
   async getLinkInto(nodeId: NodeId, inputName: string) {
@@ -325,7 +301,16 @@ export class LinkVisibilityHelper {
   }
 
   private async clickMenuAction(point: Point, action: string): Promise<void> {
-    const [x, y] = await this.graphPointToClient(point)
+    await this.clickClientMenuAction(
+      await this.graphPointToClient(point),
+      action
+    )
+  }
+
+  private async clickClientMenuAction(
+    [x, y]: Point,
+    action: string
+  ): Promise<void> {
     await this.comfyPage.page.mouse.click(x, y, { button: 'right' })
     await this.comfyPage.contextMenu.litegraphContextMenu.waitFor({
       state: 'visible'
