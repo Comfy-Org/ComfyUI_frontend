@@ -397,12 +397,15 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return controlId && isOnItsNode(controlId) ? controlId : undefined
   }
 
-  /** Every widget in a root graph that a control widget drives, with that control. */
+  /**
+   * Every widget in a root graph that a control widget drives, with that
+   * control. A widget its node removed from its widgets is left out.
+   */
   function getWidgetControls(graphId: UUID): WidgetControlLink[] {
     const widgets = graphWidgets.value.get(graphId)
     if (!widgets) return []
     return [...widgets.keys()].flatMap((targetId) => {
-      const controlId = getWidgetControl(targetId)
+      const controlId = isOnItsNode(targetId) && getWidgetControl(targetId)
       return controlId ? [{ targetId, controlId }] : []
     })
   }
