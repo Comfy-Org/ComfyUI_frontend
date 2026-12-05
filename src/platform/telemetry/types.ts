@@ -730,6 +730,7 @@ export type AgentConsentOfferExit =
   | 'activation_opened_panel'
   /** The bounded panel-discovery window is complete and the panel is closed. */
   | 'activation_window_complete'
+  | 'host_declined'
   /** The one-shot auto-show key for this scope is already burned. */
   | 'already_offered'
   /** The first-run startup probe rejected. */

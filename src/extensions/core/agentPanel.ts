@@ -26,6 +26,7 @@ import {
 } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
 import {
   notifyRestoreMintersAfterGraphConfigure,
   notifyRestoreMintersBeforeGraphLoad,
@@ -485,6 +486,13 @@ export function registerAgentPanelExtension(): void {
         return true
       }
 
+      function hostDeclinedStartup(): boolean {
+        if (hostAllowsAgentAutoOpen()) return false
+        reportOfferExit('host_declined', 'startup')
+        dropHold()
+        return true
+      }
+
       function prepareStartupPanel(): boolean {
         if (agentPanelStore.onboarding.startup === 'lockedUntilConsent') {
           if (withheldForFirstSession()) return false
@@ -533,7 +541,7 @@ export function registerAgentPanelExtension(): void {
               }
               return
             }
-            if (!prepareStartupPanel()) return
+            if (hostDeclinedStartup() || !prepareStartupPanel()) return
             offerConsentUnprompted()
           })
           .catch((error: unknown) => {
@@ -561,6 +569,7 @@ export function registerAgentPanelExtension(): void {
             if (decided && agentPanelStore.enabled) {
               activationOffered = true
               if (deferringFirstSession()) return
+              if (!hostAllowsAgentAutoOpen()) return
               if (claimAutomaticActivationVisit() && !agentPanelStore.isOpen) {
                 agentPanelStore.open('activation')
                 activationOpenedPanel = true
