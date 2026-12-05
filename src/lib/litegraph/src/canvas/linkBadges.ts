@@ -30,6 +30,7 @@ type BadgeSide = 'input' | 'output'
 
 interface BadgeHitArea extends HasBoundingRect {
   readonly linkIds: readonly LinkId[]
+  readonly side: BadgeSide
   readonly stackKey?: string
   readonly boundingRect: Rect
 }
@@ -94,24 +95,6 @@ export function queryLinkBadgeHitAtPoint(
   return endpointsByHost
     .get(host)
     ?.find(({ hitArea }) => containsPoint(hitArea.boundingRect, x, y))?.hitArea
-}
-
-/** The output end of the badge at the point and the links it shows, when the badge sits at an output end. */
-export function queryOutputBadgeAtPoint(
-  host: object,
-  x: number,
-  y: number
-): { nodeId: NodeId; slot: number; linkIds: readonly LinkId[] } | undefined {
-  const endpoint = endpointsByHost
-    .get(host)
-    ?.find(({ hitArea }) => containsPoint(hitArea.boundingRect, x, y))
-  return endpoint?.side === 'output'
-    ? {
-        nodeId: endpoint.nodeId,
-        slot: endpoint.slot,
-        linkIds: endpoint.hitArea.linkIds
-      }
-    : undefined
 }
 
 export function queryLinkBadgeAtPoint(
@@ -365,6 +348,7 @@ function createBadgeEndpoint(
     memberOfStack,
     hitArea: {
       linkIds,
+      side,
       stackKey,
       boundingRect: [
         left,

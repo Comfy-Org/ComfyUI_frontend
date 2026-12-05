@@ -1432,7 +1432,7 @@ export class LGraphNode
       useWidgetValueStore().clearNodeWidgetRestoration(graphId, this.id)
     }
     if (info.properties && this.graph?.getNodeById(this.id) === this)
-      useWidgetComponents().adoptNode(this.graph, this)
+      useWidgetComponents().adoptNode(graphId, this.id, this.properties)
   }
 
   /**

@@ -1,9 +1,10 @@
 import type { LGraph, LLink } from '@comfyorg/graph-model/entityRegistry'
 
 import type { HiddenLinkBadge } from './linkBadges'
+import type { LinkConnector } from './LinkConnector'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { getOutputName } from '@/stores/outputNameStore'
+import { getOutputLabel } from '@/core/graph/namedOutputs/namedOutputs'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
@@ -49,6 +50,32 @@ export function queryHiddenLinkStackAtPoint(
   if (links.length) return { stackKey: hit.stackKey, links }
 }
 
+/** Starts dragging the links of an output-side badge to another output; false when their output is gone. */
+export function moveBadgeLinks(
+  connector: LinkConnector,
+  graph: LGraph,
+  links: readonly LLink[]
+): boolean {
+  const [{ origin_id, origin_slot }] = links
+  const node = graph.getNodeById(origin_id)
+  const output = node?.outputs[origin_slot]
+  if (!node || !output) return false
+  connector.moveOutputLink(
+    graph,
+    node,
+    output,
+    links.map(({ id }) => id)
+  )
+  return true
+}
+
+function outputLabel(graph: LGraph, link: LLink): string | undefined {
+  const node = graph.getNodeById(link.origin_id)
+  return node
+    ? getOutputLabel(graph, { node, slot: link.origin_slot })
+    : undefined
+}
+
 export function layoutGraphLinkBadges(
   host: object,
   ctx: CanvasRenderingContext2D,
@@ -70,10 +97,7 @@ export function layoutGraphLinkBadges(
       link,
       presentation: presentation.label?.trim()
         ? presentation
-        : {
-            ...presentation,
-            label: getOutputName(graph, link.origin_id, link.origin_slot)
-          },
+        : { ...presentation, label: outputLabel(graph, link) },
       startPos: endpoints[0],
       endPos: endpoints[1],
       color:

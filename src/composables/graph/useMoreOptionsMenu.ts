@@ -6,15 +6,8 @@ import {
   getSlotLinksToHide,
   hideLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
-import {
-  connectWithHiddenLink,
-  getInputTargetPicker,
-  getNamedOutputPicker,
-  setOutputName
-} from '@/lib/litegraph/src/canvas/namedOutputs'
-import type { SlotPickerEntry } from '@/lib/litegraph/src/canvas/namedOutputs'
+import { getNamedLinkSlotOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
 import { useDialogService } from '@/services/dialogService'
-import { getOutputName } from '@/stores/outputNameStore'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
@@ -187,58 +180,26 @@ export function useMoreOptionsMenu() {
     }
   }
 
-  function getNamedLinkSlotOptions(
+  function getNamedLinkOptions(
     context: NodeOptionsContext | undefined
   ): MenuOption[] {
     const slot = context?.slot
     const graph = canvasStore.currentGraph
     const canvas = canvasStore.canvas
     if (!slot || !canvas || graph?.id !== slot.graphId) return []
-    const ref = { nodeId: context.nodeId, slot: slot.index }
-    const picker = (
-      id: 'connectNamedOutput' | 'connectToInput',
-      label: string,
-      entries: SlotPickerEntry[]
-    ): MenuOption[] =>
-      entries.length
-        ? [
-            {
-              id,
-              label,
-              hasSubmenu: true,
-              submenu: entries
-            }
-          ]
-        : []
-    if (slot.direction === 'input')
-      return picker(
-        'connectNamedOutput',
-        t('contextMenu.Connect to Named Output'),
-        getNamedOutputPicker(graph, ref, (output) =>
-          connectWithHiddenLink(canvas, graph, output, ref)
-        )
-      )
-    return [
-      {
-        id: 'nameOutput',
-        label: t('contextMenu.Name Output'),
-        action: async () => {
-          const value = await useDialogService().prompt({
-            title: t('contextMenu.Name Output'),
-            message: t('g.enterNewName'),
-            defaultValue: getOutputName(graph, ref.nodeId, ref.slot) ?? ''
-          })
-          if (value !== null) setOutputName(canvas, graph, ref, value)
-        }
-      },
-      ...picker(
-        'connectToInput',
-        t('contextMenu.Connect to Input'),
-        getInputTargetPicker(graph, ref, (input) =>
-          connectWithHiddenLink(canvas, graph, ref, input)
-        )
-      )
-    ]
+    const node = graph.getNodeById(context.nodeId)
+    if (!node) return []
+    return getNamedLinkSlotOptions(
+      canvas,
+      graph,
+      { node, slot: slot.index, direction: slot.direction },
+      (current) =>
+        useDialogService().prompt({
+          title: t('contextMenu.Name Output'),
+          message: t('g.enterNewName'),
+          defaultValue: current
+        })
+    )
   }
 
   const menuOptions = computed((): MenuOption[] => {
@@ -381,7 +342,7 @@ export function useMoreOptionsMenu() {
 
     const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
     if (hideSlotLinks) options.push(hideSlotLinks)
-    options.push(...getNamedLinkSlotOptions(invocationContext.value))
+    options.push(...getNamedLinkOptions(invocationContext.value))
 
     options.push(
       getDeleteOption(

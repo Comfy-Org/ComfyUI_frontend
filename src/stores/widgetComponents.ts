@@ -1,6 +1,4 @@
-import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
-import { claimOutputNames, useOutputNameStore } from './outputNameStore'
+import { useOutputNameStore } from './outputNameStore'
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
 import { useWidgetHeightStore } from './widgetHeightStore'
 
@@ -28,12 +26,9 @@ export function useWidgetComponents() {
   }
 
   function adoptNode(
-    graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
-    node: LGraphNode
+    ...args: Parameters<(typeof stores)[number]['adoptNode']>
   ) {
-    for (const store of nodeStores)
-      store.adoptNode(graph.rootGraph.id, node.id, node.properties)
-    claimOutputNames(graph, node)
+    for (const store of nodeStores) store.adoptNode(...args)
   }
 
   function writeNode(

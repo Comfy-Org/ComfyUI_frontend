@@ -14,6 +14,8 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
 
+import { claimOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
+
 import { registerNodeState, unregisterNodeState } from './nodeShellState'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -103,7 +105,8 @@ export function attachNodeToStores(
     )
   }
 
-  useWidgetComponents().adoptNode(graph, node)
+  useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
+  claimOutputNames(graph, node)
   refuseAmbiguousNodeWidgets(node, (report) =>
     reportWidgetRefusal(node, report)
   )

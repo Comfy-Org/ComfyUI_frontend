@@ -21,23 +21,35 @@ widget-component lifecycle (ADR-WIDGET-COMPONENTS-0058). The component is keyed
 by graph, node, and output slot name, and persists in the node's
 `properties.outputNames`. Two outputs on one node with the same slot name are
 keyed like duplicate widget names (ADR-ECS-0008): the first keeps the slot name
-and a repeat takes the first free `name#n`, without renaming the slot. Node attach, configure, removal, copy, and snapshot
-restore therefore treat it the same way as widget components.
+and a repeat takes the first free `name#n`, without renaming the slot. An output
+without a slot name, such as a Reroute's, is keyed by `#` and its slot index.
+Renaming an output slot through `renameOutputSlot` moves its component to the
+new key, as a widget rename moves widget components. Node attach, configure,
+removal, copy, and snapshot restore treat it the same way as widget components.
+
+The store holds storage and keying only. The rules for names, rebinding, and
+connecting live in `src/core/graph/namedOutputs`, beside
+`transferLinkPresentation`, and both renderers build their slot menus from one
+options builder there.
 
 The component separates identity from display, as a widget's `name` and
 `label` do. Its `name` is unique among outputs of the same type within one
 graph; its `label` is the text the user typed. Naming an output with a name
 another output of the same type holds rebinds the name, as renaming a KJNodes
 Set node to an existing name does: the holder's hidden links without a label of
-their own move to the newly named output, the holder loses the name, and both
-happen in one undo step. Shift-dragging links from a named output to another
-output carries the name with them: from the output slot every link and the name
-move; from a nametag only the links under that tag move, and the name moves only
-when the tag shows the output's name rather than links' own labels. Naming implicitly, by connecting from an unnamed
-output, and attaching a copied node keep any existing holder; the new name
-takes the first free `name#n`, the suffix widget identities use. Labels may
-therefore repeat after a copy: badges and the picker show the label, and the
-picker groups outputs that share a label, one entry per node.
+their own move to the newly named output when a normal link could connect them,
+the holder loses the name, and both happen in one undo step.
+
+Shift-dragging links from an output to another output moves them; dragging a
+nametag moves only the links under that tag. A moved link without a label of its
+own carries the output's name once no link left on the old output shows it, so
+the name stays with the links that stayed when a drop connects only some.
+
+Naming implicitly, by connecting from an unnamed output, and attaching a copied
+node keep any existing holder; the new name takes the first free `label#n`, the
+suffix widget identities use. Labels may therefore repeat after a copy: badges
+and the picker show the label, and the picker groups outputs that share a label,
+one entry per output.
 
 A hidden link without a label of its own shows its output's label, read from the
 component when the badge is drawn. Renaming or copying an output therefore
@@ -64,7 +76,10 @@ user sets on one link still overrides it.
 ## Consequences
 
 The widget-component lifecycle covers node-level slot components as well as
-widget components, and its node adoption claims unique output names. Workflows
+widget components. Node attach, not the shared lifecycle, claims unique output
+names, so ADR-WIDGET-COMPONENTS-0058's lifecycle stays free of feature rules.
+Extension code that assigns an output slot's `name` directly, instead of calling
+`renameOutputSlot`, leaves that output's name under its old key. Workflows
 opened by a frontend without this component show such hidden links with their
 type instead of the name. Subgraph boundaries are out of scope: names are unique only
 within one graph and are not offered across subgraph inputs or outputs.

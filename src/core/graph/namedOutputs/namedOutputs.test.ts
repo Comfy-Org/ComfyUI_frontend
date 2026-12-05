@@ -10,22 +10,21 @@ import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
-import { getOutputName } from '@/stores/outputNameStore'
+import type { SubMenuOption } from '@/composables/graph/menuOption'
+import { layoutGraphLinkBadges } from '@/lib/litegraph/src/canvas/linkBadgeRenderer'
+import { drawHiddenLinkBadges } from '@/lib/litegraph/src/canvas/linkBadges'
 import {
   createMockCanvasPointerEvent,
   createMockCanvasRenderingContext2D
 } from '@/utils/__tests__/canvasTestUtils'
 
-import { layoutGraphLinkBadges } from './linkBadgeRenderer'
-import { drawHiddenLinkBadges } from './linkBadges'
-
+import { getNamedLinkSlotOptions } from './namedOutputMenu'
 import {
   connectWithHiddenLink,
-  getInputTargetPicker,
-  getNamedOutputPicker,
+  getOutputLabel,
+  renameOutputSlot,
   setOutputName
 } from './namedOutputs'
-import type { SlotPickerEntry } from './namedOutputs'
 
 function createHost(events: string[] = []) {
   return {
@@ -35,10 +34,28 @@ function createHost(events: string[] = []) {
   }
 }
 
-function labels(entries: SlotPickerEntry[]): unknown[] {
+function labels(entries: SubMenuOption[] = []): unknown[] {
   return entries.map(({ label, submenu }) =>
     submenu ? { [label]: labels(submenu) } : label
   )
+}
+
+function pickerLabels(
+  graph: LGraph,
+  node: LGraphNode,
+  direction: 'input' | 'output'
+): unknown[] {
+  const options = getNamedLinkSlotOptions(
+    createHost(),
+    graph,
+    { node, slot: 0, direction },
+    () => Promise.resolve(null)
+  )
+  return labels(options.find(({ hasSubmenu }) => hasSubmenu)?.submenu)
+}
+
+function nameOf(graph: LGraph, node: LGraphNode, slot = 0) {
+  return getOutputLabel(graph, { node, slot })
 }
 
 function badgeTexts(graph: LGraph): Set<unknown> {
@@ -59,18 +76,13 @@ describe('named outputs', () => {
     const source = createTestNode(graph, [], ['MODEL'], 'Loader')
     const target = createTestNode(graph, ['MODEL'], [], 'Sampler')
     const events: string[] = []
-    setOutputName(
-      createHost(),
-      graph,
-      { nodeId: source.id, slot: 0 },
-      ' model '
-    )
+    setOutputName(createHost(), graph, { node: source, slot: 0 }, ' model ')
 
     connectWithHiddenLink(
       createHost(events),
       graph,
-      { nodeId: source.id, slot: 0 },
-      { nodeId: target.id, slot: 0 }
+      { node: source, slot: 0 },
+      { node: target, slot: 0 }
     )
 
     const link = inputLink(graph, target.id, 0)
@@ -80,7 +92,7 @@ describe('named outputs', () => {
     expect(
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
     ).toEqual({ hidden: true })
-    expect(getOutputName(graph, source.id, 0)).toBe('model')
+    expect(nameOf(graph, source, 0)).toBe('model')
     expect(events).toEqual(['before', 'after'])
   })
 
@@ -92,11 +104,11 @@ describe('named outputs', () => {
     connectWithHiddenLink(
       createHost(),
       graph,
-      { nodeId: source.id, slot: 0 },
-      { nodeId: target.id, slot: 0 }
+      { node: source, slot: 0 },
+      { node: target, slot: 0 }
     )
 
-    expect(getOutputName(graph, source.id, 0)).toBe(source.outputs[0].name)
+    expect(nameOf(graph, source, 0)).toBe(source.outputs[0].name)
   })
 
   it('adds and connects a node whose output has no name, leaving it unnamed', () => {
@@ -109,12 +121,12 @@ describe('named outputs', () => {
     connectWithHiddenLink(
       createHost(),
       graph,
-      { nodeId: reroute.id, slot: 0 },
-      { nodeId: target.id, slot: 0 }
+      { node: reroute, slot: 0 },
+      { node: target, slot: 0 }
     )
 
     expect(inputLink(graph, target.id, 0)?.origin_id).toBe(reroute.id)
-    expect(getOutputName(graph, reroute.id, 0)).toBeUndefined()
+    expect(nameOf(graph, reroute, 0)).toBeUndefined()
   })
 
   it('keeps a separate name for each output of a node that repeats a slot name', () => {
@@ -123,10 +135,10 @@ describe('named outputs', () => {
     for (const output of node.outputs) output.name = 'IMAGE'
     const host = createHost()
 
-    setOutputName(host, graph, { nodeId: node.id, slot: 0 }, 'first')
-    setOutputName(host, graph, { nodeId: node.id, slot: 1 }, 'second')
+    setOutputName(host, graph, { node: node, slot: 0 }, 'first')
+    setOutputName(host, graph, { node: node, slot: 1 }, 'second')
 
-    expect([0, 1].map((slot) => getOutputName(graph, node.id, slot))).toEqual([
+    expect([0, 1].map((slot) => nameOf(graph, node, slot))).toEqual([
       'first',
       'second'
     ])
@@ -142,9 +154,9 @@ describe('named outputs', () => {
     const a = createTestNode(graph, ['MODEL'])
     const b = createTestNode(graph, ['MODEL'])
     const host = createHost()
-    const output = { nodeId: source.id, slot: 0 }
-    connectWithHiddenLink(host, graph, output, { nodeId: a.id, slot: 0 })
-    connectWithHiddenLink(host, graph, output, { nodeId: b.id, slot: 0 })
+    const output = { node: source, slot: 0 }
+    connectWithHiddenLink(host, graph, output, { node: a, slot: 0 })
+    connectWithHiddenLink(host, graph, output, { node: b, slot: 0 })
     const labelled = inputLink(graph, b.id, 0)
     assert.exists(labelled)
     useLinkPresentationStore().patch(graphScopeOf(graph), labelled.id, {
@@ -156,7 +168,7 @@ describe('named outputs', () => {
     expect(badgeTexts(graph)).toEqual(new Set(['backbone', 'custom']))
   })
 
-  it('groups outputs labelled alike under the label, one entry per node, and offers only type-compatible outputs', () => {
+  it('groups outputs labelled alike under the label, one entry per output, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
     const latent = createTestNode(graph, [], ['LATENT'], 'Latent')
@@ -165,21 +177,15 @@ describe('named outputs', () => {
     const target = createTestNode(graph, ['MODEL,LATENT'], [], 'Sampler')
     const host = createHost()
     for (const node of [first, latent])
-      setOutputName(host, graph, { nodeId: node.id, slot: 0 }, 'model')
+      setOutputName(host, graph, { node: node, slot: 0 }, 'model')
     const second = first.clone()
     assert.exists(second)
     second.title = 'Loader B'
     graph.add(second)
-    setOutputName(host, graph, { nodeId: any.id, slot: 0 }, 'wild')
-    setOutputName(host, graph, { nodeId: clip.id, slot: 0 }, 'text')
+    setOutputName(host, graph, { node: any, slot: 0 }, 'wild')
+    setOutputName(host, graph, { node: clip, slot: 0 }, 'text')
 
-    const picker = getNamedOutputPicker(
-      graph,
-      { nodeId: target.id, slot: 0 },
-      () => {}
-    )
-
-    expect(labels(picker)).toEqual([
+    expect(pickerLabels(graph, target, 'input')).toEqual([
       {
         model: [
           `Latent #${latent.id}`,
@@ -198,17 +204,13 @@ describe('named outputs', () => {
     connectWithHiddenLink(
       createHost(),
       graph,
-      { nodeId: source.id, slot: 0 },
-      { nodeId: target.id, slot: 2 }
+      { node: source, slot: 0 },
+      { node: target, slot: 2 }
     )
 
-    const picker = getInputTargetPicker(
-      graph,
-      { nodeId: source.id, slot: 0 },
-      () => {}
-    )
-
-    expect(labels(picker)).toEqual([{ [`T #${target.id}`]: ['input_0'] }])
+    expect(pickerLabels(graph, source, 'output')).toEqual([
+      { [`T #${target.id}`]: ['input_0'] }
+    ])
   })
 
   it.for([0.4, 1])(
@@ -216,12 +218,7 @@ describe('named outputs', () => {
     (version) => {
       const graph = new LGraph()
       const source = createTestNode(graph, [], ['MODEL'])
-      setOutputName(
-        createHost(),
-        graph,
-        { nodeId: source.id, slot: 0 },
-        'backbone'
-      )
+      setOutputName(createHost(), graph, { node: source, slot: 0 }, 'backbone')
 
       const restored = new LGraph()
       restored.configure(
@@ -230,19 +227,16 @@ describe('named outputs', () => {
         )
       )
 
-      expect(getOutputName(restored, source.id, 0)).toBe('backbone')
+      const node = restored.getNodeById(source.id)
+      assert.exists(node)
+      expect(nameOf(restored, node)).toBe('backbone')
     }
   )
 
   it('copies output names with their node, keeping the label and suffixing the name apart from every same-type name', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'])
-    setOutputName(
-      createHost(),
-      graph,
-      { nodeId: source.id, slot: 0 },
-      'backbone'
-    )
+    setOutputName(createHost(), graph, { node: source, slot: 0 }, 'backbone')
     const copy = source.clone()
     assert.exists(copy)
     graph.add(copy)
@@ -258,7 +252,7 @@ describe('named outputs', () => {
     ).toEqual([
       { output_0: { name: 'backbone', label: 'backbone' } },
       { output_0: { name: 'backbone#1', label: 'backbone' } },
-      { output_0: { name: 'backbone#1#1', label: 'backbone' } }
+      { output_0: { name: 'backbone#2', label: 'backbone' } }
     ])
   })
 
@@ -271,19 +265,14 @@ describe('named outputs', () => {
       createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
     )
     const host = createHost()
-    setOutputName(host, graph, { nodeId: first.id, slot: 0 }, 'clip_one')
-    setOutputName(
-      host,
-      graph,
-      { nodeId: second.id, slot: 0 },
-      'clip_the_second'
-    )
+    setOutputName(host, graph, { node: first, slot: 0 }, 'clip_one')
+    setOutputName(host, graph, { node: second, slot: 0 }, 'clip_the_second')
     encoders.forEach((encoder, index) =>
       connectWithHiddenLink(
         host,
         graph,
-        { nodeId: (index < 2 ? first : second).id, slot: 0 },
-        { nodeId: encoder.id, slot: 0 }
+        { node: index < 2 ? first : second, slot: 0 },
+        { node: encoder, slot: 0 }
       )
     )
     const events: string[] = []
@@ -291,7 +280,7 @@ describe('named outputs', () => {
     setOutputName(
       createHost(events),
       graph,
-      { nodeId: third.id, slot: 0 },
+      { node: third, slot: 0 },
       'clip_one'
     )
 
@@ -316,10 +305,92 @@ describe('named outputs', () => {
       { origin: second.id, presentation: { hidden: true } }
     ])
     expect(
-      [first, second, third].map((node) => getOutputName(graph, node.id, 0))
+      [first, second, third].map((node) => nameOf(graph, node, 0))
     ).toEqual([undefined, 'clip_the_second', 'clip_one'])
     expect(first.outputs[0].links ?? []).toEqual([])
     expect(events).toEqual(['before', 'after'])
+  })
+
+  it('rebinds a name to an output without a slot name, leaving links that would connect its node to itself', () => {
+    const graph = new LGraph()
+    const holder = createTestNode(graph, [], ['CLIP'], 'Holder')
+    const reroute = createTestNode(graph, ['CLIP'], ['CLIP'], 'Reroute')
+    reroute.outputs[0].name = ''
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encode')
+    const host = createHost()
+    setOutputName(host, graph, { node: holder, slot: 0 }, 'clip')
+    for (const target of [reroute, encoder])
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: holder, slot: 0 },
+        { node: target, slot: 0 }
+      )
+
+    setOutputName(host, graph, { node: reroute, slot: 0 }, 'clip')
+
+    expect(
+      [reroute, encoder].map((node) => inputLink(graph, node.id, 0)?.origin_id)
+    ).toEqual([holder.id, reroute.id])
+    expect([holder, reroute].map((node) => nameOf(graph, node))).toEqual([
+      undefined,
+      'clip'
+    ])
+  })
+
+  it('keeps output names on their slots when an output slot is renamed', () => {
+    const graph = new LGraph()
+    const node = createTestNode(graph, [], ['MODEL', 'MODEL'])
+    setOutputName(createHost(), graph, { node, slot: 1 }, 'second')
+
+    renameOutputSlot(node, 1, '')
+    const unnamed = [0, 1].map((slot) => nameOf(graph, node, slot))
+    renameOutputSlot(node, 1, 'output_0')
+
+    expect(unnamed).toEqual([undefined, 'second'])
+    expect([0, 1].map((slot) => nameOf(graph, node, slot))).toEqual([
+      undefined,
+      'second'
+    ])
+    expect(node.serialize().properties?.outputNames).toEqual({
+      'output_0#1': { name: 'second', label: 'second' }
+    })
+  })
+
+  it('keeps the name on an output while a link showing it stays behind after a shift-drop', () => {
+    const graph = new LGraph()
+    const from = createTestNode(graph, [], ['CLIP'], 'From')
+    const relay = createTestNode(graph, ['CLIP'], ['CLIP'], 'Relay')
+    relay.pos = [0, 400]
+    relay.updateArea()
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encode')
+    const host = createHost()
+    setOutputName(host, graph, { node: from, slot: 0 }, 'clip')
+    for (const target of [relay, encoder])
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: from, slot: 0 },
+        { node: target, slot: 0 }
+      )
+    const connector = new LinkConnector(() => {})
+
+    connector.moveOutputLink(graph, from, from.outputs[0])
+    connector.dropLinks(
+      graph,
+      createMockCanvasPointerEvent(
+        relay.pos[0] + relay.size[0] - 8,
+        relay.pos[1] + 16
+      )
+    )
+
+    expect(
+      [relay, encoder].map((node) => inputLink(graph, node.id, 0)?.origin_id)
+    ).toEqual([from.id, relay.id])
+    expect([from, relay].map((node) => nameOf(graph, node))).toEqual([
+      'clip',
+      undefined
+    ])
   })
 
   it.for([
@@ -353,13 +424,13 @@ describe('named outputs', () => {
         createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
       )
       const host = createHost()
-      setOutputName(host, graph, { nodeId: from.id, slot: 0 }, 'clip_one')
+      setOutputName(host, graph, { node: from, slot: 0 }, 'clip_one')
       for (const encoder of encoders)
         connectWithHiddenLink(
           host,
           graph,
-          { nodeId: from.id, slot: 0 },
-          { nodeId: encoder.id, slot: 0 }
+          { node: from, slot: 0 },
+          { node: encoder, slot: 0 }
         )
       const linkIds = encoders.map((encoder) => {
         const link = inputLink(graph, encoder.id, 0)
@@ -388,9 +459,7 @@ describe('named outputs', () => {
           return origin === to.id ? 'to' : origin === from.id ? 'from' : origin
         })
       ).toEqual(origins)
-      expect(
-        [from, to].map((node) => getOutputName(graph, node.id, 0))
-      ).toEqual(names)
+      expect([from, to].map((node) => nameOf(graph, node, 0))).toEqual(names)
     }
   )
 })

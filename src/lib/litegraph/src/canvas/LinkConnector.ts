@@ -404,12 +404,6 @@ export class LinkConnector {
             LinkDirection.RIGHT
           )
 
-          if (linkIds)
-            renderLink.carriesOutputName =
-              !useLinkPresentationStore().getPresentation(
-                graphScopeOf(node.graph),
-                link.id
-              )?.label
           const mayContinue = this.events.dispatch(
             'before-move-output',
             renderLink
