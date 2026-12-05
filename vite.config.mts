@@ -562,6 +562,7 @@ export default defineConfig({
             root: import.meta.dirname,
             entry: 'index.html',
             page: 'lite.html',
+            startupModules: ['src/bootstrap.ts', 'src/main.ts'],
             lazyModules: [
               'src/platform/cloud/onboarding/onboardingCloudRoutes.ts',
               'src/platform/cloud/onboarding/components/CloudLayoutView.vue',

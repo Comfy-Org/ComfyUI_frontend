@@ -13,6 +13,7 @@ interface BundleChunk {
   facadeModuleId: string | null
   moduleIds: readonly string[]
   imports: readonly string[]
+  dynamicImports: readonly string[]
   viteMetadata?: { importedCss: ReadonlySet<string> }
 }
 
@@ -27,6 +28,7 @@ interface LiteAppFilesOptions {
   root: string
   entry: string
   page: string
+  startupModules: readonly string[]
   lazyModules: readonly string[]
 }
 
@@ -37,6 +39,7 @@ function isChunk(output: BundleChunk | BundleAsset): output is BundleChunk {
 export function appFiles(
   bundle: Bundle,
   entry: string,
+  startupModules: readonly string[],
   lazyModules: readonly string[]
 ): string[] {
   const chunks = Object.values(bundle).filter(isChunk)
@@ -45,11 +48,13 @@ export function appFiles(
     (chunk) => chunk.isEntry && chunk.facadeModuleId === entry
   )
   if (!entryChunk) throw new Error(`No entry chunk for ${entry}`)
-  const lazyChunks = lazyModules.map((id) => {
+  const chunkHolding = (id: string) => {
     const chunk = chunks.find((candidate) => candidate.moduleIds.includes(id))
     if (!chunk) throw new Error(`No chunk holds ${id}`)
     return chunk
-  })
+  }
+  const startupChunks = startupModules.map(chunkHolding)
+  const lazyChunks = lazyModules.map(chunkHolding)
 
   const files = new Set<string>()
   const visited = new Set<string>()
@@ -64,6 +69,13 @@ export function appFiles(
     }
   }
   visit(entryChunk)
+  startupChunks.forEach((chunk) => {
+    visit(chunk)
+    for (const fileName of chunk.dynamicImports) {
+      const imported = byFileName.get(fileName)
+      if (imported) visit(imported)
+    }
+  })
   lazyChunks.forEach(visit)
   return [...files].filter((file) => APP_FILE.test(file))
 }
@@ -73,6 +85,7 @@ export function liteAppFiles(options: LiteAppFilesOptions): Plugin {
     normalizePath(path.resolve(options.root, file))
   const entry = resolveId(options.entry)
   const page = resolveId(options.page)
+  const startupModules = options.startupModules.map(resolveId)
   const lazyModules = options.lazyModules.map(resolveId)
   let base = '/'
   return {
@@ -85,7 +98,12 @@ export function liteAppFiles(options: LiteAppFilesOptions): Plugin {
       order: 'post',
       handler(_html, ctx) {
         if (!ctx.bundle || normalizePath(ctx.filename) !== page) return
-        const files = appFiles(ctx.bundle, entry, lazyModules)
+        const files = appFiles(
+          ctx.bundle,
+          entry,
+          startupModules,
+          lazyModules
+        )
         return [
           {
             tag: 'script',
