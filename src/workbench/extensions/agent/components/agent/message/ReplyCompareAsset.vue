@@ -164,7 +164,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
         variant="overlay-white"
         size="icon"
         data-testid="reply-compare-inspect"
-        class="absolute top-1.5 right-1.5 rounded-full shadow-sm"
+        class="absolute top-1.5 right-1.5"
         :aria-label="t('agent.compare.inspect')"
         @click="emit('inspect')"
       >
