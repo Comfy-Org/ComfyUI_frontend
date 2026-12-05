@@ -272,10 +272,16 @@ export class LinkVisibilityHelper {
   }
 
   async isNodeCenteredInView(nodeId: NodeId): Promise<boolean> {
-    return this.comfyPage.page.evaluate((nodeId) => {
+    return this.comfyPage.page.evaluate(async (nodeId) => {
       const canvas = window.app!.canvas
       const node = canvas.graph?.getNodeById(nodeId)
       if (!node) return false
+      const camera = () =>
+        [canvas.ds.scale, canvas.ds.offset[0], canvas.ds.offset[1]].join()
+      const before = camera()
+      for (let frame = 0; frame < 2; frame++)
+        await new Promise(requestAnimationFrame)
+      if (camera() !== before) return false
       const [x, y] = canvas.ds.convertOffsetToCanvas([
         node.pos[0] + node.size[0] / 2,
         node.pos[1] + node.size[1] / 2
