@@ -863,12 +863,6 @@ export const useExecutionStore = defineStore('execution', () => {
     )
   }
 
-  function recordCompletedWorkflow() {
-    const settingStore = useSettingStore()
-    if (settingStore.get(AGENT_COMPLETED_WORKFLOW_SETTING_ID)) return
-    void settingStore.set(AGENT_COMPLETED_WORKFLOW_SETTING_ID, true)
-  }
-
   function handleExecutionSuccess(e: CustomEvent<ExecutionSuccessWsMessage>) {
     const jobId = e.detail.prompt_id
     pendingExecutionErrorsByJobId.delete(jobId)
@@ -882,7 +876,7 @@ export const useExecutionStore = defineStore('execution', () => {
       telemetry?.trackExecutionSuccess({
         jobId
       })
-      recordCompletedWorkflow()
+      void useSettingStore().set(AGENT_COMPLETED_WORKFLOW_SETTING_ID, true)
       if (queuedJob.shareId) {
         telemetry?.trackSharedWorkflowRun({
           job_id: jobId,
