@@ -380,8 +380,6 @@ function scanInline(tokens: InlineToken[] | undefined): InlineScan | null {
   return combined.assets.length ? combined : null
 }
 
-// A bare lone image link keeps FE-1328's link contract; image syntax, labeled
-// lines, non-image singles, and any multiple become the DES-530 asset treatment.
 function selectAssets(scan: InlineScan): ReplyAsset[] | null {
   const { assets, previewSingleImage } = scan
   if (assets.length > 1 || previewSingleImage) return assets
