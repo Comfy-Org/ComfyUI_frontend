@@ -50,14 +50,14 @@ const assetsApiParityFixture = base.extend<{ assetApiRequests: URL[] }>({
 export const test = mergeTests(comfyPageFixture, assetsApiParityFixture)
 
 export function expectSharedQueryContract(requests: URL[]) {
-  const outputRequest = requests.find((url) =>
-    url.searchParams.get('tags_any')?.includes('output')
+  const outputRequest = requests.find(
+    (url) => url.searchParams.get('tags_any') === 'output,temp'
   )
   const inputRequest = requests.find(
     (url) => url.searchParams.get('tags_any') === 'input'
   )
-  expect(outputRequest?.searchParams.get('tags_any')).toBe('output,temp')
+  expect(outputRequest).toBeDefined()
   expect(outputRequest?.searchParams.get('tags_none')).toBe('missing')
-  expect(inputRequest?.searchParams.get('tags_any')).toBe('input')
+  expect(inputRequest).toBeDefined()
   expect(inputRequest?.searchParams.get('tags_none')).toBe('missing')
 }
