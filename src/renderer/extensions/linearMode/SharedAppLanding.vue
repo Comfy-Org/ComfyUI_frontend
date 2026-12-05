@@ -131,8 +131,8 @@ async function run() {
       <div
         :class="
           cn(
-            'mt-2 px-2 [&_[data-part=socket-row]]:hidden [&_textarea]:min-h-40',
-            guest && '[&_[data-widget-type=combo]]:hidden'
+            'mt-2 px-2 **:data-[part=socket-row]:hidden [&_textarea]:min-h-40',
+            guest && '**:data-[widget-type=combo]:hidden'
           )
         "
         data-testid="shared-app-landing-inputs"

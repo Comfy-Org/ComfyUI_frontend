@@ -8,7 +8,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { fromAny } from '@total-typescript/shoehorn'
 
-import SharedAppLanding from '@/platform/cloud/signedOutPreview/SharedAppLanding.vue'
+import SharedAppLanding from '@/renderer/extensions/linearMode/SharedAppLanding.vue'
 import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 
 const state = vi.hoisted(() => ({

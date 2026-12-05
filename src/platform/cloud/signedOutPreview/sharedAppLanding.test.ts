@@ -315,9 +315,7 @@ describe('the draft kept across sign-up', () => {
     graph.nodes = [signedInNode]
 
     expect(holdSplashForLanding()).toBe(true)
-    expect(openSharedAppLanding(payload(), { returningGuest: true })).toBe(
-      true
-    )
+    expect(openSharedAppLanding(payload(), { returningGuest: true })).toBe(true)
     expect(useSharedAppLanding().value?.shareId).toBe('share1')
     expect(promptWidget(signedInNode)?.value).toBe('a glowing mouse')
   })
