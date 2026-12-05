@@ -75,7 +75,10 @@ const test = comfyPageFixture.extend<{
       await page.route(contentPattern, (route) =>
         route.fulfill({ contentType: 'image/png', body: transparentPng })
       )
-      await mockViewFiles(page, { [PREVIEW_FILENAME]: {} })
+      await mockViewFiles(page, {
+        [PREVIEW_FILENAME]: {},
+        [IMAGE_ASSET.name]: {}
+      })
       await use()
       await page.unroute(contentPattern)
       await page.unroute(pattern)
