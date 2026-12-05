@@ -2498,7 +2498,7 @@ export const useAgentConversationStore = defineStore(
         )
         entry.transport.settle()
         entry.transport.dispose()
-        turnWaitProgress.delete(turnId)
+        turnWaitProgress.delete(entry.messageId)
         backgroundTurns.delete(turnId)
       }
     }

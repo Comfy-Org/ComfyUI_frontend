@@ -1709,8 +1709,9 @@ describe('AgentPanel turn wait notice', () => {
         thread_id: 'th-1',
         turn_id: 'server-turn-1',
         role: 'user',
+        seq: 1,
         content: { text: 'Build a workflow' },
-        status: 'completed',
+        status: 'complete',
         created_at: '2026-01-01T00:00:00Z'
       },
       {
@@ -1718,6 +1719,7 @@ describe('AgentPanel turn wait notice', () => {
         thread_id: 'th-1',
         turn_id: 'server-turn-1',
         role: 'assistant',
+        seq: 2,
         content: {},
         status: 'streaming',
         created_at: '2026-01-01T00:00:01Z'
