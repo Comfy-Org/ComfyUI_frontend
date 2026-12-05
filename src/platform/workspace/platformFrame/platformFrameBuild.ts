@@ -78,6 +78,19 @@ export function startFollowing(
   }
 }
 
+/** A repeated start for the release already followed keeps when it started and whether it was adopted. */
+export function keepStartOf(
+  current: FollowedBuild | null,
+  started: FollowedBuild
+): FollowedBuild {
+  if (current?.releaseId !== started.releaseId) return started
+  return {
+    ...started,
+    startedAt: current.startedAt,
+    ...(current.adopted ? { adopted: true } : {})
+  }
+}
+
 export function listedBuildStage(
   deployment: ListedDeployment
 ): BuildStage | null {

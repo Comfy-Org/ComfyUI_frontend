@@ -619,7 +619,7 @@ describe('ErrorGroupList selection emphasis', () => {
   })
 
   describe('while a first Custom Build runs from Comfy Cloud', () => {
-    const firstBuild: FollowedBuild = {
+    const firstBuild = (): FollowedBuild => ({
       kind: 'new',
       buildId: 'build-9',
       accountId: 'uid-ana',
@@ -633,11 +633,11 @@ describe('ErrorGroupList selection emphasis', () => {
       stage: 'building',
       progress: { step: 3, of: 7 },
       startedAt: Date.now()
-    }
+    })
 
     it('shows the build progress and links to it on Platform in place of Set up a Custom Build', () => {
       const pinia = showMissingCustomNodesOnComfyCloud()
-      usePlatformFrameStore(pinia).build = firstBuild
+      usePlatformFrameStore(pinia).build = firstBuild()
       renderList(pinia)
 
       const actions = screen.getByTestId('errors-summary-custom-deployment')
@@ -665,7 +665,7 @@ describe('ErrorGroupList selection emphasis', () => {
         goneDefaultDeploymentId: null,
         buildsVisible: true
       }
-      usePlatformFrameStore(pinia).build = firstBuild
+      usePlatformFrameStore(pinia).build = firstBuild()
       renderList(pinia)
 
       expect(
@@ -675,7 +675,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
     it('keeps the first build row once the editor parked that build', () => {
       const pinia = showMissingCustomNodesOnComfyCloud()
-      usePlatformFrameStore(pinia).parkedBuilds = [firstBuild]
+      usePlatformFrameStore(pinia).parkedBuilds = [firstBuild()]
       renderList(pinia)
 
       expect(
@@ -683,9 +683,21 @@ describe('ErrorGroupList selection emphasis', () => {
       ).toBeInTheDocument()
     })
 
+    it('shows no first build row for a parked build with no deployment yet', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).parkedBuilds = [
+        { ...firstBuild(), deploymentId: '' }
+      ]
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+    })
+
     it('shows no first build row for a build the editor adopted from the deployment list', () => {
       const pinia = showMissingCustomNodesOnComfyCloud()
-      usePlatformFrameStore(pinia).build = { ...firstBuild, adopted: true }
+      usePlatformFrameStore(pinia).build = { ...firstBuild(), adopted: true }
       renderList(pinia)
 
       expect(
@@ -698,7 +710,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
     it('shows no first build row once the build finished', () => {
       const pinia = showMissingCustomNodesOnComfyCloud()
-      usePlatformFrameStore(pinia).build = { ...firstBuild, stage: 'failed' }
+      usePlatformFrameStore(pinia).build = { ...firstBuild(), stage: 'failed' }
       renderList(pinia)
 
       expect(

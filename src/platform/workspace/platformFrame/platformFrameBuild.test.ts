@@ -8,6 +8,7 @@ import {
   forgetBuild,
   isInFlight,
   keepBuild,
+  keepStartOf,
   readKeptBuild,
   startFollowing
 } from './platformFrameBuild'
@@ -67,6 +68,27 @@ describe('startFollowing', () => {
       previousReleaseId: null,
       previousVersion: null
     })
+  })
+})
+
+describe('keepStartOf', () => {
+  const earlier = {
+    ...following(),
+    startedAt: NOW - 5 * 60_000,
+    adopted: true as const
+  }
+
+  it('keeps when the build started and that it was adopted when the frame starts the same release again', () => {
+    expect(keepStartOf(earlier, following())).toMatchObject({
+      startedAt: NOW - 5 * 60_000,
+      adopted: true
+    })
+  })
+
+  it('starts fresh for another release', () => {
+    expect(keepStartOf({ ...earlier, releaseId: 'r-9' }, following())).toEqual(
+      following()
+    )
   })
 })
 

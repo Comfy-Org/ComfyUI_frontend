@@ -711,11 +711,12 @@ const offersCustomDeployment = computed(
     filteredGroups.value.some((group) => group.type === 'missing_node')
 )
 const runningFirstBuild = useRunningBuild(
-  (build) =>
+  (build, followed) =>
     isCloud &&
     bootDeployment.value === null &&
     build.kind === 'new' &&
-    !build.adopted
+    !build.adopted &&
+    (followed || build.deploymentId !== '')
 )
 const firstBuild = computed(() =>
   filteredGroups.value.some((group) => group.type === 'missing_node')
