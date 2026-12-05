@@ -2,22 +2,14 @@ import { fireEvent, render, screen } from '@testing-library/vue'
 import { defineComponent } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IColorWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetColorPicker from './WidgetColorPicker.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
-const WidgetLayoutFieldStub = defineComponent({
-  name: 'WidgetLayoutField',
-  props: {
-    widget: { type: Object, default: () => ({}) }
-  },
-  template:
-    '<div data-testid="layout-field" :data-widget-name="widget.name"><slot /></div>'
-})
-
-const ColorPickerStub = defineComponent({
-  name: 'ColorPicker',
+const AppColorPickerStub = defineComponent({
+  name: 'AppColorPicker',
   props: {
     modelValue: { type: String, default: '' },
     alpha: { type: Boolean, default: true }
@@ -34,31 +26,28 @@ const ColorPickerStub = defineComponent({
 describe('WidgetColorPicker Value Binding', () => {
   const createColorWidget = (
     value: string | number = '#000000',
-    options: Record<string, unknown> = {},
-    callback?: (value: string | number) => void
+    options: IColorWidgetOptions = {}
   ) =>
-    createMockWidget({
+    registerTestWidget({
       value,
       name: 'test_color_picker',
       type: 'color',
-      options,
-      callback
+      options
     })
 
   const renderComponent = (
-    widget: SimplifiedWidget<string | number>,
+    widgetId: WidgetId,
     modelValue: string | number,
     extraProps: Record<string, unknown> = {}
   ) => {
     return render(WidgetColorPicker, {
       global: {
         stubs: {
-          ColorPicker: ColorPickerStub,
-          WidgetLayoutField: WidgetLayoutFieldStub
+          AppColorPicker: AppColorPickerStub
         }
       },
       props: {
-        widget,
+        widgetId,
         modelValue,
         ...extraProps
       }
@@ -77,19 +66,6 @@ describe('WidgetColorPicker Value Binding', () => {
       await fireEvent.update(input, '#00ff00')
 
       expect(onUpdateModelValue).toHaveBeenCalledWith('#00ff00')
-    })
-
-    it('handles missing callback gracefully', async () => {
-      const onUpdateModelValue = vi.fn()
-      const widget = createColorWidget('#000000', {}, undefined)
-      renderComponent(widget, '#000000', {
-        'onUpdate:modelValue': onUpdateModelValue
-      })
-
-      const input = screen.getByTestId('color-picker-input')
-      await fireEvent.update(input, '#ff00ff')
-
-      expect(onUpdateModelValue).toHaveBeenCalledWith('#ff00ff')
     })
 
     it('round-trips integer-backed colors including zero', async () => {
@@ -111,39 +87,14 @@ describe('WidgetColorPicker Value Binding', () => {
     })
   })
 
-  describe('Component Rendering', () => {
-    it('renders color picker component', () => {
-      const widget = createColorWidget('#ff0000')
-      renderComponent(widget, '#ff0000')
-
-      expect(screen.getByTestId('color-picker-input')).toBeInTheDocument()
-    })
-
-    it('renders layout field wrapper', () => {
-      const widget = createColorWidget('#ff0000')
-      renderComponent(widget, '#ff0000')
-
-      expect(screen.getByTestId('layout-field')).toBeInTheDocument()
-    })
-  })
-
   describe('Widget Layout Integration', () => {
-    it('passes widget to layout field', () => {
+    it('labels the layout field with the widget name', () => {
       const widget = createColorWidget('#ff0000')
       renderComponent(widget, '#ff0000')
 
-      const layoutField = screen.getByTestId('layout-field')
-      expect(layoutField.getAttribute('data-widget-name')).toBe(
+      expect(screen.getByTestId('widget-layout-field-label')).toHaveTextContent(
         'test_color_picker'
       )
-    })
-
-    it('maintains proper component structure', () => {
-      const widget = createColorWidget('#ff0000')
-      renderComponent(widget, '#ff0000')
-
-      expect(screen.getByTestId('layout-field')).toBeInTheDocument()
-      expect(screen.getByTestId('color-picker-input')).toBeInTheDocument()
     })
   })
 

@@ -1,0 +1,117 @@
+{
+  "id": "job-queue",
+  "capability": "Job queue",
+  "description": "Queued and historical jobs: reusable job protocols and immutable task projection in api-client, with connected queue state, caching, presentation, scheduling, recovery, submission, and registry contributions in the application. Execution routing, shared output contracts, media URLs, authentication, subscription gates, and shell positioning have separate owners.",
+  "modules": [
+    {
+      "path": "packages/api-client/src/jobs/**"
+    },
+    {
+      "path": "src/platform/queue/**"
+    }
+  ],
+  "publicEntryPoints": [
+    "packages/api-client/src/jobs/fetchJobs.ts",
+    "packages/api-client/src/jobs/jobTypes.ts",
+    "packages/api-client/src/jobs/taskItem.ts",
+    "src/platform/queue/commands/useQueueCommands.ts",
+    "src/platform/queue/components/QueueControls.vue",
+    "src/platform/queue/components/QueueInlineProgress.vue",
+    "src/platform/queue/components/QueueInlineProgressSummary.vue",
+    "src/platform/queue/components/QueueNotificationBannerHost.vue",
+    "src/platform/queue/components/QueueProgressOverlay.vue",
+    "src/platform/queue/components/run/ComfyQueueButton.vue",
+    "src/platform/queue/composables/useQueueFeatureFlags.ts",
+    "src/platform/queue/legacy/ComfyList.ts",
+    "src/platform/queue/legacy/types.ts",
+    "src/platform/queue/presentation/queueDisplay.ts",
+    "src/platform/queue/runtime/autoQueueService.ts",
+    "src/platform/queue/runtime/legacyAutoQueue.ts",
+    "src/platform/queue/runtime/useQueuePolling.ts",
+    "src/platform/queue/runtime/useReconnectQueueRefresh.ts",
+    "src/platform/queue/services/jobOutputCache.ts",
+    "src/platform/queue/settings/queueSettings.ts",
+    "src/platform/queue/sidebar/useJobHistorySidebarTab.ts",
+    "src/platform/queue/stores/jobModelDownloadStore.ts",
+    "src/platform/queue/stores/queueSettingsStore.ts",
+    "src/platform/queue/stores/queueStore.ts",
+    "src/platform/queue/submission/queueSubmission.ts"
+  ],
+  "characterizationScenarios": [
+    {
+      "name": "Jobs client fetches queue, history pages, details, and assets with schema validation",
+      "checks": ["packages/api-client/src/jobs/fetchJobs.test.ts"]
+    },
+    {
+      "name": "Queue store merges running, pending, and history jobs and reloads their workflows",
+      "checks": [
+        "src/platform/queue/stores/queueStore.test.ts",
+        "src/platform/queue/actions/loadJobWorkflow.test.ts",
+        "src/platform/queue/runtime/useQueuePolling.test.ts"
+      ]
+    },
+    {
+      "name": "Job list groups, filters, estimates, and exposes job menu actions",
+      "checks": [
+        "src/platform/queue/composables/useJobList.test.ts",
+        "src/platform/queue/composables/jobTabs.test.ts",
+        "src/platform/queue/composables/useJobMenu.test.ts",
+        "src/platform/queue/composables/useQueueEstimates.test.ts",
+        "src/platform/queue/composables/useJobErrorReporting.test.ts"
+      ]
+    },
+    {
+      "name": "Queue overlay, notification banners, and progress render active and finished jobs",
+      "checks": [
+        "src/platform/queue/components/QueueProgressOverlay.test.ts",
+        "src/platform/queue/composables/useQueueNotificationBanners.test.ts",
+        "src/platform/queue/components/job/JobAssetsList.test.ts"
+      ]
+    },
+    {
+      "name": "Actionbar run button queues prompts with batch count and run modes and shows queue progress",
+      "checks": [
+        "src/components/actionbar/ComfyActionbar.test.ts",
+        "src/platform/queue/components/run/ComfyQueueButton.test.ts",
+        "src/platform/auth/components/LocalRunButtonWrapper.test.ts",
+        "src/platform/queue/components/run/BatchCountEdit.test.ts"
+      ]
+    },
+    {
+      "name": "Auto-queue requeues on change or instant mode and respects the partner-node run gate",
+      "checks": ["src/platform/queue/runtime/autoQueueService.test.ts"]
+    },
+    {
+      "name": "Job detail, outputs, assets, and workflows are fetched and cached per job",
+      "checks": [
+        "src/platform/queue/services/jobOutputCache.test.ts",
+        "packages/api-client/src/jobs/workflow.test.ts"
+      ]
+    },
+    {
+      "name": "Job display state, reconnect refresh, and job-history sidebar registration follow queue state",
+      "checks": [
+        "src/platform/queue/presentation/queueDisplay.test.ts",
+        "src/platform/queue/runtime/useReconnectQueueRefresh.test.ts",
+        "src/platform/queue/sidebar/useJobHistorySidebarTab.test.ts",
+        "src/platform/queue/stores/queueStore.test.ts"
+      ]
+    },
+    {
+      "name": "Submission preserves per-instance concurrency, extension callbacks, legacy transitions, and lifecycle cleanup",
+      "checks": [
+        "src/scripts/app.test.ts",
+        "src/scripts/ui.setStatus.test.ts",
+        "src/platform/queue/runtime/autoQueueService.test.ts"
+      ]
+    }
+  ],
+  "adrs": ["docs/adr/QUEUE-0057-job-models-and-application-coordination.md"],
+  "compatibilityPromises": [
+    "Package job modules depend only on package contracts. App consumers use package export subpaths, while caching and graph effects remain in app integration.",
+    "Pinia store IDs, settings IDs, command IDs, telemetry names, sidebar registration, and extension-facing app.queuePrompt overloads retain their behavior.",
+    "Submission remains per-instance and preserves pending-request LIFO order, concurrent enqueue-then-false results, per-batch widget callbacks, captured workflow metadata, and completed batch event counts.",
+    "Legacy queue DOM and modern queue views retain their distinct workflow restoration and auto-queue policies."
+  ],
+  "deepImports": "enforced"
+}

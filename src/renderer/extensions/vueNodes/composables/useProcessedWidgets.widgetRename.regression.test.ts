@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const GRAPH_ID = 'graph-widget-rename'
 
 const noopUi = {
-  getTooltipConfig: () => ({}),
+  getTooltipText: () => '',
   handleNodeRightClick: () => {}
 }
 
@@ -42,7 +42,7 @@ function renderedWidgetNames(graph: LGraph, node: LGraphNode): string[] {
     isGraphReady: true,
     rootGraph: graph,
     ui: noopUi
-  }).map((w) => w.simplified.name)
+  }).map((w) => w.name)
 }
 
 describe('widget rename after registration (#15600)', () => {
@@ -141,6 +141,16 @@ describe('widget rename after registration (#15600)', () => {
     expect(renderedWidgetNames(graph, node)).toEqual(['first', 'second'])
   })
 
+  it('renders a widget added without a name once it is named', () => {
+    const { graph, node, widget } = setup('')
+    widget.value = true
+    expect(renderedWidgetNames(graph, node)).toEqual([])
+
+    widget.name = 'Enable Empty Image'
+
+    expect(renderedWidgetNames(graph, node)).toEqual(['Enable Empty Image'])
+  })
+
   it('carries the widget value across a rename', () => {
     const { graph, node, widget } = setup('Original')
     widget.value = 'carried'
@@ -167,6 +177,6 @@ describe('widget rename after registration (#15600)', () => {
       ui: noopUi
     })
     expect(rendered).toHaveLength(1)
-    expect(rendered[0].simplified.value).toBe('carried')
+    expect(rendered[0].value).toBe('carried')
   })
 })

@@ -1,26 +1,22 @@
-// @vitest-environment jsdom
-import type { ComfyApp } from '@/scripts/app'
-import { useReleaseStore } from '../common/releaseStore'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 beforeEach(() => {
   Object.assign(useReleaseStore(), {
     recentRelease: null as ReleaseNote | null
   })
   Object.assign(useReleaseStore(), { shouldShowPopup: false })
   vi.mocked(useReleaseStore().handleWhatsNewSeen).mockResolvedValue(undefined)
+  vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   Object.assign(useReleaseStore(), { releases: [] as ReleaseNote[] })
   vi.mocked(useReleaseStore().fetchReleases).mockResolvedValue(undefined)
 })
-// dompurify is inert under happy-dom — see the tripwire note in
-// vitest.setup.ts (capricorn86/happy-dom#2182, FE-1189).
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import Button from '@/components/ui/button/Button.vue'
-import PrimeVue from 'primevue/config'
+import Button from '@comfyorg/design-system/button/Button'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { ReleaseNote } from '../common/releaseService'
+import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import WhatsNewPopup from './WhatsNewPopup.vue'
 
 vi.hoisted(() => {
@@ -68,10 +64,7 @@ vi.mock(import('@/utils/markdownRendererUtil'), () => ({
   renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`)
 }))
 
-vi.mock(import('@/scripts/app'), async () => {
-  const { fromPartial } = await import('@total-typescript/shoehorn')
-  return { app: fromPartial<ComfyApp>({}) }
-})
+vi.mock(import('@/scripts/app'))
 
 // Mock release store
 
@@ -79,7 +72,7 @@ describe('WhatsNewPopup', () => {
   const renderComponent = (props = {}) => {
     return render(WhatsNewPopup, {
       global: {
-        plugins: [PrimeVue, i18n],
+        plugins: [i18n],
         components: { Button },
         stubs: {
           'i-lucide-x': true,
@@ -98,25 +91,35 @@ describe('WhatsNewPopup', () => {
     useReleaseStore().fetchReleases = vi.fn()
   })
 
-  it('renders correctly when shouldShow is true', () => {
-    Object.assign(useReleaseStore(), { shouldShowPopup: true })
-    Object.assign(useReleaseStore(), {
-      recentRelease: {
-        version: '1.2.3',
-        content: '# Test Release\n\nSome content'
-      } as ReleaseNote
-    })
-
-    const { container } = renderComponent()
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
-    expect(container.querySelector('.whats-new-popup')).not.toBeNull()
-  })
-
   it('does not render when shouldShow is false', () => {
     Object.assign(useReleaseStore(), { shouldShowPopup: false })
     const { container } = renderComponent()
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     expect(container.querySelector('.whats-new-popup')).toBeNull()
+  })
+
+  it('reports the popup only when it is visible', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high'
+      } satisfies ReleaseNote
+    })
+
+    const { rerender } = renderComponent({ isVisible: false })
+    expect(screen.queryByText(/Test Release/)).not.toBeInTheDocument()
+    expect(useReleaseStore().reportSurfaceShown).not.toHaveBeenCalled()
+
+    await rerender({ isVisible: true })
+    expect(screen.getByText(/Test Release/)).toBeInTheDocument()
+    expect(
+      useReleaseStore().reportSurfaceShown
+    ).toHaveBeenCalledExactlyOnceWith('whats_new_popup', '1.2.3')
   })
 
   it('calls handleWhatsNewSeen when close button is clicked', async () => {
@@ -164,7 +167,7 @@ describe('WhatsNewPopup', () => {
 
     const { container } = renderComponent()
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     expect(container.querySelector('.content-text')).not.toBeNull()
   })
 

@@ -1,23 +1,89 @@
 import { readFileSync } from 'fs'
 
 import { expect } from '@playwright/test'
+import { z } from 'zod'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 
-import type { AppMode } from '@/utils/appMode'
+import type { AppMode } from '@comfyorg/graph-model/appMode'
 import type {
   ComfyApiWorkflow,
+  ComfyNode,
   ComfyWorkflowJSON
-} from '@/platform/workflow/validation/schemas/workflowSchema'
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyWorkflow,
+  zComfyWorkflow1,
+  zNodeId
+} from '@comfyorg/graph-model/workflowSchema'
 import type { WorkspaceStore } from '@e2e/types/globals'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { APIRequestContext, Locator } from '@playwright/test'
+import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly vueNodes: VueNodeHelpers
+  readonly menu: ComfyMenu
+  readonly workflowUploadInput: Locator
+  readonly url: string
+  readonly toast: ToastHelper
+  readonly request: APIRequestContext
+  readonly id: string
+  readonly contextMenu: ContextMenu
+  readonly confirmDialog: ConfirmDialog
+  readonly command: CommandHelper
+  waitForAppReady(): Promise<void>
+}
 
 type FolderStructure = {
   [key: string]: FolderStructure | string
 }
 
+type WorkflowOverrides = {
+  nodes?: Record<string, Partial<ComfyNode>>
+  workflow?: Record<string, unknown>
+  fileName?: string
+}
+
+const zWorkflowNodes = z
+  .object({ nodes: z.array(z.object({ id: zNodeId }).passthrough()) })
+  .passthrough()
+
+function workflowWithOverrides(
+  workflowName: string,
+  { nodes = {}, workflow = {}, fileName }: WorkflowOverrides
+) {
+  const asset = zWorkflowNodes.parse(
+    JSON.parse(readFileSync(assetPath(`${workflowName}.json`), 'utf-8'))
+  )
+  const unknownIds = Object.keys(nodes).filter(
+    (id) => !asset.nodes.some((node) => String(node.id) === id)
+  )
+  if (unknownIds.length > 0)
+    throw new Error(`${workflowName} has no node ${unknownIds.join(', ')}`)
+  return {
+    name: `${fileName ?? workflowName.split('/').at(-1)}.json`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...asset,
+        ...workflow,
+        nodes: asset.nodes.map((node) => ({
+          ...node,
+          ...nodes[String(node.id)]
+        }))
+      })
+    )
+  }
+}
+
 export class WorkflowHelper {
-  constructor(private readonly comfyPage: ComfyPage) {}
+  constructor(private readonly comfyPage: ComfyPageHost) {}
 
   convertLeafToContent(structure: FolderStructure): FolderStructure {
     const result: FolderStructure = {}
@@ -69,6 +135,33 @@ export class WorkflowHelper {
     )
   }
 
+  async getDraftWorkflows(): Promise<ComfyWorkflowJSON[]> {
+    const workflows = await this.comfyPage.page.evaluate(() => {
+      const workflows: unknown[] = []
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith('Comfy.Workflow.Draft.v2:')) continue
+        const rawPayload = localStorage.getItem(key)
+        if (rawPayload === null) continue
+
+        const payload: unknown = JSON.parse(rawPayload)
+        if (
+          typeof payload !== 'object' ||
+          payload === null ||
+          !('data' in payload) ||
+          typeof payload.data !== 'string'
+        ) {
+          throw new Error('Draft payload has no workflow JSON')
+        }
+        const workflow: unknown = JSON.parse(payload.data)
+        workflows.push(workflow)
+      }
+      return workflows
+    })
+    return workflows.map((workflow) =>
+      zComfyWorkflow.or(zComfyWorkflow1).parse(workflow)
+    )
+  }
+
   /** Waits for V2 draft index recency, not payload content freshness. */
   async waitForDraftIndexUpdatedSince(updatedSince: number) {
     await this.comfyPage.page.waitForFunction((indexUpdatedSince) => {
@@ -111,19 +204,31 @@ export class WorkflowHelper {
   }
 
   async loadGraphData(workflow: ComfyWorkflowJSON): Promise<void> {
-    await this.comfyPage.page.evaluate(
-      (wf) => window.app!.loadGraphData(wf),
-      workflow
-    )
+    await this.comfyPage.page.evaluate(async (wf) => {
+      await window.app!.loadGraphData(wf)
+    }, workflow)
     await this.comfyPage.nextFrame()
     if (test.info().tags.includes('@vue-nodes')) {
       await this.comfyPage.vueNodes.waitForNodes()
     }
   }
 
-  async loadWorkflow(workflowName: string) {
+  async loadWorkflowData(workflowName: string) {
+    const workflow = zComfyWorkflow.parse(
+      JSON.parse(readFileSync(assetPath(`${workflowName}.json`), 'utf-8'))
+    )
+    await this.loadGraphData(workflow)
+  }
+
+  /**
+   * Opens an asset as an uploaded workflow file. `overrides` replaces fields
+   * of the nodes with those IDs, top-level workflow fields, and the file name.
+   */
+  async loadWorkflow(workflowName: string, overrides: WorkflowOverrides = {}) {
     await this.comfyPage.workflowUploadInput.setInputFiles(
-      assetPath(`${workflowName}.json`)
+      Object.keys(overrides).length > 0
+        ? workflowWithOverrides(workflowName, overrides)
+        : assetPath(`${workflowName}.json`)
     )
     await expect(this.comfyPage.workflowUploadInput).toHaveValue('')
     await this.comfyPage.nextFrame()
@@ -162,6 +267,14 @@ export class WorkflowHelper {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
         .activeWorkflow
       return workflow?.changeTracker.undoQueue.length
+    })
+  }
+
+  async getChangeCount(): Promise<number | undefined> {
+    return this.comfyPage.page.evaluate(() => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      return workflow?.changeTracker.changeCount
     })
   }
 
@@ -222,6 +335,26 @@ export class WorkflowHelper {
     })
   }
 
+  async openPersistedWorkflow(workflowName: string): Promise<void> {
+    await this.comfyPage.page.evaluate(async (name) => {
+      const store = (window.app!.extensionManager as WorkspaceStore).workflow
+      await store.syncWorkflows()
+      const workflow =
+        store.getWorkflowByPath(`workflows/${name}.json`) ??
+        store.persistedWorkflows.find(
+          (candidate) =>
+            candidate.filename === name ||
+            candidate.path.endsWith(`${name}.json`)
+        )
+      if (!workflow) {
+        throw new Error(`Persisted workflow not found: ${name}`)
+      }
+      await store.openWorkflow(workflow)
+    }, workflowName)
+    await this.waitForWorkflowIdle()
+    await this.comfyPage.vueNodes.waitForNodes()
+  }
+
   async waitForWorkflowIdle(timeout = 5000): Promise<void> {
     await this.comfyPage.page.waitForFunction(
       () =>
@@ -233,7 +366,55 @@ export class WorkflowHelper {
   }
 
   async switchToTab(tabName: string): Promise<void> {
-    await this.comfyPage.menu.topbar.getWorkflowTab(tabName).click()
+    const { topbar } = this.comfyPage.menu
+    const tab = topbar.getWorkflowTab(tabName)
+    await tab.click()
+    await expect(tab.and(topbar.getActiveTab())).toBeVisible()
+    await this.waitForWorkflowIdle()
+  }
+
+  /** A saved workflow's tab, opened and confirmed unmodified with no `*` title. */
+  async expectTabOpensAsSaved(tabName: string): Promise<void> {
+    await this.switchToTab(tabName)
+    await expect
+      .poll(() => this.comfyPage.menu.topbar.getActiveTabName())
+      .toBe(tabName)
+    await expect.poll(() => this.isCurrentWorkflowModified()).toBe(false)
+    await expect.poll(() => this.comfyPage.page.title()).not.toMatch(/^\*/)
+  }
+
+  /** Node ids on the live graph, read from LiteGraph rather than the DOM. */
+  getGraphNodeIds(): Promise<string[]> {
+    return this.comfyPage.page.evaluate(() =>
+      window.app!.graph.nodes.map((node) => String(node.id))
+    )
+  }
+
+  /** A blank workflow tab, with an empty graph confirmed before returning. */
+  async newBlankWorkflow(): Promise<void> {
+    await this.comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+    await expect.poll(() => this.getGraphNodeIds()).toEqual([])
+  }
+
+  /**
+   * Opens a new workflow tab, confirms it switched to an empty graph, then
+   * returns to the tab that was active beforehand.
+   */
+  async openNewTabThenReturn(): Promise<void> {
+    const { topbar } = this.comfyPage.menu
+    const originalTabIndex = (await topbar.getTabNames()).length - 1
+    await expect(
+      topbar.getTab(originalTabIndex).and(topbar.getActiveTab())
+    ).toBeVisible()
+    await topbar.newWorkflowButton.click()
+    await expect
+      .poll(() => topbar.getTabNames())
+      .toHaveLength(originalTabIndex + 2)
+    await expect.poll(() => this.getGraphNodeIds()).toEqual([])
+    await topbar.getTab(originalTabIndex).click()
+    await expect(
+      topbar.getTab(originalTabIndex).and(topbar.getActiveTab())
+    ).toBeVisible()
     await this.waitForWorkflowIdle()
   }
 

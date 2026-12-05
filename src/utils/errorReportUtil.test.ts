@@ -1,10 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { spawnSync } from 'node:child_process'
 
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  REDACTED,
+  sanitizeDiagnosticText,
+  sanitizeSecrets
+} from '@/platform/telemetry/redact'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
-import type { SystemStats } from '@/schemas/apiSchema'
+import type { SystemStats } from '@comfyorg/api-client/types'
 
 import type { ErrorReportData } from './errorReportUtil'
 import { generateErrorReport } from './errorReportUtil'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const baseSystemStats: SystemStats = {
   system: {
@@ -27,16 +37,17 @@ function buildError(serverLogs: unknown): ErrorReportData {
     exceptionType: 'RuntimeError',
     exceptionMessage: 'boom',
     systemStats: baseSystemStats,
-    serverLogs: serverLogs as string,
+    serverLogs,
     workflow: baseWorkflow
   }
 }
 
 describe('generateErrorReport', () => {
   it('embeds string serverLogs verbatim', () => {
-    const report = generateErrorReport(buildError('line one\nline two'))
+    const logs = 'Listening on http://127.0.0.1:8188\nruntime limit exceeded'
+    const report = generateErrorReport(buildError(logs))
 
-    expect(report).toContain('line one\nline two')
+    expect(report).toContain(logs)
     expect(report).not.toContain('[object Object]')
   })
 
@@ -48,5 +59,187 @@ describe('generateErrorReport', () => {
     expect(report).not.toContain('[object Object]')
     expect(report).toContain('"entries"')
     expect(report).toContain('"msg": "hello"')
+  })
+})
+
+describe('report source safety', () => {
+  it('keeps the resolved runtime explanation when diagnostic sources are missing', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      displayMessage:
+        'The run exceeded the maximum runtime for your plan. token=private-value',
+      systemStats: null,
+      workflow: null,
+      traceback: 'RuntimeError: stopped'
+    })
+
+    expect(report).toContain(
+      `**Explanation:** The run exceeded the maximum runtime for your plan. token=${REDACTED}`
+    )
+    expect(report).toContain('**Exception Message:** boom\n')
+    expect(report).not.toContain('private-value')
+    expect(report).toContain('RuntimeError: stopped')
+    expect(report).toContain('## System Information\n_Source unavailable._')
+    expect(report).toContain('## Devices\n_Source unavailable._')
+    expect(report).toContain('_Source unavailable._\n\n## Additional Context')
+  })
+
+  it('redacts credentials from structured logs, workflow and arguments', () => {
+    const report = generateErrorReport({
+      ...buildError({
+        entries: [{ apiKey: 'private-log', msg: 'runtime limit' }]
+      }),
+      workflow: {
+        ...baseWorkflow,
+        extra: { apiKey: 'private-workflow', note: 'workflow note' }
+      },
+      systemStats: {
+        ...baseSystemStats,
+        system: {
+          ...baseSystemStats.system,
+          argv: ['main.py', '--api-token', 'private-argv', '--cpu']
+        }
+      }
+    })
+
+    expect(report).toContain('runtime limit')
+    expect(report).toContain('workflow note')
+    expect(report).toContain('--cpu')
+    expect(report).toContain(REDACTED)
+    expect(report).not.toMatch(/private-(log|workflow|argv)/)
+  })
+
+  it('keeps diagnostic text around redacted URLs and paths', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage:
+        'Failed to download https://example.org/model?token=private-query in load_model',
+      traceback:
+        'File "/home/private-user/Comfy UI/main.py", line 8, in load_model\n    RuntimeError: password=private-password'
+    })
+
+    expect(report).toContain(`Failed to download ${REDACTED} in load_model`)
+    expect(report).toContain(`File "${REDACTED}", line 8, in load_model`)
+    expect(report).toContain(`RuntimeError: password=${REDACTED}`)
+    expect(report).not.toMatch(/private-(query|user|password)/)
+  })
+
+  it('redacts unquoted paths with spaces and URL assignments once', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage: 'Download failed: token=https://example.org/private',
+      traceback:
+        '/home/private-user/Comfy UI/private-model.safetensors: load failed'
+    })
+
+    expect(report).toContain(`Download failed: token=${REDACTED}\n`)
+    expect(report).toContain(`${REDACTED}: load failed`)
+    expect(report).not.toContain('private-model')
+  })
+
+  it('redacts complete authorization credentials and escaped quoted values', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage:
+        'Authorization: Basic ZGVtbzpwYXNz; Authorization: Bearer private-bearer',
+      traceback: String.raw`token="private\" value"`
+    })
+
+    expect(report).toContain(
+      `Authorization: ${REDACTED}; Authorization: ${REDACTED}`
+    )
+    expect(report).toContain(`token="${REDACTED}"`)
+    expect(report).not.toMatch(/ZGVtbzpwYXNz|private/)
+  })
+
+  it('redacts authentication credentials embedded in diagnostic prose', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage:
+        'Request failed with Bearer abcd.efgh-ijkl; retry later',
+      traceback: 'RuntimeError: Basic ZGVtbzpwYXNz was rejected'
+    })
+
+    expect(report).toContain(`Request failed with ${REDACTED}; retry later`)
+    expect(report).toContain(`RuntimeError: ${REDACTED} was rejected`)
+    expect(report).not.toMatch(/abcd|ZGVtbzpwYXNz/)
+  })
+
+  it.for([
+    [`password=example'credential failure`, `password=${REDACTED} failure`],
+    [`password=example"credential failure`, `password=${REDACTED} failure`],
+    [`password="example credential`, `password="${REDACTED}"`],
+    [`password='example credential`, `password='${REDACTED}'`],
+    [`token=${REDACTED} failure`, `token=${REDACTED} failure`],
+    [`token="${REDACTED}" failure`, `token="${REDACTED}" failure`],
+    [`token='${REDACTED}' failure`, `token='${REDACTED}' failure`]
+  ])('redacts or preserves a credential marker in %s', ([text, expected]) => {
+    expect(sanitizeSecrets(text)).toBe(expected)
+    expect(sanitizeDiagnosticText(text)).toBe(expected)
+  })
+
+  it('redacts a long unterminated quoted value within a subprocess deadline', () => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        `import { sanitizeDiagnosticText } from "./src/platform/telemetry/redact.ts"
+         process.stdout.write(sanitizeDiagnosticText(process.argv[1]))`,
+        'token="' + '\\'.repeat(10_000)
+      ],
+      { encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL' }
+    )
+
+    expect(result.error).toBeUndefined()
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    expect(result.stdout).toBe(`token="${REDACTED}"`)
+  })
+
+  it('keeps log fences intact and truncates at a character boundary', () => {
+    const report = generateErrorReport(
+      buildError('🙂' + 'a'.repeat(39999) + '\n`````')
+    )
+    const splitPairReport = generateErrorReport(
+      buildError('🙂' + 'a'.repeat(39999))
+    )
+
+    expect(report).toContain('``````text\n')
+    expect(report).toContain('\n`````\n``````\n')
+    expect(splitPairReport).toContain('…(2 earlier characters trimmed)…')
+    expect(splitPairReport).toContain('trimmed)…\naaaa')
+  })
+
+  it('keeps logs and the error when workflow serialization fails', () => {
+    const privateCause = 'synthetic private workflow details'
+    const error = buildError('runtime limit')
+    Object.defineProperty(error, 'workflow', {
+      get() {
+        throw new Error(privateCause)
+      }
+    })
+
+    const report = generateErrorReport(error)
+
+    expect(report).toContain('runtime limit')
+    expect(report).toContain('RuntimeError')
+    expect(report).toContain('_Source unavailable._')
+    expect(report).not.toContain(privateCause)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: 'Could not render diagnostic report section: workflow'
+      }),
+      {
+        surface: 'platform',
+        errorType: 'error_rendering_diagnostic_report_source'
+      }
+    )
+    const [[reportedError, options]] = vi.mocked(reportError).mock.calls
+    expect(reportedError).not.toHaveProperty('cause')
+    expect(String(reportedError)).not.toContain(privateCause)
+    expect(JSON.stringify(options)).not.toContain(privateCause)
   })
 })

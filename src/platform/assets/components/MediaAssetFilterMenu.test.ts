@@ -5,8 +5,9 @@ import { createI18n } from 'vue-i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import MediaAssetFilterButton from '@/platform/assets/components/MediaAssetFilterButton.vue'
-import MediaAssetFilterMenu from '@/platform/assets/components/MediaAssetFilterMenu.vue'
+import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
+
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const i18n = createI18n({
   legacy: false,
@@ -26,7 +27,7 @@ function renderMenu({
   const onMediaTypeUpdate = vi.fn()
   const onDateUpdate = vi.fn()
   const TestHost = defineComponent({
-    components: { MediaAssetFilterButton, MediaAssetFilterMenu },
+    components: { MediaAssetFilterBar },
     setup: () => ({
       dateFilter,
       mediaTypeFilters,
@@ -34,14 +35,15 @@ function renderMenu({
       onMediaTypeUpdate
     }),
     template: `
-      <MediaAssetFilterButton>
-        <MediaAssetFilterMenu
-          :media-type-filters="mediaTypeFilters"
-          :date-filter="dateFilter"
-          @update:media-type-filters="onMediaTypeUpdate"
-          @update:date-filter="onDateUpdate"
-        />
-      </MediaAssetFilterButton>
+      <MediaAssetFilterBar
+        search-query=""
+        sort-by="newest"
+        view-mode="grid"
+        :media-type-filters="mediaTypeFilters"
+        :date-filter="dateFilter"
+        @update:media-type-filters="onMediaTypeUpdate"
+        @update:date-filter="onDateUpdate"
+      />
     `
   })
 
@@ -233,6 +235,21 @@ describe('MediaAssetFilterMenu', () => {
     expect(video).toHaveFocus()
     await user.keyboard('{ArrowUp}')
     expect(searchInput).toHaveFocus()
+  })
+
+  it('divides the media type and date groups when search matches both', async () => {
+    const { user } = renderMenu()
+    await openMenu(user)
+    const searchInput = screen.getByRole('textbox', { name: 'Filter by' })
+
+    await user.type(searchInput, 'e')
+    expect(screen.getByText('Media type')).toBeVisible()
+    expect(screen.getByText('Date')).toBeVisible()
+    expect(screen.getAllByRole('separator')).toHaveLength(2)
+
+    await user.clear(searchInput)
+    await user.type(searchInput, 'past')
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
   })
 
   it('shows an empty state when no filter options match', async () => {

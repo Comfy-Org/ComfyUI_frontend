@@ -1,12 +1,24 @@
+import type {
+  LGraph,
+  LLink,
+  Reroute
+} from '@comfyorg/graph-model/entityRegistry'
 import { st, t } from '@/i18n'
-import type { IContextMenuValue } from '../interfaces'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import type { GraphScope } from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import type { CanvasPointerEvent } from '../types/events'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { cancelPendingLinkBadgeStackExpansion } from './linkBadges'
+import {
+  cancelLinkHideTransition,
+  startLinkHideTransitions
+} from '@/lib/litegraph/src/canvas/linkHideTransition'
 
-interface LinkMutationHost {
+export interface LinkMutationHost {
   emitBeforeChange(): void
   emitAfterChange(): void
   setDirty(fgcanvas: boolean, bgcanvas?: boolean): void
@@ -21,7 +33,7 @@ interface LinkRenameHost extends LinkMutationHost {
   ): unknown
 }
 
-function mutateLink(host: LinkMutationHost, mutation: () => void): void {
+export function mutateLink(host: LinkMutationHost, mutation: () => void): void {
   host.emitBeforeChange()
   try {
     mutation()
@@ -36,9 +48,71 @@ export function hideLink(
   scope: GraphScope,
   linkId: LinkId
 ): void {
-  mutateLink(host, () =>
-    useLinkPresentationStore().patch(scope, linkId, { hidden: true })
+  hideLinks(host, scope, [linkId])
+}
+
+export function hideLinks(
+  host: LinkMutationHost,
+  scope: GraphScope,
+  linkIds: Iterable<LinkId>
+): void {
+  mutateLink(host, () => {
+    const store = useLinkPresentationStore()
+    const newlyHidden: LinkId[] = []
+    for (const linkId of linkIds) {
+      if (store.getPresentation(scope, linkId)?.hidden === true) continue
+      store.patch(scope, linkId, { hidden: true })
+      if (store.getPresentation(scope, linkId)?.hidden === true)
+        newlyHidden.push(linkId)
+    }
+    startLinkHideTransitions(scope.rootGraphId, newlyHidden, performance.now())
+  })
+}
+
+export function showLinks(
+  host: LinkMutationHost,
+  scope: GraphScope,
+  linkIds: Iterable<LinkId>
+): void {
+  mutateLink(host, () => {
+    const store = useLinkPresentationStore()
+    for (const linkId of linkIds) store.patch(scope, linkId, { hidden: false })
+  })
+}
+
+/** The visible links among a slot's links, with the menu label that hides them; undefined when none is visible. */
+export function getSlotLinksToHide(
+  scope: GraphScope,
+  direction: SlotDirection,
+  slotLinkIds: readonly LinkId[]
+): { label: string; linkIds: LinkId[] } | undefined {
+  const store = useLinkPresentationStore()
+  const linkIds = slotLinkIds.filter(
+    (linkId) => store.getPresentation(scope, linkId)?.hidden !== true
   )
+  if (!linkIds.length) return
+  const label = direction === 'output' ? 'Hide Links' : 'Hide Link'
+  return { label: st(`contextMenu.${label}`, label), linkIds }
+}
+
+export function getLinkStackMenuOptions(): IContextMenuValue<string>[] {
+  return ['Rename', 'Show Links'].map((value) => ({
+    content: st(`contextMenu.${value}`, value),
+    value
+  }))
+}
+
+export function getVisibleRerouteLink(
+  graph: LGraph,
+  reroute: Reroute
+): LLink | undefined {
+  const scope = graphScopeOf(graph)
+  const store = useLinkPresentationStore()
+  for (const linkId of reroute.linkIds) {
+    const link = graph.getLink(linkId)
+    if (link && store.getPresentation(scope, linkId)?.hidden !== true)
+      return link
+  }
 }
 
 export function showLink(
@@ -46,34 +120,41 @@ export function showLink(
   scope: GraphScope,
   linkId: LinkId
 ): void {
-  mutateLink(host, () =>
+  mutateLink(host, () => {
+    cancelLinkHideTransition(scope.rootGraphId, linkId)
     useLinkPresentationStore().patch(scope, linkId, { hidden: false })
-  )
+  })
 }
 
-export function renameLink(
+export function renameLinks(
   host: LinkMutationHost,
   scope: GraphScope,
-  linkId: LinkId,
+  linkIds: Iterable<LinkId>,
   value: string
 ): void {
-  mutateLink(host, () =>
-    useLinkPresentationStore().patch(scope, linkId, {
-      label: value.trim() || undefined
-    })
-  )
+  const label = value.trim() || undefined
+  mutateLink(host, () => {
+    const store = useLinkPresentationStore()
+    for (const linkId of linkIds) store.patch(scope, linkId, { label })
+  })
 }
 
+/** Prompts for one name and gives it to every listed link, seeded with the first link's name. */
 export function promptRenameLinkBadge(
   host: LinkRenameHost,
   scope: GraphScope,
-  linkId: LinkId,
-  event: CanvasPointerEvent
+  linkIds: readonly LinkId[],
+  event: CanvasPointerEvent,
+  onRename?: (value: string) => void
 ): void {
+  cancelPendingLinkBadgeStackExpansion(host)
   host.prompt(
     t('contextMenu.Rename'),
-    useLinkPresentationStore().getPresentation(scope, linkId)?.label ?? '',
-    (value) => renameLink(host, scope, linkId, value),
+    useLinkPresentationStore().getPresentation(scope, linkIds[0])?.label ?? '',
+    (value) => {
+      renameLinks(host, scope, linkIds, value)
+      onRename?.(value)
+    },
     event
   )
 }
