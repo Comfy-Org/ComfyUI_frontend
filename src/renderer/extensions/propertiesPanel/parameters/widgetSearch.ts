@@ -6,53 +6,56 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { NodeWidgetsListList } from './widgetSections'
 
-interface WidgetSearchItem {
-  index: number
-  searchableLabel: string
-  searchableName: string
-  searchableType: string
-  searchableValue: string
+interface WidgetSearchText {
+  name: string
+  label?: string
+  type?: string
+  value?: string
+  nodeTitle?: string
 }
 
-/** Returns the entries whose widget name, label, type, or value matches the query, in input order. */
+const WIDGET_SEARCH_OPTIONS: IFuseOptions<WidgetSearchText> = {
+  keys: [
+    { name: 'name', weight: 0.4 },
+    { name: 'label', weight: 0.3 },
+    { name: 'value', weight: 0.3 },
+    { name: 'nodeTitle', weight: 0.3 },
+    { name: 'type', weight: 0.2 }
+  ],
+  threshold: 0.3
+}
+
+/** Returns the entries whose search text fuzzily matches the query, in input order. */
+export function searchByWidgetText<T>(
+  list: T[],
+  query: string,
+  textOf: (item: T) => WidgetSearchText
+): T[] {
+  if (query.trim() === '') return list
+
+  const fuse = new Fuse(list.map(textOf), WIDGET_SEARCH_OPTIONS)
+  const matchedIndexes = new Set(
+    fuse.search(query.trim()).map((result) => result.refIndex)
+  )
+  return list.filter((_, index) => matchedIndexes.has(index))
+}
+
+/**
+ * Returns the entries whose widget name, label, type, or value matches the
+ * query, in input order. Also matches the node title when `nodeTitleOf` is given.
+ */
 export function searchWidgets<T extends { widget: IBaseWidget }>(
   list: T[],
-  query: string
+  query: string,
+  nodeTitleOf?: (item: T) => string
 ): T[] {
-  if (query.trim() === '') {
-    return list
-  }
-
-  const searchableList: WidgetSearchItem[] = list.map((item, index) => {
-    const searchableItem = {
-      index,
-      searchableLabel: item.widget.label?.toLowerCase() || '',
-      searchableName: item.widget.name.toLowerCase(),
-      searchableType:
-        typeof item.widget.type === 'string'
-          ? item.widget.type.toLowerCase()
-          : '',
-      searchableValue: item.widget.value?.toString().toLowerCase() || ''
-    }
-    return searchableItem
-  })
-
-  const fuseOptions: IFuseOptions<WidgetSearchItem> = {
-    keys: [
-      { name: 'searchableName', weight: 0.4 },
-      { name: 'searchableLabel', weight: 0.3 },
-      { name: 'searchableValue', weight: 0.3 },
-      { name: 'searchableType', weight: 0.2 }
-    ],
-    threshold: 0.3
-  }
-
-  const fuse = new Fuse(searchableList, fuseOptions)
-  const results = fuse.search(query.trim())
-
-  const matchedItems = new Set(results.map((result) => list[result.item.index]))
-
-  return list.filter((item) => matchedItems.has(item))
+  return searchByWidgetText(list, query, (item) => ({
+    name: item.widget.name,
+    label: item.widget.label,
+    type: typeof item.widget.type === 'string' ? item.widget.type : undefined,
+    value: item.widget.value?.toString(),
+    nodeTitle: nodeTitleOf?.(item)
+  }))
 }
 
 type NodeSearchItem = {
