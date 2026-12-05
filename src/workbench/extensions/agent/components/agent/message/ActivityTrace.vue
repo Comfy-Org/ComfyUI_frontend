@@ -65,7 +65,7 @@ function downloadProgressLabel(
   if (received === undefined) return t('agent.toolDownloadingModel', { file })
   const total = row.downloadTotalBytes
   if (total !== undefined) {
-    const percent = Math.min(100, Math.floor((received / total) * 100))
+    const percent = Math.min(100, Math.floor((received * 100) / total))
     if (percent >= 1)
       return t('agent.toolDownloadingModelPercent', { file, percent })
   }

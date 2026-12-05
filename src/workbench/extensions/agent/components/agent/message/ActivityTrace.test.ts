@@ -64,6 +64,13 @@ describe('ActivityTrace', () => {
       ).toBeTruthy()
     })
 
+    it('does not lose a whole percent to floating-point rounding', () => {
+      renderTrace([downloading({ downloadBytes: 29, downloadTotalBytes: 100 })])
+      expect(
+        screen.getByText('Downloading flux1-dev.safetensors (29%)')
+      ).toBeTruthy()
+    })
+
     it('refreshes an existing streaming row as bytes arrive', async () => {
       const { rerender } = renderTrace([
         downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 })

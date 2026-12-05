@@ -122,14 +122,21 @@ function updateDownload(
   data: AgentToolCallEvent['data']
 ): boolean {
   const before = [part.download, part.downloadBytes, part.downloadTotalBytes]
-  if (data.download) part.download = data.download
+  if (data.download && data.download !== part.download) {
+    // Another file in the same call: the previous file's progress is stale.
+    delete part.downloadBytes
+    delete part.downloadTotalBytes
+    part.download = data.download
+  }
   if (data.status !== 'running') {
     delete part.downloadBytes
     delete part.downloadTotalBytes
-  } else if (data.download_bytes !== undefined) {
-    part.downloadBytes = data.download_bytes
-    if (data.download_total_bytes === undefined) delete part.downloadTotalBytes
-    else part.downloadTotalBytes = data.download_total_bytes
+  } else {
+    if (data.download_bytes !== undefined)
+      part.downloadBytes = data.download_bytes
+    // A frame without a size keeps the last known one.
+    if (data.download_total_bytes !== undefined)
+      part.downloadTotalBytes = data.download_total_bytes
   }
   const after = [part.download, part.downloadBytes, part.downloadTotalBytes]
   return after.some((value, index) => value !== before[index])
