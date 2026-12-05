@@ -1167,11 +1167,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/crdtDebugReport.ts": {
-    "regexp/no-dupe-disjunctions": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/crdt/liveGraphApplier.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
