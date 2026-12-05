@@ -19,7 +19,7 @@ import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
