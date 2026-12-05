@@ -1915,8 +1915,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       advanceLoadGeneration()
       turnStartedAt.clear()
       skillTurnUsage.clear()
-      conversationStore.abortActiveTurn()
-      conversationStore.dropBackgroundTurns()
+      conversationStore.abortActiveTurn('panel-teardown')
+      conversationStore.dropBackgroundTurns('panel-teardown')
     })
   }
 

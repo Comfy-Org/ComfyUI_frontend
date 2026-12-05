@@ -19,7 +19,7 @@ export function useAskAgentAboutIssues() {
 
   async function askAgentAboutIssues(
     context: AgentErrorContext,
-    { beforeAttach }: AskAgentOptions = {}
+    { beforeAttach, report }: AskAgentOptions = {}
   ): Promise<void> {
     if (!panelStore.enabled) return
     const requestIn = (origin: ComfyWorkflow | null): AgentErrorContext => ({
@@ -35,6 +35,7 @@ export function useAskAgentAboutIssues() {
       panelStore.view = { screen: 'chat' }
       panelStore.open(entryPointPanelSource(attached.entryPoint))
       panelStore.pendingErrorContext = attached
+      panelStore.pendingErrorReport = report ?? null
     }
 
     const attach = async (): Promise<void> => {
