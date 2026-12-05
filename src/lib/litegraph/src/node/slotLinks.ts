@@ -192,6 +192,22 @@ export function captureInputLayout(node: LGraphNode): InputLayoutSnapshot {
   return { inputs: [...node.inputs], links }
 }
 
+function moveFloatingInputLinks(
+  node: LGraphNode,
+  previousInputs: readonly INodeInputSlot[],
+  finalInputs: readonly INodeInputSlot[]
+): void {
+  const graph = node.graph
+  if (!graph) return
+  const finalSlots = new Map(finalInputs.map((input, slot) => [input, slot]))
+  for (const floatingLink of graph.floatingLinks.values()) {
+    if (floatingLink.target_id !== node.id) continue
+    const input = previousInputs[floatingLink.target_slot]
+    const slot = input ? finalSlots.get(input) : undefined
+    if (slot !== undefined) floatingLink.target_slot = slot
+  }
+}
+
 export function replaceNodeInputs(
   node: LGraphNode,
   previous: InputLayoutSnapshot,
@@ -251,6 +267,7 @@ export function replaceNodeInputs(
         keepReroutes
       )
     }
+    moveFloatingInputLinks(node, previous.inputs, finalInputs)
   } else if (finalAssignments.length) {
     throw new Error('Cannot assign input links to a node without a graph')
   } else {
