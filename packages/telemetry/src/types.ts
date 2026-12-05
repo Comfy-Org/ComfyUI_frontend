@@ -139,9 +139,11 @@ export interface ImageLoadFailureMetadata {
   /** `MediaError.code` of the failed load. Code 4 alone does not prove a format failure; see `status`. */
   media_error_code?: number
   /**
-   * True when the failed URL was the VideoHelperSuite advanced preview
-   * (`/api/viewvideo`). The lightbox then retries the plain `/api/view` URL,
-   * so a `true` report without a later `false` one means the fallback played.
+   * Lightbox only. `true`: the VideoHelperSuite advanced preview
+   * (`/api/viewvideo`) failed and the lightbox retries the plain URL.
+   * `false`: the plain URL failed, so the player had nothing left to try.
+   * Count `false` reports for dead players; each report stands alone and does
+   * not depend on arrival order or on a later report.
    */
   vhs_preview?: boolean
   /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
