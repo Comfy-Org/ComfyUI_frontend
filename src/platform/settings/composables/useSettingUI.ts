@@ -78,7 +78,12 @@ export function useSettingUI(
           !setting.deprecated &&
           !(shouldRenderVueNodes.value && setting.hideInVueNodes)
       ),
-      (setting: SettingParams) => setting.category || setting.id.split('.')
+      (setting: SettingParams) => {
+        const path = setting.category || setting.id.split('.')
+        // A [category, group] path makes the group itself the leaf, so a second
+        // setting with the same path would replace the first one in the tree.
+        return path.length === 2 ? [...path, setting.id] : path
+      }
     )
 
     const floatingSettings = (root.children ?? []).filter((node) => node.leaf)
