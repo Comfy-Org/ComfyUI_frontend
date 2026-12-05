@@ -1,7 +1,7 @@
 {
   "id": "authentication",
   "capability": "Authentication",
-  "description": "Account identity and credentials: Firebase identity, the auth, API-key, and local multi-user stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. Cloud session store, cloud identity boot, and the cloud API auth adapter stay in the cloud record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
+  "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. The Cloud build’s web session store, identity boot, and API auth adapter belong here; local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
   "modules": [
     {
       "path": "src/components/actionbar/PartnerNodesRunCaption.vue"
@@ -16,9 +16,6 @@
       "path": "src/components/dialog/content/UpdatePasswordContent.vue"
     },
     {
-      "path": "src/components/dialog/content/setting/CurrentUserMessage.vue"
-    },
-    {
       "path": "src/components/dialog/content/setting/UserPanel.vue"
     },
     {
@@ -26,9 +23,6 @@
     },
     {
       "path": "src/components/dialog/header/**"
-    },
-    {
-      "path": "src/components/sidebar/SidebarLogoutIcon.vue"
     },
     {
       "path": "src/components/topbar/CurrentUserButton.vue"
@@ -43,82 +37,7 @@
       "path": "src/composables/auth/**"
     },
     {
-      "path": "src/composables/node/usePartnerNodesInGraph.ts"
-    },
-    {
       "path": "src/config/**"
-    },
-    {
-      "path": "src/platform/auth/authRejection.ts"
-    },
-    {
-      "path": "src/platform/auth/desktopHost/**"
-    },
-    {
-      "path": "src/platform/auth/firebaseIdentity.ts"
-    },
-    {
-      "path": "src/platform/auth/firebaseIdentityPopupWatch.test.ts"
-    },
-    {
-      "path": "src/platform/auth/localWeb/**"
-    },
-    {
-      "path": "src/platform/auth/nonWebClientsStayOnTokens.test.ts"
-    },
-    {
-      "path": "src/platform/auth/partnerNode/**"
-    },
-    {
-      "path": "src/platform/auth/session/components/**"
-    },
-    {
-      "path": "src/platform/auth/session/interactiveSignInMarker.ts"
-    },
-    {
-      "path": "src/platform/auth/session/ssoReentryStorage.ts"
-    },
-    {
-      "path": "src/platform/auth/session/useSessionCookie.ts"
-    },
-    {
-      "path": "src/platform/auth/session/webSessionUser.ts"
-    },
-    {
-      "path": "src/platform/auth/social/**"
-    },
-    {
-      "path": "src/platform/auth/sso/SsoAccountOutsideOrganizationDialogContent.vue"
-    },
-    {
-      "path": "src/platform/auth/sso/SsoRequiredDialogContent.vue"
-    },
-    {
-      "path": "src/platform/auth/sso/ssoRequired.ts"
-    },
-    {
-      "path": "src/platform/auth/sso/ssoRequiredChunkFailure.test.ts"
-    },
-    {
-      "path": "src/platform/auth/sso/ssoRequiredDialogKey.ts"
-    },
-    {
-      "path": "src/platform/auth/sso/ssoRequiredInline.ts"
-    },
-    {
-      "path": "src/platform/auth/sso/ssoReturnPath.ts"
-    },
-    {
-      "path": "src/platform/auth/sso/ssoTelemetry.ts"
-    },
-    {
-      "path": "src/platform/auth/sso/useContinueWithSso.ts"
-    },
-    {
-      "path": "src/platform/auth/unified/**"
-    },
-    {
-      "path": "src/platform/auth/webSessionFlagOn.test.ts"
     },
     {
       "path": "src/platform/workspace/stores/legacyWorkspaceTokenRail.ts"
@@ -145,9 +64,6 @@
       "path": "src/stores/authStore.ts"
     },
     {
-      "path": "src/stores/userStore.ts"
-    },
-    {
       "path": "src/storybook/mocks/useCurrentUser.ts"
     },
     {
@@ -158,9 +74,6 @@
     },
     {
       "path": "src/utils/hostWhitelist.ts"
-    },
-    {
-      "path": "src/views/UserSelectView.vue"
     },
     {
       "path": "packages/account-core/src/**"
@@ -184,7 +97,7 @@
       "path": "packages/api-client/src/authTypes.ts"
     },
     {
-      "path": "src/platform/auth/components/**"
+      "path": "src/platform/auth/**"
     }
   ],
   "publicEntryPoints": [],
@@ -228,7 +141,7 @@
       ]
     },
     {
-      "name": "Desktop host, API key, partner-node token, Turnstile, and local multi-user sign-in paths",
+      "name": "Desktop host, API key, partner-node token, Turnstile sign-in paths",
       "checks": [
         "src/platform/auth/desktopHost/desktopHostSession.test.ts",
         "src/stores/apiKeyAuthStore.integration.test.ts",
@@ -236,8 +149,7 @@
         "src/platform/auth/partnerNode/partnerNodeTokenSource.test.ts",
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.cloud.test.ts",
-        "src/composables/auth/useTurnstile.test.ts",
-        "src/stores/userStore.test.ts"
+        "src/composables/auth/useTurnstile.test.ts"
       ]
     },
     {
@@ -268,9 +180,8 @@
       "checks": ["src/stores/__tests__/authTokenPriority.test.ts"]
     },
     {
-      "name": "Partner nodes in the graph feed the run gate, and sign-in hosts are whitelisted",
+      "name": "The partner-node run gate, and sign-in hosts are whitelisted",
       "checks": [
-        "src/composables/node/usePartnerNodesInGraph.test.ts",
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
         "src/utils/hostWhitelist.test.ts",
         "src/stores/authStore.test.ts"
@@ -281,8 +192,12 @@
       "checks": ["src/config/firebase.test.ts", "src/config/turnstile.test.ts"]
     },
     {
-      "name": "Local multi-user select view lists users, creates a user, and routes after selection",
-      "checks": ["src/views/UserSelectView.test.ts"]
+      "name": "The Cloud web session, identity boot, and API auth adapter keep credential lifecycle behavior",
+      "checks": [
+        "src/platform/auth/webSessionFlagOn.test.ts",
+        "src/platform/auth/nonWebClientsStayOnTokens.test.ts",
+        "src/stores/bootstrapStore.test.ts"
+      ]
     }
   ],
   "adrs": [

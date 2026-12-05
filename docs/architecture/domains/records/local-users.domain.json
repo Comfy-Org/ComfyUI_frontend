@@ -1,0 +1,35 @@
+{
+  "id": "local-users",
+  "capability": "Local multi-user selection",
+  "description": "Choosing a user on a ComfyUI server started with --multi-user: the server user list, the remembered user id, the Comfy-User request header it selects, the /user-select route, and its sign-out affordances. It holds no credential; account sign-in is the authentication record.",
+  "modules": [
+    {
+      "path": "src/components/dialog/content/setting/CurrentUserMessage.vue"
+    },
+    {
+      "path": "src/components/sidebar/SidebarLogoutIcon.vue"
+    },
+    {
+      "path": "src/stores/userStore.ts"
+    },
+    {
+      "path": "src/views/UserSelectView.vue"
+    }
+  ],
+  "publicEntryPoints": [],
+  "characterizationScenarios": [
+    {
+      "name": "The user store loads the server user list, creates and selects a user, and selects the request user",
+      "checks": ["src/stores/userStore.test.ts"]
+    },
+    {
+      "name": "The user select view lists users, creates a user, and routes after selection",
+      "checks": ["src/views/UserSelectView.test.ts"]
+    }
+  ],
+  "adrs": [],
+  "compatibilityPromises": [
+    "Inventory preserves existing exports and behavior without granting cross-module permissions. The router, bootstrap, sidebar, settings dialog, and Run on Cloud handoff keep importing the user store."
+  ],
+  "deepImports": "inventory"
+}

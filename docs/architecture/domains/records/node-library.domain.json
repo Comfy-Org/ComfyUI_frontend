@@ -1,7 +1,7 @@
 {
   "id": "node-library",
   "capability": "Node library",
-  "description": "Node definition catalog, search, grouping, sorting, bookmarks, help content, previews, drag-to-canvas, and the node library and search interfaces. Wire schemas and LiteGraph node registration remain separate.",
+  "description": "Node definition catalog, search, grouping, sorting, bookmarks, help content, previews, drag-to-canvas, the partner-node scan of the active graph, and the node library and search interfaces. Wire schemas and LiteGraph node registration remain separate.",
   "modules": [
     {
       "path": "src/components/common/ColorCustomizationSelector.vue"
@@ -137,6 +137,9 @@
     },
     {
       "path": "src/utils/nodeTitleUtil.ts"
+    },
+    {
+      "path": "src/composables/node/usePartnerNodesInGraph.ts"
     }
   ],
   "publicEntryPoints": [],
@@ -230,6 +233,10 @@
         "src/composables/usePerTabState.test.ts",
         "src/composables/useNodeHelpContent.test.ts"
       ]
+    },
+    {
+      "name": "Partner nodes in the active graph, including subgraphs, are found by node definition",
+      "checks": ["src/composables/node/usePartnerNodesInGraph.test.ts"]
     }
   ],
   "adrs": [],
