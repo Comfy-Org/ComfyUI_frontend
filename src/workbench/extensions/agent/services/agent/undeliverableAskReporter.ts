@@ -19,6 +19,7 @@ export type TurnDepartureCause =
 
 export interface UndeliverableAskContext {
   departure?: { by: TurnDepartureCause; at: number }
+  alreadyShown?: boolean
   hasActiveTurn?: boolean
   backgroundTurnCount?: number
   activeThreadId?: string | null
@@ -35,6 +36,13 @@ export function createUndeliverableAskReporter() {
     { reason: UndeliverableAskReason; lostAt: number }
   >()
 
+  function rememberLost(askId: string, reason: UndeliverableAskReason): void {
+    lostAsks.set(askId, { reason, lostAt: Date.now() })
+    if (lostAsks.size <= MAX_REPORTED_ASKS) return
+    const oldest = lostAsks.keys().next().value
+    if (oldest !== undefined) lostAsks.delete(oldest)
+  }
+
   return {
     report(
       data: AgentAskData,
@@ -43,13 +51,11 @@ export function createUndeliverableAskReporter() {
     ): void {
       if (reportedAskIds.has(data.ask_id)) return
       reportedAskIds.add(data.ask_id)
-      lostAsks.set(data.ask_id, { reason, lostAt: Date.now() })
+      if (data.kind === 'run_approval' && !context.alreadyShown)
+        rememberLost(data.ask_id, reason)
       if (reportedAskIds.size > MAX_REPORTED_ASKS) {
         const oldest = reportedAskIds.values().next().value
-        if (oldest !== undefined) {
-          reportedAskIds.delete(oldest)
-          lostAsks.delete(oldest)
-        }
+        if (oldest !== undefined) reportedAskIds.delete(oldest)
       }
       const { departure } = context
 
@@ -92,7 +98,6 @@ export function createUndeliverableAskReporter() {
     },
     reset(): void {
       reportedAskIds.clear()
-      lostAsks.clear()
     }
   }
 }

@@ -91,6 +91,7 @@ test.describe(
 
     // https://linear.app/comfyorg/issue/PM-2729
     test('a late approval across panel remount belongs only to its original chat', async ({
+      page,
       turnLock
     }) => {
       await turnLock.minimizePanel()
@@ -103,6 +104,15 @@ test.describe(
         // The approval reaches the socket while the remounted panel is still
         // restoring the chat from a transcript that predates the approval.
         turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+        // Give the page two frames to take the message before history lands.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve())
+              )
+            )
+        )
       } finally {
         turnLock.releaseHeldTranscript()
       }

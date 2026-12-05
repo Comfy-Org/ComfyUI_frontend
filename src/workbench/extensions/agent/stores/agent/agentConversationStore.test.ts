@@ -3850,6 +3850,52 @@ describe('useAgentConversationStore', () => {
       vi.useRealTimers()
     })
 
+    function lose(
+      store: ReturnType<typeof useAgentConversationStore>,
+      overrides: Record<string, unknown> = {}
+    ) {
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.abortActiveTurn()
+      store.ingest(runApproval('t1', 'turn-1:call-1', overrides))
+      vi.mocked(reportError).mockClear()
+    }
+
+    it('still says a lost approval was shown after a new chat', () => {
+      const store = useAgentConversationStore()
+      lose(store)
+      store.reset()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_undeliverable_approval_ask_shown'
+        })
+      )
+    })
+
+    it('does not count a replayed frame for an on-screen card as lost', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+      lose(store)
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('does not await a card for a question that is not a run approval', () => {
+      const store = useAgentConversationStore()
+      lose(store, { kind: 'ask_user', context: undefined })
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
     it('stays quiet when an approval that was never lost is shown', () => {
       const store = useAgentConversationStore()
 

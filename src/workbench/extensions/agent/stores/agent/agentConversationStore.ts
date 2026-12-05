@@ -757,8 +757,8 @@ export const useAgentConversationStore = defineStore(
       turnId: string,
       shownAt: number
     ): boolean {
-      undeliverableAskReporter.shown(askId)
       if (shownApprovalIds.has(askId)) return false
+      undeliverableAskReporter.shown(askId)
       shownApprovalIds.add(askId)
       approvalShownAtByAsk.set(askId, { shownAt, turnId })
       return true
@@ -1961,6 +1961,7 @@ export const useAgentConversationStore = defineStore(
     ): void {
       undeliverableAskReporter.report(data, reason, {
         departure,
+        alreadyShown: shownApprovalIds.has(data.ask_id),
         hasActiveTurn: activeTurnId.value !== null,
         backgroundTurnCount: backgroundTurns.size,
         activeThreadId: threadId.value,
