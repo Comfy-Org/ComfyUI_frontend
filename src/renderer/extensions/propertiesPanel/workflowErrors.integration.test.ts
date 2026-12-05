@@ -680,7 +680,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
       expect(
         screen.getByRole('link', { name: /^Building v1/ })
-      ).toBeInTheDocument()
+      ).toHaveTextContent('~12 min left')
     })
 
     it('shows no first build row for a parked build with no deployment yet', () => {

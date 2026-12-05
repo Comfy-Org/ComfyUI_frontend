@@ -47,11 +47,10 @@ const platformFrames = usePlatformFrameStore()
 const now = useTimestamp({ interval: 30_000 })
 
 const isFollowed = computed(() => build === platformFrames.build)
-const progress = computed(() =>
-  isFollowed.value
-    ? buildRowProgress(build, now.value)
-    : { percent: 0, minutesLeft: null, deploying: false }
-)
+const progress = computed(() => {
+  const row = buildRowProgress(build, now.value)
+  return isFollowed.value ? row : { ...row, percent: 0, deploying: false }
+})
 const label = computed(() =>
   t(
     build.stage !== 'building'
