@@ -25,11 +25,13 @@ const SEEDS: { status: SnippetStatus; question: string }[] = [
 const asSnippetNodes = (group: readonly LGraphNode[]) =>
   group.map((node) => ({ id: String(node.id), title: node.title || node.type }))
 
-function frame(groups: readonly LGraphNode[][]): void {
+const LOOSE_FRAME = 0.45
+
+function frame(groups: readonly LGraphNode[][], zoom?: number): void {
   const lg = canvasStore.getCanvas()
   lg.deselectAll()
   const bounds = createBounds(groups.flat())
-  if (bounds) lg.animateToBounds(bounds)
+  if (bounds) lg.animateToBounds(bounds, { zoom })
 }
 
 function seedQueued(): void {
@@ -38,7 +40,7 @@ function seedQueued(): void {
   if (!working || !queued) return
   store.clear()
   store.seedQueued(asSnippetNodes(working), asSnippetNodes(queued))
-  frame([working, queued])
+  frame([working, queued], LOOSE_FRAME)
 }
 
 function seedAll(): void {
