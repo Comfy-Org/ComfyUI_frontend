@@ -14,6 +14,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
 import { listSkillPacks } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -23,6 +24,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { serializeSkillReference } from '@/workbench/extensions/agent/utils/skillReferenceText'
 
 import type {
   AgentAnswerAccepted,
@@ -59,6 +61,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import type { SelectedNode } from './useCanvasSelection'
 import type {
   AgentEventSource,
+  AgentSessionDeps,
   TurnOrigin,
   WorkflowTurnContext
 } from './useAgentSession'
@@ -95,6 +98,22 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
         preference: AgentRunModePreference
       ): Promise<AgentRunModePreference> => preference
     ),
+    getModelFeatures: vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        schema: 1 as const,
+        enabled: false,
+        selections: []
+      }
+    })),
+    putModelPreference: vi.fn(async ({ option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
+    putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
       complete: true
@@ -118,6 +137,7 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
       status: 'answered',
       selected: []
     })),
+    deleteThread: vi.fn(async () => undefined),
     refreshCredential: vi.fn(async () => {}),
     uploadImage: vi.fn(async (): Promise<UploadImageResponse> => ({
       name: 'n',
@@ -276,7 +296,7 @@ function deleteApproval(id: string, askId = 'turn-1:call-1') {
     }
   })
 }
-const askUser = (id: string, askId = 'turn-1:call-1') =>
+const askUser = (id: string, askId = 'turn-1:call-1', minSelections = 1) =>
   wire({
     type: 'agent_ask',
     data: {
@@ -289,7 +309,7 @@ const askUser = (id: string, askId = 'turn-1:call-1') =>
         { id: 'sdxl', label: 'SDXL', description: 'Fast' },
         { id: 'flux', label: 'Flux' }
       ],
-      min_selections: 1,
+      min_selections: minSelections,
       max_selections: 2,
       allow_other: true
     }
@@ -2792,7 +2812,8 @@ describe('useAgentSession (v1 composition root)', () => {
 
   describe('ask_user', () => {
     const parkedOnQuestion = async (
-      receipt: AgentAnswerReceipt = { status: 'answered' }
+      receipt: AgentAnswerReceipt = { status: 'answered' },
+      minSelections = 1
     ) => {
       const answerAsk = vi.fn<AgentRestClient['answerAsk']>(async () => receipt)
       const { source, emit, status } = fakeEvents()
@@ -2802,7 +2823,7 @@ describe('useAgentSession (v1 composition root)', () => {
       })
       session.start()
       await session.sendMessage('pick for me')
-      emit(askUser('msg-1'))
+      emit(askUser('msg-1', 'turn-1:call-1', minSelections))
       return { session, answerAsk, emit, status }
     }
     const card = () =>
@@ -2983,6 +3004,10 @@ describe('useAgentSession (v1 composition root)', () => {
       [
         'a null selection',
         { error: 'already answered', status: 'answered', selected: null }
+      ],
+      [
+        'a statusless selection',
+        { error: 'already answered', selected: ['flux'] }
       ]
     ] as const)(
       'does not report a 409 with %s as another answer winning',
@@ -3144,9 +3169,14 @@ describe('useAgentSession (v1 composition root)', () => {
 
     it('puts the card back in service when the server rejects the selection', async () => {
       const { session, answerAsk } = await parkedOnQuestion()
-      answerAsk.mockRejectedValueOnce(
-        new AgentApiError('selection is invalid', 422, undefined)
+      const rejection = new AgentApiError(
+        'selection is invalid',
+        422,
+        undefined
       )
+      answerAsk
+        .mockRejectedValueOnce(rejection)
+        .mockRejectedValueOnce(rejection)
 
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
@@ -3159,7 +3189,13 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
 
       await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
+      expect(card()).not.toHaveProperty('resolution')
+      expect(session.notices.value.map((notice) => notice.text)).toEqual([
+        enMessages.agent.askUser.answerRejected,
+        enMessages.agent.askUser.answerRejected
+      ])
 
+      await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
       expect(answerAsk).toHaveBeenLastCalledWith('th-1', 'turn-1:call-1', {
         selected: ['flux']
       })
@@ -3183,15 +3219,25 @@ describe('useAgentSession (v1 composition root)', () => {
       )
     })
 
-    it('reports an empty committed answer that replaced this one', async () => {
+    it('retains the submitted answer through an empty status-only resolution', async () => {
       const { session, emit } = await parkedOnQuestion()
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
       emit(askResolved('msg-1', 'turn-1:call-1', []))
 
-      expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: [] }
-      })
+      expect(card()?.resolution).toBeUndefined()
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
+      expect(session.notices.value).toEqual([])
+
+      emit(askResolved('msg-1', 'turn-1:call-1', ['flux']))
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
       expect(session.notices.value).toEqual([
         {
           level: 'error',
@@ -3200,7 +3246,28 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
     })
 
-    it('accepts an explicitly empty answer committed by the server', async () => {
+    it('keeps an empty resolution unconfirmed when it precedes the answer receipt', async () => {
+      const { session, emit, status, answerAsk } = await parkedOnQuestion()
+      let accept: (receipt: AgentAnswerReceipt) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerReceipt>((resolve) => {
+            accept = resolve
+          })
+      )
+      status(true)
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+
+      emit(askResolved('msg-1', 'turn-1:call-1', []))
+      accept({ status: 'answered' })
+      await answering
+
+      expect(card()?.resolution).toEqual({ status: 'unconfirmed' })
+    })
+
+    it('treats an empty required-answer receipt as status-only', async () => {
       const { session } = await parkedOnQuestion({
         status: 'answered',
         selected: []
@@ -3213,9 +3280,74 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(committed).toBe(true)
       expect(card()).toMatchObject({
+        resolution: { status: 'unconfirmed' }
+      })
+      expect(session.notices.value).toEqual([
+        {
+          level: 'error',
+          text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
+        }
+      ])
+    })
+
+    it('accepts an explicitly empty answer when the ask allows it', async () => {
+      const { session } = await parkedOnQuestion(
+        { status: 'answered', selected: [] },
+        0
+      )
+
+      const committed = await session.answerAsk('turn-1:call-1', {
+        selected: []
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(committed).toBe(true)
+      expect(card()).toMatchObject({
         resolution: { status: 'answered', selected: [] }
       })
       expect(session.notices.value).toEqual([])
+    })
+
+    it('treats an empty optional receipt as status-only after a nonempty answer', async () => {
+      const { session } = await parkedOnQuestion(
+        { status: 'answered', selected: [] },
+        0
+      )
+
+      const committed = await session.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(committed).toBe(true)
+      expect(card()).toMatchObject({
+        resolution: { status: 'unconfirmed' }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
+    })
+
+    it('treats an empty optional receipt as status-only after free text', async () => {
+      const { session } = await parkedOnQuestion(
+        { status: 'answered', selected: [] },
+        0
+      )
+
+      await session.answerAsk('turn-1:call-1', {
+        selected: [],
+        other_text: 'A custom model'
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(card()).toMatchObject({
+        resolution: { status: 'unconfirmed' }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
     })
 
     it('leaves a status-only 202 to the frame to report', async () => {
@@ -3273,6 +3405,9 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(askResolved('msg-1', 'turn-1:call-1', null, 'cancelled'))
 
       expect(card()).toMatchObject({ resolution: { status: 'closed' } })
+      expect(
+        useAgentConversationStore().submittedAskAnswer('turn-1:call-1')
+      ).toBeUndefined()
     })
 
     it.for<{
@@ -3374,7 +3509,72 @@ describe('useAgentSession (v1 composition root)', () => {
     )
   })
 
-  it('retires a live-socket 409 without a false uncertainty notice', async () => {
+  it('retires a first-attempt live-socket 409 without false uncertainty', async () => {
+    vi.useFakeTimers()
+    try {
+      const answerAsk = vi
+        .fn<AgentRestClient['answerAsk']>()
+        .mockRejectedValue(
+          new AgentApiError('already answered', 409, undefined)
+        )
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: source
+      })
+      session.start()
+      status(true)
+      await session.sendMessage('build it')
+      emit(runApproval('msg-1'))
+
+      await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
+
+      await vi.advanceTimersByTimeAsync(15_001)
+      expect(reportError).not.toHaveBeenCalled()
+      status(false)
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
+      expect(
+        useAgentConversationStore().messages[0].parts.some(
+          (part) => part.type === 'runApproval'
+        )
+      ).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a deferred first-attempt conflict if the socket drops', async () => {
+    const answerAsk = vi
+      .fn<AgentRestClient['answerAsk']>()
+      .mockRejectedValue(new AgentApiError('already answered', 409, undefined))
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    session.start()
+    events.status(true)
+    await session.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
+
+    events.status(false)
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+    )
+    expect(session.notices.value).toEqual([
+      {
+        level: 'error',
+        text: enMessages.agent.runApproval.answerUncertain
+      }
+    ])
+  })
+
+  it('keeps a first-attempt 409 submission for the winning resolution frame', async () => {
     const answerAsk = vi
       .fn<AgentRestClient['answerAsk']>()
       .mockRejectedValue(new AgentApiError('already answered', 409, undefined))
@@ -3389,15 +3589,260 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(runApproval('msg-1'))
 
     await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
+    emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
 
-    expect(reportError).not.toHaveBeenCalled()
-    expect(session.notices.value).toEqual([])
-    expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+    )
+    expect(session.notices.value).toEqual([
+      {
+        level: 'error',
+        text: enMessages.agent.runApproval.answerSuperseded
+      }
+    ])
+  })
+
+  it('shows the same resolution notice for two different approvals', async () => {
+    const answerAsk = vi.fn<AgentRestClient['answerAsk']>().mockResolvedValue({
+      status: 'answered',
+      selected: ['run']
+    })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: source
+    })
+    session.start()
+    status(true)
+    await session.sendMessage('build it')
+
+    for (const askId of ['turn-1:call-1', 'turn-1:call-2']) {
+      emit(runApproval('msg-1', askId))
+      await session.answerAsk(askId, { selected: ['cancel'] })
+    }
+
+    expect(session.notices.value.map((notice) => notice.text)).toEqual([
+      enMessages.agent.runApproval.answerSuperseded,
+      enMessages.agent.runApproval.answerSuperseded
+    ])
+  })
+
+  it('routes a stopped session answer notice to its live successor', async () => {
+    let resolveAnswer: ((receipt: AgentAnswerAccepted) => void) | undefined
+    const answerAsk = vi.fn<AgentRestClient['answerAsk']>(
+      () =>
+        new Promise<AgentAnswerAccepted>((resolve) => {
+          resolveAnswer = resolve
+        })
+    )
+    const firstEvents = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: firstEvents.source
+    })
+    first.start()
+    firstEvents.status(true)
+    await first.sendMessage('build it')
+    firstEvents.emit(runApproval('msg-1'))
+    const answering = first.answerAsk('turn-1:call-1', {
+      selected: ['cancel']
+    })
+    await vi.waitFor(() => expect(answerAsk).toHaveBeenCalledOnce())
+
+    first.stop()
+    const second = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    second.start({ restore: false })
+    resolveAnswer?.({ status: 'answered', selected: ['run'] })
+    await answering
+
+    expect(first.notices.value).toEqual([])
+    expect(second.notices.value).toEqual([
+      {
+        level: 'error',
+        text: enMessages.agent.runApproval.answerSuperseded
+      }
+    ])
+  })
+
+  it('reports a status-only conflict to the successor after the first session stops', async () => {
+    let reject: (error: AgentApiError) => void = () => {}
+    const answerAsk = vi.fn(
+      () =>
+        new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
+          reject = rejectAnswer
+        })
+    )
+    const events = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    first.start()
+    events.status(true)
+    await first.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    const answering = first.answerAsk('turn-1:call-1', { selected: ['run'] })
+
+    first.stop()
+    const successor = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    successor.start({ restore: false })
+    reject(new AgentApiError('already answered', 409, undefined))
+    await answering
+
+    expect(successor.notices.value.map((notice) => notice.text)).toEqual([
+      enMessages.agent.runApproval.answerUncertain
+    ])
+  })
+
+  it('keeps a pending answer through optimistic deletion and discards it on commit', async () => {
+    let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+    const answerAsk = vi.fn(
+      () =>
+        new Promise<AgentAnswerAccepted>((resolve) => {
+          accept = resolve
+        })
+    )
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    const store = useAgentConversationStore()
+    const askId = 'turn-1:call-1'
+    session.start()
+    events.status(true)
+    await session.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    const answering = session.answerAsk(askId, { selected: ['run'] })
+
+    session.newChat('history_delete')
+    expect(store.submittedAskAnswer(askId)).toEqual({ selected: ['run'] })
+    session.discardThread('th-1')
+    accept({ status: 'answered', selected: ['run'] })
+    await expect(answering).resolves.toBe(false)
+    expect(store.submittedAskAnswer(askId)).toBeUndefined()
+    expect(store.isAskRetired(askId, 'th-1')).toBe(false)
+  })
+
+  it('removes the Resume card when an accepted answer expires without a frame', async () => {
+    vi.useFakeTimers()
+    try {
+      const events = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({
+          answerAsk: vi.fn(async () => ({ status: 'answered' as const }))
+        }),
+        events: events.source
+      })
+      session.start()
+      events.status(true)
+      await session.sendMessage('build it')
+      events.emit(
+        wire({
+          type: 'agent_ask',
+          data: {
+            thread_id: 'th-1',
+            message_id: 'msg-1',
+            ask_id: 'turn-1:call-1',
+            kind: 'paused',
+            prompt: 'Paused until credits are added.',
+            options: [{ id: 'resume', label: 'Resume' }],
+            context: {
+              message: 'Paused until credits are added.',
+              reason: 'no_funds',
+              recheck_after_seconds: 60
+            },
+            min_selections: 1,
+            max_selections: 1,
+            allow_other: false
+          }
+        })
+      )
+      const store = useAgentConversationStore()
+      const hasPausedCard = () =>
+        store.messages.some((message) =>
+          message.parts.some((part) => part.type === 'paused')
+        )
+      expect(hasPausedCard()).toBe(true)
+
+      await session.answerAsk('turn-1:call-1', { selected: ['resume'] })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(hasPausedCard()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a 409 after a retry because the first attempt may have landed', async () => {
+    vi.useFakeTimers()
+    try {
+      const answerAsk = vi
+        .fn<AgentRestClient['answerAsk']>()
+        .mockRejectedValueOnce(new TypeError('connection reset'))
+        .mockRejectedValueOnce(
+          new AgentApiError('already answered', 409, undefined)
+        )
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: source
+      })
+      session.start()
+      status(true)
+      await session.sendMessage('build it')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['cancel']
+      })
+      await vi.advanceTimersByTimeAsync(PAST_ANSWER_RETRY_BACKOFF_MS)
+      await answering
+      await vi.advanceTimersByTimeAsync(15_001)
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a retried refusal unconfirmed for a later resolution frame', async () => {
+    const answerAsk = vi
+      .fn<AgentRestClient['answerAsk']>()
+      .mockRejectedValueOnce(new TypeError('connection reset'))
+      .mockRejectedValueOnce(new AgentApiError('gone', 404, undefined))
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: source
+    })
+    session.start()
+    status(true)
+    await session.sendMessage('build it')
+    emit(runApproval('msg-1'))
+
+    await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
     expect(
       useAgentConversationStore().messages[0].parts.some(
         (part) => part.type === 'runApproval'
       )
     ).toBe(false)
+    emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+    )
   })
 
   // A 500 here is ambiguous, not a clean miss: `asks.go` CASes the answer onto
@@ -3517,7 +3962,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([])
     })
 
-    it('retires itself as unconfirmed when a 409 omits the committed answer', async () => {
+    it('reports a first-attempt 409 as unconfirmed when the resolution channel is gone', async () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValue(
@@ -3542,13 +3987,15 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: 'Could not confirm your answer reached the agent. It may still have been applied — reload the page to see where things stand.'
+          text: enMessages.agent.runApproval.answerUncertain
         }
       ])
-      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
-        surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
-      })
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_ask_answer_unconfirmed'
+        })
+      )
     })
 
     it.for([403, 404] as const)(
@@ -3704,7 +4151,6 @@ describe('useAgentSession (v1 composition root)', () => {
     })
 
     it('warns from the canonical answer receipt when another selection won', async () => {
-      const onRequestFailed = vi.fn()
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockResolvedValue({ status: 'answered', selected: ['run'] })
@@ -3718,14 +4164,11 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.sendMessage('build it and run it')
       events.emit(runApproval('msg-1'))
 
-      const answered = await session.answerAsk(
-        'turn-1:call-1',
-        'cancel',
-        onRequestFailed
-      )
+      const answered = await session.answerAsk('turn-1:call-1', {
+        selected: ['cancel']
+      })
 
       expect(answered).toBe(false)
-      expect(onRequestFailed).not.toHaveBeenCalled()
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
         errorType: 'agent_ask_answer_superseded',
@@ -3748,7 +4191,11 @@ describe('useAgentSession (v1 composition root)', () => {
     it('treats an empty approval receipt as status-only for object answers', async () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
-        .mockResolvedValue({ status: 'answered', selected: [] })
+        .mockResolvedValue({
+          status: 'answered',
+          selected: [],
+          other_text: ''
+        })
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
@@ -3771,11 +4218,44 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([])
     })
 
+    it('keeps the approval kind when resolution beats a status-only receipt', async () => {
+      let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+      const answerAsk = vi.fn(
+        () =>
+          new Promise<AgentAnswerAccepted>((resolve) => {
+            accept = resolve
+          })
+      )
+      const events = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: events.source
+      })
+      session.start()
+      events.status(true)
+      await session.sendMessage('build it and run it')
+      events.emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      events.emit(askResolved('msg-1'))
+      accept({ status: 'answered', selected: [] })
+
+      await expect(answering).resolves.toBe(true)
+      expect(approvalParts(session)).toHaveLength(0)
+      expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'agent',
+        errorType: 'agent_ask_answer_superseded'
+      })
+    })
+
     // The resolution frame retires the card on its way through, so by the time
     // a slow request rejects there is nothing left to warn about — and telling
     // the user their answer might not have arrived, after the server has said
     // it resolved, is worse than saying nothing.
     it('stays quiet when a request rejects after the ask was already resolved', async () => {
+      const onRequestFailed = vi.fn()
       let reject: ((reason: unknown) => void) | undefined
       const answerAsk = vi.fn(
         () =>
@@ -3792,9 +4272,11 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await session.sendMessage('build it and run it')
       emit(runApproval('msg-1'))
-      const answered = session.answerAsk('turn-1:call-1', {
-        selected: ['run']
-      })
+      const answered = session.answerAsk(
+        'turn-1:call-1',
+        { selected: ['run'] },
+        onRequestFailed
+      )
 
       emit(askResolved('msg-1'))
       expect(cardOnScreen()).toBe(false)
@@ -3805,7 +4287,47 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(await answered).toBe(false)
       expect(reportError).not.toHaveBeenCalled()
+      expect(onRequestFailed).not.toHaveBeenCalled()
+      expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
+      expect(
+        useAgentConversationStore().submittedAskAnswer('turn-1:call-1')
+      ).toBeUndefined()
       expect(session.notices.value).toEqual([])
+    })
+
+    it('delivers a late failure notice through the successor session', async () => {
+      let reject: ((reason: unknown) => void) | undefined
+      const answerAsk = vi.fn(
+        () =>
+          new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
+            reject = rejectAnswer
+          })
+      )
+      const firstEvents = fakeEvents()
+      const first = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: firstEvents.source
+      })
+      first.start()
+      firstEvents.status(true)
+      await first.sendMessage('build it and run it')
+      firstEvents.emit(runApproval('msg-1'))
+      const answering = first.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+
+      const second = useAgentSession({
+        rest: fakeRest(),
+        events: fakeEvents().source
+      })
+      second.start({ restore: false })
+      reject?.(new AgentApiError('bad request', 400, undefined))
+
+      await expect(answering).resolves.toBe(false)
+      expect(first.notices.value).toEqual([])
+      expect(second.notices.value).toEqual([
+        { level: 'error', text: enMessages.agent.runApproval.answerUncertain }
+      ])
     })
 
     it('stays quiet when the resolution confirms the selection it sent', async () => {
@@ -4963,7 +5485,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('go')
     emit(runApproval('msg-1'))
     status(false)
-    await session.answerAsk('turn-1:call-1', 'run')
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -5557,6 +6079,45 @@ describe('useAgentSession (v1 composition root)', () => {
     )
   })
 
+  it('(g9a) first live status reconciles turns retained across a remount', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+      .mockResolvedValueOnce({ thread_id: 'th-2', message_id: 'msg-2' })
+    const getMessages = vi.fn(async (): Promise<AgentMessages> => [])
+    const firstEvents = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ postMessage, getMessages }),
+      events: firstEvents.source
+    })
+    first.start()
+    firstEvents.status(true)
+    await first.sendMessage('first')
+    firstEvents.emit(deltaIn('th-1', 'msg-1', 'one'))
+    first.newChat()
+    await first.sendMessage('second')
+    firstEvents.emit(deltaIn('th-2', 'msg-2', 'two'))
+
+    first.stop()
+    getMessages.mockClear()
+    const secondEvents = fakeEvents()
+    const second = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: secondEvents.source
+    })
+    second.start()
+    await vi.waitFor(() =>
+      expect(getMessages).toHaveBeenCalledWith('th-2', expect.anything())
+    )
+    secondEvents.status(true)
+
+    await vi.waitFor(() =>
+      expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
+    )
+  })
+
   it('(g10) a failing recovery fetch does not amplify backend failure and leaves the turn live', async () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
@@ -5606,7 +6167,73 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.notices.value).toEqual([])
   })
 
-  it('(g11a) a deleted thread invalidates an in-flight send before its acknowledgement', async () => {
+  it('(g11aa) one final thread 404 does not delete a live thread', async () => {
+    const streaming = [
+      historyRow(1, 'user', 'msg-1', 'go'),
+      {
+        ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
+        content: {},
+        status: 'streaming' as const
+      }
+    ] as AgentMessages
+    const getMessages = vi
+      .fn<AgentRestClient['getMessages']>()
+      .mockResolvedValueOnce(streaming)
+      .mockImplementationOnce(hangingGetMessages)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockRejectedValueOnce(new AgentApiError('gone', 404, undefined))
+    const conversation = useAgentConversationStore()
+    conversation.setThreadId('th-1')
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: events.source
+    })
+    session.start()
+    await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
+
+    vi.useFakeTimers()
+    try {
+      events.emit(thinking('msg-1', 'live after reload'))
+      events.emit(done('msg-1'))
+      await vi.advanceTimersByTimeAsync(40_000)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(getMessages).toHaveBeenCalledTimes(8)
+    expect(session.threadId.value).toBe('th-1')
+    expect(session.entries.value).not.toEqual([])
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_recovering_agent_turn'
+    })
+  })
+
+  it('(g11a) a committed delete of visible history discards its ask recovery state', async () => {
+    const session = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    session.start()
+    await session.sendMessage('go')
+    const store = useAgentConversationStore()
+    store.recordAskAnswer('ask-1', { selected: ['run'] }, 'th-1')
+    store.retireAsk('ask-2', { status: 'retired' }, 'th-1')
+
+    session.newChat('history_delete')
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(true)
+    session.discardThread('th-1')
+
+    expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)
+  })
+
+  it('(g11b) a deleted thread invalidates an in-flight send before its acknowledgement', async () => {
     let resolvePost: ((ack: AgentTurnAccepted) => void) | undefined
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
@@ -5738,6 +6365,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await session.sendMessage('first')
     emit(deltaIn('th-1', 'msg-1', 'one'))
+    const store = useAgentConversationStore()
+    store.recordAskAnswer('ask-1', { selected: ['run'] }, 'th-1')
+    store.retireAsk('ask-2', { status: 'retired' }, 'th-1')
     session.newChat()
     await session.sendMessage('second')
     emit(deltaIn('th-2', 'msg-2', 'two'))
@@ -5768,6 +6398,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
       'th-2'
     )
+    expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)
   })
 
   it('(g18) a history fetch that never answers stops at its deadline', async () => {
@@ -6275,23 +6907,162 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.sendMessage('go')
       emit(runApproval('msg-1'))
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(approvalParts(session)).toHaveLength(0)
 
       status(true)
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(approvalParts(session)).toHaveLength(0)
-      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
-        surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
-      })
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      )
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('reports a retired recovery outcome only once across repeated polls', async () => {
+  it('records an outcome when recovery redraws a card the socket had delivered', async () => {
+    vi.useFakeTimers()
+    try {
+      let parked = false
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          parked ? parkedRow() : unparkedRow()
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(approvalParts(session)).toHaveLength(0)
+
+      parked = true
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(approvalParts(session)).toHaveLength(1)
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryAttempted
+      ).toHaveBeenCalledOnce()
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored'
+      })
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records the outcome when the panel closes before the delayed recovery report', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = parkedOnApprovalRest()
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session)).toHaveLength(1)
+      session.stop()
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored'
+      })
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // A hydrated turn renders under its user-row turn id but is addressed on
+  // the wire by its assistant row id. If the turn settles during the
+  // late-frame wait, a fresh lookup can only find the wire id, so the
+  // outcome must keep the id its attempt was reported under.
+  it.for(['grace elapses', 'panel closes'] as const)(
+    'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
+    async (ending) => {
+      vi.useFakeTimers()
+      try {
+        const assistantRow = (
+          pendingAsk?: NonNullable<AgentMessages[number]['pending_ask']>
+        ): AgentMessages[number] => ({
+          ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
+          content: {},
+          status: 'streaming',
+          ...(pendingAsk === undefined ? {} : { pending_ask: pendingAsk })
+        })
+        const getMessages = vi
+          .fn<() => Promise<AgentMessages>>()
+          .mockResolvedValueOnce([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow()
+          ])
+          .mockResolvedValue([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow({ ...PARKED_ASK, message_id: 'row-h' })
+          ])
+        const { source, emit, status } = fakeEvents()
+        localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+        const session = useAgentSession({
+          rest: fakeRest({ getMessages }),
+          events: source
+        })
+        session.start()
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session)).toHaveLength(1)
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryAttempted
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate'
+        })
+
+        emit(done('row-h'))
+        if (ending === 'panel closes') session.stop()
+        await vi.advanceTimersByTimeAsync(2_001)
+
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryOutcome
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate',
+          outcome: 'restored'
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('reports a skipped retired ask once, apart from attempts and outcomes', async () => {
     vi.useFakeTimers()
     try {
       const rest = parkedOnApprovalRest()
@@ -6311,13 +7082,19 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoverySkipped
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'retired'
+        reason: 'retired'
       })
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryAttempted
+      ).not.toHaveBeenCalled()
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }
@@ -6377,16 +7154,16 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
 
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(approvalParts(session)).toHaveLength(0)
 
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(approvalParts(session)).toHaveLength(0)
-      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
-        surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
-      })
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      )
     } finally {
       vi.useRealTimers()
     }
@@ -6422,7 +7199,9 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledTimes(2))
 
-      const answered = session.answerAsk('turn-1:call-1', 'run')
+      const answered = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
       await vi.advanceTimersByTimeAsync(5_000)
       await answered
       expect(approvalParts(session)).toHaveLength(0)
@@ -6436,6 +7215,42 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it.for([false, true])(
+    'keeps an approval retired after history churn when its card was shown: %s',
+    async (showCard) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow()
+          ])
+        })
+        const { source, emit, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        if (showCard) {
+          emit(runApproval('msg-1'))
+          expect(approvalParts(session)).toHaveLength(1)
+        }
+        emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+        for (let index = 0; index < 128; index++)
+          emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(3_001)
+        emit(runApproval('msg-1'))
+
+        expect(approvalParts(session)).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
   it('(g39) a 202 cannot silently confirm which answer won for a recovered card', async () => {
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest: fakeRest(), events: source })
@@ -6445,7 +7260,7 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(runApproval('msg-1'))
     status(false)
 
-    await session.answerAsk('turn-1:call-1', 'run')
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -6522,6 +7337,104 @@ describe('useAgentSession (v1 composition root)', () => {
     ])
   })
 
+  it('(g39d) turn completion preserves an unresolved accepted-answer report', async () => {
+    vi.useFakeTimers()
+    try {
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest: fakeRest(), events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+      emit(done('msg-1'))
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'agent',
+        errorType: 'agent_ask_answer_winner_unconfirmed'
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g39e) an expired answer from another chat reports without showing there', async () => {
+    vi.useFakeTimers()
+    try {
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest: fakeRest(), events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+      session.newChat()
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'agent',
+        errorType: 'agent_ask_answer_winner_unconfirmed'
+      })
+      expect(session.notices.value).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g39f) an offline answer from another chat reports without showing there', async () => {
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({ rest: fakeRest(), events: source })
+    session.start()
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+    session.newChat()
+    status(false)
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_ask_answer_winner_unconfirmed'
+    })
+    expect(session.notices.value).toEqual([])
+  })
+
+  it('(g39g) a channel-lost receipt after switching chats does not show there', async () => {
+    let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+    const rest = fakeRest({
+      answerAsk: vi.fn(
+        () =>
+          new Promise<AgentAnswerAccepted>((resolve) => {
+            accept = resolve
+          })
+      )
+    })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start()
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+
+    const answering = session.answerAsk('turn-1:call-1', {
+      selected: ['run']
+    })
+    status(false)
+    session.newChat()
+    accept({ status: 'answered', selected: [] })
+    await answering
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_ask_answer_winner_unconfirmed'
+    })
+    expect(session.notices.value).toEqual([])
+  })
+
   it('(g38) a remount does not restore an ask the prior session retired', async () => {
     vi.useFakeTimers()
     try {
@@ -6537,7 +7450,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(approvalParts(first)).toHaveLength(1)
 
-      await first.answerAsk('turn-1:call-1', 'run')
+      await first.answerAsk('turn-1:call-1', { selected: ['run'] })
       first.stop()
 
       const secondEvents = fakeEvents()
@@ -6556,6 +7469,35 @@ describe('useAgentSession (v1 composition root)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('(g38a) an initially offline remount reports a deferred conflict', async () => {
+    const rest = parkedOnApprovalRest()
+    vi.mocked(rest.answerAsk).mockRejectedValue(
+      new AgentApiError('already answered', 409, undefined)
+    )
+    const firstEvents = fakeEvents()
+    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+    const first = useAgentSession({ rest, events: firstEvents.source })
+    first.start()
+    firstEvents.status(true)
+    await vi.advanceTimersByTimeAsync(0)
+    await first.answerAsk('turn-1:call-1', { selected: ['run'] })
+    first.stop()
+
+    const secondEvents = fakeEvents()
+    const second = useAgentSession({ rest, events: secondEvents.source })
+    second.start({ restore: false })
+    secondEvents.status(false)
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_ask_answer_unconfirmed'
+    })
+    expect(second.notices.value).toEqual([
+      { level: 'error', text: enMessages.agent.runApproval.answerUncertain }
+    ])
+    expect(second.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
   })
 
   // The same lag `(g33)` describes, read from the other side: the server
@@ -6644,11 +7586,11 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(approvalParts(session)).toHaveLength(1)
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: 'Could not confirm your answer reached the agent. It may still have been applied — reload the page to see where things stand.'
+          text: enMessages.agent.runApproval.answerUncertain
         }
       ])
     } finally {
@@ -6696,6 +7638,151 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('retries when the last recovery poll protects a different shown approval', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      const snapshot: AgentMessages = [
+        historyRow(1, 'user', 'msg-1', 'go'),
+        { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } }
+      ]
+      let finishFirstSuccessfulRead: (rows: AgentMessages) => void = () => {}
+      const firstSuccessfulRead = new Promise<AgentMessages>((resolve) => {
+        finishFirstSuccessfulRead = resolve
+      })
+      const getMessages = vi.fn(async () => snapshot)
+      for (let index = 0; index < 4; index++)
+        getMessages.mockRejectedValueOnce(new Error('temporarily unavailable'))
+      getMessages.mockReturnValueOnce(firstSuccessfulRead)
+      const { source, status, emit } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(15_001)
+      expect(getMessages).toHaveBeenCalledTimes(5)
+      emit(runApproval('msg-1'))
+      finishFirstSuccessfulRead(snapshot)
+      await vi.advanceTimersByTimeAsync(18_000)
+
+      expect(getMessages.mock.calls.length).toBeGreaterThan(6)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('defers a confirmed approval and recovers it after the previous answer outlasts recovery', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          {
+            ...parkedRow(),
+            pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+          }
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(125_000)
+      const readsBeforeAnswer = vi.mocked(rest.getMessages).mock.calls.length
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(rest.getMessages).toHaveBeenCalledTimes(readsBeforeAnswer)
+
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+      finishAnswer({ status: 'answered', selected: ['run'] })
+      await answering
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
+        readsBeforeAnswer
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      expect(approvalParts(session).map((part) => part.askId)).toContain(
+        newAskId
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('recovers a replacement first seen on the final retry after the earlier answer grace period', async () => {
+    vi.useFakeTimers()
+    try {
+      const askId = 'turn-1:call-1'
+      const newAskId = 'turn-1:call-2'
+      let reads = 0
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => {
+          reads++
+          if (reads === 6) throw new Error('temporarily unavailable')
+          return [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            {
+              ...parkedRow(),
+              pending_ask: {
+                ...PARKED_ASK,
+                ask_id: reads >= 12 ? newAskId : askId
+              }
+            }
+          ]
+        })
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await expect(
+        session.answerAsk(askId, { selected: ['run'] })
+      ).resolves.toBe(true)
+      await vi.advanceTimersByTimeAsync(2_001)
+
+      expect(reads).toBe(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([askId])
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reads).toBeGreaterThan(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
@@ -6718,7 +7805,12 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+
+      await vi.advanceTimersByTimeAsync(3_000)
 
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
         currentAskId
@@ -6746,8 +7838,70 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(3_000)
 
+      expect(approvalParts(session)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g46b) a restored ask loses snapshot protection after confirmed omission', async () => {
+    vi.useFakeTimers()
+    try {
+      const getMessages = vi
+        .fn<() => Promise<AgentMessages>>()
+        .mockResolvedValueOnce([
+          historyRow(1, 'user', 'msg-1', 'go'),
+          parkedRow()
+        ])
+        .mockResolvedValue([
+          historyRow(1, 'user', 'msg-1', 'go'),
+          unparkedRow()
+        ])
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session)).toHaveLength(1)
+
+      await vi.advanceTimersByTimeAsync(3_001)
+      expect(approvalParts(session)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g46c) a mid-recovery delivery loses protection after confirmed omission', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          unparkedRow()
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      emit(runApproval('msg-1'))
+      expect(approvalParts(session)).toHaveLength(1)
+
+      await vi.advanceTimersByTimeAsync(3_001)
       expect(approvalParts(session)).toHaveLength(0)
     } finally {
       vi.useRealTimers()
@@ -6772,8 +7926,17 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(3_001)
       expect(approvalParts(session)).toHaveLength(0)
+      expect(
+        useAgentConversationStore().isAskRetired('turn-1:call-1', 'th-1')
+      ).toBe(true)
+      expect(
+        useAgentConversationStore().isAskPermanentlyRetired(
+          'turn-1:call-1',
+          'th-1'
+        )
+      ).toBe(false)
 
       emit(runApproval('msg-1'))
       expect(approvalParts(session)).toHaveLength(0)
@@ -6853,7 +8016,7 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(0)
       emit(runApproval('msg-1'))
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(session.notices.value).toHaveLength(0)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
@@ -6878,7 +8041,7 @@ describe('useAgentSession (v1 composition root)', () => {
       status(false)
       status(true)
       await vi.advanceTimersByTimeAsync(3_000)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
@@ -6889,37 +8052,50 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('(g45) recovery reads the newest ask-bearing open row', async () => {
-    vi.useFakeTimers()
-    try {
-      const rest = fakeRest({
-        getMessages: vi.fn(async (): Promise<AgentMessages> => [
-          historyRow(1, 'user', 'msg-1', 'go'),
-          parkedRow(),
-          {
-            ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
-            content: {},
-            status: 'streaming'
-          }
-        ])
-      })
-      const { source, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
+  it.for([
+    { earlierStatus: 'streaming', restored: true },
+    { earlierStatus: 'complete', restored: false },
+    { earlierStatus: 'interrupted', restored: false },
+    { earlierStatus: 'error', restored: false }
+  ] as const)(
+    '(g45) recovery considers earlier approvals after a $earlierStatus row',
+    async ({ earlierStatus, restored }) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow(),
+            {
+              ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+              content: {},
+              status: earlierStatus
+            },
+            {
+              ...historyRow(4, 'assistant', 'msg-1', '', 'row-4'),
+              content: {},
+              status: 'streaming'
+            }
+          ])
+        })
+        const { source, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
 
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(0)
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
 
-      expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        'turn-1:call-1'
-      ])
-    } finally {
-      vi.useRealTimers()
+        expect(approvalParts(session).map((part) => part.askId)).toEqual(
+          restored ? ['turn-1:call-1'] : []
+        )
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it('(g31) an ask the server parks during a hydrate fetch is restored as a warning', async () => {
     vi.useFakeTimers()
@@ -6945,6 +8121,8 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(approvalParts(session)).toHaveLength(1)
+      expect(reportError).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2_001)
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
         expect.objectContaining({
@@ -7265,9 +8443,53 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('hello')
 
     expect(vi.mocked(postMessage).mock.calls[0][1]).not.toHaveProperty('draft')
-    expect(adopted).toHaveBeenCalledWith('wf-1', undefined, null)
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-1',
+      undefined,
+      null,
+      undefined,
+      expect.any(String)
+    )
     expect(session.boundWorkflowId.value).toBe('wf-1')
   })
+
+  it.for(['foreground', 'background'] as const)(
+    'adopts without a result turn when a %s send was stopped before acceptance',
+    async (placement) => {
+      let accept: (ack: AgentTurnAccepted) => void = () => undefined
+      const accepted = new Promise<AgentTurnAccepted>((resolve) => {
+        accept = resolve
+      })
+      const rest = fakeRest({ postMessage: vi.fn(() => accepted) })
+      const { source } = fakeEvents()
+      const adopted = vi.fn()
+      const session = useAgentSession({
+        rest,
+        events: source,
+        workflow: { current: () => undefined, adopted }
+      })
+      session.start()
+
+      const sent = session.sendMessage('hello')
+      await session.stopTurn('button')
+      if (placement === 'background') session.newChat()
+      accept({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+      await sent
+
+      expect(adopted).toHaveBeenCalledExactlyOnceWith(
+        'wf-1',
+        undefined,
+        null,
+        placement === 'background' ? 'th-1' : undefined,
+        undefined
+      )
+      session.stop()
+    }
+  )
 
   it('(h5) a workflow.draft() snapshot is forwarded on the turn (PM-813/ecw-128)', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
@@ -7370,6 +8592,7 @@ describe('useAgentSession (v1 composition root)', () => {
     tabs?: () => OpenTabsSnapshot | undefined
     adoptIntoStore?: boolean
     currentTabPath?: () => string
+    currentTabInstanceId?: () => string
   }) {
     const postMessage = vi.fn<AgentRestClient['postMessage']>()
     options.acks.forEach((workflowId, index) =>
@@ -7388,8 +8611,11 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => {
           const tabPath = options.currentTabPath?.() ?? defaultTabPath
+          const tabInstanceId = options.currentTabInstanceId?.()
           const id = bindingStore.workflowIdFor(tabPath)
-          return id === undefined ? { tabPath } : { id, tabPath }
+          return id === undefined
+            ? { tabPath, tabInstanceId }
+            : { id, tabPath, tabInstanceId }
         },
         adopted: (workflowId, sent) => {
           if (options.adoptIntoStore && sent && sent.id === undefined)
@@ -7422,7 +8648,9 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   it('(h10b) a continuing turn with no canvas is held instead of retargeting the remembered workflow', async () => {
-    let draft: DraftSnapshot | undefined = { content: { nodes: [], links: [] } }
+    let draft: DraftSnapshot | undefined = {
+      content: { nodes: [], links: [] }
+    }
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab'],
       draft: () => draft
@@ -7516,6 +8744,164 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
+  it('allows the same open tab instance to transition to a new workflow id discovered during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 't-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-new'
+    }))
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted,
+        prepare: async () => {
+          context = {
+            id: 'wf-new',
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'continue after rename',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-new-id'
+    )
+
+    expect(sent).toBe(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage.mock.calls[0][1]).toMatchObject({
+      workflowId: 'wf-new'
+    })
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-new',
+      expect.objectContaining({
+        id: 'wf-new',
+        tabPath: 'workflows/renamed.json',
+        tabInstanceId: 'tab-1'
+      }),
+      null,
+      undefined,
+      expect.any(String)
+    )
+  })
+
+  it('still refuses when the same open tab instance loses its workflow id during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted: vi.fn(),
+        prepare: async () => {
+          context = {
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'lost id during prepare',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-lost-id'
+    )
+
+    expect(sent).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'target_unavailable',
+          message: 'This workflow target is no longer available.'
+        }
+      }
+    })
+  })
+
+  it('resolves the accepted background tab workflow id against the tab live path when renamed mid-post', async () => {
+    let livePath = 'workflows/Unsaved Workflow.json'
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const onBackgroundTurnAccepted = vi.fn()
+    const bindingStore = useAgentWorkflowTabBindingStore()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: vi.fn(
+          () =>
+            new Promise<AgentTurnAccepted>((resolve) => {
+              resolvePost = resolve
+            })
+        )
+      }),
+      events: fakeEvents().source,
+      onBackgroundTurnAccepted,
+      workflow: {
+        current: () => ({
+          tabPath: livePath,
+          tabInstanceId: 'tab-rename-mid-post',
+          canMint: true
+        }),
+        adopted: (workflowId) => {
+          bindingStore.bind(workflowId, livePath)
+        },
+        liveTabPath: () => livePath,
+        hasTab: () => true
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage('start on unsaved')
+    await vi.waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+    session.newChat(undefined, 'blank-other')
+    livePath = 'workflows/Renamed Mid Post.json'
+    resolvePost({
+      thread_id: 'th-bg-rename',
+      message_id: 'msg-bg-rename',
+      workflow_id: 'wf-minted-bg'
+    })
+
+    await sending
+    expect(bindingStore.tabPathFor('wf-minted-bg')).toBe(
+      'workflows/Renamed Mid Post.json'
+    )
+    expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        thread_id: 'th-bg-rename',
+        workflow_id: 'wf-minted-bg'
+      }),
+      'start on unsaved',
+      'wf-minted-bg',
+      expect.any(String)
+    )
+  })
+
   it('(h10c) once the re-flagged mint is adopted, the next turn names it instead of minting again', async () => {
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted', 'wf-minted'],
@@ -7545,6 +8931,35 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(postMessage.mock.calls[0][1].currentTabUnbound).toBe(true)
     expect(postMessage.mock.calls[1][1]).not.toHaveProperty('currentTabUnbound')
+  })
+
+  it('(h10d2) a replacement tab at the path of a closed tab whose background mint was refused still mints', async () => {
+    let tabInstanceId = 'origin'
+    const { session, postMessage } = unboundTabSession({
+      acks: [],
+      draft: () => ({ content: { nodes: [], links: [] } }),
+      tabs: () => ({ open_tabs: [] }),
+      currentTabInstanceId: () => tabInstanceId
+    })
+    postMessage.mockImplementationOnce(async () => {
+      session.newChat()
+      return {
+        thread_id: 'th-9',
+        message_id: 'msg-1',
+        workflow_id: 'wf-minted'
+      }
+    })
+    postMessage.mockResolvedValueOnce({
+      thread_id: 'th-10',
+      message_id: 'msg-2',
+      workflow_id: 'wf-second'
+    })
+
+    await session.sendMessage('add a text input node')
+    tabInstanceId = 'replacement'
+    await session.sendMessage('and a load image node')
+
+    expect(postMessage.mock.calls[1][1].currentTabUnbound).toBe(true)
   })
 
   it('(h10e) a continuing turn re-flags the tab once the tab holding the remembered workflow has closed', async () => {
@@ -7880,7 +9295,9 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'wf-a',
         tabPath: 'tab-a'
       },
-      null
+      null,
+      undefined,
+      expect.any(String)
     )
     expect(vi.mocked(postMessage).mock.calls[0][1]).toMatchObject({
       workflowId: 'wf-a',
@@ -8008,7 +9425,13 @@ describe('useAgentSession (v1 composition root)', () => {
       { workflow_id: 'wf-b', name: 'tab-b' }
     ])
     // The ack echoes wf-b; with no origin tab there is nothing to bind it to.
-    expect(adopted).toHaveBeenCalledWith('wf-b', undefined, null)
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-b',
+      undefined,
+      null,
+      undefined,
+      expect.any(String)
+    )
   })
 
   it('(h10) the selection owner is resolved after prepare() and stays with the staged tab through a switch during the hold', async () => {
@@ -8321,6 +9744,94 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(onBackgroundTurnAccepted).toHaveBeenCalledOnce()
     expect(reportError).not.toHaveBeenCalled()
     expect(session.entries.value).toEqual([])
+  })
+
+  it.for([
+    {
+      name: 'follows a renamed origin tab to its new binding',
+      livePath: 'workflows/saved.json',
+      expected: 'wf-fresh'
+    },
+    {
+      name: 'reports no tab workflow once the origin tab closed',
+      livePath: undefined,
+      expected: undefined
+    }
+  ])(
+    'resolves a background mint ack against the live origin tab: $name',
+    async ({ livePath, expected }) => {
+      const sendPath = 'workflows/Unsaved Workflow.json'
+      useAgentWorkflowTabBindingStore().bind('wf-fresh', livePath ?? sendPath)
+      let abandon: () => void = () => {}
+      const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
+        abandon()
+        return {
+          thread_id: 'th-1',
+          message_id: 'msg-1',
+          workflow_id: 'wf-fresh'
+        }
+      })
+      const onBackgroundTurnAccepted = vi.fn()
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+        onBackgroundTurnAccepted,
+        workflow: {
+          current: () => ({ tabPath: sendPath, tabInstanceId: 'origin' }),
+          adopted: vi.fn(),
+          liveTabPath: () => livePath
+        }
+      })
+      session.start()
+      abandon = () => session.newChat()
+
+      expect(await session.sendMessage('run it')).toBe(true)
+
+      expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+        expect.anything(),
+        'run it',
+        expected,
+        expect.anything()
+      )
+    }
+  )
+
+  it('keeps the origin tab binding from before prepare() in the adopted send context', async () => {
+    let releasePrepare: () => void = () => undefined
+    let boundIdAtSend = 'wf-before'
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: async () => ({
+          thread_id: 'th-1',
+          message_id: 'msg-1',
+          workflow_id: 'wf-1'
+        })
+      }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-1', tabPath: 'tab-a', boundIdAtSend }),
+        adopted,
+        prepare: () =>
+          new Promise<void>((resolve) => {
+            releasePrepare = resolve
+          })
+      }
+    })
+    session.start()
+
+    const sendPromise = session.sendMessage('hello')
+    boundIdAtSend = 'wf-rebound'
+    releasePrepare()
+    await sendPromise
+
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-1',
+      expect.objectContaining({ boundIdAtSend: 'wf-before' }),
+      null,
+      undefined,
+      expect.any(String)
+    )
   })
 
   it.for(['new-chat', 'history'] as const)(
@@ -8749,6 +10260,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     const staleSameThread = session.loadThread('th-1')
     const detour = session.loadThread('th-2')
+    session.forgetChat('th-1')
     const current = session.loadThread('th-1')
 
     pending[2].resolve([historyRow(1, 'user', 'turn-A', 'go')])
@@ -8958,6 +10470,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('go')
     emit(delta('msg-1', 'work'))
     await session.loadThread('th-2')
+    session.forgetChat('th-1')
 
     const pendingBack = session.loadThread('th-1')
     session.newChat()
@@ -9005,12 +10518,14 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await session.loadThread('th-1')
     expect(session.isStreaming.value).toBe(false)
-    expect(session.entries.value.map((e) => e.role)).toEqual([
-      'user',
-      'assistant',
-      'user',
-      'assistant'
-    ])
+    await vi.waitFor(() =>
+      expect(session.entries.value.map((e) => e.role)).toEqual([
+        'user',
+        'assistant',
+        'user',
+        'assistant'
+      ])
+    )
   })
 
   it('(l15) reopening after a mid-turn close renders history, not a dead live turn', async () => {
@@ -12674,5 +14189,3716 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
+  type Rows = AgentMessages
+  type Answer = () => Promise<Rows>
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  const rowsOf = (
+    threadId: string,
+    answer = `Answer in ${threadId}`,
+    status: 'complete' | 'streaming' = 'complete',
+    turnId = `${threadId}-turn`,
+    prompt = `Prompt in ${threadId}`
+  ): Rows => [
+    {
+      ...historyRow(1, 'user', turnId, prompt, `${threadId}-user`),
+      thread_id: threadId
+    },
+    {
+      ...historyRow(
+        2,
+        'assistant',
+        turnId,
+        answer,
+        turnId === `${threadId}-turn` ? `${threadId}-assistant` : turnId
+      ),
+      thread_id: threadId,
+      status
+    }
+  ]
+
+  const ok =
+    (rows: Rows): Answer =>
+    () =>
+      Promise.resolve(rows)
+  const failing = (): Answer => () => Promise.reject(new Error('offline'))
+
+  function held() {
+    let release!: (rows: Rows) => void
+    let fail!: (error: unknown) => void
+    const rows = new Promise<Rows>((resolve, reject) => {
+      release = resolve
+      fail = reject
+    })
+    return { answer: (): Promise<Rows> => rows, release, fail }
+  }
+
+  function heldPost() {
+    let resolve!: (ack: AgentTurnAccepted) => void
+    let reject!: (error: unknown) => void
+    const response = new Promise<AgentTurnAccepted>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { response, resolve, reject }
+  }
+
+  function serve(queues: Record<string, Answer[]> = {}) {
+    return vi.fn(
+      async (
+        threadId: string,
+        options: { signal?: AbortSignal } = {}
+      ): Promise<Rows> =>
+        options.signal
+          ? hangingGetMessages(threadId, options)
+          : (queues[threadId]?.shift() ?? ok(rowsOf(threadId)))()
+    )
+  }
+
+  function openSession(
+    getMessages: ReturnType<typeof serve>,
+    rest: Partial<AgentRestClient> = {},
+    extraDeps: Partial<AgentSessionDeps> = {}
+  ) {
+    const events = fakeEvents()
+    const restored = vi.fn<() => Promise<boolean> | boolean>(() => true)
+    let backgroundReadCount = 0
+    const backgroundReadWaiters: Array<() => void> = []
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages, ...rest }),
+      events: events.source,
+      workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      onBackgroundTranscriptSettled: () => {
+        backgroundReadCount += 1
+        while (backgroundReadWaiters.length > 0)
+          backgroundReadWaiters.shift()?.()
+      },
+      ...extraDeps
+    })
+    session.start({ restore: false })
+    async function afterBackgroundRead(
+      action?: () => void | Promise<unknown>,
+      expected = 1
+    ): Promise<void> {
+      const target = backgroundReadCount + expected
+      await action?.()
+      while (backgroundReadCount < target) {
+        await new Promise<void>((resolve) => {
+          backgroundReadWaiters.push(resolve)
+        })
+      }
+    }
+    return { session, events, restored, getMessages, afterBackgroundRead }
+  }
+
+  type Session = ReturnType<typeof openSession>['session']
+
+  const prompts = (session: Session): string[] =>
+    session.entries.value.flatMap((entry) =>
+      entry.role === 'user' ? [entry.text] : []
+    )
+
+  const answerShown = (session: Session): string =>
+    session.entries.value
+      .flatMap((entry) => (entry.role === 'assistant' ? entry.parts : []))
+      .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+      .join('')
+
+  const fetchesExcludingPolls = (
+    getMessages: ReturnType<typeof serve>,
+    threadId: string
+  ): number =>
+    getMessages.mock.calls.filter(
+      ([id, options]) => id === threadId && options === undefined
+    ).length
+
+  async function sessionThatLeftAForB(
+    queues: Record<string, Answer[]> = {},
+    rest: Partial<AgentRestClient> = {},
+    extraDeps: Partial<AgentSessionDeps> = {}
+  ) {
+    const opened = openSession(serve(queues), rest, extraDeps)
+    await opened.session.loadThread('th-a')
+    await opened.session.loadThread('th-b')
+    return opened
+  }
+
+  it.for([
+    { via: 'a History row', options: undefined },
+    {
+      via: 'a tab returning to its chat',
+      options: { keepOpenChatUntilLoaded: true }
+    }
+  ])(
+    'TC-01 shows a chat it fetched before in the same step as $via, without waiting for the server',
+    async ({ options }) => {
+      const recheck = held()
+      const { session } = await sessionThatLeftAForB({
+        'th-a': [ok(rowsOf('th-a')), recheck.answer]
+      })
+
+      const returning = session.loadThread('th-a', () => true, options)
+
+      expect(session.threadId.value).toBe('th-a')
+      expect(session.isTranscriptReady.value).toBe(true)
+      expect(prompts(session)).toEqual(['Prompt in th-a'])
+      expect(await returning).toBe(true)
+      session.stop()
+    }
+  )
+
+  it('TC-02 leaves the rows alone when the re-check finds the same transcript', async () => {
+    const recheck = held()
+    const { session, getMessages, afterBackgroundRead } =
+      await sessionThatLeftAForB({
+        'th-a': [ok(rowsOf('th-a')), recheck.answer]
+      })
+    const returning = session.loadThread('th-a')
+    expect(prompts(session)).toEqual(['Prompt in th-a'])
+    await returning
+    const shown = session.entries.value
+    await vi.waitFor(() =>
+      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2)
+    )
+
+    await afterBackgroundRead(() => recheck.release(rowsOf('th-a')))
+
+    expect(session.entries.value).toBe(shown)
+    session.stop()
+  })
+
+  it('TC-03 replaces the rows in place when the re-check finds the chat moved on, without restoring its workflow again', async () => {
+    const recheck = held()
+    const { session, restored } = await sessionThatLeftAForB({
+      'th-a': [ok(rowsOf('th-a')), recheck.answer]
+    })
+    const returning = session.loadThread('th-a')
+    expect(answerShown(session)).toBe('Answer in th-a')
+    await returning
+    expect(restored).toHaveBeenCalledTimes(3)
+
+    recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+
+    await vi.waitFor(() =>
+      expect(answerShown(session)).toBe('An answer written elsewhere')
+    )
+    expect(session.threadId.value).toBe('th-a')
+    expect(restored).toHaveBeenCalledTimes(3)
+    session.stop()
+  })
+
+  it('TC-04 drops the re-check when a follow-up send is still optimistic in flight before POST acceptance', async () => {
+    const recheck = held()
+    const post = heldPost()
+    const { session, afterBackgroundRead } = await sessionThatLeftAForB(
+      { 'th-a': [ok(rowsOf('th-a')), recheck.answer] },
+      { postMessage: vi.fn(() => post.response) }
+    )
+    const returning = session.loadThread('th-a')
+    await returning
+
+    const sending = session.sendMessage('Optimistic follow-up')
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Optimistic follow-up'])
+
+    await afterBackgroundRead(() =>
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+    )
+
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Optimistic follow-up'])
+    expect(answerShown(session)).toBe('Answer in th-a')
+
+    post.resolve({ thread_id: 'th-a', message_id: 'msg-a' })
+    await sending
+    session.stop()
+  })
+
+  it('TC-04 drops the re-check when an optimistic follow-up send failed on screen', async () => {
+    const recheck = held()
+    const post = heldPost()
+    const { session, afterBackgroundRead } = await sessionThatLeftAForB(
+      { 'th-a': [ok(rowsOf('th-a')), recheck.answer] },
+      { postMessage: vi.fn(() => post.response) }
+    )
+    await session.loadThread('th-a')
+
+    const sending = session.sendMessage('Failed follow-up')
+    post.reject(new TypeError('Failed to fetch'))
+    expect(await sending).toBe(false)
+
+    await afterBackgroundRead(() =>
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+    )
+
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Failed follow-up'])
+    expect(answerShown(session)).toBe('Answer in th-a')
+    session.stop()
+  })
+
+  it('TC-04 drops the answer of the re-check when the user sent a message meanwhile and it accepted', async () => {
+    const recheck = held()
+    const { session, afterBackgroundRead } = await sessionThatLeftAForB(
+      { 'th-a': [ok(rowsOf('th-a')), recheck.answer] },
+      {
+        postMessage: vi.fn(async (threadId: string) => ({
+          thread_id: threadId,
+          message_id: 'msg-a'
+        }))
+      }
+    )
+    const returning = session.loadThread('th-a')
+    expect(prompts(session)).toEqual(['Prompt in th-a'])
+    await returning
+
+    await session.sendMessage('A follow-up')
+    await afterBackgroundRead(() =>
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+    )
+
+    expect(prompts(session)).toContain('A follow-up')
+    expect(answerShown(session)).not.toContain('An answer written elsewhere')
+    session.stop()
+  })
+
+  it('TC-04 also drops the answer of the re-check when the turn the user started has finished by then', async () => {
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = await sessionThatLeftAForB(
+      { 'th-a': [ok(rowsOf('th-a')), recheck.answer] },
+      {
+        postMessage: vi.fn(async (threadId: string) => ({
+          thread_id: threadId,
+          message_id: 'msg-a'
+        }))
+      }
+    )
+    await session.loadThread('th-a')
+
+    await session.sendMessage('A follow-up')
+    events.emit(doneIn('th-a', 'msg-a'))
+    await afterBackgroundRead(() =>
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+    )
+
+    expect(prompts(session)).toContain('A follow-up')
+    expect(answerShown(session)).not.toContain('An answer written elsewhere')
+    session.stop()
+  })
+
+  it('TC-05 keeps the screen on what the user opened meanwhile, and keeps the fresh transcript for the next switch', async () => {
+    const recheck = held()
+    const { session, afterBackgroundRead } = await sessionThatLeftAForB({
+      'th-a': [
+        ok(rowsOf('th-a')),
+        recheck.answer,
+        ok(rowsOf('th-a', 'An answer written elsewhere'))
+      ]
+    })
+    const returning = session.loadThread('th-a')
+    expect(prompts(session)).toEqual(['Prompt in th-a'])
+    await returning
+    await session.loadThread('th-b')
+
+    await afterBackgroundRead(() =>
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+    )
+    expect(prompts(session)).toEqual(['Prompt in th-b'])
+
+    const back = session.loadThread('th-a')
+    expect(answerShown(session)).toBe('An answer written elsewhere')
+    await back
+    session.stop()
+  })
+
+  it('TC-06 loads a chat as before once something happened in it after it was fetched', async () => {
+    const warm = held()
+    const reload = held()
+    const { session, events } = openSession(
+      serve({ 'th-a': [ok(rowsOf('th-a')), warm.answer, reload.answer] })
+    )
+    await session.loadThread('th-a')
+    events.emit(deltaIn('th-a', 'th-a-turn', 'Typing'))
+    await session.loadThread('th-b')
+
+    const returning = session.loadThread('th-a')
+
+    expect(session.isTranscriptReady.value).toBe(false)
+    reload.release(rowsOf('th-a', 'The answer after it moved on'))
+    expect(await returning).toBe(true)
+    expect(answerShown(session)).toBe('The answer after it moved on')
+    session.stop()
+  })
+
+  it('TC-17 keeps a kept transcript plus in-page follow-up ready at once on return', async () => {
+    const recheck = held()
+    const { session } = openSession(
+      serve({ 'th-a': [ok(rowsOf('th-a')), recheck.answer] }),
+      {
+        postMessage: vi.fn(async (threadId: string) => ({
+          thread_id: threadId,
+          message_id: 'msg-a'
+        }))
+      }
+    )
+    await session.loadThread('th-a')
+    await session.sendMessage('A follow-up')
+    await session.loadThread('th-b')
+
+    const returning = session.loadThread('th-a')
+
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'A follow-up'])
+    recheck.release(rowsOf('th-a', 'The answer after it moved on'))
+    expect(await returning).toBe(true)
+    session.stop()
+  })
+
+  it('TC-06 + T1-13 touches cache on send start, skips warming a left chat while its send is in flight, and warms once accepted and done', async () => {
+    const post = heldPost()
+    const recheck1 = held()
+    const warm = held()
+    const recheck2 = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-a': [
+          ok(rowsOf('th-a')),
+          recheck1.answer,
+          warm.answer,
+          recheck2.answer
+        ]
+      }),
+      { postMessage: vi.fn(() => post.response) }
+    )
+    await session.loadThread('th-a')
+
+    const sending = session.sendMessage('In-flight follow-up')
+    await session.loadThread('th-b')
+
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(1)
+
+    const backWhileInFlight = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'In-flight follow-up'])
+    await afterBackgroundRead(() => recheck1.release(rowsOf('th-a')))
+    await backWhileInFlight
+
+    await session.loadThread('th-b')
+    post.resolve({ thread_id: 'th-a', message_id: 'msg-a-bg' })
+    await sending
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2)
+
+    events.emit(deltaIn('th-a', 'msg-a-bg', 'Background reply'))
+    events.emit(doneIn('th-a', 'msg-a-bg'))
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(3)
+    await afterBackgroundRead(() =>
+      warm.release([
+        ...rowsOf('th-a'),
+        {
+          ...historyRow(3, 'user', 'msg-a-bg', 'In-flight follow-up', 'u-bg'),
+          thread_id: 'th-a'
+        },
+        {
+          ...historyRow(
+            4,
+            'assistant',
+            'msg-a-bg',
+            'Background reply',
+            'msg-a-bg'
+          ),
+          thread_id: 'th-a'
+        }
+      ])
+    )
+
+    const returning = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Answer in th-aBackground reply')
+    recheck2.release(rowsOf('th-a'))
+    await returning
+    session.stop()
+  })
+
+  it('TC-06 invalidates kept transcripts for frames held behind an unrelated in-flight send', async () => {
+    const postB = heldPost()
+    const reload = held()
+    const { session, events } = openSession(
+      serve({ 'th-a': [ok(rowsOf('th-a')), reload.answer] }),
+      { postMessage: vi.fn(() => postB.response) }
+    )
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+
+    const sendingB = session.sendMessage('Pending in b')
+    events.emit(deltaIn('th-a', 'msg-other-turn', 'Moved on'))
+
+    const returning = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(false)
+    reload.release(rowsOf('th-a', 'Moved on'))
+    await returning
+
+    postB.resolve({ thread_id: 'th-b', message_id: 'msg-b' })
+    await sendingB
+    session.stop()
+  })
+
+  it('TC-06 does not count a tab notice as something that happened in the chat', async () => {
+    const recheck = held()
+    const { session, events } = await sessionThatLeftAForB({
+      'th-a': [ok(rowsOf('th-a')), recheck.answer]
+    })
+    events.emit(
+      wire({
+        type: 'agent_active_tab',
+        data: { thread_id: 'th-a', message_id: 'msg-a', workflow_id: 'wf-1' }
+      })
+    )
+
+    const returning = session.loadThread('th-a')
+
+    expect(session.isTranscriptReady.value).toBe(true)
+    await returning
+    session.stop()
+  })
+
+  it('TC-06 counts an extension change in the chat as something that happened in it', async () => {
+    const reload = held()
+    const { session, events } = await sessionThatLeftAForB({
+      'th-a': [ok(rowsOf('th-a')), reload.answer]
+    })
+    events.emit(
+      wire({
+        type: 'agent_extension_changed',
+        data: {
+          thread_id: 'th-a',
+          message_id: 'msg-a',
+          action: 'enabled',
+          pack: 'pack-a',
+          agent_created: false,
+          restart_required: false
+        }
+      })
+    )
+
+    const returning = session.loadThread('th-a')
+
+    expect(session.isTranscriptReady.value).toBe(false)
+    reload.release(rowsOf('th-a'))
+    await returning
+    session.stop()
+  })
+
+  it('TC-08 fetches a chat the user leaves in the background, so that coming back is quick', async () => {
+    const recheck = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [
+          ok(
+            rowsOf('th-1', 'Server warmed reply', 'complete', 'msg-1', 'hello')
+          ),
+          recheck.answer
+        ]
+      })
+    )
+    await session.sendMessage('hello')
+    events.emit(delta('msg-1', 'Hello there'))
+    events.emit(done('msg-1'))
+    await afterBackgroundRead(() => session.loadThread('th-2'))
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(1)
+
+    const returning = session.loadThread('th-1')
+
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Server warmed reply')
+    await returning
+    session.stop()
+  })
+
+  it('TC-16 shows a chat created here at once even when the user is back before the background warm arrives', async () => {
+    const warm = held()
+    const reload = held()
+    const { session, events } = openSession(
+      serve({ 'th-1': [warm.answer, reload.answer] })
+    )
+    await session.sendMessage('hello')
+    events.emit(delta('msg-1', 'Hello there'))
+    events.emit(done('msg-1'))
+    await session.loadThread('th-2')
+
+    const returning = session.loadThread('th-1')
+
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Hello there')
+    reload.release([
+      {
+        ...historyRow(1, 'user', 'msg-1', 'hello', 'u-msg-1'),
+        thread_id: 'th-1'
+      },
+      {
+        ...historyRow(2, 'assistant', 'msg-1', 'Hello there', 'msg-1'),
+        thread_id: 'th-1'
+      }
+    ])
+    expect(await returning).toBe(true)
+    warm.release(rowsOf('th-1', 'Hello there'))
+    session.stop()
+  })
+
+  it('TC-08 also fetches a chat the user leaves for a blank chat', async () => {
+    const recheck = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [
+          ok(
+            rowsOf('th-1', 'Server warmed reply', 'complete', 'msg-1', 'hello')
+          ),
+          recheck.answer
+        ]
+      })
+    )
+    await session.sendMessage('hello')
+    events.emit(delta('msg-1', 'Hello there'))
+    events.emit(done('msg-1'))
+    await afterBackgroundRead(() =>
+      session.newChat('new_chat_button', 'blank:tab-b')
+    )
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(1)
+
+    const returning = session.loadThread('th-1')
+
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Server warmed reply')
+    await returning
+    session.stop()
+  })
+
+  it('TC-09 fetches the transcript of a chat whose turn finishes while the user is elsewhere, and not before', async () => {
+    const recheck = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [
+          ok(rowsOf('th-1', 'Hello there', 'complete', 'msg-1', 'hello')),
+          recheck.answer
+        ]
+      })
+    )
+    await session.sendMessage('hello')
+    await session.loadThread('th-2')
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(0)
+    events.emit(delta('msg-1', 'Hello there'))
+    await afterBackgroundRead(() => events.emit(done('msg-1')))
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(1)
+
+    const returning = session.loadThread('th-1')
+
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Hello there')
+    await returning
+    session.stop()
+  })
+
+  it('TC-10 keeps nothing once the session stops', async () => {
+    const reload = held()
+    const { session } = openSession(
+      serve({ 'th-a': [ok(rowsOf('th-a')), reload.answer] })
+    )
+    await session.loadThread('th-a')
+    session.stop()
+    session.start({ restore: false })
+
+    const reopening = session.loadThread('th-a')
+
+    expect(session.isTranscriptReady.value).toBe(false)
+    reload.release(rowsOf('th-a'))
+    expect(await reopening).toBe(true)
+    session.stop()
+  })
+
+  it('TC-11 shows no error for a failed re-check and fetches the chat again next time', async () => {
+    const warm = held()
+    const reload = held()
+    const { session, getMessages, afterBackgroundRead } =
+      await sessionThatLeftAForB({
+        'th-a': [ok(rowsOf('th-a')), failing(), warm.answer, reload.answer]
+      })
+    await afterBackgroundRead(async () => {
+      const returning = session.loadThread('th-a')
+      expect(prompts(session)).toEqual(['Prompt in th-a'])
+      await returning
+    })
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2)
+
+    expect(prompts(session)).toEqual(['Prompt in th-a'])
+    expect(session.notices.value).toEqual([])
+    await session.loadThread('th-b')
+    const again = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(false)
+    reload.release(rowsOf('th-a'))
+    await again
+    session.stop()
+  })
+
+  it('TC-14 restores the workflow of a chat shown from memory, as for a fetched one', async () => {
+    const { session, restored } = await sessionThatLeftAForB()
+    expect(restored).toHaveBeenCalledTimes(2)
+
+    await session.loadThread('th-a')
+
+    expect(restored).toHaveBeenCalledTimes(3)
+    session.stop()
+  })
+
+  it('TC-15: Ryan sequence — two created chats show at once while replies stream, then reconcile once settled', async () => {
+    const warmA = held()
+    const recheckB = held()
+    let threadCount = 0
+    const getMessages = serve({
+      'th-a': [warmA.answer],
+      'th-b': [recheckB.answer]
+    })
+    const { session, events } = openSession(getMessages, {
+      postMessage: vi.fn(async () => {
+        threadCount += 1
+        return threadCount === 1
+          ? { thread_id: 'th-a', message_id: 'msg-a', workflow_id: 'wf-a' }
+          : { thread_id: 'th-b', message_id: 'msg-b', workflow_id: 'wf-b' }
+      })
+    })
+    const conversation = useAgentConversationStore()
+
+    await session.sendMessage('hi')
+    events.emit(deltaIn('th-a', 'msg-a', 'working in a '))
+
+    session.newChat('new_chat_button', 'blank:tab-b')
+    await session.sendMessage('hi')
+    events.emit(deltaIn('th-b', 'msg-b', 'working in b '))
+
+    const returnA = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.threadId.value).toBe('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['hi'])
+    expect(answerShown(session)).toBe('working in a ')
+    expect(session.isStreaming.value).toBe(true)
+    await returnA
+
+    events.emit(deltaIn('th-a', 'msg-a', 'more in a'))
+    expect(answerShown(session)).toBe('working in a more in a')
+
+    const returnB = session.loadThread('th-b', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.threadId.value).toBe('th-b')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['hi'])
+    expect(answerShown(session)).toBe('working in b ')
+    expect(session.isStreaming.value).toBe(true)
+    await returnB
+    expect(getMessages).not.toHaveBeenCalled()
+
+    events.emit(doneIn('th-a', 'msg-a'))
+    events.emit(doneIn('th-b', 'msg-b'))
+    warmA.release([
+      { ...historyRow(1, 'user', 'msg-a', 'hi', 'u-a'), thread_id: 'th-a' },
+      {
+        ...historyRow(2, 'assistant', 'msg-a', 'Server final A', 'msg-a'),
+        thread_id: 'th-a',
+        status: 'complete'
+      }
+    ])
+    recheckB.release([
+      { ...historyRow(1, 'user', 'msg-b', 'hi', 'u-b'), thread_id: 'th-b' },
+      {
+        ...historyRow(2, 'assistant', 'msg-b', 'Server final B', 'msg-b'),
+        thread_id: 'th-b',
+        status: 'complete'
+      }
+    ])
+    await vi.waitFor(() => expect(answerShown(session)).toBe('Server final B'))
+    expect(prompts(session)).toEqual(['hi'])
+    expect(session.isStreaming.value).toBe(false)
+    expect(conversation.isKnownChat('th-a')).toBe(true)
+    expect(conversation.isKnownChat('th-b')).toBe(true)
+
+    const backToA = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['hi'])
+    expect(answerShown(session)).toBe('Server final A')
+    expect(session.isStreaming.value).toBe(false)
+    await backToA
+    session.stop()
+  })
+
+  it('TC-16: shows a chat created here at once when its background reply already finished before warm fetch arrives', async () => {
+    const warm = held()
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({ 'th-a': [warm.answer, recheck.answer] }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-a',
+          message_id: 'msg-a'
+        }))
+      }
+    )
+
+    await session.sendMessage('hi')
+    session.newChat('new_chat_button', 'blank:tab-b')
+    events.emit(deltaIn('th-a', 'msg-a', 'Finished off screen'))
+    events.emit(doneIn('th-a', 'msg-a'))
+
+    const returning = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+
+    expect(session.threadId.value).toBe('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['hi'])
+    expect(answerShown(session)).toBe('Finished off screen')
+    expect(session.isStreaming.value).toBe(false)
+    await returning
+
+    const finishedRows: Rows = [
+      {
+        ...historyRow(1, 'user', 'msg-a', 'hi', 'u-msg-a'),
+        thread_id: 'th-a'
+      },
+      {
+        ...historyRow(2, 'assistant', 'msg-a', 'Finished off screen', 'msg-a'),
+        thread_id: 'th-a'
+      }
+    ]
+    await afterBackgroundRead(() => {
+      warm.release(finishedRows)
+      recheck.release(finishedRows)
+    }, 2)
+    expect(prompts(session)).toEqual(['hi'])
+    expect(answerShown(session)).toBe('Finished off screen')
+    session.stop()
+  })
+
+  it('TC-17: shows a kept transcript plus newer page turns at once without duplicates, whether running or finished', async () => {
+    const recheckOnDone = held()
+    const recheckDone = held()
+    const { session, events, getMessages } = openSession(
+      serve({
+        'th-a': [
+          ok(rowsOf('th-a', 'First answer')),
+          recheckOnDone.answer,
+          recheckDone.answer
+        ]
+      }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-a',
+          message_id: 'msg-2'
+        }))
+      }
+    )
+
+    await session.loadThread('th-a')
+    await session.sendMessage('Second prompt')
+    events.emit(deltaIn('th-a', 'msg-2', 'Second partial'))
+
+    await session.loadThread('th-b')
+
+    const returnRunning = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
+    expect(answerShown(session)).toBe('First answerSecond partial')
+    expect(session.isStreaming.value).toBe(true)
+    await returnRunning
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(1)
+
+    events.emit(deltaIn('th-a', 'msg-2', ' + live'))
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
+    expect(answerShown(session)).toBe('First answerSecond partial + live')
+    expect(session.isStreaming.value).toBe(true)
+
+    events.emit(doneIn('th-a', 'msg-2'))
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2)
+    recheckOnDone.release([
+      ...rowsOf('th-a', 'First answer'),
+      {
+        ...historyRow(3, 'user', 'msg-2', 'Second prompt', 'u-srv-2'),
+        thread_id: 'th-a'
+      },
+      {
+        ...historyRow(4, 'assistant', 'msg-2', 'Second settled', 'msg-2'),
+        thread_id: 'th-a',
+        status: 'complete'
+      }
+    ])
+    await vi.waitFor(() =>
+      expect(answerShown(session)).toBe('First answerSecond settled')
+    )
+
+    await session.loadThread('th-b')
+    const returnDone = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
+    expect(answerShown(session)).toBe('First answerSecond settled')
+    expect(session.isStreaming.value).toBe(false)
+    await returnDone
+
+    recheckDone.release([
+      ...rowsOf('th-a', 'First answer'),
+      {
+        ...historyRow(3, 'user', 'msg-2', 'Second prompt', 'u-srv-2'),
+        thread_id: 'th-a'
+      },
+      {
+        ...historyRow(4, 'assistant', 'msg-2', 'Second settled again', 'msg-2'),
+        thread_id: 'th-a',
+        status: 'complete'
+      }
+    ])
+    await vi.waitFor(() =>
+      expect(answerShown(session)).toBe('First answerSecond settled again')
+    )
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
+    session.stop()
+  })
+
+  it('TC-18: reconciles finished replies by client_message_id / turn_id without duplicating, keeps server-only rows, and guards against newer sends', async () => {
+    const warm = held()
+    const recheck = held()
+    const recheckWithNewer = held()
+    let seq = 0
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({
+        'th-a': [warm.answer, recheck.answer, recheckWithNewer.answer]
+      }),
+      {
+        postMessage: vi.fn(async () => {
+          seq += 1
+          return { thread_id: 'th-a', message_id: `msg-${seq}` }
+        })
+      }
+    )
+
+    await session.sendMessage(
+      'Created here',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-created'
+    )
+    events.emit(deltaIn('th-a', 'msg-1', 'Local reply'))
+    events.emit(doneIn('th-a', 'msg-1'))
+    session.newChat('new_chat_button', 'blank:tab-b')
+    warm.release([
+      {
+        id: 'u-srv-1',
+        thread_id: 'th-a',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        turn_id: 'msg-1',
+        content: { text: 'Created here', client_message_id: 'cm-created' }
+      },
+      {
+        id: 'msg-1',
+        thread_id: 'th-a',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        turn_id: 'msg-1',
+        content: { text: 'Local reply' }
+      }
+    ])
+
+    await session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(prompts(session)).toEqual(['Created here'])
+
+    recheck.release([
+      {
+        id: 'u-srv-1',
+        thread_id: 'th-a',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        turn_id: 'msg-1',
+        content: { text: 'Created here', client_message_id: 'cm-created' }
+      },
+      {
+        id: 'msg-1',
+        thread_id: 'th-a',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        turn_id: 'msg-1',
+        content: { text: 'Persisted reply' }
+      },
+      {
+        id: 'u-srv-other',
+        thread_id: 'th-a',
+        seq: 3,
+        role: 'user',
+        status: 'complete',
+        turn_id: 'msg-other',
+        content: { text: 'From other device' }
+      },
+      {
+        id: 'msg-other',
+        thread_id: 'th-a',
+        seq: 4,
+        role: 'assistant',
+        status: 'complete',
+        turn_id: 'msg-other',
+        content: { text: 'Other device reply' }
+      }
+    ])
+    await vi.waitFor(() =>
+      expect(prompts(session)).toEqual(['Created here', 'From other device'])
+    )
+    expect(answerShown(session)).toBe('Persisted replyOther device reply')
+
+    session.newChat('new_chat_button', 'blank:tab-b')
+    await session.loadThread('th-a')
+    await session.sendMessage('Newer local send')
+
+    await afterBackgroundRead(() =>
+      recheckWithNewer.release(rowsOf('th-a', 'Stale overwrite'))
+    )
+
+    expect(prompts(session)).toContain('Newer local send')
+    expect(answerShown(session)).not.toContain('Stale overwrite')
+    session.stop()
+  })
+
+  it('TC-18: keeps unpersisted local user send and settled reply if server reconcile lags behind', async () => {
+    const warm = held()
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({ 'th-a': [warm.answer, recheck.answer] }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-a',
+          message_id: 'msg-1'
+        }))
+      }
+    )
+
+    await session.sendMessage('Local only so far')
+    events.emit(deltaIn('th-a', 'msg-1', 'Already done locally'))
+    events.emit(doneIn('th-a', 'msg-1'))
+    session.newChat('new_chat_button', 'blank:tab-b')
+    await afterBackgroundRead(() => warm.release([]))
+
+    await session.loadThread('th-a')
+    await afterBackgroundRead(() => recheck.release([]))
+
+    expect(prompts(session)).toEqual(['Local only so far'])
+    expect(answerShown(session)).toBe('Already done locally')
+    expect(session.isStreaming.value).toBe(false)
+    session.stop()
+  })
+
+  it('TC-18: keeps a multi-row turn streaming when an earlier assistant row is complete and a newer row is streaming', async () => {
+    const { session, events } = openSession(serve())
+    const conversation = useAgentConversationStore()
+    await session.sendMessage('Run multi-step')
+    events.emit(delta('msg-1', 'Step 1'))
+    await session.loadThread('th-2')
+
+    const returning = session.loadThread('th-1', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    await returning
+
+    expect(
+      conversation.reconcileKnownChat(
+        'th-1',
+        [
+          {
+            ...historyRow(1, 'user', 'srv-turn-1', 'Run multi-step', 'u-1'),
+            thread_id: 'th-1'
+          },
+          {
+            ...historyRow(2, 'assistant', 'srv-turn-1', 'Step 1', 'msg-1'),
+            thread_id: 'th-1',
+            status: 'complete'
+          },
+          {
+            ...historyRow(3, 'assistant', 'srv-turn-1', '', 'row-stream-3'),
+            thread_id: 'th-1',
+            status: 'streaming'
+          }
+        ],
+        true
+      )
+    ).toEqual({ status: 'applied', settledLiveTurns: [] })
+
+    expect(session.isStreaming.value).toBe(true)
+    events.emit(delta('msg-1', ' + Step 2'))
+    expect(answerShown(session)).toBe('Step 1 + Step 2')
+    session.stop()
+  })
+
+  it('TC-19: loads as today after a reconnect gap on a live turn or when workflow restore failed', async () => {
+    const reloadAfterReconnect = held()
+    const reloadAfterRestoreFail = held()
+    const restored = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+    const events = fakeEvents()
+    const getMessages = serve({
+      'th-a': [reloadAfterReconnect.answer],
+      'th-c': [ok(rowsOf('th-c')), reloadAfterRestoreFail.answer]
+    })
+    const session = useAgentSession({
+      rest: fakeRest({
+        getMessages,
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-a',
+          message_id: 'msg-a',
+          workflow_id: 'wf-a'
+        }))
+      }),
+      events: events.source,
+      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+    })
+    session.start({ restore: false })
+    events.status(true)
+
+    await session.sendMessage('hi')
+    session.newChat('new_chat_button', 'blank:tab-b')
+    events.status(false)
+    events.status(true)
+
+    const backAfterReconnect = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.isTranscriptReady.value).toBe(false)
+    reloadAfterReconnect.release(rowsOf('th-a', 'Recovered from server'))
+    expect(await backAfterReconnect).toBe(true)
+    expect(answerShown(session)).toBe('Recovered from server')
+
+    expect(await session.loadThread('th-c')).toBe(false)
+    const retryC = session.loadThread('th-c')
+    expect(session.isTranscriptReady.value).toBe(false)
+    reloadAfterRestoreFail.release(rowsOf('th-c', 'Restored on retry'))
+    expect(await retryC).toBe(true)
+    expect(answerShown(session)).toBe('Restored on retry')
+    session.stop()
+  })
+
+  it('TC-20: keeps what is drawn on a failed reconcile without error and retries reconcile on next return', async () => {
+    const recheckOk = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({ 'th-a': [failing(), failing(), failing(), recheckOk.answer] }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-a',
+          message_id: 'msg-a'
+        }))
+      }
+    )
+
+    await session.sendMessage('Created here')
+    events.emit(deltaIn('th-a', 'msg-a', 'Kept answer'))
+    events.emit(doneIn('th-a', 'msg-a'))
+    await afterBackgroundRead(() =>
+      session.newChat('new_chat_button', 'blank:tab-b')
+    )
+
+    await afterBackgroundRead(() => session.loadThread('th-a'))
+
+    expect(prompts(session)).toEqual(['Created here'])
+    expect(answerShown(session)).toBe('Kept answer')
+    expect(session.notices.value).toEqual([])
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2)
+
+    session.newChat('new_chat_button', 'blank:tab-b')
+    const secondReturn = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Created here'])
+    await secondReturn
+    recheckOk.release([
+      {
+        ...historyRow(1, 'user', 'msg-a', 'Created here', 'u-msg-a'),
+        thread_id: 'th-a'
+      },
+      {
+        ...historyRow(
+          2,
+          'assistant',
+          'msg-a',
+          'Fresh on second return',
+          'msg-a'
+        ),
+        thread_id: 'th-a'
+      }
+    ])
+    await vi.waitFor(() =>
+      expect(answerShown(session)).toBe('Fresh on second return')
+    )
+    session.stop()
+  })
+
+  it('TC-21: keeps an unaccepted pending first message on its blank new-chat screen without marking a thread known', async () => {
+    const post = heldPost()
+    const { session } = openSession(serve(), {
+      postMessage: vi.fn(() => post.response)
+    })
+    const conversation = useAgentConversationStore()
+    const blankA = conversation.activeBlankChatId
+
+    const sending = session.sendMessage('Still pending first')
+    expect(session.threadId.value).toBeNull()
+    expect(
+      conversation.hasPendingSendForOrigin({
+        kind: 'blank',
+        blankChatId: blankA
+      })
+    ).toBe(true)
+
+    session.newChat('new_chat_button', 'blank:tab-b')
+    expect(session.openBlankChat(blankA)).toBe(true)
+    expect(prompts(session)).toEqual(['Still pending first'])
+
+    post.reject(new TypeError('Failed to fetch'))
+    expect(await sending).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(conversation.isKnownChat('th-1')).toBe(false)
+    session.stop()
+  })
+
+  it('keeps a locally settled turn settled when a lagging recheck returns it as streaming (no zombie snapshot)', async () => {
+    const warm = held()
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({ 'th-1': [warm.answer, recheck.answer] })
+    )
+    const conversation = useAgentConversationStore()
+
+    await session.sendMessage('hi')
+    events.emit(delta('msg-1', 'Finished locally'))
+    events.emit(done('msg-1'))
+    expect(session.isStreaming.value).toBe(false)
+
+    await session.loadThread('th-2')
+    const returning = session.loadThread('th-1')
+    expect(session.isStreaming.value).toBe(false)
+    expect(answerShown(session)).toBe('Finished locally')
+    await returning
+
+    await afterBackgroundRead(() => {
+      recheck.release([
+        { ...historyRow(1, 'user', 'msg-1', 'hi', 'u-1'), thread_id: 'th-1' },
+        {
+          ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
+          thread_id: 'th-1',
+          status: 'streaming'
+        }
+      ])
+      warm.release([])
+    }, 2)
+
+    expect(session.isStreaming.value).toBe(false)
+    expect(conversation.activeTurnId).toBeNull()
+    expect(answerShown(session)).toBe('Finished locally')
+    session.stop()
+  })
+
+  it('preserves kept blob attachment preview URLs across navigation and revokes them on stop', async () => {
+    const revokeSpy = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {})
+    const warm = held()
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({ 'th-1': [warm.answer, recheck.answer] })
+    )
+
+    await session.sendMessage('see image', [
+      {
+        name: 'photo.png',
+        ref: 'photo-ref.png',
+        previewUrl: 'blob:http://localhost/preview-1'
+      }
+    ])
+    events.emit(delta('msg-1', 'Got it'))
+    events.emit(done('msg-1'))
+
+    await session.loadThread('th-2')
+    expect(revokeSpy).not.toHaveBeenCalledWith(
+      'blob:http://localhost/preview-1'
+    )
+
+    await session.loadThread('th-1')
+    await afterBackgroundRead(() => {
+      warm.release([])
+      recheck.release([])
+    }, 2)
+
+    expect(revokeSpy).not.toHaveBeenCalledWith(
+      'blob:http://localhost/preview-1'
+    )
+    const user = session.entries.value.find((e) => e.role === 'user')
+    expect(user?.role === 'user' ? user.attachments?.[0]?.previewUrl : '').toBe(
+      'blob:http://localhost/preview-1'
+    )
+
+    await session.loadThread('th-2')
+    session.stop()
+    expect(revokeSpy).toHaveBeenCalledWith('blob:http://localhost/preview-1')
+    revokeSpy.mockRestore()
+  })
+
+  it('never merges two identical prompts, attachment-only prompts, or skill-prefixed prompts when ambiguous', async () => {
+    const warm = held()
+    const recheck = held()
+    let seq = 0
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({ 'th-1': [warm.answer, recheck.answer] }),
+      {
+        postMessage: vi.fn(async () => {
+          seq += 1
+          return { thread_id: 'th-1', message_id: `msg-${seq}` }
+        })
+      }
+    )
+
+    await session.sendMessage(
+      'hi',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-1'
+    )
+    events.emit(delta('msg-1', 'Reply 1'))
+    events.emit(done('msg-1'))
+
+    await session.sendMessage(
+      'hi',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-2'
+    )
+    events.emit(delta('msg-2', 'Reply 2'))
+    events.emit(done('msg-2'))
+
+    await session.loadThread('th-2')
+    await afterBackgroundRead(() => warm.release([]))
+    await session.loadThread('th-1')
+    expect(prompts(session)).toEqual(['hi', 'hi'])
+
+    recheck.release([
+      {
+        ...historyRow(1, 'user', 'srv-1', 'hi', 'u-1'),
+        thread_id: 'th-1',
+        content: { text: 'hi', client_message_id: 'cm-1' }
+      },
+      {
+        ...historyRow(2, 'assistant', 'srv-1', 'Server 1', 'msg-1'),
+        thread_id: 'th-1'
+      }
+    ])
+    await vi.waitFor(() => expect(answerShown(session)).toBe('Server 1Reply 2'))
+    expect(prompts(session)).toEqual(['hi', 'hi'])
+    session.stop()
+    useAgentConversationStore().reset()
+
+    const ambigWarm = held()
+    const ambigRecheck = held()
+    const ambig = openSession(
+      serve({ 'th-1': [ambigWarm.answer, ambigRecheck.answer] })
+    )
+    await ambig.session.sendMessage('', [{ name: 'img.png', ref: 'ref.png' }])
+    ambig.events.emit(delta('msg-1', 'Attachment reply'))
+    ambig.events.emit(done('msg-1'))
+    await ambig.session.loadThread('th-2')
+    await ambig.afterBackgroundRead(() => ambigWarm.release([]))
+    await ambig.session.loadThread('th-1')
+    await ambig.afterBackgroundRead(() =>
+      ambigRecheck.release([
+        {
+          ...historyRow(1, 'user', 'srv-other', '', 'u-unkeyed'),
+          thread_id: 'th-1',
+          content: { text: '', attachments: ['ref.png'] }
+        },
+        {
+          ...historyRow(2, 'assistant', 'srv-other', '', 'msg-other'),
+          thread_id: 'th-1',
+          status: 'streaming'
+        }
+      ])
+    )
+    expect(useAgentConversationStore().isKnownChat('th-1')).toBe(false)
+    expect(answerShown(ambig.session)).toBe('Attachment reply')
+    ambig.session.stop()
+    useAgentConversationStore().reset()
+
+    const skillWarm = held()
+    const skillRecheck = held()
+    const skillSession = openSession(
+      serve({ 'th-1': [skillWarm.answer, skillRecheck.answer] })
+    )
+    const serializedSkillPrompt = `${serializeSkillReference({ name: 'my-skill', description: 'Run skill' })} run`
+    await skillSession.session.sendMessage(serializedSkillPrompt)
+    skillSession.events.emit(delta('msg-1', 'Skill reply'))
+    skillSession.events.emit(done('msg-1'))
+    await skillSession.session.loadThread('th-2')
+    await skillSession.afterBackgroundRead(() => skillWarm.release([]))
+    await skillSession.session.loadThread('th-1')
+    await skillSession.afterBackgroundRead(() =>
+      skillRecheck.release([
+        {
+          ...historyRow(
+            1,
+            'user',
+            'srv-skill',
+            serializedSkillPrompt,
+            'u-skill'
+          ),
+          thread_id: 'th-1'
+        }
+      ])
+    )
+    expect(useAgentConversationStore().isKnownChat('th-1')).toBe(false)
+    expect(prompts(skillSession.session)).toEqual([' run'])
+    expect(answerShown(skillSession.session)).toBe('Skill reply')
+    skillSession.session.stop()
+  })
+
+  it('TC-14: never shows a known chat when async workflow restore fails and falls back to server if cache drops during restore', async () => {
+    let resolveFailRestore!: (ready: boolean) => void
+    let resolveReconnectRestore!: (ready: boolean) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveFailRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveReconnectRestore = resolve
+          })
+      )
+    const fallbackFetch = held()
+    const getMessages = serve({
+      'th-a': [
+        ok(rowsOf('th-a')),
+        ok(rowsOf('th-a')),
+        ok(rowsOf('th-a')),
+        fallbackFetch.answer
+      ],
+      'th-b': [ok(rowsOf('th-b')), ok(rowsOf('th-b')), ok(rowsOf('th-b'))]
+    })
+    const events = fakeEvents()
+    const onThreadActivated = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: events.source,
+      onThreadActivated,
+      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+    })
+    session.start({ restore: false })
+    events.status(true)
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    onThreadActivated.mockClear()
+
+    const keepOpenReturn = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(prompts(session)).toEqual(['Prompt in th-b'])
+
+    resolveFailRestore(false)
+    expect(await keepOpenReturn).toBe(false)
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(onThreadActivated).not.toHaveBeenCalledWith('th-a')
+    expect(useAgentConversationStore().isKnownChat('th-a')).toBe(false)
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    const historyReturn = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(await historyReturn).toBe(false)
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(useAgentConversationStore().isKnownChat('th-a')).toBe(false)
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    const restoredCountBefore = restored.mock.calls.length
+    const historyDuringReconnect = session.loadThread('th-a')
+    events.status(false)
+    events.status(true)
+    expect(useAgentConversationStore().isKnownChat('th-a')).toBe(false)
+
+    resolveReconnectRestore(true)
+    await vi.waitFor(() =>
+      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(4)
+    )
+    fallbackFetch.release(rowsOf('th-a', 'Fetched after reconnect'))
+    expect(await historyDuringReconnect).toBe(true)
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Fetched after reconnect')
+    expect(restored).toHaveBeenCalledTimes(restoredCountBefore + 1)
+    session.stop()
+  })
+
+  it('TC-14: clears the open thread when known-chat workflow restore throws or rejects so a follow-up send never targets the failed thread, without clobbering a newer switch', async () => {
+    let rejectStaleRestore!: (error: Error) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(() => {
+        throw new Error('sync restore boom')
+      })
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockRejectedValueOnce(new Error('async restore boom'))
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((_resolve, reject) => {
+            rejectStaleRestore = reject
+          })
+      )
+      .mockReturnValueOnce(true)
+    const postMessage = vi.fn(async () => ({
+      thread_id: 'th-fresh',
+      message_id: 'msg-fresh'
+    }))
+    const getMessages = serve({
+      'th-a': [ok(rowsOf('th-a')), ok(rowsOf('th-a')), ok(rowsOf('th-a'))],
+      'th-b': [ok(rowsOf('th-b')), ok(rowsOf('th-b')), ok(rowsOf('th-b'))],
+      'th-c': [ok(rowsOf('th-c'))]
+    })
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages, postMessage }),
+      events: events.source,
+      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+    })
+    session.start({ restore: false })
+    events.status(true)
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    expect(await session.loadThread('th-a')).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(useAgentConversationStore().isKnownChat('th-a')).toBe(false)
+
+    await session.sendMessage('After failed restore')
+    expect(postMessage).toHaveBeenCalledWith('new', expect.any(Object))
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    expect(
+      await session.loadThread('th-a', () => true, {
+        keepOpenChatUntilLoaded: true
+      })
+    ).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(useAgentConversationStore().isKnownChat('th-a')).toBe(false)
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    const superseded = session.loadThread('th-a')
+    await session.loadThread('th-c')
+    rejectStaleRestore(new Error('late failure'))
+    expect(await superseded).toBe(false)
+    expect(session.threadId.value).toBe('th-c')
+    expect(prompts(session)).toEqual(['Prompt in th-c'])
+    expect(session.isTranscriptReady.value).toBe(true)
+    session.stop()
+  })
+
+  it('keeps answered asks retired across leave/return and refuses unowned streaming even on a known chat', async () => {
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [ok(rowsOf('th-1')), ok(rowsOf('th-1')), recheck.answer]
+      }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-1',
+          message_id: 'msg-2'
+        }))
+      }
+    )
+    const conversation = useAgentConversationStore()
+
+    await session.loadThread('th-1')
+    await session.sendMessage('ask me')
+    events.emit(
+      wire({
+        type: 'agent_ask',
+        data: {
+          thread_id: 'th-1',
+          message_id: 'msg-2',
+          ask_id: 'ask-1',
+          kind: 'ask_user',
+          prompt: 'Pick one',
+          options: [{ id: 'a', label: 'A' }],
+          min_selections: 1,
+          max_selections: 1,
+          allow_other: false
+        }
+      })
+    )
+    conversation.retireAsk(
+      'ask-1',
+      { status: 'answered', selected: ['a'] },
+      'th-1'
+    )
+    events.emit(done('msg-2'))
+
+    await session.loadThread('th-2')
+    await session.loadThread('th-1')
+    const assistant = session.entries.value.find(
+      (e) => e.role === 'assistant' && e.id === 'msg-2'
+    )
+    expect(
+      assistant?.role === 'assistant'
+        ? assistant.parts.some(
+            (p) => p.type === 'askUser' && p.resolution?.status === 'answered'
+          )
+        : false
+    ).toBe(true)
+
+    await afterBackgroundRead(() =>
+      recheck.release([
+        ...rowsOf('th-1'),
+        {
+          ...historyRow(3, 'user', 'msg-other', 'Other device', 'u-other'),
+          thread_id: 'th-1'
+        },
+        {
+          ...historyRow(4, 'assistant', 'msg-other', '', 'msg-other'),
+          thread_id: 'th-1',
+          status: 'streaming'
+        }
+      ])
+    )
+    expect(conversation.isKnownChat('th-1')).toBe(false)
+    session.stop()
+  })
+
+  it('gates recheck on read.isOutdated and keeps the cache intact when a live turn settles after revisiting', async () => {
+    const recheck = held()
+    const retryAfterRemote = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [ok(rowsOf('th-1')), recheck.answer, retryAfterRemote.answer]
+      })
+    )
+
+    await session.loadThread('th-1')
+    await session.loadThread('th-2')
+
+    const returning = session.loadThread('th-1')
+    await returning
+    events.emit(deltaIn('th-1', 'msg-outdated', 'ws frame marks read outdated'))
+    await afterBackgroundRead(() =>
+      recheck.release(rowsOf('th-1', 'Stale recheck'))
+    )
+    expect(answerShown(session)).toBe('Answer in th-1')
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(3)
+    await afterBackgroundRead(() =>
+      retryAfterRemote.release(rowsOf('th-1', 'Fresh after remote frame'))
+    )
+    expect(answerShown(session)).toBe('Fresh after remote frame')
+    session.stop()
+    useAgentConversationStore().reset()
+
+    const deferredRecheck = held()
+    const live = openSession(serve({ 'th-1': [deferredRecheck.answer] }), {
+      postMessage: vi.fn(async () => ({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      }))
+    })
+    const conversation = useAgentConversationStore()
+    await live.session.sendMessage('run')
+    live.events.emit(deltaIn('th-1', 'msg-1', 'partial'))
+    await live.session.loadThread('th-2')
+    const returningLive = live.session.loadThread('th-1', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    await returningLive
+    expect(fetchesExcludingPolls(live.getMessages, 'th-1')).toBe(0)
+
+    live.events.emit(deltaIn('th-1', 'msg-1', ' done'))
+    live.events.emit(doneIn('th-1', 'msg-1'))
+    expect(live.session.isStreaming.value).toBe(false)
+    expect(fetchesExcludingPolls(live.getMessages, 'th-1')).toBe(1)
+    expect(conversation.isKnownChat('th-1')).toBe(true)
+
+    deferredRecheck.release([
+      { ...historyRow(1, 'user', 'msg-1', 'run', 'u-1'), thread_id: 'th-1' },
+      {
+        ...historyRow(2, 'assistant', 'msg-1', 'Settled from server', 'msg-1'),
+        thread_id: 'th-1',
+        status: 'complete'
+      }
+    ])
+    await vi.waitFor(() =>
+      expect(answerShown(live.session)).toBe('Settled from server')
+    )
+    expect(conversation.isKnownChat('th-1')).toBe(true)
+
+    await live.session.loadThread('th-2')
+    const secondReturn = live.session.loadThread('th-1', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(live.session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(live.session)).toBe('Settled from server')
+    await secondReturn
+    live.session.stop()
+  })
+
+  it('falls back cleanly on multi-row turn exposing only newer streaming row without duplicate rows', async () => {
+    const { session, events } = openSession(serve())
+    const conversation = useAgentConversationStore()
+    await session.sendMessage('Run multi')
+    events.emit(delta('msg-1', 'Working'))
+    await session.loadThread('th-2')
+
+    await session.loadThread('th-1', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(
+      conversation.reconcileKnownChat(
+        'th-1',
+        [
+          {
+            ...historyRow(1, 'user', 'srv-turn', 'Run multi', 'u-srv'),
+            thread_id: 'th-1'
+          },
+          {
+            ...historyRow(2, 'assistant', 'srv-turn', '', 'row-stream-only'),
+            thread_id: 'th-1',
+            status: 'streaming'
+          }
+        ],
+        true
+      )
+    ).toEqual({ status: 'ambiguous' })
+
+    expect(prompts(session)).toEqual(['Run multi'])
+    expect(session.isStreaming.value).toBe(true)
+    expect(answerShown(session)).toBe('Working')
+    session.stop()
+  })
+
+  it('TC-12: enforces the 12-chat capacity across both hydrated and locally created chats', async () => {
+    let created = 0
+    const { session, events, getMessages } = openSession(serve(), {
+      postMessage: vi.fn(async () => {
+        created += 1
+        return { thread_id: `th-c-${created}`, message_id: `msg-c-${created}` }
+      })
+    })
+    const conversation = useAgentConversationStore()
+
+    for (let i = 1; i <= 10; i += 1) await session.loadThread(`th-h-${i}`)
+    for (let i = 1; i <= 3; i += 1) {
+      session.newChat('new_chat_button', `blank:t-${i}`)
+      await session.sendMessage(`Prompt ${i}`)
+      events.emit(doneIn(`th-c-${i}`, `msg-c-${i}`))
+    }
+
+    expect(conversation.isKnownChat('th-h-1')).toBe(false)
+    expect(conversation.isKnownChat('th-h-2')).toBe(true)
+    expect(conversation.isKnownChat('th-c-3')).toBe(true)
+    expect(fetchesExcludingPolls(getMessages, 'th-h-1')).toBe(1)
+
+    await session.loadThread('th-h-1')
+    expect(fetchesExcludingPolls(getMessages, 'th-h-1')).toBe(2)
+
+    session.stop()
+  })
+
+  it('does not clear a newer load readiness or cache when a superseded workflow restore fails or rejects for the same thread', async () => {
+    let resolveStaleServerRestore!: (ready: boolean) => void
+    let resolveStaleKnownRestore!: (ready: boolean) => void
+    let rejectStaleKnownRestore!: (error: Error) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveStaleServerRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveStaleKnownRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((_resolve, reject) => {
+            rejectStaleKnownRestore = reject
+          })
+      )
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+    const { session } = openSession(
+      serve(),
+      {},
+      {
+        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      }
+    )
+    const conversation = useAgentConversationStore()
+
+    const staleServer = session.loadThread('th-a')
+    await vi.waitFor(() =>
+      expect(resolveStaleServerRestore).toBeTypeOf('function')
+    )
+    await session.loadThread('th-b')
+    expect(await session.loadThread('th-a')).toBe(true)
+
+    resolveStaleServerRestore(false)
+    expect(await staleServer).toBe(false)
+    expect(session.threadId.value).toBe('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(conversation.isKnownChat('th-a')).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-a'])
+
+    await session.loadThread('th-b')
+    const staleKnown = session.loadThread('th-a')
+    await session.loadThread('th-b')
+    expect(await session.loadThread('th-a')).toBe(true)
+
+    resolveStaleKnownRestore(false)
+    expect(await staleKnown).toBe(false)
+    expect(session.threadId.value).toBe('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(conversation.isKnownChat('th-a')).toBe(true)
+
+    await session.loadThread('th-b')
+    const staleReject = session.loadThread('th-a')
+    await session.loadThread('th-b')
+    expect(await session.loadThread('th-a')).toBe(true)
+
+    rejectStaleKnownRestore(new Error('stale boom'))
+    expect(await staleReject).toBe(false)
+    expect(session.threadId.value).toBe('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(conversation.isKnownChat('th-a')).toBe(true)
+
+    session.stop()
+  })
+
+  it('rechecks the displayed chat after discarding an outdated read for remote completion without overwriting a local prompt', async () => {
+    const firstRecheck = held()
+    const freshRecheck = held()
+    const { session, events, getMessages, afterBackgroundRead } =
+      await sessionThatLeftAForB({
+        'th-a': [ok(rowsOf('th-a')), firstRecheck.answer, freshRecheck.answer]
+      })
+
+    await session.loadThread('th-a')
+    events.emit(doneIn('th-a', 'msg-remote'))
+
+    await afterBackgroundRead(() =>
+      firstRecheck.release(rowsOf('th-a', 'Discarded response'))
+    )
+    expect(answerShown(session)).toBe('Answer in th-a')
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(3)
+
+    await afterBackgroundRead(() =>
+      freshRecheck.release(rowsOf('th-a', 'Completed on another device'))
+    )
+    expect(answerShown(session)).toBe('Completed on another device')
+    session.stop()
+    useAgentConversationStore().reset()
+
+    const guardedRecheck = held()
+    const post = heldPost()
+    const guarded = await sessionThatLeftAForB(
+      { 'th-a': [ok(rowsOf('th-a')), guardedRecheck.answer] },
+      { postMessage: vi.fn(() => post.response) }
+    )
+    await guarded.session.loadThread('th-a')
+    const sending = guarded.session.sendMessage('Local failed prompt')
+    post.reject(new TypeError('Failed to fetch'))
+    expect(await sending).toBe(false)
+    guarded.events.emit(doneIn('th-a', 'msg-remote'))
+
+    await guarded.afterBackgroundRead(() =>
+      guardedRecheck.release(rowsOf('th-a', 'Remote overwrite'))
+    )
+    expect(fetchesExcludingPolls(guarded.getMessages, 'th-a')).toBe(2)
+    expect(prompts(guarded.session)).toEqual([
+      'Prompt in th-a',
+      'Local failed prompt'
+    ])
+    expect(answerShown(guarded.session)).toBe('Answer in th-a')
+    guarded.session.stop()
+  })
+
+  it('rejects superseded rechecks before writing or evicting newer cached history while keeping the newest read eligible off screen', async () => {
+    const firstRecheck = held()
+    const secondRecheck = held()
+    const thirdRecheck = held()
+    const { session, afterBackgroundRead } = await sessionThatLeftAForB({
+      'th-a': [
+        ok(rowsOf('th-a', 'Initial')),
+        firstRecheck.answer,
+        secondRecheck.answer,
+        thirdRecheck.answer
+      ]
+    })
+    const conversation = useAgentConversationStore()
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    await session.loadThread('th-a')
+
+    await afterBackgroundRead(() =>
+      secondRecheck.release(rowsOf('th-a', 'Newer answer'))
+    )
+    expect(answerShown(session)).toBe('Newer answer')
+
+    await afterBackgroundRead(() =>
+      firstRecheck.release(rowsOf('th-a', 'Stale older answer'))
+    )
+    await session.loadThread('th-b')
+    const back = session.loadThread('th-a')
+    expect(answerShown(session)).toBe('Newer answer')
+    await back
+    expect(conversation.isKnownChat('th-a')).toBe(true)
+
+    const lateFailFirst = held()
+    const lateFailSecond = held()
+    const rejectionCase = await sessionThatLeftAForB({
+      'th-a': [
+        ok(rowsOf('th-a', 'Initial')),
+        lateFailFirst.answer,
+        lateFailSecond.answer
+      ]
+    })
+    await rejectionCase.session.loadThread('th-a')
+    await rejectionCase.session.loadThread('th-b')
+    await rejectionCase.session.loadThread('th-a')
+    await rejectionCase.afterBackgroundRead(() =>
+      lateFailSecond.release(rowsOf('th-a', 'Fresh answer'))
+    )
+    await rejectionCase.afterBackgroundRead(() =>
+      lateFailFirst.fail(new Error('network'))
+    )
+    expect(useAgentConversationStore().isKnownChat('th-a')).toBe(true)
+
+    session.stop()
+    rejectionCase.session.stop()
+  })
+
+  it('treats a current recheck 404 as a missing chat even for a locally created entry while keeping transient errors quiet', async () => {
+    const warm = held()
+    const recheck404 = held()
+    const onThreadActivated = vi.fn()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-gone', message_id: 'msg-1' })
+      .mockResolvedValueOnce({ thread_id: 'th-fresh', message_id: 'msg-2' })
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({ 'th-gone': [warm.answer, recheck404.answer] }),
+      { postMessage },
+      { onThreadActivated }
+    )
+    const conversation = useAgentConversationStore()
+
+    await session.sendMessage('Created before remote delete')
+    events.emit(deltaIn('th-gone', 'msg-1', 'Local answer'))
+    events.emit(doneIn('th-gone', 'msg-1'))
+    session.newChat('new_chat_button', 'blank:tab-b')
+
+    await session.loadThread('th-gone')
+    expect(session.threadId.value).toBe('th-gone')
+    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
+      'th-gone'
+    )
+
+    await afterBackgroundRead(() =>
+      recheck404.fail(new AgentApiError('not found', 404, null))
+    )
+
+    expect(conversation.isKnownChat('th-gone')).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(prompts(session)).toEqual([])
+    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBeNull()
+    expect(onThreadActivated).toHaveBeenLastCalledWith(null)
+    expect(session.notices.value).toEqual([])
+
+    await session.sendMessage('After 404')
+    expect(postMessage).toHaveBeenLastCalledWith('new', expect.any(Object))
+    warm.release([])
+    session.stop()
+  })
+
+  it('restores the workflow from the installed transcript when a cache miss or cache update changes workflow_id during restore', async () => {
+    let resolveFirstRestore!: (ready: boolean) => void
+    const restored = vi
+      .fn<(workflowId: string | undefined) => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveFirstRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+    const rowsWithWorkflow = (
+      threadId: string,
+      workflowId: string,
+      answer: string
+    ): Rows => [
+      {
+        ...historyRow(1, 'user', `${threadId}-turn`, `Prompt in ${threadId}`),
+        thread_id: threadId,
+        workflow_id: workflowId
+      },
+      {
+        ...historyRow(2, 'assistant', `${threadId}-turn`, answer),
+        thread_id: threadId,
+        workflow_id: workflowId
+      }
+    ]
+    const fallbackReload = held()
+    const { session, events } = openSession(
+      serve({
+        'th-a': [
+          ok(rowsWithWorkflow('th-a', 'wf-old', 'Old reply')),
+          fallbackReload.answer
+        ],
+        'th-b': [ok(rowsWithWorkflow('th-b', 'wf-b', 'B reply'))]
+      }),
+      {},
+      { workflow: { current: () => undefined, adopted: vi.fn(), restored } }
+    )
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+
+    const reopening = session.loadThread('th-a')
+    events.emit(deltaIn('th-a', 'msg-other', 'invalidates cache'))
+    resolveFirstRestore(true)
+    fallbackReload.release(rowsWithWorkflow('th-a', 'wf-new', 'New reply'))
+    expect(await reopening).toBe(true)
+
+    expect(restored).toHaveBeenLastCalledWith('wf-new', expect.any(Function))
+    expect(restored).toHaveBeenCalledTimes(4)
+    expect(answerShown(session)).toBe('New reply')
+    session.stop()
+    useAgentConversationStore().reset()
+
+    let resolveCachedUpdateRestore!: (ready: boolean) => void
+    const restoredOnUpdate = vi
+      .fn<(workflowId: string | undefined) => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveCachedUpdateRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+    const offscreenRecheck = held()
+    const updated = openSession(
+      serve({
+        'th-a': [
+          ok(rowsWithWorkflow('th-a', 'wf-old', 'Old reply')),
+          offscreenRecheck.answer,
+          ok(rowsWithWorkflow('th-a', 'wf-new', 'Updated reply'))
+        ],
+        'th-b': [ok(rowsWithWorkflow('th-b', 'wf-b', 'B reply'))]
+      }),
+      {},
+      {
+        workflow: {
+          current: () => undefined,
+          adopted: vi.fn(),
+          restored: restoredOnUpdate
+        }
+      }
+    )
+
+    await updated.session.loadThread('th-a')
+    await updated.session.loadThread('th-b')
+    await updated.session.loadThread('th-a')
+    await updated.session.loadThread('th-b')
+
+    const reopeningAfterUpdate = updated.session.loadThread('th-a')
+    await updated.afterBackgroundRead(() =>
+      offscreenRecheck.release(
+        rowsWithWorkflow('th-a', 'wf-new', 'Updated reply')
+      )
+    )
+    resolveCachedUpdateRestore(true)
+    expect(await reopeningAfterUpdate).toBe(true)
+
+    expect(restoredOnUpdate).toHaveBeenLastCalledWith(
+      'wf-new',
+      expect.any(Function)
+    )
+    expect(answerShown(updated.session)).toBe('Updated reply')
+    updated.session.stop()
+  })
+
+  it('warms an off-screen chat from recovery transcript without an extra GET when recovery settles its turn', async () => {
+    const recoveredRows: Rows = [
+      { ...historyRow(1, 'user', 'msg-1', 'hello', 'u-1'), thread_id: 'th-1' },
+      {
+        ...historyRow(2, 'assistant', 'msg-1', 'Recovered reply', 'msg-1'),
+        thread_id: 'th-1',
+        status: 'complete'
+      }
+    ]
+    const recheck = held()
+    let pollCount = 0
+    const getMessages = vi.fn(
+      async (
+        threadId: string,
+        options?: { signal?: AbortSignal }
+      ): Promise<Rows> => {
+        if (options?.signal) {
+          pollCount += 1
+          return recoveredRows
+        }
+        if (threadId === 'th-1') return recheck.answer()
+        return rowsOf(threadId)
+      }
+    )
+    const { session, events } = openSession(getMessages)
+
+    await session.sendMessage('hello')
+    await session.loadThread('th-2')
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(0)
+
+    events.status(true)
+    await vi.waitFor(() => expect(pollCount).toBe(1))
+    await vi.waitFor(() =>
+      expect(
+        useAgentConversationStore().isKnownChatSettledFromServer('th-1')
+      ).toBe(true)
+    )
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(0)
+
+    const returning = session.loadThread('th-1')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Recovered reply')
+    await returning
+    session.stop()
+  })
+
+  it('clears isHydrating when a superseded known-chat workflow restore is still pending and keeps isHydrating false on a synchronous known-chat hit', async () => {
+    let resolveStaleRestore!: (ready: boolean) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveStaleRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+    const { session } = openSession(
+      serve({
+        'th-a': [
+          ok(rowsOf('th-a', 'A answer')),
+          ok(rowsOf('th-a', 'A answer')),
+          ok(rowsOf('th-a', 'A answer'))
+        ],
+        'th-b': [
+          ok(rowsOf('th-b', 'B answer')),
+          ok(rowsOf('th-b', 'B answer')),
+          ok(rowsOf('th-b', 'B answer'))
+        ]
+      }),
+      {},
+      {
+        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      }
+    )
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+
+    const syncReturn = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(session.isHydrating.value).toBe(false)
+    expect(await syncReturn).toBe(true)
+
+    await session.loadThread('th-b')
+    const staleKnown = session.loadThread('th-a')
+    expect(session.isHydrating.value).toBe(true)
+
+    await session.loadThread('th-b')
+    const freshKnown = session.loadThread('th-a')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(session.isHydrating.value).toBe(false)
+    expect(await freshKnown).toBe(true)
+    expect(session.isHydrating.value).toBe(false)
+
+    resolveStaleRestore(true)
+    expect(await staleKnown).toBe(false)
+    expect(session.isHydrating.value).toBe(false)
+    session.stop()
+  })
+
+  it('clears the selected thread back to the prior blank chat when a cold tab-follow workflow restore fails or throws without clobbering a newer load', async () => {
+    let resolveSupersededRestore!: (ready: boolean) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('cold restore boom'))
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveSupersededRestore = resolve
+          })
+      )
+      .mockReturnValueOnce(true)
+    const { session } = openSession(
+      serve({
+        'th-fail': [ok(rowsOf('th-fail', 'Fail reply'))],
+        'th-throw': [ok(rowsOf('th-throw', 'Throw reply'))],
+        'th-stale': [ok(rowsOf('th-stale', 'Stale reply'))],
+        'th-other': [ok(rowsOf('th-other', 'Other reply'))]
+      }),
+      {},
+      {
+        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      }
+    )
+    const conversation = useAgentConversationStore()
+
+    session.newChat('new_chat_button', 'blank:tab-fail')
+    expect(
+      await session.loadThread('th-fail', () => true, {
+        keepOpenChatUntilLoaded: true
+      })
+    ).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(conversation.activeBlankChatId).toBe('blank:tab-fail')
+    expect(prompts(session)).toEqual([])
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(conversation.isKnownChat('th-fail')).toBe(false)
+
+    session.newChat('new_chat_button', 'blank:tab-throw')
+    expect(
+      await session.loadThread('th-throw', () => true, {
+        keepOpenChatUntilLoaded: true
+      })
+    ).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(conversation.activeBlankChatId).toBe('blank:tab-throw')
+    expect(prompts(session)).toEqual([])
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(conversation.isKnownChat('th-throw')).toBe(false)
+
+    session.newChat('new_chat_button', 'blank:tab-stale')
+    const superseded = session.loadThread('th-stale', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    await vi.waitFor(() => expect(restored).toHaveBeenCalledTimes(3))
+    expect(await session.loadThread('th-other')).toBe(true)
+
+    resolveSupersededRestore(false)
+    expect(await superseded).toBe(false)
+    expect(session.threadId.value).toBe('th-other')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-other'])
+    session.stop()
+  })
+
+  it('TC-18: reconciles independently when only client_message_id matches and when only turn_id matches', async () => {
+    const cmWarm = held()
+    const cmRecheck = held()
+    const turnWarm = held()
+    const turnRecheck = held()
+    let seq = 0
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({
+        'th-cm': [cmWarm.answer, cmRecheck.answer],
+        'th-turn': [turnWarm.answer, turnRecheck.answer]
+      }),
+      {
+        postMessage: vi.fn(async () => {
+          seq += 1
+          return seq === 1
+            ? { thread_id: 'th-cm', message_id: 'local-msg-1' }
+            : { thread_id: 'th-turn', message_id: 'msg-turn-only' }
+        })
+      }
+    )
+
+    await session.sendMessage(
+      'Via client id',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-only'
+    )
+    events.emit(deltaIn('th-cm', 'local-msg-1', 'Local client reply'))
+    events.emit(doneIn('th-cm', 'local-msg-1'))
+    session.newChat('new_chat_button', 'blank:between')
+    cmWarm.release([])
+
+    await session.loadThread('th-cm', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    await afterBackgroundRead(() =>
+      cmRecheck.release([
+        {
+          id: 'u-srv-cm',
+          thread_id: 'th-cm',
+          seq: 1,
+          role: 'user',
+          status: 'complete',
+          turn_id: 'srv-turn-99',
+          content: { text: 'Via client id', client_message_id: 'cm-only' }
+        },
+        {
+          id: 'srv-asst-99',
+          thread_id: 'th-cm',
+          seq: 2,
+          role: 'assistant',
+          status: 'complete',
+          turn_id: 'srv-turn-99',
+          content: { text: 'Matched by client id' }
+        }
+      ])
+    )
+    expect(prompts(session)).toEqual(['Via client id'])
+    expect(answerShown(session)).toBe('Matched by client id')
+
+    session.newChat('new_chat_button', 'blank:second')
+    await session.sendMessage('Via turn id')
+    events.emit(deltaIn('th-turn', 'msg-turn-only', 'Local turn reply'))
+    events.emit(doneIn('th-turn', 'msg-turn-only'))
+    session.newChat('new_chat_button', 'blank:after')
+    turnWarm.release([])
+
+    await session.loadThread('th-turn', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    await afterBackgroundRead(() =>
+      turnRecheck.release([
+        {
+          id: 'u-srv-turn',
+          thread_id: 'th-turn',
+          seq: 1,
+          role: 'user',
+          status: 'complete',
+          turn_id: 'msg-turn-only',
+          content: { text: 'Via turn id' }
+        },
+        {
+          id: 'msg-turn-only',
+          thread_id: 'th-turn',
+          seq: 2,
+          role: 'assistant',
+          status: 'complete',
+          turn_id: 'msg-turn-only',
+          content: { text: 'Matched by turn id' }
+        }
+      ])
+    )
+    expect(prompts(session)).toEqual(['Via turn id'])
+    expect(answerShown(session)).toBe('Matched by turn id')
+    session.stop()
+  })
+
+  it('retries a rejected recheck once after draining buffered remote completion without retrying ordinary failures', async () => {
+    const failedWithRemote = held()
+    const retryAnswer = held()
+    const plainFail = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-a': [
+          ok(rowsOf('th-a', 'Initial A')),
+          failedWithRemote.answer,
+          retryAnswer.answer,
+          plainFail.answer
+        ],
+        'th-b': [ok(rowsOf('th-b', 'B'))]
+      })
+    )
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    await session.loadThread('th-a')
+
+    events.emit(doneIn('th-a', 'remote-msg-1'))
+    failedWithRemote.fail(new AgentApiError('temporary failure', 503, null))
+    await vi.waitFor(() =>
+      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(3)
+    )
+    await afterBackgroundRead(() =>
+      retryAnswer.release([
+        ...rowsOf('th-a', 'Initial A'),
+        {
+          ...historyRow(3, 'user', 'remote-msg-1', 'Remote prompt', 'u-rem-1'),
+          thread_id: 'th-a'
+        },
+        {
+          ...historyRow(
+            4,
+            'assistant',
+            'remote-msg-1',
+            'Remote reply',
+            'remote-msg-1'
+          ),
+          thread_id: 'th-a'
+        }
+      ])
+    )
+    expect(prompts(session)).toEqual(['Prompt in th-a', 'Remote prompt'])
+    expect(answerShown(session)).toBe('Initial ARemote reply')
+
+    await session.loadThread('th-b')
+    await session.loadThread('th-a')
+    await afterBackgroundRead(() =>
+      plainFail.fail(new AgentApiError('quiet error', 503, null))
+    )
+    expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(4)
+    expect(session.notices.value).toEqual([])
+    session.stop()
+  })
+
+  it('rolls back an already-opened cached tab-follow fallback when its fallback GET fails', async () => {
+    let resolveRestore!: (ready: boolean) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveRestore = resolve
+          })
+      )
+    const fallbackGet = held()
+    const { session, events } = openSession(
+      serve({
+        'th-a': [ok(rowsOf('th-a', 'Cached A')), fallbackGet.answer]
+      }),
+      {},
+      {
+        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      }
+    )
+    events.status(true)
+    const conversation = useAgentConversationStore()
+
+    await session.loadThread('th-a')
+    session.newChat('new_chat_button', 'blank:tab-a')
+
+    const reopening = session.loadThread('th-a', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    events.status(false)
+    events.status(true)
+    resolveRestore(true)
+
+    await vi.waitFor(() => expect(conversation.isKnownChat('th-a')).toBe(false))
+    fallbackGet.fail(new AgentApiError('server error', 500, null))
+    expect(await reopening).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(conversation.activeBlankChatId).toBe('blank:tab-a')
+    expect(prompts(session)).toEqual([])
+    session.stop()
+  })
+
+  it('clears the attempted thread and its rows when a cold History workflow restore fails or rejects without clearing the prior active thread', async () => {
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('history restore boom'))
+    let activeThreadId: string | null = null
+    const { session } = openSession(
+      serve({
+        'th-prev': [ok(rowsOf('th-prev', 'Previous reply'))],
+        'th-fail': [ok(rowsOf('th-fail', 'Failed reply'))],
+        'th-reject': [ok(rowsOf('th-reject', 'Rejected reply'))]
+      }),
+      {},
+      {
+        onThreadActivated: (id) => {
+          activeThreadId = id
+        },
+        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      }
+    )
+    const conversation = useAgentConversationStore()
+
+    await session.loadThread('th-prev')
+    expect(activeThreadId).toBe('th-prev')
+
+    expect(await session.loadThread('th-fail')).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(conversation.isKnownChat('th-fail')).toBe(false)
+    expect(activeThreadId).toBe('th-prev')
+    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
+      'th-prev'
+    )
+
+    expect(await session.loadThread('th-reject')).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(conversation.isKnownChat('th-reject')).toBe(false)
+    expect(activeThreadId).toBe('th-prev')
+    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
+      'th-prev'
+    )
+    session.stop()
+  })
+
+  it('keeps a deferred recheck queued until the last live turn in the chat settles', async () => {
+    const finalRecheck = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-multi': [finalRecheck.answer],
+        'th-other': [ok(rowsOf('th-other', 'Other'))]
+      })
+    )
+    const conversation = useAgentConversationStore()
+    const turn1 = toTurnId('msg-m1')
+    const turn2 = toTurnId('msg-m2')
+
+    conversation.setThreadId('th-multi')
+    conversation.recordUser(turn1, 'First')
+    conversation.startTurn(turn1)
+    conversation.recordAcceptedTurn({
+      threadId: 'th-multi',
+      turnId: turn1,
+      createdHere: true,
+      text: 'First'
+    })
+    conversation.stashActiveTurn()
+
+    conversation.recordUser(turn2, 'Second')
+    conversation.startTurn(turn2)
+    conversation.recordAcceptedTurn({
+      threadId: 'th-multi',
+      turnId: turn2,
+      createdHere: false,
+      text: 'Second'
+    })
+    conversation.stashActiveTurn()
+
+    await session.loadThread('th-other')
+    await session.loadThread('th-multi', () => true, {
+      keepOpenChatUntilLoaded: true
+    })
+    expect(fetchesExcludingPolls(getMessages, 'th-multi')).toBe(0)
+
+    events.emit(doneIn('th-multi', 'msg-m1'))
+    expect(fetchesExcludingPolls(getMessages, 'th-multi')).toBe(0)
+
+    events.emit(doneIn('th-multi', 'msg-m2'))
+    expect(fetchesExcludingPolls(getMessages, 'th-multi')).toBe(1)
+
+    await afterBackgroundRead(() =>
+      finalRecheck.release([
+        {
+          ...historyRow(1, 'user', 'msg-m1', 'First', 'u-m1'),
+          thread_id: 'th-multi'
+        },
+        {
+          ...historyRow(2, 'assistant', 'msg-m1', 'Settled 1', 'msg-m1'),
+          thread_id: 'th-multi'
+        },
+        {
+          ...historyRow(3, 'user', 'msg-m2', 'Second', 'u-m2'),
+          thread_id: 'th-multi'
+        },
+        {
+          ...historyRow(4, 'assistant', 'msg-m2', 'Settled 2', 'msg-m2'),
+          thread_id: 'th-multi'
+        }
+      ])
+    )
+    expect(answerShown(session)).toBe('Settled 1Settled 2')
+    session.stop()
+  })
+
+  it('retains a cached local reply when a late agent_ask_resolved frame arrives after turn completion', async () => {
+    const warm = held()
+    const recheck = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [warm.answer, recheck.answer],
+        'th-2': [ok(rowsOf('th-2', 'Other'))]
+      })
+    )
+    const conversation = useAgentConversationStore()
+
+    await session.sendMessage('Ask then finish')
+    events.emit(runApproval('msg-1', 'msg-1:call-1'))
+    events.emit(delta('msg-1', 'Local ask reply'))
+    events.emit(done('msg-1'))
+
+    events.emit(askResolved('msg-1', 'msg-1:call-1'))
+    expect(conversation.isKnownChat('th-1')).toBe(true)
+
+    await session.loadThread('th-2')
+    const returning = session.loadThread('th-1')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(answerShown(session)).toBe('Local ask reply')
+    await returning
+    await afterBackgroundRead(() => {
+      warm.release([])
+      recheck.release([])
+    }, 2)
+    session.stop()
+  })
+
+  it('retains a stashed live turn in the recreated cache entry after a reconnect cold load and omits it once settled on server', async () => {
+    const recheckAfterReturn = held()
+    const { session, events, getMessages, afterBackgroundRead } = openSession(
+      serve({
+        'th-1': [
+          ok(rowsOf('th-1', 'Older reply')),
+          ok(rowsOf('th-1', 'Older reply')),
+          recheckAfterReturn.answer
+        ],
+        'th-2': [ok(rowsOf('th-2', 'B reply')), ok(rowsOf('th-2', 'B reply'))]
+      }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-1',
+          message_id: 'msg-live'
+        }))
+      }
+    )
+    events.status(true)
+
+    await session.loadThread('th-1')
+    await session.sendMessage('Live prompt')
+    events.emit(delta('msg-live', 'Live partial'))
+
+    await session.loadThread('th-2')
+    events.status(false)
+    events.status(true)
+    expect(useAgentConversationStore().isKnownChat('th-1')).toBe(false)
+
+    await session.loadThread('th-1')
+    expect(session.isStreaming.value).toBe(true)
+    expect(
+      useAgentConversationStore().isKnownChatSettledFromServer('th-1')
+    ).toBe(false)
+    events.emit(delta('msg-live', ' finished'))
+    events.emit(done('msg-live'))
+    expect(
+      useAgentConversationStore().isKnownChatSettledFromServer('th-1')
+    ).toBe(false)
+
+    await session.loadThread('th-2')
+
+    const back = session.loadThread('th-1')
+    expect(session.isTranscriptReady.value).toBe(true)
+    expect(prompts(session)).toEqual(['Prompt in th-1', 'Live prompt'])
+    expect(answerShown(session)).toBe('Older replyLive partial finished')
+    await back
+    expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(3)
+    await afterBackgroundRead(() =>
+      recheckAfterReturn.release(rowsOf('th-1', 'Older reply'))
+    )
+    session.stop()
+
+    useAgentConversationStore().reset()
+    const settled = openSession(
+      serve({
+        'th-3': [
+          ok(rowsOf('th-3', 'Initial')),
+          ok([
+            ...rowsOf('th-3', 'Initial'),
+            {
+              ...historyRow(3, 'user', 'msg-done', 'Done prompt', 'u-done'),
+              thread_id: 'th-3'
+            },
+            {
+              ...historyRow(
+                4,
+                'assistant',
+                'msg-done',
+                'Server done',
+                'msg-done'
+              ),
+              thread_id: 'th-3',
+              status: 'complete'
+            }
+          ])
+        ],
+        'th-4': [ok(rowsOf('th-4', 'Other'))]
+      }),
+      {
+        postMessage: vi.fn(async () => ({
+          thread_id: 'th-3',
+          message_id: 'msg-done'
+        }))
+      }
+    )
+    settled.events.status(true)
+    await settled.session.loadThread('th-3')
+    await settled.session.sendMessage('Done prompt')
+    await settled.session.loadThread('th-4')
+    settled.events.status(false)
+    settled.events.status(true)
+    await settled.session.loadThread('th-3')
+    expect(
+      useAgentConversationStore().isKnownChatSettledFromServer('th-3')
+    ).toBe(true)
+    settled.session.stop()
+  })
+
+  it('forgets a deleted chat when an outdated recheck returns 404 unless a newer send superseded it', async () => {
+    const outdated404 = held()
+    const { session, events, afterBackgroundRead } = openSession(
+      serve({
+        'th-a': [ok(rowsOf('th-a', 'Cached A')), outdated404.answer],
+        'th-b': [ok(rowsOf('th-b', 'Cached B'))]
+      })
+    )
+    const conversation = useAgentConversationStore()
+
+    await session.loadThread('th-a')
+    await session.loadThread('th-b')
+    await session.loadThread('th-a')
+
+    events.emit(doneIn('th-a', 'remote-msg-before-delete'))
+    await afterBackgroundRead(() =>
+      outdated404.fail(new AgentApiError('not found', 404, null))
+    )
+
+    expect(session.threadId.value).toBeNull()
+    expect(session.isTranscriptReady.value).toBe(false)
+    expect(session.isThreadDeleted('th-a')).toBe(true)
+    expect(conversation.isKnownChat('th-a')).toBe(false)
+    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBeNull()
+    session.stop()
+  })
+
+  it('rolls back an already-opened cached History fallback when its fallback GET fails without leaking the previous chat rows', async () => {
+    let resolveRestore!: (ready: boolean) => void
+    const restored = vi
+      .fn<() => Promise<boolean> | boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveRestore = resolve
+          })
+      )
+    const fallbackGet = held()
+    const { session, events } = openSession(
+      serve({
+        'th-a': [ok(rowsOf('th-a', 'Answer A'))],
+        'th-b': [ok(rowsOf('th-b', 'Answer B')), fallbackGet.answer]
+      }),
+      {},
+      {
+        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      }
+    )
+    events.status(true)
+    const conversation = useAgentConversationStore()
+
+    await session.loadThread('th-b')
+    await session.loadThread('th-a')
+    expect(prompts(session)).toEqual(['Prompt in th-a'])
+
+    const reopeningB = session.loadThread('th-b')
+    events.status(false)
+    events.status(true)
+    resolveRestore(true)
+
+    await vi.waitFor(() => expect(conversation.isKnownChat('th-b')).toBe(false))
+    fallbackGet.fail(new AgentApiError('server error', 500, null))
+    expect(await reopeningB).toBe(false)
+    expect(session.threadId.value).toBeNull()
+    expect(prompts(session)).toEqual([])
+    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
+      'th-a'
+    )
+    session.stop()
+  })
+
+  it('forwards modelSelection on postMessage and omits it when Default returns undefined', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel
+    })
+
+    await session.sendMessage('run fast')
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'run fast',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    selectedModel = undefined
+    await session.sendMessage('run default')
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    session.stop()
+  })
+
+  it('refreshes options and silently retries once with the default selection when postMessage returns 422 model_unavailable', async () => {
+    let resolveRefresh!: () => void
+    const onModelUnavailable = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve
+        })
+    )
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockResolvedValueOnce({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    const sending = session.sendMessage('try removed model')
+    await vi.waitFor(() => expect(onModelUnavailable).toHaveBeenCalledOnce())
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'try removed model',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    resolveRefresh()
+    expect(await sending).toBe(true)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: 'try removed model'
+    })
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value[0]).toMatchObject({
+      role: 'user',
+      text: 'try removed model'
+    })
+    expect(session.entries.value[0]).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('surfaces the existing generic send error without a second retry when the default retry also fails', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('try removed model')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'try removed model',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('does not retry across workspaces if the active workspace changes while refreshing model options', async () => {
+    let activeWorkspace = 'ws-1'
+    const onModelUnavailable = vi.fn(async () => {
+      activeWorkspace = 'ws-2'
+    })
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => activeWorkspace,
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('switch workspace mid-retry')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    session.stop()
+  })
+
+  it('skips the 422 model_unavailable retry when no modelSelection was sent', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => undefined,
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('send with default')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: undefined
+    })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'send with default',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    let resolvePrepare!: () => void
+    const prepare = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrepare = resolve
+        })
+    )
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel,
+      workflow: {
+        current: () => undefined,
+        adopted: vi.fn(),
+        prepare
+      }
+    })
+
+    const sending = session.sendMessage('captured before prepare')
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1))
+
+    selectedModel = {
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    }
+    resolvePrepare()
+    await sending
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'captured before prepare',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    session.stop()
+  })
+})
+
+describe('useAgentSession onTurnDispatched', () => {
+  it('fires before postMessage settles with the exact workflowId sent on the request', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
+        adopted: vi.fn()
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage(
+      'Build workflow',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-bound'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      workflowId: 'wf-42',
+      clientMessageId: 'cm-bound'
+    })
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-bound',
+      'wf-42'
+    )
+
+    resolvePost({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-42'
+    })
+    expect(await sending).toBe(true)
+    expect(onTurnDispatched).toHaveBeenCalledTimes(1)
+    session.stop()
+  })
+
+  it('refuses to dispatch when a saved tab stays unresolved past the preparation deadline', async () => {
+    vi.useFakeTimers()
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({
+          tabPath: 'workflows/current.json',
+          canMint: false
+        }),
+        adopted: vi.fn(),
+        prepare: () => new Promise<boolean>(() => {})
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage(
+      'Cold saved tab',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-timeout'
+    )
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(onTurnDispatched).not.toHaveBeenCalled()
+    session.stop()
+  })
+
+  it('reports null on an unbound tab even after the ack adopts a minted workflow', async () => {
+    let resolvedId: string | undefined
+    const adopted = vi.fn((workflowId: string) => {
+      resolvedId = workflowId
+    })
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-minted'
+    }))
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({
+          id: resolvedId,
+          tabPath: 'workflows/scratch.json',
+          canMint: true
+        }),
+        adopted
+      }
+    })
+    session.start()
+
+    expect(
+      await session.sendMessage(
+        'Unbound scratch tab',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'cm-mint'
+      )
+    ).toBe(true)
+
+    expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
+    expect(adopted).toHaveBeenCalledOnce()
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-mint', null)
+    session.stop()
+  })
+
+  it('still reports the posted workflowId when postMessage fails and disowns the workflow', async () => {
+    let resolvedId: string | undefined = 'wf-42'
+    const disowned = vi.fn(() => {
+      resolvedId = undefined
+    })
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
+      throw new AgentApiError('forbidden', 403, {
+        error: 'workflow not found or access denied'
+      })
+    })
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({
+          id: resolvedId,
+          tabPath: 'workflows/current.json'
+        }),
+        adopted: vi.fn(),
+        disowned
+      }
+    })
+    session.start()
+
+    expect(
+      await session.sendMessage(
+        'Stale id send',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'cm-403'
+      )
+    ).toBe(false)
+
+    expect(disowned).toHaveBeenCalledExactlyOnceWith('wf-42')
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-403', 'wf-42')
+    session.stop()
+  })
+
+  it.for([
+    {
+      name: 'ambiguousTarget',
+      targetTabPath: undefined,
+      workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
+        current: () => ({
+          tabPath: 'workflows/current.json',
+          canMint: false
+        }),
+        ambiguousTarget: () => true,
+        adopted: vi.fn()
+      })
+    },
+    {
+      name: 'lacksCanvasForRemint',
+      targetTabPath: undefined,
+      boundWorkflowId: 'wf-bound',
+      workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
+        current: () => ({
+          tabPath: 'workflows/scratch.json',
+          canMint: true
+        }),
+        draft: () => undefined,
+        adopted: vi.fn()
+      })
+    },
+    {
+      name: 'resolveOriginContext unavailable',
+      targetTabPath: 'workflows/missing.json',
+      workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
+        current: () => undefined,
+        adopted: vi.fn()
+      })
+    }
+  ])(
+    'does not fire when refused before POST ($name)',
+    async ({ targetTabPath, boundWorkflowId, workflow }) => {
+      const postMessage = vi.fn<AgentRestClient['postMessage']>()
+      const onTurnDispatched = vi.fn()
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+        onTurnDispatched,
+        workflow: workflow()
+      })
+      session.start()
+      if (boundWorkflowId !== undefined) session.bindWorkflow(boundWorkflowId)
+
+      expect(
+        await session.sendMessage(
+          'Refused send',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'cm-refused',
+          undefined,
+          targetTabPath
+        )
+      ).toBe(false)
+
+      expect(postMessage).not.toHaveBeenCalled()
+      expect(onTurnDispatched).not.toHaveBeenCalled()
+      session.stop()
+    }
+  )
+
+  it('does not fire when the originating tab closes during prepare', async () => {
+    let tabPresent = true
+    let resolvePrepare!: () => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () =>
+          tabPresent
+            ? { id: 'wf-42', tabPath: 'workflows/current.json' }
+            : undefined,
+        hasTab: () => tabPresent,
+        adopted: vi.fn(),
+        prepare: () =>
+          new Promise<void>((resolve) => {
+            resolvePrepare = resolve
+          })
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage(
+      'Tab closes in prepare',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-closed'
+    )
+    await vi.waitFor(() => expect(resolvePrepare).toBeTypeOf('function'))
+    tabPresent = false
+    resolvePrepare()
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(onTurnDispatched).not.toHaveBeenCalled()
+    session.stop()
+  })
+
+  it('does not fire when refused as send_busy', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
+        adopted: vi.fn()
+      }
+    })
+    session.start()
+
+    const first = session.sendMessage(
+      'First send',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-first'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    const second = await session.sendMessage(
+      'Concurrent send',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-busy'
+    )
+
+    expect(second).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-first',
+      'wf-42'
+    )
+
+    resolvePost({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-42'
+    })
+    expect(await first).toBe(true)
+    session.stop()
+  })
+})
+
+describe('useAgentSession discardThread', () => {
+  it('aborts active turn recovery and stops further /messages fetches when discardThread is called', async () => {
+    let recoverySignal: AbortSignal | undefined
+    const getMessages = vi
+      .fn<AgentRestClient['getMessages']>()
+      .mockResolvedValueOnce([
+        historyRow(1, 'user', 'turn-1', 'add an audio output node'),
+        {
+          ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
+          content: {},
+          status: 'streaming'
+        }
+      ])
+      .mockImplementationOnce((threadId, options) => {
+        recoverySignal = options?.signal
+        return hangingGetMessages(threadId, options)
+      })
+    const conversation = useAgentConversationStore()
+    conversation.setThreadId('th-1')
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: source
+    })
+    session.start()
+    await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
+    assert.exists(recoverySignal)
+    expect(recoverySignal.aborted).toBe(false)
+
+    vi.useFakeTimers()
+    try {
+      session.discardThread('th-1')
+      expect(recoverySignal.aborted).toBe(true)
+      expect(conversation.liveTurns()).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(getMessages).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      session.stop()
+    }
+  })
+
+  it.for([
+    {
+      name: 'marked deleted in history',
+      markDeleted: (
+        deleted: Set<string>,
+        _session: ReturnType<typeof useAgentSession>
+      ) => {
+        deleted.add('th-follow')
+      }
+    },
+    {
+      name: 'discarded via discardThread',
+      markDeleted: (
+        _deleted: Set<string>,
+        session: ReturnType<typeof useAgentSession>
+      ) => {
+        session.discardThread('th-follow')
+      }
+    }
+  ])(
+    'refuses to activate or hydrate a pending workflow-follow load when the chat is $name before GET finishes',
+    async ({ markDeleted }) => {
+      let resolveMessages!: (messages: AgentMessages) => void
+      const getMessages = vi.fn<AgentRestClient['getMessages']>(
+        () =>
+          new Promise<AgentMessages>((resolve) => {
+            resolveMessages = resolve
+          })
+      )
+      const deleted = new Set<string>()
+      const onThreadActivated = vi.fn()
+      const conversation = useAgentConversationStore()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: fakeEvents().source,
+        isDeletedThread: (id) => deleted.has(id),
+        onThreadActivated
+      })
+      session.start()
+      onThreadActivated.mockClear()
+
+      const loading = session.loadThread('th-follow', () => true, {
+        keepOpenChatUntilLoaded: true
+      })
+      await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
+      expect(conversation.threadId).toBeNull()
+
+      markDeleted(deleted, session)
+
+      resolveMessages([
+        historyRow(1, 'user', 'turn-1', 'Deleted chat prompt'),
+        historyRow(2, 'assistant', 'turn-1', 'Deleted chat reply', 'msg-1')
+      ])
+
+      expect(await loading).toBe(false)
+      expect(conversation.threadId).toBeNull()
+      expect(conversation.messages).toEqual([])
+      expect(onThreadActivated).not.toHaveBeenCalled()
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('personal'))
+      ).toBeNull()
+      session.stop()
+    }
+  )
+
+  it('passes ack.thread_id on background workflow adoption and attributes reportWorkflowBound without clobbering the foreground thread', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [
+      historyRow(1, 'user', 'turn-fg', 'Foreground prompt', undefined, 'wf-fg')
+    ])
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage, getMessages }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
+        adopted
+      }
+    })
+    session.start()
+
+    const sendPromise = session.sendMessage('Background prompt')
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    await session.loadThread('th-fg', () => true)
+    expect(useAgentConversationStore().threadId).toBe('th-fg')
+
+    const trackWorkflowBound = vi.mocked(
+      telemetryProvider.trackAgentWorkflowBound
+    )
+    trackWorkflowBound.mockClear()
+
+    session.reportWorkflowBound('wf-fg', null, 'restored')
+    expect(trackWorkflowBound).toHaveBeenCalledExactlyOnceWith({
+      thread_id: 'th-fg',
+      workflow_id: 'wf-fg',
+      prev_workflow_id: null,
+      bind_source: 'restored'
+    })
+    trackWorkflowBound.mockClear()
+
+    resolvePost({
+      thread_id: 'th-bg',
+      message_id: 'msg-bg',
+      workflow_id: 'wf-bg'
+    })
+    await sendPromise
+
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-bg',
+      expect.objectContaining({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
+      null,
+      'th-bg',
+      expect.any(String)
+    )
+
+    session.reportWorkflowBound('wf-bg', null, 'active_tab', 'th-bg')
+    expect(trackWorkflowBound).toHaveBeenCalledExactlyOnceWith({
+      thread_id: 'th-bg',
+      workflow_id: 'wf-bg',
+      prev_workflow_id: null,
+      bind_source: 'active_tab'
+    })
+
+    trackWorkflowBound.mockClear()
+    session.reportWorkflowBound('wf-fg', null, 'restored')
+    expect(trackWorkflowBound).not.toHaveBeenCalled()
+
+    session.stop()
+  })
+})
+
+describe('an approval ask that lands after the panel dropped its turn', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    vi.mocked(reportError).mockClear()
+  })
+
+  const askRows = (withAsk: boolean): AgentMessages => {
+    const assistant: AgentMessages[number] = {
+      ...historyRow(2, 'assistant', 'turn-x', '', 'msg-1'),
+      content: {},
+      status: 'streaming'
+    }
+    if (withAsk)
+      assistant.pending_ask = {
+        message_id: 'msg-1',
+        ask_id: 'turn-1:call-1',
+        kind: 'run_approval',
+        context: { workflow_id: 'workflow-1' },
+        prompt: 'Run it?',
+        options: [
+          { id: 'run', label: 'Run' },
+          { id: 'cancel', label: 'Cancel' }
+        ],
+        min_selections: 1,
+        max_selections: 1,
+        allow_other: false
+      }
+    return [historyRow(1, 'user', 'turn-x', 'go'), assistant]
+  }
+
+  const approvalCards = () =>
+    useAgentConversationStore()
+      .messages.flatMap((message) => message.parts)
+      .filter((part) => part.type === 'runApproval')
+
+  async function remountPanel(rest: AgentRestClient) {
+    const events = fakeEvents()
+    const first = useAgentSession({ rest: fakeRest(), events: events.source })
+    first.start()
+    await first.sendMessage('go')
+    first.stop()
+    await Promise.resolve()
+    const second = useAgentSession({ rest, events: events.source })
+    second.start()
+    return { events, session: second }
+  }
+
+  it.for([
+    { saved: 'already names the ask', withAsk: true },
+    { saved: 'predates the ask', withAsk: false }
+  ])(
+    'shows one answerable card when the reply being loaded $saved',
+    async ({ withAsk }) => {
+      let release: (rows: AgentMessages) => void = () => {}
+      const getMessages = vi.fn(
+        () =>
+          new Promise<AgentMessages>((resolve) => {
+            release = resolve
+          })
+      )
+      const { events, session } = await remountPanel(fakeRest({ getMessages }))
+      await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
+
+      events.emit(runApproval('msg-1'))
+      release(askRows(withAsk))
+
+      await vi.waitFor(() => expect(approvalCards()).toHaveLength(1))
+      session.stop()
+    }
+  )
+
+  it('restores a lost ask when its chat is reopened, then takes a follow-up', async () => {
+    let parked = false
+    const rest = fakeRest({
+      getMessages: vi.fn(async () => (parked ? askRows(true) : [])),
+      answerAsk: vi.fn(async (): Promise<AgentAnswerAccepted> => ({
+        status: 'answered',
+        selected: ['run']
+      }))
+    })
+    const events = fakeEvents()
+    const first = useAgentSession({ rest, events: events.source })
+    first.start()
+    await first.sendMessage('go')
+    first.newChat()
+    first.stop()
+    await Promise.resolve()
+    const session = useAgentSession({ rest, events: events.source })
+    session.start()
+
+    parked = true
+    events.emit(runApproval('msg-1'))
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'failure_delivering_agent_approval_ask',
+        tags: expect.objectContaining({ departed_by: 'panel-teardown' })
+      })
+    )
+
+    await session.loadThread('th-1')
+    expect(approvalCards()).toHaveLength(1)
+    useAgentConversationStore().recordApprovalShown(
+      'turn-1:call-1',
+      'msg-1',
+      Date.now()
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'agent_undeliverable_approval_ask_shown'
+      })
+    )
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+    events.emit(askResolved('msg-1'))
+    events.emit(done('msg-1'))
+    await session.sendMessage('again')
+
+    expect(rest.answerAsk).toHaveBeenCalledOnce()
+    expect(rest.postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
   })
 })

@@ -57,4 +57,33 @@ describe('useWorkflowTabActivityStore', () => {
     expect(store.unseenModifiedPaths.has('workflows/closed.json')).toBe(false)
     expect(store.unseenModifiedPaths.has('workflows/open.json')).toBe(true)
   })
+
+  it('clears all agent activity together', () => {
+    const store = useWorkflowTabActivityStore()
+    store.setAgentTurnTabs([
+      { path: 'workflows/a.json', awaitingApproval: true }
+    ])
+    store.setCreating(true)
+    store.markModified('workflows/b.json')
+    store.setWaitingEditPaths(['workflows/c.json'])
+
+    store.clearAgentActivity()
+
+    expect(store.editingPaths.size).toBe(0)
+    expect(store.awaitingApprovalPaths.size).toBe(0)
+    expect(store.creatingTab).toBe(false)
+    expect(store.unseenModifiedPaths.size).toBe(0)
+    expect(store.waitingEditPaths.size).toBe(0)
+  })
+
+  it('replaces the tabs holding a hand edit the agent has not acknowledged', () => {
+    const store = useWorkflowTabActivityStore()
+    store.setWaitingEditPaths(['workflows/a.json', 'workflows/b.json'])
+    expect([...store.waitingEditPaths]).toEqual(
+      expect.arrayContaining(['workflows/a.json', 'workflows/b.json'])
+    )
+    expect(store.waitingEditPaths.size).toBe(2)
+    store.setWaitingEditPaths(['workflows/b.json'])
+    expect([...store.waitingEditPaths]).toEqual(['workflows/b.json'])
+  })
 })

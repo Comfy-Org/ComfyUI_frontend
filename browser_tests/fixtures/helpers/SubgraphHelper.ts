@@ -10,7 +10,14 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { SubgraphEditor } from '@e2e/fixtures/components/SubgraphEditor'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position, Size } from '@e2e/fixtures/types'
@@ -18,6 +25,19 @@ import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { SubgraphSlotReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { getAllHostPromotedWidgets } from '@e2e/fixtures/utils/promotedWidgets'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly vueNodes: VueNodeHelpers
+  readonly contextMenu: ContextMenu
+  readonly canvas: Locator
+  readonly canvasOps: CanvasHelper
+  readonly workflow: WorkflowHelper
+  readonly nodeOps: NodeOperationsHelper
+  readonly isVueNodes: boolean
+  readonly selectionToolbox: Locator
+  readonly menu: ComfyMenu
+  readonly command: CommandHelper
+} & ConstructorParameters<typeof SubgraphSlotReference>[2]
 
 interface SubgraphDefinitionRow {
   name: string
@@ -35,7 +55,7 @@ export class SubgraphHelper {
   public readonly addInputSocket: Locator
   public readonly addOutputSocket: Locator
 
-  constructor(private readonly comfyPage: ComfyPage) {
+  constructor(private readonly comfyPage: ComfyPageHost) {
     this.editor = new SubgraphEditor(comfyPage)
     const { subgraphIo, node } = TestIds
     this.inputPanel = comfyPage.page.getByTestId(subgraphIo.inputPanel)
@@ -62,6 +82,22 @@ export class SubgraphHelper {
 
   inputSocket(name: string): Locator {
     return this.inputPort(name).getByTestId(TestIds.node.slotConnectionDot)
+  }
+
+  inputWidget(name: string): Locator {
+    return this.inputPanel.locator(`[data-widget-name="${name}"]`)
+  }
+
+  /** The input port's vertical offset on screen relative to the input node. */
+  async inputPortScreenY(name: string): Promise<number> {
+    return this.page.evaluate((name) => {
+      const canvas = window.app?.canvas
+      const port = canvas?.subgraph?.inputNode.slots.find(
+        (slot) => slot.name === name
+      )
+      if (!canvas || !port) throw new Error(`Expected subgraph input ${name}`)
+      return port.pos[1] * canvas.ds.scale
+    }, name)
   }
 
   async fillInput(name: string, value: string): Promise<void> {
@@ -388,9 +424,24 @@ export class SubgraphHelper {
   }
 
   /**
-   * Disconnects and reconnects the interior link feeding a promoted subgraph
-   * input, forcing every host node of this definition to re-resolve the
-   * promoted widget through `SubgraphNode._setWidget`.
+   * Disconnects the interior link feeding a promoted input.
+   *
+   * Must be called from inside the subgraph.
+   */
+  async disconnectPromotedInput(
+    interiorNode: NodeReference,
+    inputName: string
+  ) {
+    const slot = await interiorNode.getInputByName(inputName)
+    await slot.removeLinks()
+    await this.comfyPage.nextFrame()
+    await slot.expectLinkCount(0, 'Interior link should be disconnected')
+
+    return slot
+  }
+
+  /**
+   * Disconnects and reconnects the interior link feeding a promoted input.
    *
    * Must be called from inside the subgraph.
    */
@@ -398,25 +449,9 @@ export class SubgraphHelper {
     interiorNode: NodeReference,
     inputName: string
   ): Promise<void> {
-    const slotIndex = await this.page.evaluate(
-      ([nodeId, name]) => {
-        const node = window.app!.canvas.graph!.getNodeById(nodeId)
-        if (!node) throw new Error(`Node ${nodeId} not found`)
-        const index = node.inputs.findIndex((input) => input.name === name)
-        if (index === -1) {
-          throw new Error(`Input '${name}' not found on node ${nodeId}`)
-        }
-        return index
-      },
-      [interiorNode.id, inputName] as const
-    )
+    const slot = await this.disconnectPromotedInput(interiorNode, inputName)
 
-    const slot = await interiorNode.getInput(slotIndex)
-    await slot.removeLinks()
-    await this.comfyPage.nextFrame()
-    await slot.expectLinkCount(0, 'Interior link should be detached')
-
-    await this.connectFromInput(interiorNode, slotIndex, inputName)
+    await this.connectFromInput(interiorNode, slot.index, inputName)
     await slot.expectLinkCount(1, 'Interior link should be restored')
   }
 

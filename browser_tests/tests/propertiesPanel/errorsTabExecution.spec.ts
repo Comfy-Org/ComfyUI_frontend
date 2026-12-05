@@ -31,6 +31,30 @@ test.describe('Errors tab - Execution errors', { tag: '@ui' }, () => {
     ).toBeVisible()
   })
 
+  test('Shows the explanation and traceback when system stats are unavailable', async ({
+    comfyPage
+  }) => {
+    await comfyPage.page.route('**/system_stats', (route) =>
+      route.fulfill({ status: 503, body: 'System stats unavailable' })
+    )
+    await comfyPage.page.reload()
+    await comfyPage.waitForAppReady()
+
+    await queueWorkflowAndOpenExecutionErrors(comfyPage)
+
+    const report = comfyPage.page.getByTestId(TestIds.dialogs.runtimeErrorPanel)
+    await expect(report).toContainText(
+      '**Exception Message:** Exception: Error node was called!'
+    )
+    await expect(report).toContainText(
+      '**Explanation:** Node threw an error during execution.'
+    )
+    await expect(report).toContainText(/## Stack Trace\s+```text\s+File /)
+    await expect(report).toContainText(
+      /## System Information\s+_Source unavailable\._/
+    )
+  })
+
   test('Should show runtime error log in the execution error group', async ({
     comfyPage
   }) => {

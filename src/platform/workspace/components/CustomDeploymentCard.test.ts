@@ -52,7 +52,7 @@ function renderCard(
     props: {
       pitch: {
         title: 'Deploy Custom Nodes on Comfy Cloud',
-        body: 'Create a custom deployment that runs your custom nodes.',
+        body: 'Create a Custom Build that runs your custom nodes.',
         points: ['Deploy your node packs', 'Work on the GPU you choose'],
         platformLabel: 'Deploy on Platform',
         brief: '# The brief for an agent',
@@ -113,13 +113,24 @@ describe('CustomDeploymentCard', () => {
       })
     ).toBeInTheDocument()
     expect(
-      screen.getByText(
-        'Create a custom deployment that runs your custom nodes.'
-      )
+      screen.getByText('Create a Custom Build that runs your custom nodes.')
     ).toBeVisible()
     expect(
       screen.getAllByRole('listitem').map((item) => item.textContent.trim())
     ).toEqual(['Deploy your node packs', 'Work on the GPU you choose'])
+  })
+
+  it('puts focus on its title, so a stray key press commits nothing', () => {
+    renderCard()
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Deploy Custom Nodes on Comfy Cloud'
+      })
+    ).toHaveAttribute('autofocus')
+    expect(
+      screen.getByRole('link', { name: 'Deploy on Platform' })
+    ).not.toHaveAttribute('autofocus')
   })
 
   it('links to the platform in a new tab that sends no referrer from a local build, and reports done', async () => {
@@ -213,15 +224,16 @@ describe('CustomDeploymentCard', () => {
       missing: [
         {
           label: '2 missing node packs',
-          names: 'comfyui-birefnet, comfyui-rmbg'
+          name: 'comfyui-birefnet',
+          more: '+1 more'
         },
-        { label: '1 missing model', names: 'BiRefNet-general.safetensors' }
+        { label: '1 missing model', name: 'BiRefNet-general.safetensors' }
       ]
     })
 
     const missing = screen.getByTestId('custom-deployment-missing')
     expect(missing).toHaveTextContent(
-      '2 missing node packscomfyui-birefnet, comfyui-rmbg1 missing modelBiRefNet-general.safetensors'
+      '2 missing node packscomfyui-birefnet+1 more1 missing modelBiRefNet-general.safetensors'
     )
   })
 

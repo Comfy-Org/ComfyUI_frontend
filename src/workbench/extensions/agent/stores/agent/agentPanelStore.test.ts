@@ -48,6 +48,21 @@ describe('agentPanelStore funds rechecks', () => {
     expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
   })
 
+  it('supports a longer bound for a multi-read recheck', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const store = useAgentPanelStore()
+    store.beginFundsRecheck('account-a', undefined, 30_000)
+
+    vi.advanceTimersByTime(29_999)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+
   it('stays pending until every admitted recheck for an identity settles', () => {
     const store = useAgentPanelStore()
     const first = store.beginFundsRecheck('account-a')
@@ -99,6 +114,31 @@ describe('agentPanelStore engagement telemetry', () => {
     const store = useAgentPanelStore()
 
     expect(store.comfyAgent).toBeUndefined()
+  })
+
+  it.for(['close_button', 'topbar_button'] as const)(
+    'stops the panel opening by itself after the user closes it (%s)',
+    (source) => {
+      localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+      const store = useConsentedAgentPanelStore()
+      store.open('activation')
+
+      store.close(source)
+
+      expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
+        'true'
+      )
+    }
+  )
+
+  it('keeps the automatic opens when the page goes away without a close', () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const store = useConsentedAgentPanelStore()
+    store.open('activation')
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('emits a restored open only once the rehydrated panel actually docks', async () => {
@@ -740,5 +780,61 @@ describe('agentPanelStore width', () => {
     store.close('topbar_button')
     await nextTick()
     expect(getAgentPanelOpen()).toBe(false)
+  })
+
+  it('reports a refresh rejection that arrives after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentPanelStore()
+      const onLateError = vi.fn()
+      let rejectRefresh: ((error: Error) => void) | undefined
+      const refresh = store.refreshBillingStatus(
+        'late-rejection',
+        () =>
+          new Promise<boolean>((_, reject) => {
+            rejectRefresh = reject
+          }),
+        false,
+        onLateError
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(refresh).resolves.toBe(false)
+
+      const error = new Error('late rejection')
+      rejectRefresh?.(error)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onLateError).toHaveBeenCalledWith(error)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports an adopted refresh that arrives after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentPanelStore()
+      const onLateSuccess = vi.fn()
+      let finishRefresh: ((adopted: boolean) => void) | undefined
+      const refresh = store.refreshBillingStatus(
+        'late-success',
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishRefresh = resolve
+          }),
+        false,
+        undefined,
+        onLateSuccess
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(refresh).resolves.toBe(false)
+
+      finishRefresh?.(true)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onLateSuccess).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

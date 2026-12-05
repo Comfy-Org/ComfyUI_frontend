@@ -71,6 +71,8 @@
         </PopoverContent>
       </PopoverRoot>
 
+      <CreateProjectButton class="mx-2 my-1" />
+
       <HoverCard
         :open="flyout === 'creditsPreview'"
         :open-delay="120"
@@ -254,6 +256,7 @@ import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInB
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
+import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButton.vue'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const { accountActionsOnly = false, flyoutSide = 'left' } = defineProps<{

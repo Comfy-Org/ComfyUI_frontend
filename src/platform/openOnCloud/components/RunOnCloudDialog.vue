@@ -9,9 +9,9 @@
   />
   <DeploySetupCard
     v-else-if="state.kind === 'deploySetup'"
-    :body="$t('openOnCloud.deploySetupDialog.missingNodesBody')"
-    :video-sources="DEPLOY_VIDEO_SOURCES"
-    :poster-src="DEPLOY_VIDEO_POSTER_SRC"
+    :title="$t('openOnCloud.deploySetupDialog.missingTitle')"
+    :missing="missingRows"
+    :body="$t('openOnCloud.deploySetupDialog.missingBody')"
     @done="emit('done')"
     @dismiss="emit('dismiss')"
   />
@@ -34,11 +34,15 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref, toRaw, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
+import {
+  saveAskBeforeCloudCheck,
+  skipsCloudCheckQuestion
+} from '@/platform/openOnCloud/cloudCheckConsent'
 import DeploySetupCard from '@/platform/openOnCloud/components/DeploySetupCard.vue'
 import RunOnCloudCard from '@/platform/openOnCloud/components/RunOnCloudCard.vue'
 import MissingModelsCard from '@/platform/openOnCloud/components/MissingModelsCard.vue'
@@ -47,10 +51,9 @@ import { runOnCloudModalState } from '@/platform/openOnCloud/runOnCloudModalStat
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import type { MissingModel } from '@/platform/openOnCloud/stores/localModelUploadStore'
-import {
-  DEPLOY_VIDEO_POSTER_SRC,
-  DEPLOY_VIDEO_SOURCES
-} from '@/platform/workflow/deploy/constants'
+import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
+import { cloudGapRows } from '@/platform/openOnCloud/cloudGapRows'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const { uploadBatch, requestCheck } = defineProps<{
   uploadBatch?: { models: MissingModel[]; owner: string }
@@ -67,10 +70,15 @@ const checkRequested = ref(false)
 const checkConsent = new AbortController()
 onBeforeUnmount(() => checkConsent.abort())
 
-function startCheck() {
+function startCheck(dontAskAgain = false) {
   if (checkRequested.value || !requestCheck?.(checkConsent.signal)) return
   checkRequested.value = true
+  if (dontAskAgain) void saveAskBeforeCloudCheck(false)
 }
+
+onMounted(() => {
+  if (skipsCloudCheckQuestion()) startCheck()
+})
 
 const { state: check } = storeToRefs(useCloudWorkflowCheckStore())
 const uploads = useLocalModelUploadStore()
@@ -95,6 +103,16 @@ const state = computed(() => {
     return { kind: 'checking' as const }
   return runOnCloudModalState(check.value, { signedIn: isLoggedIn.value })
 })
+const nodeDefStore = useNodeDefStore()
+const missingRows = computed(() =>
+  check.value.phase === 'answered' && check.value.verdict.kind === 'missing'
+    ? cloudGapRows(check.value.verdict.gaps, (nodeType) =>
+        extractCustomNodeName(
+          nodeDefStore.nodeDefsByName[nodeType]?.python_module
+        )
+      )
+    : []
+)
 watch([owner, uploadModels], ([currentOwner, models]) => {
   if (uploadBatch && (uploadBatch.owner !== currentOwner || !models))
     emit('dismiss')
