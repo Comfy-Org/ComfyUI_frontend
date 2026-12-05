@@ -46,11 +46,11 @@ const layoutClasses = computed(() => ({
     : 'w-[min(600px,calc(100vw-2rem))]',
   heading: isCompact.value ? 'text-[22px]/7' : undefined,
   video: isCompact.value
-    ? 'max-h-41.5'
+    ? 'max-h-34'
     : isTwoColumn.value
       ? 'max-h-[calc(85dvh-2.5rem)]'
       : 'max-h-[min(238px,calc(85dvh-22rem))]',
-  fallback: isCompact.value ? 'max-h-41.5' : 'max-h-59.5'
+  fallback: isCompact.value ? 'max-h-34' : 'max-h-59.5'
 }))
 const signInHintId = useId()
 const hasConsentHelp = computed(() => Boolean(docsUrl || requiresSignIn))
