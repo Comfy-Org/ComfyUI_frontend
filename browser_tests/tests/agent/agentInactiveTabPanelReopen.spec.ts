@@ -22,6 +22,7 @@ test(
     test.setTimeout(90_000)
     const deletedNode = 7_010_103
     const missedNode = 7_010_102
+    const confirmationNode = 7_010_104
     const syncFailure = page.getByText(
       enMessages.agent.workflowSyncFailedTitle,
       { exact: true }
@@ -80,6 +81,9 @@ test(
       expect(agent.hostSocket.releaseHeldClientOps()).toEqual(
         expect.arrayContaining([expect.objectContaining({ op: 'delete_node' })])
       )
+      // A later host frame proves the browser has caught up past the delete.
+      agent.applyAndBroadcast([addLoadImageNode(confirmationNode, 3)])
+      await expect(agent.node(confirmationNode)).toBeVisible()
       await expect(agent.node(deletedNode)).toHaveCount(0)
     })
   }
