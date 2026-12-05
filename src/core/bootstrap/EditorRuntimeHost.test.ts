@@ -1,0 +1,49 @@
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import { useWorkspaceStore } from '@/stores/workspaceStore'
+
+import EditorRuntimeHost from './EditorRuntimeHost.vue'
+
+vi.mock(import('@/composables/useAgentExtensionNotices'), () => ({
+  useAgentExtensionNotices: vi.fn()
+}))
+vi.mock<unknown>(
+  import('@/platform/customNodes/manager/composables/useConflictDetection'),
+  () => ({
+    useConflictDetection: () => ({
+      initializeConflictDetection: vi.fn()
+    })
+  })
+)
+
+describe('EditorRuntimeHost', () => {
+  it('blocks existing dialogs while loading and keeps a stable readiness hook', async () => {
+    const workspaceStore = useWorkspaceStore()
+    workspaceStore.spinner = true
+    const { unmount } = render(EditorRuntimeHost)
+    await nextTick()
+
+    const overlay = screen.getByTestId('app-loading-overlay')
+    expect(overlay).toHaveAttribute('aria-busy', 'true')
+    expect(overlay).toBeVisible()
+    expect(overlay).toHaveClass('z-blocking')
+
+    workspaceStore.spinner = false
+    await nextTick()
+
+    expect(screen.getByTestId('app-loading-overlay')).toBe(overlay)
+    expect(overlay).toHaveAttribute('aria-busy', 'false')
+    expect(overlay).not.toBeVisible()
+    expect(overlay.style.zIndex).toBe('')
+
+    workspaceStore.spinner = true
+    await nextTick()
+
+    expect(overlay).toBeVisible()
+    expect(overlay).toHaveClass('z-blocking')
+    unmount()
+    expect(overlay.style.zIndex).toBe('')
+  })
+})

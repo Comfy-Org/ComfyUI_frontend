@@ -28,6 +28,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
+import type { EditorRuntime } from '@/core/bootstrap/editorRuntime'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -55,6 +56,23 @@ vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
+vi.mock(
+  import('@/core/bootstrap/editorRuntimeLoader'),
+  async (importOriginal) => {
+    const { markRaw, shallowRef } = await import('vue')
+    const { useOpenAgentPanel } = await import(
+      '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+    )
+    return {
+      ...(await importOriginal()),
+      useEditorRuntime: () =>
+        shallowRef<EditorRuntime>({
+          host: markRaw({}),
+          localAgentPanelPort: useOpenAgentPanel('cloud_button')
+        })
+    }
+  }
+)
 vi.mock(import('@/platform/openOnCloud/cloudCompatibilityApi'))
 vi.mock(import('@/platform/openOnCloud/openWorkflowOnCloud'))
 vi.mock(import('@/platform/openOnCloud/openRunOnCloudDialog'), { spy: true })

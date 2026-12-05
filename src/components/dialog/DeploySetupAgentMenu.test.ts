@@ -21,6 +21,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { testI18n } from '@/utils/__tests__/testI18n'
+import type { EditorRuntime } from '@/core/bootstrap/editorRuntime'
 
 const withConsent = vi.hoisted(() =>
   vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>(
@@ -33,6 +34,23 @@ vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
+vi.mock(
+  import('@/core/bootstrap/editorRuntimeLoader'),
+  async (importOriginal) => {
+    const { markRaw, shallowRef } = await import('vue')
+    const { useOpenAgentPanel } = await import(
+      '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+    )
+    return {
+      ...(await importOriginal()),
+      useEditorRuntime: () =>
+        shallowRef<EditorRuntime>({
+          host: markRaw({}),
+          localAgentPanelPort: useOpenAgentPanel('cloud_button')
+        })
+    }
+  }
+)
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@/base/common/downloadUtil'), () => ({
   downloadBlob: vi.fn()

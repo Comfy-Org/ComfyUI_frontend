@@ -1,12 +1,10 @@
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
 
 import {
   reportPreloadError,
   reportPreloadErrorUnlessExtensionImport
 } from '@/platform/telemetry/assetLoadErrorReporting'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 import App from './App.vue'
 
@@ -15,51 +13,16 @@ vi.mock(import('firebase/auth'))
 vi.mock<unknown>(import('@/components/dialog/GlobalDialog.vue'), () => ({
   default: { template: '<div />' }
 }))
-vi.mock<unknown>(import('@/scripts/app'), () => ({ app: {} }))
 vi.mock(import('@/platform/telemetry/assetLoadErrorReporting'))
-vi.mock<unknown>(import('@/composables/useAgentExtensionNotices'), () => ({
-  useAgentExtensionNotices: vi.fn()
-}))
-vi.mock<unknown>(
-  import('@/platform/customNodes/manager/composables/useConflictDetection'),
-  () => ({
-    useConflictDetection: () => ({
-      initializeConflictDetection: vi.fn()
-    })
-  })
-)
 
 describe('App', () => {
-  it('blocks existing dialogs while loading and keeps a stable readiness hook', async () => {
-    const workspaceStore = useWorkspaceStore()
-    workspaceStore.spinner = true
+  it('renders the sign-in page shell without the editor runtime', () => {
     const { unmount } = render(App, {
-      global: {
-        stubs: { RouterView: true }
-      }
+      global: { stubs: { RouterView: true } }
     })
-    await nextTick()
 
-    const overlay = screen.getByTestId('app-loading-overlay')
-    expect(overlay).toHaveAttribute('aria-busy', 'true')
-    expect(overlay).toBeVisible()
-    expect(overlay).toHaveClass('z-blocking')
-
-    workspaceStore.spinner = false
-    await nextTick()
-
-    expect(screen.getByTestId('app-loading-overlay')).toBe(overlay)
-    expect(overlay).toHaveAttribute('aria-busy', 'false')
-    expect(overlay).not.toBeVisible()
-    expect(overlay.style.zIndex).toBe('')
-
-    workspaceStore.spinner = true
-    await nextTick()
-
-    expect(overlay).toBeVisible()
-    expect(overlay).toHaveClass('z-blocking')
+    expect(screen.queryByTestId('app-loading-overlay')).toBeNull()
     unmount()
-    expect(overlay.style.zIndex).toBe('')
   })
 
   function dispatchPreloadError(payload: Error) {

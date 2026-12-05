@@ -1,25 +1,22 @@
 import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
+import type { App as VueApp } from 'vue'
 import { defineComponent, ref } from 'vue'
 
+import App from '@/App.vue'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import type { ComfyApp } from '@/scripts/app'
+import { useBootstrapStore } from '@/stores/bootstrapStore'
 
-import App from './App.vue'
+import { startEditorRuntime } from './editorRuntime'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/telemetry/assetLoadErrorReporting'))
-
 vi.mock(import('@/scripts/app'), () => ({ app: {} as ComfyApp }))
-
-vi.mock(import('@/composables/useAgentExtensionNotices'), () => ({
-  useAgentExtensionNotices: vi.fn()
+vi.mock(import('@/core/legacyUI/attachLegacyUI'), () => ({
+  attachLegacyUI: () => () => {}
 }))
-
-vi.mock(
-  import('@/platform/customNodes/manager/composables/useConflictDetection')
-)
-
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/createAskAgentPort'),
   () => ({
@@ -43,10 +40,20 @@ vi.mock(import('@/components/dialog/GlobalDialog.vue'), () => ({
   default: probe('dialog-subtree')
 }))
 
-describe('Ask agent port reachability', () => {
-  it('reaches a dialog descendant, which injects the fallback without a provider above router-view', () => {
+describe('startEditorRuntime', () => {
+  it('gives the ask agent port to the dialog and page subtrees of the app it starts on', () => {
+    vi.spyOn(useBootstrapStore(), 'startStoreBootstrap').mockResolvedValue()
+    const editorRuntime = {
+      install(app: VueApp) {
+        const pinia = getActivePinia()
+        if (pinia) startEditorRuntime(app, pinia)
+      }
+    }
     const { unmount } = render(App, {
-      global: { stubs: { RouterView: probe('router-subtree') } }
+      global: {
+        plugins: [editorRuntime],
+        stubs: { RouterView: probe('router-subtree') }
+      }
     })
 
     expect(screen.getByTestId('dialog-subtree')).toHaveTextContent('reached')

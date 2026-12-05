@@ -6,9 +6,13 @@ import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
 
 import { setAssertReporter } from '@/base/assert'
-import { flushProxyWidgetMigration } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
-import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtils'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  defersEditorRuntime,
+  ensureEditorRuntime,
+  installEditorRuntimeAfterPaint,
+  preloadEditorRuntime,
+  requireEditorRuntime
+} from '@/core/bootstrap/editorRuntimeLoader'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import {
@@ -35,8 +39,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { createToastId } from '@/types/toastId'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
 import { api } from '@/scripts/api'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
-import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 
@@ -174,19 +176,10 @@ function initErrorReporting(app: VueApp, pinia: Pinia): void {
   )
 }
 
-function installSubgraphGraphHooks(): void {
-  LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
-    flushProxyWidgetMigration({
-      hostNode,
-      hostWidgetValues: nodeData?.widgets_values
-    })
-
-  LGraph.autoExposePreviewNodes = (hostNode) =>
-    autoExposeKnownPreviewNodes(hostNode)
-}
-
 async function bootstrap(pinia: Pinia): Promise<void> {
   bootstrapTracer.recordSinceTimeOrigin('startup/entry-modules')
+  const opensOnSignInPage = defersEditorRuntime(window.location.pathname)
+  if (!opensOnSignInPage) preloadEditorRuntime()
   api.captureLaunchContext()
   captureSafeExtensionBoot()
 
@@ -213,6 +206,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   initErrorReporting(app, pinia)
 
+  requireEditorRuntime(router, app, pinia)
   app.use(router).use(pinia).use(i18n)
 
   markStoresReady()
@@ -225,12 +219,8 @@ async function bootstrap(pinia: Pinia): Promise<void> {
     syncHostUserIdWithFirebaseAuth()
   }
 
-  installSubgraphGraphHooks()
-
-  void useBootstrapStore(pinia).startStoreBootstrap()
-
-  const detachLegacyUI = attachLegacyUI()
-  import.meta.hot?.dispose(detachLegacyUI)
+  if (opensOnSignInPage) installEditorRuntimeAfterPaint(router, app, pinia)
+  else await ensureEditorRuntime(app, pinia)
 
   app.mount('#vue-app')
   bootstrapTracer.milestone('app-mounted')
