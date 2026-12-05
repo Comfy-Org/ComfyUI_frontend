@@ -32,7 +32,6 @@ import {
   isUnboundGetter,
   removeOutputName,
   renameNamedLinks,
-  renameOutputSlot,
   setOutputName
 } from './namedOutputs'
 
@@ -695,24 +694,47 @@ describe('named outputs', () => {
     ])
   })
 
-  it('keeps output names on their slots when an output slot is renamed', () => {
-    const graph = new LGraph()
-    const node = createTestNode(graph, [], ['MODEL', 'MODEL'])
-    setOutputName(createHost(), graph, { node, slot: 1 }, 'second')
+  it.for(['Reroute', 'PrimitiveNode'])(
+    'keeps a %s out of named links: it is never named, offered, or converted',
+    (type) => {
+      const graph = new LGraph()
+      const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+      const blocked = createTestNode(graph, ['CLIP'], ['CLIP'], 'Blocked')
+      blocked.type = type
+      const encoder = createTestNode(graph, ['CLIP'], [], 'Encode')
+      const host = createHost()
+      setOutputName(host, graph, { node: loader, slot: 0 }, 'clip')
+      setOutputName(host, graph, { node: blocked, slot: 0 }, 'clip')
+      setOutputName(host, graph, { node: blocked, slot: 0 }, 'other')
+      blocked.connect(0, encoder, 0)
+      loader.connect(0, blocked, 0)
 
-    renameOutputSlot(node, 1, '')
-    const unnamed = [0, 1].map((slot) => nameOf(graph, node, slot))
-    renameOutputSlot(node, 1, 'output_0')
+      expect(convertOutputsToNamedLinks(host, graph, [blocked])).toBe(false)
+      convertOutputsToNamedLinks(host, graph, [loader])
 
-    expect(unnamed).toEqual([undefined, 'second'])
-    expect([0, 1].map((slot) => nameOf(graph, node, slot))).toEqual([
-      undefined,
-      'second'
-    ])
-    expect(node.serialize().properties?.outputNames).toEqual({
-      'output_0#1': [{ name: 'second', label: 'second' }]
-    })
-  })
+      expect([loader, blocked].map((node) => nameOf(graph, node))).toEqual([
+        'clip',
+        undefined
+      ])
+      expect(
+        useLinkPresentationStore().getPresentation(
+          graphScopeOf(graph),
+          inputLink(graph, blocked.id, 0)!.id
+        )
+      ).toBeUndefined()
+      expect(pickerLabels(graph, encoder, 'input')).toEqual([
+        'clip (Loader #1)'
+      ])
+      expect(
+        getSlotLinkOptions(
+          host,
+          graph,
+          { node: blocked, slot: 0, direction: 'output' },
+          { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+        ).map(({ id }) => id)
+      ).not.toContain('nameOutput')
+    }
+  )
 
   it('keeps the name on an output while a link showing it stays behind after a shift-drop', () => {
     const graph = new LGraph()

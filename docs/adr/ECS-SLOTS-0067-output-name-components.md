@@ -22,9 +22,7 @@ by graph, node, and output slot name, and persists in the node's
 `properties.outputNames`. Two outputs on one node with the same slot name are
 keyed like duplicate widget names (ADR-ECS-0008): the first keeps the slot name
 and a repeat takes the first free `name#n`, without renaming the slot. An output
-without a slot name, such as a Reroute's, is keyed by `#` and its slot index.
-Renaming an output slot through `renameOutputSlot` moves its component to the
-new key, as a widget rename moves widget components. Node attach, configure,
+without a slot name is keyed by `#` and its slot index. Node attach, configure,
 removal, copy, and snapshot restore treat it the same way as widget components.
 
 The store holds storage and keying only. The rules for names, rebinding, and
@@ -70,8 +68,16 @@ output that takes over a labelled hidden link also takes the label as a name, so
 getters outside stay bound. A name never resolves from inside a subgraph to its
 parent graph, or the reverse; that is intentionally unsupported.
 
+Reroute and PrimitiveNode nodes never take part: they are not named, offered in
+pickers, given or sent getters, or converted. Both change their output's type
+and slot name in place as their connections change, which would break per-type
+uniqueness and the slot-name key.
+
 ## Alternatives considered
 
+- Moving names on Reroute and PrimitiveNode slot renames and re-claiming them on
+  a type change made those nodes' code aware of this feature for little gain;
+  native reroutes and direct links cover the same layouts.
 - Workflow `extra.outputNames` keyed by slot index did not follow copy and paste
   and broke when slots were reordered.
 - Storing the name on each consuming input duplicated it per link and could not
@@ -92,8 +98,7 @@ parent graph, or the reverse; that is intentionally unsupported.
 The widget-component lifecycle covers node-level slot components as well as
 widget components. Node attach and configure, not the shared lifecycle, claim unique output
 names, so ADR-WIDGET-COMPONENTS-0058's lifecycle stays free of feature rules.
-Extension code that assigns an output slot's `name` directly, instead of calling
-`renameOutputSlot`, leaves that output's name under its old key. Workflows
+Renaming a named output's slot leaves its name under the old key. Workflows
 opened by a frontend without this component show such hidden links with their
 type instead of the name. Names are unique only within one graph and are not offered across subgraph
 inputs or outputs.

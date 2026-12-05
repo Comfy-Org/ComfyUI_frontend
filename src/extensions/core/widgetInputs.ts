@@ -21,7 +21,6 @@ import {
   isComboInputSpec
 } from '@comfyorg/object-info-parser'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-import { renameOutputSlot } from '@/core/graph/namedOutputs/namedOutputs'
 import { useApp } from '@/scripts/appInstance'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
@@ -277,7 +276,7 @@ export class PrimitiveNode extends LGraphNode {
     if (recreating || this.outputs[0].type !== type)
       this._clearWidgetRestoration()
     this.outputs[0].type = type
-    renameOutputSlot(this, 0, type)
+    this.outputs[0].name = type
     this.outputs[0].widget = widget
 
     this._createWidget(
@@ -498,7 +497,7 @@ export class PrimitiveNode extends LGraphNode {
     // We can't remove + re-add the output here as if you drag a link over the same link
     // it removes, then re-adds, causing it to break
     this.outputs[0].type = '*'
-    renameOutputSlot(this, 0, 'connect to widget input')
+    this.outputs[0].name = 'connect to widget input'
     delete this.outputs[0].widget
 
     this._removeWidgets()

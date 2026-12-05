@@ -3,7 +3,10 @@ import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
-import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useDialogService } from '@/services/dialogService'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
@@ -226,8 +229,10 @@ export function useMoreOptionsMenu() {
       !groupContext &&
       canvas &&
       graph &&
-      selectedNodes.value.some((selected) =>
-        selected.outputs.some((output) => output.links?.length)
+      selectedNodes.value.some(
+        (selected) =>
+          canHoldOutputName(selected) &&
+          selected.outputs.some((output) => output.links?.length)
       )
     ) {
       options.push({

@@ -38,6 +38,7 @@ import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 import {
+  canHoldOutputName,
   connectWithHiddenLink,
   defaultOutputLabel,
   getOutputLabels,
@@ -67,7 +68,7 @@ function namedOutputPicker(
   pick: (output: NamedSlot) => void
 ): SubMenuOption[] {
   const inputSlot = input.node.inputs[input.slot]
-  const sources = graph.nodes.flatMap((node) =>
+  const sources = graph.nodes.filter(canHoldOutputName).flatMap((node) =>
     node.outputs.flatMap((output, slot) =>
       node.canConnectTo(input.node, inputSlot, output)
         ? getOutputLabels(graph, { node, slot }).map((name) => ({
@@ -94,6 +95,7 @@ function inputTargetPicker(
 ): SubMenuOption[] {
   const outputSlot = output.node.outputs[output.slot]
   return graph.nodes
+    .filter(canHoldOutputName)
     .map((node) => ({
       label: nodeLabel(node),
       submenu: node.inputs.flatMap((input, slot) =>
@@ -333,6 +335,7 @@ function namedLinkOptions(
   promptName: (current: string) => Promise<string | null>
 ): MenuOption[] {
   const ref = { node: slot.node, slot: slot.slot }
+  if (!canHoldOutputName(slot.node)) return []
   if (slot.direction === 'input')
     return [
       picker(

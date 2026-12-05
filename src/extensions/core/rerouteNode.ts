@@ -9,7 +9,6 @@ import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 
-import { renameOutputSlot } from '@/core/graph/namedOutputs/namedOutputs'
 import { useApp } from '@/scripts/appInstance'
 import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 import type { ComfyExtension } from '@/types/comfy'
@@ -130,11 +129,9 @@ export const rerouteNodeExtension: ComfyExtension = {
           // This lets you change the output link to a different type and all nodes will update
           node.outputs[0].type = inputType || '*'
           node.__outputType = displayType
-          renameOutputSlot(
-            node,
-            0,
-            node.properties.showOutputText ? `${displayType}` : ''
-          )
+          node.outputs[0].name = node.properties.showOutputText
+            ? `${displayType}`
+            : ''
           node.setSize(node.computeSize())
 
           for (const link of outputLinks(graph, node.id, 0)) {
@@ -189,13 +186,11 @@ export const rerouteNodeExtension: ComfyExtension = {
               (this.properties.showOutputText ? 'Hide' : 'Show') + ' Type',
             callback: () => {
               this.properties.showOutputText = !this.properties.showOutputText
-              renameOutputSlot(
-                this,
-                0,
-                this.properties.showOutputText
-                  ? `${this.__outputType || this.outputs[0].type}`
-                  : ''
-              )
+              if (this.properties.showOutputText) {
+                this.outputs[0].name = `${this.__outputType || this.outputs[0].type}`
+              } else {
+                this.outputs[0].name = ''
+              }
               this.setSize(this.computeSize())
               useApp().canvas.setDirty(true, true)
             }

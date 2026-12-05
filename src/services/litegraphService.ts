@@ -1,5 +1,8 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import type {
@@ -875,7 +878,11 @@ export const useLitegraphService = () => {
       })
 
       const { graph } = canvas
-      if (graph && this.outputs.some((output) => output.links?.length)) {
+      if (
+        graph &&
+        canHoldOutputName(this) &&
+        this.outputs.some((output) => output.links?.length)
+      ) {
         const selected = selectedCanvasNodes(canvas)
         options.push({
           content: 'Convert to Named Links',
