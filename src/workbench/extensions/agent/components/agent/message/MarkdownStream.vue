@@ -22,10 +22,12 @@ import {
   classifyAssetUrl,
   replyAssetResultItem,
   rewriteAgentAssetHtml,
+  splitReplyParagraph,
   tokenReplyAssets
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import { renderShortcutKeycaps } from '@/workbench/extensions/agent/utils/shortcutKeycaps'
 import CodeBlock from './CodeBlock.vue'
+import MarkdownTableBlock from './MarkdownTableBlock.vue'
 import ReplyAssetGroup from './ReplyAssetGroup.vue'
 
 const { text } = defineProps<{
@@ -37,9 +39,13 @@ const normalizedBase = apiBaseUrl.replace(/\/+$/, '')
 const { t } = useI18n()
 const resolveShortcutKeys = useCanvasActionShortcutKeys()
 
+interface ProseBlock {
+  html: string
+  table: boolean
+}
 interface ProseSegment {
   type: 'prose'
-  blocks: string[]
+  blocks: ProseBlock[]
 }
 interface CodeSegment {
   type: 'code'
@@ -62,27 +68,34 @@ function pushAssets(out: Segment[], assets: ReplyAsset[]): void {
   else out.push({ type: 'assets', assets })
 }
 
-function splitTableBlocks(html: string): string[] {
-  if (!html.includes('agent-markdown-table-scroll')) return [html]
+function splitTableBlocks(html: string): ProseBlock[] {
+  if (!html.includes('agent-markdown-table-scroll')) {
+    return [{ html, table: false }]
+  }
 
   const source = document.createElement('template')
   source.innerHTML = html
   const prose = document.createElement('template')
-  const blocks: string[] = []
+  const blocks: ProseBlock[] = []
+  const flush = () => {
+    if (prose.innerHTML.trim()) {
+      blocks.push({ html: prose.innerHTML, table: false })
+    }
+    prose.innerHTML = ''
+  }
   for (const node of Array.from(source.content.childNodes)) {
     const containsTable =
       node instanceof Element &&
       (node.matches('.agent-markdown-table-scroll') ||
         node.querySelector('.agent-markdown-table-scroll'))
     if (containsTable) {
-      if (prose.innerHTML.trim()) blocks.push(prose.innerHTML)
-      prose.innerHTML = ''
-      blocks.push(node.outerHTML)
+      flush()
+      blocks.push({ html: node.outerHTML, table: true })
     } else {
       prose.content.append(node)
     }
   }
-  if (prose.innerHTML.trim()) blocks.push(prose.innerHTML)
+  flush()
   return blocks
 }
 
@@ -115,6 +128,16 @@ const segments = computed<Segment[]>(() => {
     out.push({ type: 'prose', blocks: splitTableBlocks(html) })
     prose = ''
   }
+  const pushResolvedAssets = (assets: ReplyAsset[]) => {
+    flushProse()
+    pushAssets(
+      out,
+      assets.map((asset) => ({
+        ...asset,
+        url: resolveMarkdownUrl(asset.url, normalizedBase)
+      }))
+    )
+  }
   for (const token of marked.lexer(text)) {
     if (isFencedCode(token)) {
       flushProse()
@@ -126,16 +149,19 @@ const segments = computed<Segment[]>(() => {
       continue
     }
     const assets = tokenReplyAssets(token)
-    if (!assets) {
+    if (assets) {
+      pushResolvedAssets(assets)
+      continue
+    }
+    const parts = splitReplyParagraph(token)
+    if (!parts) {
       prose += token.raw
       continue
     }
-    const resolved = assets.map((asset) => ({
-      ...asset,
-      url: resolveMarkdownUrl(asset.url, normalizedBase)
-    }))
-    flushProse()
-    pushAssets(out, resolved)
+    for (const part of parts) {
+      if (part.type === 'prose') prose += part.raw
+      else pushResolvedAssets(part.assets)
+    }
   }
   flushProse()
   return out
@@ -227,12 +253,17 @@ const proseClass = cn(
         :assets="segment.assets"
       />
       <div v-else :class="proseClass" @click="onProseClick">
-        <SanitizedHtml
-          v-for="(html, blockIndex) in segment.blocks"
+        <template
+          v-for="(block, blockIndex) in segment.blocks"
           :key="blockIndex"
-          class="contents"
-          :html="html"
-        />
+        >
+          <MarkdownTableBlock
+            v-if="block.table"
+            :html="block.html"
+            :prose-class="proseClass"
+          />
+          <SanitizedHtml v-else class="contents" :html="block.html" />
+        </template>
       </div>
     </template>
     <MediaLightbox

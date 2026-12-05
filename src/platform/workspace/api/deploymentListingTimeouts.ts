@@ -35,6 +35,9 @@ export const DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS = 5_000
 /** How long opening a workflow with missing nodes waits for the listing before it stops offering the custom deployment dialog. */
 export const DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS = 5_000
 
+/** How long ingest answers a caller's listing from its cache (deploymentListFresh). */
+export const DEPLOYMENT_LISTING_CACHE_MS = 30_000
+
 /** Minimum gap between focus-triggered listing retries. */
 export const DEPLOYMENT_LISTING_FOCUS_RETRY_MS = 60_000
 
