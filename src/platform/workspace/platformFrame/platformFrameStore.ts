@@ -18,7 +18,8 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import {
   trackDeploymentCreateClicked,
-  trackDeploymentDialogOpened
+  trackDeploymentDialogOpened,
+  trackDeploymentSwitchClicked
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   advanceBuild,
@@ -791,6 +792,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       pickStore.requestSwitcherOpen()
       return
     }
+    trackDeploymentSwitchClicked('build_ready', target.deployment_id)
     await switchToDeployment(target.deployment_id, done.deploymentName)
   }
 
