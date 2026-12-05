@@ -6,6 +6,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import { mergeTests } from '@playwright/test'
 
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspaceAuthStore'
 
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
@@ -32,8 +33,13 @@ const base = mergeTests(agentTest, webSocketFixture)
 export const agentWorkspaceSwitcherTest = base.extend<{
   agentIdentityReads: AgentIdentityRead[]
   agentPanel: AgentPanel
+  agentWorkspaceFeatures: Partial<RemoteConfig>
 }>({
-  agentIdentityReads: async ({ page, agentFlagEnabled }, use) => {
+  agentWorkspaceFeatures: [{}, { option: true }],
+  agentIdentityReads: async (
+    { page, agentFlagEnabled, agentWorkspaceFeatures },
+    use
+  ) => {
     const reads: AgentIdentityRead[] = []
     let workspaceId = 'ws-personal'
     const runMode: AgentRunMode = {
@@ -54,7 +60,7 @@ export const agentWorkspaceSwitcherTest = base.extend<{
     )
 
     await bootAgentApp(page, agentFlagEnabled, {
-      features: {},
+      features: agentWorkspaceFeatures,
       settings: { 'Comfy.UseNewMenu': 'Top' },
       beforeNavigate: async (page) => {
         await mockWorkspaceList(page, WORKSPACE_SWITCHER_WORKSPACES)
