@@ -1,11 +1,13 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import type { useFocusNode as realUseFocusNode } from '@/composables/canvas/useFocusNode'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 
 import SectionValueControls from './SectionValueControls.vue'
@@ -162,6 +164,25 @@ describe('SectionValueControls', () => {
     expect(
       screen.getByRole('button', { name: 'Set all to fixed' })
     ).toBeDisabled()
+  })
+
+  it('records the fixed modes for undo after setting every control', async () => {
+    const graph = new LGraph()
+    const sampler = addSeedNode(graph, 'KSampler', 'randomize')
+    const noise = addSeedNode(graph, 'RandomNoise', 'increment')
+    const recordedModes: unknown[][] = []
+    useWorkflowStore().activeWorkflow = fromPartial({
+      changeTracker: {
+        captureCanvasState: () =>
+          recordedModes.push([sampler.control.value, noise.control.value])
+      }
+    })
+    const user = userEvent.setup()
+    renderSection(graph)
+
+    await user.click(screen.getByRole('button', { name: 'Set all to fixed' }))
+
+    expect(recordedModes).toEqual([['fixed', 'fixed']])
   })
 
   it('locates the node that owns a control', async () => {

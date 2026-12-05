@@ -7,6 +7,7 @@ import PropertiesAccordionItem from '@comfyorg/design-system/accordion/Propertie
 import Button from '@comfyorg/design-system/button/Button'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
 import {
@@ -78,6 +79,7 @@ function fixAll() {
   for (const { targetId } of rows.value)
     widgetControl(targetId)?.update('fixed')
   canvasStore.canvas?.setDirty(true)
+  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
 async function locate(targetId: WidgetId) {
