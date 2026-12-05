@@ -6,6 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { storeLandingDraft } from '@/platform/cloud/signedOutPreview/guestHandoff'
+import {
+  liteInputs,
+  readShare
+} from '@/platform/cloud/signedOutPreview/lite/liteLanding'
 import {
   guestReturnPending,
   isSignedOutPreview
@@ -79,6 +84,117 @@ function idOf(nodeId: number, name: string): WidgetId {
 
 const MINIMAX_H3_TEMPLATE_ID = 'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e'
 
+interface ShareSlot {
+  name: string
+  type: string
+  label?: string
+  widget?: { name: string }
+}
+
+interface ShareNode {
+  id: number
+  type: string
+  mode: number
+  inputs: ShareSlot[]
+  widgets_values: unknown[]
+}
+
+const PILOT_NODES: ShareNode[] = [
+  {
+    id: 92,
+    type: 'SaveVideo',
+    mode: LGraphEventMode.ALWAYS,
+    inputs: [
+      { name: 'video', type: 'VIDEO' },
+      {
+        name: 'filename_prefix',
+        type: 'STRING',
+        widget: { name: 'filename_prefix' }
+      },
+      { name: 'format', type: 'COMBO', widget: { name: 'format' } },
+      { name: 'codec', type: 'COMBO', widget: { name: 'codec' } }
+    ],
+    widgets_values: ['video/MiniMax_H3', 'auto', 'auto']
+  },
+  {
+    id: 114,
+    type: 'LoadImage',
+    mode: LGraphEventMode.ALWAYS,
+    inputs: [
+      { name: 'image', type: 'COMBO', widget: { name: 'image' } },
+      { name: 'upload', type: 'IMAGEUPLOAD', widget: { name: 'upload' } }
+    ],
+    widgets_values: ['7a83.png', 'image']
+  },
+  {
+    id: 105,
+    type: '4c314f31-ecda-4b08-ae98-faaba1bf613f',
+    mode: LGraphEventMode.ALWAYS,
+    inputs: [
+      { name: 'first_frame', type: 'IMAGE' },
+      { name: 'prompt', type: 'STRING', widget: { name: 'prompt' } },
+      { name: 'width', type: 'INT', widget: { name: 'width' } },
+      { name: 'height', type: 'INT', widget: { name: 'height' } },
+      {
+        name: 'value_1',
+        type: 'FLOAT',
+        label: 'duration',
+        widget: { name: 'value_1' }
+      }
+    ],
+    widgets_values: ['a mouse', 1344, 768, 5]
+  },
+  {
+    id: 116,
+    type: 'MarkdownNote',
+    mode: LGraphEventMode.ALWAYS,
+    inputs: [{ name: 'text', type: 'STRING', widget: { name: 'text' } }],
+    widgets_values: ['## MiniMax H3']
+  }
+]
+
+const PILOT_SHARE = {
+  share_id: 'share1',
+  name: 'Mouse to video',
+  assets: [
+    { name: 'mouse.png', preview_url: 'https://storage.example/b/7a83.png' }
+  ],
+  workflow_json: {
+    id: MINIMAX_H3_TEMPLATE_ID,
+    nodes: PILOT_NODES,
+    extra: { linearData: { inputs: [] } }
+  }
+}
+
+const MULTILINE_WIDGETS = new Set(['105:prompt', '116:text'])
+const EDITOR_WIDGET_TYPES: Record<string, string> = {
+  STRING: 'text',
+  INT: 'number',
+  FLOAT: 'number',
+  COMBO: 'combo',
+  IMAGEUPLOAD: 'button'
+}
+
+function editorNode(node: ShareNode): LGraphNode {
+  const slots = node.inputs.flatMap(({ widget, type, label }) =>
+    widget ? [{ name: widget.name, type, label }] : []
+  )
+  return fromAny<LGraphNode, unknown>({
+    id: node.id,
+    type: node.type,
+    mode: node.mode,
+    widgets: slots.map(({ name, type, label }, index) => ({
+      name,
+      label,
+      type: MULTILINE_WIDGETS.has(`${node.id}:${name}`)
+        ? 'customtext'
+        : EDITOR_WIDGET_TYPES[type],
+      value: node.widgets_values[index],
+      widgetId: `${MINIMAX_H3_TEMPLATE_ID}:${node.id}:${name}`
+    }))
+  })
+}
+
 function payload(
   shareId = 'share1',
   workflowJsonId?: string
@@ -149,6 +265,19 @@ describe('chooseLandingInputs', () => {
     }
   ])('picks $title', ({ nodes, want }) => {
     expect(chooseLandingInputs(nodes).map(([id]) => id)).toEqual(want)
+  })
+
+  it("picks the lite page's inputs on the pilot share's workflow", () => {
+    const want = [
+      `${MINIMAX_H3_TEMPLATE_ID}:105:prompt`,
+      `${MINIMAX_H3_TEMPLATE_ID}:114:image`
+    ]
+    const share = readShare(PILOT_SHARE, 'share1')
+
+    expect(share && liteInputs(share).map((input) => input.id)).toEqual(want)
+    expect(
+      chooseLandingInputs(PILOT_NODES.map(editorNode)).map(([id]) => id)
+    ).toEqual(want)
   })
 
   it("labels an input by the widget's label, then its name", () => {
@@ -300,6 +429,20 @@ describe('the draft kept across sign-up', () => {
     openSharedAppLanding(payload(), { returningGuest: true })
 
     expect(promptWidget(again)?.value).toBe('a mouse')
+  })
+
+  it('restores an edit the lite page kept before sign-up', () => {
+    storeLandingDraft({
+      shareId: 'share1',
+      values: { [idOf(2, 'prompt')]: 'a mouse from the lite page' }
+    })
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+    graph.nodes = [signedInNode]
+
+    openSharedAppLanding(payload(), { returningGuest: true })
+
+    expect(promptWidget(signedInNode)?.value).toBe('a mouse from the lite page')
   })
 
   it('opens the landing with the edit restored for a guest back from sign-up on a wide screen', () => {
