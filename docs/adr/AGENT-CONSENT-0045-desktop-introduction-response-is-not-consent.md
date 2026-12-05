@@ -83,6 +83,12 @@ on a sending spinner without issuing a request. Keeping the gate with clearer
 waiting copy was rejected because it still requires that extra action before
 the user's submitted message can run.
 
+The request-ordering gate in `useAgentSendGateStore` starts inside
+`useAgentSession.sendMessage`, after the consent and sign-in checks. The draft
+has already cleared by then. Model or run-mode updates during those checks can
+still precede the message POST; removing the tour wait leaves this existing
+ordering gap in place.
+
 ## Alternatives and Consequences
 
 Using accepted consent as the startup marker would make Skip ineffective across
