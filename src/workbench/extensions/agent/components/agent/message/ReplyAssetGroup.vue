@@ -482,6 +482,7 @@ function inspect(asset: ReplyVisualAssetData): void {
           :align="compare.pair.align"
           :multi
           @inspect="inspectedCompareUrl = asset.url"
+          @open="inspect(asset)"
           @unavailable="markCompareFailed(asset)"
         />
         <ReplyVisualAsset

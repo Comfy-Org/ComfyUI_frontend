@@ -6653,6 +6653,7 @@
       "after": "After",
       "divider": "Before and after divider for {name}",
       "inspect": "Inspect before and after",
+      "openResult": "Open result: {name}",
       "lightboxTitle": "Before and after: {name}",
       "lightboxDescription": "Scroll or pinch to zoom, drag to pan, and drag the divider to compare."
     },

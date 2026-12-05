@@ -114,6 +114,17 @@ describe('ReplyAssetGroup compare pairs', () => {
     expect(screen.queryByTestId('lightbox')).toBeNull()
   })
 
+  it('opens the result alone in the usual viewer from Open result', async () => {
+    renderGroup([upscaled], { pairs: [pair] })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open result: up.png' })
+    )
+
+    expect(screen.getByTestId('lightbox')).toBeInTheDocument()
+    expect(screen.queryByTestId('compare-lightbox')).toBeNull()
+  })
+
   it('falls back to the plain tile when the Before fails to load', async () => {
     renderGroup([upscaled], { pairs: [pair] })
 

@@ -17,7 +17,7 @@ const { asset, beforeUrl, align, multi } = defineProps<{
   multi: boolean
 }>()
 
-const emit = defineEmits<{ inspect: []; unavailable: [] }>()
+const emit = defineEmits<{ inspect: []; open: []; unavailable: [] }>()
 
 const { t } = useI18n()
 
@@ -60,6 +60,13 @@ const frameStyle = computed(() => {
 const beforeClip = computed(() => ({
   clipPath: `inset(0 ${100 - position.value}% 0 0)`
 }))
+
+/* Drags the result alone, as dragging a plain reply image would. */
+function dragResult(event: DragEvent): void {
+  const url = new URL(asset.url, window.location.href).href
+  event.dataTransfer?.setData('text/uri-list', url)
+  event.dataTransfer?.setData('text/plain', url)
+}
 
 function onThumbKeydown(event: KeyboardEvent): void {
   const direction =
@@ -159,17 +166,32 @@ function onThumbKeydown(event: KeyboardEvent): void {
       >
         {{ t('agent.compare.after') }}
       </span>
-      <Button
-        type="button"
-        variant="overlay-white"
-        size="icon"
-        data-testid="reply-compare-inspect"
-        class="absolute top-1.5 right-1.5"
-        :aria-label="t('agent.compare.inspect')"
-        @click="emit('inspect')"
-      >
-        <i aria-hidden="true" class="icon-[lucide--zoom-in]" />
-      </Button>
+      <div class="absolute top-1.5 right-1.5 flex gap-1">
+        <Button
+          type="button"
+          variant="overlay-white"
+          size="icon"
+          draggable="true"
+          data-testid="reply-compare-open"
+          :aria-label="
+            t('agent.compare.openResult', { name }, { escapeParameter: false })
+          "
+          @click="emit('open')"
+          @dragstart="dragResult"
+        >
+          <i aria-hidden="true" class="icon-[lucide--image]" />
+        </Button>
+        <Button
+          type="button"
+          variant="overlay-white"
+          size="icon"
+          data-testid="reply-compare-inspect"
+          :aria-label="t('agent.compare.inspect')"
+          @click="emit('inspect')"
+        >
+          <i aria-hidden="true" class="icon-[lucide--zoom-in]" />
+        </Button>
+      </div>
     </div>
   </div>
 </template>
