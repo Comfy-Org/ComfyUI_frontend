@@ -2,7 +2,10 @@
   <div v-if="renderError" class="node-error p-2 text-sm text-destructive">
     {{ st('nodeErrors.content', 'Node Content Error') }}
   </div>
-  <div v-else class="lg-node-content flex min-h-0 flex-1 flex-col">
+  <div
+    v-else
+    class="lg-node-content flex min-h-0 flex-1 flex-col [content-visibility:auto]"
+  >
     <!-- Default slot for custom content -->
     <slot>
       <VideoPreview
