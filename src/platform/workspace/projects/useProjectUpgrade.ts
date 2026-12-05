@@ -13,12 +13,19 @@ export function useProjectUpgrade() {
   const { showPricingTable } = useProjectPlans()
 
   async function openPlans() {
+    const initiating = [
+      PROJECT_FORM_DIALOG_KEY,
+      PROJECT_CREATE_BLOCKED_DIALOG_KEY
+    ].flatMap((key) => dialogStore.dialogStack.find((d) => d.key === key) ?? [])
     if (!(await showPricingTable())) {
       toast.error(t('projects.errors.plansUnavailable'))
       return
     }
-    dialogStore.closeDialog({ key: PROJECT_FORM_DIALOG_KEY })
-    dialogStore.closeDialog({ key: PROJECT_CREATE_BLOCKED_DIALOG_KEY })
+    for (const dialog of initiating) {
+      if (dialogStore.dialogStack.includes(dialog)) {
+        dialogStore.closeDialog({ key: dialog.key })
+      }
+    }
   }
 
   return { openPlans }

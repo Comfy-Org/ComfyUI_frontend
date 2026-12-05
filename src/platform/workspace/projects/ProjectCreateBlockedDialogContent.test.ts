@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -35,6 +36,10 @@ function renderDialog(
 describe('ProjectCreateBlockedDialogContent', () => {
   it('explains the project limit and offers the upgrade', async () => {
     vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+    useDialogStore().showDialog({
+      key: 'project-create-blocked',
+      component: defineComponent({ template: '<div />' })
+    })
     const user = renderDialog('limit_reached')
 
     expect(screen.getByText('projects.limit.title')).toBeVisible()

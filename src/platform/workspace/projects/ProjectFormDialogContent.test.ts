@@ -2,7 +2,7 @@ import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -381,6 +381,10 @@ describe('ProjectFormDialogContent create refusals', () => {
   })
 
   it('shows the project limit and closes the form before opening the plans', async () => {
+    useDialogStore().showDialog({
+      key: 'project-form',
+      component: defineComponent({ template: '<div />' })
+    })
     const { user } = await submitRefused(
       refuse(409, 'project_limit_reached', { max_active: 3 })
     )
