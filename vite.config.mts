@@ -998,6 +998,7 @@ export default defineConfig({
           ],
           exclude: [...ISOLATED_STORE_TESTS, ...NODE_ENVIRONMENT_TESTS],
           include: [
+            '.storybook/prototypes/**/*.test.ts',
             'src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
             'packages/api-client/src/**/*.test.ts',
             'packages/graph-model/src/**/*.test.ts',
