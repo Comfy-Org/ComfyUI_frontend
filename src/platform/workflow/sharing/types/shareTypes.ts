@@ -3,7 +3,7 @@ import type {
   ComfyWorkflowJSON,
   WorkflowId
 } from '@comfyorg/graph-model/workflowSchema'
-import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
+import type { ShareCover } from '@/platform/cloud/signedOutPreview/shareExample'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 
 export interface WorkflowPublishResult {
@@ -44,7 +44,7 @@ export type WorkflowPublishStatus =
 
 export interface SharedWorkflowPayload {
   assets: AssetInfo[]
-  example?: ShareExample
+  cover?: ShareCover
   listed: boolean
   name: string
   publishedAt: Date | null

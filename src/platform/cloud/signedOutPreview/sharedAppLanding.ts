@@ -9,7 +9,11 @@ import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
+import type {
+  ShareCover,
+  ShareExample
+} from '@/platform/cloud/signedOutPreview/shareExample'
+import { shareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   guestReturnPending,
   isSignedOutPreview
@@ -29,7 +33,14 @@ const UPLOAD_NODE = /^Load(Image|Video)/
 
 const zDraft = z.object({
   shareId: z.string(),
-  values: z.record(z.string(), z.custom<TWidgetValue>(isWidgetValue))
+  values: z.record(z.string(), z.custom<TWidgetValue>(isWidgetValue)),
+  cover: z
+    .object({
+      thumbnail_type: z.string().optional(),
+      thumbnail_url: z.string(),
+      thumbnail_comparison_url: z.string().optional()
+    })
+    .optional()
 })
 
 type Draft = z.infer<typeof zDraft>
@@ -38,6 +49,7 @@ interface Landing {
   shareId: string
   title: string
   inputs: LinearInput[]
+  cover?: ShareCover
   example?: ShareExample
 }
 
@@ -126,14 +138,14 @@ function widgetFor(id: WidgetId): IBaseWidget | undefined {
 
 export function saveLandingDraft() {
   if (!landing.value) return
-  const { shareId, inputs } = landing.value
+  const { shareId, inputs, cover } = landing.value
   const values = Object.fromEntries(
     inputs.flatMap(([id]) => {
       const widget = isWidgetId(id) ? widgetFor(id) : undefined
       return widget ? [[id, widget.value]] : []
     })
   )
-  const draft: Draft = { shareId, values }
+  const draft: Draft = { shareId, values, cover }
   safeSessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
 }
 
@@ -172,13 +184,15 @@ export function openSharedAppLanding(
   const draft = returningGuest ? takeDraft(payload.shareId) : null
   if (draft) restoreDraft(draft)
   const authorInputs = useAppModeStore().selectedInputs
+  const cover = payload.cover ?? draft?.cover
   landing.value = {
     shareId: payload.shareId,
     title: payload.name,
     inputs: authorInputs.length
       ? authorInputs
       : chooseLandingInputs(useApp().rootGraph.nodes),
-    example: payload.example
+    cover,
+    example: cover && shareExample(cover)
   }
   closeLandingWhenWorkflowChanges()
   return true

@@ -75,13 +75,18 @@ function idOf(nodeId: number, name: string): WidgetId {
   return `${GRAPH_ID}:${nodeId}:${name}` as WidgetId
 }
 
+const IMAGE_COVER = 'https://comfy-hub-assets.comfy.org/uploads/cover.png'
+const RESIZED_IMAGE_COVER =
+  'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
+const VIDEO_COVER = 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+
 function payload(
   shareId = 'share1',
-  example?: SharedWorkflowPayload['example']
+  cover?: SharedWorkflowPayload['cover']
 ): SharedWorkflowPayload {
   return {
     assets: [],
-    example,
+    cover,
     listed: true,
     name: 'Mouse to video',
     publishedAt: null,
@@ -112,6 +117,7 @@ const muted = makeNode(
 )
 
 beforeEach(() => {
+  sessionStorage.clear()
   graph.nodes = []
   useAppModeStore().selectedInputs = []
   vi.mocked(isSignedOutPreview).mockReturnValue(true)
@@ -189,20 +195,23 @@ describe('openSharedAppLanding', () => {
 
   it.for([
     {
-      kind: 'image' as const,
-      src: 'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
+      cover: { thumbnail_type: 'image', thumbnail_url: IMAGE_COVER },
+      example: { kind: 'image', src: RESIZED_IMAGE_COVER }
     },
     {
-      kind: 'video' as const,
-      src: 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
+      cover: { thumbnail_type: 'video', thumbnail_url: VIDEO_COVER },
+      example: { kind: 'video', src: VIDEO_COVER }
     }
-  ])("shows the share's $kind Hub cover as the example", (example) => {
-    graph.nodes = [generator]
+  ])(
+    "shows the share's $cover.thumbnail_type Hub cover as the example",
+    ({ cover, example }) => {
+      graph.nodes = [generator]
 
-    openSharedAppLanding(payload('share1', example))
+      openSharedAppLanding(payload('share1', cover))
 
-    expect(useSharedAppLanding().value?.example).toEqual(example)
-  })
+      expect(useSharedAppLanding().value?.example).toEqual(example)
+    }
+  )
 
   it('has no example when the share has no Hub cover', () => {
     graph.nodes = [generator]
@@ -239,6 +248,77 @@ describe('openSharedAppLanding', () => {
     openSharedAppLanding(payload('share2'))
 
     expect(useSharedAppLanding().value).toBeNull()
+  })
+})
+
+describe('the Hub cover kept across sign-up', () => {
+  const videoCover = { thumbnail_type: 'video', thumbnail_url: VIDEO_COVER }
+
+  function leaveForSignUp(cover = videoCover) {
+    graph.nodes = [generator]
+    openSharedAppLanding(payload('share1', cover))
+    saveLandingDraft()
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+  }
+
+  it('saves the cover with the draft', () => {
+    leaveForSignUp()
+
+    expect(
+      JSON.parse(sessionStorage.getItem('Comfy.SharedAppLanding.Draft')!)
+    ).toMatchObject({ shareId: 'share1', cover: videoCover })
+  })
+
+  it('shows the saved cover when the signed-in read has none', () => {
+    leaveForSignUp()
+
+    openSharedAppLanding(payload('share1'), { returningGuest: true })
+
+    expect(useSharedAppLanding().value?.example).toEqual({
+      kind: 'video',
+      src: VIDEO_COVER
+    })
+  })
+
+  it("prefers the read's own cover over the saved one", () => {
+    leaveForSignUp()
+
+    openSharedAppLanding(
+      payload('share1', {
+        thumbnail_type: 'image',
+        thumbnail_url: IMAGE_COVER
+      }),
+      { returningGuest: true }
+    )
+
+    expect(useSharedAppLanding().value?.example).toEqual({
+      kind: 'image',
+      src: RESIZED_IMAGE_COVER
+    })
+  })
+
+  it('ignores a cover saved for another share', () => {
+    leaveForSignUp()
+
+    openSharedAppLanding(payload('share2'), { returningGuest: true })
+
+    expect(useSharedAppLanding().value?.example).toBeUndefined()
+  })
+
+  it('reads a cover a /lite visit saved with its draft', () => {
+    sessionStorage.setItem(
+      'Comfy.SharedAppLanding.Draft',
+      JSON.stringify({ shareId: 'share1', values: {}, cover: videoCover })
+    )
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    graph.nodes = [generator]
+
+    openSharedAppLanding(payload('share1'), { returningGuest: true })
+
+    expect(useSharedAppLanding().value?.example).toEqual({
+      kind: 'video',
+      src: VIDEO_COVER
+    })
   })
 })
 

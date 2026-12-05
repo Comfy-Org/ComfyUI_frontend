@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { shareExample } from '@/platform/cloud/signedOutPreview/shareExample'
+import {
+  shareCover,
+  shareExample
+} from '@/platform/cloud/signedOutPreview/shareExample'
 
 const HUB = 'https://comfy-hub-assets.comfy.org'
 const RESIZE = '/cdn-cgi/image/width=640,format=auto,quality=82'
@@ -99,4 +102,37 @@ describe('shareExample', () => {
   ])('has no example for $title', ({ share }) => {
     expect(shareExample(share)).toBeUndefined()
   })
+})
+
+describe('shareCover', () => {
+  it('keeps the three cover fields of a share read', () => {
+    expect(
+      shareCover({
+        thumbnail_type: 'image_comparison',
+        thumbnail_url: `${HUB}/uploads/before.png`,
+        thumbnail_comparison_url: `${HUB}/uploads/after.png`
+      })
+    ).toEqual({
+      thumbnail_type: 'image_comparison',
+      thumbnail_url: `${HUB}/uploads/before.png`,
+      thumbnail_comparison_url: `${HUB}/uploads/after.png`
+    })
+  })
+
+  it('leaves out empty fields', () => {
+    expect(
+      shareCover({
+        thumbnail_type: null,
+        thumbnail_url: `${HUB}/uploads/cover.png`,
+        thumbnail_comparison_url: ''
+      })
+    ).toEqual({ thumbnail_url: `${HUB}/uploads/cover.png` })
+  })
+
+  it.for([{}, { thumbnail_type: 'image' }, { thumbnail_url: '' }])(
+    'has no cover without a cover URL: %o',
+    (share) => {
+      expect(shareCover(share)).toBeUndefined()
+    }
+  )
 })

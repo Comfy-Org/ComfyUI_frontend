@@ -3,6 +3,18 @@ export interface ShareExample {
   src: string
 }
 
+export interface ShareCover {
+  thumbnail_type?: string
+  thumbnail_url: string
+  thumbnail_comparison_url?: string
+}
+
+interface CoverFields {
+  thumbnail_type?: unknown
+  thumbnail_url?: unknown
+  thumbnail_comparison_url?: unknown
+}
+
 const HUB_ASSETS_HOST = 'comfy-hub-assets.comfy.org'
 const HUB_RESIZE_PATH = '/cdn-cgi/image/width=640,format=auto,quality=82'
 
@@ -28,11 +40,19 @@ function resizedHubImageUrl(url: string): string {
   return `${parsed.origin}${HUB_RESIZE_PATH}${parsed.pathname}`
 }
 
-export function shareExample(share: {
-  thumbnail_type?: unknown
-  thumbnail_url?: unknown
-  thumbnail_comparison_url?: unknown
-}): ShareExample | undefined {
+export function shareCover(share: CoverFields): ShareCover | undefined {
+  const url = nonEmptyString(share.thumbnail_url)
+  if (!url) return undefined
+  const type = nonEmptyString(share.thumbnail_type)
+  const comparison = nonEmptyString(share.thumbnail_comparison_url)
+  return {
+    thumbnail_url: url,
+    ...(type && { thumbnail_type: type }),
+    ...(comparison && { thumbnail_comparison_url: comparison })
+  }
+}
+
+export function shareExample(share: CoverFields): ShareExample | undefined {
   const cover = nonEmptyString(share.thumbnail_url)
   if (share.thumbnail_type === 'video')
     return cover ? { kind: 'video', src: cover } : undefined
