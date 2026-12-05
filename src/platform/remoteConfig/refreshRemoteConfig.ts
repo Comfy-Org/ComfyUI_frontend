@@ -2,7 +2,7 @@ import { delay } from 'es-toolkit'
 
 import { getFirebaseConfigSource } from '@/config/firebase'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 import { useRemoteConfigStore } from './remoteConfigStore'
 

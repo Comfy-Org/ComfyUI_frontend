@@ -203,7 +203,8 @@ import {
   platformLinkRel,
   platformSurfaceLink
 } from '@/platform/workspace/utils/platformLink'
-import { isHostWhitelisted, normalizeHost } from '@/utils/hostWhitelist'
+import { isHostWhitelisted } from '@/platform/auth/signin/signInHostWhitelist'
+import { normalizeHost } from '@/utils/loopbackHost'
 
 import ApiKeyForm from './signin/ApiKeyForm.vue'
 import SignInForm from './signin/SignInForm.vue'

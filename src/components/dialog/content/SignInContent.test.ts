@@ -17,9 +17,8 @@ vi.mock(import('@/composables/auth/useAuthActions'))
 vi.mock(import('@comfyorg/account-core/webviewDetection'), () => ({
   isEmbeddedWebView: () => false
 }))
-vi.mock(import('@/utils/hostWhitelist'), () => ({
-  isHostWhitelisted: () => true,
-  normalizeHost: (host: string) => host
+vi.mock(import('@/platform/auth/signin/signInHostWhitelist'), () => ({
+  isHostWhitelisted: () => true
 }))
 
 const inChina = vi.hoisted(() => ({

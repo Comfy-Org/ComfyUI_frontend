@@ -1,7 +1,7 @@
 {
   "id": "authentication",
   "capability": "Authentication",
-  "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. The Cloud build’s web session store, identity boot, and API auth adapter belong here; local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
+  "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. The Cloud build\u2019s web session store, identity boot, and API auth adapter belong here; local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
   "modules": [
     {
       "path": "src/components/actionbar/PartnerNodesRunCaption.vue"
@@ -67,13 +67,7 @@
       "path": "src/storybook/mocks/useCurrentUser.ts"
     },
     {
-      "path": "src/types/axios-augmentation.d.ts"
-    },
-    {
       "path": "src/utils/__tests__/stubAccountIdentityPort.ts"
-    },
-    {
-      "path": "src/utils/hostWhitelist.ts"
     },
     {
       "path": "packages/account-core/src/**"
@@ -98,6 +92,9 @@
     },
     {
       "path": "src/platform/auth/**"
+    },
+    {
+      "path": "src/types/axiosUnifiedRemint.d.ts"
     }
   ],
   "publicEntryPoints": [],
@@ -183,7 +180,7 @@
       "name": "The partner-node run gate, and sign-in hosts are whitelisted",
       "checks": [
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
-        "src/utils/hostWhitelist.test.ts",
+        "src/platform/auth/signin/signInHostWhitelist.test.ts",
         "src/stores/authStore.test.ts"
       ]
     },

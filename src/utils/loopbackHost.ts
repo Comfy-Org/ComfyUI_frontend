@@ -1,17 +1,3 @@
-/**
- * Whitelisting helper for enabling SSO on safe, local-only hosts.
- *
- * Built-ins (always allowed):
- *   • 'localhost' and any subdomain of '.localhost' (e.g., app.localhost)
- *   • IPv4 loopback 127.0.0.0/8 (e.g., 127.0.0.1, 127.1.2.3)
- *   • IPv6 loopback ::1 (supports compressed/expanded textual forms)
- *
- * No environment variables are used. To add more exact hostnames,
- * edit HOST_WHITELIST below.
- */
-
-const HOST_WHITELIST: string[] = ['localhost']
-
 /** Normalize for comparison: lowercase, strip port/brackets, trim trailing dot. */
 export function normalizeHost(input: string): string {
   let h = (input || '').trim().toLowerCase()
@@ -40,23 +26,16 @@ export function normalizeHost(input: string): string {
 export function isLoopbackHost(rawHost: string): boolean {
   const host = normalizeHost(rawHost)
   return (
-    isLocalhostLabel(host) ||
-    isIPv4Loopback(host) ||
-    isIPv6Loopback(host) ||
+    isStrictLoopbackHost(host) ||
     isUnspecifiedAddress(host) ||
     isIPv4MappedLoopback(host)
   )
 }
 
-/** Public check used by the UI. */
-export function isHostWhitelisted(rawHost: string): boolean {
+/** A localhost name, an IPv4 127/8 address, or IPv6 `::1`; not `0.0.0.0`, `::`, or an IPv4-mapped form. */
+export function isStrictLoopbackHost(rawHost: string): boolean {
   const host = normalizeHost(rawHost)
-  if (isLocalhostLabel(host)) return true
-  if (isIPv4Loopback(host)) return true
-  if (isIPv6Loopback(host)) return true
-  if (isComfyOrgHost(host)) return true
-  const normalizedList = HOST_WHITELIST.map(normalizeHost)
-  return normalizedList.includes(host)
+  return isLocalhostLabel(host) || isIPv4Loopback(host) || isIPv6Loopback(host)
 }
 
 /* -------------------- Helpers -------------------- */
@@ -118,10 +97,4 @@ function isIPv4MappedLoopback(h: string): boolean {
   }
   const dotted = V6_MAPPED_DOTTED_RE.exec(h)
   return dotted ? isIPv4Loopback(dotted[1]) : false
-}
-
-const COMFY_ORG_HOST = /\.comfy\.org$/
-
-function isComfyOrgHost(h: string): boolean {
-  return COMFY_ORG_HOST.test(h)
 }
