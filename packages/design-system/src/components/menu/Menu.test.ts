@@ -570,6 +570,101 @@ describe('Menu', () => {
     expect(item).toHaveTextContent('workflow.json')
   })
 
+  it('shows a submenu filter search results in place of its items', async () => {
+    const add = vi.fn()
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: (query) =>
+                'load vae'.includes(query.trim())
+                  ? [{ label: 'Load VAE', command: add }]
+                  : []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes'
+    })
+    await user.type(filter, 'vae')
+
+    expect(screen.queryByRole('menuitem', { name: 'loaders' })).toBeNull()
+    await user.click(screen.getByRole('menuitem', { name: 'Load VAE' }))
+    expect(add).toHaveBeenCalledOnce()
+  })
+
+  it('says so when a submenu filter finds nothing', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search Nodes' }),
+      'zzz'
+    )
+
+    expect(screen.getByText('No Results')).toBeVisible()
+  })
+
+  it('keeps a filtered submenu open while the caret moves in its query', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes'
+    })
+    await user.type(filter, 'load vae')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}x')
+
+    expect(filter).toBeVisible()
+    expect(filter).toHaveValue('load vxae')
+  })
+
   it('keeps a context menu open when its own submenu is clicked', async () => {
     renderContextMenu({
       model: [{ label: 'More', items: [{ label: 'Child' }] }]

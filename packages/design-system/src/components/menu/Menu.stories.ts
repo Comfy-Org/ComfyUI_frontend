@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { fn } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -40,6 +40,50 @@ export const Disabled: Story = {
 export const Nested: Story = {
   args: {
     items: [{ label: 'Parent', items: [{ label: 'Child', command: fn() }] }]
+  }
+}
+
+const nodeNames = ['Load VAE', 'VAE Decode', 'Load Checkpoint', 'KSampler']
+
+export const FilteredSubmenu: Story = {
+  args: {
+    items: [
+      {
+        label: 'Add Node',
+        items: [
+          { label: 'loaders', items: [{ label: 'Load VAE', command: fn() }] },
+          { label: 'sampling', items: [{ label: 'KSampler', command: fn() }] }
+        ],
+        filter: {
+          placeholder: 'Search Nodes',
+          emptyLabel: 'No Results',
+          search: (query) =>
+            nodeNames
+              .filter((name) =>
+                name.toLowerCase().includes(query.trim().toLowerCase())
+              )
+              .map((label) => ({ label, command: fn() }))
+        }
+      }
+    ]
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Open menu' })
+    )
+    await userEvent.hover(
+      await body.findByRole('menuitem', { name: 'Add Node' })
+    )
+    await userEvent.type(
+      await body.findByRole('searchbox', { name: 'Search Nodes' }),
+      'vae'
+    )
+    await waitFor(async () => {
+      await expect(
+        body.getAllByRole('menuitem').map((item) => item.textContent.trim())
+      ).toEqual(['Add Node', 'Load VAE', 'VAE Decode'])
+    })
   }
 }
 

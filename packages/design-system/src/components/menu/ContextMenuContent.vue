@@ -26,6 +26,7 @@ const rootContext = injectContextMenuRootContext()
   <ContextMenuPortal :key="Number(rootContext.open.value)">
     <ContextMenuContent
       v-bind="{ ...forwarded, ...$attrs }"
+      data-part="menu"
       :class="cn(menuContentClass, className)"
     >
       <slot />
