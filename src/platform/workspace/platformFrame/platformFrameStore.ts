@@ -24,6 +24,7 @@ import {
   advanceBuild,
   followingListed,
   forgetBuild,
+  forgetForBrowser,
   holdsFrame,
   isAbout,
   isInFlight,
@@ -32,12 +33,14 @@ import {
   isReadyNewsFor,
   isStale,
   keepBuild,
+  keepForBrowser,
   keepParked,
   listedBuildStage,
   listedReleaseKey,
   listedCreatedAt,
   keepStartedHere,
   keepTold,
+  readBrowserBuilds,
   readKeptBuild,
   readParked,
   readStartedHere,
@@ -615,6 +618,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function markTold(followed: FollowedBuild) {
+    forgetForBrowser(followed.releaseId)
     toldReleases.delete(followed.releaseId)
     toldReleases.add(followed.releaseId)
     keepTold(toldReleases)
@@ -681,6 +685,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return followsBuild.value && isHidden.value && !holdsFrame(build.value)
   }
 
+  function startedInThisBrowser(owner: BuildOwner): FollowedBuild[] {
+    return readBrowserBuilds().filter(
+      (started) => isOwnedBy(started, owner) && !isTracked(started)
+    )
+  }
+
   function adoptNewest(listed: FollowedBuild[], origin: string) {
     const newest = listed.at(-1)
     if (!newest) return
@@ -692,11 +702,14 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         .map((older) => ({ build: older, notice: ownNotice() })),
       ...waiting
     ])
+    for (const older of listed.slice(0, -1)) showBuildModels(older)
     build.value = newest
-    nextBuildNotice()
+    const notice = nextBuildNotice()
     keepBuild(newest)
     mountFollow(newest, origin)
     isHidden.value = true
+    if (!newest.adopted && !showBuildModels(newest))
+      noticeBuildStarted(newest, notice)
   }
 
   function followListed(): boolean {
@@ -706,7 +719,15 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (resume()) return true
     const origin = platformFrameOrigin()
     if (!isResumable() || origin === null) return false
-    const listed = listedInFlight(currentOwner())
+    const owner = currentOwner()
+    const startedEarlier = startedInThisBrowser(owner)
+    const listed = [
+      ...listedInFlight(owner).filter(
+        (adopted) =>
+          !startedEarlier.some((started) => isSameBuild(started, adopted))
+      ),
+      ...startedEarlier
+    ]
     if (listed.length === 0) return false
     if (isFrameFree()) adoptNewest(listed, origin)
     else
@@ -714,6 +735,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         ...listed.map((waiting) => ({ build: waiting, notice: ownNotice() })),
         ...parked
       ])
+    if (startedEarlier.length > 0) {
+      checkParked()
+      checkCurrent()
+    }
     checkWhileQuiet()
     return true
   }
@@ -746,6 +771,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     buildSessionId.value = session.value?.id ?? null
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
+    keepForBrowser(build.value)
     const notice = nextBuildNotice()
     if (!showBuildModels(build.value)) noticeBuildStarted(build.value, notice)
     void pickStore.load()

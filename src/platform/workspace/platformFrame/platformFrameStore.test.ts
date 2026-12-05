@@ -1,6 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
+import { getActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -81,6 +82,7 @@ function query(url: string): Record<string, string> {
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
   env.cloud = true
   env.platformBase = PLATFORM
   Object.assign(useFeatureFlags().flags, {
@@ -2373,6 +2375,152 @@ describe('following a build after the dialog closes', () => {
         releaseId: 'r-2'
       })
     })
+  })
+})
+
+describe('following a build after every editor tab closed', () => {
+  const NOW = Date.parse('2026-12-04T23:46:30Z')
+
+  const CREATED: Deployment = {
+    deployment_id: 'dep-9',
+    deployment_name: 'qa-2-5',
+    release_id: 'r-9',
+    build_id: 'b-9',
+    build_name: 'g-clean',
+    release_version: 1,
+    status: 'queued',
+    can_start: false,
+    created_at: '2026-12-04T23:46:30Z'
+  }
+
+  const started = {
+    type: 'build-started',
+    kind: 'new',
+    buildId: 'b-9',
+    buildName: 'g-clean',
+    releaseId: 'r-9',
+    version: 1,
+    deploymentId: 'dep-9',
+    deploymentName: 'qa-2-5'
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW })
+  })
+
+  function listedOnLoad(items: Deployment[]) {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing(items)
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    return { pickStore, load }
+  }
+
+  function startInFirstTab() {
+    listedOnLoad([CREATED])
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive(started, frame)
+    return { store, frame }
+  }
+
+  function closeEveryTab(store: ReturnType<typeof usePlatformFrameStore>) {
+    store.close()
+    store.$dispose()
+    delete getActivePinia()?.state.value[store.$id]
+    useToast().dismissAll()
+    sessionStorage.clear()
+  }
+
+  function openNewTab(items: Deployment[]) {
+    vi.setSystemTime(NOW + 4 * 60_000)
+    const { pickStore, load } = listedOnLoad(items)
+    const store = usePlatformFrameStore()
+    const followed = store.followListed()
+    return { store, followed, pickStore, load }
+  }
+
+  it('tells the build is ready when it finished while no tab was open', () => {
+    closeEveryTab(startInFirstTab().store)
+
+    const { followed } = openNewTab([{ ...CREATED, status: 'ready' }])
+
+    expect(followed).toBe(true)
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' })
+    ])
+  })
+
+  it('picks up the deploy when the deployment is starting, which an adopted build would skip', () => {
+    closeEveryTab(startInFirstTab().store)
+
+    const { store } = openNewTab([{ ...CREATED, status: 'starting' }])
+
+    expect(store.build).toMatchObject({
+      releaseId: 'r-9',
+      stage: 'deploying'
+    })
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-9'
+    })
+    expect(store.isHidden).toBe(true)
+  })
+
+  it('shows the build is still building in the new tab', () => {
+    closeEveryTab(startInFirstTab().store)
+
+    const { store } = openNewTab([CREATED])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', stage: 'building' })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'Building g-clean' })
+    ])
+  })
+
+  it('tells the ready build once the listing shows it ready', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { pickStore, load } = openNewTab([CREATED])
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...CREATED, status: 'ready' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(useToast().toasts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' })
+      ])
+    )
+  })
+
+  it('tells nothing again once a tab has told the build ready', () => {
+    const first = startInFirstTab()
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-9', releaseId: 'r-9' },
+      first.frame
+    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'qa-2-5 is ready' })
+    ])
+    closeEveryTab(first.store)
+
+    const { store, followed } = openNewTab([{ ...CREATED, status: 'ready' }])
+
+    expect(followed).toBe(false)
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('leaves the build for its own workspace', () => {
+    closeEveryTab(startInFirstTab().store)
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
+
+    const { store, followed } = openNewTab([])
+
+    expect(followed).toBe(false)
+    expect(store.build).toBeNull()
   })
 })
 

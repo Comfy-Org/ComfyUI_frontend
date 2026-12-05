@@ -1,7 +1,10 @@
 import type { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  safeLocalStorage,
+  safeSessionStorage
+} from '@/base/storage/safeStorage'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
@@ -55,6 +58,10 @@ const KEPT_TOLD_KEY = 'Comfy.Deployment.ToldReleases'
 const KEPT_STARTED_KEY = 'Comfy.Deployment.StartedHere'
 
 const KEPT_IDS_LIMIT = 50
+
+const BROWSER_BUILDS_KEY = 'Comfy.Deployment.BrowserBuilds'
+
+const BROWSER_BUILDS_LIMIT = 10
 
 export function startFollowing(
   message: BuildStarted,
@@ -311,6 +318,52 @@ export function readKeptBuild(): FollowedBuild | null {
     return null
   }
   return parsed.data
+}
+
+export function readBrowserBuilds(): FollowedBuild[] {
+  const outcome = safeLocalStorage.read(BROWSER_BUILDS_KEY)
+  if (!outcome.ok || outcome.value === null) return []
+  let kept: unknown
+  try {
+    kept = JSON.parse(outcome.value)
+  } catch {
+    return []
+  }
+  const parsed = z.array(zKeptBuild).safeParse(kept)
+  if (!parsed.success) return []
+  return parsed.data.filter((build) => !isStale(build))
+}
+
+function keepBrowserBuilds(builds: FollowedBuild[]): void {
+  if (builds.length === 0) {
+    safeLocalStorage.removeItem(BROWSER_BUILDS_KEY)
+    return
+  }
+  try {
+    safeLocalStorage.setItem(
+      BROWSER_BUILDS_KEY,
+      JSON.stringify(
+        builds
+          .slice(-BROWSER_BUILDS_LIMIT)
+          .map((build) => ({ ...build, progress: null }))
+      )
+    )
+  } catch {
+    return
+  }
+}
+
+export function keepForBrowser(build: FollowedBuild): void {
+  keepBrowserBuilds([
+    ...readBrowserBuilds().filter((kept) => kept.releaseId !== build.releaseId),
+    build
+  ])
+}
+
+export function forgetForBrowser(releaseId: string): void {
+  const kept = readBrowserBuilds()
+  const left = kept.filter((build) => build.releaseId !== releaseId)
+  if (left.length !== kept.length) keepBrowserBuilds(left)
 }
 
 export function isStale(
