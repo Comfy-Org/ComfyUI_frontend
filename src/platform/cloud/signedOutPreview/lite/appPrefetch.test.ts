@@ -43,7 +43,10 @@ function stubIdle() {
 }
 
 function supportPrefetch() {
-  vi.spyOn(DOMTokenList.prototype, 'supports').mockReturnValue(true)
+  const relList: DOMTokenList = Object.getPrototypeOf(
+    document.createElement('link').relList
+  )
+  vi.spyOn(relList, 'supports').mockReturnValue(true)
 }
 
 beforeEach(() => {
