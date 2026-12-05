@@ -4,6 +4,8 @@
     "feedback": "フィードバック",
     "feedbackTooltip": "フィードバック",
     "freeTierPartner": "パートナーノードは有料プランが必要です",
+    "freeTierMaxDuration": "各回最大 @:subscription.maxDuration.free",
+    "freeTierMaxDurationHint": "各回の実行は @:subscription.maxDuration.free で停止し、実行1回分として数えられます",
     "freeTierRuns": "残り {available} / {MAX_AVAILABLE} 回",
     "partnerRunGate": {
       "signInCaption": "パートナーノードにはアカウントが必要です",
@@ -614,6 +616,11 @@
       "inProgress": "{assetName}をダウンロード中..."
     },
     "downloadFailed": "{name} のダウンロードに失敗しました",
+    "askAgent": {
+      "orAsk": "または {askAgent}。",
+      "findSimilar": "エージェントに類似したものを探してもらう",
+      "findAndDownload": "エージェントに探してダウンロードしてもらう"
+    },
     "emptyImported": {
       "canImport": "まだインポートされたモデルはありません。「モデルをインポート」をクリックして追加してください。",
       "restricted": "パーソナルモデルはCreator以上のプランでのみ利用可能です。"
@@ -1809,6 +1816,9 @@
     "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "互換性のない環境",
     "labelWithDetail": "{label} · {detail}",
+    "minutesLeft": "残り約 {count} 分",
+    "openBuildOnPlatform": "Platform で {deployment} を開く",
+    "openShortcut": "O を押すと Platform で開きます。",
     "landed": "{deployment} で実行中",
     "later": "後で",
     "linkRefused": "このデプロイメントを開けませんでした",
@@ -1869,6 +1879,7 @@
     "startOnPlatformLabel": "Developer Platform で {deployment} を起動",
     "status": {
       "building": "ビルド中",
+      "deploying": "デプロイ中",
       "failed": "失敗",
       "notReady": "準備未完了",
       "provisioning": "起動中",
@@ -3550,6 +3561,22 @@
     "step3Hint": "クライアントを再起動してから、ローカルの ComfyUI が実行中であることを確認し、ワークフローを実行するよう依頼してください。最初の実行後、このパネルに「接続済み」と表示されます。",
     "title": "AIエージェントを接続"
   },
+  "nodeSearch": {
+    "noMatch": "「{query}」に一致するノードはありません",
+    "askAgent": {
+      "badge": "エージェント",
+      "findAndInstall": "エージェントに探してインストールしてもらう",
+      "findAndInstallDescription": "ノードパックを探してインストールします",
+      "findAlternative": "エージェントに代替手段を探してもらう",
+      "findAlternativeDescription": "同じ役割を持つノードを探します"
+    }
+  },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "エージェントに探してダウンロードしてもらう",
+      "findSimilar": "エージェントに類似モデルを探してもらう"
+    }
+  },
   "logsTerminal": {
     "loadError": "ログを読み込めません。ComfyUI バックエンドが最新であることを確認してください。",
     "resyncError": "バックエンド再接続後にログを再同期できませんでした。再度コンソールを開いて再試行してください。"
@@ -4553,6 +4580,8 @@
     "deploySetup": "セットアップをComfy Cloudにデプロイ",
     "deploySetupDialog": {
       "body": "ローカルセットアップを Build として Comfy Cloud にデプロイし、ComfyUI で使用するか、自動スケーリング API として呼び出せます。",
+      "missingTitle": "Comfy Cloud でこれを実行するにはビルドをデプロイ",
+      "missingBody": "ビルドにはカスタムノードとモデルが含まれるため、このワークフローをそのまま実行できます。",
       "missingNodesBody": "Comfy Cloud には、このワークフローで使用されている一部のノードがありません。ローカルセットアップを Build として Comfy Cloud にデプロイしてから、ComfyUI で使用するか、自動スケーリング API として呼び出してください。",
       "platformTabBlocked": "ワークフローを保存しました。続行するには、もう一度Platformで「デプロイ」をクリックしてください。",
       "pointGpu": "高性能なクラウド GPU で実行",
@@ -4706,6 +4735,20 @@
     "updateDeployment": "{deployment} を更新",
     "updateShortcut": "更新するには E キーを押してください。",
     "updateUnfinished": "{deployment} の v{version} への更新は完了しませんでした。",
+    "buildFailure": {
+      "repositoryNotFound": "{repository} が見つかりませんでした。アドレスと、リポジトリが公開されているかを確認してください。",
+      "versionNotFound": "{pack} にはバージョン {version} がありません。",
+      "packUnavailable": "{pack} を取得できませんでした。",
+      "repositoryPrivate": "カスタムノードの GitHub リポジトリが存在しないか、非公開です。",
+      "commitMissing": "カスタムノードが、リポジトリに存在しないコミットに固定されています。",
+      "dependencies": "カスタムノードの依存関係をまとめてインストールできませんでした。",
+      "download": "カスタムノードまたはモデルをダウンロードできませんでした。",
+      "comfyuiStart": "これらのカスタムノードでは ComfyUI が起動しませんでした。",
+      "nodeTest": "カスタムノードがテストに失敗しました。",
+      "packageIndex": "Python パッケージインデックスがダウンしていました。数分後にもう一度お試しください。",
+      "tooLong": "ビルドに時間がかかりすぎたため停止されました。",
+      "stopped": "ビルドが停止されました。"
+    },
     "viewDetails": "詳細を表示"
   },
   "profileMenu": {
@@ -4735,12 +4778,17 @@
       "failed": "失敗"
     },
     "finished": "完了",
+    "ready": "準備完了",
+    "building": "ビルド中",
+    "buildingStep": "ビルド中 {step} / {of}",
+    "deploying": "デプロイ中",
     "importingModels": "モデルをインポート中",
     "noImportsInQueue": "キューに{filter}はありません",
     "pending": "保留中",
     "progressCount": "{total}件中{completed}件",
     "taskUnavailable": "ダウンロードタスクは利用できなくなりました。",
-    "uploadsInLibrary": "{name} はライブラリにあります | {count} 個のモデルがライブラリにあります"
+    "uploadsInLibrary": "{name} はライブラリにあります | {count} 個のモデルがライブラリにあります",
+    "modelsInBuild": "{name} はあなたのビルドに含まれています | {count} 件のモデルがあなたのビルドに含まれています"
   },
   "queue": {
     "completedIn": "{duration}で完了",
@@ -4808,6 +4856,8 @@
   "rightSidePanel": {
     "addFavorite": "お気に入りに追加",
     "addMissingItems": "不足している項目をビルドに追加",
+    "buildingVersion": "v{version} をビルド中",
+    "deployingVersion": "v{version} をデプロイ中",
     "addMissingModelsToBuild": "不足しているモデルをビルドに追加",
     "addToDeploymentBuild": "これらをPlatform上の{deployment}のビルドに追加してから、新しいバージョンをデプロイしてください。",
     "advancedInputs": "詳細入力",
@@ -4959,6 +5009,7 @@
     "selectedNodeErrors": "{node} — 問題 {count} 件 | {node} — 問題 {count} 件",
     "selectedNodesErrors": "{nodes} 個のノードを選択中 — 問題 {count} 件 | {nodes} 個のノードを選択中 — 問題 {count} 件",
     "setUpCustomDeployment": "カスタムビルドをセットアップ",
+    "addToBuild": "これらを {build} に追加し、新しいバージョンをデプロイしてください。",
     "settings": "設定",
     "setupFilter": "{count} 件のセットアップが必要",
     "setupNodeSummary": "{nodes} ノード — {count} 件の項目 | {nodes} ノード — {count} 件の項目",
@@ -5413,6 +5464,7 @@
         "sourceDesc": "ソースタイプ（Core、Custom、API）でグループ化"
       },
       "noBookmarkedNodes": "お気に入りはまだありません",
+      "bookmarksStillSaving": "ブックマークはまだ保存中です。しばらくしてからもう一度お試しください。",
       "noMatchingNodes": "「{query}」に一致するノードはありません",
       "resetView": "ビューをデフォルトにリセット",
       "sections": {
@@ -5514,6 +5566,7 @@
         "agentReplied": "エージェントが返信しました",
         "agentWorking": "エージェントが作業中",
         "runFailed": "実行に失敗しました",
+        "editNotSent": "編集はまだ Agent に送信されていません",
         "runFinished": "実行が完了しました",
         "unsavedChanges": "未保存の変更",
         "waitingForAnswer": "エージェントはあなたの回答を待っています",
@@ -5524,6 +5577,9 @@
         "browse": "ブラウズ",
         "open": "開く"
       }
+    },
+    "modelLibraryTab": {
+      "noMatch": "「{query}」に一致するモデルはありません"
     },
     "workflows": "ワークフロー",
     "workspaceLibrary": {
@@ -6198,6 +6254,17 @@
       "requirements": "テンプレートの要件",
       "retryDownload": "再試行",
       "retryDownloadNamed": "{model}のダウンロードを再試行",
+      "downloadFailedStatus": "ダウンロードに失敗しました",
+      "downloadFailedReason": "ダウンロードを完了できませんでした。",
+      "cancelledShort": "キャンセル済み",
+      "moreFailureOptions": "{model} のその他のオプション",
+      "downloadFailedNamed": "{model} のダウンロードに失敗しました",
+      "downloadCancelledNamed": "{model} のダウンロードがキャンセルされました",
+      "askAgentAboutFailure": "この失敗についてエージェントに質問",
+      "downloadsFailed": "{count} 件のダウンロードが失敗しました | {count} 件のダウンロードが失敗しました",
+      "retryAllDownloads": "すべて再試行",
+      "askAgentAboutFailures": "これらの失敗についてエージェントに質問",
+      "modelDownloads": "モデルのダウンロード",
       "unavailable": "利用不可",
       "unknown": "不明",
       "usedBy": "使用ノード: {nodes}"
@@ -6216,6 +6283,8 @@
     "modelsSelected": "{count}件のモデル",
     "noResults": "テンプレートが見つかりません",
     "noResultsHint": "検索条件やフィルターを調整してみてください",
+    "noResultsAskAgent": "別の言葉で試すか、{askAgent}",
+    "askAgentForHelp": "エージェントに助けを求める",
     "paidTemplate": {
       "badgeLabel": "パートナーAPI",
       "credits": "クレジットで実行",
