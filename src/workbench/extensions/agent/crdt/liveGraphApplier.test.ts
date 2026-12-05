@@ -4019,7 +4019,7 @@ describe('LiveGraphApplier', () => {
     addOnTopOfNode1(3, { ...CONTEXT, liveAgentTurn: true })
 
     expect(positionOf(2)).toEqual([50, 20])
-    expect(positionOf(3)).toEqual([330, 0])
+    expect(positionOf(3)).toEqual([50, 230])
   })
 
   it('scopes every write to the remote actor', () => {

@@ -76,7 +76,7 @@ describe('placementOffset', () => {
       viewport: rect(0, 0, 2000, 1500)
     }
   ])(
-    'moves a batch that lands on an existing node beside existing content, $name',
+    'moves a batch that lands on an existing node, as one block, to the nearest clear area, $name',
     ({ viewport }) => {
       expect(
         placementOffset({
@@ -85,7 +85,7 @@ describe('placementOffset', () => {
           incoming: [rect(-400, 50), rect(350, 60), rect(1000, 400)],
           moveCollisions: true
         })
-      ).toEqual({ dx: 980, dy: -50 })
+      ).toEqual({ dx: 0, dy: 130 })
     }
   )
 

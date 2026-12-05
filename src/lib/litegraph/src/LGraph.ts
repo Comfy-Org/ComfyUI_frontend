@@ -127,9 +127,7 @@ import {
 
 import type {
   PanZoom as DragAndScaleState,
-  HasBoundingRect,
-  PointTuple as Point,
-  SizeTuple as Size
+  PointTuple as Point
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { canvasClass } from './canvas/canvasClassAccess'
@@ -189,7 +187,8 @@ import {
   captureUnpackedTargetInput,
   findUnavailableSubgraphNodeType,
   materializeSubgraphNodes,
-  resolveUnpackedTargetInput
+  resolveUnpackedTargetInput,
+  unpackedContentOffset
 } from './subgraph/unpackSubgraph'
 import type { UnpackedTargetInput } from './subgraph/unpackSubgraph'
 import {
@@ -2397,23 +2396,8 @@ export class LGraph
   }
 
   private _unpackSubgraphImpl(subgraphNode: SubgraphNode) {
-    //NOTE: Create bounds can not be called on positionables directly as the subgraph is not being displayed and boundingRect is not initialized.
-    //NOTE: NODE_TITLE_HEIGHT is explicitly excluded here
-    const positionables = [
-      ...subgraphNode.subgraph.nodes,
-      ...subgraphNode.subgraph.reroutes.values(),
-      ...subgraphNode.subgraph.groups
-    ].map((p: { pos: Point; size?: Size }): HasBoundingRect => {
-      return {
-        boundingRect: [p.pos[0], p.pos[1], p.size?.[0] ?? 0, p.size?.[1] ?? 0]
-      }
-    })
-    const bounds = createBounds(positionables) ?? [0, 0, 0, 0]
-    const center = [bounds[0] + bounds[2] / 2, bounds[1] + bounds[3] / 2]
-
+    const [offsetX, offsetY] = unpackedContentOffset(this, subgraphNode)
     const toSelect: Positionable[] = []
-    const offsetX = subgraphNode.pos[0] - center[0] + subgraphNode.size[0] / 2
-    const offsetY = subgraphNode.pos[1] - center[1] + subgraphNode.size[1] / 2
     const {
       nodeIdMap,
       inputSlots: configuredInputSlots,
@@ -2555,8 +2539,6 @@ export class LGraph
     }
     this.remove(subgraphNode)
 
-    // Shared definitions may survive, so unpacked groups need fresh layout
-    // ids, like the reroutes below.
     for (const groupInfo of groups) {
       const groupId = mintGroupId(
         this.rootGraph.state,
@@ -2570,8 +2552,6 @@ export class LGraph
       toSelect.push(group)
     }
 
-    // Deduplicate links by (oid, oslot, tid, tslot) to prevent repeated
-    // disconnect/reconnect cycles on widget inputs that can shift slot indices.
     const seenLinks = new Set<string>()
     const dedupedNewLinks = newLinks.filter((link) => {
       const key = `${link.oid}\0${link.oslot}\0${link.tid}\0${link.tslot}`
@@ -2637,7 +2617,6 @@ export class LGraph
         continue
       }
       transferLinkPresentation(scope, newLink, created.id)
-      //This is a little unwieldy since Map.has isn't a type guard
       const linkIds = linkIdMap.get(newLink.id) ?? []
       linkIds.push(created.id)
       if (!linkIdMap.has(newLink.id)) {
@@ -2645,7 +2624,6 @@ export class LGraph
       }
       newLink.id = created.id
     }
-    // Migrate the subgraph's reroutes to fresh ids at their new positions.
     const rerouteIdMap = new Map<RerouteId, RerouteId>()
     const oldReroutes = subgraphNode.subgraph.reroutes
     for (const reroute of oldReroutes.values()) {
@@ -2663,10 +2641,6 @@ export class LGraph
       toSelect.push(migratedReroute)
     }
 
-    // Stitch each link's chain from its internal (migrated) and external
-    // segments, ordered by which side was nearest the input. External hops walk
-    // this graph's own reroutes; internal hops walk the old subgraph chain,
-    // emitting migrated ids.
     for (const newLink of dedupedNewLinks) {
       const linkInstance = this.links.get(newLink.id)
       if (!linkInstance) continue
