@@ -51,4 +51,12 @@ describe('completed workflow setting', () => {
   it('starts unset, so the first completed workflow is saved', () => {
     expect(readDefault('Comfy.Agent.CompletedWorkflow')).toBe(false)
   })
+
+  it('is hidden, so it is not shown and sends no setting-change telemetry', () => {
+    expect(
+      CORE_SETTINGS.find(
+        (setting) => setting.id === 'Comfy.Agent.CompletedWorkflow'
+      )?.type
+    ).toBe('hidden')
+  })
 })

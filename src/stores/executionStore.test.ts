@@ -2470,7 +2470,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       )
     })
 
-    it('reports a failed save as a warning', async () => {
+    it('reports a save that throws as a warning', async () => {
       const error = new Error('offline')
       vi.spyOn(useSettingStore(), 'set').mockRejectedValue(error)
       queueJob('job-1')
@@ -2495,7 +2495,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       expect(store.queuedJobs['job-1']).toBeUndefined()
     })
 
-    it('does not track or record success for jobs this client did not queue', () => {
+    it('does not track or record success for a job whose start this client never saw', () => {
       const set = vi
         .spyOn(useSettingStore(), 'set')
         .mockResolvedValue(undefined)
