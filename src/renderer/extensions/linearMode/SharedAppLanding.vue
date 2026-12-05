@@ -104,21 +104,14 @@ async function run() {
     class="absolute flex size-full flex-col items-center bg-background"
     data-testid="shared-app-landing"
   >
-    <header class="w-full max-w-120 px-4 pt-4 pb-3">
-      <h1 class="m-0 truncate text-xl font-semibold" v-text="landing?.title" />
-      <p
-        v-if="landing?.description"
-        class="m-0 mt-1 line-clamp-3 text-sm text-muted-foreground"
-        data-testid="shared-app-landing-description"
-        v-text="landing.description"
-      />
-    </header>
-    <div class="min-h-0 w-full max-w-120 flex-1 overflow-y-auto pb-28">
+    <div
+      class="flex min-h-0 w-full max-w-120 flex-1 flex-col overflow-y-auto pb-28 lg:max-w-360 lg:flex-row lg:gap-8 lg:overflow-visible lg:p-8"
+    >
       <div
         data-testid="shared-app-landing-media"
         :class="
           cn(
-            'relative overflow-hidden rounded-2xl bg-black',
+            'relative shrink-0 overflow-hidden rounded-2xl bg-black lg:m-0 lg:aspect-auto! lg:w-auto lg:min-w-0 lg:flex-1 lg:bg-background',
             example || result
               ? 'mx-auto aspect-square w-3/4'
               : 'mx-4 aspect-video'
@@ -168,30 +161,49 @@ async function run() {
         </div>
       </div>
       <div
-        :class="
-          cn(
-            'mt-2 px-2 **:data-[part=socket-row]:hidden [&_textarea]:min-h-40',
-            guest && '**:data-[widget-type=combo]:hidden'
-          )
-        "
-        data-testid="shared-app-landing-inputs"
+        class="contents lg:flex lg:min-h-0 lg:w-105 lg:shrink-0 lg:flex-col"
+        data-testid="shared-app-landing-panel"
       >
-        <AppModeWidgetList :inputs="landing?.inputs" mobile hide-actions />
+        <header
+          class="sticky top-0 z-10 order-first w-full shrink-0 bg-background px-4 pt-4 pb-3 lg:static lg:order-none lg:p-0 lg:pb-4"
+        >
+          <h1
+            class="m-0 truncate text-xl font-semibold lg:overflow-visible lg:text-2xl lg:whitespace-normal"
+            v-text="landing?.title"
+          />
+          <p
+            v-if="landing?.description"
+            class="m-0 mt-1 line-clamp-3 text-sm text-muted-foreground"
+            data-testid="shared-app-landing-description"
+            v-text="landing.description"
+          />
+        </header>
+        <div
+          :class="
+            cn(
+              'mt-2 shrink-0 px-2 **:data-[part=socket-row]:hidden lg:mt-0 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto lg:px-0 [&_textarea]:min-h-40',
+              guest && '**:data-[widget-type=combo]:hidden'
+            )
+          "
+          data-testid="shared-app-landing-inputs"
+        >
+          <AppModeWidgetList :inputs="landing?.inputs" mobile hide-actions />
+        </div>
+        <footer
+          class="absolute inset-x-0 bottom-0 flex justify-center border-t border-border/50 bg-background p-4 pb-6 lg:static lg:shrink-0 lg:border-0 lg:bg-transparent lg:p-0 lg:pt-4"
+        >
+          <Button
+            variant="primary"
+            class="h-14 w-full max-w-md rounded-xl text-lg font-semibold lg:max-w-none"
+            data-testid="shared-app-landing-run"
+            :disabled="starting"
+            @click="run"
+          >
+            <i class="icon-[lucide--play] size-5" aria-hidden="true" />
+            {{ t('menu.run') }}
+          </Button>
+        </footer>
       </div>
     </div>
-    <footer
-      class="absolute inset-x-0 bottom-0 flex justify-center border-t border-border/50 bg-background p-4 pb-6"
-    >
-      <Button
-        variant="primary"
-        class="h-14 w-full max-w-md rounded-xl text-lg font-semibold"
-        data-testid="shared-app-landing-run"
-        :disabled="starting"
-        @click="run"
-      >
-        <i class="icon-[lucide--play] size-5" aria-hidden="true" />
-        {{ t('menu.run') }}
-      </Button>
-    </footer>
   </section>
 </template>
