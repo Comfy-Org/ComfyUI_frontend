@@ -24,8 +24,6 @@ function classifyMediaUrl(
 function getFailedResponseStatus(url: URL | null): number | undefined {
   if (!url) return
 
-  // Native media error events carry no response code. Use the browser's
-  // timing entry when it exposes the original failed response.
   const timing = performance.getEntriesByName(url.href, 'resource').at(-1)
   if (!timing || !('responseStatus' in timing)) return
 
