@@ -67,7 +67,7 @@ function loopingVideo(doc: Document, example: ShareExample): HTMLVideoElement {
   for (const flag of ['muted', 'autoplay', 'loop', 'playsinline'])
     video.setAttribute(flag, '')
   video.muted = true
-  if (example.still) video.poster = example.still
+  if (example.still) video.setAttribute('poster', example.still)
   video.src = example.src
   return video
 }
