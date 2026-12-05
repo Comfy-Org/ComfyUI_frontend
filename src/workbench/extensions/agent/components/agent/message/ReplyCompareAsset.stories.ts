@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { fn } from 'storybook/test'
 
 import '@/workbench/extensions/agent/agentPanel.css'
 
@@ -12,7 +13,16 @@ const meta: Meta<typeof ReplyCompareAsset> = {
   title: 'Agent/ReplyCompareAsset',
   component: ReplyCompareAsset,
   parameters: { layout: 'padded' },
-  args: { multi: false },
+  args: {
+    multi: false,
+    'onUpdate:position': fn(),
+    onInspect: fn(),
+    onOpen: fn(),
+    onUnavailable: fn()
+  },
+  argTypes: {
+    align: { control: 'select', options: ['exact', 'cover'] }
+  },
   decorators: [
     () => ({
       template:

@@ -1,6 +1,8 @@
 import type { InjectionKey, MaybeRefOrGetter } from 'vue'
 import { computed, ref, toValue, watch } from 'vue'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
@@ -44,7 +46,12 @@ async function readBeforeFreshness(
       jobStartedAt: pair.job_started_at
     })
     return fresh ? 'fresh' : 'stale'
-  } catch {
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_checking_agent_compare_input_freshness',
+      level: 'warning'
+    })
     return 'unknown'
   }
 }

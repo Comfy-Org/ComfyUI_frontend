@@ -139,10 +139,42 @@ describe('ReplyCompareAsset', () => {
     expect(onUpdate).not.toHaveBeenCalled()
   })
 
-  it('leaves vertical touch scrolling to the page', async () => {
-    renderCompare()
-    expect(await sliderRoot()).toHaveClass('touch-pan-y')
-    expect(await sliderRoot()).not.toHaveClass('touch-none')
+  it('keeps the divider still when a vertical touch starts on the tile', async () => {
+    const { onUpdate } = renderCompare()
+    const root = await sliderRoot()
+    vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 })
+    )
+
+    await userEvent.pointer([
+      {
+        keys: '[TouchA>]',
+        target: root,
+        coords: { clientX: 150, clientY: 10 }
+      },
+      { pointerName: 'TouchA', target: root, coords: { clientY: 60 } },
+      { keys: '[/TouchA]', target: root }
+    ])
+
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(await slider()).toHaveAttribute('aria-valuenow', '50')
+  })
+
+  it('moves the divider when a touch drags its thumb', async () => {
+    const { onUpdate } = renderCompare()
+    const root = await sliderRoot()
+    vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 })
+    )
+    const thumb = await slider()
+
+    await userEvent.pointer([
+      { keys: '[TouchA>]', target: thumb, coords: { clientX: 100 } },
+      { pointerName: 'TouchA', target: thumb, coords: { clientX: 150 } },
+      { keys: '[/TouchA]', target: thumb }
+    ])
+
+    expect(onUpdate).toHaveBeenLastCalledWith(75)
   })
 
   it('opens the inspector from its own button, not from the tile', async () => {

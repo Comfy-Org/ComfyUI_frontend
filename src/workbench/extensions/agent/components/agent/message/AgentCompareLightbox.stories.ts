@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { fn } from 'storybook/test'
 
 import '@/workbench/extensions/agent/agentPanel.css'
 
@@ -12,7 +13,16 @@ const meta: Meta<typeof AgentCompareLightbox> = {
   title: 'Agent/AgentCompareLightbox',
   component: AgentCompareLightbox,
   parameters: { layout: 'fullscreen' },
-  args: { open: true, position: 50 }
+  args: {
+    open: true,
+    position: 50,
+    'onUpdate:open': fn(),
+    'onUpdate:position': fn(),
+    onUnavailable: fn()
+  },
+  argTypes: {
+    align: { control: 'select', options: ['exact', 'cover'] }
+  }
 }
 
 export default meta

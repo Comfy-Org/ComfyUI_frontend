@@ -58,6 +58,16 @@ const beforeClip = computed(() => ({
   clipPath: `inset(0 ${100 - position.value}% 0 0)`
 }))
 
+function keepTouchScroll(event: PointerEvent): void {
+  if (event.pointerType !== 'touch') return
+  if (
+    event.target instanceof Element &&
+    event.target.closest('[role="slider"]')
+  )
+    return
+  event.stopPropagation()
+}
+
 function dragResult(event: DragEvent): void {
   const url = new URL(asset.url, window.location.href).href
   event.dataTransfer?.setData('text/uri-list', url)
@@ -97,58 +107,65 @@ function onThumbKeydown(event: KeyboardEvent): void {
       class="relative overflow-hidden rounded-lg bg-accent"
       :style="frameStyle"
     >
-      <SliderRoot
-        v-model="sliderValue"
-        :min="0"
-        :max="100"
-        :step="1"
-        thumb-alignment="overflow"
-        data-testid="reply-compare-slider"
-        class="absolute inset-0 cursor-ew-resize touch-pan-y select-none"
+      <div
+        class="absolute inset-0"
+        @pointerdown.capture="keepTouchScroll"
+        @pointermove.capture="keepTouchScroll"
+        @pointerup.capture="keepTouchScroll"
       >
-        <img
-          :src="asset.url"
-          :alt="name"
-          data-testid="reply-compare-after"
-          draggable="false"
-          class="pointer-events-none absolute inset-0 size-full object-fill"
-          @load="readNaturalSize"
-          @error="emit('unavailable')"
-        />
-        <img
-          :src="beforeUrl"
-          alt=""
-          data-testid="reply-compare-before"
-          draggable="false"
-          :class="
-            cn(
-              'pointer-events-none absolute inset-0 size-full',
-              align === 'cover' ? 'object-cover object-center' : 'object-fill'
-            )
-          "
-          :style="beforeClip"
-          @error="emit('unavailable')"
-        />
-        <SliderThumb
-          :aria-label="
-            t('agent.compare.divider', { name }, { escapeParameter: false })
-          "
-          :aria-valuetext="`${position}%`"
-          class="top-0 bottom-0 flex w-6 justify-center outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-white"
-          @keydown="onThumbKeydown"
+        <SliderRoot
+          v-model="sliderValue"
+          :min="0"
+          :max="100"
+          :step="1"
+          thumb-alignment="overflow"
+          data-testid="reply-compare-slider"
+          class="absolute inset-0 cursor-ew-resize touch-pan-y select-none"
         >
-          <span
-            aria-hidden="true"
-            class="pointer-events-none h-full w-0.5 bg-white shadow-[0_0_2px_rgb(0_0_0/0.6)]"
+          <img
+            :src="asset.url"
+            :alt="name"
+            data-testid="reply-compare-after"
+            draggable="false"
+            class="pointer-events-none absolute inset-0 size-full object-fill"
+            @load="readNaturalSize"
+            @error="emit('unavailable')"
           />
-          <span
-            aria-hidden="true"
-            class="pointer-events-none absolute top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-md"
+          <img
+            :src="beforeUrl"
+            alt=""
+            data-testid="reply-compare-before"
+            draggable="false"
+            :class="
+              cn(
+                'pointer-events-none absolute inset-0 size-full',
+                align === 'cover' ? 'object-cover object-center' : 'object-fill'
+              )
+            "
+            :style="beforeClip"
+            @error="emit('unavailable')"
+          />
+          <SliderThumb
+            :aria-label="
+              t('agent.compare.divider', { name }, { escapeParameter: false })
+            "
+            :aria-valuetext="`${position}%`"
+            class="top-0 bottom-0 flex w-6 justify-center outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-white"
+            @keydown="onThumbKeydown"
           >
-            <i class="icon-[lucide--chevrons-left-right] size-3.5" />
-          </span>
-        </SliderThumb>
-      </SliderRoot>
+            <span
+              aria-hidden="true"
+              class="pointer-events-none h-full w-0.5 bg-white shadow-[0_0_2px_rgb(0_0_0/0.6)]"
+            />
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-md"
+            >
+              <i class="icon-[lucide--chevrons-left-right] size-3.5" />
+            </span>
+          </SliderThumb>
+        </SliderRoot>
+      </div>
 
       <span
         aria-hidden="true"

@@ -24,7 +24,9 @@ import {
   dividerInImage,
   fitScale,
   fittedView,
+  imageToViewportPercent,
   panBy,
+  viewportToImagePercent,
   zoomAt
 } from '@/workbench/extensions/agent/utils/compareViewport'
 
@@ -37,6 +39,7 @@ const { afterUrl, beforeUrl, align, name } = defineProps<{
 
 const open = defineModel<boolean>('open', { default: false })
 const position = defineModel<number>('position', { default: 50 })
+const emit = defineEmits<{ unavailable: [] }>()
 
 const { t } = useI18n()
 
@@ -65,10 +68,6 @@ watch(
   { deep: true }
 )
 
-watch(open, (isOpen) => {
-  if (isOpen) view.value = fittedView(natural.value, viewport.value)
-})
-
 function readNaturalSize(event: Event): void {
   const image = event.target
   if (!(image instanceof HTMLImageElement)) return
@@ -88,8 +87,31 @@ const containerStyle = computed(() => ({
   transformOrigin: '0 0'
 }))
 
+const draggedDivider = ref<number | null>(null)
+const screenPosition = computed(
+  () =>
+    draggedDivider.value ??
+    imageToViewportPercent(position.value, natural.value, viewport.value)
+)
+
+function moveDivider(percent: number): void {
+  draggedDivider.value = percent
+  position.value = viewportToImagePercent(
+    percent,
+    view.value,
+    natural.value,
+    viewport.value
+  )
+}
+
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  view.value = fittedView(natural.value, viewport.value)
+  draggedDivider.value = null
+})
+
 const beforeClip = computed(() => {
-  const dividerX = (position.value / 100) * viewport.value.width
+  const dividerX = (screenPosition.value / 100) * viewport.value.width
   const inside = dividerInImage(
     dividerX,
     view.value,
@@ -100,9 +122,9 @@ const beforeClip = computed(() => {
 })
 
 const sliderValue = computed({
-  get: () => [position.value],
+  get: () => [screenPosition.value],
   set: ([value]) => {
-    if (value !== undefined) position.value = value
+    if (value !== undefined) moveDivider(value)
   }
 })
 
@@ -192,9 +214,8 @@ function onThumbKeydown(event: KeyboardEvent): void {
   if (direction === 0) return
   event.preventDefault()
   event.stopPropagation()
-  position.value = Math.min(
-    100,
-    Math.max(0, position.value + direction * KEY_STEP)
+  moveDivider(
+    Math.min(100, Math.max(0, screenPosition.value + direction * KEY_STEP))
   )
 }
 </script>
@@ -247,6 +268,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
               draggable="false"
               class="pointer-events-none absolute inset-0 size-full object-fill"
               @load="readNaturalSize"
+              @error="emit('unavailable')"
             />
             <img
               :src="beforeUrl"
@@ -262,6 +284,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
                 )
               "
               :style="beforeClip"
+              @error="emit('unavailable')"
             />
           </div>
 
@@ -277,7 +300,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
               :aria-label="
                 t('agent.compare.divider', { name }, { escapeParameter: false })
               "
-              :aria-valuetext="`${Math.round(position)}%`"
+              :aria-valuetext="`${Math.round(screenPosition)}%`"
               class="pointer-events-auto top-0 bottom-0 flex w-8 cursor-ew-resize justify-center outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-white"
               @keydown="onThumbKeydown"
             >

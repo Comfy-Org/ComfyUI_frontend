@@ -43,22 +43,23 @@ class FixedResizeObserver {
   disconnect() {}
 }
 
-function renderLightbox(align: 'exact' | 'cover' = 'exact') {
+function renderLightbox({ position = 50 } = {}) {
   const onOpen = vi.fn()
   const onPosition = vi.fn()
-  render(AgentCompareLightbox, {
+  const { emitted } = render(AgentCompareLightbox, {
     props: {
       open: true,
       afterUrl: '/api/view?filename=up.png&type=output',
       beforeUrl: '/api/view?filename=photo.png&type=input',
-      align,
+      align: 'exact',
       name: 'up.png',
+      position,
       'onUpdate:open': onOpen,
       'onUpdate:position': onPosition
     },
     global: { plugins: [i18n] }
   })
-  return { onOpen, onPosition }
+  return { emitted, onOpen, onPosition }
 }
 
 async function loadAfter(width = 2000, height = 1000) {
@@ -89,14 +90,48 @@ function wheel(
 
 function pointer(
   target: HTMLElement,
-  type: 'pointerdown' | 'pointermove' | 'pointerup',
-  point: { clientX: number; clientY: number }
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'lostpointercapture',
+  {
+    pointerId = 1,
+    button = 0,
+    ...point
+  }: {
+    clientX: number
+    clientY: number
+    pointerId?: number
+    button?: number
+  }
 ) {
-  return dispatch(
-    target,
-    new PointerEvent(type, { bubbles: true, pointerId: 1 }),
-    point
+  return dispatch(target, new PointerEvent(type, { bubbles: true }), {
+    ...point,
+    pointerId,
+    button
+  })
+}
+
+async function zoomedViewport() {
+  await loadAfter(1000, 1000)
+  const viewport = screen.getByTestId('agent-compare-viewport')
+  await wheel(viewport, {
+    deltaY: -Math.log(2) / 0.002,
+    clientX: 500,
+    clientY: 500
+  })
+  vi.advanceTimersByTime(1)
+  return viewport
+}
+
+function renderedTransform(): number[] {
+  return (transformElement().style.transform.match(/-?[\d.]+/g) ?? []).map(
+    Number
   )
+}
+
+function expectTransform(x: number, y: number, scale: number) {
+  const [actualX, actualY, actualScale] = renderedTransform()
+  expect(actualX).toBeCloseTo(x)
+  expect(actualY).toBeCloseTo(y)
+  expect(actualScale).toBeCloseTo(scale)
 }
 
 function transformElement(): HTMLElement {
@@ -161,6 +196,78 @@ describe('AgentCompareLightbox', () => {
       'translate(-100px, -50px)'
     )
   })
+
+  it('zooms about the starting midpoint of an asymmetric pinch', async () => {
+    renderLightbox()
+    const viewport = await zoomedViewport()
+    const first = { pointerId: 1, clientX: 400, clientY: 500 }
+    const second = { pointerId: 2, clientX: 600, clientY: 500 }
+
+    await pointer(viewport, 'pointerdown', first)
+    await pointer(viewport, 'pointerdown', second)
+    await pointer(viewport, 'pointermove', { ...second, clientX: 700 })
+
+    expectTransform(-950, -1000, 3)
+  })
+
+  it('does not pan on a right-button drag', async () => {
+    renderLightbox()
+    const viewport = await zoomedViewport()
+
+    await pointer(viewport, 'pointerdown', {
+      button: 2,
+      clientX: 500,
+      clientY: 500
+    })
+    await pointer(viewport, 'pointermove', { clientX: 400, clientY: 450 })
+
+    expectTransform(-500, -500, 2)
+  })
+
+  it('stops panning once pointer capture is lost', async () => {
+    renderLightbox()
+    const viewport = await zoomedViewport()
+
+    await pointer(viewport, 'pointerdown', { clientX: 500, clientY: 500 })
+    await pointer(viewport, 'lostpointercapture', {
+      clientX: 500,
+      clientY: 500
+    })
+    await pointer(viewport, 'pointermove', { clientX: 400, clientY: 450 })
+
+    expectTransform(-500, -500, 2)
+  })
+
+  it('opens a tile divider at the same place on a letterboxed image', async () => {
+    renderLightbox({ position: 20 })
+    await loadAfter(1000, 2000)
+
+    await waitFor(() =>
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '35')
+    )
+    expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
+      'inset(0 800px 0 0)'
+    )
+  })
+
+  it('reports a moved divider as a share of the image width', async () => {
+    const { onPosition } = renderLightbox({ position: 20 })
+    await loadAfter(1000, 2000)
+    screen.getByRole('slider').focus()
+
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onPosition).toHaveBeenLastCalledWith(30)
+  })
+
+  it.for(['agent-compare-after', 'agent-compare-before'])(
+    'reports itself unavailable when %s fails to load',
+    async (testId) => {
+      const { emitted } = renderLightbox()
+      await fireEvent.error(await screen.findByTestId(testId))
+      expect(emitted('unavailable')).toHaveLength(1)
+    }
+  )
 
   it('clips Before at the screen-space divider', async () => {
     renderLightbox()

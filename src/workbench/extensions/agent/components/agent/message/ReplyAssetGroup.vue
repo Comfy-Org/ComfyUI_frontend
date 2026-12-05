@@ -31,7 +31,6 @@ import {
   AGENT_TURN_COMPARE_PAIRS,
   useBoundComparePairs
 } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
-import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import type {
   ReplyAsset,
   ReplyVisualAsset as ReplyVisualAssetData
@@ -46,10 +45,7 @@ import ReplyAudioAssetGroup from './ReplyAudioAssetGroup.vue'
 import ReplyCompareAsset from './ReplyCompareAsset.vue'
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
 
-const { assets, comparePairs } = defineProps<{
-  assets: ReplyAsset[]
-  comparePairs?: readonly ComparePair[]
-}>()
+const { assets } = defineProps<{ assets: ReplyAsset[] }>()
 
 const { t } = useI18n()
 
@@ -94,9 +90,10 @@ const unavailableUrls = ref(new Set<string>())
 const injectedComparePairs = inject(AGENT_TURN_COMPARE_PAIRS, () => [])
 const { boundCompareFor } = useBoundComparePairs(
   () => assets,
-  () => comparePairs ?? toValue(injectedComparePairs)
+  () => toValue(injectedComparePairs)
 )
 const compareFailedUrls = ref(new Set<string>())
+const inspectedCompareUrl = ref<string | null>(null)
 
 function compareFor(asset: ReplyVisualAssetData): BoundCompare | null {
   if (compareFailedUrls.value.has(asset.url)) return null
@@ -105,6 +102,7 @@ function compareFor(asset: ReplyVisualAssetData): BoundCompare | null {
 
 function markCompareFailed(asset: ReplyVisualAssetData): void {
   compareFailedUrls.value = new Set(compareFailedUrls.value).add(asset.url)
+  if (inspectedCompareUrl.value === asset.url) inspectedCompareUrl.value = null
 }
 
 const visibleTiles = computed(() =>
@@ -112,7 +110,6 @@ const visibleTiles = computed(() =>
 )
 
 const comparePositions = ref<Record<string, number>>({})
-const inspectedCompareUrl = ref<string | null>(null)
 const inspectedCompare = computed(() => {
   const asset = visual.value.find(
     (candidate) => candidate.url === inspectedCompareUrl.value
@@ -530,6 +527,7 @@ function inspect(asset: ReplyVisualAssetData): void {
       :align="inspectedCompare.pair.align"
       :name="inspectedCompare.asset.label ?? inspectedCompare.asset.filename"
       @update:open="closeCompare"
+      @unavailable="markCompareFailed(inspectedCompare.asset)"
     />
 
     <MediaLightbox

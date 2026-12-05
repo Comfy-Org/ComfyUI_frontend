@@ -394,6 +394,16 @@ describe('classifyAssetUrl', () => {
     }
   )
 
+  it('keeps the compare location on a configured API origin', () => {
+    const route = (path: string) => `https://api.example.test/prefix/api${path}`
+    vi.spyOn(api, 'apiURL').mockImplementation(route)
+    vi.spyOn(api, 'fileURL').mockImplementation(route)
+
+    expect(
+      classifyAssetUrl(route('/view?filename=a.png&type=output'))
+    ).toMatchObject({ subfolder: '', type: 'output' })
+  })
+
   it('leaves subfolder and type unset on a non-/view url', () => {
     const asset = classifyAssetUrl('https://x.com/media/a.png?type=output')
     expect(asset).not.toHaveProperty('subfolder')

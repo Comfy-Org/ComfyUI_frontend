@@ -96,3 +96,35 @@ export function dividerInImage(
   const local = (dividerX - view.x) / scale
   return Math.min(natural.width, Math.max(0, local))
 }
+
+/**
+ * Viewport position, in percent, of a divider sitting at `percent` of the
+ * fitted image's width.
+ */
+export function imageToViewportPercent(
+  percent: number,
+  natural: Size,
+  viewport: Size
+): number {
+  if (natural.width <= 0 || viewport.width <= 0) return percent
+  const view = fittedView(natural, viewport)
+  const width = natural.width * fitScale(natural, viewport)
+  return ((view.x + (percent / 100) * width) / viewport.width) * 100
+}
+
+/**
+ * Percent of the image width under a divider at `percent` of the viewport width,
+ * clamped to the image.
+ */
+export function viewportToImagePercent(
+  percent: number,
+  view: CompareView,
+  natural: Size,
+  viewport: Size
+): number {
+  if (natural.width <= 0 || viewport.width <= 0) return percent
+  const dividerX = (percent / 100) * viewport.width
+  return (
+    (dividerInImage(dividerX, view, natural, viewport) / natural.width) * 100
+  )
+}

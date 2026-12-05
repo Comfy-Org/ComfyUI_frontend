@@ -1,17 +1,29 @@
-export function installStoryViewRoute(
-  files: Record<string, string>,
+interface StoryViewRoute {
+  files: Record<string, string>
   lastModified: string
-): () => void {
-  function fixtureFor(value: string): string | undefined {
-    try {
-      const url = new URL(value, window.location.origin)
-      if (!url.pathname.endsWith('/view')) return undefined
-      return files[url.searchParams.get('filename') ?? '']
-    } catch {
-      return undefined
-    }
-  }
+}
 
+const routes = new Set<StoryViewRoute>()
+let unpatch: (() => void) | undefined
+
+function routeFor(
+  value: string
+): { fixture: string; lastModified: string } | undefined {
+  try {
+    const url = new URL(value, window.location.origin)
+    if (!url.pathname.endsWith('/view')) return undefined
+    const filename = url.searchParams.get('filename') ?? ''
+    for (const { files, lastModified } of routes) {
+      const fixture = files[filename]
+      if (fixture) return { fixture, lastModified }
+    }
+    return undefined
+  } catch {
+    return undefined
+  }
+}
+
+function patchGlobals(): () => void {
   const srcDescriptor = Object.getOwnPropertyDescriptor(
     HTMLImageElement.prototype,
     'src'
@@ -21,7 +33,7 @@ export function installStoryViewRoute(
     Object.defineProperty(HTMLImageElement.prototype, 'src', {
       ...srcDescriptor,
       set(this: HTMLImageElement, value: string) {
-        setSrc.call(this, fixtureFor(value) ?? value)
+        setSrc.call(this, routeFor(value)?.fixture ?? value)
       }
     })
   }
@@ -34,11 +46,12 @@ export function installStoryViewRoute(
         : input instanceof URL
           ? input.href
           : input.url
-    if (init?.method === 'HEAD' && fixtureFor(href)) {
+    const route = init?.method === 'HEAD' ? routeFor(href) : undefined
+    if (route) {
       return Promise.resolve(
         new Response(null, {
           status: 200,
-          headers: { 'Last-Modified': lastModified }
+          headers: { 'Last-Modified': route.lastModified }
         })
       )
     }
@@ -50,5 +63,25 @@ export function installStoryViewRoute(
       Object.defineProperty(HTMLImageElement.prototype, 'src', srcDescriptor)
     }
     window.fetch = fetch
+  }
+}
+
+/**
+ * Serves fixture files on `/view` while at least one story is mounted; the
+ * globals are patched once and restored after the last cleanup, in any order.
+ */
+export function installStoryViewRoute(
+  files: Record<string, string>,
+  lastModified: string
+): () => void {
+  const route = { files, lastModified }
+  routes.add(route)
+  unpatch ??= patchGlobals()
+
+  return () => {
+    routes.delete(route)
+    if (routes.size) return
+    unpatch?.()
+    unpatch = undefined
   }
 }

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
 import {
@@ -16,6 +18,9 @@ import ReplyAssetGroup from './ReplyAssetGroup.vue'
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn()
+}))
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   findOutputAsset: vi.fn(async () => undefined),
   findServerPreviewUrl: vi.fn(async () => null),
@@ -43,22 +48,34 @@ const unrelated = asset('filename=other.png&subfolder=&type=output')
 
 function renderGroup(
   assets: ReplyAsset[],
-  { pairs, provided }: { pairs?: ComparePair[]; provided?: ComparePair[] } = {}
+  { pairs = [] }: { pairs?: ComparePair[] } = {}
 ) {
   return render(ReplyAssetGroup, {
-    props: { assets, ...(pairs ? { comparePairs: pairs } : {}) },
+    props: { assets },
     global: {
       plugins: [i18n],
-      provide: provided ? { [AGENT_TURN_COMPARE_PAIRS]: provided } : {},
+      provide: { [AGENT_TURN_COMPARE_PAIRS]: pairs },
       stubs: {
         MediaLightbox: { template: '<div data-testid="lightbox" />' },
         AgentCompareLightbox: {
           props: ['afterUrl', 'beforeUrl', 'align'],
-          template:
-            '<div data-testid="compare-lightbox" :data-after="afterUrl" :data-before="beforeUrl" />'
+          emits: ['unavailable'],
+          template: `<div data-testid="compare-lightbox" :data-after="afterUrl" :data-before="beforeUrl">
+            <button @click="$emit('unavailable')">fail inspector image</button>
+          </div>`
         }
       }
     }
+  })
+}
+
+const BEFORE_JOB = 'Fri, 04 Dec 2026 09:00:00 GMT'
+const AFTER_JOB = 'Fri, 04 Dec 2026 11:00:00 GMT'
+
+function headResponse(status: number, modified?: string): Response {
+  return new Response(null, {
+    status,
+    headers: modified ? { 'Last-Modified': modified } : {}
   })
 }
 
@@ -88,11 +105,6 @@ describe('ReplyAssetGroup compare pairs', () => {
     expect(screen.getAllByTestId('reply-image-preview')).toHaveLength(1)
   })
 
-  it('reads the turn pairs from the injected turn context', () => {
-    renderGroup([upscaled], { provided: [pair] })
-    expect(screen.getByTestId('reply-compare-asset')).toBeInTheDocument()
-  })
-
   it('renders exactly as today when the turn declared no pairs', () => {
     const fetchApi = vi.spyOn(api, 'fetchApi')
     renderGroup([upscaled, unrelated])
@@ -112,6 +124,21 @@ describe('ReplyAssetGroup compare pairs', () => {
     const lightbox = screen.getByTestId('compare-lightbox')
     expect(lightbox).toHaveAttribute('data-after', upscaled.url)
     expect(screen.queryByTestId('lightbox')).toBeNull()
+  })
+
+  it('closes the inspector for a plain tile when its image fails', async () => {
+    renderGroup([upscaled], { pairs: [pair] })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Inspect before and after' })
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'fail inspector image' })
+    )
+
+    expect(screen.queryByTestId('compare-lightbox')).toBeNull()
+    expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+    expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
   })
 
   it('opens the result alone in the usual viewer from Open result', async () => {
@@ -190,7 +217,63 @@ describe('ReplyAssetGroup compare pairs', () => {
       }
     )
 
-    it('checks each Before once across renders', async () => {
+    it.for([
+      [
+        'fresh, then overwritten',
+        () => Promise.resolve(headResponse(200, BEFORE_JOB)),
+        () => Promise.resolve(headResponse(200, AFTER_JOB)),
+        false
+      ],
+      [
+        'a rejected request, then fresh',
+        () => Promise.reject(new Error('offline')),
+        () => Promise.resolve(headResponse(200, BEFORE_JOB)),
+        true
+      ],
+      [
+        'a 503, then fresh',
+        () => Promise.resolve(headResponse(503)),
+        () => Promise.resolve(headResponse(200, BEFORE_JOB)),
+        true
+      ]
+    ] as const)(
+      'asks again on the next mount: %s',
+      async ([, firstAnswer, nextAnswer, compares]) => {
+        const fetchApi = vi
+          .spyOn(api, 'fetchApi')
+          .mockImplementationOnce(firstAnswer)
+          .mockImplementationOnce(nextAnswer)
+        const first = renderGroup([upscaled], { pairs: [pair] })
+        await new Promise((resolve) => setTimeout(resolve))
+        first.unmount()
+
+        renderGroup([upscaled], { pairs: [pair] })
+        await new Promise((resolve) => setTimeout(resolve))
+
+        expect(fetchApi).toHaveBeenCalledTimes(2)
+        expect(screen.queryByTestId('reply-compare-asset') !== null).toBe(
+          compares
+        )
+      }
+    )
+
+    it('reports a rejected freshness request', async () => {
+      const error = new Error('offline')
+      vi.spyOn(api, 'fetchApi').mockRejectedValue(error)
+
+      renderGroup([upscaled], { pairs: [pair] })
+
+      await waitFor(() =>
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+          surface: 'agent',
+          errorType: 'failure_checking_agent_compare_input_freshness',
+          level: 'warning'
+        })
+      )
+      expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
+    })
+
+    it('shares one in-flight check between concurrent mounts', async () => {
       const fetchApi = lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
       renderGroup([upscaled], { pairs: [pair] })
       renderGroup([upscaled], { pairs: [pair] })

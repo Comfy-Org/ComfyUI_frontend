@@ -69,6 +69,14 @@ describe('bindComparePair', () => {
     ).toEqual(declared)
   })
 
+  it('binds nothing when two jobs claim the same paths', () => {
+    const rerun = pair({
+      job_id: 'job-2',
+      job_started_at: '2026-12-04T10:05:00Z'
+    })
+    expect(bindComparePair(upscaled, [pair(), rerun])).toBeNull()
+  })
+
   it("binds nothing for another origin's /view url", () => {
     const foreign = classifyAssetUrl(
       'https://x.com/view?filename=up_00001_.png&subfolder=&type=output'

@@ -41,8 +41,11 @@ semantics.**
   both line up in a chat column or a grid cell.
 - **Interaction**: the tile is drag-only (no hover-to-move) with
   `touch-action: pan-y`, a reka-ui slider thumb (←/→ 5%, Home/End), and a
-  separate Inspect button. The lightbox puts both images in one transformed
-  container (wheel/pinch 1–8×, pan) with a screen-space divider.
+  separate Inspect button. On touch only the thumb moves the divider, because
+  reka jumps on pointerdown, before the browser can claim a scroll. The
+  lightbox puts both images in one transformed container (wheel/pinch 1–8×,
+  pan) with a screen-space divider. The shared position is a share of the image
+  width; the lightbox converts it to and from viewport space.
 - **Fail closed**: no pair, an ambiguous pair, a stale Local input, or a failed
   image load renders today's plain tile.
 

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 
 import { i18n } from '@/i18n'
 import {
@@ -34,25 +35,12 @@ const pair: ComparePair = {
 
 const reply = '![up.png](/api/view?filename=up.png&subfolder=&type=output)'
 
-function liveMessage(comparePairs: unknown): AssistantMessage {
-  const message = createAssistantMessage(toTurnId('t1'))
+function liveTurn() {
+  const message = reactive(createAssistantMessage(toTurnId('t1')))
   const transport = createAgentEventTransport(message, () => {})
   const ids = { message_id: 't1', thread_id: 'thread-1' }
-  for (const frame of [
-    {
-      type: 'agent_tool_call',
-      data: {
-        ...ids,
-        tool_call_id: 'c1',
-        tool_name: 'wait_for_job',
-        status: 'success',
-        compare_pairs: comparePairs
-      }
-    },
-    { type: 'agent_message_delta', data: { ...ids, delta: reply } },
-    { type: 'agent_message_done', data: ids }
-  ]) {
-    const event = zAgentWsEvent.parse(frame)
+  function send(type: string, data: object = {}) {
+    const event = zAgentWsEvent.parse({ type, data: { ...ids, ...data } })
     assert(
       event.type === 'agent_tool_call' ||
         event.type === 'agent_message_delta' ||
@@ -60,7 +48,26 @@ function liveMessage(comparePairs: unknown): AssistantMessage {
     )
     transport.ingest(event)
   }
-  return message
+  return {
+    message,
+    sendReply: () => send('agent_message_delta', { delta: reply }),
+    sendPairs: (comparePairs: unknown) =>
+      send('agent_tool_call', {
+        tool_call_id: 'c1',
+        tool_name: 'wait_for_job',
+        status: 'success',
+        compare_pairs: comparePairs
+      }),
+    finish: () => send('agent_message_done')
+  }
+}
+
+function liveMessage(comparePairs: unknown): AssistantMessage {
+  const turn = liveTurn()
+  turn.sendPairs(comparePairs)
+  turn.sendReply()
+  turn.finish()
+  return turn.message
 }
 
 function restoredMessage(comparePairs: unknown): AssistantMessage {
@@ -90,6 +97,26 @@ function restoredMessage(comparePairs: unknown): AssistantMessage {
   assert(message)
   return message
 }
+
+describe('AgentMessage compare pairs while a reply streams', () => {
+  it('turns the mounted reply image into a slider when its pair arrives', async () => {
+    const turn = liveTurn()
+    turn.sendReply()
+    render(AgentMessage, {
+      props: { message: turn.message },
+      global: { plugins: [i18n] }
+    })
+    expect(
+      await screen.findByRole('img', { name: 'up.png' })
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+
+    turn.sendPairs([pair])
+    turn.finish()
+
+    expect(await screen.findByTestId('reply-compare-asset')).toBeInTheDocument()
+  })
+})
 
 describe.for([
   ['a live turn', liveMessage],
