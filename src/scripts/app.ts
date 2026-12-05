@@ -62,7 +62,10 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
-import type { WorkflowOpenSource } from '@comfyorg/telemetry/types'
+import type {
+  DroppedFileKind,
+  WorkflowOpenSource
+} from '@comfyorg/telemetry/types'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
@@ -244,6 +247,17 @@ interface GraphActivationOptions {
 interface HandleFileOptions extends GraphActivationOptions {
   deferWarnings?: boolean
   onNodeCreated?: (node: LGraphNode) => void
+  /** Alt/Option was held when the file was dropped. */
+  altHeld?: boolean
+}
+
+function droppedFileKind(file: File): DroppedFileKind {
+  if (hasImageType(file)) return 'image'
+  if (hasVideoType(file)) return 'video'
+  if (hasAudioType(file)) return 'audio'
+  if (file.type === 'application/json' || /\.json$/i.test(file.name))
+    return 'json'
+  return 'other'
 }
 
 function reportActiveWorkflowIfCurrent(
@@ -704,6 +718,7 @@ export class ComfyApp implements IComfyApp {
           const createdNodes: LGraphNode[] = []
           const handleFileOptions: HandleFileOptions = {
             deferWarnings: true,
+            altHeld: event.altKey,
             onNodeCreated: (node: LGraphNode) => createdNodes.push(node),
             [dropActivationCollector]: (workflow: ComfyWorkflow) => {
               activatedByDrop = workflow
@@ -1421,6 +1436,7 @@ export class ComfyApp implements IComfyApp {
       checkForRerouteMigration = false,
       openSource,
       shareId,
+      fileDrop,
       deferWarnings = false,
       opening,
       skipAssetScans = false,
@@ -1771,7 +1787,10 @@ export class ComfyApp implements IComfyApp {
           ),
           missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
           open_source: openSource ?? 'unknown',
-          ...(effectiveShareId ? { share_id: effectiveShareId } : {})
+          ...(effectiveShareId ? { share_id: effectiveShareId } : {}),
+          ...(fileDrop
+            ? { file_kind: fileDrop.fileKind, alt_held: fileDrop.altHeld }
+            : {})
         }
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
@@ -2037,6 +2056,12 @@ export class ComfyApp implements IComfyApp {
             fileName,
             {
               openSource,
+              ...(openSource === 'file_drop' && {
+                fileDrop: {
+                  fileKind: droppedFileKind(file),
+                  altHeld: options?.altHeld === true
+                }
+              }),
               deferWarnings: options?.deferWarnings,
               ...forwardActivationOptions(options)
             }
