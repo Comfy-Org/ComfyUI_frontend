@@ -294,12 +294,6 @@ heldConsentReadTest.describe(
   }
 )
 
-/**
- * Closing the panel in another tab is the same answer. That tab saves it to
- * shared storage and this tab only hears a `storage` event, never its own
- * `close()`, so a startup offer held here must still stay closed.
- * Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24911#discussion_r4810452978
- */
 heldConsentReadTest.describe(
   'Late automatic consent offer after a close in another tab',
   { tag: ['@cloud', '@ui'] },
@@ -332,9 +326,6 @@ heldConsentReadTest.describe(
         await heldConsentReadTest.step(
           'Another tab closes the panel and saves the answer',
           async () => {
-            // A same-origin tab writes exactly what `agentPanelStore.close()`
-            // saves, in the same order; the browser delivers real `storage`
-            // events to this tab.
             const otherTab = await page.context().newPage()
             const otherTabUrl = `${new URL(page.url()).origin}/__other-agent-tab`
             await otherTab.route(otherTabUrl, (route) =>

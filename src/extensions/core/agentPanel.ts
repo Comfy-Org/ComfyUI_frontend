@@ -188,14 +188,6 @@ export function registerAgentPanelExtension(): void {
 
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
-      // A close or Skip on this page answers the startup offer for the scope
-      // it happened in, so a held or late offer for that scope stays closed.
-      // Another account or workspace signing in still gets its own offer.
-      // An answer given while the scope is still resolving belongs to the
-      // scope that resolves next, not to every later scope. Before auth
-      // initializes, `signed-out` is a placeholder rather than a real scope;
-      // while a signed-in account's workspace resolves, the answer belongs to
-      // that account, so a sign-out drops it instead of handing it on.
       const scopesEndedThisPage = new Set<string>()
       let endedBeforeScopeResolved: 'any' | 'signed-in' | null = null
       const resolvedScope = (): string | null =>
@@ -209,7 +201,6 @@ export function registerAgentPanelExtension(): void {
             : 'any'
       }
       tryOnScopeDispose(onAutomaticPanelOpensEnded(endStartupOfferForThisScope))
-      // Another tab saving the answer is the same user answering here too.
       useEventListener(window, 'storage', (event) => {
         if (isAutomaticPanelOpensEndedEvent(event))
           endStartupOfferForThisScope()

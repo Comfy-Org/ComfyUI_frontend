@@ -590,7 +590,6 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
     })
 
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24911#discussion_r4810452971
     it('binds a close made before auth initializes to the account that signs in', async () => {
       currentUser.value = null
       isAuthInitialized.value = false
@@ -612,7 +611,6 @@ describe('AgentPanel extension flag gate', () => {
       )
     })
 
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24911#discussion_r4810452971
     it('drops a close made while the workspace resolved once that account signs out', async () => {
       Object.assign(workspaceStore, { activeWorkspaceId: null })
       Object.assign(consentStore, { identity: null })
