@@ -320,18 +320,27 @@ export function readKeptBuild(): FollowedBuild | null {
   return parsed.data
 }
 
-export function readBrowserBuilds(): FollowedBuild[] {
-  const outcome = safeLocalStorage.read(BROWSER_BUILDS_KEY)
-  if (!outcome.ok || outcome.value === null) return []
-  let kept: unknown
+function readStored(storage: typeof safeSessionStorage, key: string): unknown {
+  const outcome = storage.read(key)
+  if (!outcome.ok || outcome.value === null) return null
   try {
-    kept = JSON.parse(outcome.value)
+    return JSON.parse(outcome.value)
   } catch {
-    return []
+    return null
   }
-  const parsed = z.array(zKeptBuild).safeParse(kept)
+}
+
+function readFreshBuilds(
+  storage: typeof safeSessionStorage,
+  key: string
+): FollowedBuild[] {
+  const parsed = z.array(zKeptBuild).safeParse(readStored(storage, key))
   if (!parsed.success) return []
   return parsed.data.filter((build) => !isStale(build))
+}
+
+export function readBrowserBuilds(): FollowedBuild[] {
+  return readFreshBuilds(safeLocalStorage, BROWSER_BUILDS_KEY)
 }
 
 function keepBrowserBuilds(builds: FollowedBuild[]): void {
@@ -389,17 +398,7 @@ export function keepParked(builds: FollowedBuild[]): void {
 }
 
 export function readParked(): FollowedBuild[] {
-  const outcome = safeSessionStorage.read(KEPT_PARKED_KEY)
-  if (!outcome.ok || outcome.value === null) return []
-  let kept: unknown
-  try {
-    kept = JSON.parse(outcome.value)
-  } catch {
-    return []
-  }
-  const parsed = z.array(zKeptBuild).safeParse(kept)
-  if (!parsed.success) return []
-  return parsed.data.filter((build) => !isStale(build))
+  return readFreshBuilds(safeSessionStorage, KEPT_PARKED_KEY)
 }
 
 function keepIds(key: string, ids: Iterable<string>): void {
@@ -414,15 +413,9 @@ function keepIds(key: string, ids: Iterable<string>): void {
 }
 
 function readIds(key: string): string[] {
-  const outcome = safeSessionStorage.read(key)
-  if (!outcome.ok || outcome.value === null) return []
-  let kept: unknown
-  try {
-    kept = JSON.parse(outcome.value)
-  } catch {
-    return []
-  }
-  const parsed = z.array(z.string()).safeParse(kept)
+  const parsed = z
+    .array(z.string())
+    .safeParse(readStored(safeSessionStorage, key))
   return parsed.success ? parsed.data : []
 }
 
