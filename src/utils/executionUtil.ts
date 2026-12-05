@@ -1,11 +1,13 @@
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
-  LGraphEventMode
+  LGraphEventMode,
+  LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ComfyApiWorkflow,
@@ -14,6 +16,7 @@ import type {
 
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
+import { collectAllNodes } from './graphTraversalUtil'
 import { compressWidgetInputSlots } from './litegraphUtil'
 
 type ExportedWidgetValueWrapper = {
@@ -45,6 +48,216 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
     return value.__value__
   }
   return value
+}
+
+type PromptNode = Pick<ComfyApiWorkflow[string], 'class_type' | 'inputs'>
+type Prompt = Record<string, PromptNode>
+type Link = [string | number, number]
+
+const BRANCH_NODE_TYPE = 'BranchNode'
+const LOOP_BOUNDARY_TYPES = new Set(['StartLoop', 'EndLoop'])
+
+function isLink(value: unknown): value is Link {
+  return (
+    Array.isArray(value) && value.length === 2 && typeof value[1] === 'number'
+  )
+}
+
+function pickedBranchInput(node: PromptNode): string | undefined {
+  if (node.class_type !== BRANCH_NODE_TYPE) return undefined
+  const names = unwrapExportedWidgetValue(node.inputs.branch_names)
+  if (!Array.isArray(names)) return undefined
+  const index = names.indexOf(node.inputs.branch)
+  return index < 0 ? undefined : `autogrow.branch${index}`
+}
+
+function unpickedBranchInputs(prompt: Prompt): Map<string, string[]> {
+  const cut = new Map<string, string[]>()
+  for (const [id, node] of Object.entries(prompt)) {
+    const picked = pickedBranchInput(node)
+    if (!picked) continue
+    const names = Object.entries(node.inputs)
+      .filter(
+        ([name, value]) =>
+          name.startsWith('autogrow.') && name !== picked && isLink(value)
+      )
+      .map(([name]) => name)
+    if (names.length) cut.set(id, names)
+  }
+  return cut
+}
+
+function reachedFromOutputs(
+  prompt: Prompt,
+  outputs: ReadonlySet<string>,
+  cut: ReadonlyMap<string, readonly string[]>
+): Set<string> {
+  const reached = new Set<string>()
+  const pending = [...outputs].filter((id) => Object.hasOwn(prompt, id))
+  for (const id of pending) {
+    if (reached.has(id)) continue
+    reached.add(id)
+    for (const [name, value] of Object.entries(prompt[id].inputs)) {
+      if (!isLink(value) || cut.get(id)?.includes(name)) continue
+      const origin = String(value[0])
+      if (Object.hasOwn(prompt, origin)) pending.push(origin)
+    }
+  }
+  return reached
+}
+
+/** None when the prompt holds a StartLoop or EndLoop node. */
+export function findUnpickedBranchNodes(
+  prompt: Prompt,
+  outputs: ReadonlySet<string>
+): Set<string> {
+  const nodes = Object.values(prompt)
+  if (nodes.some((node) => LOOP_BOUNDARY_TYPES.has(node.class_type))) {
+    return new Set()
+  }
+  const cut = unpickedBranchInputs(prompt)
+  if (!cut.size) return new Set()
+  const kept = reachedFromOutputs(prompt, outputs, cut)
+  return new Set(
+    [...reachedFromOutputs(prompt, outputs, new Map())].filter(
+      (id) => !kept.has(id)
+    )
+  )
+}
+
+function isInactiveMode(mode: LGraphEventMode): boolean {
+  return mode === LGraphEventMode.NEVER || mode === LGraphEventMode.BYPASS
+}
+
+function collectExecutableNodes(
+  graph: LGraph
+): Map<ExecutionId, ExecutableLGraphNode> {
+  const nodeDtoMap = new Map<ExecutionId, ExecutableLGraphNode>()
+  for (const node of graph.computeExecutionOrder(false)) {
+    const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
+      node,
+      [],
+      nodeDtoMap
+    )
+
+    nodeDtoMap.set(dto.id, dto)
+
+    if (isInactiveMode(node.mode)) continue
+
+    for (const innerNode of dto.getInnerNodes()) {
+      nodeDtoMap.set(innerNode.id, innerNode)
+    }
+  }
+  return nodeDtoMap
+}
+
+function wrapArrayValue(value: unknown): unknown {
+  return Array.isArray(value) ? { __value__: value } : value
+}
+
+function resolvedInputs(node: ExecutableLGraphNode): Record<string, unknown> {
+  const inputs: Record<string, unknown> = {}
+  for (const [i, input] of node.inputs.entries()) {
+    const resolved = node.resolveInput(i)
+    if (!resolved) continue
+    inputs[input.name] = resolved.widgetInfo
+      ? wrapArrayValue(resolved.widgetInfo.value)
+      : [resolved.origin_id, resolved.origin_slot]
+  }
+  return inputs
+}
+
+function branchWidgetValues(
+  node: ExecutableLGraphNode
+): Record<string, unknown> {
+  if (node.comfyClass !== BRANCH_NODE_TYPE) return {}
+  return Object.fromEntries(
+    (node.widgets ?? []).map((widget) => [
+      widget.name,
+      wrapArrayValue(widget.value)
+    ])
+  )
+}
+
+function isOutputClass(classType: string | undefined): boolean {
+  if (!classType) return false
+  return !!LiteGraph.registered_node_types[classType]?.nodeData?.output_node
+}
+
+export interface BranchPrunedNodes {
+  executionIds: Set<string>
+  nodes: Set<LGraphNode>
+  queuedIds: Set<string>
+  pathsByNode: Map<LGraphNode, string[]>
+}
+
+function executionPathsByNode(
+  nodes: Iterable<ExecutableLGraphNode>
+): Map<LGraphNode, string[]> {
+  const paths = new Map<LGraphNode, string[]>()
+  for (const node of nodes) {
+    if (!(node instanceof ExecutableNodeDTO)) continue
+    paths.set(node.node, [...(paths.get(node.node) ?? []), node.id])
+  }
+  return paths
+}
+
+function graphNodesOnlyIn(
+  nodes: ExecutableLGraphNode[],
+  executionIds: ReadonlySet<string>
+): Set<LGraphNode> {
+  const kept = new Set<LGraphNode>()
+  const pruned = new Set<LGraphNode>()
+  for (const node of nodes) {
+    if (!(node instanceof ExecutableNodeDTO)) continue
+    if (executionIds.has(node.id)) pruned.add(node.node)
+    else kept.add(node.node)
+  }
+  return new Set([...pruned].filter((node) => !kept.has(node)))
+}
+
+/** Empty when the graph can't be resolved. */
+export function findBranchPrunedNodes(graph: LGraph): BranchPrunedNodes {
+  const none = {
+    executionIds: new Set<string>(),
+    nodes: new Set<LGraphNode>(),
+    queuedIds: new Set<string>(),
+    pathsByNode: new Map<LGraphNode, string[]>()
+  }
+  const hasBranch = (node: { comfyClass?: string }) =>
+    node.comfyClass === BRANCH_NODE_TYPE
+  if (!collectAllNodes(graph, hasBranch).length) return none
+  try {
+    const allNodes = [...collectExecutableNodes(graph).values()]
+    const nodes = allNodes.filter(
+      (node) => !node.isVirtualNode && !isInactiveMode(node.mode)
+    )
+    const prompt = Object.fromEntries(
+      nodes.map((node) => [
+        node.id,
+        {
+          class_type: node.comfyClass ?? '',
+          inputs: { ...branchWidgetValues(node), ...resolvedInputs(node) }
+        }
+      ])
+    )
+    const outputs = new Set(
+      nodes
+        .filter((node) => isOutputClass(node.comfyClass))
+        .map((node) => node.id)
+    )
+    const executionIds = findUnpickedBranchNodes(prompt, outputs)
+    return {
+      executionIds,
+      nodes: graphNodesOnlyIn(nodes, executionIds),
+      queuedIds: new Set(
+        nodes.map((node) => node.id).filter((id) => !executionIds.has(id))
+      ),
+      pathsByNode: executionPathsByNode(allNodes)
+    }
+  } catch {
+    return none
+  }
 }
 
 /**
@@ -89,39 +302,13 @@ export const graphToPrompt = async (
   workflow.extra ??= {}
   workflow.extra.frontendVersion = __COMFYUI_FRONTEND_VERSION__
 
-  const nodeDtoMap = new Map<ExecutionId, ExecutableLGraphNode>()
-  for (const node of graph.computeExecutionOrder(false)) {
-    const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
-      node,
-      [],
-      nodeDtoMap
-    )
-
-    nodeDtoMap.set(dto.id, dto)
-
-    if (
-      node.mode === LGraphEventMode.NEVER ||
-      node.mode === LGraphEventMode.BYPASS
-    ) {
-      continue
-    }
-
-    for (const innerNode of dto.getInnerNodes()) {
-      nodeDtoMap.set(innerNode.id, innerNode)
-    }
-  }
+  const nodeDtoMap = collectExecutableNodes(graph)
 
   const output: ComfyApiWorkflow = {}
   // Process nodes in order of execution
   for (const node of nodeDtoMap.values()) {
     // Don't serialize muted nodes
-    if (
-      node.isVirtualNode ||
-      node.mode === LGraphEventMode.NEVER ||
-      node.mode === LGraphEventMode.BYPASS
-    ) {
-      continue
-    }
+    if (node.isVirtualNode || isInactiveMode(node.mode)) continue
 
     const inputs: ComfyApiWorkflow[string]['inputs'] = {}
     const { widgets } = node
@@ -150,20 +337,7 @@ export const graphToPrompt = async (
       }
     }
 
-    // Store all node links
-    for (const [i, input] of node.inputs.entries()) {
-      const resolvedInput = node.resolveInput(i)
-      if (!resolvedInput) continue
-
-      // Resolved to an actual widget value rather than a node connection
-      if (resolvedInput.widgetInfo) {
-        const { value } = resolvedInput.widgetInfo
-        inputs[input.name] = Array.isArray(value) ? { __value__: value } : value
-        continue
-      }
-
-      inputs[input.name] = [resolvedInput.origin_id, resolvedInput.origin_slot]
-    }
+    Object.assign(inputs, resolvedInputs(node))
 
     const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(
       node.properties.cnr_id
@@ -190,7 +364,12 @@ export const graphToPrompt = async (
     }
   }
 
-  // Remove inputs connected to removed nodes
+  removeLinksToMissingNodes(output)
+
+  return { workflow: workflow as ComfyWorkflowJSON, output }
+}
+
+function removeLinksToMissingNodes(output: ComfyApiWorkflow): void {
   for (const { inputs } of Object.values(output)) {
     for (const [i, input] of Object.entries(inputs)) {
       if (
@@ -202,6 +381,14 @@ export const graphToPrompt = async (
       }
     }
   }
+}
 
-  return { workflow: workflow as ComfyWorkflowJSON, output }
+export function dropUnpickedBranches(output: ComfyApiWorkflow): void {
+  const nodes = Object.entries(output)
+  if (!nodes.some(([, node]) => node.class_type === BRANCH_NODE_TYPE)) return
+  const outputs = new Set(
+    nodes.filter(([, node]) => isOutputClass(node.class_type)).map(([id]) => id)
+  )
+  for (const id of findUnpickedBranchNodes(output, outputs)) delete output[id]
+  removeLinksToMissingNodes(output)
 }

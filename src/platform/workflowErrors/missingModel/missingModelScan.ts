@@ -35,9 +35,13 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   collectAllNodes,
+  getCandidateActivityExecutionId,
   getExecutionIdByNode,
+  getNodeByExecutionId,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
+import { findBranchPrunedNodes } from '@/utils/executionUtil'
+import type { BranchPrunedNodes } from '@/utils/executionUtil'
 import { resolveComboValues } from '@/utils/litegraphUtil'
 
 export type MissingModelWorkflowData = FlattenableWorkflowGraph & {
@@ -194,7 +198,45 @@ export function scanAllModelCandidates(
     )
   }
 
-  return candidates
+  return withoutUnpickedBranches(rootGraph, candidates)
+}
+
+function everyInstanceOf(
+  rootGraph: LGraph,
+  pathsByNode: ReadonlyMap<LGraphNode, string[]>,
+  hostId: string | undefined,
+  executionId: string
+): string[] {
+  if (!hostId || !executionId.startsWith(`${hostId}:`)) return [executionId]
+  const host = getNodeByExecutionId(rootGraph, hostId)
+  const suffix = executionId.slice(hostId.length)
+  const paths = (host && pathsByNode.get(host)) ?? [hostId]
+  return paths.map((path) => path + suffix)
+}
+
+export function withoutUnpickedBranches(
+  rootGraph: LGraph,
+  candidates: MissingModelCandidate[],
+  prunedFor: (rootGraph: LGraph) => BranchPrunedNodes = findBranchPrunedNodes
+): MissingModelCandidate[] {
+  if (!candidates.length) return candidates
+  const pruned = prunedFor(rootGraph)
+  if (!pruned.executionIds.size) return candidates
+  return candidates.filter((candidate) => {
+    if (candidate.promotedSources) {
+      const host =
+        candidate.nodeId == null ? undefined : String(candidate.nodeId)
+      return candidate.promotedSources.some(({ executionId }) =>
+        everyInstanceOf(rootGraph, pruned.pathsByNode, host, executionId).some(
+          (id) => pruned.queuedIds.has(id)
+        )
+      )
+    }
+    const executionId = getCandidateActivityExecutionId(candidate)
+    if (executionId == null) return true
+    const node = getNodeByExecutionId(rootGraph, executionId)
+    return !node || !pruned.nodes.has(node)
+  })
 }
 
 /** Scan a single node's widgets for missing model candidates (OSS immediate resolution). */
