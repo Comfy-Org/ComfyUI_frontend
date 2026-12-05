@@ -15,10 +15,13 @@ import { i18n } from '@/i18n'
 import { useAppMode } from '@/composables/useAppMode'
 import {
   isSignedOutPreview,
-  opensAsAppForGuest,
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import {
+  openSharedAppLanding,
+  releaseSplash
+} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -47,6 +50,8 @@ vi.mock(import('@/composables/useAppMode'))
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
   spy: true
 })
+
+vi.mock(import('@/platform/cloud/signedOutPreview/sharedAppLanding'))
 
 vi.mock(import('@/platform/workflow/sharing/services/workflowShareService'))
 
@@ -275,6 +280,19 @@ describe('useSharedWorkflowUrlLoader', () => {
       is_app_mode: false
     })
     expect(preservedQueryMocks.capturePreservedQuery).not.toHaveBeenCalled()
+  })
+
+  it('drops the held loading logo before the dialog opens', async () => {
+    setRouteQuery({ share: 'share-id-1' })
+    mockShowLayoutDialog.mockImplementation(() => {
+      expect(releaseSplash).toHaveBeenCalledOnce()
+      resolveDialogWithConfirm(makePayload())
+    })
+
+    const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+    await loadSharedWorkflowFromUrl()
+
+    expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
   })
 
   it('hides template selector when user confirms opening shared workflow', async () => {
@@ -599,7 +617,7 @@ describe('useSharedWorkflowUrlLoader', () => {
     })
 
     it('copies the share and opens it with no dialog', async () => {
-      vi.mocked(opensAsAppForGuest).mockReturnValue(true)
+      vi.mocked(openSharedAppLanding).mockReturnValue(true)
       mockLoadGraphData.mockResolvedValue(true)
       const payload = makePayload({
         assets: [
@@ -626,11 +644,59 @@ describe('useSharedWorkflowUrlLoader', () => {
       expect(
         useWorkflowShareService().importPublishedAssets
       ).toHaveBeenCalledWith(['a1'], 'share-id-1')
-      expect(opensAsAppForGuest).toHaveBeenCalledWith(payload.workflowJson, {
-        narrowScreen: expect.any(Boolean),
+      expect(openSharedAppLanding).toHaveBeenCalledWith(payload, {
         returningGuest: true
       })
       expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual([['app']])
+    })
+  })
+
+  it.for([
+    { title: 'a guest', guest: true, returningGuest: false },
+    { title: 'a guest back from sign-up', guest: false, returningGuest: true }
+  ])(
+    'opens the first screen for $title in app mode even with no app outputs',
+    async ({ guest, returningGuest }) => {
+      vi.mocked(isSignedOutPreview).mockReturnValue(guest)
+      vi.mocked(takeGuestReturn).mockReturnValue(returningGuest)
+      setRouteQuery({ share: 'share-id-1', preview: '1' })
+      vi.mocked(openSharedAppLanding).mockReturnValue(true)
+      mockLoadGraphData.mockResolvedValue(true)
+      const payload = makePayload()
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        payload
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      await loadSharedWorkflowFromUrl()
+
+      expect(openSharedAppLanding).toHaveBeenCalledWith(payload, {
+        returningGuest
+      })
+      expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual([['app']])
+    }
+  )
+
+  it('shows the open dialog on a wide screen to a signed-in visitor not back from sign-up', async () => {
+    vi.stubGlobal('innerWidth', 1440)
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    vi.mocked(takeGuestReturn).mockReturnValue(false)
+    setRouteQuery({ share: 'share-id-1' })
+    const payload = makePayload()
+    vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+      payload
+    )
+    mockShowLayoutDialog.mockImplementation(() =>
+      resolveDialogWithConfirm(payload)
+    )
+
+    const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+    const loaded = await loadSharedWorkflowFromUrl()
+
+    expect(loaded).toBe('loaded')
+    expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+    expect(openSharedAppLanding).toHaveBeenCalledWith(payload, {
+      returningGuest: false
     })
   })
 
@@ -660,9 +726,9 @@ describe('useSharedWorkflowUrlLoader', () => {
       { loaded: true, modes: [['app']] },
       { loaded: false, modes: [] }
     ])(
-      'opens an app share as an app on a phone only when the graph loads ($loaded)',
+      'opens the first screen in app mode only when the graph loads ($loaded)',
       async ({ loaded, modes }) => {
-        vi.mocked(opensAsAppForGuest).mockReturnValue(true)
+        vi.mocked(openSharedAppLanding).mockReturnValue(true)
         mockLoadGraphData.mockResolvedValue(loaded)
         vi.mocked(
           useWorkflowShareService().getSharedWorkflow

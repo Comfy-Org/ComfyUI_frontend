@@ -188,4 +188,17 @@ describe('useResolvedSelectedInputs', () => {
       widget: { widgetId: secondId }
     })
   })
+
+  it("resolves the inputs it is given instead of the author's selection", () => {
+    const node = makeNode(1, ['seed', 'steps'])
+    setRootGraphNodes([node])
+    useAppModeStore().selectedInputs = [[entitySeed, 'seed']]
+    const steps = `${rootGraphId}:1:steps` as WidgetId
+
+    const resolved = useResolvedSelectedInputs(() => [[steps, 'steps']])
+
+    expect(resolved.value).toEqual([
+      expect.objectContaining({ status: 'resolved', widgetId: steps })
+    ])
+  })
 })

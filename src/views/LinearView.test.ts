@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/vue'
 import type { DetachedWindowAPI } from 'happy-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -61,6 +62,7 @@ const baseStubs = {
       '<div data-testid="docked-agent-panel" :data-has-opaque-neighbor="String(hasOpaqueNeighbor)" />'
   },
   MobileDisplay: leafStub('mobile-display'),
+  SharedAppLanding: leafStub('shared-app-landing'),
   AppBuilder: leafStub('app-builder'),
   AppModeToolbar: leafStub('app-mode-toolbar'),
   ExtensionSlot: leafStub('extension-slot'),
@@ -114,7 +116,25 @@ function expectRenderedBefore(first: HTMLElement, second: HTMLElement) {
 describe('LinearView', () => {
   beforeEach(() => {
     setViewport(DESKTOP_WIDTH)
+    useSharedAppLanding().value = null
   })
+
+  it.for([MOBILE_WIDTH, DESKTOP_WIDTH])(
+    'shows only the shared-app landing while it is open at %i px',
+    (width) => {
+      setViewport(width)
+      useSharedAppLanding().value = {
+        shareId: 'share1',
+        title: 'Shared app',
+        inputs: []
+      }
+      renderView()
+
+      expect(screen.getByTestId('shared-app-landing')).toBeInTheDocument()
+      expect(screen.queryByTestId('mobile-display')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('workflow-tabs')).not.toBeInTheDocument()
+    }
+  )
 
   it('renders only the mobile display on small screens', () => {
     setViewport(MOBILE_WIDTH)
