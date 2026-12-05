@@ -5,8 +5,9 @@ export function hostAllowsAgentAutoOpen(): boolean {
   if (isCloud) return true
   const bridge = window.__comfyDesktop2
   if (!isDesktop && !bridge) return true
-  if (bridge?.isRemote?.() ?? window.__comfyDesktop2Remote ?? false) return true
   try {
+    if (bridge?.isRemote?.() ?? window.__comfyDesktop2Remote ?? false)
+      return true
     return bridge?.shouldAutoOpenAgent?.() === true
   } catch {
     return false

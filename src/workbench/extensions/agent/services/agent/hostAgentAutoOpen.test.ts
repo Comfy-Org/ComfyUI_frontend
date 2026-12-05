@@ -64,4 +64,14 @@ describe('hostAllowsAgentAutoOpen', () => {
     })
     expect(hostAllowsAgentAutoOpen()).toBe(false)
   })
+
+  it('blocks when the host isRemote check throws', () => {
+    stubBridge({
+      isRemote: () => {
+        throw new Error('boom')
+      },
+      shouldAutoOpenAgent: () => true
+    })
+    expect(hostAllowsAgentAutoOpen()).toBe(false)
+  })
 })
