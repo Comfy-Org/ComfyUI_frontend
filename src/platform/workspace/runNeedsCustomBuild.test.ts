@@ -1,9 +1,12 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { WorkflowQueueIntent } from '@comfyorg/telemetry/types'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
@@ -15,13 +18,30 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'))
 
+const MISSING_NODE_ID = '7'
 const needsDeployment = ref(true)
+
+function hold(
+  intent: WorkflowQueueIntent | undefined = { trigger_source: 'button' },
+  queueNodeIds?: NodeExecutionId[],
+  submittedNodeIds: string[] = ['1', MISSING_NODE_ID]
+) {
+  return heldForCustomBuild(intent, queueNodeIds, submittedNodeIds)
+}
 
 beforeEach(() => {
   needsDeployment.value = true
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
     computed(() => needsDeployment.value)
   )
+  useMissingNodesErrorStore().setMissingNodeTypes([
+    {
+      type: 'rgthree.Seed',
+      nodeId: MISSING_NODE_ID,
+      cnrId: 'rgthree-comfy',
+      isReplaceable: false
+    }
+  ])
   vi.mocked(isWorkflowNeedsDeploymentDialogOpen).mockReturnValue(false)
   vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValue(true)
 })
@@ -30,18 +50,14 @@ describe('heldForCustomBuild', () => {
   it('lets the run through when Comfy Cloud has every node it needs', () => {
     needsDeployment.value = false
 
-    expect(heldForCustomBuild({ trigger_source: 'button' }, undefined)).toBe(
-      false
-    )
+    expect(hold()).toBe(false)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
   it.for(['button', 'keybinding', 'linear', 'legacy_ui'] as const)(
     'holds a %s run and opens the Custom Build dialog',
     (triggerSource) => {
-      expect(
-        heldForCustomBuild({ trigger_source: triggerSource }, undefined)
-      ).toBe(true)
+      expect(hold({ trigger_source: triggerSource })).toBe(true)
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
         'run_button'
       )
@@ -54,7 +70,8 @@ describe('heldForCustomBuild', () => {
       expect(
         heldForCustomBuild(
           triggerSource ? { trigger_source: triggerSource } : undefined,
-          undefined
+          undefined,
+          [MISSING_NODE_ID]
         )
       ).toBe(false)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
@@ -63,53 +80,55 @@ describe('heldForCustomBuild', () => {
 
   it('lets a run of selected outputs through', () => {
     expect(
-      heldForCustomBuild({ trigger_source: 'keybinding' }, [
+      hold({ trigger_source: 'keybinding' }, [
         createNodeExecutionId([toNodeId(4)])
       ])
     ).toBe(false)
   })
 
+  it('lets the run through when the missing node is not among the nodes sent', () => {
+    expect(hold({ trigger_source: 'button' }, undefined, ['1', '5'])).toBe(
+      false
+    )
+    expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
   it('opens the dialog once when Run is pressed again while it loads', async () => {
     let finishLoading = (_opened: boolean) => {}
-    vi.mocked(openWorkflowNeedsDeploymentDialog).mockReturnValue(
-      new Promise((resolve) => {
-        finishLoading = resolve
-      })
-    )
+    const loading = new Promise<boolean>((resolve) => {
+      finishLoading = resolve
+    })
+    vi.mocked(openWorkflowNeedsDeploymentDialog).mockReturnValue(loading)
 
-    heldForCustomBuild({ trigger_source: 'button' }, undefined)
-    heldForCustomBuild({ trigger_source: 'keybinding' }, undefined)
+    hold({ trigger_source: 'button' })
+    hold({ trigger_source: 'keybinding' })
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
 
     finishLoading(true)
-    await new Promise((resolve) => setTimeout(resolve))
-    heldForCustomBuild({ trigger_source: 'button' }, undefined)
+    await loading
+    hold({ trigger_source: 'button' })
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
   })
 
   it('keeps an open Custom Build dialog as it is on a repeated Run', () => {
     vi.mocked(isWorkflowNeedsDeploymentDialogOpen).mockReturnValue(true)
 
-    expect(heldForCustomBuild({ trigger_source: 'button' }, undefined)).toBe(
-      true
-    )
+    expect(hold()).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
   it('reports a dialog that fails to open and still holds the run', async () => {
     const failure = new Error('dialog failed')
-    vi.mocked(openWorkflowNeedsDeploymentDialog).mockRejectedValue(failure)
+    const failing = Promise.reject(failure)
+    vi.mocked(openWorkflowNeedsDeploymentDialog).mockReturnValue(failing)
 
-    expect(heldForCustomBuild({ trigger_source: 'button' }, undefined)).toBe(
-      true
-    )
-    await vi.waitFor(() =>
-      expect(reportError).toHaveBeenCalledWith(
-        failure,
-        expect.objectContaining({
-          errorType: 'error_offering_custom_deployment'
-        })
-      )
+    expect(hold()).toBe(true)
+    await failing.catch(() => {})
+    expect(reportError).toHaveBeenCalledWith(
+      failure,
+      expect.objectContaining({
+        errorType: 'error_offering_custom_deployment'
+      })
     )
   })
 })

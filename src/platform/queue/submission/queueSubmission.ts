@@ -197,15 +197,28 @@ function withCloudRefusalReason(promptError: PromptError, error: unknown) {
 
 function refusedBeforeQueueing(
   batchCount: number,
-  { queueNodeIds, intent, submission }: QueuePromptOptions
+  { intent, submission }: QueuePromptOptions
 ): boolean {
   if (submission && (batchCount !== 1 || !api.clientId)) {
     submission.settle('rejected')
     return true
   }
-  if (intent?.trigger_source === 'auto_queue')
-    return partnerRunGateBlocksAutoQueue()
-  return !submission && heldForCustomBuild(intent, queueNodeIds)
+  return (
+    intent?.trigger_source === 'auto_queue' && partnerRunGateBlocksAutoQueue()
+  )
+}
+
+function refusedAfterChatPruning(
+  ordinaryRun: ReturnType<typeof ordinaryRunWithoutChat>,
+  output: ComfyApiWorkflow,
+  intent: WorkflowQueueIntent | undefined,
+  queueNodeIds: NodeExecutionId[] | undefined
+): boolean {
+  if (ordinaryRun && !ordinaryRun.hasOutputs) {
+    useToast().warning(t('chat.useSend'))
+    return true
+  }
+  return heldForCustomBuild(intent, queueNodeIds, Object.keys(output))
 }
 
 export class QueueSubmission {
@@ -441,8 +454,15 @@ export class QueueSubmission {
             : (ordinaryRun?.output ?? p.output)
           if (!output) break
           const targets = ordinaryRun?.targets
-          if (ordinaryRun && !ordinaryRun.hasOutputs) {
-            useToast().warning(t('chat.useSend'))
+          if (
+            !submission &&
+            refusedAfterChatPruning(
+              ordinaryRun,
+              output,
+              workflowQueueIntent,
+              queueNodeIds
+            )
+          ) {
             queueResultOverride = false
             break
           }

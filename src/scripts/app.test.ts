@@ -3410,6 +3410,9 @@ describe('ComfyApp', () => {
         }),
         expect.objectContaining({ partialExecutionTargets: undefined })
       )
+      expect(heldForCustomBuild).toHaveBeenCalledWith(undefined, undefined, [
+        '5'
+      ])
 
       await expect(
         app.queuePrompt(0, 1, {
@@ -3429,9 +3432,9 @@ describe('ComfyApp', () => {
       ).resolves.toBe(false)
       expect(heldForCustomBuild).toHaveBeenCalledWith(
         { trigger_source: 'button' },
-        undefined
+        undefined,
+        []
       )
-      expect(app.graphToPrompt).not.toHaveBeenCalled()
       expect(post).not.toHaveBeenCalled()
     })
 
