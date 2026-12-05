@@ -16,6 +16,7 @@ import { noAppSingletonImport } from './noAppSingletonImport.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
+import { noConditionalTestLogic } from './conditionalTestLogic.ts'
 import { noThrowInExpectPoll } from './playwrightPoll.ts'
 import { noPositionalBooleanParams } from './positionalBoolean.ts'
 import {
@@ -53,6 +54,7 @@ export default {
   rules: {
     'no-app-singleton-import': noAppSingletonImport,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
+    'no-conditional-test-logic': noConditionalTestLogic,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
     'no-direct-selection-write': noDirectSelectionWrite,
     'no-direct-web-storage': noDirectWebStorage,
