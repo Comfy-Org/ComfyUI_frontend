@@ -154,7 +154,9 @@ export interface AgentSessionDeps {
       workflowId: string | undefined,
       isCurrent: () => boolean
     ): Promise<boolean> | boolean
-    prepare?(): Promise<void>
+    /** Refresh workflow identity and return true when the originating tab is ambiguous. */
+    prepare?(origin: TurnOrigin): Promise<boolean | void>
+    onPrepared?(ambiguous: boolean): void
     /** The server refused this workflow id; forget every cached trace of it. */
     disowned?(workflowId: string): void
     tabs?(origin?: TurnOrigin): OpenTabsSnapshot | undefined
@@ -1170,11 +1172,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  async function prepareWorkflow(): Promise<void> {
+  async function prepareWorkflow(origin: TurnOrigin): Promise<boolean | void> {
     if (!workflow?.prepare) return
-    await Promise.race([
-      workflow.prepare().catch(() => undefined),
-      new Promise<void>((resolve) => setTimeout(resolve, PREPARE_TIMEOUT_MS))
+    return await Promise.race([
+      workflow.prepare(origin).catch(() => false),
+      new Promise<false>((resolve) =>
+        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      )
     ])
   }
 
@@ -1199,6 +1203,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (!lacksCanvasForRemint(wfContext, draft)) return false
     recordRefusedSend(text, 'agent.canvasNotReadyForSend')
     return true
+  }
+
+  function preparedTarget(
+    text: string,
+    origin: TurnOrigin,
+    originContext: WorkflowTurnContext | undefined,
+    ambiguous: boolean
+  ) {
+    workflow?.onPrepared?.(ambiguous)
+    if (ambiguous) {
+      recordRefusedSend(text, 'agent.ambiguousWorkflowTarget')
+      return
+    }
+    const wfContext = workflow?.current(origin)
+    const draft = workflow?.draft?.(origin)
+    if (refusesTarget(text, originContext, wfContext, draft)) return
+    return { wfContext, draft }
   }
 
   function postTurn(
@@ -1625,11 +1646,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     let sentContext: WorkflowTurnContext | undefined
     let accepted = false
     try {
-      await prepareWorkflow()
+      const ambiguous = await prepareWorkflow(origin)
       if (generation !== loadGeneration) return false
-      const wfContext = workflow?.current(origin)
-      const draft = workflow?.draft?.(origin)
-      if (refusesTarget(text, originContext, wfContext, draft)) return false
+      const target = preparedTarget(
+        text,
+        origin,
+        originContext,
+        ambiguous === true
+      )
+      if (!target) return false
+      const { wfContext, draft } = target
       sentContext = wfContext
       const input = buildPostInput(
         threadAtSend,
