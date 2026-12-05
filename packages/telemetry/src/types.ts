@@ -123,18 +123,27 @@ export interface ImageLoadFailureMetadata {
    * Under Vue nodes, an upload widget still loads its preview through the
    * canvas loader, so one broken upload can report under both a `canvas_*`
    * and a `node_*` source. Count per source rather than summing them.
+   * `lightbox_video` is the centered video player opened from the queue,
+   * the assets panel or an Agent panel reply.
    */
   source:
     | 'node_image_preview'
     | 'node_video_preview'
     | 'canvas_node_image'
     | 'canvas_node_video'
+    | 'lightbox_video'
   /** Load attempts made before giving up, including the first. */
   attempts?: number
   /** True when the load timed out rather than erroring — a stall, not a rejection. */
   timed_out?: boolean
   /** `MediaError.code` of the failed load. Code 4 alone does not prove a format failure; see `status`. */
   media_error_code?: number
+  /**
+   * True when the failed URL was the VideoHelperSuite advanced preview
+   * (`/api/viewvideo`). The lightbox then retries the plain `/api/view` URL,
+   * so a `true` report without a later `false` one means the fallback played.
+   */
+  vhs_preview?: boolean
   /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
   status?: number
   probe_outcome?:
