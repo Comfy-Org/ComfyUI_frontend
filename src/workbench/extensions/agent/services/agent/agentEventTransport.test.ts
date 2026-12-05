@@ -784,7 +784,7 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
   })
 
-  it('keeps the last known download size across frames that omit it', () => {
+  it('keeps a size-only frame until progress reports that the size is unknown', () => {
     const frame = (data: Record<string, unknown>) =>
       zAgentWsEvent.parse({
         type: 'agent_tool_call',
@@ -800,17 +800,29 @@ describe('agentEventTransport text and tool parts', () => {
     const message = createAssistantMessage(T)
     const transport = createAgentEventTransport(message, vi.fn())
 
-    transport.ingest(
-      frame({ download: 'a.safetensors', download_total_bytes: 4096 })
-    )
+    transport.ingest(frame({ download_total_bytes: 4096 }))
     expect(toolParts(message)[0]).toMatchObject({ downloadTotalBytes: 4096 })
     expect(toolParts(message)[0].downloadBytes).toBeUndefined()
 
-    transport.ingest(frame({ download: 'a.safetensors', download_bytes: 1024 }))
+    transport.ingest(frame({ download: 'a.safetensors' }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadTotalBytes: 4096 })
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
     expect(toolParts(message)[0]).toMatchObject({
       downloadBytes: 1024,
       downloadTotalBytes: 4096
     })
+
+    transport.ingest(frame({ download_bytes: 2048 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 2048 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    transport.ingest(frame({ download: 'a.safetensors', download_bytes: 1 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 1 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
 
     transport.ingest(frame({ download: 'b.safetensors' }))
     expect(toolParts(message)[0]).toMatchObject({ download: 'b.safetensors' })

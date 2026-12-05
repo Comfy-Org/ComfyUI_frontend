@@ -71,6 +71,18 @@ describe('ActivityTrace', () => {
       ).toBeTruthy()
     })
 
+    it('does not round up when byte counts approach the safe integer limit', () => {
+      renderTrace([
+        downloading({
+          downloadBytes: 990_791_918_021_509,
+          downloadTotalBytes: Number.MAX_SAFE_INTEGER
+        })
+      ])
+      expect(
+        screen.getByText('Downloading flux1-dev.safetensors (10%)')
+      ).toBeTruthy()
+    })
+
     it('refreshes an existing streaming row as bytes arrive', async () => {
       const { rerender } = renderTrace([
         downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 })
