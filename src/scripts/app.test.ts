@@ -1,5 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
 import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
@@ -7669,12 +7670,6 @@ describe('ComfyApp', () => {
   describe('reloadNodeDefs', () => {
     it('preserves Custom Combo choices built from its option widgets', async () => {
       const rootGraph = createTestRootGraph()
-      const node = new LGraphNode('Custom Combo', 'CustomCombo')
-      rootGraph.add(node)
-      const values = ['1', '2', '3']
-      const choice = node.addWidget('combo', 'choice', '2', null, { values })
-      for (const [index, value] of values.entries())
-        node.addWidget('text', `option${index + 1}`, value, null)
       Reflect.set(app, 'rootGraphInternal', rootGraph)
       vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
       const defs: Record<string, ComfyNodeDef> = {
@@ -7684,7 +7679,10 @@ describe('ComfyApp', () => {
           category: 'utils',
           python_module: 'nodes',
           description: '',
-          input: { required: { choice: [[], {}] }, optional: {} },
+          input: {
+            required: { choice: ['COMBO', { options: [] }] },
+            optional: {}
+          },
           output: ['STRING', 'INT'],
           output_name: ['STRING', 'INDEX'],
           output_tooltips: [],
@@ -7694,9 +7692,34 @@ describe('ComfyApp', () => {
         }
       }
 
+      class CustomComboNode extends LGraphNode {
+        constructor() {
+          super('Custom Combo', 'CustomCombo')
+          this.addWidget('combo', 'choice', '', () => {}, { values: [] })
+        }
+      }
+      await customWidgetsExtension.beforeRegisterNodeDef?.(
+        CustomComboNode,
+        defs.CustomCombo,
+        app
+      )
+      const node = new CustomComboNode()
+      node.onNodeCreated?.()
+      rootGraph.add(node)
+      const choice = node.widgets![0]
+      node.widgets![2].value = '1'
+      node.widgets![3].value = '2'
+      node.widgets![4].value = '3'
+      choice.value = '2'
+
       await app.reloadNodeDefs(defs)
 
       expect(choice.options.values).toEqual(['1', '2', '3'])
+      expect(choice.value).toBe('2')
+
+      node.widgets![2].value = 'edited'
+
+      expect(choice.options.values).toEqual(['edited', '2', '3'])
       expect(choice.value).toBe('2')
     })
 
