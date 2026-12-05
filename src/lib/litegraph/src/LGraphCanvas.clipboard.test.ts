@@ -709,6 +709,55 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     ).toEqual([pastedFirst?.id, pastedSecond?.id])
   })
 
+  it('connects each pasted link by slot name when its node definition reordered both ends', () => {
+    const type = 'test/clipboard-definition-slots'
+    class DefinitionSlotsNode extends LGraphNode {
+      constructor() {
+        super('Definition Slots Node')
+        this.addInput('first', '*')
+        this.addInput('second', '*')
+        this.addOutput('first', '*')
+        this.addOutput('second', '*')
+      }
+
+      override configure(info: ISerialisedNode): void {
+        super.configure({ ...info, inputs: undefined, outputs: undefined })
+      }
+    }
+    LiteGraph.registerNodeType(type, DefinitionSlotsNode)
+
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const source = LiteGraph.createNode(type)!
+    const target = LiteGraph.createNode(type)!
+    rootGraph.add(source)
+    rootGraph.add(target)
+    source.connect(1, target, 1)
+    const saved = canvas._serializeItems([source, target])
+    for (const node of saved.nodes ?? []) {
+      node.inputs?.reverse()
+      node.outputs?.reverse()
+    }
+    for (const link of saved.links ?? []) {
+      link.origin_slot = 0
+      link.target_slot = 0
+    }
+
+    const result = canvas._deserializeItems(saved, { position: [300, 300] })
+
+    const pastedTarget = result?.nodes.get(serializeNodeId(target.id))
+    expect(
+      pastedTarget?.inputs.map(({ link }) => {
+        const pasted = link == null ? undefined : rootGraph.links.get(link)
+        return (
+          pasted &&
+          rootGraph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot]
+            .name
+        )
+      })
+    ).toEqual([undefined, 'second'])
+  })
+
   it('clears legacy proxyWidgets on a pasted SubgraphNode and applies host widget values', () => {
     LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
       flushProxyWidgetMigration({
