@@ -143,6 +143,7 @@ function withoutProse(comment: string): string {
   ).find((found) => found !== null)
   if (!match) return comment
   const directive = match[0].replace(/\s*-+$/, '').trim()
+  if (comment.startsWith('///')) return `//${directive}`
   if (comment.startsWith('//')) return `// ${directive}`
   return comment.startsWith('/**')
     ? `/** ${directive} */`
@@ -176,9 +177,13 @@ function removeInlineComment(source: string, comment: ReportedComment): string {
       source.slice(0, lineStart) + before.trimEnd() + source.slice(comment.end)
     )
   }
+  const gap =
+    comment.text.includes('\n') && before.trim() !== ''
+      ? '\n'
+      : separator(before, after)
   return (
     source.slice(0, comment.start) +
-    separator(before, after) +
+    gap +
     source.slice(comment.end).replace(/^[ \t]+/, '')
   )
 }
