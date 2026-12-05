@@ -24,10 +24,14 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
+  resultItemPreviewUrl,
   resultItemUrl,
   resultItemVhsAdvancedPreviewUrl
 } from '@/utils/resultItemUrl'
-import { resultItemHtmlVideoType } from '@comfyorg/api-client/results/resultItem'
+import {
+  isVideoResult,
+  resultItemHtmlVideoType
+} from '@comfyorg/api-client/results/resultItem'
 
 defineOptions({ name: 'ResultVideo' })
 
@@ -50,11 +54,15 @@ const playsResolvedUrl = computed(
 )
 
 const vhsPreviewFailed = ref(false)
+const playsStoredPreview = computed(
+  () => !!props.result.preview_id && isVideoResult(props.result)
+)
 
 const vhsAdvancedPreviews = computed(() => {
   return (
     !playsResolvedUrl.value &&
     !vhsPreviewFailed.value &&
+    !playsStoredPreview.value &&
     isExtensionInstalled('VideoHelperSuite.Core') &&
     isExtensionEnabled('VideoHelperSuite.Core') &&
     settingStore.get('VHS.AdvancedPreviews') &&
@@ -65,7 +73,7 @@ const vhsAdvancedPreviews = computed(() => {
 const url = computed(() =>
   vhsAdvancedPreviews.value
     ? resultItemVhsAdvancedPreviewUrl(props.result)
-    : resultItemUrl(props.result)
+    : resultItemPreviewUrl(props.result)
 )
 
 function onSourceError(): void {
@@ -76,8 +84,10 @@ function onSourceError(): void {
 watch(url, () => videoElement.value?.load(), { flush: 'post' })
 
 const htmlVideoType = computed(() =>
-  vhsAdvancedPreviews.value
-    ? 'video/webm'
-    : resultItemHtmlVideoType(props.result)
+  playsStoredPreview.value
+    ? undefined
+    : vhsAdvancedPreviews.value
+      ? 'video/webm'
+      : resultItemHtmlVideoType(props.result)
 )
 </script>

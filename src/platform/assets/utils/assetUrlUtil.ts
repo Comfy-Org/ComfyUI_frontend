@@ -15,6 +15,10 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetSubfolder, getAssetType } from '@comfyorg/assets-core/metadata'
 
+export function assetContentUrl(id: string): string {
+  return api.apiURL(`/assets/${id}/content?disposition=inline`)
+}
+
 /**
  * Get the download/view URL for an asset
  * Constructs the proper URL with filename encoding, type, and subfolder parameters
