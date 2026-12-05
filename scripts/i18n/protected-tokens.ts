@@ -58,7 +58,6 @@ const protectedLiteralPatterns = [
   /\b\d+k\+\d+\b/g,
   new RegExp(`(?<=${quoteCharacters})(?:match|max)(?=${quoteCharacters})`, 'g')
 ]
-// Named ({name}), positional list ({0}), and literal ({'@'}) interpolation
 const interpolationPattern = /\{(?:[A-Za-z][A-Za-z0-9_.-]*|\d+|'[^']*')\}/g
 const literalInterpolationPattern = /\{'[^']*'\}/g
 const linkedMessagePattern = /@[.:]/

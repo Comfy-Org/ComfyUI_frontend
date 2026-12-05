@@ -25,12 +25,6 @@ function rangesOf(selection: Selection): Range[] {
   )
 }
 
-/**
- * Collapse a text selection unless every range lies wholly inside
- * `container`, the way a plain mousedown would before the canvas called
- * `preventDefault()` on it. A copy or paste that follows a click on the graph
- * then reaches the graph instead of the stale selection.
- */
 export function collapseTextSelectionOutside(container: Element): void {
   const selection = activeTextSelection()
   if (

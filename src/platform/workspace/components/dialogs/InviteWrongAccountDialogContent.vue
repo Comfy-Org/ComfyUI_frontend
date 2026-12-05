@@ -52,10 +52,6 @@ function onDismiss() {
 async function onSwitchAccount() {
   loading.value = true
   try {
-    // Stash before signing out so the accept re-runs after the next sign-in.
-    // If the user cancels the logout's unsaved-changes prompt, the stashed
-    // token re-presents this dialog on the next load — the invite is still
-    // pending, so that is the honest state.
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.INVITE,
       { invite: inviteToken },

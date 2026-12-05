@@ -1,18 +1,3 @@
-/**
- * `gh pr edit` resolves `author`, `assignees`, `labels` and team `slug`/`name`
- * over GraphQL, and GitHub requires `read:org` for those fields. PR_GH_TOKEN
- * carries `repo`/`workflow` but not `read:org`, so every `gh pr edit` in the
- * backport path failed:
- *
- *   - `--add-assignee` was guarded by `|| echo ::warning`, so backport PRs
- *     silently went unassigned for as long as the token lacked the scope.
- *   - `--remove-label` was unguarded, so it failed the whole job *after* the
- *     backport PRs had already been created, and left `needs-backport` on the
- *     source PR — which re-arms the workflow's own `labeled` trigger.
- *
- * The equivalent REST endpoints need only `repo`. This pins the workflows that
- * run under PR_GH_TOKEN to REST so the scope requirement cannot creep back in.
- */
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
@@ -33,7 +18,6 @@ interface Workflow {
   jobs?: Record<string, WorkflowJob>
 }
 
-/** `gh pr edit` subcommands whose GraphQL selection requires `read:org`. */
 const ORG_SCOPED_FLAGS = [
   '--add-assignee',
   '--remove-assignee',
@@ -46,12 +30,6 @@ const WORKFLOW = '.github/workflows/pr-backport.yaml'
 const readWorkflow = (path: string) =>
   parse(readFileSync(path, 'utf8')) as Workflow
 
-/**
- * Full-line `#` comments are dropped so the guard reads executable shell only.
- * Without this, the comment explaining *why* a step avoids `gh pr edit` would
- * itself trip the check. Trailing `#` is deliberately left alone: it occurs
- * inside strings here (`"PR #${PR_NUM}"`) and stripping it would corrupt them.
- */
 const stripComments = (run: string) =>
   run
     .split('\n')
@@ -76,13 +54,6 @@ const labelStepRun = () => {
   return step!.run ?? ''
 }
 
-/**
- * The cleanup step's contract is an *order*, not a set of substrings: read the
- * label list, decide from what was read, and only then delete. Asserting the
- * pieces individually would pass on a script that deletes first, or that calls
- * the label absent before reading anything. Each negative control below trips
- * exactly one of these.
- */
 const labelStepViolations = (run: string): string[] => {
   const code = stripComments(run)
   const violations: string[] = []
@@ -115,8 +86,6 @@ const labelStepViolations = (run: string): string[] => {
   if (!code.includes('labels/needs-backport')) {
     violations.push('does not target the needs-backport label endpoint')
   }
-  // A failed read must not read as "absent": under a pipe the exit status is
-  // grep's, so an API error would take the already-absent branch and exit 0.
   if (/gh api[^\n|]*\|\s*grep/.test(code)) {
     violations.push(
       'pipes the label read straight into grep, so a failed read reads as absence'
@@ -153,8 +122,6 @@ describe('backport workflow token scopes', () => {
     )
   })
 
-  // On failure this reports the offending step names. The remedy is the REST
-  // equivalent: `gh api .../issues/{n}/assignees` or `.../labels/{name}`.
   it.for(ORG_SCOPED_FLAGS)('never reaches for `gh pr edit %s`', (flag) => {
     const offenders = runScripts(readWorkflow(WORKFLOW))
       .filter(({ run }) => /\bgh pr edit\b/.test(run) && run.includes(flag))
@@ -215,8 +182,6 @@ describe('backport workflow token scopes', () => {
     expect(labelStepViolations(labelStepRun())).toEqual([])
   })
 
-  // Negative controls. Substring assertions alone would pass on every one of
-  // these, which is why the contract above is expressed as ordering.
   it.for([
     [
       'decides from a label list it never read',

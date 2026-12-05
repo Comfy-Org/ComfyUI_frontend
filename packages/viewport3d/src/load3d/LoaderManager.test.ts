@@ -465,14 +465,12 @@ describe('LoaderManager', () => {
 
       await lm.loadModel('api/view?filename=scan.ply')
 
-      // Adapter receives a fetchBytes function (memoized), not bytes directly.
       expect(splatLoad).toHaveBeenCalledWith(
         expect.anything(),
         expect.any(String),
         'scan.ply',
         expect.any(Function)
       )
-      // matches() called fetchBytes once; load()'s call hit the cached promise.
       expect(fetchModelData).toHaveBeenCalledTimes(1)
     })
 
@@ -550,10 +548,6 @@ describe('LoaderManager', () => {
           typeof LoaderManager
         >[0]
       const eventManager = makeEventManagerStub()
-      // A splat adapter that ALSO claims '.ply' and is listed first.
-      // Without matches(), it would short-circuit. With matches() returning
-      // false (not a 3DGS PLY), the dispatcher must skip to the next
-      // candidate (point cloud).
       const splatAdapter = {
         kind: 'splat' as const,
         extensions: ['ply', 'spz', 'splat', 'ksplat'] as const,
@@ -698,8 +692,6 @@ describe('LoaderManager', () => {
 
       meshLoad.mockImplementationOnce((ctx) =>
         firstLoad.then((object) => {
-          // Adapters call setOriginalModel synchronously during load(),
-          // before loadModel can know this result will be superseded.
           ctx.setOriginalModel(object)
           return loadResult(object)
         })

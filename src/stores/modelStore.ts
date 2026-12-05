@@ -9,7 +9,6 @@ import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
 
-/** (Internal helper) finds a value in a metadata object from any of a list of keys. */
 function _findInMetadata(
   metadata: Record<string, string | null>,
   ...keys: string[]
@@ -29,43 +28,24 @@ function _findInMetadata(
   return null
 }
 
-/** Defines and holds metadata for a model */
 export class ComfyModelDef {
-  /** Path to the model */
   readonly path_index: number
-  /** Proper filename of the model */
   readonly file_name: string
-  /** Normalized filename of the model, with all backslashes replaced with forward slashes */
   readonly normalized_file_name: string
-  /** Directory containing the model, eg 'checkpoints' */
   readonly directory: string
-  /** Simplified copy of name, used as a default title. Excludes the directory and the '.safetensors' file extension */
   readonly simplified_file_name: string
-  /** Key for the model, used to uniquely identify the model. */
   readonly key: string
-  /** Title / display name of the model, sometimes same as the name but not always */
   title: string
-  /** Metadata: architecture ID for the model, such as 'stable-diffusion-xl-v1-base' */
   architecture_id: string = ''
-  /** Metadata: author of the model */
   author: string = ''
-  /** Metadata: resolution of the model, eg '1024x1024' */
   resolution: string = ''
-  /** Metadata: description of the model */
   description: string = ''
-  /** Metadata: usage hint for the model */
   usage_hint: string = ''
-  /** Metadata: trigger phrase for the model */
   trigger_phrase: string = ''
-  /** Metadata: tags list for the model */
   tags: string[] = []
-  /** Metadata: image for the model */
   image: string = ''
-  /** Whether the model metadata has been loaded from the server, used for `load()` */
   has_loaded_metadata: boolean = false
-  /** If true, a metadata load request has been triggered, but may or may not yet have finished loading */
   is_load_requested: boolean = false
-  /** A string full of auto-computed lowercase-only searchable text for this model */
   searchable: string = ''
 
   constructor(name: string, directory: string, pathIndex: number) {
@@ -98,13 +78,10 @@ export class ComfyModelDef {
       .toLowerCase()
   }
 
-  /** Loads the model metadata from the server, filling in this object if data is available */
   async load(): Promise<void> {
     if (this.has_loaded_metadata || this.is_load_requested) {
       return
     }
-    // viewMetadata reads the safetensors header off local disk; on Cloud the
-    // model bytes live in object storage so there is nothing to read.
     if (isCloud) {
       return
     }
@@ -164,12 +141,6 @@ export enum ResourceState {
   Loaded
 }
 
-/**
- * Resolves the preview image for a model: embedded metadata thumbnail when
- * loaded, otherwise the server-rendered `.webp` preview. The preview endpoint
- * reads a rendered thumbnail off local disk, which is unavailable on Cloud
- * (model bytes live in object storage), so Cloud resolves to no preview.
- */
 export function getModelPreviewUrl(model: ComfyModelDef): string {
   if (model.image) return model.image
   if (isCloud) return ''
@@ -179,12 +150,6 @@ export function getModelPreviewUrl(model: ComfyModelDef): string {
   return `/api/experiment/models/preview/${encodeURIComponent(model.directory)}/${model.path_index}/${encodedFilename}`
 }
 
-/**
- * FE-owned copy of core's default `supported_pt_extensions`, applied to
- * match-all folders (empty registered allowlist) so they don't surface
- * README/config noise. Accepted to go stale across core version bumps; the
- * whole surface is expected to be short-lived.
- */
 const DEFAULT_MODEL_EXTENSIONS = [
   '.ckpt',
   '.pt',
@@ -196,22 +161,10 @@ const DEFAULT_MODEL_EXTENSIONS = [
   '.sft'
 ]
 
-/**
- * Real (`.`-prefixed) entries of a registered allowlist. Non-prefixed
- * entries (`'folder'`, `''`) are backend sentinels, not extensions — a list
- * containing only sentinels means match-all, the same as an empty list.
- */
 function realExtensions(extensions: string[]): string[] {
   return extensions.filter((ext) => ext.startsWith('.'))
 }
 
-/**
- * Resolves a folder's display allowlist from its raw registered `extensions`
- * (`/experiment/models`): a list with real extensions is used verbatim; a
- * match-all list (empty, sentinel-only, or absent on older backends) takes
- * the FE default list, reproducing the legacy sidebar's global-set behavior
- * so nothing that used to be hidden starts showing.
- */
 export function effectiveModelExtensions(
   extensions: string[] | undefined
 ): string[] {
@@ -219,10 +172,6 @@ export function effectiveModelExtensions(
   return DEFAULT_MODEL_EXTENSIONS
 }
 
-/**
- * Whether a model file belongs in a folder given its display allowlist. A
- * list with no real extensions leaves the folder unfiltered.
- */
 export function matchesModelExtension(
   fileName: string,
   extensions: string[]
@@ -234,7 +183,6 @@ export function matchesModelExtension(
 }
 
 export class ModelFolder {
-  /** Models in this folder */
   models: Record<string, ComfyModelDef> = {}
   state: ResourceState = ResourceState.Uninitialized
 
@@ -248,9 +196,6 @@ export class ModelFolder {
     return this.directory + '/'
   }
 
-  /**
-   * Loads the models in this folder from the server
-   */
   async load() {
     if (this.state !== ResourceState.Uninitialized) {
       return this
@@ -269,15 +214,12 @@ export class ModelFolder {
       this.state = ResourceState.Loaded
       return this
     } catch (error) {
-      // Reset instead of sticking at Loading so the guard above does not
-      // permanently block a retry after a transient failure.
       this.state = ResourceState.Uninitialized
       throw error
     }
   }
 }
 
-/** Model store handler, wraps individual per-folder model stores */
 export const useModelStore = defineStore('models', () => {
   const { flags } = useFeatureFlags()
   const deploymentPick = isCloud ? useDeploymentPickStore() : undefined
@@ -294,13 +236,6 @@ export const useModelStore = defineStore('models', () => {
   const models = computed<ComfyModelDef[]>(() =>
     modelFolders.value.flatMap((folder) => Object.values(folder.models))
   )
-  /**
-   * Folders worth showing in the sidebar. Asset mode hides folders that
-   * loaded empty — the registry lists every registered folder type, most of
-   * which have no models on a given install; they reappear live when a scan
-   * discovers a first model. The legacy path keeps its historical
-   * all-registered-folders view.
-   */
   const visibleModelFolders = computed<ModelFolder[]>(() =>
     useAssetModels.value
       ? modelFolders.value.filter(
@@ -327,11 +262,6 @@ export const useModelStore = defineStore('models', () => {
   let committedSource = modelSource.value
   let modelFoldersRequestId = 0
 
-  /**
-   * Whether anything has consumed this store's model data (sidebar loads,
-   * folder refreshes). The boot-registered scan subscription uses this to
-   * skip background reloads nothing is displaying.
-   */
   let modelDataConsumed = false
 
   interface PreparedModelFolders {
@@ -341,16 +271,6 @@ export const useModelStore = defineStore('models', () => {
     folders: Record<string, ModelFolder>
   }
 
-  /**
-   * Fetches the folder structure and builds a fresh, uncommitted folder map.
-   *
-   * The folder list (and its registration order) always comes from
-   * `/experiment/models`, the source of truth for which model folders exist;
-   * only the per-folder contents differ between the asset API and legacy paths.
-   * Concurrent loads (manual refresh racing the scan-complete reload) commit
-   * only the newest request, so returns null when superseded — a slow stale
-   * response cannot overwrite a fresher folder structure.
-   */
   async function prepareModelFolders(): Promise<PreparedModelFolders | null> {
     const requestId = ++modelFoldersRequestId
     const resData = await api.getModelFolders()
@@ -361,8 +281,6 @@ export const useModelStore = defineStore('models', () => {
       folders[folder.name] = new ModelFolder(
         folder.name,
         getModelsFunc,
-        // Display filtering applies to the asset walk only; the legacy
-        // listing keeps its historical server-side (global-set) filtering.
         useAssetModels.value ? effectiveModelExtensions(folder.extensions) : []
       )
     }
@@ -384,7 +302,6 @@ export const useModelStore = defineStore('models', () => {
     committedSource = source
   }
 
-  /** Loads the model folder structure from the server; false when superseded. */
   async function loadModelFolders(): Promise<boolean> {
     const prepared = await prepareModelFolders()
     if (!prepared) return false
@@ -417,18 +334,8 @@ export const useModelStore = defineStore('models', () => {
     return folder ? await folder.load() : null
   }
 
-  /**
-   * Loads all model folders' contents from the server. Loads the folder
-   * structure first when it has not arrived yet — eager loading can run
-   * before app boot's own loadModelFolders call resolves, and iterating an
-   * empty folder list would silently load nothing.
-   */
   async function loadModels() {
     modelDataConsumed = true
-    // A load superseded by a newer concurrent one commits nothing, which
-    // would leave the folder list empty and silently load no models; retry
-    // until a load of ours commits (even a genuinely empty result) or a
-    // concurrent one has populated the list. Bounded as a safety net.
     for (let attempt = 0; attempt < 3; attempt++) {
       if (modelFolderNames.value.length > 0) break
       if (await loadModelFolders()) break
@@ -436,13 +343,6 @@ export const useModelStore = defineStore('models', () => {
     return Promise.all(modelFolders.value.map((folder) => folder.load()))
   }
 
-  /**
-   * Discards the cache for a single folder and re-loads its contents.
-   * Use when on-disk contents of that folder have changed (e.g. after upload).
-   * Falls back to refreshing the whole library when the folder is unknown so
-   * a newly-introduced folder type is picked up without dropping other
-   * folders' loaded contents.
-   */
   const folderRefreshIds = new Map<string, number>()
 
   async function refreshModelFolder(folderName: string) {
@@ -462,11 +362,6 @@ export const useModelStore = defineStore('models', () => {
       priorFolder.extensions
     )
     await folder.load()
-    // A full reload may have rebuilt the folder structure while this folder
-    // refreshed, and a newer refresh of the same folder may have already
-    // committed; committing then would resurrect a stale folder object. The
-    // identity check also covers a rebuild whose folder load started before
-    // this refresh snapshotted the request id.
     if (requestId !== modelFoldersRequestId) return
     if (folderRefreshIds.get(folderName) !== refreshId) return
     if (modelFolderByName.value[folderName] !== priorFolder) return
@@ -478,12 +373,6 @@ export const useModelStore = defineStore('models', () => {
     return loadModelFolders()
   }
 
-  /**
-   * Asks the backend to rescan the model roots so files added on disk since
-   * startup become assets. Skipped on Cloud (models are ingested via uploads,
-   * not scanned from disk) and on the legacy listing path (which reads the
-   * filesystem live on every request).
-   */
   async function requestModelScan() {
     if (isCloud) return
     if (!flags.assetsEnabled) return
@@ -494,24 +383,12 @@ export const useModelStore = defineStore('models', () => {
     }
   }
 
-  /**
-   * Manual refresh ("r" key, sidebar refresh button): kicks off a backend
-   * rescan and immediately re-loads the currently known server state; the
-   * scan completion subscription below re-loads again with whatever the
-   * scan discovered. The scan is deliberately not awaited so it runs
-   * concurrently with the reload. False means a newer concurrent load
-   * superseded this one, not a failure.
-   */
   async function refresh(): Promise<boolean> {
     modelDataConsumed = true
     void requestModelScan()
     return await reloadModels()
   }
 
-  /**
-   * Scan completions and capability changes can land in bursts; coalesce
-   * them into one trailing reload instead of one full library walk per event.
-   */
   const MODEL_RELOAD_DEBOUNCE_MS = 500
 
   const scheduleModelReload = debounce(async () => {
@@ -523,9 +400,6 @@ export const useModelStore = defineStore('models', () => {
   }, MODEL_RELOAD_DEBOUNCE_MS)
 
   const unsubscribeModelsScanned = assetService.onModelsScanned(() => {
-    // A scan changes bucket contents even when no UI has read this store
-    // yet; drop the cache so the eventual first read walks fresh data, but
-    // skip the reload nothing is displaying.
     assetService.invalidateModelBuckets()
     if (!modelDataConsumed) return
     scheduleModelReload()
@@ -535,10 +409,6 @@ export const useModelStore = defineStore('models', () => {
     unsubscribeModelsScanned()
   })
 
-  /**
-   * The deployment listing and feature handshake can arrive after a folder
-   * captured its source, so reload when the source changes.
-   */
   watch(modelSource, () => scheduleModelReload())
 
   return {

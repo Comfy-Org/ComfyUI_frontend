@@ -5,20 +5,10 @@ import { paramsToCacheKey } from '@/utils/formatUtil'
 const DEFAULT_MAX_SIZE = 50
 
 interface CachedRequestOptions {
-  /**
-   * Maximum number of items to store in the cache
-   * @default 50
-   */
   maxSize?: number
-  /**
-   * Function to generate a cache key from parameters
-   */
   cacheKeyFn?: (params: unknown) => string
 }
 
-/**
- * Composable that wraps a function with memoization, request deduplication, and abort handling.
- */
 export function useCachedRequest<TParams, TResult>(
   requestFunction: (
     params: TParams,

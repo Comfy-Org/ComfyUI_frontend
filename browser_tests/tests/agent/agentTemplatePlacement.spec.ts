@@ -21,35 +21,14 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
-// Agent template placement (ADR-CRDT-PLACEMENT-0035): when the in-app Comfy
-// Agent inserts a workflow template onto a canvas that already has a node on
-// it, the template's raw baked-in absolute coordinates must not be forwarded
-// verbatim -- a batch landing disconnected from and offscreen of existing
-// content is translated, as one unit, to sit beside that content. This spec
-// drives the real CRDT follower and the real canvas, the way the
-// agent-integration-replay mechanism does
-// (browser_tests/fixtures/agentConversationFixture.ts), but with a hand-built
-// conversation instead of a recording: recording a new fixture requires a
-// live Comfy-Org/cloud stack (see browser_tests/fixtures/data/agent/README.md),
-// which is unavailable here, and the placement guarantee is a frontend
-// invariant independent of what any particular recording contains.
-
 const THREAD_ID = 'a1b2c3d4-0000-4000-8000-000000000001'
 const MESSAGE_ID = 'a1b2c3d4-0000-4000-8000-000000000002'
 const WORKFLOW_ID = 'a1b2c3d4-0000-4000-8000-000000000003'
 const WORKFLOW_NAME = 'Image edit'
 
-// Stands in for the node the user just placed (e.g. Load Image) before
-// asking the agent to insert a template.
 const EXISTING_NODE_ID = 1
 const EXISTING_NODE_POS: [number, number] = [200, 200]
 
-// A template's own baked-in absolute layout -- representative of what a
-// real template file (e.g. "GPT Image 2.5 Sunburst - Image Edit") carries:
-// a handful of nodes laid out relative to each other, at an absolute origin
-// that has nothing to do with wherever the user's own canvas content sits.
-// Chosen thousands of px from EXISTING_NODE_POS, matching the reported
-// symptom ("loads far away from existing node").
 const TEMPLATE_NODE_IDS = [101, 102, 103] as const
 const TEMPLATE_ORIGIN: [number, number] = [7000, 6500]
 const TEMPLATE_NODE_POSITIONS: Record<number, [number, number]> = {
@@ -58,9 +37,6 @@ const TEMPLATE_NODE_POSITIONS: Record<number, [number, number]> = {
   103: [TEMPLATE_ORIGIN[0] + 700, TEMPLATE_ORIGIN[1]]
 }
 
-// A generous notion of "not absurdly far": within a handful of default
-// viewport widths of the existing node's bounding box. Unfixed forwarding of
-// the template's raw coordinates lands thousands of px past this.
 const REASONABLE_PLACEMENT_MARGIN_PX = 2500
 
 function markdownNode(id: number, pos: [number, number], text: string) {
@@ -109,10 +85,6 @@ function templateAddNodeOps() {
   })
 }
 
-// A trimmed, single-turn adaptation of AgentConversationHarness
-// (browser_tests/fixtures/agentConversationFixture.ts) driving a hand-built
-// conversation instead of a recorded one: same mocked REST + WebSocket
-// wiring, same real HostDoc/CRDT apply path, same real canvas.
 class TemplatePlacementHarness {
   private readonly host: HostDoc
   private readonly hostSocket: AgentFollowerHostSocket
@@ -150,9 +122,6 @@ class TemplatePlacementHarness {
     await expect(panel.getByText(content).first()).toBeVisible()
   }
 
-  // Switches the agent to the template's tab, then inserts the template's
-  // nodes via the real CRDT add_node path, exactly as the cloud agent would
-  // when a template tool call runs against a canvas that already has content.
   async insertTemplate(): Promise<void> {
     this.send(
       this.stampEvent({
@@ -161,10 +130,6 @@ class TemplatePlacementHarness {
       })
     )
     await this.hostSocket.waitForSubscribe()
-    // The subscribe catch-up (the user's pre-existing canvas) must be applied
-    // before the template tool call arrives, as it is in production: sending
-    // both back-to-back coalesces them into the follower's first frame, a
-    // resync, which by design never repositions.
     await this.page.waitForFunction(
       (id) =>
         !!window.app &&
@@ -245,7 +210,6 @@ test.describe(
   'Agent template placement onto a non-empty canvas',
   { tag: ['@cloud', '@agent'] },
   () => {
-    // Driven through the real CRDT follower onto a real canvas.
     test('positions inserted template nodes relative to the existing node, not at the raw template coordinates', async ({
       page
     }, testInfo) => {
@@ -272,9 +236,6 @@ test.describe(
           `template node ${id} should be on the canvas`
         ).toBeDefined()
 
-      // Visual proof, from two lenses on the same real canvas.
-      //
-      // Lens 1: the existing node and template fit left of the Agent panel.
       await page.evaluate((pos: [number, number]) => {
         const canvas = window.app!.canvas
         canvas.ds.scale = 0.5
@@ -290,8 +251,6 @@ test.describe(
         contentType: 'image/png'
       })
 
-      // Lens 2: centered on the template's own baked-in origin, now empty --
-      // nothing was left behind at the raw coordinates.
       await page.evaluate((pos: [number, number]) => {
         const canvas = window.app!.canvas
         canvas.ds.scale = 0.5

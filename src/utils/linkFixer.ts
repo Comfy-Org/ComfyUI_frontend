@@ -1,4 +1,4 @@
-/**
+/*!
  * This code is adapted from rgthree-comfy's link_fixer.ts
  * @see https://github.com/rgthree/rgthree-comfy/blob/b84f39c7c224de765de0b54c55b967329011819d/src_web/common/link_fixer.ts
  *
@@ -96,15 +96,6 @@ function extendLink(link: SerialisedLLinkArray) {
   }
 }
 
-/**
- * Takes a ISerialisedGraph or live LGraph and inspects the links and nodes to ensure the linking
- * makes logical sense. Can apply fixes when passed the `fix` argument as true.
- *
- * Note that fixes are a best-effort attempt. Seems to get it correct in most cases, but there is a
- * chance it correct an anomaly that results in placing an incorrect link (say, if there were two
- * links in the data). Users should take care to not overwrite work until manually checking the
- * result.
- */
 export function fixBadLinks(
   graph: FixableSerialisedGraph | LGraph,
   options: {
@@ -148,9 +139,6 @@ export function fixBadLinks(
     deletedLinks: []
   }
 
-  /**
-   * Internal patch node. We keep track of changes in patchedNodeSlots in case we're in a dry run.
-   */
   function patchNodeSlot(
     node: ISerialisedNode | LGraphNode,
     ioDir: IoDirection,
@@ -162,7 +150,6 @@ export function fixBadLinks(
     patchedNodeSlots[node.id] = patchedNode
     if (ioDir == IoDirection.INPUT) {
       patchedNode['inputs'] = patchedNode['inputs'] || {}
-      // We can set to null (delete), so undefined means we haven't set it at all.
       if (patchedNode['inputs'][slot] !== undefined) {
         logger.log(
           ` > Already set ${node.id}.inputs[${slot}] to ${
@@ -180,8 +167,6 @@ export function fixBadLinks(
         return false
       }
       patchedNode['inputs'][slot] = linkIdToSet
-      // Live NodeInputSlot mirrors are store-derived and need no repair;
-      // only serialized plain slots carry a writable link field.
       if (fix && !(inputSlot instanceof NodeInputSlot)) {
         const writable = inputSlot as { link?: number | null }
         writable.link = linkIdToSet
@@ -211,8 +196,6 @@ export function fixBadLinks(
           return false
         }
         patchedNode['outputs'][slot]['links'].push(linkId)
-        // Live NodeOutputSlot mirrors are store-derived and need no repair;
-        // only serialized plain slots carry a writable links array.
         if (fix && !(node.outputs?.[slot] instanceof NodeOutputSlot)) {
           node.outputs = node.outputs || []
           const slotData = (node.outputs[slot] ??=
@@ -241,23 +224,18 @@ export function fixBadLinks(
     return true
   }
 
-  /**
-   * Internal to check if a node (or patched data) has a linkId.
-   */
   function nodeHasLinkId(
     node: ISerialisedNode | LGraphNode,
     ioDir: IoDirection,
     slot: number,
     linkId: number
   ) {
-    // Patched data should be canonical. We can double check if fixing too.
     let has: boolean
     const patchedNode = patchedNodeSlots[node.id]
     if (ioDir === IoDirection.INPUT) {
       const nodeHasIt = node.inputs?.[slot]?.link === linkId
       if (patchedNode?.inputs) {
         const patchedHasIt = patchedNode.inputs[slot] === linkId
-        // If we're fixing, double check that node matches.
         if (fix && nodeHasIt !== patchedHasIt) {
           throw Error('Error. Expected node to match patched data.')
         }
@@ -270,7 +248,6 @@ export function fixBadLinks(
       const patchedOutput = patchedNode?.outputs?.[slot]
       if (patchedOutput?.changes[linkId]) {
         const patchedHasIt = patchedOutput.links.includes(linkId)
-        // If we're fixing, double check that node matches.
         if (fix && nodeHasIt !== patchedHasIt) {
           throw Error('Error. Expected node to match patched data.')
         }
@@ -282,22 +259,17 @@ export function fixBadLinks(
     return has
   }
 
-  /**
-   * Internal to check if a node (or patched data) has a linkId.
-   */
   function nodeHasAnyLink(
     node: ISerialisedNode | LGraphNode,
     ioDir: IoDirection,
     slot: number
   ) {
-    // Patched data should be canonical. We can double check if fixing too.
     let hasAny: boolean
     const patchedNode = patchedNodeSlots[node.id]
     if (ioDir === IoDirection.INPUT) {
       const nodeHasAny = node.inputs?.[slot]?.link != null
       if (patchedNode?.inputs) {
         const patchedHasAny = patchedNode.inputs[slot] != null
-        // If we're fixing, double check that node matches.
         if (fix && nodeHasAny !== patchedHasAny) {
           throw Error('Error. Expected node to match patched data.')
         }
@@ -310,7 +282,6 @@ export function fixBadLinks(
       const patchedOutput = patchedNode?.outputs?.[slot]
       if (patchedOutput?.changes) {
         const patchedHasAny = patchedOutput.links.length
-        // If we're fixing, double check that node matches.
         if (fix && nodeHasAny !== patchedHasAny) {
           throw Error('Error. Expected node to match patched data.')
         }
@@ -418,13 +389,11 @@ export function fixBadLinks(
     }
   }
 
-  // Now that we've cleaned up the inputs, outputs, run through it looking for dangling links.,
   for (const l of linksReverse) {
     if (!l) continue
     const link = !Array.isArray(l) ? l : extendLink(l)
     const originNode = getNodeById(graph, link.origin_id)
     const targetNode = getNodeById(graph, link.target_id)
-    // Now that we've manipulated the linking, check again if they both exist.
     if (
       (!originNode ||
         !nodeHasLinkId(
@@ -453,8 +422,6 @@ export function fixBadLinks(
     }
   }
 
-  // If we're fixing, then we've been patching along the way. Now go through and actually delete
-  // the zombie links from `app.graph.links`
   if (fix) {
     for (let i = data.deletedLinks.length - 1; i >= 0; i--) {
       logger.log(`Deleting link #${data.deletedLinks[i]}.`)
@@ -462,8 +429,6 @@ export function fixBadLinks(
         graph._removeLink(toLinkId(data.deletedLinks[i]))
       } else {
         const links = graph.links
-        // Sometimes we got objects for links if passed after ComfyUI's loadGraphData modifies the
-        // data. We make a copy now, but can handle the bastardized objects just in case.
         const idx = links.findIndex(
           (l) =>
             l != null &&
@@ -477,7 +442,6 @@ export function fixBadLinks(
         links.splice(idx, 1)
       }
     }
-    // If we're a serialized graph, we can filter out the links because it's just an array.
     if (!isLiveGraph(graph)) {
       graph.links = graph.links.filter((link) => link !== null)
     }
@@ -500,7 +464,6 @@ export function fixBadLinks(
 
   const hasChanges = !!(data.patchedNodes.length || data.deletedLinks.length)
   let hasBadLinks: boolean = hasChanges
-  // If we're fixing, then let's run it again to see if there are no more bad links.
   if (fix) {
     const rerun = fixBadLinks(graph, { fix: false, silent: true })
     hasBadLinks = rerun.hasBadLinks

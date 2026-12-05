@@ -1,9 +1,3 @@
-/**
- * Workspace tokens for services that cannot read the session cookie. The
- * session mints one at `POST /auth/token` on first use, and each token is
- * reused per (session user, workspace) until it nears expiry. Failures come
- * back as web-session codes; nothing here retries or signs out.
- */
 import {
   zErrorResponse,
   zExchangeTokenResponse
@@ -27,20 +21,15 @@ import type {
 } from './sessionContracts'
 
 export interface SessionTokenMintOptions {
-  /** Ingest API root, e.g. `https://cloud.comfy.org/api`. */
   readonly apiBaseUrl: string
   readonly fetchImpl: typeof fetch
-  /** The live web session, or undefined when signed out. */
   readonly getSession: () => WebSession | undefined
   readonly now?: () => number
-  /** Re-mint once a cached token has this long left. Default 60s. */
   readonly refreshBufferMs?: number
-  /** Caps each mint, body included; a timeout is `SESSION_UNAVAILABLE`. Default: none. */
   readonly timeoutMs?: number
 }
 
 export interface SessionTokenFailure extends WebSessionFailure {
-  /** From a 429's `Retry-After`; no request is sent until it passes. */
   readonly retryAfterMs?: number
 }
 
@@ -56,11 +45,8 @@ export class SessionTokenError extends Error {
 }
 
 export interface SessionTokenMint {
-  /** Never throws: every outcome is a result. */
   readonly mint: (workspaceId?: string) => Promise<SessionTokenResult>
-  /** Like `mint`, but never serves the cached token; for the one 401 retry. */
   readonly remint: (workspaceId?: string) => Promise<SessionTokenResult>
-  /** For `createRequestAuthorizer`; rejects with a `SessionTokenError`. */
   readonly getWorkspaceToken: (workspaceId?: string) => Promise<string>
 }
 
@@ -89,7 +75,6 @@ const STATUS_RULES: Partial<Record<number, StatusRule>> = {
     },
     fallback: 'SESSION_REQUEST_REFUSED'
   },
-  /** The workspace is unknown, deleted, or not the user's: one remedy. */
   404: {
     byServerCode: { NOT_FOUND: 'WORKSPACE_ACCESS_DENIED' },
     fallback: 'SESSION_REQUEST_REFUSED'
@@ -120,7 +105,6 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** Retry-After is delay-seconds or an HTTP-date; either is capped. */
 function retryAfterMs(value: string | null, nowMs: number): number | undefined {
   if (value === null) return undefined
   const seconds = Number(value)
@@ -164,7 +148,6 @@ export function createSessionTokenMint({
   timeoutMs
 }: SessionTokenMintOptions): SessionTokenMint {
   const tokenUrl = `${apiBaseUrl.replace(/\/+$/, '')}/auth/token`
-  /** Keyed by workspace; every entry belongs to `cacheOwner`. */
   const cache = new Map<
     string | undefined,
     { readonly credential: AccountCredential; readonly expiry: Deadline }
@@ -172,7 +155,6 @@ export function createSessionTokenMint({
   const expiries = new WeakMap<AccountCredential, Deadline>()
   const inFlight = new Map<string | undefined, Promise<SessionTokenResult>>()
   let cacheOwner: string | undefined
-  /** Bumped on every owner change, so an older owner's answer never lands. */
   let ownerGeneration = 0
   let rateLimit: { until: Deadline; failure: SessionTokenFailure } | undefined
 

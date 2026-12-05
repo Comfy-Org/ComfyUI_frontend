@@ -19,14 +19,13 @@ import type {
   WorkflowTemplates
 } from '@comfyorg/api-client/templateTypes'
 
-// Enhanced template interface for easier filtering
 interface EnhancedTemplate extends TemplateInfo {
   sourceModule: string
   category?: string
   categoryType?: string
-  categoryGroup?: string // 'GENERATION TYPE' or 'CLOSED SOURCE MODELS'
+  categoryGroup?: string
   isEssential?: boolean
-  isPartnerNode?: boolean // Computed from OpenSource === false
+  isPartnerNode?: boolean
   searchableText?: string
 }
 
@@ -79,7 +78,6 @@ export const useWorkflowTemplatesStore = defineStore(
       return enhancedTemplates.value.find((template) => template.name === name)
     }
 
-    // Store filter mappings for dynamic categories
     type FilterData = {
       category?: string
       categoryGroup?: string
@@ -87,9 +85,6 @@ export const useWorkflowTemplatesStore = defineStore(
 
     const categoryFilters = ref(new Map<string, FilterData>())
 
-    /**
-     * Add localization fields to a template.
-     */
     const addLocalizedFieldsToTemplate = (
       template: TemplateInfo,
       categoryTitle: string
@@ -105,9 +100,6 @@ export const useWorkflowTemplatesStore = defineStore(
       )
     })
 
-    /**
-     * Add localization fields to all templates in a list of templates.
-     */
     const localizeTemplateList = (
       templates: TemplateInfo[],
       categoryTitle: string
@@ -116,9 +108,6 @@ export const useWorkflowTemplatesStore = defineStore(
         addLocalizedFieldsToTemplate(template, categoryTitle)
       )
 
-    /**
-     * Add localization fields to a template category and all its constituent templates.
-     */
     const localizeTemplateCategory = (templateCategory: WorkflowTemplates) => ({
       ...templateCategory,
       localizedTitle: st(
@@ -131,14 +120,10 @@ export const useWorkflowTemplatesStore = defineStore(
       )
     })
 
-    // Create an "All" category that combines all templates
     const createAllCategory = () => {
-      // First, get core templates with source module added
       const coreTemplatesWithSourceModule = coreTemplates.value.flatMap(
         (category) =>
-          // For each template in each category, add the sourceModule and pass through any localized fields
           category.templates.map((template) => {
-            // Get localized template with its original category title for i18n lookup
             const localizedTemplate = addLocalizedFieldsToTemplate(
               template,
               category.title
@@ -150,7 +135,6 @@ export const useWorkflowTemplatesStore = defineStore(
           })
       )
 
-      // Now handle custom templates
       const customTemplatesWithSourceModule = Object.entries(
         customTemplates.value
       ).flatMap(([moduleName, templates]) =>
@@ -174,11 +158,7 @@ export const useWorkflowTemplatesStore = defineStore(
       }
     }
 
-    /**
-     * Original grouped templates for backward compatibility
-     */
     const groupedTemplates = computed<TemplateGroup[]>(() => {
-      // Get regular categories
       const allTemplates = [
         ...coreTemplates.value.map(localizeTemplateCategory),
         ...Object.entries(customTemplates.value).map(
@@ -199,7 +179,6 @@ export const useWorkflowTemplatesStore = defineStore(
         )
       ]
 
-      // Group templates by their main category
       const groupedByCategory = [
         {
           label: st(
@@ -227,13 +206,9 @@ export const useWorkflowTemplatesStore = defineStore(
       return groupedByCategory
     })
 
-    /**
-     * Enhanced templates with proper categorization for filtering
-     */
     const enhancedTemplates = computed<EnhancedTemplate[]>(() => {
       const allTemplates: EnhancedTemplate[] = []
 
-      // Process core templates
       coreTemplates.value.forEach((category) => {
         category.templates.forEach((template) => {
           const enhancedTemplate: EnhancedTemplate = {
@@ -257,7 +232,6 @@ export const useWorkflowTemplatesStore = defineStore(
         })
       })
 
-      // Process custom templates
       Object.entries(customTemplates.value).forEach(
         ([moduleName, templates]) => {
           templates.forEach((name) => {
@@ -277,10 +251,6 @@ export const useWorkflowTemplatesStore = defineStore(
         }
       )
 
-      // TODO: Temporary filtering of custom node templates on local installations
-      // Future: Add UX that allows local users to opt-in to templates with custom nodes,
-      // potentially conditional on whether they have those specific custom nodes installed.
-      // This would provide better template discovery while respecting local user workflows.
       const filteredTemplates = isCloud
         ? allTemplates
         : allTemplates.filter(
@@ -290,16 +260,12 @@ export const useWorkflowTemplatesStore = defineStore(
       return filteredTemplates
     })
 
-    /**
-     * Filter templates by category ID using stored filter mappings
-     */
     const filterTemplatesByCategory = (categoryId: string) => {
       if (categoryId === 'all') {
         return enhancedTemplates.value
       }
 
       if (categoryId.startsWith('basics-')) {
-        // Filter for templates from categories marked as essential
         return enhancedTemplates.value.filter(
           (t) =>
             t.isEssential &&
@@ -313,11 +279,9 @@ export const useWorkflowTemplatesStore = defineStore(
       }
 
       if (categoryId === 'partner-nodes') {
-        // Filter for templates where OpenSource === false
         return enhancedTemplates.value.filter((t) => t.isPartnerNode)
       }
 
-      // Handle extension-specific filters
       if (categoryId.startsWith('extension-')) {
         const moduleName = categoryId.replace('extension-', '')
         return enhancedTemplates.value.filter(
@@ -325,13 +289,11 @@ export const useWorkflowTemplatesStore = defineStore(
         )
       }
 
-      // Look up the filter from our stored mappings
       const filter = categoryFilters.value.get(categoryId)
       if (!filter) {
         return enhancedTemplates.value
       }
 
-      // Apply the filter
       return enhancedTemplates.value.filter((template) => {
         if (filter.category && template.category !== filter.category) {
           return false
@@ -346,25 +308,18 @@ export const useWorkflowTemplatesStore = defineStore(
       })
     }
 
-    /**
-     * New navigation structure dynamically built from JSON categories
-     */
     const navGroupedTemplates = computed<(NavItemData | NavGroupData)[]>(() => {
       if (!isLoaded.value) return []
 
       const items: (NavItemData | NavGroupData)[] = []
 
-      // Clear and rebuild filter mappings
       categoryFilters.value.clear()
 
-      // 1. All Templates - always first
       items.push({
         id: 'all',
         label: st('templateWorkflows.category.All', 'All Templates'),
         icon: getCategoryIcon('all')
       })
-
-      // 1.5. Popular categories
 
       items.push({
         id: 'popular',
@@ -372,7 +327,6 @@ export const useWorkflowTemplatesStore = defineStore(
         icon: 'icon-[lucide--flame]'
       })
 
-      // 2. Basics (isEssential categories) - always beneath All Templates if they exist
       const essentialCats = coreTemplates.value.filter(
         (cat) => cat.isEssential && cat.templates.length > 0
       )
@@ -395,15 +349,12 @@ export const useWorkflowTemplatesStore = defineStore(
         })
       }
 
-      // 3. Group categories from JSON dynamically
       const categoryGroups = new Map<
         string,
         { title: string; items: NavItemData[] }
       >()
 
-      // Process all categories from JSON
       coreTemplates.value.forEach((category) => {
-        // Skip essential categories as they're handled as Basics
         if (category.isEssential) return
 
         const categoryGroup = category.category
@@ -419,10 +370,8 @@ export const useWorkflowTemplatesStore = defineStore(
 
           const group = categoryGroups.get(categoryGroup)!
 
-          // Generate unique ID for this category
           const categoryId = generateCategoryId(categoryGroup, category.title)
 
-          // Store the filter mapping
           categoryFilters.value.set(categoryId, {
             category: category.title,
             categoryGroup: categoryGroup
@@ -439,7 +388,6 @@ export const useWorkflowTemplatesStore = defineStore(
         }
       })
 
-      // Add grouped categories
       categoryGroups.forEach((group, groupName) => {
         if (group.items.length > 0) {
           items.push({
@@ -458,7 +406,6 @@ export const useWorkflowTemplatesStore = defineStore(
         }
       })
 
-      // 3.5. Partner Nodes - virtual category for OpenSource === false templates
       const partnerNodeCount = enhancedTemplates.value.filter(
         (t) => t.isPartnerNode
       ).length
@@ -474,13 +421,11 @@ export const useWorkflowTemplatesStore = defineStore(
         })
       }
 
-      // 4. Extensions - always last
       const extensionCounts = enhancedTemplates.value.filter(
         (t) => t.sourceModule !== 'default'
       ).length
 
       if (extensionCounts > 0) {
-        // Get unique extension modules
         const extensionModules = Array.from(
           new Set(
             enhancedTemplates.value
@@ -580,7 +525,6 @@ export const useWorkflowTemplatesStore = defineStore(
       const logoPath = logoIndex.value[provider]
       if (!logoPath) return ''
 
-      // Validate path to prevent directory traversal and ensure safe file extensions
       const safePathPattern = /^[a-z0-9_\-./]+\.(png|jpg|jpeg|svg|webp)$/i
       if (
         !safePathPattern.test(logoPath) ||

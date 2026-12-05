@@ -20,7 +20,6 @@ type MissingNodeDeploymentOffer =
   | { kind: 'none' }
   | { kind: 'choices'; choices: DeploymentChoice[] }
 
-/** The deployments to offer where the editor reports missing nodes. */
 export function useMissingNodeDeploymentOffer() {
   const { t } = useI18n()
   const pickStore = useDeploymentPickStore()

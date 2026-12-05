@@ -1,12 +1,3 @@
-/**
- * The pure token exchange: POST the signed-in identity's Firebase token to
- * the workspace JWT endpoint, parse the generated contract, and return a
- * usable credential or a coded failure. No state, no storage, no identity
- * ownership — the caller owns all of that and passes the request body (an
- * empty body resolves the personal workspace; `{ workspace_id }` targets
- * one). Cancelable by the caller's signal and bounded by a timeout, which
- * the production store's timer-scheduled callers did not need.
- */
 import { zExchangeTokenResponse } from '@comfyorg/ingest-types/zod'
 
 import { clockSkewMs } from './serverClock'
@@ -22,7 +13,6 @@ import type {
 
 export const CredentialResponseSchema = zExchangeTokenResponse
 
-/** 401/403/404 carry their own codes; everything else is one failure bucket. */
 function codeForResponse(status: number): SessionErrorCode {
   if (status === 401) return 'INVALID_FIREBASE_TOKEN'
   if (status === 403) return 'ACCESS_DENIED'
@@ -57,7 +47,6 @@ function schemaIssuePaths(
 
 type Refusal = Pick<SessionFailure, 'code' | 'organizationId'>
 
-/** Only a 403's body is read: it tells an SSO refusal from any other. */
 async function refusalFor(
   response: Response,
   signal: AbortSignal

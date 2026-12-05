@@ -52,16 +52,6 @@ type LinkPickOutcome =
   | { kind: 'timedOut' }
   | { kind: 'refused'; message: string }
 
-/**
- * The deployment this browser runs on and the deployments it may pick
- * (FE-2434), plus the workspace's default deployment an owner sets for
- * members with no pick of their own (BE-17480). A deployment keeps its URL
- * while its owner updates it to new Releases, so a pick follows those updates.
- *
- * A pick changes what the editor is served at boot (the node
- * catalog of the Release the deployment runs and its packs' JavaScript), so a successful pick or clear reloads
- * the page rather than patching the running editor.
- */
 export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const workspaceStore = useTeamWorkspaceStore()
 
@@ -137,10 +127,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const pickSource = computed<DeploymentPickSource | null>(() =>
     'pickSource' in state.value ? state.value.pickSource : null
   )
-  /**
-   * The workspace's default deployment when it is gone: still recorded, so
-   * an owner can clear it, but members on it run on Comfy Cloud.
-   */
   const goneDefaultDeploymentId = computed(() =>
     'goneDefaultDeploymentId' in state.value
       ? state.value.goneDefaultDeploymentId
@@ -168,10 +154,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         (d) => d.deployment_id === defaultDeploymentId.value
       ) ?? null
   )
-  /**
-   * True when this browser has no pick of its own and so runs on whatever
-   * the workspace says: its default deployment, or Comfy Cloud without one.
-   */
   const followsWorkspace = computed(() => pickSource.value !== 'browser')
   const canSetDefault = computed(() =>
     pendingServerFact(
@@ -179,33 +161,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       workspaceStore.activeWorkspace?.role === 'owner'
     )
   )
-  /**
-   * True once a listing has answered, and while a reload of it is in flight.
-   * False before any listing answers, when the account cannot pick, and when
-   * the load failed with no listing to show. A listing that answered is shown
-   * even when a newer load fails or never answers.
-   */
   const isVisible = computed(() => 'deployments' in state.value)
   const isSwitching = computed(() => state.value.phase === 'switching')
   const listingRefused = shallowRef(false)
-  /**
-   * The deployment this page booted on, from the first listing that
-   * answered: null for Comfy Cloud (a gone pick, a rollout refusal, an ingest
-   * without these routes, or a boot listing the editor gave up on; see
-   * `bootOnComfyCloud`), undefined before the model source is known. The
-   * editor's node catalog is that deployment's Release as it was at boot,
-   * since a pick or a workspace switch reloads the page.
-   */
   const bootDeployment = shallowRef<WorkspaceDeployment | null | undefined>(
     undefined
   )
-  /**
-   * A change made elsewhere since this page booted that its nodes do not
-   * show, read from the latest listing: `release` when its deployment now
-   * runs another Release, `deployment` when it now runs on another
-   * deployment or Comfy Cloud with other nodes (an owner changed the
-   * default it follows, or its pick is gone). Null when nothing changed.
-   */
   const changeSinceBoot = computed(() => {
     const boot = bootDeployment.value
     if (boot === undefined || !isVisible.value) return null
@@ -229,10 +190,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
   })
 
-  /**
-   * The pack the boot deployment's build could not load for this Comfy
-   * Registry id, matched on its registry id, then its folder.
-   */
   function unsupportedPackFor(
     cnrId: string
   ): ReleaseUnsupportedPack | undefined {
@@ -243,24 +200,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     )
   }
   const switcherOpenAsks = shallowRef(0)
-  /** How many mounted switchers can answer `requestSwitcherOpen`. */
   const switcherMounts = shallowRef(0)
 
   function requestSwitcherOpen() {
     switcherOpenAsks.value++
   }
 
-  /**
-   * Orders the answers. Each `load()` takes the next number (`latestRequest`);
-   * `lastApplied` is the number of the newest answer put on screen. A listing
-   * or a 403 applies when it is newer than that, so a listing that answered
-   * stays shown when a newer load fails or never answers; an older listing
-   * still passes on a gone pick it reports. A plain failure
-   * applies only when it is the latest load asked for and nothing newer has
-   * applied, so it never replaces a listing that may still arrive. A default
-   * the server took moves `lastApplied` up to `latestRequest`, which drops
-   * every listing asked for before the change.
-   */
   let latestRequest = 0
   let lastApplied = 0
   const reportedLoadFailures = new Set<'sentry' | 'datadogOnly'>()
@@ -270,10 +215,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return loadListing([])
   }
 
-  /**
-   * Name a deployment whose start the server took on every listing, until one
-   * asked for after the start offers Start on it again or no longer lists it.
-   */
   function followStart(deploymentId: string) {
     requestBeforeStart = new Map(requestBeforeStart).set(
       deploymentId,
@@ -449,13 +390,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   let firstLoad: Promise<void> | null = null
 
-  /**
-   * Another workspace, or another account (signed in without a reload), has
-   * its own deployments: drop the old listing at once rather than show it
-   * until the new one answers, and drop any listing still in flight. The
-   * deployment this page booted on stays, since its nodes are still the
-   * editor's until a reload.
-   */
   watch(
     () => workspaceStore.workspaceId,
     () => {
@@ -471,12 +405,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     { flush: 'sync' }
   )
 
-  /**
-   * The page's first load, started at boot so the editor learns which
-   * deployment it booted on; later calls wait on that same load. It retries
-   * a failure with no definite answer (`DEPLOYMENT_LISTING_RETRY_DELAYS_MS`)
-   * and reports only the last one.
-   */
   function loadOnce(): Promise<void> {
     if (!firstLoad && workspaceStore.workspaceId) {
       firstLoad = loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS)
@@ -484,24 +412,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return firstLoad ?? Promise.resolve()
   }
 
-  /**
-   * The editor starts on Comfy Cloud's models when the boot listing failed
-   * or did not answer in time. A listing that answers later does not change
-   * that; it shows as `changeSinceBoot` when it names a deployment.
-   */
   function bootOnComfyCloud() {
     if (bootDeployment.value === undefined) bootDeployment.value = null
   }
 
-  /**
-   * Pick a deployment for this browser, or null for Comfy Cloud, then reload so
-   * the editor boots on it. Resolves to the server's refusal, or null when
-   * the pick took (the page is reloading) or there was nothing to do.
-   * Choosing what this browser already runs on does nothing, so a browser
-   * that follows the workspace default keeps following it. Picking Comfy
-   * Cloud while following a default is this browser's own choice: it wins
-   * over the default, until `followWorkspace` drops it.
-   */
   async function pick(deploymentId: string | null): Promise<string | null> {
     const id = workspaceStore.workspaceId
     if (!id || state.value.phase !== 'ready') return null
@@ -612,10 +526,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return null
   }
 
-  /**
-   * Drop this browser's own pick so it runs on whatever the workspace says
-   * (its default deployment, or Comfy Cloud), then reload. Resolves like `pick`.
-   */
   async function followWorkspace(): Promise<string | null> {
     const id = workspaceStore.workspaceId
     if (!id || state.value.phase !== 'ready') return null
@@ -634,21 +544,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return null
   }
 
-  /** True when this default would change what this browser runs on. */
   function defaultMovesThisBrowser(deploymentId: string | null): boolean {
     return followsWorkspace.value && deploymentId !== pickedDeploymentId.value
   }
 
-  /**
-   * Set the workspace's default deployment (owner only), or clear it with null.
-   * Members with no pick of their own move to it at their next boot. This
-   * browser reloads only when it has no pick of its own, since only then
-   * does the new default change what it runs on. Otherwise the new default
-   * shows at once and the listing is refreshed to confirm it; a failed
-   * refresh keeps the new default on screen, since the server has it, and a
-   * listing asked for before the change is dropped when it lands.
-   * Resolves to the server's refusal, or null when the default took.
-   */
   async function setDefault(
     deploymentId: string | null
   ): Promise<string | null> {
@@ -743,11 +642,6 @@ async function listingEvent(
   }
 }
 
-/**
- * A listing request that got no definite answer: no response (a network
- * error or the request timeout), a 408 or 429, or a 5xx. A failure before
- * the request (the sign-in step) is not retried.
- */
 function isTransient(err: unknown): boolean {
   if (!(err instanceof WorkspaceApiError)) return false
   const { status } = err

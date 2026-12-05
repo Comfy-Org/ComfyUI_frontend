@@ -32,7 +32,6 @@ export type AutoTopUpActionLabel =
   | 'turnOn'
   | 'updatePayment'
 
-/** Host-translated strings for the auto top-up card; numbers and dates arrive formatted. */
 export interface AutoTopUpCardCopy {
   readonly title: string
   readonly unavailable: string
@@ -125,7 +124,6 @@ const KEYS = {
   }
 >
 
-/** The card's view for served settings; an unknown served status reads as off. */
 export function autoTopUpViewKey(
   settings: AutoReloadSettings,
   offView: AutoTopUpOffView
@@ -145,7 +143,6 @@ export function autoTopUpViewKey(
   return status
 }
 
-/** The status, action and lines the card shows for served settings. */
 export function autoTopUpCardView(
   settings: AutoReloadSettings,
   offView: AutoTopUpOffView,

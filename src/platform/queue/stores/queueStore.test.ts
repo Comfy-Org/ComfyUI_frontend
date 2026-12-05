@@ -12,7 +12,6 @@ import {
   useQueuePendingTaskCountStore,
   useQueueStore
 } from '@/platform/queue/stores/queueStore'
-// Fixture factory for JobListItem
 function createJob(
   id: string,
   status: JobListItem['status'],
@@ -107,10 +106,9 @@ describe('useQueueStore', () => {
       const pendingJob1 = createPendingJob(2, 'pend-1')
       const pendingJob2 = createPendingJob(3, 'pend-2')
 
-      // API returns pre-sorted data (newest first)
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [runningJob],
-        Pending: [pendingJob2, pendingJob1] // Pre-sorted by create_time desc
+        Pending: [pendingJob2, pendingJob1]
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -360,23 +358,18 @@ describe('useQueueStore', () => {
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
-      // First call starts the in-flight request
       const first = store.update()
       expect(api.getQueue).toHaveBeenCalledTimes(1)
 
-      // These calls arrive while the first is in flight — they should coalesce
       void store.update()
       void store.update()
       void store.update()
 
-      // No additional HTTP requests fired
       expect(api.getQueue).toHaveBeenCalledTimes(1)
 
-      // Resolve the in-flight request
       resolveQueue({ Running: [], Pending: [] })
       await first
 
-      // A single re-fetch should fire because dirty was set
       expect(api.getQueue).toHaveBeenCalledTimes(2)
     })
 
@@ -393,22 +386,17 @@ describe('useQueueStore', () => {
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
-      // First call
       const first = store.update()
 
-      // Second call coalesces
       void store.update()
 
-      // Resolve first — data should be applied (not discarded)
       resolveQueue({ Running: [firstRunning], Pending: [] })
       await first
 
       expect(store.runningTasks).toHaveLength(1)
       expect(store.runningTasks[0].jobId).toBe('run-1')
 
-      // The coalesced re-fetch fires; resolve it with new data
       resolveQueue({ Running: [secondRunning], Pending: [] })
-      // Wait for the re-fetch to complete
       await new Promise((r) => setTimeout(r, 0))
 
       expect(store.runningTasks).toHaveLength(1)
@@ -436,12 +424,11 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHistory).mockResolvedValue([])
 
       const first = store.update()
-      void store.update() // coalesce
+      void store.update()
 
       resolveQueue({ Running: [], Pending: [] })
       await first
 
-      // isLoading should be true again for the re-fetch
       expect(store.isLoading).toBe(true)
 
       resolveQueue({ Running: [], Pending: [] })
@@ -511,10 +498,9 @@ describe('useQueueStore', () => {
       const pend2 = createPendingJob(15, 'pend-2')
       const pend3 = createPendingJob(12, 'pend-3')
 
-      // API returns pre-sorted data (newest first)
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [],
-        Pending: [pend2, pend3, pend1] // Pre-sorted by create_time desc
+        Pending: [pend2, pend3, pend1]
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -652,7 +638,6 @@ describe('useQueueStore', () => {
     })
 
     it('should recreate TaskItemImpl when outputs_count changes', async () => {
-      // Initial load without outputs_count
       const jobWithoutOutputsCount = createHistoryJob(10, 'job-1')
       delete jobWithoutOutputsCount.outputs_count
 
@@ -664,7 +649,6 @@ describe('useQueueStore', () => {
       const initialTask = store.historyTasks[0]
       expect(initialTask.outputsCount).toBeUndefined()
 
-      // Second load with outputs_count now populated
       const jobWithOutputsCount = {
         ...createHistoryJob(10, 'job-1'),
         outputs_count: 2
@@ -673,11 +657,9 @@ describe('useQueueStore', () => {
 
       await store.update()
 
-      // Should have recreated the TaskItemImpl with new outputs_count
       expect(store.historyTasks).toHaveLength(1)
       const updatedTask = store.historyTasks[0]
       expect(updatedTask.outputsCount).toBe(2)
-      // Should be a different instance
       expect(updatedTask).not.toBe(initialTask)
     })
 
@@ -717,14 +699,11 @@ describe('useQueueStore', () => {
       const initialTask = store.historyTasks[0]
       const initialHistoryTasks = store.historyTasks
 
-      // Same job with same outputs_count
       vi.mocked(api.getHistory).mockResolvedValue([{ ...job }])
 
       await store.update()
 
-      // Should reuse the same instance
       expect(store.historyTasks[0]).toBe(initialTask)
-      // Should preserve array identity when history is unchanged
       expect(store.historyTasks).toBe(initialHistoryTasks)
     })
   })
@@ -1073,20 +1052,16 @@ describe('useQueueStore', () => {
       const firstUpdate = store.update()
       const secondUpdate = store.update()
 
-      // Only one HTTP request should have been made
       expect(api.getQueue).toHaveBeenCalledTimes(1)
 
-      // Second call returns immediately (coalesced)
       await secondUpdate
 
-      // Resolve the in-flight request
       resolveQueue({ Running: [], Pending: [createPendingJob(2, 'new-job')] })
       await firstUpdate
 
       expect(store.pendingTasks).toHaveLength(1)
       expect(store.pendingTasks[0].jobId).toBe('new-job')
 
-      // A re-fetch fires because dirty was set
       expect(api.getQueue).toHaveBeenCalledTimes(2)
     })
 
@@ -1104,16 +1079,13 @@ describe('useQueueStore', () => {
       const firstUpdate = store.update()
       expect(store.isLoading).toBe(true)
 
-      // Second call coalesces and returns immediately
       void store.update()
 
       resolveQueue({ Running: [], Pending: [] })
       await firstUpdate
 
-      // isLoading is true again because re-fetch was triggered
       expect(store.isLoading).toBe(true)
 
-      // Resolve the re-fetch
       resolveQueue({ Running: [], Pending: [] })
       await new Promise((r) => setTimeout(r, 0))
 
@@ -1136,10 +1108,8 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHistory).mockResolvedValue([])
 
       const firstUpdate = store.update()
-      void store.update() // coalesces, sets dirty
+      void store.update()
 
-      // First call resolves (allSettled absorbs the failure) but the dirty
-      // flag still triggers a re-fetch when the in-flight request finishes.
       await firstUpdate
       expect(api.getQueue).toHaveBeenCalledTimes(2)
 
@@ -1178,8 +1148,6 @@ describe('useQueueStore', () => {
       await store.update()
       await store.update()
 
-      // First update reconciles with run-1; second update's queue fetch
-      // rejects, so reconcile must not be called again.
       expect(reconcileSpy).toHaveBeenCalledTimes(1)
       expect(reconcileSpy).toHaveBeenLastCalledWith(new Set(['run-1']))
       expect(store.runningTasks).toHaveLength(1)

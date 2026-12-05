@@ -61,7 +61,6 @@
       </p>
     </div>
 
-    <!-- Pricing Table Step -->
     <PricingTableWorkspace
       v-if="checkoutStep === 'pricing'"
       class="flex-1"
@@ -71,7 +70,6 @@
       @resubscribe="handleResubscribe"
     />
 
-    <!-- Subscription Preview Step - New Subscription -->
     <SubscriptionAddPaymentPreviewWorkspace
       v-else-if="
         checkoutStep === 'preview' &&
@@ -89,7 +87,6 @@
       @back="handleBackToPricing"
     />
 
-    <!-- Subscription Preview Step - Plan Transition -->
     <SubscriptionTransitionPreviewWorkspace
       v-else-if="
         checkoutStep === 'preview' &&
@@ -108,7 +105,6 @@
       @back="handleBackToPricing"
     />
 
-    <!-- Success Step - subscribe/change-plan confirmation -->
     <SubscriptionSuccessWorkspace
       v-else-if="checkoutStep === 'success' && selectedTierKey"
       :tier-key="selectedTierKey"

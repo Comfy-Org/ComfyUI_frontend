@@ -65,7 +65,6 @@ function trackResumeOutcome(
   })
 }
 
-/** Resumes and cancels budget-held jobs from the job queue, then refreshes it. */
 export function useHeldJobResume() {
   const { t, locale } = useI18n()
   const toast = useToast()

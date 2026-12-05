@@ -4,7 +4,6 @@ import { SSO_WEB_SESSION } from '@e2e/fixtures/data/sso'
 import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-/** The session of a person who signed in through their organization's SSO. */
 const test = webSessionTest.extend({
   page: async ({ page }, use) => {
     await page.route('**/api/auth/session', async (route) => {

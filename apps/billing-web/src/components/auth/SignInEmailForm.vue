@@ -18,7 +18,6 @@ const emailField = ref<HTMLInputElement>()
 const email = ref('')
 const password = ref('')
 const revealed = ref(false)
-/** An untouched field never shows its error, as the shared auth forms behave. */
 const emailTouched = ref(false)
 const passwordTouched = ref(false)
 

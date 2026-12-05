@@ -48,10 +48,7 @@ export default defineConfig({
     ...(process.env.VUE_WRAPPER_PILOT_CAPTURE
       ? []
       : ['**/vueWrapperPilot.spec.ts']),
-    // Untransformed recorder output — still bare codegen, not a runnable spec
     '**/*.raw.spec.ts',
-    // The recorder's scratch spec calls page.pause(), so collecting it outside
-    // a recording session hangs the suite. comfy-test opts back in.
     ...(process.env.COMFY_TEST_RECORDING
       ? []
       : ['**/_recording-session.spec.ts'])
@@ -106,10 +103,6 @@ export default defineConfig({
             grep: /@desktop/
           },
 
-          // Runs only against the local agent integration harness
-          // (scripts/dev-agent-integration.ts): the panel's local-agent path gates
-          // on VITE_AGENT_STANDALONE, baked at build time and unset in the CI
-          // dist, so these specs are excluded from every CI project by tag.
           {
             name: 'agent-harness',
             use: { ...devices['Desktop Chrome'] },
@@ -117,13 +110,6 @@ export default defineConfig({
             grep: /@agent-harness/
           },
 
-          // The custom-node suite needs the manifest packs installed and a quiet
-          // backend queue, so it runs in its own gating job
-          // (ci-tests-custom-nodes.yaml) with --workers=1, not alongside the
-          // parallel main e2e shards: the auto-run tier waits on the WHOLE queue
-          // to go quiet before it measures, which a parallel shard cannot provide.
-          // retain-on-failure trace: ~40 serial tests, negligible overhead, and a
-          // red run needs 6 installed packs + a live backend to reproduce.
           {
             name: 'custom-nodes',
             use: {

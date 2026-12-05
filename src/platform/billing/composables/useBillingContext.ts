@@ -38,10 +38,6 @@ import { useBillingRouting } from './useBillingRouting'
 import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 
-// Legacy per-member team plans use a hyphenated `team-{tier}-{cycle}` slug; the
-// new credit-slider plan uses an underscore `team_per_credit_{cycle}` slug and
-// carries a team_credit_stop. The hyphen prefix alone separates the two, so a
-// new sub is never misrouted even before its credit stop is populated.
 const LEGACY_TEAM_PLAN_SLUG_PREFIX = 'team-'
 const PER_CREDIT_TEAM_PLAN_SLUG_PREFIX = 'team_per_credit_'
 
@@ -62,43 +58,6 @@ function isTeamPlanSlug(planSlug: string | null | undefined): boolean {
   )
 }
 
-/**
- * Unified billing context over workspace billing.
- *
- * - Workspace not loaded yet (`unknown`): reads are empty and no billing call
- *   is made until routing is known
- *
- * The context automatically initializes when the workspace changes and provides
- * a unified interface for subscription status, balance, and billing actions.
- *
- * @example
- * ```typescript
- * import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
- *
- * const {
- *   type,
- *   subscription,
- *   balance,
- *   isInitialized,
- *   initialize,
- *   subscribe
- * } = useBillingContext()
- *
- * // Wait for initialization
- * await initialize()
- *
- * // Check subscription status
- * if (subscription.value?.isActive) {
- *   console.log(`Tier: ${subscription.value.tier}`)
- * }
- *
- * // Check balance (the *Micros fields are cents - see BalanceInfo)
- * if (balance.value) {
- *   const credits = formatCreditsFromCents({ cents: balance.value.amountMicros })
- *   console.log(`Balance: ${credits} credits`)
- * }
- * ```
- */
 function useBillingContextInternal(): BillingContext {
   const store = useWorkspaceIdentity()
   const { type } = useBillingRouting()
@@ -119,7 +78,6 @@ function useBillingContextInternal(): BillingContext {
 
   const activeContext = computed(() => getWorkspaceBilling())
 
-  // Proxy state from active context
   const subscription = computed<SubscriptionInfo | null>(() =>
     toValue(activeContext.value.subscription)
   )
@@ -195,11 +153,6 @@ function useBillingContextInternal(): BillingContext {
         false)
   )
 
-  // Plan identity, independent of subscription health: the per-credit Team plan
-  // carries a credit stop, the retired seat-based ones a `team-` slug. Kept off
-  // canAccessSubscriptionFeatures on purpose — paused and payment_failed
-  // both force is_active=false, which is exactly when callers still need
-  // to know this is a team plan.
   const isTeamPlan = computed(
     () =>
       type.value === 'workspace' &&
@@ -238,12 +191,6 @@ function useBillingContextInternal(): BillingContext {
     return plan?.max_seats ?? getTierFeatures(tierKey).maxMembers
   }
 
-  // Sync subscription info to workspace store for display in workspace switcher.
-  // Subscribed means active AND not cancelled, so the delete button enables
-  // after cancellation, even before the period ends. A null subscription means
-  // "not loaded yet" (adapters are discarded on every workspace/type switch);
-  // skip it so the transient reinit gap can't clobber the list-derived baseline
-  // (personal workspaces and subscribed teams already read subscribed there).
   watch(
     subscription,
     (sub) => {
@@ -258,10 +205,6 @@ function useBillingContextInternal(): BillingContext {
     { immediate: true }
   )
 
-  // Discarding the adapter instances forces a fresh fetch and lets an in-flight
-  // init detect that it was superseded (its captured adapter is no longer the
-  // active one), so a stale response can't resolve into a ready state for the
-  // wrong workspace.
   function resetBillingState() {
     workspaceBillingRef.value = null
     isInitialized.value = false
@@ -269,7 +212,6 @@ function useBillingContextInternal(): BillingContext {
     error.value = null
   }
 
-  // Reset and reinitialize when the active workspace or billing backend changes.
   watch(
     [() => store.activeWorkspace?.id, () => type.value],
     async ([newWorkspaceId]) => {
@@ -302,8 +244,6 @@ function useBillingContextInternal(): BillingContext {
     }
   }
 
-  // Rejects on timeout. Resolves false when the user switched workspace during
-  // the wait, so the caller stops silently.
   async function waitForRouting(): Promise<boolean> {
     if (type.value !== 'unknown') return true
     const workspaceId = store.activeWorkspace?.id
@@ -321,8 +261,6 @@ function useBillingContextInternal(): BillingContext {
     return !workspaceId || currentId === workspaceId
   }
 
-  // For actions whose caller shows the outcome: a workspace switch during the
-  // wait is a failure the caller reports, not a silent drop.
   async function waitForRoutingInSameWorkspace(): Promise<void> {
     if (await waitForRouting()) return
     throw new BillingWorkspaceChangedError(
@@ -408,8 +346,6 @@ function useBillingContextInternal(): BillingContext {
     return activeContext.value.fetchBalance(options)
   }
 
-  // Reconcile and the checkout-operation read run once after a Stripe redirect
-  // and are never retried, so they wait instead of skipping.
   async function reconcileSubscriptionSuccess(): Promise<void> {
     if (!(await whenRoutingKnown())) return
     const account = activeContext.value
@@ -417,11 +353,6 @@ function useBillingContextInternal(): BillingContext {
     await account.fetchBalance()
   }
 
-  /**
-   * Reads the billing status, which resumes any operation the server
-   * reports pending. True once that operation was adopted, so a caller
-   * watching for a payment taken elsewhere can hand off to its own polling.
-   */
   async function readCheckoutOperation(): Promise<boolean> {
     if (!(await whenRoutingKnown())) return false
     return activeContext.value.readAndAdoptPendingOperation()

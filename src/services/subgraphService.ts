@@ -14,7 +14,6 @@ import { useLitegraphService } from './litegraphService'
 export const useSubgraphService = () => {
   const nodeDefStore = useNodeDefStore()
 
-  /** Loads a single subgraph definition and registers it with the node def store */
   function registerLitegraphNode(
     nodeDef: ComfyNodeDefV1,
     subgraph: Subgraph,
@@ -60,7 +59,6 @@ export const useSubgraphService = () => {
     return nodeDef
   }
 
-  /** Loads all exported subgraph definitions from workflow into `graph`. */
   function loadSubgraphs(graphData: ComfyWorkflowJSON, graph: LGraph) {
     const subgraphs = graphData.definitions?.subgraphs
     if (!subgraphs) return
@@ -89,7 +87,6 @@ export const useSubgraphService = () => {
     }
   }
 
-  /** Registers a new subgraph (e.g. user converted from nodes) */
   function registerNewSubgraph(
     subgraph: Subgraph,
     exportedSubgraph: ExportedSubgraph

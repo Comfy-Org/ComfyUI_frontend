@@ -84,8 +84,6 @@ const SETTLED = {
   value: { phase: 'succeeded', operation: settledOperation('succeeded') }
 } as const
 
-// A subscribe the server activated on the spot, so `requiredPayment` below
-// reads off a status the fixture states rather than off a field it omits.
 const SETTLED_SUBSCRIBE = {
   status: 'ok',
   value: {
@@ -160,7 +158,6 @@ beforeEach(() => {
     status: 'subscribed'
   })
   vi.spyOn(billingApi, 'previewSubscribe').mockResolvedValue(LEGACY_QUOTE)
-  // A tab that opens, so these routing tests are not all reading as blocked.
   vi.spyOn(window, 'open').mockReturnValue(window)
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue({
     status: 'succeeded'

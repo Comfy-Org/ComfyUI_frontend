@@ -162,7 +162,6 @@ export class PrimitiveNode extends LGraphNode {
     ) {
       this._onFirstConnection()
 
-      // Merge values if required
       this._mergeWidgetConfig()
     }
   }
@@ -181,7 +180,6 @@ export class PrimitiveNode extends LGraphNode {
     connected: boolean
   ) {
     if (useApp().configuringGraph) {
-      // Dont run while the graph is still setting up
       return
     }
 
@@ -191,7 +189,6 @@ export class PrimitiveNode extends LGraphNode {
         this._onFirstConnection()
       }
     } else {
-      // We may have removed a link that caused the constraints to change
       this._mergeWidgetConfig()
 
       if (!hasLinks) {
@@ -207,9 +204,7 @@ export class PrimitiveNode extends LGraphNode {
     target_node: LGraphNode,
     target_slot: number
   ) {
-    // Fires before the link is made allowing us to reject it if it isn't valid
     if (!canDriveFromPrimitive(input)) return false
-    // No widget, we can't connect
     if (
       !input.widget &&
       (typeof input.type !== 'string' || !(input.type in ComfyWidgets))
@@ -220,7 +215,6 @@ export class PrimitiveNode extends LGraphNode {
     if (this.graph && outputHasLinks(this.graph, this.id, slot)) {
       const valid = this._isValidConnection(input)
       if (valid) {
-        // On connect of additional outputs, copy our value to their widget
         this.applyToGraph([{ target_id: target_node.id, target_slot } as LLink])
       }
       return valid
@@ -426,7 +420,6 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   private _mergeWidgetConfig() {
-    // Merge widget configs if the node has multiple outputs
     const output = this.outputs[0]
     const links = this.graph ? outputLinks(this.graph, this.id, 0) : []
 
@@ -436,7 +429,6 @@ export class PrimitiveNode extends LGraphNode {
     }
 
     if (links.length < 2 && hasConfig) {
-      // Copy the widget options from the source
       if (links.length) {
         this.recreateWidget()
       }
@@ -453,13 +445,11 @@ export class PrimitiveNode extends LGraphNode {
       if (!theirNode) continue
       const theirInput = theirNode.inputs[link.target_slot]
 
-      // Call is valid connection so it can merge the configs when validating
       this._isValidConnection(theirInput, hasConfig)
     }
   }
 
   private _isValidConnection(input: INodeInputSlot, forceUpdate?: boolean) {
-    // Only allow connections where the configs match
     const output = this.outputs[0]
     const config2 = input.widget?.[GET_CONFIG]?.()
     if (!config2) return false
@@ -471,14 +461,12 @@ export class PrimitiveNode extends LGraphNode {
 
   private _removeWidgets() {
     if (this.widgets) {
-      // Allow widgets to cleanup
       for (const w of this.widgets) {
         if (w.onRemove) {
           w.onRemove()
         }
       }
 
-      // Temporarily store the current values in case the node is being recreated
       this.controlValues = []
       this.lastType = this.widgets[0]?.type
       for (let i = 1; i < this.widgets.length; i++) {
@@ -494,8 +482,6 @@ export class PrimitiveNode extends LGraphNode {
 
   onLastDisconnect() {
     this._clearWidgetRestoration()
-    // We can't remove + re-add the output here as if you drag a link over the same link
-    // it removes, then re-adds, causing it to break
     this.outputs[0].type = '*'
     this.outputs[0].name = 'connect to widget input'
     delete this.outputs[0].widget
@@ -518,13 +504,6 @@ function getConfig(this: LGraphNode, widgetName: string) {
   )
 }
 
-/**
- * Convert a widget to an input slot.
- * @deprecated Widget to socket conversion is no longer necessary, as they co-exist now.
- * @param node The node to convert the widget to an input slot for.
- * @param widget The widget to convert to an input slot.
- * @returns The input slot that was converted from the widget or undefined if the widget is not found.
- */
 export function convertToInput(
   node: LGraphNode,
   widget: IBaseWidget
@@ -536,7 +515,6 @@ export function convertToInput(
 }
 
 function getWidgetType(config: InputSpec) {
-  // Special handling for COMBO so we restrict links based on the entries
   let type = config[0]
   if (type instanceof Array) {
     type = 'COMBO'
@@ -586,7 +564,6 @@ export function mergeIfValid(
     }
 
     const widget = recreateWidget?.()
-    // When deleting a node this can be null
     if (widget) {
       const { min, max } = widget.options
       if (typeof widget.value === 'number') {
@@ -638,7 +615,6 @@ export const widgetInputsExtension: ComfyExtension = {
       nodeType.prototype.onConfigure,
       function (this: LGraphNode) {
         if (!useApp().configuringGraph) {
-          // On copy + paste of nodes, ensure that widget configs are set up
           for (const input of this.inputs) {
             if (input.widget && !input.widget[GET_CONFIG]) {
               const name = input.widget.name
@@ -649,7 +625,6 @@ export const widgetInputsExtension: ComfyExtension = {
       }
     )
 
-    // Double click a widget input to automatically attach a primitive
     const origOnInputDblClick = nodeType.prototype.onInputDblClick
     nodeType.prototype.onInputDblClick = function (
       this: LGraphNode,
@@ -660,13 +635,11 @@ export const widgetInputsExtension: ComfyExtension = {
       const input = this.inputs[slot]
       if (!canDriveFromPrimitive(input)) return r
       if (!input.widget) {
-        // Not a widget input or already handled input
         if (typeof input.type !== 'string' || !(input.type in ComfyWidgets)) {
-          return r //also Not a ComfyWidgets input or combo (do nothing)
+          return r
         }
       }
 
-      // Create a primitive node
       const graph = useApp().canvas.graph
       const node = LiteGraph.createNode('PrimitiveNode', undefined, {
         targetGraph: graph ?? undefined
@@ -675,7 +648,6 @@ export const widgetInputsExtension: ComfyExtension = {
 
       graph.add(node)
 
-      // Calculate a position that won't directly overlap another node
       const pos: [number, number] = [
         this.pos[0] - node.size[0] - 30,
         this.pos[1]

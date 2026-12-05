@@ -12,7 +12,6 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const TRACKPAD_DETECTION_THRESHOLD = 50
 
-/** Creates the `<textarea>` element backing a `customtext` multiline widget. */
 export function createMultilineInputElement(
   value: string,
   placeholder: string
@@ -54,10 +53,6 @@ function mirrorElementValueWrites(
   })
 }
 
-/**
- * Wires textarea value propagation, trackpad gestures, and middle-button canvas
- * panning onto a `customtext` DOM widget, torn down via the widget's `onRemove`.
- */
 export function bindMultilineTextareaWidget(
   widget: BaseDOMWidget<string>,
   element: HTMLTextAreaElement
@@ -90,7 +85,6 @@ export function bindMultilineTextareaWidget(
       const canScrollY = element.scrollHeight > element.clientHeight
       const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY)
 
-      // Prevent pinch zoom from zooming the page
       if (event.ctrlKey) {
         event.preventDefault()
         event.stopPropagation()
@@ -98,13 +92,9 @@ export function bindMultilineTextareaWidget(
         return
       }
 
-      // Detect if this is likely a trackpad gesture vs mouse wheel
-      // Trackpads usually have deltaX or smaller deltaY values (< TRACKPAD_DETECTION_THRESHOLD)
-      // Mouse wheels typically have larger discrete deltaY values (>= TRACKPAD_DETECTION_THRESHOLD)
       const isLikelyTrackpad =
         Math.abs(deltaX) > 0 || Math.abs(deltaY) < TRACKPAD_DETECTION_THRESHOLD
 
-      // Trackpad gestures: when enabled, trackpad panning goes to canvas
       if (gesturesEnabled && isLikelyTrackpad) {
         event.preventDefault()
         event.stopPropagation()
@@ -112,7 +102,6 @@ export function bindMultilineTextareaWidget(
         return
       }
 
-      // When gestures disabled: horizontal always goes to canvas (no horizontal scroll in textarea)
       if (isHorizontal) {
         event.preventDefault()
         event.stopPropagation()
@@ -120,13 +109,11 @@ export function bindMultilineTextareaWidget(
         return
       }
 
-      // Vertical scrolling when gestures disabled: let textarea scroll if scrollable
       if (canScrollY) {
         event.stopPropagation()
         return
       }
 
-      // If textarea can't scroll vertically, pass to canvas
       event.preventDefault()
       useApp().canvas.processMouseWheel(event)
     },
@@ -145,11 +132,6 @@ interface PromotedMultilineWidgetContext {
   sourceWidget: Readonly<IBaseWidget>
 }
 
-/**
- * Builds the promoted textarea as a host-owned DOM widget, registered directly
- * with the DOM widget store since `SubgraphNode.widgets` is a projected getter.
- * Returns undefined to fall back to the store-backed projection.
- */
 export function createPromotedMultilineWidget(
   context: PromotedMultilineWidgetContext
 ): IBaseWidget | undefined {

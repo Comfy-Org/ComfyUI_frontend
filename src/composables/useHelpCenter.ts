@@ -19,11 +19,9 @@ export function useHelpCenter() {
   const conflictDetection = useConflictDetection()
   const { show: showNodeConflictDialog } = useNodeConflictDialog()
 
-  // Use conflict acknowledgment state from composable - call only once
   const { shouldShowRedDot: shouldShowConflictRedDot, markConflictsAsSeen } =
     useConflictAcknowledgment()
 
-  // Use either release red dot or conflict red dot
   const shouldShowRedDot = computed((): boolean => {
     const releaseRedDot = showReleaseRedDot.value
     return releaseRedDot || shouldShowConflictRedDot.value
@@ -33,9 +31,6 @@ export function useHelpCenter() {
     settingStore.get('Comfy.Sidebar.Location')
   )
 
-  /**
-   * Toggle Help Center and track UI button click.
-   */
   const toggleHelpCenter = () => {
     useTelemetry()?.trackUiButtonClicked({
       button_id: 'sidebar_help_center_toggled',
@@ -48,13 +43,8 @@ export function useHelpCenter() {
     helpCenterStore.hide()
   }
 
-  /**
-   * Handle What's New popup dismissal
-   * Check if conflict modal should be shown after ComfyUI update
-   */
   const handleWhatsNewDismissed = async () => {
     try {
-      // Check if conflict modal should be shown after update
       const shouldShow =
         await conflictDetection.shouldShowConflictModalAfterUpdate()
       if (shouldShow) {
@@ -65,9 +55,6 @@ export function useHelpCenter() {
     }
   }
 
-  /**
-   * Show the node conflict dialog with current conflict data
-   */
   const showConflictModal = () => {
     showNodeConflictDialog({
       showAfterWhatsNew: true,
@@ -79,9 +66,7 @@ export function useHelpCenter() {
     })
   }
 
-  // Initialize release store on mount
   onMounted(async () => {
-    // Initialize release store to fetch releases for toast and popup
     await releaseStore.initialize()
   })
 

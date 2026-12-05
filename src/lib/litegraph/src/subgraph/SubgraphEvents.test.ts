@@ -125,7 +125,6 @@ describe('SubgraphEvents - Event Payload Verification', () => {
 
       expect(renamingEvents[0].detail.input).toBe(input)
 
-      // Verify the label was updated after the event (renameInput sets label, not name)
       expect(input.label).toBe('new_name')
       expect(input.displayName).toBe('new_name')
       expect(input.name).toBe('old_name')
@@ -148,7 +147,7 @@ describe('SubgraphEvents - Event Payload Verification', () => {
 
       expect(renamingEvents[0].detail).toEqual({
         output: expect.objectContaining({
-          name: 'old_name', // Should still have the old name when event is dispatched
+          name: 'old_name',
           type: 'number'
         }),
         index: 0,
@@ -158,7 +157,6 @@ describe('SubgraphEvents - Event Payload Verification', () => {
 
       expect(renamingEvents[0].detail.output).toBe(output)
 
-      // Verify the label was updated after the event
       expect(output.label).toBe('new_name')
       expect(output.displayName).toBe('new_name')
       expect(output.name).toBe('old_name')
@@ -214,17 +212,14 @@ describe('SubgraphEvents - Event Handler Isolation', () => {
       emptySubgraph.events.addEventListener('input-added', handler2)
       emptySubgraph.events.addEventListener('input-added', handler3)
 
-      // Current runtime behavior: listener exceptions bubble out of dispatch.
       expect(() => {
         emptySubgraph.addInput('test', 'number')
       }).toThrowError('Handler 1 error')
 
-      // Once the first listener throws, later listeners are not invoked.
       expect(handler1).toHaveBeenCalled()
       expect(handler2).not.toHaveBeenCalled()
       expect(handler3).not.toHaveBeenCalled()
 
-      // Verify the throwing handler actually received the event
       expect(handler1).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'input-added'

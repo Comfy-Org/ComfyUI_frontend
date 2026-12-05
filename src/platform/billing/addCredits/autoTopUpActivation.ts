@@ -25,7 +25,6 @@ function autoTopUpActivationOutcome(
   }
 }
 
-/** Reads the checkout until activation leaves pending; undefined if it never does. Rejects on abort. */
 export async function readAutoTopUpActivation(
   read: (signal: AbortSignal) => Promise<HostedTopupCheckout>,
   signal: AbortSignal

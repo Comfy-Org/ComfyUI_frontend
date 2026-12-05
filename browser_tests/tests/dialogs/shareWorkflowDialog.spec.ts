@@ -82,10 +82,6 @@ async function mockShareableAssets(
   })
 }
 
-/**
- * Dismiss stale dialogs left by cloud-mode's onboarding flow or
- * auth-triggered modals by pressing Escape until they clear.
- */
 async function dismissOverlays(page: Page): Promise<void> {
   const dialogs = page.getByRole('dialog')
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -98,10 +94,6 @@ async function dismissOverlays(page: Page): Promise<void> {
   }
 }
 
-/**
- * Save the active workflow via the topbar Save menu action.
- * Mocks the userdata POST endpoint to avoid real server calls in tests.
- */
 async function saveAndWait(
   comfyPage: {
     page: Page

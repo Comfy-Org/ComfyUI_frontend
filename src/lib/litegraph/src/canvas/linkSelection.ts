@@ -90,7 +90,6 @@ function getSelectedLinks(graph: LGraph): LLink[] {
   )
 }
 
-/** Ids of the selected links that are still the graph's own links. */
 export function getSelectedLinkIds(graph: LGraph): LinkId[] {
   return getSelectedLinks(graph).map((link) => link.id)
 }
@@ -235,7 +234,6 @@ function destinationsByNode(
   return destinations
 }
 
-/** The nodes at the far end of a socket's selected links, top to bottom, each at the lowest socket reached; none for a marquee. */
 export function getSelectedLinkDestinations(graph: LGraph): LinkEnd[] {
   const arrival = selectedArrivalDirection()
   if (!arrival) return []

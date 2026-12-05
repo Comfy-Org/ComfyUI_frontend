@@ -10,7 +10,6 @@ import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 
 type ExecutionErrorResolveContext = Pick<ErrorResolveContext, 'nodeDisplayName'>
 
-// Resolves node-scoped runtime failures while preserving raw API fields.
 export function resolveExecutionErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'execution' }>['error'],
   context: ExecutionErrorResolveContext

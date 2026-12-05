@@ -38,9 +38,6 @@ describe('output helpers', () => {
     expect(lines[1]).toContain('Dev server')
     expect(lines[2]).toContain('Checkpoints')
 
-    // Asserted by marker rather than by leading character: picocolors emits
-    // escapes only when the run has colour, so the first character differs
-    // between a local terminal and CI.
     expect(lines[0]).toContain('✅')
     expect(lines[1]).toContain('❌')
     expect(lines[2]).toContain('⚠️')

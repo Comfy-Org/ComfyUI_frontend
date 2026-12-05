@@ -15,7 +15,6 @@ const resolvePathIfExists = (pathParts: PathParts): string | null => {
 }
 
 const createScaffoldingCopy = (srcDir: string, destDir: string) => {
-  // Get all items (files and directories) in the source directory
   const items = fs.readdirSync(srcDir, { withFileTypes: true })
 
   for (const item of items) {
@@ -23,10 +22,8 @@ const createScaffoldingCopy = (srcDir: string, destDir: string) => {
     const destPath = path.join(destDir, item.name)
 
     if (item.isDirectory()) {
-      // Create the corresponding directory in the destination
       fs.ensureDirSync(destPath)
 
-      // Recursively copy the directory structure
       createScaffoldingCopy(srcPath, destPath)
     }
   }
@@ -42,11 +39,9 @@ export function backupPath(
   const backupPath = getBackupPath(originalPath)
   try {
     if (renameAndReplaceWithScaffolding) {
-      // Rename the original path and create scaffolding in its place
       fs.moveSync(originalPath, backupPath)
       createScaffoldingCopy(backupPath, originalPath)
     } else {
-      // Create a copy of the original path
       fs.copySync(originalPath, backupPath)
     }
   } catch (error) {

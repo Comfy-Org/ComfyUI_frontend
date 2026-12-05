@@ -86,7 +86,6 @@ function reportMouseCallbackFailure(
   })
 }
 
-/** Calls a node's classic `onMouseEnter`, `onMouseMove`, `onMouseLeave`, `onMouseDown` and `onDblClick` callbacks for pointer input on its Vue node element, as the canvas renderer does. */
 export function useNodeMouseCallbacks(
   nodeId: MaybeRefOrGetter<NodeId>,
   target: MaybeRefOrGetter<HTMLElement | null>

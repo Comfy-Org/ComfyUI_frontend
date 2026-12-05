@@ -72,7 +72,6 @@ export type BillingTimedOut = {
   failure_category: 'poll_timeout'
 }
 
-/** The stage one attempt at a billing operation settled on. */
 export type BillingOperationTerminal =
   | BillingSucceeded
   | (BillingFailed & { decline_reason?: BillingDeclineReason })

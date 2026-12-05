@@ -830,12 +830,9 @@ describe('Composer', () => {
   it('renders without vue-i18n message compilation errors', async () => {
     mount({ canAttach: true, canOpenAssets: true })
 
-    // The menu strings only compile once reka mounts the lazy menu content.
     await openAddMenu()
     await screen.findByRole('menuitem', { name: 'Upload images or files' })
 
-    // Unescaped syntax characters (@, |, {) in a locale message compile to an
-    // error and silently fall back to the raw string.
     expect(vi.mocked(console.error).mock.calls.flat().join(' ')).not.toContain(
       'Message compilation error'
     )
@@ -947,11 +944,6 @@ describe('Composer', () => {
   })
 
   it('stops the run on Escape after submitting by clicking Send with the mouse', async () => {
-    // A plain click moves focus onto the Send button (Chrome's behavior), so
-    // the event never reaches the editor-scoped keydown handler. This is
-    // exactly the case the registered Escape override exists for, so it's
-    // consulted directly rather than dispatched through the DOM - the same
-    // way `keybindHandler` consults it in the real app.
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
@@ -968,10 +960,6 @@ describe('Composer', () => {
   })
 
   it('stops the run on Escape after clicking Send without moving focus (Safari/Firefox)', async () => {
-    // Safari and Firefox don't move focus onto a plain-clicked <button> the
-    // way Chrome does, so simulate that by dispatching the click directly
-    // instead of going through userEvent.click(), which always focuses the
-    // element it clicks.
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
@@ -1781,7 +1769,6 @@ describe('Composer', () => {
       expect(isNodeEmphasized(undefined, toNodeId(NODES[0].id))).toBe(false)
     })
 
-    // Re-picking a staged node is a no-op, so it drops out of the list.
     it('hides nodes already in the basket', async () => {
       mount({
         getMentionNodes: () => NODES,
@@ -2112,8 +2099,6 @@ describe('Composer', () => {
 
   async function openAddMenu() {
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
-    // Anchor on the entry that is always present, so the absence assertions
-    // below cannot pass against a menu that never opened.
     return screen.findByRole('menuitem', { name: 'Nodes' })
   }
 

@@ -10,7 +10,6 @@ function signinReason(phase: BillingWebSessionPhase | undefined) {
   return undefined
 }
 
-/** Reports the sign-in screen once the session is known to need it; a phase still resolving says nothing. */
 export function reportSigninRequired(
   phase: BillingWebSessionPhase | undefined
 ): void {
@@ -37,7 +36,6 @@ export function reportSessionEstablished(
   })
 }
 
-/** Once per code, so a reload or a retry that fails the same way adds nothing. */
 export function reportSessionFailed(code: SessionErrorCode): void {
   trackOncePerTab(
     {

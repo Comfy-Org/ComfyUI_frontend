@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-// node rather than `sha256sum`, which is coreutils and absent on macOS, so the
-// pre-push hook that runs this would fail there rather than on a real drift.
 const spec = new URL('../openapi.yaml', import.meta.url)
 const record = new URL('../openapi.yaml.sha256', import.meta.url)
 

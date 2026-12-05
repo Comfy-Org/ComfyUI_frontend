@@ -1,4 +1,4 @@
-// oxlint-disable no-misused-spread -- spreading a widget is the compatibility contract under test
+// oxlint-disable no-misused-spread
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -685,8 +685,6 @@ describe('BaseWidget store integration', () => {
         value: fromAny<number, unknown>(undefined)
       })
 
-      // Simulate what addDOMWidget does: override value with getter/setter
-      // that falls back to a default (like inputEl.value for textarea widgets)
       Object.defineProperty(widget, 'value', {
         get() {
           const graphId = widget.node.graph?.rootGraph.id
@@ -721,7 +719,6 @@ describe('BaseWidget store integration', () => {
         name: 'fallbackWidget',
         label: 'Internal'
       })
-      // Widget not yet registered - should use internal value
       expect(widget.label).toBe('Internal')
     })
 

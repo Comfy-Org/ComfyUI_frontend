@@ -16,7 +16,6 @@ const IDENTITY_POSITIONS: readonly (readonly [RegExp, string])[] = [
   [/\d+/g, 'N']
 ]
 
-/** Groups prompt build failures independently of workflow instance details. */
 export function promptBuildErrorFingerprint(error: unknown): string[] {
   const { name, message } = toError(error)
   const shape = IDENTITY_POSITIONS.reduce(

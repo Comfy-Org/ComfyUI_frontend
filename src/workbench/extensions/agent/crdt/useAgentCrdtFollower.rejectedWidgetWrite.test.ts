@@ -16,10 +16,6 @@ import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const WORKFLOW_ID = 'wf-rejected-widget-write'
 
-/**
- * The exact text `agentDuplicateInsertOpaqueWidgetWrite.spec.ts` filters the
- * error toast on; the e2e contract breaks if this wording drifts.
- */
 const GENERIC_REJECTION_TEXT = 'Your edit was rejected and was not saved'
 const WIDGET_REJECTION_TEXT = 'Widget edit was rejected and was not saved'
 
@@ -89,7 +85,6 @@ function mintedOpIds(raw: string): string[] {
   return parsed.ok ? parsed.ops.map((op) => op.op_id) : []
 }
 
-/** Every `doc_ops` frame among the raw frames, as its list of minted op ids. */
 function docOpsFrames(raw: string[]): string[][] {
   return raw.map(mintedOpIds).filter((ids) => ids.length > 0)
 }
@@ -100,13 +95,7 @@ function answerWithOpsResult(detail: Record<string, unknown>): void {
   agentSocket.receive('doc_ops_result', detail)
 }
 
-/**
- * Mounts a follower. `submitBatch` returns ONE entry per `doc_ops` frame the
- * sender emitted, so a caller can require that its operations rode a single
- * frame rather than inferring it from an id count.
- */
 function mountFollower() {
-  // The telemetry dedupe is per notifier and each mount makes a new one.
   vi.mocked(reportError).mockClear()
   agentSocket = createFakeAgentSocket()
   const { send } = agentSocket
@@ -140,7 +129,6 @@ function mountFollower() {
   ): Promise<string[][]> {
     const framesBefore = send.mock.calls.length
     follower.enqueueHumanOperations(operations)
-    // The coalescer defers delivery to the end of the tick.
     await vi.waitFor(() =>
       expect(send.mock.calls.length).toBeGreaterThan(framesBefore)
     )
@@ -180,10 +168,6 @@ function toastDescriptions(): (string | undefined)[] {
   return useToast().toasts.map((toast) => toast.description)
 }
 
-/**
- * A batch-level refusal — `overloaded`, `catalog_mismatch` — which the host
- * sends with a top-level `code` and NO `failed` entry at all.
- */
 function batchRefusal(code: string): Record<string, unknown> {
   return {
     v: 1,
@@ -203,8 +187,6 @@ function reportedCodes(): unknown[] {
 }
 
 describe('a human edit the doc host rejects', () => {
-  // Every widget-write code in the applier's vocabulary, matched on `code`,
-  // never on `message` (`@comfyorg/comfy-multi-player`).
   it.for([
     'opaque_widgets',
     'uncatalogued_widget_write',
@@ -261,9 +243,6 @@ describe('a human edit the doc host rejects', () => {
     )
   })
 
-  // `op_id` is optional on the wire — the relay omits it when it cannot map
-  // the failing index. Resolving by index is the only path left, and a first-
-  // or last-position implementation would misclassify this as generic.
   it('identifies the rejected op by index when the host sends no op_id', async () => {
     const { submitBatch } = mountFollower()
     const frames = await submitBatch([NODE_ADD, WIDGET_EDIT, NODE_DELETE])
@@ -288,12 +267,6 @@ describe('a human edit the doc host rejects', () => {
     ])
   })
 
-  // A deliberately non-conforming frame. The relay derives `index` and
-  // `op_id` from one position and omits `op_id` rather than mis-state it, so
-  // real traffic never disagrees; preferring the minted id over a
-  // host-supplied position is defence in depth at the trust boundary. Every
-  // other fixture agrees on both or sends no `op_id`, so without this one an
-  // index-only lookup satisfies them all.
   it('prefers the minted op_id over a disagreeing index', async () => {
     const { submitBatch } = mountFollower()
     const frames = await submitBatch([NODE_ADD, WIDGET_EDIT, NODE_DELETE])
@@ -335,8 +308,6 @@ describe('a human edit the doc host rejects', () => {
     ])
   })
 
-  // The applier raises this code for `add_node` too, and a node the host never
-  // added has no widget value left on screen to warn about.
   it('does not blame a widget when the rejected op added a node', async () => {
     const { submit } = mountFollower()
 

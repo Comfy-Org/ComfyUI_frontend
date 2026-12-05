@@ -2,19 +2,6 @@ import type { RouteRecordRaw } from 'vue-router'
 
 import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 
-// `oauth_request_id` capture lives in the global router.beforeEach guard
-// (src/router.ts), which runs before any per-route beforeEnter. Per-route
-// guards read it back via getOAuthRequestId().
-//
-// When an already-signed-in user is bounced to login/signup mid-OAuth, we skip
-// the sign-in step and jump straight to consent. The consent challenge fetch
-// (GET /oauth/authorize) is authenticated by the Cloud *session cookie*, which
-// is a separate credential from the Firebase client login that `isLoggedIn`
-// reflects. The post-login resume path mints that cookie via
-// `createSessionOrThrow` (see useOAuthPostLoginRedirect); the already-signed-in
-// path must do the same. Without it the consent fetch is unauthenticated, the
-// backend answers 401 `login_required`, and the consent view can only offer
-// "Sign in again".
 export async function oauthConsentRedirect() {
   const oauthRequestId = getOAuthRequestId()
   if (!oauthRequestId) return { name: 'cloud-user-check' }
@@ -24,10 +11,6 @@ export async function oauthConsentRedirect() {
       await import('@/platform/auth/session/useSessionCookie')
     await useSessionCookie().createSessionOrThrow()
   } catch (error) {
-    // Best effort: if the cookie can't be minted (e.g. an expired Firebase
-    // token), still land on the consent view so it can surface the failure and
-    // prompt the user to restart from the client app, rather than silently
-    // dropping the OAuth flow.
     console.warn(
       'Failed to establish Cloud session cookie before OAuth consent:',
       error
@@ -45,8 +28,6 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     path: '/cloud',
     component: () =>
       import('@/platform/cloud/onboarding/components/CloudLayoutView.vue'),
-    // UserCheckView's hard reload would destroy the desktop-login approval
-    // dialog mid-prompt (see desktopLoginRedemption.ts).
     meta: { defersDesktopLoginRedemption: true },
     children: [
       {
@@ -157,18 +138,10 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     ]
   },
   {
-    // Back-compat (FE-1133 / BE-4146): the cloud OAuth backend still 302s to
-    // the old consent path with `?oauth_request_id=...`; the route moved to
-    // `/oauth/consent`. Redirect the old path (query preserved) so the browser
-    // authorize flow works before the backend `frontendConsentPath` is updated.
-    // SSO's returnTo lands here too, since the server only serves this path as
-    // a page. Remove once BE-4146 serves `/oauth/consent`.
     path: '/cloud/oauth/consent',
     redirect: (to) => ({ path: '/oauth/consent', query: to.query })
   },
   {
-    // Legacy sign-in URL still reached by bookmarks and external links. It was
-    // unregistered, so the SPA matched nothing and sat on the splash screen.
     path: '/login',
     redirect: (to) => ({ name: 'cloud-login', query: to.query, hash: to.hash })
   }

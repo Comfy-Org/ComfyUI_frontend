@@ -13,27 +13,14 @@ import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
-/**
- * Unique identifier for a favorited widget.
- * Combines node locator ID and widget name to locate a widget in the graph.
- */
 interface FavoritedWidgetId {
-  /** The node locator ID in the graph */
   nodeLocatorId: NodeLocatorId
-  /** The widget name on the node */
   widgetName: string
 }
 
-/**
- * A favorited widget with its resolved runtime instance.
- * The widget instance may be null if the node or widget no longer exists.
- */
 interface FavoritedWidget extends FavoritedWidgetId {
-  /** The resolved node instance (null if node was deleted) */
   node: LGraphNode | null
-  /** The resolved widget instance (null if widget no longer exists) */
   widget: IBaseWidget | null
-  /** Display label for the favorited item */
   label: string
 }
 
@@ -42,51 +29,20 @@ export interface ValidFavoritedWidget extends FavoritedWidget {
   widget: IBaseWidget
 }
 
-/**
- * Storage format for persisted favorited widgets.
- * Stored in workflow.extra.favoritedWidgets.
- */
 interface FavoritedWidgetStorage {
-  /** Array of favorited widget identifiers */
   favorites: FavoritedWidgetId[]
 }
 
-/**
- * Store for managing favorited/starred widgets.
- *
- * Favorited widgets can be accessed and edited from the properties panel
- * without needing to select the corresponding node. This store manages:
- * - Persisting favorited widget IDs per workflow
- * - Resolving widget IDs to actual widget instances
- * - Handling cases where nodes/widgets are deleted
- *
- * Design decisions:
- * - Scope: Per-workflow (not global user preference)
- * - Identifier: node locator ID + widget.name
- * - Persistence: Stored in workflow.extra.favoritedWidgets (serialized with workflow)
- * - Future: Can be extended for Linear Mode
- */
 export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   const workflowStore = useWorkflowStore()
   const canvasStore = useCanvasStore()
 
-  /** In-memory array of favorited widget IDs, ordered for display */
   const favoritedIds = ref<string[]>([])
 
-  // TODO(ADR-SUBGRAPH-PROMOTION-0009): key favorites by the host-scoped WidgetId instead of
-  // (nodeLocatorId, widgetName). That drops the isShownOnParents/favoriteNode
-  // indirection for promoted widgets. Deferred: needs a one-time migration of
-  // the persisted workflow.extra.favoritedWidgets format.
-  /**
-   * Generate a unique string key for a favorited widget ID.
-   */
   function getFavoriteKey(id: FavoritedWidgetId): string {
     return JSON.stringify([id.nodeLocatorId, id.widgetName])
   }
 
-  /**
-   * Parse a favorite key back into a FavoritedWidgetId.
-   */
   function parseFavoriteKey(key: string): FavoritedWidgetId | null {
     try {
       const [nodeLocatorId, widgetName] = JSON.parse(key) as [string, string]
@@ -137,9 +93,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     }
   }
 
-  /**
-   * Load favorited widgets from the current workflow's extra data.
-   */
   function loadFromWorkflow() {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
@@ -163,10 +116,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     }
   }
 
-  /**
-   * Save favorited widgets to the current workflow's extra data.
-   * Marks the workflow as modified.
-   */
   function saveToWorkflow() {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
@@ -180,17 +129,12 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
 
       graph.extra.favoritedWidgets = data
 
-      // Mark the workflow as modified
       canvasStore.canvas?.setDirty(true, true)
     } catch (error) {
       console.error('Failed to save favorited widgets to workflow:', error)
     }
   }
 
-  /**
-   * Resolve a favorited widget ID to its actual widget instance.
-   * Returns null if the node or widget no longer exists.
-   */
   function resolveWidget(id: FavoritedWidgetId): FavoritedWidget {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) {
@@ -231,10 +175,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     }
   }
 
-  /**
-   * Get all favorited widgets with their resolved instances.
-   * Widgets that no longer exist will have null node/widget properties.
-   */
   const favoritedWidgets = computed((): FavoritedWidget[] => {
     return favoritedIds.value
       .map(parseFavoriteKey)
@@ -242,27 +182,18 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
       .map(resolveWidget)
   })
 
-  /**
-   * Get only the valid favorited widgets (where both node and widget exist).
-   */
   const validFavoritedWidgets = computed((): ValidFavoritedWidget[] => {
     return favoritedWidgets.value.filter(
       (fw) => fw.node !== null && fw.widget !== null
     ) as ValidFavoritedWidget[]
   })
 
-  /**
-   * Check if a widget is favorited.
-   */
   function isFavorited(node: LGraphNode, widgetName: string): boolean {
     return favoritedIds.value.includes(
       getFavoriteKey(createFavoriteId(node, widgetName))
     )
   }
 
-  /**
-   * Add a widget to favorites.
-   */
   function addFavorite(node: LGraphNode, widgetName: string) {
     const key = getFavoriteKey(createFavoriteId(node, widgetName))
     if (favoritedIds.value.includes(key)) return
@@ -271,9 +202,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     saveToWorkflow()
   }
 
-  /**
-   * Remove a widget from favorites.
-   */
   function removeFavorite(node: LGraphNode, widgetName: string) {
     const key = getFavoriteKey(createFavoriteId(node, widgetName))
     const index = favoritedIds.value.indexOf(key)
@@ -283,9 +211,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     saveToWorkflow()
   }
 
-  /**
-   * Toggle a widget's favorite status.
-   */
   function toggleFavorite(node: LGraphNode, widgetName: string) {
     if (isFavorited(node, widgetName)) {
       removeFavorite(node, widgetName)
@@ -294,18 +219,11 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     }
   }
 
-  /**
-   * Clear all favorites for the current workflow.
-   */
   function clearFavorites() {
     favoritedIds.value = []
     saveToWorkflow()
   }
 
-  /**
-   * Remove invalid favorites (where node or widget no longer exists).
-   * Useful for cleanup after loading a workflow.
-   */
   function pruneInvalidFavorites() {
     const validKeys = validFavoritedWidgets.value.map((fw) =>
       getFavoriteKey({
@@ -323,10 +241,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     }
   }
 
-  /**
-   * Reorder favorites based on the provided array of widgets.
-   * Used when dragging and dropping favorites to reorder them.
-   */
   function reorderFavorites(reorderedWidgets: ValidFavoritedWidget[]) {
     favoritedIds.value = reorderedWidgets.map((fw) =>
       getFavoriteKey({
@@ -337,7 +251,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     saveToWorkflow()
   }
 
-  // Watch for workflow changes and reload favorites from workflow.extra
   watch(
     () => workflowStore.activeWorkflow?.path,
     () => {
@@ -347,11 +260,9 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   )
 
   return {
-    // State
     favoritedWidgets,
     validFavoritedWidgets,
 
-    // Actions
     isFavorited,
     addFavorite,
     removeFavorite,

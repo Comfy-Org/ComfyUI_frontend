@@ -22,8 +22,6 @@ function openMaskEditor(node: LGraphNode): void {
   useMaskEditor().openMaskEditor(node)
 }
 
-// Open mask editor from clipspace (for plugin compatibility)
-// This is called when ComfyApp.open_maskeditor() is invoked without arguments
 function openMaskEditorFromClipspace(): void {
   const node = ComfyApp.clipspace_return_node
   if (!node) {
@@ -41,7 +39,6 @@ const warnOpenMaskEditorDeprecated = once(() =>
   )
 )
 
-// Check if the dialog is already opened
 function isOpened(): boolean {
   return useDialogStore().isDialogOpen('global-mask-editor')
 }

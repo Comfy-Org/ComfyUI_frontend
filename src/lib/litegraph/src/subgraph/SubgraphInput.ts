@@ -45,7 +45,6 @@ export class SubgraphInput extends SubgraphSlot {
 
   events = new CustomEventTarget<SubgraphInputEventMap>()
 
-  /** The linked widget that this slot is connected to. */
   private _widgetRef?: WeakRef<IBaseWidget>
 
   get _widget() {
@@ -63,7 +62,6 @@ export class SubgraphInput extends SubgraphSlot {
   ): LLink | undefined {
     const { subgraph } = this.parent
 
-    // Allow nodes to block connection
     const inputIndex = node.inputs.indexOf(slot)
     if (
       node.onConnectInput?.(inputIndex, this.type, this, this.parent, -1) ===
@@ -152,11 +150,9 @@ export class SubgraphInput extends SubgraphSlot {
 
       const resolved = link.resolve(subgraph)
       if (resolved.input && resolved.inputNode?.widgets) {
-        // Has no widget
         const widgetNamePojo = resolved.input.widget
         if (!widgetNamePojo) continue
 
-        // Invalid widget name
         if (!widgetNamePojo.name) {
           console.warn('Invalid widget name', widgetNamePojo)
           continue

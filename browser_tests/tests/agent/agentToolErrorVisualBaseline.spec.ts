@@ -32,7 +32,6 @@ test.describe(
       await agentPanel.sendMessage('Add a sampler node')
       await expect.poll(() => postedMessages.length).toBe(1)
 
-      // Pin the failure glyph and tool label for Comfy-Org/ComfyUI_frontend#17530.
       if (TOOL_CALL_EVENT.type !== 'agent_tool_call') {
         throw new Error('Expected the fixture tool-call event')
       }

@@ -14,7 +14,5 @@ export class TextareaWidget
     this.drawVueOnlyWarning(ctx, options, 'Textarea')
   }
 
-  onClick(_options: WidgetEventOptions): void {
-    // This widget only has a Vue implementation
-  }
+  onClick(_options: WidgetEventOptions): void {}
 }

@@ -14,8 +14,6 @@ test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
       const nodeMidpointX = nodeBoundingBox.x + nodeBoundingBox.width / 2
       const nodeMidpointY = nodeBoundingBox.y + nodeBoundingBox.height / 2
 
-      // Start the Ctrl+Shift drag-to-zoom on the canvas and continue dragging over
-      // the node. The node should not capture the drag while drag-zooming.
       await comfyPage.page.keyboard.down('Control')
       await comfyPage.page.keyboard.down('Shift')
       await comfyPage.canvasOps.dragAndDrop(

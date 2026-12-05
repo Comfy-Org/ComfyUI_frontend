@@ -194,9 +194,6 @@ describe('FormDropdownMenu', () => {
     }
   )
 
-  /** Stub that surfaces `uploadable` as a data attribute and exposes a button
-   *  that emits `show-picker`, so the parent's prop-forwarding and event
-   *  re-emission can be asserted from the DOM. */
   const FormDropdownMenuFilterStub = {
     name: 'FormDropdownMenuFilter',
     props: ['uploadable', 'filterOptions'],
@@ -246,13 +243,6 @@ describe('FormDropdownMenu', () => {
     expect(emitted('show-picker')).toHaveLength(1)
   })
 
-  /** Regression: slow trackpad vertical scrolls emit small-delta frames with
-   *  stray horizontal jitter (`|deltaX| > |deltaY|`). preventDefault-ing those
-   *  cancelled the native scroll and starved the VirtualGrid's `useScroll`,
-   *  leaving rows blank. Horizontal-swipe-to-navigate is blocked at the page
-   *  boundary by `overscroll-behavior: none` on `html, body`, so the local
-   *  handler must NOT preventDefault these events. The `pure vertical` case
-   *  also covers plain native scrolling of the dropdown's own content. */
   it.for([
     { name: 'pure vertical', overrides: { deltaY: 30 } },
     {

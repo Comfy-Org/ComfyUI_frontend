@@ -16,7 +16,6 @@ import CloudSubscriptionRedirectView from './CloudSubscriptionRedirectView.vue'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-// Router mocks
 let mockQuery: Record<string, unknown> = {}
 const mockRouterPush = vi.fn()
 const mockRouterReplace = vi.fn()
@@ -31,7 +30,6 @@ vi.mock<unknown>(import('vue-router'), () => ({
   })
 }))
 
-// Firebase / subscription mocks
 vi.mock(import('@/composables/auth/useAuthActions'))
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -143,10 +141,8 @@ describe('CloudSubscriptionRedirectView', () => {
   test('shows subscription copy when subscriptionType is valid', async () => {
     await mountView({ tier: 'creator' })
 
-    // Should not redirect to home
     expect(mockRouterPush).not.toHaveBeenCalledWith('/')
 
-    // Shows copy under logo
     expect(screen.getByText('Subscribe to Creator')).toBeInTheDocument()
 
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
@@ -160,7 +156,6 @@ describe('CloudSubscriptionRedirectView', () => {
       }
     })
 
-    // Shows loading affordances
     expect(
       screen.getByRole('link', { name: /skip to the cloud app/i })
     ).toBeInTheDocument()

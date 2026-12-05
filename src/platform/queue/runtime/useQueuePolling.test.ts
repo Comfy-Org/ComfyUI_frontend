@@ -62,21 +62,17 @@ describe('useQueuePolling', () => {
     Object.assign(store, { activeJobsCount: 1 })
     mountUseQueuePolling()
 
-    // Advance 5s toward the 8s timeout
     await vi.advanceTimersByTimeAsync(5_000)
     expect(store.update).not.toHaveBeenCalled()
 
-    // Simulate an external update (e.g. WebSocket-triggered) completing
     store.isLoading = true
     await nextTick()
     store.isLoading = false
     await nextTick()
 
-    // Timer should now be reset — should not fire 3s later (original 8s mark)
     await vi.advanceTimersByTimeAsync(3_000)
     expect(store.update).not.toHaveBeenCalled()
 
-    // Should fire 8s after the reset (5s more)
     await vi.advanceTimersByTimeAsync(5_000)
     expect(store.update).toHaveBeenCalledOnce()
   })
@@ -85,17 +81,14 @@ describe('useQueuePolling', () => {
     Object.assign(store, { activeJobsCount: 1 })
     mountUseQueuePolling()
 
-    // First poll at 8s
     await vi.advanceTimersByTimeAsync(8_000)
     expect(store.update).toHaveBeenCalledTimes(1)
 
-    // Simulate update completing to reschedule
     store.isLoading = true
     await nextTick()
     store.isLoading = false
     await nextTick()
 
-    // Second poll at 12s (8 * 1.5)
     await vi.advanceTimersByTimeAsync(11_000)
     expect(store.update).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1_000)
@@ -106,13 +99,11 @@ describe('useQueuePolling', () => {
     Object.assign(store, { activeJobsCount: 1 })
     mountUseQueuePolling()
 
-    // Simulate an external update starting before the timer fires
     store.isLoading = true
 
     await vi.advanceTimersByTimeAsync(8_000)
     expect(store.update).not.toHaveBeenCalled()
 
-    // Once the in-flight update completes, polling resumes
     store.isLoading = false
 
     await vi.advanceTimersByTimeAsync(8_000)
@@ -123,17 +114,14 @@ describe('useQueuePolling', () => {
     Object.assign(store, { activeJobsCount: 1 })
     mountUseQueuePolling()
 
-    // First poll at 8s (backs off delay to 12s)
     await vi.advanceTimersByTimeAsync(8_000)
     expect(store.update).toHaveBeenCalledTimes(1)
 
-    // Simulate update completing
     store.isLoading = true
     await nextTick()
     store.isLoading = false
     await nextTick()
 
-    // Count changes — backoff should reset to 8s
     Object.assign(store, { activeJobsCount: 0 })
     await nextTick()
     Object.assign(store, { activeJobsCount: 1 })

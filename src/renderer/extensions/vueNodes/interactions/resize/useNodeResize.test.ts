@@ -153,7 +153,6 @@ describe('useNodeResize', () => {
 
     const { startResize } = useNodeResize(callback)
 
-    // Store startResize for access in tests
     ;(globalThis as Record<string, unknown>).__testStartResize = startResize
   })
 
@@ -209,9 +208,7 @@ describe('useNodeResize', () => {
       simulateMove(0, 500)
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
-      // minContentHeight = 150, so height clamps to 150
       expect(payload.size.height).toBe(150)
-      // y = startY + startHeight - minContentHeight = 200 + 400 - 150 = 450
       expect(payload.position!.y).toBe(450)
     })
   })
@@ -232,7 +229,6 @@ describe('useNodeResize', () => {
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
       expect(payload.size.width).toBe(MIN_NODE_WIDTH)
-      // x = startX + startWidth - minWidth = 100 + 300 - MIN_NODE_WIDTH
       expect(payload.position!.x).toBe(100 + 300 - MIN_NODE_WIDTH)
     })
   })
@@ -253,7 +249,6 @@ describe('useNodeResize', () => {
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
       expect(payload.size.width).toBe(MIN_NODE_WIDTH)
-      // x = startX + startWidth - minWidth = 100 + 300 - MIN_NODE_WIDTH
       expect(payload.position!.x).toBe(100 + 300 - MIN_NODE_WIDTH)
     })
 
@@ -262,9 +257,7 @@ describe('useNodeResize', () => {
       simulateMove(0, 500)
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
-      // minContentHeight = 150, so height clamps to 150
       expect(payload.size.height).toBe(150)
-      // y = startY + startHeight - minContentHeight = 200 + 400 - 150 = 450
       expect(payload.position!.y).toBe(450)
     })
   })
@@ -314,16 +307,12 @@ describe('useNodeResize', () => {
 
       startResizeAt(startResize, h, 'SE')
 
-      // First move: clamp uses initial minContentHeight = 150
       simulateMove(0, -300)
       const firstPayload = cb.mock.calls.at(-1)![0]
       expect(firstPayload.size.height).toBe(150)
 
-      // Content reflows taller (e.g. painter switches to compact layout)
       currentMinHeight = 280
 
-      // Second move at the same position must reflect the new minimum,
-      // not the value captured at drag start.
       simulateMove(0, -300)
       const secondPayload = cb.mock.calls.at(-1)![0]
       expect(secondPayload.size.height).toBe(280)
@@ -342,14 +331,14 @@ describe('useNodeResize', () => {
       simulateMove(0, 500)
       const firstPayload = cb.mock.calls.at(-1)![0]
       expect(firstPayload.size.height).toBe(150)
-      expect(firstPayload.position!.y).toBe(450) // 200 + 400 - 150
+      expect(firstPayload.position!.y).toBe(450)
 
       currentMinHeight = 220
 
       simulateMove(0, 500)
       const secondPayload = cb.mock.calls.at(-1)![0]
       expect(secondPayload.size.height).toBe(220)
-      expect(secondPayload.position!.y).toBe(380) // 200 + 400 - 220
+      expect(secondPayload.position!.y).toBe(380)
     })
 
     it('stops responding to pointermove after pointerup', async () => {
@@ -367,7 +356,6 @@ describe('useNodeResize', () => {
       const upEvent = createPointerEvent('pointerup', { pointerId: 1 })
       window.dispatchEvent(new PointerEvent('pointerup', upEvent))
 
-      // Subsequent moves should be ignored after cleanup
       simulateMove(40, 40)
       expect(cb.mock.calls.length).toBe(callsBeforeUp)
     })
@@ -404,7 +392,6 @@ describe('useNodeResize', () => {
         window.dispatchEvent(new PointerEvent('pointerup', upEvent))
       ).not.toThrow()
 
-      // Further moves are ignored — cleanup still ran.
       const callsAfterUp = cb.mock.calls.length
       simulateMove(50, 50)
       expect(cb.mock.calls.length).toBe(callsAfterUp)
@@ -444,13 +431,10 @@ describe('useNodeResize', () => {
       startResizeAt(startResize, h, 'SE')
       simulateMove(10, 10)
 
-      // Probe value should be reverted, not left at '0px'
       expect(el.style.getPropertyValue('--node-height')).toBe('400px')
     })
 
     it('measures with the candidate width applied (responsive breakpoint frame)', async () => {
-      // Simulate a responsive widget: when width < 350, content reflows to
-      // 280; when width >= 350, content fits in 150.
       const breakpointAwareElement = (() => {
         const element = document.createElement('div')
         element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
@@ -470,13 +454,9 @@ describe('useNodeResize', () => {
       const h = createMockHandle(breakpointAwareElement)
       const { startResize } = useNodeResize(cb)
 
-      // Start at width=300 (still narrow side, but the breakpoint logic
-      // matters when the user attempts to shrink toward narrow on this frame).
       breakpointAwareElement.style.setProperty('--node-width', '400px')
       startResizeAt(startResize, h, 'SE')
 
-      // First move drives newWidth to 340 (below breakpoint). Probe must use
-      // 340, not the DOM's currently-applied 400, to return 280.
       simulateMove(-60, -300)
       const payload = cb.mock.calls.at(-1)![0]
       expect(payload.size.height).toBe(280)

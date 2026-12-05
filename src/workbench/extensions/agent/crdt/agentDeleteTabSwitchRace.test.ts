@@ -1,24 +1,3 @@
-/**
- * Deleting an agent-added node must persist across a workflow tab switch.
- * Two behaviors combine:
- *
- * - `opSender.ts` binds a batch to the workflow id at ENQUEUE time and
- *   re-checks that binding when the batch is transmitted. A tab switch pauses
- *   the subscription (send reality goes null) without rebinding the session,
- *   so a delete queued behind an in-flight batch is held while the sender is
- *   suspended and sent to the same workflow on return, instead of settling
- *   `undeliverable` and never reaching the server.
- * - Locally, deleting a node removes it from the canvas and the node store
- *   immediately (`LGraph.remove()` -> `nodeDataStore.deleteNode()`), but never
- *   touches the follower's Y.Doc, which mirrors the SERVER's state.
- * - A tab (re)activation keeps the projection bound and applies only what
- *   the doc collected meanwhile, so a node whose human delete is still
- *   pending is not recreated from the doc before the delete's effect lands.
- *
- * This test drives the real `opSender`, `AgentCrdtProjection` and
- * `FollowerDoc`, forcing the suspend and the resubscribe deterministically
- * instead of relying on timing.
- */
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -68,16 +47,8 @@ beforeEach(() => {
   LiteGraph.registerNodeType('dummy', DummyNode)
 })
 
-/**
- * Drives the race up to the point where the user returns to the tab: the
- * agent added node 1, the user deleted it locally, the delete queued behind
- * an in-flight batch, the tab went inactive (sender suspended, send reality
- * null) and the in-flight batch settled while away. Returns the handles the
- * two cases need to finish the story differently.
- */
 function setupRaceUntilReturn() {
   const graph = new LGraph()
-  // `host` stands in for the server's canonical Yjs document.
   const host = mint({ nodes: [], links: [] }, CATALOG)
   const follower = new FollowerDoc()
 
@@ -150,40 +121,27 @@ function setupRaceUntilReturn() {
     })
   }
 
-  // The agent adds an unrelated node: this is the very first frame, so it
-  // lands through the initial full sync.
   deliverFromHost(addNodePayload(1))
   expect(graph.getNodeById(toNodeId(1))).toBeTruthy()
 
-  // An earlier, unrelated edit is already in flight...
   sender.enqueue([{ op: 'set_widget', node_id: 2, widget: 'x', value: 1 }])
   expect(sent).toHaveLength(1)
 
-  // ...so the human's delete of the unwanted node queues up behind it.
   sender.enqueue([deleteNodeOp(1)])
   expect(sent).toHaveLength(1)
 
-  // The user deletes the node on the canvas right away: gone from the live
-  // graph, but the server never heard about it.
   const node = graph.getNodeById(toNodeId(1))!
   graph.remove(node)
   expect(graph.getNodeById(toNodeId(1))).toBeNull()
 
-  // The user switches to another workflow tab: the follower suspends the
-  // sender and unsubscribes, so send reality is null.
   sender.suspend()
   boundWorkflow = null
 
-  // The in-flight batch settles while away; the queued delete is held, not
-  // dropped.
   acknowledge(sent[0].ops)
   expect(sent).toHaveLength(1)
   expect(settled.map((outcome) => outcome.state)).toEqual(['acknowledged'])
   expect(sender.pending()).toBe(1)
 
-  // The user returns: the follower binds the same follower again, applies
-  // what was collected meanwhile, resubscribes, runs the eager abort check
-  // and resumes the sender. The held delete goes out to the same workflow.
   boundWorkflow = WORKFLOW
   projection.bind(WORKFLOW, follower)
   projection.applyCollected(WORKFLOW)
@@ -225,8 +183,6 @@ describe('agent-added node delete across a tab switch', () => {
   it('the rebind sync leaves the node alone while its delete is still in flight', () => {
     const race = setupRaceUntilReturn()
 
-    // The resubscribe catch-up arrives before the delete has landed on the
-    // server: the doc still holds node 1, but its delete is pending locally.
     race.deliverFromHost()
     expect(race.graph.getNodeById(toNodeId(1))).toBeNull()
 

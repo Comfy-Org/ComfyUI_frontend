@@ -14,11 +14,6 @@ export type CancelledPlan = Pick<
   'tier' | 'duration'
 >
 
-/**
- * The cancel flow's own stages. A confirmed cancel that issues an operation
- * ends in that operation's `billing.operation.*` events, which the SDK
- * reports, so `failed` here is only a refusal before any operation exists.
- */
 export function createCancelFlowTelemetry({
   plan,
   track = billingWebTelemetry.trackBillingEvent

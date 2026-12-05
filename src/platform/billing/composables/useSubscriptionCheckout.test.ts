@@ -249,7 +249,6 @@ vi.mock<unknown>(import('@/platform/billing/openHostedBillingTab'), () => ({
   openHostedBillingTab: mockOpenHostedBillingTab
 }))
 
-/** The reads the checkout takes off the rail, as the store answers them. */
 interface SubscriptionRailStub {
   subscriptionActionUrl: string | null
   subscriptionRouteAvailable: boolean
@@ -261,11 +260,6 @@ interface SubscriptionRailStub {
   cancelOperation?: (opId: string) => Promise<SubscriptionRailOutcome>
 }
 
-/**
- * A rail that holds nothing unless the row says otherwise. `getOperation` is
- * never optional on the real rail, and a rail that answers `undefined` for an
- * operation the legacy transport issued is the case the 404 fallback turns on.
- */
 function railStub(
   overrides: Partial<SubscriptionRailStub> = {}
 ): SubscriptionRailStub {
@@ -277,11 +271,6 @@ function railStub(
   }
 }
 
-/**
- * The rail hands back the production record, so the stub uses it rather than a
- * widened copy — a fixture cannot then encode a state the real projection
- * could never produce.
- */
 type RailOperation = BillingOperationRecordView
 
 async function previewSubscribe(...args: unknown[]) {
@@ -399,7 +388,6 @@ vi.mock<unknown>(
 
 type ReadRail = Pick<BillingReadRail, 'readStatus'>
 
-/** Null is the legacy client; a rail is what the SDK store would hand back. */
 const railState = vi.hoisted(() => ({
   rail: null as Partial<ReadRail> | null
 }))
@@ -722,14 +710,7 @@ describe('useSubscriptionCheckout', () => {
       })
     })
 
-    // Resume matches on actor, workspace, flow and intent — not source. An
-    // abandoned pricing preview for the same plan would otherwise be resumed
-    // by an agent-paywall entry and keep reporting `pricing`, so the agent's
-    // purchase would be credited to the surface the user walked away from.
     it('does not inherit an abandoned journey entered from another source', async () => {
-      // Seeded with the bare tier:cycle intent the rail used before it keyed
-      // by source, so this is the record an abandoned pricing preview actually
-      // leaves behind.
       resolveCheckoutJourney({
         actorUid: 'user-1',
         workspaceId: 'workspace-1',
@@ -786,7 +767,6 @@ describe('useSubscriptionCheckout', () => {
         assignment_status: 'unavailable'
       })
 
-      // Every phase must share one journey identity.
       const journeyIds = new Set(
         events.map((event) => event.checkout_journey_id)
       )
@@ -802,8 +782,6 @@ describe('useSubscriptionCheckout', () => {
         quote_id: 'q1',
         quote_version: version
       })
-      // First revision, then the same revision again (suppressed), then a new
-      // accepted revision (emitted): two preview_ready across three installs.
       mockPreviewSubscribe.mockResolvedValueOnce(quote(1))
       mockPreviewSubscribe.mockResolvedValueOnce(quote(1))
       mockPreviewSubscribe.mockResolvedValueOnce(quote(2))
@@ -847,7 +825,6 @@ describe('useSubscriptionCheckout', () => {
       })
 
       mockSubscribe.mockImplementationOnce(async () => {
-        // A different intent starts a new journey while the request is in flight.
         resolveCheckoutJourney({
           actorUid: 'user-1',
           workspaceId: 'ws-1',
@@ -881,7 +858,6 @@ describe('useSubscriptionCheckout', () => {
       expect(events.some((event) => event.phase === 'operation_linked')).toBe(
         false
       )
-      // The failure must carry the entered journey's identity and no operation.
       expect(failed.checkout_journey_id).toBe(entered.checkout_journey_id)
       expect('billing_op_id' in failed).toBe(false)
     })
@@ -1442,9 +1418,6 @@ describe('useSubscriptionCheckout', () => {
       })
       const onAction = latestPaymentRecoveryAction()
 
-      // Click retry (a real gesture opens the popup this time), then close
-      // checkout — completing payment in that popup and returning must still
-      // refresh status even though the checkout that armed this is gone.
       mockOpen.mockReturnValueOnce({})
       onAction()
       unmount()
@@ -1557,9 +1530,6 @@ describe('useSubscriptionCheckout', () => {
         'SUBSCRIPTION_PAYMENT_REQUIRED',
         'Update your payment method before changing plans'
       )
-      // The load-bearing half of "rejected": a look-alike origin must not be
-      // handed to a tab either. Asserting only the unchanged location and the
-      // toast would still pass if the URL were opened alongside them.
       expect(mockOpen).not.toHaveBeenCalled()
       expect(globalThis.location.href).toBe(
         'https://app.test/subscribe?invite=secret#token'
@@ -1624,8 +1594,6 @@ describe('useSubscriptionCheckout', () => {
         )
       })
 
-      // The legacy client says `payment_failed` throughout, so recovering
-      // nothing is only possible if the rail's answer is the one being read.
       it.for([
         [
           'reports a healthy status',
@@ -2185,9 +2153,6 @@ describe('useSubscriptionCheckout', () => {
           }
         }
       }
-      // The rail's own shape: the server charged for this downgrade, so the
-      // announcement the poller made is still owed, while the conversion the
-      // downgrade orchestration owns stays excluded.
       const response = {
         status: 'subscribed' as const,
         billing_op_id: 'charged-downgrade',
@@ -2586,8 +2551,6 @@ describe('useSubscriptionCheckout', () => {
       await selection
       const onAction = latestPaymentRecoveryAction()
 
-      // The retry toast can survive a reset that raced ahead of removing it;
-      // its action must still refuse to reopen a URL from the old attempt.
       checkout.handleBackToPricing()
       mockOpen.mockClear()
       onAction()
@@ -3847,9 +3810,6 @@ describe('useSubscriptionCheckout', () => {
           'subscription',
           expect.any(Object)
         )
-        // And the checkout watches the operation it registered: the rail holds
-        // nothing for a subscribe the legacy transport issued, so a rail-only
-        // read would leave the recovery prompt with no operation at all.
         expect(checkout.parkedCheckoutRecovery.value).toBe(true)
       }
     )
@@ -3866,14 +3826,6 @@ describe('useSubscriptionCheckout', () => {
     })
   })
 
-  /**
-   * The net M1-20 is checked against. `useSubscriptionCheckout` is 1817 lines
-   * and half of it is a legacy branch that Step 5 deletes; the rest of this
-   * suite asserts a great deal but not as a matrix over the two rails, so a
-   * removal could pass by deleting a case rather than by preserving a
-   * behaviour. Every row below asserts the same user-visible result on both
-   * rails, so a removal that changes one of them fails here.
-   */
   describe('rail x checkoutType x outcome', () => {
     type Outcome =
       | 'settled'
@@ -3881,11 +3833,6 @@ describe('useSubscriptionCheckout', () => {
       | 'parked then fails'
       | 'no response'
 
-    /**
-     * The two parked outcomes share a body on purpose: `pending_payment` is
-     * all the subscribe call says, and whether that park settles or fails is
-     * decided a layer down by the operation the row registers.
-     */
     const SUBSCRIBE_RESULT: Record<Outcome, unknown> = {
       settled: { status: 'subscribed', billing_op_id: 'op-matrix' },
       'parked then settles': {
@@ -3899,12 +3846,6 @@ describe('useSubscriptionCheckout', () => {
       'no response': undefined
     }
 
-    /**
-     * Annotated rather than asserted: `previewData` holds a wider union whose
-     * other member requires the whole cost breakdown, so a bare literal
-     * resolves to that member and fails. The annotation picks the member this
-     * table means, with no fields no row reads.
-     */
     function quoteFor(
       checkoutType: 'new' | 'change'
     ): PreviewSubscribeResponse {
@@ -3934,13 +3875,7 @@ describe('useSubscriptionCheckout', () => {
       }
     }
 
-    /**
-     * The same operation in the shape each owner hands out. Deriving the rail
-     * view from the store record keeps the two columns comparing one
-     * operation rather than two fixtures free to drift apart.
-     */
     function onRail(record: BillingOperation): RailOperation {
-      // A rail record is always scoped; the legacy one need not be.
       assert(record.workspaceId !== null)
       return {
         opId: record.opId,
@@ -3987,23 +3922,6 @@ describe('useSubscriptionCheckout', () => {
       return checkout
     }
 
-    // Sparse: each row names the outcome, the step it must leave behind, and
-    // whether the checkout is still watching the operation afterwards.
-    // `checkoutType` and the rail are the two axes crossed over it. Anything
-    // short of a settled operation leaves the customer where they were, which
-    // this harness enters at.
-    //
-    // `stillWatching` is the assertion the rail axis rides on. The step is
-    // settled by the operation the checkout registers, and both columns
-    // register it the same way, so a matrix asserting only the step passes
-    // even with the rail read deleted outright. `isPolling` reads through
-    // `activeCheckoutOperation`, the one value the rail owns here, so the SDK
-    // rows fail unless the rail is actually consulted. It is also a live CTA:
-    // the confirm action stays shut while it holds.
-    //
-    // Only a park registers an operation at all. A subscribe the server
-    // settled in its own response has nothing left to watch, and neither does
-    // one that never answered.
     const UNMOVED = 'pricing'
     const OUTCOMES: {
       outcome: Outcome
@@ -4042,15 +3960,10 @@ describe('useSubscriptionCheckout', () => {
 
         expect(checkout.checkoutStep.value).toBe(step)
         expect(checkout.isPolling.value).toBe(stillWatching)
-        // Whatever the outcome, the attempt is over: a checkout left busy is
-        // a dialog the customer cannot leave or retry from.
         expect(checkout.isSubscribing.value).toBe(false)
       }
     )
 
-    // Parked rather than settled inline, so this pair crosses the rails on the
-    // operation read too: a reactivation the server charges for is the one
-    // that leaves an operation behind.
     it.for(RAILS)(
       'a reactivation sends its confirmation on the $rail rail and succeeds',
       async ({ railOn }) => {
@@ -4515,8 +4428,6 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleAddCreditCard()
 
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
-      // Adopted rather than skipped: the operation is still polled, so it
-      // resolves on its own if the customer finishes checkout elsewhere.
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-parked',
         'subscription',
@@ -4539,17 +4450,10 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleAddCreditCard()
 
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
-      // The parents fold isPolling into the preview's isLoading, which locks
-      // the prompt's own button and Back. A checkout waiting on the customer
-      // must not read as busy, even though we keep polling it.
       expect(checkout.isPolling.value).toBe(false)
     })
 
     it('releases the submit-busy state on the legacy path too', async () => {
-      // The legacy dialog binds isSubscribing || isPolling as its loading input,
-      // so releasing only isPolling left the prompt's CTA and Back disabled
-      // while the poll ran. Observed mid-poll, because handleSubscription's
-      // finally clears isSubscribing once the whole attempt returns.
       const checkout = await setup()
       checkout.previewData.value = {
         allowed: true,
@@ -4584,10 +4488,6 @@ describe('useSubscriptionCheckout', () => {
       expect(checkout.isSubscribing.value).toBe(false)
       expect(checkout.isPolling.value).toBe(false)
 
-      // Looking enabled is not enough: the prompt's button re-enters
-      // handleSubscription, so the mutation lock has to be released as well or
-      // the click is silently dropped — and a parked operation may not go
-      // terminal until the customer performs exactly this action.
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-parked',
@@ -4778,7 +4678,6 @@ describe('useSubscriptionCheckout', () => {
         billingOperation({ phase: 'awaiting_payment_method' })
       )
 
-      // A adopts a parked operation and releases the lock, then stays suspended.
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
         billing_op_id: 'op-parked'
@@ -4797,7 +4696,6 @@ describe('useSubscriptionCheckout', () => {
         expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
       )
 
-      // B takes the lock and is held inside subscribe().
       let releaseB!: () => void
       mockSubscribe.mockImplementationOnce(
         () =>
@@ -4813,7 +4711,6 @@ describe('useSubscriptionCheckout', () => {
       const attemptB = checkout.handleAddCreditCard()
       await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledTimes(2))
 
-      // A finishes. Its finally must not hand B's lock to C.
       resolveA(billingOperation({ status: 'pending' }))
       await attemptA
 
@@ -4832,8 +4729,6 @@ describe('useSubscriptionCheckout', () => {
         status: 'pending_payment',
         billing_op_id: 'op-3ds'
       })
-      // Also blocked on the customer, but it needs authentication rather than a
-      // card — actionUrl drives that, and offering this prompt would misdirect.
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         billingOperation({ phase: 'awaiting_invoice_payment' })
       )
@@ -4851,8 +4746,6 @@ describe('useSubscriptionCheckout', () => {
         status: 'pending_payment',
         billing_op_id: 'op-unknown-phase'
       })
-      // Absent is no claim, never an implied in_progress — but it is equally
-      // not a licence to stop polling and prompt.
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         billingOperation({ phase: null })
       )

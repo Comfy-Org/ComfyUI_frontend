@@ -31,11 +31,6 @@ type SubscribeLegacyProgress = (
 ) => () => void
 
 type TemplateModelRowDownloadDependencies = {
-  /**
-   * Resolved before the owner mounts, so a dispatch never waits on a lookup
-   * that could finish after the owner is gone. Empty for hosts that resolve
-   * their own directories.
-   */
   folderPaths: FolderPaths
   dispatchDownload?: (
     model: ModelWithUrl,
@@ -83,13 +78,6 @@ function validByteCount(value: number | undefined): number | null {
     : null
 }
 
-/**
- * A progress figure from either host, accepted only as a 0..1 fraction and
- * only as a fallback: byte counters are exact where they exist.
- * `ComfyDownloadProgress.progress` has no documented scale, so that reading
- * comes from the template input store, which renders the same field as a
- * percentage.
- */
 function validFraction(value: number | undefined): number | null {
   return value !== undefined &&
     Number.isFinite(value) &&
@@ -170,18 +158,11 @@ function legacyProgressEvent(
   }
 }
 
-/**
- * One record per row identity. A URL change replaces the record outright;
- * a retry keeps only what outlives an attempt, which is the ended-job set.
- */
 type TrackedRow = {
   model: ModelWithUrl
   state: TemplateModelDownloadState
-  /** Attempt whose stream has reported non-terminal activity. */
   activeAttempt?: number
-  /** Job holding the current attempt, where the host sends an id. */
   job?: { attempt: number; jobId: string }
-  /** Jobs that delivered a terminal event, so they cannot claim again. */
   endedJobs?: ReadonlySet<string>
 }
 
@@ -219,8 +200,6 @@ export function useTemplateModelRowDownloads({
   ): void {
     const identity = getTemplateModelDownloadIdentity(model)
     const row = rows.get(identity)
-    // A host result can settle after the row moved to a different URL, and
-    // applying it then would fail the replacement row.
     if (row?.model.url !== model.url) return
 
     let current = row.state
@@ -252,9 +231,6 @@ export function useTemplateModelRowDownloads({
       const row = rows.get(identity)
       if (row) rows.set(identity, { ...row, activeAttempt: event.attempt })
     } else if (
-      // Everything else is terminal. A retry only ends on a stream that was
-      // seen running; attempt 1 is exempt because a transfer can finish
-      // without ever reporting progress.
       event.attempt > 1 &&
       rows.get(identity)?.activeAttempt !== event.attempt
     ) {
@@ -290,7 +266,6 @@ export function useTemplateModelRowDownloads({
   ): boolean {
     const claimant = claimantOf(row, attempt)
     if (claimant !== undefined) return claimant === jobId
-    // A joined retry reuses a running job's id, so only an ended one is out.
     if (row.endedJobs?.has(jobId)) return false
 
     rows.set(identity, { ...row, job: { attempt, jobId } })
@@ -336,10 +311,6 @@ export function useTemplateModelRowDownloads({
   })
   let stopLegacyProgress: (() => void) | undefined
 
-  /**
-   * Desktop2 never reaches the legacy host, so its store and subscription are
-   * only constructed once a dispatch actually lands there.
-   */
   function ensureLegacyProgress(): void {
     stopLegacyProgress ??= subscribeLegacyProgress((download) => {
       forMatchingModels(download, (model, attempt) => {
@@ -362,8 +333,6 @@ export function useTemplateModelRowDownloads({
       case 'host-requested':
         if (outcome.host === 'electron') ensureLegacyProgress()
         applyEvent(model, { type: 'started', attempt })
-        // A resolved `false` is a refusal, not an acknowledgement: the sibling
-        // `openModelAccessPage` documents the same convention on this bridge.
         void outcome.hostResult.then(
           (accepted) => {
             if (!accepted) fail(model, attempt)

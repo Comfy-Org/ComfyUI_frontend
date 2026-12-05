@@ -2,11 +2,6 @@ import type { Asset } from '@comfyorg/ingest-types'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 
-/**
- * Core-native asset shape: the ingest Asset plus the `loader_path` contract
- * field that `supports_model_type_tags` backends emit (see
- * `src/platform/assets/schemas/assetSchema.ts`).
- */
 type CoreModelAsset = Asset & Pick<AssetItem, 'loader_path'>
 function createModelAsset(
   overrides: Partial<Asset> = {}
@@ -59,11 +54,6 @@ function createOutputAsset(
     ...overrides
   }
 }
-/**
- * A video generated through the Comfy Agent / cloud path: the assets API
- * only builds `preview_url`/`thumbnail_url` for images, so a video record
- * carries neither and the card must fall back to the file's own content URL.
- */
 export const AGENT_VIDEO_ASSET: Asset = createOutputAsset({
   id: '11111111-1111-4111-a111-111111111111',
   name: 'agent_generated_video.mp4',
@@ -189,7 +179,6 @@ export const MODEL_TYPE_CHECKPOINT_SCANNED: CoreModelAsset =
     updated_at: '2025-02-10T09:00:00Z'
   })
 
-/** An orphan: tagged and categorized, but unloadable (`loader_path: null`). */
 export const MODEL_TYPE_CHECKPOINT_ORPHAN: CoreModelAsset =
   createCoreModelAsset({
     id: 'mt-checkpoint-005',
@@ -200,11 +189,6 @@ export const MODEL_TYPE_CHECKPOINT_ORPHAN: CoreModelAsset =
     updated_at: '2025-02-15T09:00:00Z'
   })
 
-/**
- * The loader_path cutover window: a backend that already reports
- * `supports_model_type_tags` but whose loader_path writer has not run yet,
- * so walked assets carry the namespaced tag with no loader_path at all.
- */
 export const MODEL_TYPE_CHECKPOINT_PRE_CUTOVER: CoreModelAsset =
   createCoreModelAsset({
     id: 'mt-checkpoint-006',
@@ -214,12 +198,6 @@ export const MODEL_TYPE_CHECKPOINT_PRE_CUTOVER: CoreModelAsset =
     updated_at: '2025-02-18T09:00:00Z'
   })
 
-/**
- * A legacy bare-tagged asset (no `model_type:` prefix) that still carries a
- * `loader_path`, mimicking a `model_type:`-capable backend that has not
- * finished re-tagging every asset. Asset grouping must fall back to bare-tag
- * grouping for it instead of dropping it from the sidebar.
- */
 export const MODEL_TYPE_CHECKPOINT_LEGACY_TAG: CoreModelAsset =
   createCoreModelAsset({
     id: 'mt-checkpoint-007',
@@ -230,14 +208,6 @@ export const MODEL_TYPE_CHECKPOINT_LEGACY_TAG: CoreModelAsset =
     updated_at: '2025-02-22T09:00:00Z'
   })
 
-/**
- * An asset caught mid-migration: it already carries the authoritative
- * `model_type:checkpoints` tag alongside its pre-migration bare-tag twin
- * (`checkpoints`), plus an unrelated leftover bare tag (`loras`) that happens
- * to match another real folder. A `model_type:`-covered asset must group by
- * its `model_type:` tags alone, so it lands in `checkpoints` exactly once and
- * never cross-lists into `loras`.
- */
 export const MODEL_TYPE_CHECKPOINT_MID_RETAG: CoreModelAsset =
   createCoreModelAsset({
     id: 'mt-checkpoint-008',
@@ -345,10 +315,6 @@ function getMimeType(filename: string): string {
   return EXTENSION_MIME_MAP[ext] ?? 'application/octet-stream'
 }
 
-/**
- * Generate N deterministic model assets of a given category.
- * Uses sequential IDs and fixed names for screenshot stability.
- */
 export function generateModels(
   count: number,
   category: 'checkpoints' | 'loras' | 'vae' | 'embeddings' = 'checkpoints'
@@ -367,9 +333,6 @@ export function generateModels(
   )
 }
 
-/**
- * Generate N deterministic input file assets.
- */
 export function generateInputFiles(count: number): Asset[] {
   return Array.from({ length: Math.min(count, INPUT_NAMES.length) }, (_, i) => {
     const name = INPUT_NAMES[i % INPUT_NAMES.length]
@@ -385,9 +348,6 @@ export function generateInputFiles(count: number): Asset[] {
   })
 }
 
-/**
- * Generate N deterministic output assets.
- */
 export function generateOutputAssets(count: number): Asset[] {
   return Array.from({ length: count }, (_, i) =>
     createOutputAsset({
@@ -402,19 +362,6 @@ export function generateOutputAssets(count: number): Asset[] {
   )
 }
 
-/**
- * Two outputs of one job, which the panel groups into a single card with the
- * second output behind the "See more outputs" stack.
- *
- * `unflattenOutputAssets` picks the LAST previewable asset in created-at order
- * as the card's representative, so `MULTI_OUTPUT_SECOND` is what the collapsed
- * card shows and `MULTI_OUTPUT_FIRST` is what expanding the stack reveals.
- * Names are short enough to survive `truncateFilename`'s 20-character rule, so
- * a test can anchor on the rendered filename.
- *
- * Exists for the nested-output drag path (PM-1157/PM-1158): a drag from a
- * nested row must carry that row's own output, not the representative's.
- */
 export const MULTI_OUTPUT_JOB_ID = '77777777-7777-4777-a777-777777777777'
 
 export const MULTI_OUTPUT_FIRST: Asset = createOutputAsset({
@@ -482,7 +429,6 @@ export const TEMP_FOLDER_SAVED: Asset = createOutputAsset({
   last_access_time: '2026-10-22T00:00:00.000Z'
 })
 
-/** Names its folder only in `user_metadata.subfolder`; the job is the top-level `job_id`. */
 export const TEMP_FOLDER_PREVIEW: Asset = createOutputAsset({
   id: 'b1b1b1b1-b1b1-41b1-b1b1-b1b1b1b1b1b1',
   name: 'folder_temp.png',
@@ -495,7 +441,6 @@ export const TEMP_FOLDER_PREVIEW: Asset = createOutputAsset({
   last_access_time: '2026-10-22T00:00:01.000Z'
 })
 
-/** Names its folder only in `user_metadata.subfolder`; the job is the top-level `job_id`. */
 export const TEMP_FOLDER_SINGLE: Asset = createOutputAsset({
   id: 'b2b2b2b2-b2b2-42b2-b2b2-b2b2b2b2b2b2',
   name: 'single_temp.png',
@@ -508,7 +453,6 @@ export const TEMP_FOLDER_SINGLE: Asset = createOutputAsset({
   last_access_time: '2026-10-23T00:00:00.000Z'
 })
 
-/** No job; names its folder only in `user_metadata.subfolder`. */
 export const FLAT_FOLDER_TEMP_ASSET: Asset = createOutputAsset({
   id: 'b5b5b5b5-b5b5-45b5-b5b5-b5b5b5b5b5b5',
   name: 'flat_folder.png',
@@ -520,7 +464,6 @@ export const FLAT_FOLDER_TEMP_ASSET: Asset = createOutputAsset({
   last_access_time: '2026-10-24T00:00:00.000Z'
 })
 
-/** A minimal listed asset with a fresh timestamp and an `/api/view` preview. */
 export function createListedAsset(
   id: string,
   name: string,

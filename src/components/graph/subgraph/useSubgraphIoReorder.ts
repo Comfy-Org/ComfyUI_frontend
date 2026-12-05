@@ -59,7 +59,6 @@ function sectionOffset({ rows, from, section, offset }: ReorderDrag): number {
   )
 }
 
-/** Drag and Alt + arrow key reordering for the rows of a subgraph IO panel, each kept within its section. */
 export function useSubgraphIoReorder(
   rowElements: () => readonly HTMLElement[],
   panel: Readonly<Ref<HTMLElement | null>>,

@@ -16,22 +16,6 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-// Drives a raw `page` (not the `comfyPage` fixture) so the cloud app boots
-// against fully mocked endpoints; `comfyPage` would try to reach the OSS
-// devtools backend during setup.
-
-/**
- * Credits tile (Settings ▸ Workspace ▸ Plan & Credits) — DES-247 / FE-964.
- *
- * The credits tile only lives inside the authenticated cloud app, which the
- * shared `comfyPage` fixture can't boot (it expects the OSS devtools backend).
- * Instead this drives a raw page: mock Firebase auth + every boot endpoint so
- * the cloud app initializes against fully stubbed data. The facade routes a
- * personal workspace through the workspace `/api/billing/*` endpoints (mocked
- * with an active Pro subscription). The tile
- * should then render its total / progress bar / monthly+additional breakdown /
- * add-credits.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const jsonRoute = (body: unknown) => ({
@@ -53,7 +37,6 @@ const balanceRoute = (balance: {
     prepaid_balance_micros: balance.prepaid
   })
 
-// 6000 -> 12,660 total; 5000 -> 10,550 monthly remaining; 1000 -> 2,110 extra.
 const DEFAULT_BALANCE = { amount: 6000, monthly: 5000, prepaid: 1000 }
 
 const mockBillingStatus: BillingStatusResponse = {
@@ -179,7 +162,6 @@ async function openSettings(page: Page) {
   const auth = new CloudAuthHelper(page)
   await auth.mockAuth()
 
-  // Pre-select the mock user to skip the user-select screen.
   await page.addInitScript(() => {
     localStorage.setItem('Comfy.userId', 'test-user-e2e')
   })
@@ -189,7 +171,6 @@ async function openSettings(page: Page) {
     timeout: 45_000
   })
 
-  // Open Settings ▸ Workspace.
   await page
     .getByRole('button', { name: /^Settings/ })
     .first()
@@ -200,7 +181,6 @@ async function openSettings(page: Page) {
   return dialog
 }
 
-/** Boots the mocked cloud app and opens Settings ▸ Workspace ▸ Plan & Credits. */
 async function openPlanAndCredits(page: Page) {
   const dialog = await openSettings(page)
   await dialog
@@ -332,29 +312,22 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
         .getByRole('button', { name: 'Members', exact: true })
     ).toBeVisible()
 
-    // Total + remaining suffix (Pro monthly allowance = 21,100; remaining
-    // 10,550 -> used 10,550).
     await expect(content.getByText('Total credits')).toBeVisible()
     await expect(content.getByText('12,660')).toBeVisible()
 
-    // Monthly usage bar header + used / left-of-total labels.
     await expect(content.getByText('Monthly', { exact: true })).toBeVisible()
     await expect(content.getByText(/Refills Feb/)).toBeVisible()
     await expect(content.getByText('10,550 used')).toBeVisible()
     await expect(content.getByText('10,550 left of 21,100')).toBeVisible()
 
-    // Additional credits row + subtitle.
     await expect(content.getByText('Additional credits')).toBeVisible()
     await expect(content.getByText('2,110')).toBeVisible()
     await expect(content.getByText('Used after monthly runs out')).toBeVisible()
 
-    // Permission-gated add-credits action (personal owner can top up).
     await expect(
       content.getByRole('button', { name: 'Add credits' })
     ).toBeVisible()
 
-    // Narrow container (DES-247 responsive variants): drop the used/remaining
-    // labels and the breakdown subtitle, compact the monthly summary numbers.
     await page.setViewportSize({ width: 360, height: 800 })
     await expect(content.getByText('10,550 used')).toBeHidden()
     await expect(content.getByText('remaining', { exact: true })).toBeHidden()
@@ -367,12 +340,10 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     test.setTimeout(60_000)
 
     await mockCloudBoot(page)
-    // Monthly allowance fully spent; additional credits keep generation going.
     await mockBalance(page, { amount: 1000, monthly: 0, prepaid: 1000 })
 
     const content = await openPlanAndCredits(page)
 
-    // 0-monthly state: depletion notice + IN USE badge on additional credits.
     await expect(
       content.getByText('Monthly credits are used up. Refills Feb 20')
     ).toBeVisible()
@@ -382,8 +353,6 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     await expect(content.getByText('In use')).toBeVisible()
     await expect(content.getByText('0 left of 21,100')).toBeVisible()
 
-    // Drain the remaining additional credits and refresh the tile: the
-    // out-of-credits notice takes over and the badge drops.
     await mockBalance(page, { amount: 0, monthly: 0, prepaid: 0 })
     await content.getByRole('button', { name: 'Refresh credits' }).click()
 

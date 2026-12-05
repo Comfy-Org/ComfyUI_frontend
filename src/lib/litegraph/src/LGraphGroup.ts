@@ -337,7 +337,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
           : color
     }
 
-    // Titlebar
     ctx.globalAlpha = 0.25 * graphCanvas.editor_alpha
     ctx.fillStyle = color
     ctx.strokeStyle = color
@@ -345,7 +344,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     ctx.rect(x + 0.5, y + 0.5, width, LiteGraph.NODE_TITLE_HEIGHT)
     ctx.fill()
 
-    // Group background, border
     ctx.fillStyle = color
     ctx.strokeStyle = color
     ctx.beginPath()
@@ -354,14 +352,12 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     ctx.globalAlpha = graphCanvas.editor_alpha
     ctx.stroke()
 
-    // Resize marker
     ctx.beginPath()
     ctx.moveTo(x + width, y + height)
     ctx.lineTo(x + width - resizeLength, y + height)
     ctx.lineTo(x + width, y + height - resizeLength)
     ctx.fill()
 
-    // Title
     ctx.font = `${font_size}px ${LiteGraph.GROUP_FONT}`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
@@ -400,7 +396,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     }
   }
 
-  /** @inheritdoc */
   snapToGrid(snapTo: number): boolean {
     if (this.pinned || !snapTo) return false
 
@@ -432,7 +427,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this._nodes.length = 0
     children.clear()
 
-    // Move nodes we overlap the centre point of
     for (const node of nodes) {
       if (containsCentre(this._bounding, node.boundingRect)) {
         this._nodes.push(node)
@@ -440,12 +434,10 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       }
     }
 
-    // Move reroutes we overlap the centre point of
     for (const reroute of reroutes.values()) {
       if (isPointInRect(reroute.pos, this._bounding)) children.add(reroute)
     }
 
-    // Move groups we wholly contain and recursively compute their children
     const containedGroups: LGraphGroup[] = []
     for (const group of groups) {
       if (group !== this && containsRect(this._bounding, group._bounding)) {
@@ -491,8 +483,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       : undefined
     if (snapTo) expandRectToGrid(fittedBounds, snapTo)
 
-    // Deliberately unclamped, as before: a group fitted to its contents may be
-    // narrower than LGraphGroup.minWidth.
     const [x, y, width, height] = fittedBounds
     this.setBounds(x, y, width, height)
   }

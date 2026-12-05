@@ -7,13 +7,6 @@ import {
 } from '@/base/credits/comfyCredits'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 
-/**
- * Composable for handling subscription credit calculations and formatting.
- */
-/**
- * Formats a cent value to display credits.
- * Backend returns cents despite the *_micros naming convention.
- */
 function formatBalance(maybeCents: number | undefined, locale: string): string {
   const cents = maybeCents ?? 0
   return formatCreditsFromCents({

@@ -25,13 +25,11 @@ describe('secret provider registry', () => {
   it('exposes per-provider help keys for the BYOK providers', () => {
     expect(getProviderHelpKey('runway')).toBe('secrets.providerHelp.runway')
     expect(getProviderHelpKey('gemini')).toBe('secrets.providerHelp.gemini')
-    // Model-download providers reuse the generic hint (no dedicated help key).
     expect(getProviderHelpKey('huggingface')).toBeUndefined()
     expect(getProviderHelpKey('civitai')).toBeUndefined()
   })
 
   it('falls back to the raw id with no logo/help for unknown providers', () => {
-    // A provider added server-side but absent from the registry still renders.
     expect(getProviderLabel('brand-new-provider')).toBe('brand-new-provider')
     expect(getProviderLogo('brand-new-provider')).toBeUndefined()
     expect(getProviderHelpKey('brand-new-provider')).toBeUndefined()
@@ -44,8 +42,6 @@ describe('secret provider registry', () => {
   })
 
   it('keeps the not-loaded fallback list to the pre-BYOK baseline', () => {
-    // Defaults are a transient placeholder only; the authoritative list is the
-    // server response. They must not silently include BYOK providers.
     expect([...DEFAULT_PROVIDER_IDS]).toEqual(['huggingface', 'civitai'])
   })
 })

@@ -63,13 +63,6 @@ function sendGlobalSetting(
   auth: GlobalSettingsAuth,
   headers: Record<string, string> = {}
 ): Promise<Response> {
-  // Refuse redirects while carrying the caller's credential. The Fetch standard
-  // drops `Authorization` on a cross-origin redirect, but not a custom header,
-  // and off cloud this credential is a non-expiring `X-API-KEY`, so following a
-  // redirect would hand that key to wherever it points. The agent's own HTTP
-  // path already refuses redirects with the same credential; this makes the
-  // global-settings read and write agree with it. These endpoints answer JSON
-  // and never redirect, so a redirect here is a failure worth surfacing.
   const request: RequestInit = { ...init, redirect: 'error' }
   if (typeof auth === 'function') {
     return retryingSend(auth)(url, { ...request, headers })

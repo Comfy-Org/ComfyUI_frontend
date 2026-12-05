@@ -138,9 +138,6 @@ describe('CrdtDevPanel clipboard controls', () => {
 
   it('copies the full log detail while displaying a truncated excerpt', async () => {
     const user = userEvent.setup()
-    // Long enough to truncate, and built from retained structural ids: a
-    // free-form string is summarized by length before it ever reaches the
-    // panel, so it can no longer produce an over-long excerpt.
     const added = Array.from({ length: 30 }, (_, index) => `node-${index}`)
     recordDevEvent('doc_update', { added, bytes: new Uint8Array(3) })
     renderPanel()

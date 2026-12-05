@@ -42,10 +42,6 @@ function nodeWith(type: string, build: (node: LGraphNode) => void): LGraphNode {
   return node
 }
 
-/**
- * Graph registration collapses two widgets that share a name, so a node that
- * carries the duplicate has to be built outside a graph.
- */
 function detachedNodeWith(
   type: string,
   build: (node: LGraphNode) => void
@@ -56,7 +52,6 @@ function detachedNodeWith(
   return node
 }
 
-/** The post-hook serialization, as `wireNodeSnapshot` reads it. */
 function serializedOf(node: LGraphNode): ISerialisedNode {
   return node.serialize()
 }
@@ -192,10 +187,6 @@ describe('invariant 3 — the wire values still fit the live widgets', () => {
   })
 
   it('still declares a form when the hook only reorders the named keys', () => {
-    // Key order inside `widgets_values_named` is not meaningful — an
-    // integer-like name is enumeration-reordered by the object itself, which
-    // is the reason the form exists. Comparing sequences here would refuse a
-    // pack that broke nothing.
     const node = nodeWith('Reordering', (n) => {
       n.addWidget('text', '2', 'two', () => {})
       n.addWidget('text', '1', 'one', () => {})
@@ -317,9 +308,6 @@ describe('guards on the value filter', () => {
   })
 
   it('refuses an order entry whose value will not travel on the wire', () => {
-    // `values` goes out as JSON, so only enumerable own keys arrive. An order
-    // entry backed by a key `Object.hasOwn` can see and `Object.keys` cannot
-    // would order a value the host never receives.
     const node = nodeWith('Residual', (n) => {
       n.addWidget('text', 'prompt', 'a', () => {})
       n.addWidget('text', 'residue', 'b', () => {})

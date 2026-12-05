@@ -9,11 +9,6 @@ import {
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
-/**
- * Shows the Comfy MCP connect tab on local installs while the rollout flag is
- * on, and watches for the first MCP-driven job as the connection signal.
- * Never registers on Cloud, whatever the flag says.
- */
 export function registerLocalMcpSurface() {
   if (isCloud) return undefined
 

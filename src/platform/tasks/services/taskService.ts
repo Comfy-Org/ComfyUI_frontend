@@ -8,15 +8,6 @@ import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const TASKS_ENDPOINT = '/tasks'
 
-/**
- * Result payload of a `task:download_file` task.
- *
- * `/tasks` is shared by every task type, so `TaskResponse.result` stays the
- * generated opaque record and each caller parses the shape its own task type
- * produces. Narrowing `result` on the shared response instead makes `getTask`
- * reject every other task type's result, which silently disables
- * reconciliation for those callers.
- */
 const zDownloadFileResult = z.object({
   success: z.boolean(),
   file_path: z.string().optional(),
@@ -32,7 +23,6 @@ const zDownloadFileResult = z.object({
 export type TaskResult<T> = { ok: true; value: T } | { ok: false; error: Error }
 export type DownloadFileResult = z.infer<typeof zDownloadFileResult>
 
-/** Returns the download-file result, or `undefined` if it is absent or malformed. */
 export function parseDownloadFileResult(
   result: unknown
 ): DownloadFileResult | undefined {
@@ -40,32 +30,10 @@ export function parseDownloadFileResult(
   return parsed.success ? parsed.data : undefined
 }
 
-/**
- * Outcome of a cancellation request. Callers need these apart because each one
- * implies a different next step: wait for a terminal status, settle locally
- * because none is coming, or re-read the task's real status.
- */
-export type CancelTaskOutcome =
-  /** The backend accepted it and will report a terminal status. */
-  | 'cancelling'
-  /** The task row is gone, so no terminal status will ever arrive. */
-  | 'missing'
-  /** The backend refused to cancel from the task's current state. */
-  | 'not-cancellable'
+export type CancelTaskOutcome = 'cancelling' | 'missing' | 'not-cancellable'
 
-/**
- * Identifier for a background task tracked by the `/tasks` API.
- *
- * Backed by `TaskResponse.id` which is `z.string().uuid()`. This alias names
- * that primitive at use sites without changing structural typing.
- */
 export type TaskId = string
 
-/**
- * A `getTask` failure that proves the task row no longer exists, as opposed to
- * a transient failure worth retrying. Callers tracking a task that can never
- * reach a terminal status need to tell those apart to stop polling it.
- */
 export class TaskNotFoundError extends Error {
   constructor(taskId: TaskId) {
     super(`Task not found: ${taskId}`)
@@ -117,9 +85,6 @@ function createTaskService() {
       if (res.status === 404) return { ok: true, value: 'missing' }
       if (res.status === 409) return { ok: true, value: 'not-cancellable' }
       if (!res.ok) {
-        // This message reaches a user-facing toast and telemetry, so the
-        // response body stays out of it: a 5xx from a gateway or reverse proxy
-        // is usually an HTML error page or a stack trace.
         return {
           ok: false,
           error: new Error(`Failed to cancel task ${taskId}: ${res.status}`)

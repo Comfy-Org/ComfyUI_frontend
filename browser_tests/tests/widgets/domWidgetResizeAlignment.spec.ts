@@ -17,7 +17,6 @@ const RAPID_RESIZE_STEPS = [
   { width: 1100, height: 700 },
   { width: 1600, height: 900 },
   { width: 1300, height: 800 },
-  // Ends on LARGE_VIEWPORT to match the single-resize tests' final viewport.
   { width: 1920, height: 1080 }
 ]
 
@@ -110,8 +109,6 @@ test.describe(
         await comfyPage.page.setViewportSize(SMALL_VIEWPORT)
         await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node')
 
-        // Vue Nodes widgets are plain DOM children of their node, so CSS
-        // keeps them attached on resize -- assert relative offset instead.
         const node = comfyPage.vueNodes.getNodeLocator('1')
         const widget = node.getByRole('textbox')
         await expect(widget).toBeVisible()

@@ -9,7 +9,6 @@ import type {
   SubscriptionTier
 } from '@comfyorg/billing-core'
 
-/** The plan a customer is on, in the telemetry vocabulary; absent when it names none. */
 export function toCurrentTier(
   tier: SubscriptionTier | null | undefined
 ): SubscriptionCheckoutTier | undefined {

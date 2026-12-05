@@ -54,29 +54,24 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     test.setTimeout(30000)
     const { page } = comfyPage
 
-    // Verify default Ctrl+A select-all works
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.canvas.press('Control+a')
     await comfyPage.canvas.press('Delete')
     await comfyPage.expectNodeCount(0)
 
-    // Open keybinding settings panel
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Keybinding').click()
 
     await importPreset(page, TEST_PRESET)
 
-    // Verify active preset switched to test-preset
     const presetTrigger = page
       .locator('#keybinding-panel-actions')
       .locator('button[role="combobox"]')
     await expect(presetTrigger).toContainText('test-preset')
 
-    // Wait for toast to auto-dismiss
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
     await comfyPage.settingDialog.close()
 
-    // Load workflow again, use new keybind Ctrl+Shift+A
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.canvas.press('Control+Shift+a')
     await expect
@@ -85,14 +80,12 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     await comfyPage.canvas.press('Delete')
     await comfyPage.expectNodeCount(0)
 
-    // Switch back to default preset
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Keybinding').click()
 
     await presetTrigger.click()
     await page.getByRole('option', { name: /Default Preset/i }).click()
 
-    // Handle unsaved changes dialog if the preset was marked as modified
     const discardButton = page.getByRole('button', {
       name: /Discard and Switch/i
     })
@@ -110,34 +103,27 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     const { page } = comfyPage
     const menuButton = page.getByTestId('keybinding-preset-menu')
 
-    // Open keybinding settings panel
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Keybinding').click()
 
     await importPreset(page, TEST_PRESET)
 
-    // Verify active preset switched to test-preset
     const presetTrigger = page
       .locator('#keybinding-panel-actions')
       .locator('button[role="combobox"]')
     await expect(presetTrigger).toContainText('test-preset')
 
-    // Wait for toast to auto-dismiss
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
 
-    // Export via ellipsis menu
     await menuButton.click()
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('menuitem', { name: /Export preset/i }).click()
     const download = await downloadPromise
 
-    // Verify filename contains test-preset
     expect(download.suggestedFilename()).toContain('test-preset')
 
-    // Close settings
     await comfyPage.settingDialog.close()
 
-    // Verify the downloaded file is valid JSON with correct structure
     const downloadPath = await download.path()
     expect(downloadPath).toBeTruthy()
     const content = fs.readFileSync(downloadPath, 'utf-8')
@@ -157,35 +143,28 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     const { page } = comfyPage
     const menuButton = page.getByTestId('keybinding-preset-menu')
 
-    // Open keybinding settings panel
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Keybinding').click()
 
     await importPreset(page, TEST_PRESET)
 
-    // Verify active preset switched to test-preset
     const presetTrigger = page
       .locator('#keybinding-panel-actions')
       .locator('button[role="combobox"]')
     await expect(presetTrigger).toContainText('test-preset')
 
-    // Wait for toast to auto-dismiss
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
 
-    // Delete via ellipsis menu
     await menuButton.click()
     await page.getByRole('menuitem', { name: /Delete preset/i }).click()
 
-    // Confirm deletion in the dialog
     const confirmDialog = page.getByRole('dialog', {
       name: /Delete the current preset/i
     })
     await confirmDialog.getByRole('button', { name: /Delete/i }).click()
 
-    // Verify preset trigger now shows Default Preset
     await expect(presetTrigger).toContainText('Default Preset')
 
-    // Close settings
     await comfyPage.settingDialog.close()
   })
 
@@ -194,40 +173,31 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     const { page } = comfyPage
     const menuButton = page.getByTestId('keybinding-preset-menu')
 
-    // Open keybinding settings panel
     await comfyPage.settingDialog.open()
     await comfyPage.settingDialog.category('Keybinding').click()
 
     await importPreset(page, TEST_PRESET)
 
-    // Verify active preset switched to test-preset
     const presetTrigger = page
       .locator('#keybinding-panel-actions')
       .locator('button[role="combobox"]')
     await expect(presetTrigger).toContainText('test-preset')
 
-    // Wait for toast to auto-dismiss
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
 
-    // Save as new preset via ellipsis menu
     await menuButton.click()
     await page.getByRole('menuitem', { name: /Save as new preset/i }).click()
 
-    // Fill in the preset name in the prompt dialog
     const promptInput = page.locator('.prompt-dialog-content input')
     await promptInput.fill('my-custom-preset')
     await promptInput.press('Enter')
 
-    // Wait for toast to auto-dismiss
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
 
-    // Verify preset trigger shows my-custom-preset
     await expect(presetTrigger).toContainText('my-custom-preset')
 
-    // Close settings
     await comfyPage.settingDialog.close()
 
-    // Cleanup: delete the my-custom-preset file
     await comfyPage.request.fetch(
       `${comfyPage.url}/api/userdata/keybindings%2Fmy-custom-preset.json`,
       { method: 'DELETE' }

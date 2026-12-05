@@ -116,11 +116,6 @@ function withoutCanvas() {
   })
 }
 
-/**
- * Leaves `touchCount` and `touchZooming` set with no finger on the glass, the
- * state the canvas used to be stuck in. A pinch whose `touchend` never reaches
- * the listener is one way to get here; the fix is indifferent to which.
- */
 function strandGestureState() {
   const doomed = document.createElement('div')
   container.append(doomed)

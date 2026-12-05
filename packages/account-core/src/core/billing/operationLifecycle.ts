@@ -1,22 +1,3 @@
-/**
- * The operation lifecycle every billing command sits on: adopt a
- * `billing_op_id`, observe it to a terminal state, and reattach to it after a
- * reload, a focus, or a return to the workspace — without ever creating a
- * replacement operation. Commands issue the request; this owns everything
- * that happens to the id afterwards.
- *
- * Framework-free by construction. Nothing here opens a URL, drives a
- * payment-provider challenge, or listens to a document: a host renders the
- * state (`actionUrl`, `challenge`), performs those effects itself, and
- * reports back through `reportChallenge*` and `wake`.
- *
- * Behavior is ported from the cloud app's `billingOperationStore` — the
- * cadence, the budgets, the parked-on-customer rules, the challenge echo
- * suppression — and from the pending-checkout pointer's terminal rule; the
- * wiring onto the scope source, the scope tracker, and the generated
- * contract is new.
- */
-
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT
@@ -76,7 +57,6 @@ import { selectBillingPresentation } from './presentation'
 import { readValidatedBillingResponse } from './sharedRead'
 import type { BillingStatusData, BillingStatusReader } from './status'
 
-/** Settled, but a later read may still change what the operation reports. */
 function isStillSettling(state: BillingOperationState): boolean {
   return (
     state.phase === 'reconciliation_needed' ||
@@ -89,12 +69,9 @@ export function operationRoute(operationId: string): string {
   return `/billing/ops/${encodeURIComponent(operationId)}`
 }
 
-/** What a command learned from the backend when it issued the operation. */
 export interface IssuedBillingOperation {
   readonly operationId: string
-  /** A hosted continuation the response already carried (`payment_method_url`, `action_url`). */
   readonly actionUrl?: string
-  /** An in-page challenge the response already carried. */
   readonly clientSecret?: string
 }
 
@@ -115,7 +92,6 @@ type BillingOperationTelemetryEventName = Exclude<
   HostedStepEventName
 >
 
-/** A hosted step this tab handed the customer to. */
 interface HostedStepVisit {
   readonly destination: HostedBillingDestination
   readonly step: CheckoutHostedStep
@@ -127,7 +103,6 @@ interface BillingOperationTelemetryBase {
   readonly billing_op_id: string
   readonly operation_type: BillingOperationKind
   readonly presentation: BillingPresentation
-  /** True when this tab reattached to an operation it did not issue. */
   readonly resumed: boolean
 }
 
@@ -137,7 +112,6 @@ export type BillingOperationTelemetryEvent = BillingOperationTelemetryBase &
         readonly name: BillingOperationTelemetryEventName
         readonly failure_category?: BillingOperationFailureCategory
         readonly decline_reason?: BillingDeclineReason
-        /** From the attempt's start, so a resumed operation reports its whole life. */
         readonly duration_ms?: number
       }
     | (HostedStepVisit & { readonly name: HostedStepEventName })
@@ -146,44 +120,25 @@ export type BillingOperationTelemetryEvent = BillingOperationTelemetryBase &
 export type PresentationSwitchOutcome =
   | 'switched'
   | 'unchanged'
-  /** The server has offered no hosted continuation yet. */
   | 'no_hosted_url'
-  /** The host cannot drive a challenge, or none has been issued for this operation. */
   | 'embedded_unavailable'
   | 'not_pending'
   | 'unknown_operation'
 
 export interface BillingOperationLifecycleOptions {
   readonly transport: BillingTransport
-  /** Where the core learns which user, workspace, and role it runs as. */
   readonly scopeSource: BillingScopeSource
-  /** The Phase 2 status reader; consulted before every start and recovery. */
   readonly statusReader: BillingStatusReader
-  /** Tab-local storage for the operation pointer; absent means nothing survives a reload. */
   readonly pointerStorage?: BillingOperationPointerStorage
-  /**
-   * Keep the pointer of an operation that succeeded or needs reconciliation,
-   * for a host whose page is the checkout itself: a revisit reads it back
-   * through `recover({ includeSettled: true })`. A plain `recover` never
-   * sees it, so every other caller recovers exactly what it did before.
-   */
   readonly retainSettledPointer?: boolean
-  /** Whether the host can drive an in-page challenge right now. Absent routes everything hosted. */
   readonly embeddedCheckoutAvailable?: () => boolean
-  /** Which origin serves a hosted page right now. Absent keeps every hosted operation on the provider page. */
   readonly hostedDestination?: () => HostedBillingDestination
   readonly onTelemetry?: (event: BillingOperationTelemetryEvent) => void
   readonly now?: () => number
 }
 
 export interface BillingRecoverOptions {
-  /**
-   * Also read back the operation a retained pointer says already settled, so
-   * the checkout that issued it can show it finished. Only a lifecycle with
-   * `retainSettledPointer` keeps one.
-   */
   readonly includeSettled?: boolean
-  /** Recover this operation instead of whatever the status reports pending. */
   readonly operation?: {
     readonly id: string
     readonly kind: BillingOperationKind
@@ -191,44 +146,25 @@ export interface BillingRecoverOptions {
 }
 
 export interface BillingOperationLifecycle {
-  /**
-   * Runs a command on the lifecycle: single-flight per kind, the backend's
-   * pending operation adopted instead of a second one issued, and the
-   * issued id observed from the moment it exists. Resolves once the
-   * operation is adopted, not once it settles — see `settled`.
-   */
   begin: (
     kind: BillingOperationKind,
     issue: (
       scope: BillingScope
     ) => Promise<BillingResult<IssuedBillingOperation>>
   ) => Promise<BillingResult<BillingOperationState>>
-  /**
-   * Reattaches to whatever this scope is already waiting on: the backend's
-   * pending operation first, then the tab-local pointer. Resolves undefined
-   * when there is nothing to recover.
-   */
   recover: (
     options?: BillingRecoverOptions
   ) => Promise<BillingResult<BillingOperationState | undefined>>
-  /** The host became visible or focused: poll every pending operation now. */
   wake: () => void
-  /** Moves the operation between presentations under the same id. */
   switchPresentation: (
     operationId: string,
     presentation: BillingPresentation
   ) => PresentationSwitchOutcome
-  /**
-   * The host opened the operation's hosted step. A redirect is remembered in
-   * the pointer, so the page it returns to reports the return; a new tab
-   * reports it on the next wake.
-   */
   reportHostedStepOpened: (
     operationId: string,
     navigation: CheckoutRedirectNavigation,
     methodKind?: CheckoutMethodKind
   ) => void
-  /** The host began driving the operation's challenge; polling pauses until it settles. */
   reportChallengeStarted: (operationId: string) => void
   reportChallengeSettled: (
     operationId: string,
@@ -237,7 +173,6 @@ export interface BillingOperationLifecycle {
   get: (operationId: string) => BillingOperationState | undefined
   getSnapshot: () => readonly BillingOperationState[]
   subscribe: (listener: (state: BillingOperationState) => void) => () => void
-  /** Resolves with the terminal state; undefined for an id this lifecycle never adopted. */
   settled: (operationId: string) => Promise<BillingOperationState> | undefined
   dispose: () => void
 }
@@ -257,7 +192,6 @@ const OPERATION_ALREADY_PENDING = {
   code: 'OPERATION_ALREADY_PENDING'
 } as const satisfies BillingFailure
 
-/** A command attempt still settling, kept with the scope that issued it. */
 interface InFlightCommand {
   readonly context: BillingScopeContext
   readonly promise: Promise<BillingResult<BillingOperationState>>
@@ -267,14 +201,11 @@ interface OperationRecord {
   state: BillingOperationState
   readonly context: BillingScopeContext
   readonly resumed: boolean
-  /** The end this tab already reported, kept on every pointer rewrite; a revisit says nothing new. */
   readonly reportedAs: BillingOperationPointer['settled']
   delayMs: number | undefined
-  /** When the operation last became blocked on the customer with no action here. */
   waitingWithoutActionSince: number | undefined
   timer: ReturnType<typeof setTimeout> | undefined
   inFlightPoll: Promise<void> | undefined
-  /** A hosted step this tab opened in a new tab; the next wake is the customer back. */
   awaitingReturn: HostedStepVisit | undefined
   readonly settled: Promise<BillingOperationState>
   resolveSettled: (state: BillingOperationState) => void
@@ -290,9 +221,7 @@ interface AdoptInput {
   readonly attemptStartedAt: number
   readonly resumed: boolean
   readonly awaitedHere: boolean
-  /** A status already read for this operation; observed from it instead of polled again. */
   readonly initialStatus?: BillingOpStatus
-  /** The hosted step a redirect left this page for; adopting it is the return. */
   readonly returnedFrom?: BillingOperationPointer['redirect']
   readonly reportedAs?: BillingOperationPointer['settled']
 }
@@ -307,7 +236,6 @@ type ResumedAttempt = Pick<
   | 'reportedAs'
 >
 
-/** The attempt a pointer remembers, picked up again by this tab. */
 function resumedFrom(pointer: BillingOperationPointer): ResumedAttempt {
   return {
     presentation: pointer.presentation,
@@ -411,7 +339,6 @@ const FRICTION_EVENT_NAME = {
   challenge_failed: BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeFailed
 } as const satisfies Record<PaymentFrictionSignal['stage'], string>
 
-/** What the hosted page asks of the customer, from what the server waits on. */
 function hostedStepOf(state: PendingBillingOperation): CheckoutHostedStep {
   if (
     state.authenticationState === 'requires_action' ||
@@ -424,7 +351,6 @@ function hostedStepOf(state: PendingBillingOperation): CheckoutHostedStep {
   return 'checkout'
 }
 
-/** The pause is this tab's own challenge on screen; a hosted page never pauses. */
 function isDrivingChallenge(state: PendingBillingOperation): boolean {
   return (
     state.presentation === 'embedded' &&
@@ -457,10 +383,6 @@ export function createBillingOperationLifecycle(
   const listeners = new Set<(state: BillingOperationState) => void>()
   const lifetime = { disposed: false }
 
-  // Role is part of the scope, so a demotion mid-payment supersedes the
-  // operation and this tab stops observing it. The pointer key omits role on
-  // purpose: the charge still belongs to (user, workspace), so `recover` finds
-  // it again under the new role. Keying the pointer by role would strand it.
   const scopeTracker = createBillingScopeTracker(scopeSource, () => {
     for (const record of operations.values()) {
       dispatch(record, { type: 'superseded' })
@@ -564,11 +486,6 @@ export function createBillingOperationLifecycle(
     record.timer = setTimeout(() => void poll(record), delayMs)
   }
 
-  // One request per record at a time: a wake arriving mid-poll joins the
-  // poll in flight instead of doubling the request rate. The request is
-  // bound to the record, not the id, so an id re-adopted after supersession
-  // starts its own observation instead of joining a poll that can no longer
-  // schedule it.
   function poll(record: OperationRecord): Promise<void> {
     if (record.inFlightPoll !== undefined) return record.inFlightPoll
     const request = pollOnce(record).finally(() => {
@@ -677,7 +594,6 @@ export function createBillingOperationLifecycle(
     }
   }
 
-  /** Read at every adoption, so an operation recovered from the pointer lands on today's destination. */
   function destinationFor(
     presentation: BillingPresentation
   ): BillingPresentationState {
@@ -686,13 +602,6 @@ export function createBillingOperationLifecycle(
       : { presentation }
   }
 
-  /**
-   * An id is observed afresh once this tab has stopped learning anything new
-   * about it: its poll budget ran out or it left the scope. One the server
-   * parked for reconciliation, or a success whose credits were still landing,
-   * is observed afresh only for a caller reading settled operations, since
-   * the server may since have settled it or recorded the grant.
-   */
   function adopt(input: AdoptInput, includeSettled = false): OperationRecord {
     const existing = operations.get(input.id)
     if (
@@ -751,10 +660,6 @@ export function createBillingOperationLifecycle(
     return record
   }
 
-  // A resumed operation without a served link is announced by its first
-  // status, never before it: the status read names it but not what it waits
-  // on, and a checkout parked on a card must not be announced as processing
-  // for the length of a poll. A served link already says what it waits on.
   function startObserving(
     record: OperationRecord,
     input: AdoptInput,
@@ -792,10 +697,7 @@ export function createBillingOperationLifecycle(
       scope: BillingScope
     ) => Promise<BillingResult<IssuedBillingOperation>>
   ): Promise<BillingResult<BillingOperationState>> {
-    // The backend's word on what is already pending comes first: a second
-    // charge attempt is never issued over one the server is still settling.
     const status = await statusReader.read()
-    // A scope change outranks a failed read, as in recover().
     if (!isLive(context)) return SUPERSEDED
     if (status.status === 'error') return status
 
@@ -831,8 +733,6 @@ export function createBillingOperationLifecycle(
     return { status: 'ok', value: record.state }
   }
 
-  // The operation exists server-side under the scope this tab just left; the
-  // pointer waits there so a return recovers it rather than reissuing.
   function leftScope(
     context: BillingScopeContext,
     kind: BillingOperationKind,
@@ -852,17 +752,6 @@ export function createBillingOperationLifecycle(
     return SUPERSEDED
   }
 
-  /**
-   * Declines rather than joins an operation of this kind the server already
-   * has pending, because the status names no plan: this caller asked for one
-   * outcome and the parked attempt settles another, so reporting that one as
-   * this command's result would tell the customer they bought something they
-   * did not choose. recover() is where a deliberate return to it belongs.
-   *
-   * The exception is a checkout this tab watches parked on a card. The server
-   * keeps no link back to it, and a resubmit is how it resumes that checkout
-   * or replaces it, so the command goes through with that record in hand.
-   */
   async function resubmitTarget(
     pending: ServerPendingOperation | undefined,
     kind: BillingOperationKind
@@ -884,10 +773,6 @@ export function createBillingOperationLifecycle(
       : 'refused'
   }
 
-  /**
-   * The same id is the parked checkout resumed, with the fresh hosted step the
-   * server minted for it; another id replaced it, so this tab stops watching.
-   */
   function resumeParked(
     parked: OperationRecord,
     issued: IssuedBillingOperation
@@ -913,8 +798,6 @@ export function createBillingOperationLifecycle(
     if (context === undefined) return Promise.resolve(NOT_AUTHENTICATED)
     commandsBegun++
 
-    // Single-flight holds only within a scope: an attempt the scope change
-    // already doomed to SUPERSEDED must not stand in for this caller's.
     const inFlight = inFlightCommands.get(kind)
     if (inFlight !== undefined && isLive(inFlight.context)) {
       return inFlight.promise
@@ -940,8 +823,6 @@ export function createBillingOperationLifecycle(
     }
   }
 
-  // Unreachable is not "nothing pending": the pointer is the only evidence
-  // left, and observing it costs a poll while reissuing could cost a charge.
   function recoverFromPointer(
     failure: BillingFailure,
     pointer: BillingOperationPointer | undefined,
@@ -981,10 +862,6 @@ export function createBillingOperationLifecycle(
     return { status: 'ok', value: record.state }
   }
 
-  // The server reports nothing pending, so the pointed-at operation has
-  // either settled since this tab last saw it or never belonged to this
-  // scope. One read decides which; a stale pointer is dropped, never
-  // re-observed on a schedule.
   async function probePointer(
     pointer: BillingOperationPointer,
     context: BillingScopeContext,
@@ -1004,7 +881,6 @@ export function createBillingOperationLifecycle(
     return { status: 'ok', value: record.state }
   }
 
-  /** A settled pointer answers only a caller that asked for it. */
   function readPointer(
     scope: BillingScope,
     includeSettled: boolean
@@ -1225,9 +1101,6 @@ export function createBillingOperationLifecycle(
     if (record === undefined || record.state.phase !== 'pending') return
     dispatch(record, { type: 'challenge_settled', outcome })
     record.delayMs = undefined
-    // A completed challenge is read back at once; a failed one is not a
-    // verdict on the payment — the server may have seen it succeed — so the
-    // operation stays observed on the parked cadence rather than stopping.
     if (outcome === 'completed') void poll(record)
     else schedule(record)
   }
@@ -1249,8 +1122,6 @@ export function createBillingOperationLifecycle(
     settled: (operationId) => operations.get(operationId)?.settled,
     dispose: () => {
       lifetime.disposed = true
-      // Every pending settlement resolves so no awaiting host hangs; this is
-      // the tab giving up observation, not an outcome, so no telemetry.
       for (const record of operations.values()) {
         stopTimer(record)
         const next = reduceBillingOperation(record.state, {

@@ -26,21 +26,6 @@ const ANSWER_PATH = `/api/agent/threads/${THREAD_ID}/asks/${encodeURIComponent(A
 
 const ids = { message_id: MESSAGE_ID, thread_id: THREAD_ID }
 
-/**
- * GOLDEN PATH (user-story matrix rank 26): "run it" submits the workflow and
- * shows me the output.
- *
- * The journey, end to end as the user sees it: ask the agent to run the
- * workflow, approve the run when the agent asks, watch the run land on the
- * queue, and see the finished output on the canvas node and in job history.
- * The run is submitted by the agent's `run` tool on the server — approval is
- * answered over REST and the browser never POSTs `/api/prompt` — which is why
- * the job enters through `enqueueServerRun` rather than a client submission.
- *
- * Harness verification for every lever used here is
- * `agentExecutionLifecycle.spec.ts`; this spec asserts the product journey on
- * top of that surface, not the fixture itself.
- */
 test.describe(
   'Agent golden path',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -49,8 +34,6 @@ test.describe(
       rig: { harness, execution },
       page
     }) => {
-      // Run approval is answered over REST; the parked turn then resumes on
-      // the socket (`agent_ask_resolved` is the canonical resolution).
       const answers: { method: string; path: string; selected: string[] }[] = []
       await page.route('**/api/agent/threads/*/asks/*/answer', (route) => {
         const body = zAgentAnswerRequest.parse(route.request().postDataJSON())
@@ -70,10 +53,8 @@ test.describe(
         })
       })
 
-      // The user asks the agent to run the workflow.
       await startStoryTurn(harness, 'run it')
 
-      // The agent asks for approval to run, and the user approves.
       harness.hostSocket.send({
         type: 'agent_ask',
         data: {
@@ -110,8 +91,6 @@ test.describe(
         selected: ['run']
       })
 
-      // The turn resumes: the run tool submits the workflow server-side and
-      // the job starts, then the agent's turn completes.
       harness.hostSocket.send({
         type: 'agent_ask_resolved',
         data: { ...ids, ask_id: ASK_ID, status: 'answered', selected: ['run'] }
@@ -122,18 +101,11 @@ test.describe(
       harness.hostSocket.send(runToolCallFrame('success', JOB_ID))
       await settleStoryTurn(harness)
 
-      // "Submits the workflow": the run is a real job the user can see on the
-      // queue surface. It was submitted by the agent on the server — the
-      // browser itself never POSTed /api/prompt.
       const queuePanel = new QueuePanel(page)
       await queuePanel.open()
       await expect(queuePanel.jobRow(JOB_ID)).toBeVisible()
       expect(execution.submittedPrompts()).toHaveLength(0)
 
-      // "Shows me the output": the finished run's image renders on the node
-      // (completed onto the source node — media type is inferred from a
-      // node's inputs, and the target's video inputs would render an image
-      // output as a <video>), and the job survives as a history row.
       await execution.completeJob(JOB_ID, {
         nodeId: String(SOURCE_NODE_ID),
         filename: OUTPUT_FILENAME

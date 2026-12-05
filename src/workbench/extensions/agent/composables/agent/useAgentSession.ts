@@ -122,7 +122,6 @@ export interface WorkflowTurnContext {
   canMint?: boolean
 }
 
-/** Workflow lookup context pinned at send start, or `null` when absent. */
 export type TurnOrigin = { tabPath: string; tabInstanceId?: string } | null
 
 type PromptEditState =
@@ -130,10 +129,6 @@ type PromptEditState =
   | { phase: 'stopping'; turnId: TurnId }
   | { phase: 'ready'; turnId: TurnId }
 
-/**
- * Thread starts the session attributes through its pending source;
- * `history_select` is reported where the history picker resolves instead.
- */
 export type AgentSessionThreadStartSource = Exclude<
   AgentThreadStartSource,
   'history_select'
@@ -157,7 +152,6 @@ export interface AgentSessionDeps {
   ) => void
   onBlankTurnAccepted?: (ack: AgentTurnReceipt, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
-  /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
   onTurnDispatched?: (
     clientMessageId: string | undefined,
     workflowId: string | null
@@ -173,29 +167,12 @@ export interface AgentSessionDeps {
     workspaceId: string | null
     modelSelection: AgentModelSelection | undefined
   }) => Promise<void> | void
-  /**
-   * Re-send the user's credential on an interval while a turn runs, so a long
-   * local turn never outlives its token. Off in the cloud, where fetchApi
-   * authenticates every request.
-   */
   refreshCredentialDuringTurns?: boolean
   workspaceId?: () => string | null
   workflow?: {
-    /** Resolve fresh versus restored startup before asynchronous hydration. */
     initialize?(hasThread: boolean): void
-    // origin, when given, pins resolution to the tab that initiated the send
-    // instead of the target selected when this is called - it is read
-    // after prepare() so cloud ids it resolves are fresh, but must still
-    // describe the pre-await originating tab, not a later switch. See
-    // TurnOrigin for why "no origin tab" is a value rather than an omission.
     current(origin?: TurnOrigin): WorkflowTurnContext | undefined
     ambiguousTarget?(origin?: TurnOrigin): boolean
-    /**
-     * The server accepted a turn on workflowId. turnId is the accepted turn
-     * when it is still running, so a result workflow the originating tab does
-     * not show (an attached workflow imported as its own draft) can open as
-     * that turn's tab. Omitted for a turn stopped on acceptance.
-     */
     adopted(
       workflowId: string,
       sent: WorkflowTurnContext | undefined,
@@ -203,22 +180,18 @@ export interface AgentSessionDeps {
       threadId?: string,
       turnId?: TurnId
     ): void
-    /** Where the send's originating tab lives now, if it is still open. */
     liveTabPath?(sent: WorkflowTurnContext): string | undefined
     restored?(
       workflowId: string | undefined,
       isCurrent: () => boolean
     ): Promise<boolean> | boolean
     prepare?(clientMessageId?: string): Promise<boolean | void>
-    /** The server refused this workflow id; forget every cached trace of it. */
     disowned?(workflowId: string): void
-    /** Whether another saved workflow already owns this id. */
     ownsWorkflowId?(workflowId: string): boolean
     tabs?(origin?: TurnOrigin): OpenTabsSnapshot | undefined
     activeTab?(data: AgentActiveTabData): void
     draft?(origin?: TurnOrigin): DraftSnapshot | undefined
     turnTab?(origin?: TurnOrigin, workflowId?: string): TurnTab
-    /** Node ids selected on the target canvas, outside node selection mode. */
     canvasSelection?(origin?: TurnOrigin): string[]
     hasTab?(origin?: TurnOrigin): boolean
   }
@@ -236,28 +209,12 @@ interface BufferedHydrationEvent {
 interface HydrationBuffer {
   threadId: string
   events: BufferedHydrationEvent[]
-  /**
-   * Whether this buffer's own GET is still in flight. Both mailbox bounds
-   * respect it: a queue whose hydrate has not come back is the one case where
-   * discarding it strands a turn outright, because the transcript that lands
-   * afterwards still says `streaming` and nothing is left to settle it.
-   *
-   * So the bounds are suspended, not merely delayed, for as long as a hydrate
-   * is outstanding: such a buffer has no TTL and cannot be evicted, and
-   * concurrent hung GETs can hold the map above `MAX_HYDRATION_MAILBOXES`.
-   * What stays bounded meanwhile is each queue, at `MAX_HYDRATION_EVENTS`
-   * frames. Settling is what restores the rest -- `drainHydration` runs from
-   * the hydrate's `finally`, so an error path reaches it too, and it
-   * unregisters the buffer and re-applies the cap even on a stopped session.
-   */
   pending: boolean
   loadOwnerGeneration?: number
   retirement?: ReturnType<typeof setTimeout>
   mailboxRetirement?: ReturnType<typeof setTimeout>
 }
 
-// Hydration outlives the panel that initiated it. Keep frames at page scope so
-// a remounted session can claim them before installing the restored transport.
 const hydrationBuffers = new Map<string, HydrationBuffer>()
 const hydrationMailboxes = new Map<string, HydrationBuffer>()
 const HYDRATION_HANDOFF_MS = 30_000
@@ -265,7 +222,6 @@ const HYDRATION_MAILBOX_MS = 5 * 60_000
 const MAX_HYDRATION_EVENTS = 256
 const MAX_HYDRATION_MAILBOXES = 32
 
-/** Upper bound on one recovery job, including any history fetch still in flight. */
 const TURN_RECOVERY_DEADLINE_MS = 60_000
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
@@ -352,11 +308,6 @@ function terminalRecoveryParts(
   ]
 }
 
-/**
- * The status source reports its current state synchronously on subscribe
- * (see agentEventSource.onStatus), so the first callback is a snapshot, not a
- * transition. An initial `false` (still connecting) is therefore not a drop.
- */
 type SocketConnection = 'initial' | 'live' | 'dropped'
 
 function recoveryKey(turn: LiveTurn): string {
@@ -384,13 +335,6 @@ const NON_RETRYABLE_REQUEST_STATUSES = new Set([
   400, 401, 403, 404, 405, 409, 410, 422
 ])
 
-/**
- * Proxy/gateway statuses where the upstream POST may have already persisted the
- * turn. Application HTTP 500 from `post_thread_message` is excluded: both cloud
- * and local handlers only return 500 at or before transactional `StartTurn`
- * persistence, after which follow-up work is best-effort and the route responds
- * 202.
- */
 const ALWAYS_UNCERTAIN_SEND_STATUSES = new Set([502, 504])
 
 function isUncertainGatewaySendStatus(error: unknown): boolean {
@@ -431,11 +375,6 @@ export function trackAgentError(
   overrides: {
     retryable?: boolean
     turnAccepted?: boolean
-    /**
-     * FE-3200. Spread straight through, so a call site that has already built
-     * the diagnosis for `reportError` passes the same record to both sinks
-     * rather than deriving it twice and risking them disagreeing.
-     */
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
   } = {}
@@ -473,24 +412,9 @@ function classifyAnswerFailure(error: unknown): AnswerFailure {
   return REFUSED_ANSWER_STATUSES.has(error.status) ? 'refused' : 'unconfirmed'
 }
 
-/**
- * PM-1658: backoff before re-driving an ask answer. The server documents
- * 5xx here as retryable and re-drives the STORED selection, so resending the
- * same answer is always safe and is the only recovery that cannot turn into a
- * contradictory second choice. One retry only: the card is disabled for the
- * whole sequence, which with ANSWER_ASK_TIMEOUT_MS keeps the worst case under
- * the shared 60s request deadline it replaces.
- */
 const ANSWER_RETRY_BACKOFF_MS = [300]
 const MAX_DELIVERED_ASKS = 128
 
-/**
- * A rejected fetch never reached the server, and 5xx is the status the server
- * documents as retryable. Everything else either answered (a schema failure
- * means a 202 body we could not read — replaying it is a wasted request) or
- * refuses permanently, as 501 does on deployments with no durable turn to
- * wake.
- */
 function isRetryableAnswerFailure(error: unknown): boolean {
   if (error instanceof AgentApiError)
     return error.status >= 500 && error.status !== 501
@@ -560,11 +484,6 @@ function isSupersededAnswer(
 
 let sessionGeneration = 0
 
-/**
- * Page-lifetime binding memory: the workflow a resumed turn belongs to must
- * survive a panel remount. Module-level like `sessionGeneration`;
- * newChat/loadThread clear it.
- */
 let rememberedWorkflowId: string | null = null
 const turnStartedAt = new Map<TurnId, number>()
 
@@ -692,21 +611,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   const bindingStore = useAgentWorkflowTabBindingStore()
-  /**
-   * The workflow the session is bound to (set on turn ack or an active-tab
-   * switch, cleared by newChat/loadThread) - the CRDT follower's subscribe
-   * target.
-   */
   const boundWorkflowId = ref<string | null>(rememberedWorkflowId)
 
   const unadoptedMintBinding = new Map<string, string | null>()
 
-  /**
-   * H8 reporting state, kept beside the binding it describes: the workflow
-   * last reported for the current thread (suppresses the ack's re-report of a
-   * transition already committed by a selection), and a target selection
-   * committed before its thread exists, consumed by the ack that binds it.
-   */
   let reportedWorkflowBind: { threadId: string; workflowId: string } | null =
     null
   let pendingWorkflowBind: {
@@ -841,8 +749,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId: string
       askId: string
       messageId: string
-      // Resolved when the wait starts: once the turn settles, a fresh lookup
-      // falls back to the wire id and the outcome no longer joins its attempt.
       telemetryTurnId: string
       cause: RecoveryCause
       trackRunApproval: boolean
@@ -943,8 +849,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (threadId !== undefined && scheduled.threadId !== threadId) continue
       clearTimeout(scheduled.timer)
       lateAskReports.delete(key)
-      // The card was already redrawn; only the wait for a late frame is cut
-      // short, so the attempt still gets its outcome.
       if (scheduled.trackRunApproval)
         trackApprovalRecoveryOutcome(
           scheduled.askId,
@@ -1014,8 +918,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function initializeWorkflowContext(hasThread: boolean): void {
     workflow?.initialize?.(hasThread)
-    // The binding only outlives a remount together with its thread: a page
-    // with no surviving thread has no resumed turn the binding could serve.
     if (
       conversationStore.threadId === null &&
       safeLocalStorage.getItem(threadStorageKey) === null
@@ -1134,7 +1036,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
-  /** Returns whether a surviving thread's active turn was stashed. */
   function beginInitialThread(
     initialThreadId: string,
     surviving: string | null
@@ -1162,20 +1063,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.resumeBackgroundTurn()
   }
 
-  /**
-   * The buffer holding for each thread whose hydrate is still fetching.
-   * `subscribe()` runs before the GET resolves, and until the transcript
-   * installs a transport there is nothing for `ingest` to route a frame to --
-   * a panel reopened over a live turn has no background entry to fall back on
-   * either, so they are dropped outright. Losing an `agent_message_done` that
-   * way leaves the turn the transcript then restores running for good
-   * (PM-1776); losing a delta silently truncates the reply.
-   *
-   * More than one thread at a time is ordinary: `start()`'s hydrate is often
-   * still fetching when the user picks a thread out of history. Keying by
-   * thread is what makes "one buffer per thread" unrepresentable rather than
-   * merely maintained.
-   */
   let stopped = false
 
   function bufferFor(
@@ -1189,16 +1076,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
-  /**
-   * Arms a buffer for the thread a hydrate is about to fetch, taking over the
-   * frames of any in-flight hydrate of that thread.
-   *
-   * Claimed here rather than when that earlier hydrate finishes, because the
-   * two GETs can resolve in either order and only this end of the overlap is
-   * ordered. Replayed after ours, its older delta lands on a turn our
-   * `agent_message_done` has already settled -- and both `ingest` and a
-   * settled transport drop what they cannot place.
-   */
   function clearHydrationTimers(buffer: HydrationBuffer | undefined): void {
     if (!buffer) return
     if (buffer.retirement !== undefined) clearTimeout(buffer.retirement)
@@ -1219,9 +1096,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       : undefined
     const buffer: HydrationBuffer = {
       threadId,
-      // Moved, not copied: a superseded hydrate still drains from its own
-      // `finally`, and a frame left behind there is replayed a second time
-      // into whatever is active by then.
       events: superseded?.events.splice(0) ?? [],
       pending: true,
       loadOwnerGeneration: forThreadLoad ? ownedGeneration : carriedOwner
@@ -1240,12 +1114,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     mailboxHydration(buffer)
   }
 
-  /**
-   * Parks a buffer where a later hydrate of its thread can claim it, under a
-   * fresh TTL and the cap. Re-armed rather than reused, because a buffer
-   * reaching here a second time -- captured before its session stopped, and
-   * only now settled -- skipped the first TTL while it was still pending.
-   */
   function mailboxHydration(buffer: HydrationBuffer): void {
     if (buffer.mailboxRetirement !== undefined)
       clearTimeout(buffer.mailboxRetirement)
@@ -1272,31 +1140,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
-  /**
-   * Replays a hydrate's frames and retires its buffer. Deferred rather than
-   * immediate: `ingest` routes each one by thread and turn, so a frame whose
-   * hydrate was superseded or failed still reaches the background turn it
-   * belongs to -- and a background turn that never receives its own
-   * `agent_message_done` is one `resumeBackgroundTurn` later restores as
-   * permanently running. Idempotent, so the success path and the `finally`
-   * can both call it.
-   *
-   * Delivery is best-effort, and of its bounds only the per-queue one always
-   * holds. A thread captures for `HYDRATION_HANDOFF_MS` from the moment its
-   * hydrate is armed; past that the queue becomes a mailbox a later hydrate
-   * of the same thread can still claim. That mailbox expires after
-   * `HYDRATION_MAILBOX_MS` and gives way once it is no longer among the
-   * newest `MAX_HYDRATION_MAILBOXES` threads -- but both are suspended while
-   * its own GET is outstanding (see `pending`), so an unsettled hydrate keeps
-   * its mailbox past either, and settling is what reimposes them. A queue
-   * holds `MAX_HYDRATION_EVENTS` frames throughout, evicting non-terminal
-   * ones first so an `agent_message_done` -- the frame whose loss strands a
-   * turn -- outlives the deltas around it.
-   *
-   * Only ever deletes its own registration: a superseded hydrate draining
-   * late would otherwise unregister the buffer that replaced it, leaving the
-   * live hydrate's frames with nowhere to be held.
-   */
   function replayHydrationEvent({
     event,
     liveDeliveryGeneration
@@ -1317,10 +1160,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function drainHydration(buffer: HydrationBuffer): void {
-    // Unregistering is not gated on `stopped`. The mailbox TTL is one-shot
-    // and returns early while this buffer is pending, so settling is the
-    // only remaining owner of the registration -- returning first would
-    // strand the entry, and its frames, for the life of the page.
     buffer.pending = false
     clearHydrationTimers(buffer)
     if (hydrationBuffers.get(buffer.threadId) === buffer)
@@ -1329,10 +1168,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       hydrationMailboxes.delete(buffer.threadId)
     const events = buffer.events.splice(0)
     if (stopped) {
-      // Nothing here can replay, but these frames are owed to the successor
-      // -- discarding a captured `done` strands the very turn its hydrate
-      // will restore as streaming. Parked instead, and now under bounds that
-      // bite: no longer pending, so the fresh TTL and the cap both apply.
       if (events.length === 0) return
       buffer.events.push(...events)
       mailboxHydration(buffer)
@@ -1341,15 +1176,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const entry of events) replayHydrationEvent(entry)
   }
 
-  /**
-   * Turns whose liveness came from a transcript snapshot rather than from a
-   * turn this client started. A snapshot is taken at one instant and the
-   * stream carries no replay, so a terminal frame broadcast before this
-   * session's socket attached reaches nobody: the row still read `streaming`
-   * when the GET ran, and the frame that would have settled it is gone. Such a
-   * turn has no in-flight local content to protect, which is what lets a 409
-   * retire it outright.
-   */
   const snapshotTurns = new Set<TurnId>()
 
   function rememberSnapshotTurn(turnId: TurnId | null): void {
@@ -2215,9 +2041,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Pick<PostMessageInput, 'currentTabUnbound' | 'draft'> {
     return {
       ...(unboundTarget ? { currentTabUnbound: true } : {}),
-      // unboundTarget must carry its draft alongside it: the server mints a
-      // workflow for it, and without the draft that mint starts empty,
-      // dropping whatever is already on the tab's canvas.
       ...(canSendDraft(threadId, wfContext, draft, unboundTarget)
         ? { draft }
         : {})
@@ -2625,17 +2448,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
-  /**
-   * The server will not serve the id this turn was posted under, and the
-   * binding that produced it outlives the page. Left in place it poisons the
-   * tab: every later turn re-posts the same dead id, and a reload re-affirms
-   * the binding through the thread's own workflow pointer.
-   *
-   * Everything here is keyed by the refused id, never by its tab path: the tab
-   * may already have been rebound to a healthy workflow while the POST was in
-   * flight. `disowned` evicts the id from the resolver's cloud index, which
-   * `cloudIdFor` consults ahead of the binding store.
-   */
   function releaseDisownedWorkflow(
     sent: WorkflowTurnContext | undefined,
     error: unknown
@@ -3464,18 +3276,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return conversationStore.activeTurnId !== turnId
   }
 
-  /**
-   * Re-reads the thread so a persisted terminal row can replace the stale
-   * `streaming` snapshot this Stop was answered for, then retires the
-   * snapshot's provenance.
-   *
-   * Bounded, because `stopTurn` awaits this and the composer sits in
-   * `stopping` until it returns: an unbounded GET would cost the user the one
-   * escape from the orphan this path exists to retire. The hydrate's own
-   * currency check carries the turn as well as the thread, so a response that
-   * arrives after the turn settled and a newer send took the active slot is
-   * discarded instead of overwriting the newer transport.
-   */
   async function reconcileSnapshotTurn(turnId: TurnId): Promise<void> {
     const threadId = conversationStore.threadId
     if (threadId !== null)
@@ -3515,13 +3315,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return
     }
     const status = error instanceof AgentApiError ? error.status : undefined
-    // 409 and 404 both say the server has no turn to stop, but only for a turn
-    // restored from a snapshot is that the end of it. A turn this client
-    // started has a stream that will settle it, and neither status proves
-    // otherwise: a 409 still owes its trailing frames, and a 404 answers a
-    // cancel that beat the run into existence as readily as one that outlived
-    // it. Tearing either down would abandon a turn the server goes on to run
-    // -- the state this whole change exists to remove.
     if ((status === 404 || status === 409) && snapshotTurns.has(turnId)) {
       try {
         await reconcileSnapshotTurn(turnId)
@@ -3530,9 +3323,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }
       return
     }
-    // A 409 for a turn we started is swallowed whole: `handleMessageDone`
-    // settles it, keeps the trailing content, and promotes the phase to
-    // `ready`, the only route to an editable prompt.
     if (status === 409) return
     releaseStoppingPhase(turnId)
     reportStopFailure(
@@ -4522,9 +4312,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     event: Extract<AgentWsEvent, { type: 'agent_message_done' }>
   ): void {
     turnStartedAt.delete(toTurnId(event.data.message_id))
-    // Only a terminal event may hand the prompt back. A delta after Stop leaves
-    // the turn live on the server, so exposing Edit there would let the resend
-    // race the single-active-turn lock.
     markStoppedTurnReady({
       threadId: event.data.thread_id,
       messageId: toTurnId(event.data.message_id)
@@ -4532,16 +4319,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     afterTurnSettled(event.data.thread_id)
   }
 
-  /**
-   * Whether the store can place this frame right now. `liveTurns()` is the
-   * whole answer and is asked without qualification: it carries the active
-   * slot and every unsettled background turn, each keyed by its own thread, so
-   * an off-screen stash, a stash on the thread being displayed, and the active
-   * turn are all one lookup. Re-deriving any part of that here is what made
-   * the check right for the case under test and wrong for its sibling three
-   * times over -- active-slot-only missed background turns, and keying on the
-   * selected thread then missed same-thread stashes (PM-1776).
-   */
   function hasRoutableLiveTurn(
     eventThreadId: string | undefined,
     eventMessageId: string | undefined
@@ -4556,19 +4333,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
   }
 
-  /**
-   * Holds a frame a hydrate has nowhere to put yet, and reports whether
-   * delivery was taken over. A routable frame is never withheld -- its
-   * transport is waiting, and deferring it onto a drain the mailbox bounds can
-   * cancel is how a turn gets stranded.
-   *
-   * A terminal frame is nevertheless *retained* as well as delivered, because
-   * this session's delivery dies with it: `stop()` before the hydrate installs
-   * the transcript leaves a successor facing the server's still-`streaming`
-   * row, and the buffer is the only thing that carries the frame across. Only
-   * the terminal one -- a delta replayed onto the transport that already took
-   * it would render twice, while settling an already-settled turn is inert.
-   */
   function heldForHydration(event: AgentWsEvent): boolean {
     const terminal = event.type === 'agent_message_done'
     const buffer = bufferFor(event.data.thread_id, terminal)
@@ -4601,12 +4365,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       workflow?.activeTab?.(event.data)
   }
 
-  /**
-   * A frame that reaches the active turn rather than a buffer proves this
-   * session has a stream for it, which is exactly what a snapshot-restored
-   * turn was missing. From here its liveness no longer rests on the snapshot,
-   * so a stop failure must leave it alone and let the stream settle it.
-   */
   function observeLiveDelivery(event: AgentWsEvent): void {
     const messageId = event.data.message_id
     if (messageId !== undefined) snapshotTurns.delete(toTurnId(messageId))
@@ -4970,10 +4728,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
         state.automaticRerun = true
       }
     } catch (error) {
-      // `onStatus` floats this job (`void reconcileTurn(turn)`), so a rethrow
-      // would land as an `unhandledrejection` the session never sees. Abort is
-      // the expected end of a cancelled job; anything else is an unexpected
-      // settlement or storage failure and goes through the module's reporter.
       if (!recovery.signal.aborted)
         reportError(error, {
           surface: 'agent',

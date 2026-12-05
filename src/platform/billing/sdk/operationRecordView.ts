@@ -1,10 +1,3 @@
-/**
- * An SDK operation state as the record the legacy poller handed out. The
- * surfaces that look an operation up by id, or ask which one is waiting on the
- * customer, read these fields off `billingOperationStore` today; projecting
- * them here is what lets those call sites move to the rail without their
- * templates or their conditions changing.
- */
 import type { BillingOperationState } from '@comfyorg/account-core/billing'
 import { validateActionUrl } from '@comfyorg/account-core/billing'
 
@@ -34,21 +27,10 @@ export interface BillingOperationRecordView {
   readonly authenticationState: BillingAuthenticationState | null
   readonly isAuthenticating: boolean
   readonly canRetryAuthentication: boolean
-  /** The declined-attempt line a surface shows under its own summary. */
   readonly errorMessage: string | null
-  /** True only when the server says cancelling this pending operation would take effect. */
   readonly cancelable: boolean
 }
 
-/**
- * `actionUrl` is validated here for the same reason the legacy store validates
- * it at registration: the surfaces that read this record hand the URL to
- * `window.open`.
- *
- * `superseded` has no counterpart in the legacy record: the scope moved on
- * under the operation, so there is nothing for this workspace's surfaces to
- * read — the same outcome `readOnRail` gives a superseded read.
- */
 export function projectOperationRecord(
   state: BillingOperationState
 ): BillingOperationRecordView | undefined {

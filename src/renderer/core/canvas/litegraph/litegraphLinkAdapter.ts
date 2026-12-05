@@ -1,12 +1,4 @@
 import type { LLink, Reroute } from '@comfyorg/graph-model/entityRegistry'
-/**
- * Litegraph Link Adapter
- *
- * Bridges the gap between litegraph's data model and the pure canvas renderer.
- * Converts litegraph-specific types (LLink, LGraphNode, slots) into generic
- * rendering data that can be consumed by the PathRenderer.
- * Maintains backward compatibility with existing litegraph integration.
- */
 
 import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
 import type {
@@ -32,7 +24,6 @@ import { setLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
 export interface LinkRenderContext {
-  // Canvas settings
   renderMode: LinkRenderType
   connectionWidth: number
   renderBorder: boolean
@@ -42,14 +33,11 @@ export interface LinkRenderContext {
   linkMarkerShape: LinkMarkerShape
   renderConnectionArrows: boolean
 
-  // State
   highlightedLinks: Set<string | number>
 
-  // Colors
   defaultLinkColor: CanvasColour
   linkTypeColors: Record<string, CanvasColour>
 
-  // Pattern for disabled links (optional)
   disabledPattern?: CanvasPattern | null
 }
 
@@ -77,9 +65,6 @@ export class LitegraphLinkAdapter {
     return pathContext
   }
 
-  /**
-   * Convert LinkDirection enum to Direction string
-   */
   private convertDirection(dir: LinkDirection): Direction {
     switch (dir) {
       case LinkDirection.LEFT:
@@ -98,20 +83,14 @@ export class LitegraphLinkAdapter {
     }
   }
 
-  /**
-   * Convert LinkRenderContext to PathRenderContext
-   */
   private convertToPathRenderContext(
     context: LinkRenderContext
   ): PathRenderContext {
-    // Match original arrow rendering conditions:
-    // Arrows only render when scale >= 0.6 AND highquality_render AND render_connection_arrows
     const shouldShowArrows =
       context.scale >= 0.6 &&
       context.highQualityRender &&
       context.renderConnectionArrows
 
-    // Only show center marker when not set to None
     const shouldShowCenterMarker =
       context.linkMarkerShape !== LinkMarkerShape.None
 
@@ -123,7 +102,6 @@ export class LitegraphLinkAdapter {
         arrowShape: this.convertArrowShape(context.linkMarkerShape),
         showArrows: shouldShowArrows,
         lowQuality: context.lowQuality,
-        // Center marker settings (matches original litegraph behavior)
         showCenterMarker: shouldShowCenterMarker,
         centerMarkerShape:
           context.linkMarkerShape === LinkMarkerShape.Arrow
@@ -147,9 +125,6 @@ export class LitegraphLinkAdapter {
     }
   }
 
-  /**
-   * Convert LinkRenderType to RenderMode
-   */
   private convertRenderMode(mode: LinkRenderType): RenderMode {
     switch (mode) {
       case LinkRenderType.LINEAR_LINK:
@@ -162,9 +137,6 @@ export class LitegraphLinkAdapter {
     }
   }
 
-  /**
-   * Convert LinkMarkerShape to ArrowShape
-   */
   private convertArrowShape(shape: LinkMarkerShape): ArrowShape {
     switch (shape) {
       case LinkMarkerShape.Circle:
@@ -175,9 +147,6 @@ export class LitegraphLinkAdapter {
     }
   }
 
-  /**
-   * Convert color map to ensure all values are strings
-   */
   private convertColorMap(
     colors: Record<string, CanvasColour>
   ): Record<string, string> {
@@ -188,10 +157,6 @@ export class LitegraphLinkAdapter {
     return result
   }
 
-  /**
-   * Apply spline offset to a point, mimicking original #addSplineOffset behavior
-   * Critically: does nothing for CENTER/NONE directions (no case for them)
-   */
   private applySplineOffset(
     point: PointObj,
     direction: LinkDirection,
@@ -210,7 +175,6 @@ export class LitegraphLinkAdapter {
       case LinkDirection.DOWN:
         point.y += distance
         break
-      // CENTER and NONE: no offset applied (original behavior)
     }
   }
 
@@ -388,10 +352,6 @@ export class LitegraphLinkAdapter {
     )
   }
 
-  /**
-   * Calculate bounding box for a link
-   * Includes padding for line width and control points
-   */
   private calculateLinkBounds(
     startPos: Readonly<Point>,
     endPos: Readonly<Point>,
@@ -402,7 +362,6 @@ export class LitegraphLinkAdapter {
     let minY = Math.min(startPos[1], endPos[1])
     let maxY = Math.max(startPos[1], endPos[1])
 
-    // Include control points if they exist (for spline links)
     if (linkData.controlPoints) {
       for (const cp of linkData.controlPoints) {
         minX = Math.min(minX, cp.x)
@@ -412,7 +371,6 @@ export class LitegraphLinkAdapter {
       }
     }
 
-    // Add padding for line width and hit tolerance
     const padding = 20
 
     return {

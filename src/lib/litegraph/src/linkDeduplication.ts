@@ -163,12 +163,6 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   return cloned
 }
 
-/**
- * Removes serialized link ids from a node's slots, returning the id each input
- * referenced keyed by input name. Node `configure()` resolves those ids against
- * the destination graph's link map, which may hold unrelated links with the
- * same numeric ids.
- */
 export function detachSerialisedLinks(
   nodeData: ISerialisedNode
 ): Map<string, LinkId> {
@@ -187,11 +181,6 @@ function groupNameOf(inputName: string): string | undefined {
   return separator < 1 ? undefined : inputName.slice(0, separator)
 }
 
-/**
- * Whether a group widget on `node` owns `inputName`'s slot. Group widgets
- * (dynamic combos) name their child inputs `<group widget name>.<key>` and
- * replace the whole set whenever their own value changes.
- */
 function isGroupWidgetChildInput(node: LGraphNode, inputName: string): boolean {
   const groupName = groupNameOf(inputName)
   if (groupName === undefined) return false
@@ -199,27 +188,6 @@ function isGroupWidgetChildInput(node: LGraphNode, inputName: string): boolean {
   return node.widgets?.some((widget) => widget.name === groupName) ?? false
 }
 
-/**
- * Whether a registered autogrow group owns `inputName`'s slot.
- *
- * Autogrow groups grow and renumber their own slots while the graph
- * configures, and realigning their links by name that early destroys them
- * (see `browser_tests/tests/subgraph/subgraphConvertAutogrowInputs.spec.ts`,
- * "loads with both reference images connected").
- *
- * Ownership comes from the registry `applyAutogrow` populates, under the same
- * key autogrow's own connection handler resolves a slot's group by. A group
- * is not a widget, so there is no widget name to match a prefix against as
- * {@link isGroupWidgetChildInput} does, and the dotted name alone will not
- * serve: `INodeInputSlot.name` is an arbitrary string, so an ordinary input
- * may be dotted without belonging to any group.
- *
- * The registry only covers groups the selected option laid out. Children of
- * an option that is not selected still reach this filter, because
- * `ComfyNode.configure` appends every serialized input the definition lacks.
- * Realigning those is harmless: their group's handler bails on the same
- * missing key, so nothing renumbers behind the move.
- */
 function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   const groupName = groupNameOf(inputName)
   if (groupName === undefined) return false
@@ -230,23 +198,6 @@ function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   )
 }
 
-/**
- * Realigns a node's input links by name before its group widget values are
- * applied, for nodes that have a group widget child input.
- *
- * Applying a group widget's value rebuilds every child input of the group and
- * hands each surviving link to the new input of the same name. A link sitting
- * on the wrong slot — the node definition lays out the default option's
- * children, while `target_slot` counts the serialized layout — is handed to an
- * input that the selected option does not define, and is dropped. Through a
- * subgraph boundary that demotes the promoted widget to a disconnected input
- * slot.
- *
- * The node's ordinary inputs join the batch so that a link still occupying a
- * child's destination slot is moved in the same atomic update instead of
- * blocking it. Links owned by an autogrow group are left to
- * {@link LGraph.configure}'s final pass.
- */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
   nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>
@@ -263,15 +214,6 @@ export function realignGroupWidgetChildLinks(
   realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]])
 }
 
-/**
- * Re-points each link's `target_slot` at the configured input with the same
- * name as the serialized input that references it. Replays moved connections
- * because dynamic inputs may grow additional named slots in response.
- *
- * @param graph The graph whose links to realign
- * @param nodesData The final node id paired with the serialized data that
- * configured it
- */
 export function realignInputLinkSlots(
   graph: LGraph,
   nodesData: Iterable<readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]>

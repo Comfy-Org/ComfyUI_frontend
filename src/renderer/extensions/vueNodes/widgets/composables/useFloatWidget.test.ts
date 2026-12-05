@@ -15,7 +15,6 @@ describe('useFloatWidget', () => {
     let widget: INumericWidget
 
     beforeEach(() => {
-      // Reset the widget before each test
       widget = {
         type: 'number',
         name: 'test_widget',
@@ -65,15 +64,12 @@ describe('useFloatWidget', () => {
       widget.options.min = 1
       widget.options.max = 5
 
-      // Should round to 1 and respect min
       onFloatValueChange.call(widget, 0.7)
       expect(widget.value).toBe(1)
 
-      // Should round to 5.5 but be clamped to max of 5
       onFloatValueChange.call(widget, 5.3)
       expect(widget.value).toBe(5)
 
-      // Should round to 3.5 and be within bounds
       onFloatValueChange.call(widget, 3.6)
       expect(widget.value).toBe(3.5)
     })
@@ -81,12 +77,9 @@ describe('useFloatWidget', () => {
     it('should handle Number.EPSILON for precision issues', () => {
       widget.options.round = 0.1
 
-      // Without Number.EPSILON, 1.35 / 0.1 = 13.499999999999998
-      // which would round to 13 * 0.1 = 1.3 instead of 1.4
       onFloatValueChange.call(widget, 1.35)
       expect(widget.value).toBeCloseTo(1.4, 10)
 
-      // Test another edge case
       onFloatValueChange.call(widget, 2.95)
       expect(widget.value).toBeCloseTo(3, 10)
     })

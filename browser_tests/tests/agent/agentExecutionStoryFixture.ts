@@ -21,17 +21,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const JOB_CANCEL_ROUTE_PATTERN =
   /\/api\/(?:interrupt|jobs\/(?:[^/]+\/)?cancel)$/
 
-/**
- * `AgentExecutionHelper` plus the two surfaces only these user-story specs
- * need, kept here rather than pushed into the shared helper: a recorder for
- * job interrupt/cancel requests (so "the agent's turn stopped and the job did
- * not" is observable as the *absence* of a cancel), and a per-job
- * `GET /api/jobs/{id}` detail route.
- *
- * Registered after `super.install()`, which is what makes these routes win —
- * Playwright runs the most-recently-registered matching handler first — and
- * the same reason the base helper installs after the harness.
- */
 class AgentExecutionStoryHelper extends AgentExecutionHelper {
   private readonly jobCancels: string[] = []
   private readonly storyPage: Page
@@ -51,21 +40,10 @@ class AgentExecutionStoryHelper extends AgentExecutionHelper {
     })
   }
 
-  /** Paths of job interrupt or cancel requests, in request order. */
   jobCancelRequests(): readonly string[] {
     return this.jobCancels
   }
 
-  /**
-   * Serves `GET /api/jobs/{jobId}` — the detail record, which is separate from
-   * the list row `enqueueServerRun` and `upsertJob` maintain. Its `workflow`
-   * field is the body that was POSTed to `/api/prompt`, stored verbatim
-   * (cloud `services/ingest/.../prompt.go`, `SetWorkflowJSON`), and it is the
-   * only thing the "open as workflow" action has to rebuild a graph from.
-   * Without this route that fetch 404s, so a spec about what the action does
-   * with the detail must supply one rather than read a failed fetch as a
-   * product verdict.
-   */
   async mockJobDetail(jobId: string, detail: JobDetail): Promise<void> {
     await this.storyAssets.mockJobDetail(jobId, detail)
   }
@@ -76,14 +54,6 @@ interface AgentExecutionStoryRig {
   execution: AgentExecutionStoryHelper
 }
 
-/**
- * The execution rig of `agentExecutionFixture`, but with no turn sent yet:
- * the harness's message mock serves exactly one `message_id`, so a user-story
- * spec whose subject IS a turn — "run it", or stopping one mid-flight — must
- * drive that turn itself rather than spend the only one on a binding
- * handshake. The panel is open and targeting the workflow; sending the
- * story's message is what acks the turn and binds the CRDT follower.
- */
 export const agentExecutionStoryTest = agentTest.extend<{
   rig: AgentExecutionStoryRig
 }>({
@@ -101,20 +71,10 @@ export const agentExecutionStoryTest = agentTest.extend<{
   }
 })
 
-/**
- * Sends the story's user message and waits until the turn is live: the
- * assistant placeholder is rendered (`agent_message_done` is only routed while
- * the store holds the ack's `message_id`), the turn's ack has bound the CRDT
- * follower, and the workflow the agent would run is visible on the canvas.
- */
 export async function startStoryTurn(
   harness: AgentMultiAutogrowRealignHarness,
   text: string
 ): Promise<void> {
-  // `harness.agentPanel.composer`, not a hand-rolled locator: the composer's
-  // accessible name is the `agent.placeholder` /
-  // `agent.placeholderWithoutSkills` pair, and `AGENT_COMPOSER_LABEL` tracks
-  // both. A literal here silently matches nothing and the fill times out.
   await harness.agentPanel.composer.fill(text)
   await harness.panel
     .getByRole('button', { name: enMessages.agent.send })
@@ -126,7 +86,6 @@ export async function startStoryTurn(
   await expect(harness.targetNode).toBeVisible()
 }
 
-/** Ends the live turn from the host and waits for the panel to go idle. */
 export async function settleStoryTurn(
   harness: AgentMultiAutogrowRealignHarness
 ): Promise<void> {
@@ -139,7 +98,6 @@ export async function settleStoryTurn(
   ).toHaveCount(0)
 }
 
-/** The agent's `run` tool call frame, `running` or settled. */
 export function runToolCallFrame(
   status: 'running' | 'success',
   jobId?: string

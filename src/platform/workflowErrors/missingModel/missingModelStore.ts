@@ -18,11 +18,6 @@ import type {
 } from '@comfyorg/graph-model/nodeIdentification'
 import { getActiveGraphNodeIds } from '@/utils/graphTraversalUtil'
 
-/**
- * Missing model error state and interaction state.
- * Separated from executionErrorStore to keep domain boundaries clean.
- * The executionErrorStore composes from this store for aggregate error flags.
- */
 export const useMissingModelStore = defineStore('missingModel', () => {
   const canvasStore = useCanvasStore()
   const workflowStore = useWorkflowStore()
@@ -35,7 +30,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     () => workflowLoadsInProgress.value > 0 || scanningController.value !== null
   )
 
-  /** Candidates to display; `null` while the missing models warning is off. */
   const visibleMissingModelCandidates = computed(() =>
     isMissingWarningVisible('models') ? missingModelCandidates.value : null
   )
@@ -52,9 +46,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     const ids = new Set<string>()
     if (!visibleMissingModelCandidates.value) return ids
     for (const m of visibleMissingModelCandidates.value) {
-      // Promoted-widget candidates are scoped to the subgraph host node
-      // (`nodeId`) but originate at an interior node (`sourceExecutionId`);
-      // both execution ids carry the missing model.
       if (m.nodeId != null) ids.add(String(m.nodeId))
       if (m.sourceExecutionId != null) ids.add(String(m.sourceExecutionId))
     }
@@ -70,12 +61,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     return keys
   })
 
-  /**
-   * Set of all execution ID prefixes derived from missing model node IDs,
-   * including the missing model nodes themselves.
-   *
-   * Example: missing model on node "65:70:63" → Set { "65", "65:70", "65:70:63" }
-   */
   const missingModelAncestorExecutionIds = computed<Set<NodeExecutionId>>(
     () => {
       const ids = new Set<NodeExecutionId>()
@@ -98,8 +83,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     )
   })
 
-  // Persists across component re-mounts so that download progress
-  // survives tab switches within the properties panel.
   const modelExpandState = ref<Record<string, boolean>>({})
   const selectedLibraryModel = ref<Record<string, string>>({})
   const importTaskIds = ref<Record<string, string>>({})
@@ -191,21 +174,11 @@ export const useMissingModelStore = defineStore('missingModel', () => {
       missingModelCandidates.value = null
   }
 
-  /**
-   * Remove all candidates whose nodeId starts with `prefix`.
-   *
-   * Intended for clearing all interior errors when a subgraph container is
-   * removed. Callers are expected to pass `${execId}:` (with trailing
-   * colon) so that sibling IDs sharing a numeric prefix (e.g. `"705"` vs
-   * `"70"`) are not matched.
-   */
   function removeMissingModelsByPrefix(prefix: string) {
     if (!missingModelCandidates.value) return
     const removedNames = new Set<string>()
     const remaining: MissingModelCandidate[] = []
     for (const m of missingModelCandidates.value) {
-      // Preserve workflow-level candidates with no nodeId; they are not
-      // tied to any subgraph scope and should never be matched by prefix.
       if (m.nodeId == null) {
         remaining.push(m)
         continue

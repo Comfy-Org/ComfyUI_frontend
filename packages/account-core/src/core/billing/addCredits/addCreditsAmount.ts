@@ -1,11 +1,9 @@
-/** The dollar presets the Add credits dialog offers, in cents. */
 export const ADD_CREDITS_PRESETS_CENTS: readonly number[] = [
   1000, 2500, 5000, 10000
 ]
 
 export const ADD_CREDITS_DEFAULT_CENTS = 5000
 
-/** Used only while the balance response omits `min_topup_cents` / `max_topup_cents`. */
 export const ADD_CREDITS_FALLBACK_BOUNDS: AddCreditsBounds = {
   minCents: 500,
   maxCents: 250_000
@@ -39,7 +37,6 @@ function checkCents(
   return { status: 'valid', cents }
 }
 
-/** Whole dollars only: `12`, `12.` and `12.00` are $12; anything else is an error, never rewritten. */
 export function checkAddCreditsAmount(
   amount: AddCreditsAmount,
   bounds: AddCreditsBounds

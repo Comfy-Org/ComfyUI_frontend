@@ -14,7 +14,5 @@ export class BoundingBoxWidget
     this.drawVueOnlyWarning(ctx, options, 'BoundingBox')
   }
 
-  onClick(_options: WidgetEventOptions): void {
-    // This widget only has a Vue implementation
-  }
+  onClick(_options: WidgetEventOptions): void {}
 }

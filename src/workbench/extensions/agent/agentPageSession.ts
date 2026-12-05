@@ -19,17 +19,11 @@ import type {
 } from './services/agent/agentIdentity'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 
-/** Agent transport resources whose lifetime is the page, not the Agent panel. */
 export interface AgentPageSession {
-  /** The shared agent websocket. Reference-counts its own connection. */
   readonly events: AgentEventSocket
-  /** The doc-frame tap over {@link events}, for the CRDT follower seam. */
   readonly docTransport: AgentDocFrameTransport
-  /** The current account accepted by the Agent API, or null while unresolved. */
   readonly userId: Readonly<Ref<string | null>>
-  /** Observe the signed-in identity changing, after the socket reconnects. */
   onIdentityChange(listener: () => void): () => void
-  /** Resolve the agent actor for the page lifetime. Only the first deps are installed. */
   retainIdentity(deps: Omit<AgentIdentityDeps, 'onSocketOpen'>): void
 }
 
@@ -39,10 +33,8 @@ export type SocketIdentity = readonly [
   hostWorkspace: string | null
 ]
 
-/** Reads the signed-in identity the socket authenticates as. */
 export type SocketIdentitySource = () => SocketIdentity
 
-/** Normalise the identity the socket authenticates as, collapsing absent to null. */
 export function toSocketIdentity(
   accountId: string | null | undefined,
   apiKeyUserId: string | null | undefined,
@@ -56,7 +48,6 @@ export function toSocketIdentity(
   ]
 }
 
-/** Whether an identity tuple change should re-authenticate the socket. */
 export function needsReauthentication(
   [account, workspace, hostWorkspace]: SocketIdentity,
   [wasAccount, wasWorkspace, wasHostWorkspace]: SocketIdentity
@@ -160,7 +151,6 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
   }
 }
 
-/** Resolve the page's agent resources, installing only the first call's sources. */
 export function useAgentPageSession(
   readIdentity: SocketIdentitySource
 ): AgentPageSession {
@@ -168,10 +158,6 @@ export function useAgentPageSession(
   return session
 }
 
-/**
- * Tear down the page's agent transport and the follower sessions over it.
- * Never call this on panel close.
- */
 export function destroyAgentPageSession(): void {
   destroyAgentPageOpMinters()
   destroyAgentFollowerSessions()

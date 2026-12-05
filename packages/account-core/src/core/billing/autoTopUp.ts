@@ -41,17 +41,14 @@ const PreviewSchema = zGetBillingAutoReloadPreviewResponse.extend({
   charge_credits: wireCents.nullable()
 })
 
-/** The server's auto top-up settings and this cycle's automatic spend, as published. */
 export type AutoReloadSettings = z.infer<typeof ReadSettingsSchema>
 
-/** The server's estimate of what saving the proposed settings would charge. */
 export type AutoReloadPreview = z.infer<typeof PreviewSchema>
 
 export type SaveAutoTopUpInput = AutoReloadSettingsRequest
 
 export type PreviewAutoTopUpQuery = GetBillingAutoReloadPreviewData['query']
 
-/** A failure of the typed operation, or an input the generated request contract refuses before anything is sent. */
 export type AutoTopUpCommandResult<T> =
   | BillingResult<T>
   | { readonly status: 'error'; readonly code: 'INVALID_REQUEST' }
@@ -66,24 +63,19 @@ export type AutoTopUpScope = BillingScope
 export interface AutoTopUpSnapshot {
   readonly scope: AutoTopUpScope
   readonly settings: AutoReloadSettings
-  /** ms since epoch at which this read settled. */
   readonly readAt: number
 }
 
 export interface AutoTopUpReadOptions {
   readonly signal?: AbortSignal
-  /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
 
 export interface AutoTopUpReader {
-  /** Always requests. Concurrent callers for one scope share a single request. */
   read: (
     options?: AutoTopUpReadOptions
   ) => Promise<BillingResult<AutoTopUpSnapshot>>
-  /** The last settings published for the current scope. */
   getSnapshot: () => AutoTopUpSnapshot | undefined
-  /** Drops the published settings, and keeps a read already in flight from publishing. */
   invalidate: () => void
   dispose: () => void
 }
@@ -147,10 +139,6 @@ export function createAutoTopUpReader(
   }
 }
 
-/**
- * Saves the settings and returns what the server stored. Sent without an
- * idempotency key, so a stale token is reported rather than replayed.
- */
 export async function saveAutoTopUp(
   transport: BillingTransport,
   input: SaveAutoTopUpInput,
@@ -174,7 +162,6 @@ export async function saveAutoTopUp(
     : { status: 'ok', value: response.value.data }
 }
 
-/** Asks the server what saving these settings would charge now, without saving them. */
 export async function previewAutoTopUp(
   transport: BillingTransport,
   query: PreviewAutoTopUpQuery,

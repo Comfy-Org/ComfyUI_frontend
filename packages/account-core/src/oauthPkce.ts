@@ -1,10 +1,3 @@
-/**
- * Authorization code + PKCE (RFC 7636, S256 only) against the Cloud OAuth
- * server, for a browser page that signs in as a public client. Builds the
- * authorize URL, reads the redirect back, and runs the code and refresh grants
- * on `/oauth/token`. Holds no state: the caller keeps the verifier and state
- * across the redirect and owns where the tokens live.
- */
 import type { OAuthTokenResponse } from '@comfyorg/ingest-types'
 import {
   zOAuthTokenError,
@@ -18,10 +11,8 @@ export const LOCAL_WEB_CLIENT_ID = 'comfy-local-web'
 const AUTHORIZE_PATH = '/oauth/authorize'
 const TOKEN_PATH = '/oauth/token'
 const REVOKE_PATH = '/oauth/revoke'
-/** The `comfy-cloud` resource is seeded issuer-relative at `/api`. */
 const CLOUD_RESOURCE_PATH = '/api'
 const DEFAULT_TOKEN_TIMEOUT_MS = 15_000
-/** 32 bytes encode to the 43-character minimum verifier length. */
 const RANDOM_BYTES = 32
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
@@ -48,7 +39,6 @@ export interface PkceRequest {
   readonly state: string
 }
 
-/** A fresh verifier, its S256 challenge, and an unguessable `state`. */
 export async function createPkceRequest(): Promise<PkceRequest> {
   const verifier = randomToken()
   return {
@@ -58,13 +48,11 @@ export async function createPkceRequest(): Promise<PkceRequest> {
   }
 }
 
-/** The redirect URI registered for a page served at `origin`. */
 export function localRedirectUri(origin: string): string {
   return new URL('/', origin).href
 }
 
 export interface AuthorizeUrlOptions {
-  /** Cloud origin, e.g. `https://cloud.comfy.org`. */
   readonly issuer: string
   readonly clientId: string
   readonly redirectUri: string
@@ -72,7 +60,6 @@ export interface AuthorizeUrlOptions {
   readonly state: string
 }
 
-/** Where the browser navigates to sign in; never fetched. */
 export function authorizeUrl(options: AuthorizeUrlOptions): string {
   const url = new URL(AUTHORIZE_PATH, options.issuer)
   url.search = new URLSearchParams({
@@ -93,10 +80,6 @@ export type AuthorizationResponse =
   | { readonly kind: 'denied'; readonly error: string }
   | { readonly kind: 'state-mismatch' }
 
-/**
- * Reads the authorize redirect (RFC 6749 §4.1.2) off the page URL. A response
- * whose `state` is not the one this browser sent is never used.
- */
 export function readAuthorizationResponse(
   params: URLSearchParams,
   expectedState: string | undefined
@@ -117,16 +100,10 @@ export function readAuthorizationResponse(
 export interface OAuthTokens {
   readonly accessToken: string
   readonly refreshToken: string
-  /** Epoch milliseconds. */
   readonly expiresAt: number
   readonly scope: string
 }
 
-/**
- * `invalid_grant`: the code or refresh token is dead; sign in again.
- * `rejected`: any other OAuth error the server returned.
- * `unavailable`: network failure, timeout, or a response that is not OAuth.
- */
 export type TokenFailureReason = 'invalid_grant' | 'rejected' | 'unavailable'
 
 export type TokenResult =
@@ -143,7 +120,6 @@ export interface TokenRequestOptions {
   readonly fetchImpl: typeof fetch
   readonly now: () => number
   readonly signal?: AbortSignal
-  /** Default 15s. */
   readonly timeoutMs?: number
 }
 
@@ -214,7 +190,6 @@ async function postTokenGrant(
   }
 }
 
-/** Trades the authorize redirect's code for tokens. Never throws. */
 export function exchangeAuthorizationCode(
   grant: {
     readonly code: string
@@ -234,11 +209,6 @@ export function exchangeAuthorizationCode(
   )
 }
 
-/**
- * Trades a refresh token for a new pair. The server rotates on every success
- * and revokes the family when an old one is replayed, so the caller must keep
- * only the returned refresh token. Never throws.
- */
 export function refreshAccessToken(
   refreshToken: string,
   options: TokenRequestOptions
@@ -249,10 +219,6 @@ export function refreshAccessToken(
   )
 }
 
-/**
- * Asks the server to end the sign-in a refresh token belongs to (RFC 7009).
- * Sent with keepalive so it survives the page closing. Never throws.
- */
 export async function revokeRefreshToken(
   refreshToken: string,
   options: TokenRequestOptions

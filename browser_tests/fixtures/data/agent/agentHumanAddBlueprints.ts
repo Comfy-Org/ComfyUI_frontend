@@ -6,11 +6,6 @@ const DEFINITION_ID = '4d3f5a6e-0b1c-4d2e-9f80-1a2b3c4d5e6f'
 export const NESTED_OUTER_ID = '7f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
 export const NESTED_INNER_ID = '2a3b4c5d-6e7f-4081-9293-a4b5c6d7e8f9'
 
-/**
- * A blueprint as `useSubgraphStore().getBlueprint()` hands it to
- * `addNodeOnGraph`: one host node typed by a fresh definition wrapping a
- * CLIPTextEncode. `promoteText` exposes the interior text widget on the host.
- */
 export function agentHumanAddBlueprint(
   promoteText: boolean
 ): ComfyWorkflowJSON {

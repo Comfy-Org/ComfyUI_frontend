@@ -38,8 +38,6 @@ function pushEvent(ws: WebSocketRoute, event: AgentWsEvent): void {
   ws.send(JSON.stringify(event))
 }
 
-// Parsed through the generated admission contract so a server-side rename of a
-// `reason` or `type` breaks this fixture instead of silently passing.
 const NO_FUNDS_ERROR = zAgentAdmissionError.parse({
   error: {
     message: 'Add credits to continue.',
@@ -61,17 +59,10 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     }) => {
       expect(postedMessages).toHaveLength(0)
 
-      // Positive anchor before either absence: the container that would hold
-      // the entry button is mounted, so "no button" means gated off rather
-      // than a topbar that never rendered. Without this, both negative
-      // assertions below pass on a blank page.
       const tabBarActions = page.getByTestId(
         TestIds.topbar.integratedTabBarActions
       )
       await expect(tabBarActions).toBeVisible()
-      // The gate resolves asynchronously, and an auto-retrying `toHaveCount(0)`
-      // is satisfied by the first poll. Waiting for the gate to settle is what
-      // stops a late enable from passing as "never exposed".
       await expect(tabBarActions).toHaveAttribute(
         'data-agent-gate-settled',
         'true',
@@ -83,35 +74,20 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     })
   })
 
-  // The streaming activity label is the only place a user sees "the agent is
-  // still working on this step". Both halves of that signal are untested from
-  // a unit test: `ActivityTrace` has to tag the streaming row with
-  // `agent-shimmer-text`, and `agentPanel.css` has to turn that class into a
-  // running animation. happy-dom reports `animationName: 'none'` for this
-  // shorthand even with the stylesheet loaded, so only a real engine resolves
-  // it.
   test('shimmers the streaming activity label with a live animation', async ({
     agentPanel,
     page,
     postedMessages,
     getAgentSocket
   }) => {
-    // `.agent-shimmer-text` resolves to `animation: none` under
-    // prefers-reduced-motion and the Playwright config pins no preference, so
-    // the contract under test has to say which branch it means.
     await page.emulateMedia({ reducedMotion: 'no-preference' })
 
     await agentPanel.open()
     const ws = await getAgentSocket()
     await agentPanel.sendMessage('Set the positive prompt to a red fox scene.')
-    // The turn has to be registered before the socket can narrate it; pushing
-    // earlier drops the event and no streaming row ever renders.
     await expect.poll(() => postedMessages.length).toBeGreaterThanOrEqual(1)
 
     pushEvent(ws, THINKING_EVENT)
-    // Located by the text the user reads rather than by the styling class, so
-    // this fails if either half breaks: the component dropping the class and
-    // the stylesheet losing the rule both resolve to `animationName: 'none'`.
     const streamingLabel = agentPanel.root.getByText(THINKING_TEXT, {
       exact: true
     })
@@ -429,8 +405,6 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       const prompt = 'Build a product photo workflow'
 
       await test.step('reject the next turn with a no-funds admission error', async () => {
-        // Scoped to POST so the fixture's GET handler for the same URL still
-        // serves the thread's message history.
         await page.route('**/api/agent/threads/*/messages', async (route) => {
           if (route.request().method() !== 'POST') return route.fallback()
           await route.fulfill({
@@ -600,7 +574,6 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     agentPanel,
     comfyPage
   }) => {
-    // Regression: https://github.com/Comfy-Org/ComfyUI_frontend/pull/16628
     await comfyPage.page.route(
       '**/api/agent/threads/*/messages',
       async (route) => {
@@ -632,7 +605,6 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     agentPanel,
     comfyPage
   }) => {
-    // Regression: https://github.com/Comfy-Org/ComfyUI_frontend/pull/19740
     let postCount = 0
     await comfyPage.page.route(
       '**/api/agent/threads/*/messages',

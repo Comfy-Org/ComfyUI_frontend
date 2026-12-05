@@ -19,65 +19,6 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-/**
- * Repro for PM-1575 / PM-1576 (stagingcloud, 2026-09): every agent tool call
- * that touches the canvas reports done -- the chat trace's spinner settles,
- * the turn's "Worked for Xs" summary appears -- roughly 10 real seconds
- * before the node it added actually materializes on the canvas. Unlike
- * PM-1355/#18179 (`agentCanvasBlanksDuringRunTurn.spec.ts`), this is not a
- * `doc_reset`-triggered blank canvas recovering off a client heartbeat: it
- * happens on an ORDINARY tool call, with no reset, refusal or disconnect in
- * the picture, and it always eventually renders.
- *
- * What is confirmed, by reading the code (not by telemetry this task does not
- * have access to):
- *
- * `createAgentEventTransport`'s `ingest()` (`agentEventTransport.ts:86-108`)
- * flips a tool part's `state` to `'done'` -- the ONLY thing
- * `AgentMessage.vue`'s `composing`/`status` computeds (`AgentMessage.vue:92-121`)
- * read to decide whether to keep showing the spinner -- the instant an
- * `agent_tool_call` frame with `status !== 'running'` arrives. That frame
- * travels the chat half of the same websocket. Nothing in that function, or
- * anywhere else this task found under
- * `src/workbench/extensions/agent/services/agent/` or
- * `src/workbench/extensions/agent/components/agent/message/`, reads
- * `useAgentCrdtFollower`'s status, the bridge's `lastSequence`, or anything
- * else from the CRDT doc half. The two signals are wired to completely
- * disjoint listeners on `bridge`/`client` (`useAgentCrdtFollower.ts:593-603`)
- * and `AgentEventTransport` (`agentEventTransport.ts`) respectively, and
- * neither one waits on the other. So the "done" affordance is structurally
- * incapable of reflecting whether the corresponding `doc_update` has landed --
- * confirmed, not hypothesized.
- *
- * What is NOT confirmed: why the doc-side broadcast specifically takes ~10 s
- * to catch up in stagingcloud. That number does not match any client-side
- * timer this task found (`STALE_AFTER_MS` is 30 s, `SUBSCRIBE_CATCHUP_GRACE_MS`
- * is 2 s, `SUBSCRIBE_ACK_TIMEOUT_MS` is 15 s, `opSender.ts`'s
- * `RESULT_TIMEOUT_MS` -- the closest 10 s constant in this codebase -- times
- * out the HUMAN write leg's own result wait, not anything on the read/follower
- * side an agent-authored update travels). The likely remaining explanation is
- * a server-side ("doc host") propagation delay between committing an agent
- * op and broadcasting its `doc_update` to subscribed followers, separate from
- * the chat completion ack -- but this repo has no visibility into that
- * service, so this spec pins the OBSERVABLE client-side gap (completion
- * affordance fires; canvas does not reflect it for a long, but bounded,
- * interval) rather than claiming a specific backend root cause.
- *
- * The fix (client-side decoupling only -- the backend propagation delay
- * itself is out of scope): `createAgentEventTransport` now takes an optional
- * `shouldAwaitCanvasSync` gate. While it returns true, a tool call's `state`
- * is held at `'streaming'` when its frame reports done, instead of flipping
- * straight to `'done'`, until either `notifyCanvasCaughtUp()` is called or
- * `STALE_AFTER_MS` elapses (the same bound `agentCrdtDocLifecycle.ts`'s own
- * passive heartbeat uses). `AgentPanelRoot.vue` wires the gate to
- * `agentPanelStore.enabled` and calls `notifyCanvasCaughtUp()` whenever
- * `useAgentCrdtFollower`'s `outcomes.applied` counter increases for the bound
- * workflow -- mirroring, not reusing, PM-1355's own catch-up-confirmation
- * primitive, since that one lives inside `AgentCrdtDocLifecycle` and answers
- * "is THIS subscribe's own catch-up frame overdue", not "has some later
- * update since landed", which is the question this bug needed answered.
- */
-
 const WORKFLOW_ID = 'c1d2e3f4-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
 const THREAD_ID = 'f0e1d2c3-b4a5-4968-8172-6354a3b2c1d0'
 const MESSAGE_ID = '1e2d3c4b-5a69-4788-9061-52f3e4d5c6b7'
@@ -341,10 +282,6 @@ test.describe(
       const { vueNodes, sendDelayedDocUpdate } =
         await driveThroughToolCallDone(page)
 
-      // The turn's own summary settled instantly (asserted inside the arrange
-      // step above), matching the report's "every working affordance" -- but
-      // the fix under test lives one level down, on the tool call's OWN
-      // displayed state inside that summary: expand it to look.
       const panel = page.locator('#agent-panel-root')
       const workSummary = panel.getByRole('button', {
         name: enMessages.agent.workedNotConfirmedOnCanvas,
@@ -358,20 +295,11 @@ test.describe(
         .filter({ hasText: 'Add node' })
       await expect(addNodeRow).toBeVisible()
 
-      // The fix: an `agent_tool_call` frame's own `status: 'success'` is no
-      // longer enough on its own to flip this row to "done" -- it stays on the
-      // same spinning glyph it showed while the tool was still running,
-      // because the canvas has not caught up to it yet (zero nodes, asserted
-      // below). Pre-fix, `ingest()` flipped this straight to the settled
-      // wrench glyph the instant the frame arrived, regardless of the canvas.
       await expect(addNodeRow.locator('[class*="loader-circle"]')).toBeVisible()
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toHaveCount(
         0
       )
 
-      // Once the doc host's delayed broadcast actually lands, the tool call's
-      // own displayed state catches up in the same moment its node does -- the
-      // "done" affordance and canvas reality are no longer decoupled.
       sendDelayedDocUpdate()
       await expect(addNodeRow.locator('[class*="loader-circle"]')).toHaveCount(
         0
@@ -465,10 +393,6 @@ test.describe(
       const { vueNodes, sendDelayedDocUpdate } =
         await driveThroughToolCallDone(page)
 
-      // Not a permanent blank canvas (unlike PM-1355): once the doc host's own
-      // broadcast finally goes out -- stagingcloud's own reported ~10 s --
-      // the follower applies it exactly like any other live update and the
-      // node lands, with no reset or resubscribe involved.
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toHaveCount(
         0
       )
@@ -476,12 +400,6 @@ test.describe(
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toBeVisible()
     })
 
-    // Regression for the lost-wakeup case flagged during review: on a
-    // healthy doc host the broadcast can just as well reach this client
-    // BEFORE the tool call's own terminal frame -- notifyCanvasCaughtUp()
-    // firing while nothing is pending yet must not be a no-op that strands
-    // the row at its full STALE_AFTER_MS fallback once the tool call's
-    // success frame arrives after the canvas already caught up.
     test('settles immediately when the doc_update lands before the tool call reports done', async ({
       page
     }) => {

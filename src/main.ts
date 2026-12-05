@@ -41,7 +41,6 @@ import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWork
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 
 import App from './App.vue'
-// Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
 import './assets/css/style.css'
 import { i18n, syncDocumentLanguage, t } from './i18n'
 import { installTranslationSafeDomOps } from '@/base/dom/translationSafeDomOps'

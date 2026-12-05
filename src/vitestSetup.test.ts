@@ -21,14 +21,6 @@ describe('registered LiteGraph type cleanup', { concurrent: false }, () => {
   })
 })
 
-/**
- * Guards the network block installed by `vitest.setup.ts`.
- *
- * A real request from a unit test outlives the test that started it; when it
- * eventually fails, the error is logged after vitest has torn the environment
- * down and the run is failed by an unhandled rejection that no failing test
- * explains. Keep this covered so the guard cannot be dropped silently.
- */
 describe('unit test network guard', () => {
   it('rejects absolute http requests instead of dialling out', async () => {
     await expect(fetch('https://example.com/thing')).rejects.toThrow(
@@ -55,8 +47,6 @@ describe('unit test network guard', () => {
   })
 
   it('delegates non-http schemes to the real fetch', async () => {
-    // The guard only blocks http(s). Anything else has to reach the original
-    // fetch untouched - a `data:` URL round-tripping its body proves it did.
     const response = await fetch('data:text/plain,delegated')
 
     expect(await response.text()).toBe('delegated')
@@ -79,9 +69,6 @@ describe('unit test network guard', () => {
   })
 
   it('errors a <script src> synchronously instead of fetching it', () => {
-    // Subresource loads bypass the fetch guard: happy-dom fetches them
-    // through its own pipeline. Disabled loading errors the element
-    // synchronously; anything async means scripts reach the network again.
     const script = document.createElement('script')
     const events: string[] = []
     script.addEventListener('error', () => events.push('error'))

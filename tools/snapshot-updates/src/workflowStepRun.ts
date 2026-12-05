@@ -5,7 +5,6 @@ import { isMap, isSeq, parseDocument } from 'yaml'
 
 const WORKFLOWS = join(import.meta.dirname, '../../../.github/workflows')
 
-/** Reads the `run` or github-script `script` body of a named workflow step, if it has one. */
 export function workflowStepRun(workflow: string, job: string, step: string) {
   const steps = parseDocument(
     readFileSync(join(WORKFLOWS, workflow), 'utf8')

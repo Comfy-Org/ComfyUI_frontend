@@ -7,13 +7,6 @@ import {
 
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
-/**
- * Snapshot of the selection store exposed through the legacy
- * `canvas.selectedItems` Set. Mutators dispatch selection commands rather than
- * editing the snapshot, so extensions that still call `add`, `delete` or
- * `clear` keep working while the store remains the only writer. Read
- * `canvas.selectedItems` again to observe the result.
- */
 export class SelectedItemsView extends Set<Positionable> {
   constructor(
     items: Iterable<Positionable>,

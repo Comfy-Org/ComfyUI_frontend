@@ -118,7 +118,6 @@ const historyRow = (
   content: { text }
 })
 
-/** A thread whose latest turn is parked on an unanswered run approval. */
 const parkedApprovalTranscript = (threadId: string): AgentMessages => [
   {
     ...historyRow(1, 'user', 'turn-1', 'Run it', 'user-message-1'),
@@ -300,8 +299,6 @@ describe('useAgentConversationStore', () => {
   })
 
   it('records a tab link on the live turn when the optional message id is absent', () => {
-    // message_id is optional on agent_active_tab alone, so the thread has to be
-    // enough to place the link.
     const store = useAgentConversationStore()
     store.setThreadId('th')
     store.startTurn(T1)
@@ -448,13 +445,6 @@ describe('useAgentConversationStore', () => {
     expect(store.activeTurnId).toBe(T2)
   })
 
-  // PM-1575 regression: a tool call held back pending canvas catch-up must
-  // still receive notifyCanvasCaughtUp() after its turn settles.
-  // agent_message_done drops the active-turn transport out of the `transport`
-  // slot (clearActive()) the instant it lands, which used to leave the held
-  // part with no reachable transport for notifyCanvasCaughtUp() to forward
-  // to -- stranding it until its own STALE_AFTER_MS fallback fired, tens of
-  // seconds later than the canvas actually caught up.
   it('still settles a canvas-sync-pending tool call after its turn has settled', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
@@ -470,8 +460,6 @@ describe('useAgentConversationStore', () => {
     store.ingest(activeTab(laterWorkflowId, 't1'))
     store.ingest(done('t1'))
 
-    // The turn is settled (message.streaming is false), but the tool part
-    // itself is held at 'streaming' -- the spinner -- pending canvas catch-up.
     expect(store.messages[0].streaming).toBe(false)
     expect(store.messages[0].parts).toEqual(
       expect.arrayContaining([
@@ -490,12 +478,6 @@ describe('useAgentConversationStore', () => {
     )
   })
 
-  // PM-1575 regression (finding #1/#9, high): the normal ordering on a
-  // healthy doc host is the matching doc_update applying WHILE the tool is
-  // still running, with the success frame landing after -- so by the time
-  // the terminal frame arrives there is nothing left to wait on. Threads the
-  // outcome-count getter end to end (store -> transport), unlike the
-  // transport-level unit test for the same finding.
   it('settles a held tool call immediately when the canvas catches up while it is still running', () => {
     const store = useAgentConversationStore()
     let outcomeCount = 0
@@ -766,11 +748,6 @@ describe('useAgentConversationStore', () => {
     }
   })
 
-  // PM-1575 regression (finding #3, medium): settleActiveTurn used to keep
-  // only a single "settled but still holding" transport reachable. A second
-  // turn settling within the same window while ALSO holding a part
-  // overwrote that slot, stranding the first turn's held part until its own
-  // STALE_AFTER_MS fallback.
   it('keeps an earlier settled turn reachable after a second turn also settles with a held part', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
@@ -802,11 +779,6 @@ describe('useAgentConversationStore', () => {
     })
   })
 
-  // PM-1575 regression (finding #4, medium): abortActiveTurn() used to drop
-  // the transport out of every reachable slot without flushing what it was
-  // still holding, stranding the part at 'streaming' until its own 30s
-  // fallback even though nothing will ever call notifyCanvasCaughtUp() for
-  // a turn nobody is tracking anymore.
   it('flushes a held tool-call part immediately when its turn is aborted', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
@@ -832,12 +804,6 @@ describe('useAgentConversationStore', () => {
     })
   })
 
-  // A multi-row turn names itself three ways: the acknowledgement row the
-  // stash holds, the newest persisted row `pending` points at, and the
-  // `turn_id` the transcript keys its message by. No pair of those is equal,
-  // so the snapshot installs a live row of its own that the stash is about to
-  // displace -- and a transport nothing can reach again leaves that row
-  // streaming for good.
   it('settles a snapshot row the resumed stash displaces', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -862,10 +828,6 @@ describe('useAgentConversationStore', () => {
     expect(store.messages[0].id).toBe('turn-a')
   })
 
-  // Retiring the displaced row must not reach a turn this client started. A
-  // send can take the active slot between the hydrate and the resume -- both
-  // of `resumeBackgroundTurn`'s callers reach it across an await -- and that
-  // turn is genuinely live, unlike the snapshot row the retirement is for.
   it('leaves a newer local turn alone when a stash resumes', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -937,15 +899,6 @@ describe('useAgentConversationStore', () => {
     )
   })
 
-  // A hydrate can only ever demote its thread's last row: one streaming row
-  // per thread, every user row ships with its assistant sibling, and nothing
-  // trails the live turn. So no single hydrate separates replacing that row
-  // from appending -- a later send is what puts a row beneath it, and that
-  // send is not routine. It needs a resume that skipped its hydrate and a
-  // stash whose own `done` went unseen here, because the server answers 409
-  // while the stash's row is still streaming. Resumed unsettled because the
-  // index is read twice, to seat the message and again as the active slot,
-  // and a settled stash returns before the second.
   it('restores an unsettled stash where the snapshot it replaces stood', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -982,9 +935,6 @@ describe('useAgentConversationStore', () => {
     expect(messageTexts(store, T2)).toEqual(['newer'])
   })
 
-  // With no hydrated copy to replace, a resumed stash appends after the
-  // existing transcript. Tested separately from two-stash ordering, which is
-  // disputed, so asserting this one does not freeze that one.
   it('appends a resumed stash below the transcript it returns to', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -1006,12 +956,6 @@ describe('useAgentConversationStore', () => {
     expect(store.messages.map((m) => m.id)).toEqual(['turn-a', 't1'])
   })
 
-  // Sorted: a resume with no snapshot to replace appends, so these two come
-  // back reversed, which predates this fix and reverses a distinct-prompt pair
-  // the same way. Not this regression's contract, so it is not frozen here --
-  // what is, is that both exchanges survive intact, which dropping the
-  // immunity breaks by popping the newer as a duplicate of the older turn's
-  // identical prompt.
   it('keeps an already restored turn when the next same-prompt stash resumes', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -1078,10 +1022,6 @@ describe('useAgentConversationStore', () => {
     expect(store.messages.find((m) => m.id === 't1')?.streaming).toBe(false)
   })
 
-  // Provenance has to expire with the slot it describes. Here the snapshot row
-  // really is installed -- its id matches neither the stash's nor the turn's --
-  // and then settles, so the send that follows owns a slot no resume may
-  // retire. Left set, the stale flag makes the resume abort a live local turn.
   it('forgets snapshot provenance once that turn settles', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -1106,12 +1046,6 @@ describe('useAgentConversationStore', () => {
     expect(store.activeTurnId).toBe('t2')
   })
 
-  // PM-1575 regression (finding #4, medium): resumeBackgroundTurn()'s SECOND
-  // early return -- reached when a settled background turn's message is
-  // kept on screen but not reactivated as the live turn -- dropped the
-  // transport the same way as the paths above, leaving a held part
-  // reachable only via its own 30s STALE_AFTER_MS fallback instead of
-  // settling the moment it is clear nothing will ever resume it.
   it('flushes a held tool-call part immediately when a settled background turn is resumed but not reactivated', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
@@ -1133,11 +1067,6 @@ describe('useAgentConversationStore', () => {
     ).toMatchObject({ state: 'done' })
   })
 
-  // PM-1575 regression (finding #5, medium): nothing cancelled a held tool
-  // call's 30s timer when hydrate() discarded its transport. The orphaned
-  // timer could fire after hydrate() replaced the transcript with
-  // authoritative server content under the SAME turn id, overwriting it
-  // with the disposed transport's own stale snapshot.
   it('does not let an orphaned canvas-sync timer overwrite hydrated content under the same turn id', () => {
     const store = useAgentConversationStore()
     store.setCanvasSyncGate(() => 'awaiting')
@@ -1173,10 +1102,6 @@ describe('useAgentConversationStore', () => {
     expect(partTexts(store)).toEqual(['authoritative reply'])
   })
 
-  // PM-1575 regression (finding #7, medium): canvasSyncGate used to be
-  // captured BY VALUE at transport-creation time, so a later
-  // setCanvasSyncGate() call (e.g. AgentPanelRoot.vue re-registering after a
-  // remount) never reached a transport created before it.
   it('routes a later setCanvasSyncGate() call to a transport created before it', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
@@ -1592,11 +1517,6 @@ describe('useAgentConversationStore', () => {
     })
   })
 
-  // PM-1658. The server reports an ask as pending until its answer is
-  // committed AND broadcast, so a transcript fetched around an answer -- which
-  // every panel mount does -- still names it. Rebuilding that card would put it
-  // back ENABLED, and the server answers the second, contradictory click by
-  // replaying the FIRST selection.
   it('does not rebuild a retired card from a transcript that still lists it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -1640,21 +1560,11 @@ describe('useAgentConversationStore', () => {
         )
       )
     ).toBe(false)
-    // The TURN is still adopted, though: answering the card is what lets it
-    // resume, so it is live and must keep routing. Dropping it here would
-    // strand the row mid-flight with every later frame discarded.
     expect(store.activeTurnId).toBe('assistant-message-1')
     store.ingest(delta('assistant-message-1', 'Running it now.'))
     expect(partTexts(store)).toContain('Running it now.')
   })
 
-  // PM-1658, raised in review on #18801. An answer settles on the thread it
-  // was given on, which is not necessarily the one on screen by the time it
-  // settles: the user can switch away while the POST is still out, or before
-  // the resolution grace expires. Keying the cleanup to whatever thread is
-  // current would then edit the wrong thread and leave the answering one's
-  // stashed card untouched — and resumeBackgroundTurn would hand it back,
-  // enabled, for a second answer the server discards.
   it.for([
     ['before the response lands', 'response'],
     ['before the resolution grace expires', 'watchdog']
@@ -1671,7 +1581,6 @@ describe('useAgentConversationStore', () => {
         if (timing === 'watchdog')
           store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
 
-        // The user leaves A for B while the answer is still settling.
         store.stashActiveTurn()
         store.setThreadId('th-B')
         store.hydrate([])
@@ -1679,7 +1588,6 @@ describe('useAgentConversationStore', () => {
         if (timing === 'watchdog') vi.advanceTimersByTime(60_000)
         else store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
 
-        // Back to A: the stashed turn is handed back to the screen.
         store.setThreadId('th-A')
         store.resumeBackgroundTurn()
 
@@ -1914,14 +1822,11 @@ describe('useAgentConversationStore', () => {
     expect(store.approvalShownAt('ask-1')).toBe(1_000)
     expect(store.approvalTurnId('ask-1')).toBe('turn-1')
 
-    // Remount hydration of the same thread keeps the shown state: a replayed
-    // approval card must not re-emit or restart the decision timer.
     store.setThreadId('th')
     store.hydrate([])
     expect(store.approvalShownAt('ask-1')).toBe(1_000)
     expect(store.recordApprovalShown('ask-1', 'turn-1', 3_000)).toBe(false)
 
-    // Leaving the thread drops its abandoned asks with it.
     store.setThreadId('th-other')
     expect(store.approvalShownAt('ask-1')).toBeUndefined()
     expect(store.approvalTurnId('ask-1')).toBeUndefined()
@@ -2108,11 +2013,6 @@ describe('useAgentConversationStore', () => {
     expect(store.isStreaming).toBe(true)
   })
 
-  // PM-1776: hydrate restores a `streaming` row as the live turn, but the
-  // stash is the copy that kept this turn's parts and never stopped taking its
-  // frames. Letting the snapshot take the active slot would route the rest of
-  // the stream to the wrong copy, and the entry `resumeBackgroundTurn` restores
-  // would never have seen its own done.
   it('leaves a still-streaming row to the background turn already stashed for it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -2137,17 +2037,10 @@ describe('useAgentConversationStore', () => {
     expect(store.messages[0].streaming).toBe(false)
     expect(store.messages[0].parts).toEqual([])
 
-    // Ingested before the resume, which is the ordering the defect takes: the
-    // done has to reach the stash through `ingestBackgroundTurnEvent`, and it
-    // only can while the snapshot has not claimed the active slot. Resuming
-    // first instead settles the reactivated stash through the active path,
-    // which holds whether or not the snapshot was demoted.
     store.ingest(done('t1'))
     store.resumeBackgroundTurn()
 
     expect(store.isStreaming).toBe(false)
-    // One row, not two: settled with its own row id already hydrated, the
-    // stash defers to the persisted copy instead of pushing a second.
     expect(
       store.entries.filter((entry) => entry.role === 'assistant')
     ).toHaveLength(1)
@@ -2173,9 +2066,6 @@ describe('useAgentConversationStore', () => {
       }
     ])
 
-    // The acknowledgement row (`t1`) and newest persisted row differ, so
-    // only the shared message identity can associate this snapshot with the
-    // stash. The snapshot must not install its own competing transport.
     expect(store.activeTurnId).toBeNull()
     expect(store.messages.at(-1)?.streaming).toBe(false)
 
@@ -3911,12 +3801,9 @@ describe('useAgentConversationStore', () => {
       store.startTurn(T1)
       store.ingest(delta('t1', 'building your workflow'))
 
-      // What onStatus(false) does today: settle the active turn locally and
-      // empty the background map, while the server keeps running the turn.
       store.abortActiveTurn()
       store.dropBackgroundTurns()
 
-      // The server, still running, now asks the user to approve the run.
       store.ingest(runApproval('t1', 'turn-1:call-1'))
 
       expect(

@@ -20,12 +20,10 @@ const TSX = join(import.meta.dirname, '../../../../node_modules/.bin/tsx')
 const CURRENT = 'temp/e2e-coverage'
 const BASELINE = 'temp/e2e-coverage-baseline'
 
-/** Answers every comparison with the same verdict. */
 function always(relation: CommitRelation): Compare {
   return () => Promise.resolve(relation)
 }
 
-/** Keyed `base->head`, so one fake can answer the two different questions. */
 function relating(verdicts: Record<string, CommitRelation>): Compare {
   return (base, head) =>
     Promise.resolve(verdicts[`${base}->${head}`] ?? 'ahead')
@@ -42,7 +40,6 @@ describe('orderE2eCoverage', () => {
     expect(order).toEqual({ usable: true, withheld: [] })
   })
 
-  // Nothing to ask GitHub, so this must hold without any comparison at all.
   it('reports coverage measured at this exact commit', async () => {
     const order = await orderE2eCoverage(
       { current: HEAD, baseline: null },
@@ -53,8 +50,6 @@ describe('orderE2eCoverage', () => {
     expect(order).toEqual({ usable: true, withheld: [] })
   })
 
-  // Each row is coverage this commit cannot be credited with: publishing it
-  // under this PR's headline would attribute a descendant's movement to it.
   it.for<[relation: CommitRelation, description: string]>([
     ['behind', 'measured on a descendant'],
     ['diverged', 'measured on a commit off this line']
@@ -75,8 +70,6 @@ describe('orderE2eCoverage', () => {
     ])
   })
 
-  // A failed comparison establishes nothing about ancestry. Reporting it as
-  // one sends whoever reads the warning through the history for an API fault.
   it('says a comparison failed rather than blaming the history', async () => {
     const order = await orderE2eCoverage(
       { current: 'elsewhere', baseline: null },
@@ -109,8 +102,6 @@ describe('orderE2eCoverage', () => {
     ])
   })
 
-  // The steady state between E2E runs: the same artifact is read again, the
-  // delta is zero, and re-saving it leaves the baseline where it was.
   it('keeps a baseline the measurement has not moved past', async () => {
     const order = await orderE2eCoverage(
       { current: 'measured', baseline: 'measured' },
@@ -140,8 +131,6 @@ describe('orderE2eCoverage', () => {
     ])
   })
 
-  // An identified baseline must not be replaced by a measurement that cannot
-  // be placed against it.
   it('withholds an identified baseline when the measurement names no commit', async () => {
     const order = await orderE2eCoverage(
       { current: null, baseline: 'identified' },
@@ -159,8 +148,6 @@ describe('orderE2eCoverage', () => {
     ])
   })
 
-  // A baseline stored before sidecars existed must stay replaceable, or it
-  // would block its own succession forever.
   it('replaces a baseline that names no commit', async () => {
     const order = await orderE2eCoverage(
       { current: null, baseline: null },
@@ -172,10 +159,6 @@ describe('orderE2eCoverage', () => {
   })
 })
 
-// Which directory a withheld target maps to is decided in the shim, not in
-// the function above, so a transposed pair would leave every case here green
-// while the report named the wrong numbers. Neither case reaches the network:
-// with no token the comparison fails, which is itself one of the verdicts.
 describe('coverage-e2e-order.ts', () => {
   function orderingFixture() {
     const root = mkdtempSync(join(tmpdir(), 'e2e-order-'))

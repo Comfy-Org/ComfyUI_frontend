@@ -24,7 +24,6 @@ const ADD_CREDITS_LINES = {
   planRequiredContactSales: 'ended_sales_managed'
 } as const satisfies Record<PlanCreditLine, AddCreditsPlanLine>
 
-/** Which plan-required line applies on Cloud, or null when none does. */
 export function usePlanCreditLine() {
   const { isInitialized, subscriptionState } = useBillingContext()
   const { canTopUp, planKind } = useBillingCapabilities()
@@ -43,7 +42,6 @@ export function usePlanCreditLine() {
   )
 }
 
-/** The plan-required Add credits line, or null when it does not apply. */
 export function useTopUpPlanCreditCopy() {
   const { t } = useI18n()
   const line = usePlanCreditLine()
@@ -52,7 +50,6 @@ export function useTopUpPlanCreditCopy() {
   )
 }
 
-/** The same line as the Add credits dialog's plan-line fact. */
 export function useAddCreditsPlanLine() {
   const line = usePlanCreditLine()
   return computed(() =>

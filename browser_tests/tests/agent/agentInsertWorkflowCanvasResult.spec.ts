@@ -19,37 +19,14 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
-// This spec closes the gap `agentSubgraphFollower.spec.ts` and
-// `agentTemplatePlacement.spec.ts` leave open: both drive the real CRDT
-// follower onto a real canvas, but neither one exercises the `insert_workflow`
-// op itself -- one seeds its document directly from a workflow JSON and
-// layers plain `add_node`/`connect` ops on top, the other only ever sends
-// `add_node` batches. This test sends a single `insert_workflow` op, the way
-// the cloud agent's `insert_workflow` tool call actually lands mid-turn, and
-// checks the one representative case the unit-level `agentInsertWorkflow.*`
-// suites (`src/workbench/extensions/agent/crdt/`) cannot: that a widget
-// value, a cross-node link, and a subgraph all read back correctly on the
-// live, user-visible canvas afterward -- not just in the projected graph
-// snapshot a Vitest test inspects.
-
 const WORKFLOW_ID = 'a2f6c8b0-0000-4000-8000-000000000010'
 const MESSAGE_ID = 'a2f6c8b0-0000-4000-8000-000000000011'
 const THREAD_ID = 'a2f6c8b0-0000-4000-8000-000000000012'
 
-// Reuses the exact subgraph definition (two promoted widgets, `text` and
-// `seed`) already proven to materialize correctly in
-// `agentSubgraphFollower.spec.ts` -- there it arrives baked into the CRDT
-// doc's initial mint; here it arrives as part of a live `insert_workflow`
-// tool call instead.
 const SUBGRAPH_DEFINITION = subgraphAsset.definitions.subgraphs[0]
 const PROMPT_TEXT = 'a photo of a pier'
 const SEED_VALUE = 918273
 
-// Ids as they appear INSIDE the insert_workflow payload only. The applier
-// mints fresh ids for everything an insert_workflow op carries (comfy-multi-
-// player's `remapInsertedWorkflowIds`), so these never appear on the live
-// canvas -- the test reads the materialized ids back off `window.app!.graph`
-// instead of assuming they survive.
 const SOURCE_NODE_ID = 20
 const HOST_NODE_ID = 11
 const CLIP_LINK_ID = 21

@@ -32,10 +32,6 @@ function fingerprintFirebasePendingPromise(event: RumErrorEvent): void {
   }
 }
 
-/**
- * RUM collects `console.error` on its own, so a reported assertion arrives
- * twice — untagged from the console, and tagged.
- */
 function isConsoleEchoOfReportedAssertion(event: RumErrorEvent): boolean {
   return (
     hasRumAssertReporter() &&
@@ -104,7 +100,6 @@ function redactRumLongTask(event: RumLongTaskEvent): void {
     if (script.source_url) {
       script.source_url = redactTelemetryUrls(script.source_url)
     }
-    // A `classic-script` invoker is the script's own `src`, query string included.
     if (script.invoker) {
       script.invoker = redactTelemetryUrls(script.invoker)
     }

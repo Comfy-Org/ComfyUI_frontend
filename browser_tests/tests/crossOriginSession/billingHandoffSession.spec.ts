@@ -4,8 +4,6 @@ import {
   expectStepsWritten
 } from '@e2e/fixtures/crossOriginSessionFixture'
 
-// Milestone 2 QA plan cases SS1-SS6 and SO1-SO6, restated for billing-web on
-// the shared session.
 test.describe(
   'Cross-origin session, billing-web handoff',
   { tag: ['@session', '@flag-on'] },

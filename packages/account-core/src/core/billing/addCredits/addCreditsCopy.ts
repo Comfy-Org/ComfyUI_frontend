@@ -1,7 +1,6 @@
 import type { AddCreditsAmountError } from './addCreditsAmount'
 import type { AddCreditsWait } from './addCreditsRefusal'
 
-/** One English table every host translates by key; `{support}` marks where the support link renders. */
 export const ADD_CREDITS_COPY = {
   title: 'Add credits',
   customAmountLabel: 'Or enter an amount',
@@ -118,7 +117,6 @@ export const ADD_CREDITS_COPY = {
 
 export type AddCreditsCopyKey = keyof typeof ADD_CREDITS_COPY
 
-/** The surface-only plan line a host passes in from its served plan state. */
 export type AddCreditsPlanLine =
   | 'no_plan'
   | 'ended'
@@ -127,7 +125,6 @@ export type AddCreditsPlanLine =
 
 export type AddCreditsCopyParams = Readonly<Record<string, string | number>>
 
-/** The host's translator; the default fills the English table. */
 export type AddCreditsTranslate = (
   key: AddCreditsCopyKey,
   params?: AddCreditsCopyParams

@@ -1,4 +1,4 @@
-// oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
+// oxlint-disable-next-line no-restricted-imports
 import { datadogRum } from '@datadog/browser-rum'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
@@ -14,13 +14,6 @@ function nextRefreshCount(sessionId: string): number {
   return count
 }
 
-/**
- * Report a page reload as a RUM action carrying its running count within the
- * current RUM session, so refresh bursts are queryable by threshold.
- *
- * Must be called after `datadogRum.init()`, which is what makes the session id
- * available.
- */
 export function trackUserManualRefresh(): void {
   const [navigationEntry] = performance.getEntriesByType(
     'navigation'

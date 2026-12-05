@@ -132,8 +132,6 @@ describe('useBillingWebStripeKey', () => {
     h.resolveStripePublishableKey.mockResolvedValue('pk_server')
     const { useBillingWebStripeKey } = await freshStripeKey()
 
-    // Simulates a component that reads the ref once during setup, the way
-    // CheckoutView/ResultView/SubscriptionActions do, then reacts to it.
     const stripeKey = useBillingWebStripeKey()
     const seen: Array<string | undefined> = []
     watch(stripeKey, (value) => seen.push(value), { immediate: true })

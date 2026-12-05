@@ -160,7 +160,6 @@ const ws = vi.hoisted(() => {
     listeners.get(type)?.delete(listener)
   }
   const emit = (type: string, data?: unknown): void => {
-    // The doc-frame pipeline ignores events that are not CustomEvent instances.
     const event = new CustomEvent(type, { detail: data })
     for (const listener of listeners.get(type) ?? []) listener(event)
     agentSocket.receive(type, data)
@@ -266,8 +265,6 @@ const telemetryProvider = useTelemetry()
 assert.exists(telemetryProvider)
 const telemetry = vi.mocked(telemetryProvider)
 
-// Counts up rather than returning a constant, so a cached id would show up as a
-// repeat instead of passing.
 const nextClientMessageId = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('uuid'), () => ({ v4: nextClientMessageId }))
 
@@ -359,12 +356,6 @@ const docOpMinterDeps = vi.hoisted(() => ({
 }))
 vi.mock(import('./crdt/docOpMinter'), { spy: true })
 
-// The mock replaces the real `attachDocOpMinter` body entirely. It only
-// captures `deps` for assertions below — it must NOT reproduce any of that
-// body's own behaviour (e.g. the doc-bound probe registration), or a test
-// against the reimplementation could stay green while the real one breaks.
-// The doc-bound probe's registration/disposal is covered directly against
-// the real `attachDocOpMinter` in `docOpMinter.test.ts`.
 function stubAttachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   docOpMinterDeps.current = deps
   return fromPartial<DocOpMinter>({
@@ -1092,9 +1083,6 @@ describe('AgentPanelRoot onboarding', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
 
-    // Routing matters, not just the effect: the mounted coach has to take the
-    // transition. Clearing storage instead would still show the card here while
-    // silently skipping the shown event.
     expect(
       await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
     ).toBeInTheDocument()
@@ -1150,7 +1138,6 @@ describe('AgentPanelRoot onboarding', () => {
       screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' })
     ).not.toBeInTheDocument()
 
-    // No coach is mounted to take the transition, so the request has to persist.
     await userEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
     expect(localStorage.getItem(SCOPED_KEY)).not.toBe('true')
 
@@ -1350,13 +1337,6 @@ describe('AgentPanelRoot onboarding', () => {
   })
 })
 
-/**
- * The transcript, for assertions that mean the INLINE paywall card - the one
- * rendered against the turn a 402 refused. The panel now also has a standing
- * credits-exhausted card beside the composer, and both render the same
- * component with the same copy, so an unscoped
- * `getByRole('button', { name: 'Subscribe' })` no longer says which it found.
- */
 function inlinePaywall() {
   return within(screen.getByTestId('agent-conversation'))
 }
@@ -1655,11 +1635,6 @@ describe('AgentPanelRoot paywall actions', () => {
     ).not.toBeInTheDocument()
   })
 
-  // Each unresolved input is its own wiring test: the panel reads
-  // `hasResolvedCapabilities` and `workspaceRole`, so a table varying both at
-  // once would need a conditional body. Which states count as settled belongs
-  // to useBillingCapabilities.test.ts, which owns that split; these cases only
-  // pin what the panel renders from the inputs it is handed.
   async function expectWithheldPurchaseActions() {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     useAgentConversationStore().messages.push({
@@ -1720,9 +1695,6 @@ describe('AgentPanelRoot paywall telemetry', () => {
     snapshotAuthoritative = ref(true)
     workspaceRole = ref<'owner' | 'member' | undefined>('owner')
     tier = ref<SubscriptionTier | null>('STANDARD')
-    // Funded, so the standing credits-exhausted card stays off and every
-    // assertion below is unambiguously about the refusal-driven inline card.
-    // The standing surface has its own describe.
     hasFunds = ref(true)
 
     vi.mocked(useBillingCapabilities).mockReturnValue(
@@ -1932,10 +1904,6 @@ describe('AgentPanelRoot paywall telemetry', () => {
     )
   })
 
-  // An unavailable read is settled but not authoritative, and it leaves
-  // `canTopUp` guessing true for an owner. Gating on authority alone stranded
-  // these sessions: the card renders, its Add credits CTA is reported below,
-  // and the funnel saw the click with no impression behind it.
   it('reports an impression once when the read settles as unavailable', async () => {
     canTopUp.value = true
     canSubscribeSelfServe.value = true
@@ -2296,16 +2264,6 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
   })
 })
 
-/**
- * The standing credits-exhausted surface.
- *
- * Distinct from the describes above, which cover the inline card raised by a
- * turn POST that came back 402/`no_funds`. That card was the ONLY route to
- * `app:agent_paywall_shown`, so a user who met the ceiling any other way - a
- * turn that died at the agent runtime's own LLM hop, or one who simply did not
- * type again - got no upgrade path. These cases pin the surface that reads the
- * funds signal directly instead of waiting for a refusal to carry it.
- */
 describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   const STANDING = 'agent-credits-exhausted-paywall'
 
@@ -2654,8 +2612,6 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     }
   )
 
-  // `null` is "not loaded yet", not "no funds". Treating it as exhaustion would
-  // flash an out-of-credits card at every funded user on every cold start.
   it('stays hidden while the billing read has not answered', async () => {
     paywallHasFunds.value = null
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -2666,9 +2622,6 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     expect(telemetry.trackAgentPaywallShown).not.toHaveBeenCalled()
   })
 
-  // An unsettled capability read cannot say which remediation is right, and a
-  // card naming the wrong one is worse than no card. Same gate the inline
-  // card's impression already used.
   it('waits for the capability read to settle before showing anything', async () => {
     paywallHasFunds.value = false
     paywallCapabilities.isReady = false
@@ -2681,8 +2634,6 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     expect(telemetry.trackAgentPaywallShown).not.toHaveBeenCalled()
   })
 
-  // `unavailable` renders a body with no action at all, so standing it up would
-  // be noise the user cannot act on.
   it('stays hidden when the presentation offers no remediation', async () => {
     paywallHasFunds.value = false
     paywallCapabilities.canTopUp = false
@@ -2706,8 +2657,6 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
   })
 
-  // Two cards with identical copy is a bug, not redundancy. The inline one is
-  // anchored to the turn that was refused, so it wins.
   it('yields to an inline paywall card rather than duplicating it', async () => {
     paywallHasFunds.value = false
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -2856,8 +2805,6 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
   })
 
-  // One impression per exhaustion episode: the surface is standing, so a
-  // per-render report would make impressions a function of session length.
   it('reports one impression per exhaustion episode, not per re-evaluation', async () => {
     paywallHasFunds.value = false
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -3011,11 +2958,6 @@ describe('AgentPanelRoot session notices', () => {
   })
 })
 
-// happy-dom aliases DragEvent to Event, dropping any dataTransfer init, and its
-// DataTransfer.types reports item MIME types rather than the browser's 'Files'
-// marker the panel tests for, so the payload is hand-built.
-// Returns whether the panel claimed the event, which is what the graph loader
-// checks before opening a dropped workflow.
 function dispatchDrag(
   target: Element,
   type: 'dragenter' | 'dragleave' | 'dragover' | 'drop',
@@ -3077,8 +3019,6 @@ function assetPanelDrag(
   }
 }
 
-// DES-527 replaced the paperclip and @ buttons with a single + menu, so every
-// attach or node-mention gesture now starts by opening it.
 async function openAddMenu(): Promise<void> {
   await userEvent.click(
     screen.getByRole('button', { name: i18n.global.t('agent.addToPrompt') })
@@ -3295,8 +3235,6 @@ async function expectLaterClickCannotRestoreAccumulatedNodes(
   expect([...state.selectedItems]).toEqual([state.nodes[0]])
 }
 
-// Records what actually reached the upload endpoint, so an exclusion can be
-// asserted on the request rather than on a chip that has not rendered yet.
 function stubUploadFetch(uploaded: string[] = [], status = 200): string[] {
   vi.mocked(fetch).mockImplementation(
     async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3624,11 +3562,6 @@ describe('AgentPanelRoot attach flow', () => {
     expect(screen.getByRole('button', { name: 'cat.png' })).toBeInTheDocument()
   })
 
-  // The whole point of client_message_id is that the analytics event and the turn
-  // POST carry the SAME value: the server echoes the posted one onto
-  // agent_turn_started, and the funnel joins that to the value on
-  // app:agent_message_sent. If the two ever diverge the join returns zero rows and
-  // nothing else breaks, so neither side's own test would catch it - only this one.
   it('posts the same client_message_id it reports, so message and turn can be joined', async () => {
     const messageBodies: Record<string, unknown>[] = []
     vi.mocked(fetch).mockImplementation(
@@ -3777,8 +3710,6 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('warns with the configured server limit when a video exceeds it', async () => {
-    // PM-118: dropping a movie showed "Comfy Agent hit a server error" because a
-    // size rejection was routed through the agent-failure overlay.
     vi.mocked(api.getServerFeature).mockReturnValue(24 * 1024 * 1024)
     executionErrors.showErrorOverlay.mockClear()
     stubUploadFetch()
@@ -3841,9 +3772,6 @@ describe('AgentPanelRoot attach flow', () => {
     await vi.waitFor(() => expect(uploaded).toEqual(['movie.mp4']))
   })
 
-  // Jo's FE-1323 expansion: every approved format attaches through drag-drop.
-  // The MIME column mirrors what browsers actually report - glb, md, and wav
-  // drops often carry no type at all, so claiming must go by file name.
   it.for([
     ['clip.mp4', 'video/mp4'],
     ['voice.m4a', ''],
@@ -3898,8 +3826,6 @@ describe('AgentPanelRoot attach flow', () => {
     await vi.waitFor(() => expect(uploaded).toEqual(['image.png']))
   })
 
-  // A spreadsheet or document copy puts a bitmap on the clipboard next to the
-  // text, so neither representation may be dropped for the other.
   it('keeps both the attachment and the text of a mixed clipboard', async () => {
     const uploaded = stubUploadFetch()
     renderWithSelectedTarget()
@@ -3923,8 +3849,6 @@ describe('AgentPanelRoot attach flow', () => {
     await vi.waitFor(() => expect(uploaded).toEqual(['image.png']))
   })
 
-  // Pasting happens inside the composer, like typing or a drop; only the +
-  // menu's attach leaves the panel for the OS picker and ends node picking.
   it('keeps picking nodes when a screenshot is pasted into the composer', async () => {
     const uploaded = stubUploadFetch()
     const selection = await startVueNodeSelection()
@@ -4115,8 +4039,6 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('refreshes the input asset library once for a dropped batch', async () => {
-    // Overlapping refreshes coalesce into the in-flight query without a
-    // trailing run, so an asset committing mid-refresh would be dropped.
     const uploaded = stubUploadFetch()
     renderWithSelectedTarget()
     await nextTick()
@@ -4325,8 +4247,6 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('claims a dragover carrying files so a drop can reach the panel', async () => {
-    // Without cancelling dragover the browser fires no drop at all, so this is
-    // what makes the advertised drag-and-drop work.
     stubUploadFetch()
     renderWithSelectedTarget()
     await nextTick()
@@ -4415,8 +4335,6 @@ describe('AgentPanelRoot attach flow', () => {
   ])(
     'T-08 / PM-646 / FE-1314 attaches a Media-card $mime URI and forwards its uploaded ref',
     async ({ mime, filename }) => {
-      // PM-116: MediaAssetCard.dragStart sets asset-info + text/uri-list on the
-      // transfer and never a File, so the panel must claim and fetch the URI.
       const messageBodies: unknown[] = []
       vi.mocked(fetch).mockImplementation(
         async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -4591,7 +4509,6 @@ describe('AgentPanelRoot attach flow', () => {
       expect(
         screen.queryByLabelText(i18n.global.t('agent.uploading'))
       ).not.toBeInTheDocument()
-      // The duplicate drop left one chip, so it must also leave one event.
       await vi.waitFor(() =>
         expect(
           telemetry.trackAgentAttachButtonClicked
@@ -5178,7 +5095,6 @@ describe('AgentPanelRoot attach flow', () => {
         files: files.map((name) => new File(['x'], name, { type: 'image/png' }))
       })
 
-      // The rejected upload's chip leaves; only a committed one stays settled.
       await vi.waitFor(() =>
         expect(
           screen.queryByRole('group', { name: 'bad.png' })
@@ -5546,8 +5462,6 @@ describe('AgentPanelRoot attach flow', () => {
       ).not.toBeInTheDocument()
     )
     expect(revoke).toHaveBeenCalledTimes(1)
-    // A rejected file is the user's to fix; raising the server-error overlay
-    // told them the agent had broken instead.
     expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
@@ -5838,7 +5752,6 @@ describe('AgentPanelRoot canvas draft on send', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     answerListing()
 
-    // Outlasts the 3 s pre-send wait, so a restarted walk shows up as no id.
     await vi.waitFor(() => expect(messageBodies).toHaveLength(1), {
       timeout: 4000
     })
@@ -6175,13 +6088,10 @@ describe('AgentPanelRoot history', () => {
     )
 
     expect(useAgentChatHistoryStore().sessions).toHaveLength(0)
-    // The fresh chat has no thread yet, so the menu disappears with it.
     expect(
       screen.queryByRole('button', { name: i18n.global.t('agent.chatOptions') })
     ).toBeNull()
 
-    // The server has no delete endpoint yet, so the tombstone must hold the
-    // thread out of the next refresh instead of letting it resurrect.
     useAgentChatHistoryStore().replaceAll([
       {
         id: 'th-active',
@@ -7562,7 +7472,6 @@ describe('AgentPanelRoot history', () => {
           pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
         })
       respondToFetch(/\/api\/workflows\?limit=100$/, () => page([first], true))
-      // The next offset page starts by re-reading the previous page's last row.
       respondToFetch(/\/api\/workflows\?limit=100&offset=0$/, () =>
         page([first, ...laterPage], false)
       )
@@ -13484,9 +13393,6 @@ describe('AgentPanelRoot lifecycle', () => {
     })
 
     first.unmount()
-    // Contained and reported, not escaped: a step that throws must not reach
-    // Vue's error handling, which re-throws out of `invokeArrayFns` and would
-    // abandon the remaining hooks and the rest of `unmountComponent`.
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'teardown failed' }),
       expect.objectContaining({
@@ -13518,8 +13424,6 @@ describe('AgentPanelRoot lifecycle', () => {
       useAgentConversationStore(),
       'setCanvasSyncGate'
     )
-    // Cleared so the only recorded call is the teardown reset, not this
-    // instance's own live gate registered while it was mounted.
     setCanvasSyncGate.mockClear()
 
     panel.unmount()
@@ -13550,9 +13454,6 @@ describe('AgentPanelRoot lifecycle', () => {
       'setCanvasSyncGate'
     )
     setCanvasSyncGate.mockClear()
-    // The reporter is the one part of the loop outside its own try/catch; a
-    // telemetry sink torn down ahead of the panel must not take the remaining
-    // releases with it.
     vi.mocked(reportError).mockImplementationOnce(() => {
       throw new Error('reporter failed')
     })
@@ -13569,8 +13470,6 @@ describe('AgentPanelRoot lifecycle', () => {
     vi.mocked(useBillingContext).mockImplementationOnce(() => {
       throw new Error('setup failed')
     })
-    // Mounted without Testing Library, whose error handler lets a failed
-    // setup finish mounting; Vue itself aborts the mount.
     const app = createApp(AgentPanelRoot).use(i18n)
     expect(() => app.mount(document.createElement('div'))).toThrow(
       'setup failed'
@@ -13589,8 +13488,6 @@ describe('AgentPanelRoot lifecycle', () => {
   it('still paints graph activity when a replacement panel sets up before the old one unmounts', async () => {
     workflowStore.activeWorkflow = addTab('workflows/current.json')
     const outgoing = renderWithSelectedTarget()
-    // The handover order the fix above cannot cover: a replacement host builds
-    // its panel while the outgoing one is still mounted and holding the id.
     renderWithSelectedTarget()
     outgoing.unmount()
 
@@ -13683,17 +13580,10 @@ describe('AgentPanelRoot greeting', () => {
 })
 
 describe('AgentPanelRoot a11y id guard', () => {
-  // R-193 residual: a duplicated #agent-panel-title (the FE #16912 regression
-  // class) reached main unnoticed because the fast suite never asserted the id
-  // count. Assert the document-level count, not a getBy* query, so a second
-  // copy of the id fails loudly here instead of only in the Playwright suite
-  // (agentPanelLifecycle.spec.ts, re-enabled in #17132).
   it('renders exactly one #agent-panel-title on the success path', async () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(await screen.findByText(i18n.global.t('agent.title'))).toBeVisible()
-    // Document-level count is the point: the guard must see any duplicate id
-    // anywhere in the document, not just within the panel subtree.
     /* oxlint-disable testing-library/no-node-access */
     expect(document.querySelectorAll('#agent-panel-title')).toHaveLength(1)
     /* oxlint-enable testing-library/no-node-access */
@@ -14675,8 +14565,6 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
 
-    // The click is reported when it happens, so it holds the first minted id and
-    // the send that follows holds the second.
     expect(
       vi.mocked(useTelemetry())!.trackAgentStarterPromptClicked.mock.calls
     ).toEqual([
@@ -14685,7 +14573,6 @@ describe('AgentPanelRoot workflow binding', () => {
           prompt_id: 'slot_2',
           prompt_index: 1,
           prompt_count: 5,
-          // Nothing is hidden at this width, so both counts agree here.
           visible_prompt_count: 5,
           prompt_text_hash: expect.stringMatching(/^[0-9a-f]{8}$/),
           locale: 'en',
@@ -14719,9 +14606,6 @@ describe('AgentPanelRoot workflow binding', () => {
       activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-99' })
     })
     useAgentWorkflowTabBindingStore().bind('wf-99', other.path)
-    // Switch target only while the send's own refresh is in flight — not the
-    // one on mount. The turn is pinned to the tab it started on, so the report
-    // has to stay there too.
     let sending = false
     let listings = 0
     const bodies = mockMessagesEndpoint('wf-42', () => {
@@ -14764,9 +14648,6 @@ describe('AgentPanelRoot workflow binding', () => {
   })
 
   it('reports the workflow the turn was posted against, not the id known before it resolved', async () => {
-    // No binding, and the cloud index does not list the tab until the send's
-    // own refresh — so the id is genuinely unresolved at the moment the user
-    // hits Send, the state a first send of a session starts from.
     makeTab()
     let listed = false
     const bodies = mockMessagesEndpoint('wf-77', () =>
@@ -16463,9 +16344,6 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(telemetry.trackAgentError).toHaveBeenCalledWith(
         expect.objectContaining({
           error_class: 'history_load_failed',
-          // FE-3200: attributed at the REST boundary, so it names the request
-          // that actually failed rather than the one the `catch` sits under —
-          // `hydrateFromServer` wraps three of them.
           request_path: '/agent/threads/{threadId}/messages',
           request_status: 500,
           request_error: 'AgentApiError'
@@ -16473,7 +16351,6 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     )
     expect(useAgentChatHistoryStore().activeId).toBeNull()
-    // The stored thread id did not ride along into the route it reported.
     expect(
       JSON.stringify(vi.mocked(telemetry.trackAgentError).mock.calls)
     ).not.toContain('th-history')
@@ -16965,15 +16842,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect([...activity.editingPaths]).toEqual(['workflows/current.json'])
   })
 
-  // PM-1575 regression: the canvas-sync gate was wired to
-  // `agentPanelStore.enabled` (the panel feature flag), not to whether a CRDT
-  // doc subscription is actually connected. This suite -- like
-  // agentPanel.spec.ts and most of this file -- never sends a
-  // `doc_subscribed` frame, so the follower never connects; with the wrong
-  // gate, a mutating tool call's own successful frame was held at
-  // 'streaming' forever, since nothing was ever going to call
-  // `notifyCanvasCaughtUp()` to release it. The composing "Working..."
-  // status (every part settled, turn still streaming) never appeared.
   it('settles a mutating tool call immediately when no CRDT doc subscription is connected', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
@@ -17412,13 +17280,10 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(tab)
     )
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
-    // The whole FE-1310 chain: wire event -> session -> store -> rendered card.
     expect(
       await screen.findByRole('button', { name: /^Open / })
     ).toBeInTheDocument()
 
-    // Content sync rides the CRDT follower; activation never reloads the
-    // canvas itself.
     expect(app.loadGraphData).not.toHaveBeenCalled()
     await vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
@@ -17669,12 +17534,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
   })
 
-  // A browser tab closed without the SPA's own unbind() left 'wf-abandoned'
-  // bound to the default unsaved path in localStorage, and the thread pointer
-  // survived beside it. On the next boot the thread hydrates and names that
-  // workflow; the panel must not resolve it to the brand-new tab that merely
-  // reuses the path, or the next turn posts as that workflow and the real CRDT
-  // follower pulls the abandoned document onto the empty canvas.
   it('does not restore an abandoned tab binding onto a brand-new default-path tab', async () => {
     const staleWorkflowId = 'wf-abandoned'
     const defaultPath = 'workflows/Unsaved Workflow.json'
@@ -17820,7 +17679,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(mint).toHaveBeenCalledOnce()
     const opened = useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
     expect(opened).not.toBe(current.path)
-    // The bound canvas the user sent from keeps its own workflow.
     expect(useAgentWorkflowTabBindingStore().workflowIdFor(current.path)).toBe(
       'wf-42'
     )
@@ -18182,8 +18040,6 @@ describe('AgentPanelRoot workflow binding', () => {
       links: [],
       extra: { ds: { offset: [0, 0], scale: 1 } }
     })
-    // The host minted the doc server-side; the follower fills the canvas.
-    // Nothing loads, saves, or adopts here.
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
     expect(app.loadGraphData).not.toHaveBeenCalled()
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-77')).toBe(
@@ -18594,7 +18450,6 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('work here')
     vi.useFakeTimers()
 
-    // Hold the SLOW tab's open so the newer activation lands mid-flight.
     let releaseSlowOpen: (() => void) | undefined
     vi.mocked(useWorkflowService().openWorkflow).mockImplementationOnce(
       () =>
@@ -18624,7 +18479,6 @@ describe('AgentPanelRoot workflow binding', () => {
     )
     await vi.advanceTimersByTimeAsync(0)
 
-    // The superseded activation closed its own minted tab and bound nothing.
     expect(
       workflowStore.getWorkflowByPath('workflows/Slow tab.json')
     ).toBeNull()
@@ -18996,12 +18850,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).not.toHaveProperty('open_tabs')
   })
 
-  // PM-1429/PM-1430: a brand-new tab plus a brand-new chat session displays
-  // the tab as bound (renderAndSend's target is the active workflow), but
-  // the turn used to go out with neither workflow_id NOR any signal that a
-  // tab was selected at all - indistinguishable, server-side, from no tab
-  // being selected. The agent then refused to edit: "I can't because you
-  // don't have a workflow selected to edit."
   it('flags a freshly created, unsaved tab as unbound rather than unselected', async () => {
     const tab = makeTab()
     Object.assign(tab, {
@@ -19019,11 +18867,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).toMatchObject({ current_tab_unbound: true })
   })
 
-  // A restored/existing thread (no turn of THIS session has bound anything
-  // yet - `New Chat` is what puts the session into that state here) whose
-  // target tab is still unbound must flag it AND still send its draft -
-  // dropping the draft here would hand the server's mint an empty canvas
-  // instead of the node already on the tab.
   it('flags an unbound tab as unbound on a restored thread, with its draft attached', async () => {
     const tab = makeTab()
     Object.assign(tab, {
@@ -19047,16 +18890,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).toHaveProperty('draft')
   })
 
-  // Companion to the test above: this is the happy path a page reload
-  // relies on. boundWorkflowId (module state, the session's own memory of
-  // having bound something) resets on reload, but the tab-binding store
-  // persists to localStorage and survives it. As long as that persisted
-  // record's graphId still matches the tab's own graph id - guaranteed for
-  // any tab created through workflowStore.createTemporary/createNewWorkflow,
-  // which always mint one via ensureWorkflowId before the tab is ever open -
-  // cloudIdFor resolves the bound id from that persisted record alone, so
-  // the turn never re-flags the tab as unbound or re-mints a second
-  // workflow for it.
   it('resolves a workflow bound before reload from persisted storage, without re-flagging the tab as unbound', async () => {
     const tab = makeTab()
     Object.assign(tab, {
@@ -19144,8 +18977,6 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(
       workflowStore.getWorkflowByPath('workflows/duck (2).json')
     ).toBeNull()
-    // Resolving by cloud name has to leave the binding behind, or the transcript
-    // link renders nothing for the tab the user was just moved to.
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-cloud-duck')).toBe(
       duck.path
     )
@@ -19582,10 +19413,6 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(bodies[0]).toMatchObject({
         content: '@[Node: KSampler #12] Keep this draft',
         workflow_id: 'wf-cloud-current',
-        // The chip was staged while `wf-cloud-current` was viewed, and the
-        // user then navigated to `wf-reference` before sending. Ownership must
-        // follow the workflow the node came from, not the one on screen at
-        // send time, so this asserts the owner rather than only `node_ids`.
         selection: { node_ids: ['12'], workflow_id: 'wf-cloud-current' },
         workflow_references: []
       })
@@ -22010,11 +21837,6 @@ describe('AgentPanelRoot workflow binding', () => {
     Object.assign(appMock.rootGraph, { id: 'graph-a' })
     expect(docOpMinterDeps.current?.getGraph()?.id).toBe('graph-a')
 
-    // A workflow switch rebuilds the canvas against a new root graph without
-    // touching agentPanelStore.enabled or isBoundWorkflowActive, so the
-    // minter's own doc-bound predicate (covered directly against the real
-    // `attachDocOpMinter` in `docOpMinter.test.ts`) has to read this live
-    // graph at mint time to follow the swap.
     Object.assign(appMock.rootGraph, { id: 'graph-b' })
 
     expect(docOpMinterDeps.current?.getGraph()?.id).toBe('graph-b')
@@ -22066,15 +21888,12 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     )
 
-    // A stays bound but leaves the screen; a write-once latch would also
-    // still report wf-a here, so this alone would not catch a regression.
     workflowStore.activeWorkflow = addTab('workflows/elsewhere.json')
     await nextTick()
     expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
       toRootGraphId('wf-a')
     )
 
-    // The agent moves the session onto B's own tab.
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-b',
       thread_id: 'th-1'
@@ -22100,8 +21919,6 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     )
 
-    // The same bound workflow's own graph id rotates in place (LGraph.clear
-    // mints a fresh uuid) without boundWorkflowId itself ever changing.
     tab.activeState = fromPartial<ComfyWorkflowJSON>({ id: 'wf-42-rotated' })
 
     expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(

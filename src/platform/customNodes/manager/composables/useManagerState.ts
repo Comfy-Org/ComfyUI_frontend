@@ -13,18 +13,8 @@ export enum ManagerUIState {
   INCOMPATIBLE = 'incompatible'
 }
 
-/**
- * Module-level flag to ensure the INCOMPATIBLE upgrade toast fires exactly
- * once per app session, even when useManagerState() is invoked from many
- * components. Without this, every consumer would register its own watcher
- * and stack duplicate toasts on the first transition.
- */
 let incompatibleToastShown = false
 
-/**
- * Shows the Manager upgrade toast. Guarded to once per session unless
- * `force` is set, which explicit user actions use to re-surface guidance.
- */
 export const showIncompatibleManagerToast = ({ force = false } = {}): void => {
   if (incompatibleToastShown && !force) return
   incompatibleToastShown = true
@@ -152,8 +142,6 @@ export function useManagerState() {
   }
 }
 
-// Test-only export: resets the once-per-session toast guard so unit tests
-// can assert toast firing across multiple `useManagerState()` invocations.
 export const __resetIncompatibleToastGuard = (): void => {
   incompatibleToastShown = false
 }

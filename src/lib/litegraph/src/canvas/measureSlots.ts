@@ -17,8 +17,6 @@ export function getNodeInputOnPos(
   for (const [index, input] of inputs.entries()) {
     const pos = node.getInputPos(index)
 
-    // TODO: Find a cheap way to measure text, and do it on node label change instead of here
-    // Input icon width + text approximation
     const nameLength =
       input.label?.length ?? input.localized_name?.length ?? input.name.length
     const width = 20 + (nameLength || 3) * 7
@@ -45,10 +43,6 @@ export function getNodeOutputOnPos(
   }
 }
 
-/**
- * Returns the input slot index if the given position (in graph space) is on top of a node input slot.
- * A helper function - originally on the prototype of LGraphCanvas.
- */
 export function isOverNodeInput(
   node: LGraphNode,
   canvasx: number,
@@ -65,10 +59,6 @@ export function isOverNodeInput(
   return result.index
 }
 
-/**
- * Returns the output slot index if the given position (in graph space) is on top of a node output slot.
- * A helper function - originally on the prototype of LGraphCanvas.
- */
 export function isOverNodeOutput(
   node: LGraphNode,
   canvasx: number,

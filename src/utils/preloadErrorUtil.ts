@@ -42,7 +42,6 @@ function detectFileType(url: string): PreloadFileType {
   const ext = pathname.split('.').pop()?.toLowerCase()
   if (!ext) return 'unknown'
 
-  // Strip query params from extension
   const cleanExt = ext.split('?')[0]
 
   if (cleanExt === 'js' || cleanExt === 'mjs') return 'js'
@@ -57,9 +56,7 @@ function extractChunkName(url: string): string | null {
   const filename = pathname.split('/').pop()
   if (!filename) return null
 
-  // Strip extension
   const nameWithoutExt = filename.replace(/\.[^.]+$/, '')
-  // Strip hash suffix (e.g. "vendor-vue-core-abc123" -> "vendor-vue-core")
   const withoutHash = nameWithoutExt.replace(/-[a-f0-9]{6,}$/, '')
   return withoutHash || null
 }
@@ -88,7 +85,6 @@ export function parsePreloadError(error: unknown): PreloadErrorInfo {
 
 const APP_CHUNK_PATH_RE = /(^|\/)assets\/[^/]+$/
 
-/** Returns whether the preload failure is a first-party bundled JS chunk. */
 export function isAppChunkLoadFailure(
   info: PreloadErrorInfo,
   pageUrl: string = window.location.href

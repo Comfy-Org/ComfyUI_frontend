@@ -27,14 +27,11 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
   const packs = ref<SkillPack[]>([])
   const loading = ref(false)
   const hasLoaded = ref(false)
-  // CRUD can populate a partial cache; only a full listing proves absence.
-  // Refreshes keep the last confirmation until a response replaces it.
   const catalogConfirmed = ref(false)
   const loadFailed = ref(false)
   const loadFailureReason = ref<string>()
   const catalogUnavailable = ref(false)
   const flagsEnabled = ref(false)
-  // Disabled backend gates answer 404, independently of PostHog flags.
   const routesAvailable = ref(true)
 
   const agentHosted = computed(isComfyAgentReady)
@@ -116,7 +113,6 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
           posthog.isFeatureEnabled(SKILL_PACKS_FLAG) === true
       }
       posthog.onFeatureFlags((_flags, _variants, context) => {
-        // Ignore failed flag deliveries.
         if (context?.errorsLoading) return
         sync()
       })
@@ -168,8 +164,6 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     )
   }
 
-  // Syncs first: a backend change has no reactive source, so a response may be
-  // the first to notice it and must move the store to the new scope.
   function isSuperseded(generation: number, requestScope: string): boolean {
     return !isCurrentScope(requestScope) || generation !== fetchGeneration
   }
@@ -257,7 +251,6 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     await fetchPacks().catch(reportFetchFailure)
   }
 
-  // Lists after any in-flight request, so the result covers earlier changes.
   async function refreshPacksInBackground(): Promise<void> {
     syncScope()
     const requestScope = scope.value

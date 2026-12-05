@@ -31,7 +31,6 @@ export const useMissingNodesErrorStore = defineStore(
   () => {
     const missingNodesError = ref<MissingNodesError | null>(null)
 
-    /** Error to display; `null` while the missing nodes warning is off. */
     const visibleMissingNodesError = computed(() =>
       isMissingWarningVisible('nodes') ? missingNodesError.value : null
     )
@@ -53,7 +52,6 @@ export const useMissingNodesErrorStore = defineStore(
       }
     }
 
-    /** Set missing node types. Returns true if the Errors tab and the missing nodes warning are enabled and types were set. */
     function surfaceMissingNodes(types: MissingNodeType[]): boolean {
       setMissingNodeTypes(types)
       return (
@@ -100,12 +98,6 @@ export const useMissingNodesErrorStore = defineStore(
       () => visibleMissingNodesError.value?.nodeTypes.length ?? 0
     )
 
-    /**
-     * Set of all execution ID prefixes derived from missing node execution IDs,
-     * including the missing nodes themselves.
-     *
-     * Example: missing node at "65:70:63" → Set { "65", "65:70", "65:70:63" }
-     */
     const missingAncestorExecutionIds = computed<Set<NodeExecutionId>>(() => {
       const ids = new Set<NodeExecutionId>()
       const error = visibleMissingNodesError.value
@@ -122,7 +114,6 @@ export const useMissingNodesErrorStore = defineStore(
       return ids
     })
 
-    /** True if the node has a missing node inside it at any nesting depth. */
     function isContainerWithMissingNode(node: LGraphNode): boolean {
       if (!useApp().isGraphReady) return false
       const execId = getExecutionIdByNode(useApp().rootGraph, node)

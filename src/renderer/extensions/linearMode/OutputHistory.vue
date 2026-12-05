@@ -149,9 +149,6 @@ function doEmit() {
 
 watchEffect(doEmit)
 
-// On load or workflow tab switch, select the most recent item.
-// Prefer in-progress items for this workflow, then history, skipping
-// the global pending slot which may belong to another workflow.
 watch(
   () => workflowStore.activeWorkflow?.path,
   (path) => {
@@ -168,7 +165,6 @@ watch(
   { immediate: true }
 )
 
-// Keep history selection stable on media changes
 watch(
   () => toValue(outputs.items),
   (newAssets, oldAssets) => {
@@ -198,7 +194,6 @@ watch(
 
 const outputsRef = useTemplateRef('outputsRef')
 
-// Track scrollWidth so we can compensate when items are prepended on the left.
 let lastScrollWidth = 0
 useResizeObserver(outputsRef, () => {
   lastScrollWidth = outputsRef.value?.scrollWidth ?? 0

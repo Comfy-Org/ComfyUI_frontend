@@ -10,9 +10,6 @@ import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
 
-// The mocked module factory throws, so the dynamic import itself rejects -
-// the chunk-load failure path, distinct from a runtime error inside a
-// resolved panel (covered in DockedAgentPanel.test.ts).
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), () => {
   throw new Error('agent panel chunk failed to load')
 })
@@ -33,8 +30,6 @@ describe('DockedAgentPanel chunk-load failure', () => {
       locale: 'en',
       messages: { en: enMessages }
     })
-    // The re-thrown loader error reaches the app handler by design; the
-    // stub keeps the test log clean without suppressing the contract.
     render(DockedAgentPanel, {
       global: { plugins: [i18n], config: { errorHandler: () => {} } }
     })

@@ -14,16 +14,9 @@ export const PARTNER_NODE_TOKEN = 'partner-node-token'
 interface HostPartnerNodeTraffic {
   mints: Request[]
   revokes: Request[]
-  /** Answers partner-node mints with this status instead of a token. */
   failMintsWith: (status: number) => void
 }
 
-/**
- * Boots Local with a signed-in host session (the Desktop bridge on
- * `window.__comfyDesktop2.Auth`) scoped to `HOST_WORKSPACE_ID`, the
- * `partner_node_token` flag on, and the partner-node mint and revoke routes
- * answered and recorded.
- */
 export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
   hostPartnerNode: HostPartnerNodeTraffic
 }>({

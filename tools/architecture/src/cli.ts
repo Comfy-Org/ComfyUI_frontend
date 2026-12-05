@@ -168,7 +168,6 @@ function formatAnnotations({ errors, warnings }: ArchitectureReport): string {
   ].join('')
 }
 
-/** Renders a report as plain text, GitHub Actions annotations, or a Markdown PR report section. */
 export function formatReport(
   report: ArchitectureReport,
   format: 'text' | 'github' | 'markdown'
@@ -208,7 +207,6 @@ function parseOptions(args: string[]): Outcome<CliOptions> {
   return { ok: true, value: { mode: modes[0], reportFile: values.report } }
 }
 
-/** Runs the CLI and returns its exit code. */
 export function main(args: string[], repositoryRoot: string): number {
   const format = process.env.GITHUB_ACTIONS === 'true' ? 'github' : 'text'
   const options = parseOptions(args)

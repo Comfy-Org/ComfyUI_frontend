@@ -49,15 +49,11 @@ import { useDialogStore } from '@/stores/dialogStore'
 const INITIAL_INTERVAL_MS = 1000
 const MAX_INTERVAL_MS = 8000
 const ACTION_REQUIRED_INTERVAL_MS = 30_000
-// Twenty turns of the backend's 3 s PaymentIntent status cache.
 const ACTION_DISCOVERY_WINDOW_MS = 60_000
 const BACKOFF_MULTIPLIER = 1.5
 const TIMEOUT_MS = 120_000
 const SUBSCRIPTION_ACTION_DISCOVERY_TIMEOUT_MS = 5 * 60_000
 const AUTHENTICATION_TIMEOUT_MS = 23 * 60 * 60_000
-// Failure reason for a checkout the user replaced by picking a different plan
-// mid-flow. The operation is terminal-failed only because it never completed —
-// its replacement is proceeding normally, so there is nothing to report.
 const CHECKOUT_SUPERSEDED_REASON = 'checkout_superseded'
 const FAILURE_DETAIL_CODES: [string, string[]][] = [
   ['billingOperation.insufficientFundsDetail', ['insufficient_funds']],
@@ -126,7 +122,6 @@ const FAILURE_DETAIL_KEYS = new Map(
   )
 )
 
-// The poller adopts only operations the legacy rail issued; the SDK rail settles its own.
 function trackLegacyBillingEvent(event: BillingTelemetryEvent) {
   useTelemetry()?.trackBillingEvent({ ...event, billing_client: 'legacy' })
 }
@@ -151,11 +146,6 @@ export interface StartOperationMetadata {
   cycle?: BillingCycle
   checkoutType?: SubscriptionCheckoutType
   paymentIntentSource?: PaymentIntentSource
-  /**
-   * Adopted from a status read rather than started by the customer here. The
-   * read names the operation but not what it waits on, so without a served
-   * link it is announced by its first status, never before it.
-   */
   resumed?: boolean
   paymentMethodUrl?: string
   downgradeToPersonal?: {
@@ -164,14 +154,6 @@ export interface StartOperationMetadata {
     targetTier?: TierKey
     startedAt: number
   }
-  /**
-   * The timestamp the caller used for its own canonical `started` telemetry
-   * event (i.e. before the initiating subscribe/top-up/cancel API call), so
-   * `duration_ms` on the poller's terminal events spans the full emitted
-   * lifecycle instead of just the poll-observation window. Defaults to
-   * `Date.now()` (poll-start time) when the caller has no such timestamp,
-   * e.g. recovering a pending operation on page load.
-   */
   attemptStartedAt?: number
 }
 
@@ -190,27 +172,14 @@ interface BillingOperation {
   isAuthenticating: boolean
   canRetryAuthentication: boolean
   authenticationRequiredSeen: boolean
-  // Latches once the server has reported a phase blocked on the customer. The
-  // phase itself moves on — an invoice being finalised reports in_progress —
-  // and elapsed time is counted from the start, so re-reading it would measure
-  // the whole parked wait against the short budget the moment it advances.
   blockedOnCustomerSeen: boolean
   workspaceId: string | null
   tier?: SubscriptionCheckoutTier
   cycle?: BillingCycle
   checkoutType?: SubscriptionCheckoutType
   paymentIntentSource?: PaymentIntentSource
-  // Last phase the server reported for a pending operation. The phases
-  // isBlockedOnCustomerPhase names will not advance until the customer acts, so
-  // a dialog should offer them a way back rather than keep waiting. Null while
-  // unknown — the field is optional in the contract, and absent is explicitly
-  // no claim, never an implied in_progress.
   phase: BillingOperationPhase | null
   downgradeToPersonal?: StartOperationMetadata['downgradeToPersonal']
-  // Set when the customer walked away from this operation in the UI (e.g.
-  // "Start over" after a failed challenge). The operation itself is not
-  // over — only the server decides that — so it keeps polling and can still
-  // resolve normally; this only hides it from the selectors a dialog reads.
   dismissed: boolean
 }
 
@@ -218,7 +187,6 @@ type TerminalResolver = (operation: BillingOperation) => void
 
 interface FailureRecovery {
   readonly action?: BillingRecoveryAction
-  // The contract's authority on whether starting another operation can succeed.
   readonly retryable?: boolean
 }
 
@@ -291,9 +259,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     return operations.value.get(opId)
   }
 
-  // An operation parked on a bank challenge is waiting on the customer, not on
-  // us, so it must not keep announcing "processing" — that reads as "nothing to
-  // do here" next to the verification prompt the same state renders.
   function syncProgressToast(
     opId: string,
     type: PaymentOperationType,
@@ -348,8 +313,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     )
   }
 
-  // The action URL is the last field a read applies, so an operation awaiting
-  // its first read is announced here by what that read found.
   function syncProgressToastAfterRead(
     before: BillingOperation,
     after: BillingOperation
@@ -588,11 +551,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     }
   }
 
-  // The slow cadence is for an operation parked on the customer: a challenge
-  // to complete elsewhere, or a failed attempt awaiting their retry. Once this
-  // tab's own challenge completes, the state reads processing and nothing
-  // waits on the customer anymore — holding the slow cadence there left a
-  // settled payment spinning for half a minute.
   function isWaitingOnCustomer(operation: BillingOperation): boolean {
     return (
       isBlockedOnCustomerPhase(operation.phase) ||
@@ -603,11 +561,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     )
   }
 
-  // Parked straight away only while the customer can act here. The server can
-  // report a blocked phase and a client secret before its cached
-  // authentication_state catches up, so an actionless wait keeps the backoff
-  // for the discovery window. Past it the action is not coming to this tab (a
-  // member without billing permission, embedded checkout off) and it parks.
   function isParkedAwaitingCustomer(
     operation: BillingOperation,
     waitedWithoutActionMs: number
@@ -637,9 +590,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
   function scheduleNextPoll(opId: string) {
     const operation = operations.value.get(opId)
     if (!operation || operation.status !== 'pending') return
-    // One chain per operation: an explicit retry polls immediately while a
-    // scheduled poll may still be armed, and two chains would double the
-    // request rate and race each other's state writes.
     pausePolling(opId)
     const nextInterval = isParkedAwaitingCustomer(
       operation,
@@ -903,9 +853,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
 
     const superseded = errorMessage === CHECKOUT_SUPERSEDED_REASON
     const defaultMessage = failureMessage(operation.type)
-    // A recovery action describes a card the customer must re-present. An
-    // operation that never charges one — a cancellation, a downgrade — cannot
-    // be recovered that way whatever the server reports.
     const chargesACard =
       isPaymentOperation(operation.type) && !operation.downgradeToPersonal
     const detail = billingFailureDetail(
@@ -1139,15 +1086,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     resolveTerminal(opId)
   }
 
-  /**
-   * No caught JS error here — only the backend's free-form `error_message`, if
-   * any. `cancel` and zero-payment operations (e.g. downgrade-to-personal,
-   * which removes members / changes tier but never touches a card) can't be a
-   * provider decline, so they're always an api rejection. For payment-bearing
-   * `subscription`/`topup` polls, a message naming a connectivity/system
-   * failure isn't a decline either; only fall back to `provider_decline` when
-   * the backend gave no more specific signal.
-   */
   function categorizePollFailure(
     type: OperationType,
     errorMessage: string | null,
@@ -1264,13 +1202,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     terminalPromises.delete(opId)
   }
 
-  // Unlike clearOperation, this keeps the operation live: polling continues
-  // and a late success or failure still resolves normally. It only removes
-  // the operation from the selectors a dialog reads, since whether the
-  // customer wants to see it is a view concern — whether it is over is not.
-  // A server-side cancel (BE-10064/BE-11559) would let a dismissal actually
-  // end the operation instead of merely hiding it; call that here once it
-  // exists.
   function dismissOperation(opId: string) {
     updateOperation(opId, { dismissed: true })
   }

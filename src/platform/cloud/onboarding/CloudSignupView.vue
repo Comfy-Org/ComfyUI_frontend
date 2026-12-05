@@ -152,8 +152,6 @@ const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   ) {
     await onAuthSuccess()
   } else {
-    // Signup failed while the form is still mounted: re-arm the single-use
-    // Turnstile token so the next attempt sends a fresh one.
     signUpForm.value?.resetTurnstile()
   }
 }

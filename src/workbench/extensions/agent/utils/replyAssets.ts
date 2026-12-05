@@ -50,10 +50,6 @@ function parseUrl(href: string, base?: string): URL | null {
   }
 }
 
-/**
- * Moves a loopback ComfyUI media URL onto the page's API route and returns any
- * other URL unchanged.
- */
 export function resolveAgentAssetUrl(href: string): string {
   const url =
     parseUrl(href) ??
@@ -431,10 +427,6 @@ function flushAssetRun(acc: ParagraphAccumulator): void {
   acc.runScan = { assets: [], previewSingleImage: false }
 }
 
-/**
- * Extracts assets from a paragraph or list when every line/item is a bare or
- * short-labeled media link.
- */
 export function tokenReplyAssets(token: Token): ReplyAsset[] | null {
   if (token.type === 'paragraph') {
     const scan = scanInline(token.tokens)
@@ -455,10 +447,6 @@ export function tokenReplyAssets(token: Token): ReplyAsset[] | null {
   return combined.assets.length ? selectAssets(combined) : null
 }
 
-/**
- * Splits a paragraph into prose and previewable asset runs when any line run
- * qualifies as an inline preview.
- */
 export function splitReplyParagraph(token: Token): ReplyTokenPart[] | null {
   if (token.type !== 'paragraph') return null
   const lines = splitInlineLines(token.tokens)

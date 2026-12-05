@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test'
 
-/** Makes the named storage property reads throw `SecurityError` from the next navigation on. */
 export async function denyWebStorage(
   page: Page,
   properties: readonly StorageProperty[] = ['localStorage', 'sessionStorage']
@@ -22,7 +21,6 @@ export async function denyWebStorage(
 
 type StorageProperty = 'localStorage' | 'sessionStorage'
 
-/** True when every named storage property read throws, i.e. the denial is in force. */
 export async function webStorageIsDenied(
   page: Page,
   properties: readonly StorageProperty[] = ['localStorage', 'sessionStorage']

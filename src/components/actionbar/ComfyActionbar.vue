@@ -91,11 +91,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import ComfyRunButton from './ComfyRunButton/ComfyRunButton.vue'
 
 const { dockedProgressContainer, queueOverlayExpanded = false } = defineProps<{
-  /**
-   * Element the inline run-progress bar is teleported into while the actionbar
-   * is docked. Must be the bordered actionbar card, not the inner button row —
-   * the bar is `absolute inset-0` and sits flush with its container's bottom.
-   */
   dockedProgressContainer?: HTMLElement | null
   queueOverlayExpanded?: boolean
 }>()
@@ -126,7 +121,6 @@ const { x, y, style, isDragging } = useDraggable(panelRef, {
   containerElement: document.body
 })
 
-// Update storedPosition when x or y changes
 watchDebounced(
   [x, y],
   ([newX, newY]) => {
@@ -135,7 +129,6 @@ watchDebounced(
   { debounce: 300 }
 )
 
-// Set initial position to bottom center
 const setInitialPosition = () => {
   const panel = panelRef.value
   if (panel) {
@@ -148,16 +141,13 @@ const setInitialPosition = () => {
       return
     }
 
-    // Check if stored position exists and is within bounds
     if (storedPosition.value.x !== 0 || storedPosition.value.y !== 0) {
-      // Ensure stored position is within screen bounds
       x.value = clamp(storedPosition.value.x, 0, screenWidth - menuWidth)
       y.value = clamp(storedPosition.value.y, 0, screenHeight - menuHeight)
       captureLastDragState()
       return
     }
 
-    // If no stored position or current position, set to bottom center
     if (x.value === 0 && y.value === 0) {
       x.value = clamp((screenWidth - menuWidth) / 2, 0, screenWidth - menuWidth)
       y.value = clamp(
@@ -170,8 +160,6 @@ const setInitialPosition = () => {
   }
 }
 
-//The ComfyRunButton is a dynamic import. Which means it will not be loaded onMount in this component.
-//So we must use suspense resolve to ensure that is has loaded and updated the DOM before calling setInitialPosition()
 async function comfyRunButtonResolved() {
   await nextTick()
   setInitialPosition()
@@ -183,9 +171,6 @@ watch(visible, async (newVisible) => {
   }
 })
 
-/**
- * Track run button handle drag start using mousedown on the drag handle.
- */
 useEventListener(dragHandleRef, 'mousedown', () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'actionbar_run_handle_drag_start',
@@ -211,7 +196,6 @@ watch(
   isDragging,
   (newIsDragging) => {
     if (!newIsDragging) {
-      // Stop dragging
       captureLastDragState()
     }
   },
@@ -226,7 +210,6 @@ const adjustMenuPosition = () => {
     const menuWidth = panel.offsetWidth
     const menuHeight = panel.offsetHeight
 
-    // Calculate distances to all edges
     const distanceLeft = lastDragState.value.x
     const distanceRight =
       lastDragState.value.windowWidth - (lastDragState.value.x + menuWidth)
@@ -234,7 +217,6 @@ const adjustMenuPosition = () => {
     const distanceBottom =
       lastDragState.value.windowHeight - (lastDragState.value.y + menuHeight)
 
-    // Find the smallest distance to determine which edge to anchor to
     const distances = [
       { edge: 'left', distance: distanceLeft },
       { edge: 'right', distance: distanceRight },
@@ -245,29 +227,25 @@ const adjustMenuPosition = () => {
       curr.distance < min.distance ? curr : min
     )
 
-    // Calculate vertical position as a percentage of screen height
     const verticalRatio =
       lastDragState.value.y / lastDragState.value.windowHeight
     const horizontalRatio =
       lastDragState.value.x / lastDragState.value.windowWidth
 
-    // Apply positioning based on closest edge
     if (closestEdge.edge === 'left') {
-      x.value = closestEdge.distance // Maintain exact distance from left
+      x.value = closestEdge.distance
       y.value = verticalRatio * screenHeight
     } else if (closestEdge.edge === 'right') {
-      x.value = screenWidth - menuWidth - closestEdge.distance // Maintain exact distance from right
+      x.value = screenWidth - menuWidth - closestEdge.distance
       y.value = verticalRatio * screenHeight
     } else if (closestEdge.edge === 'top') {
       x.value = horizontalRatio * screenWidth
-      y.value = closestEdge.distance // Maintain exact distance from top
+      y.value = closestEdge.distance
     } else {
-      // bottom
       x.value = horizontalRatio * screenWidth
-      y.value = screenHeight - menuHeight - closestEdge.distance // Maintain exact distance from bottom
+      y.value = screenHeight - menuHeight - closestEdge.distance
     }
 
-    // Ensure the menu stays within the screen bounds
     x.value = clamp(x.value, 0, screenWidth - menuWidth)
     y.value = clamp(y.value, 0, screenHeight - menuHeight)
   }
@@ -284,10 +262,8 @@ function keepFloatingPanelOnScreen() {
 
 useResizeObserver(panelRef, keepFloatingPanelOnScreen)
 
-// Drop zone state
 const isMouseOverDropZone = ref(false)
 
-// Mouse event handlers for self-contained drop zone
 const onMouseEnterDropZone = () => {
   if (isDragging.value) {
     isMouseOverDropZone.value = true
@@ -322,19 +298,15 @@ watch(
   { immediate: true }
 )
 
-// Handle drag state changes
 watch(isDragging, (dragging) => {
   if (dragging) {
-    // Starting to drag - undock if docked
     if (isDocked.value) {
       isDocked.value = false
     }
   } else {
-    // Stopped dragging - dock if mouse is over drop zone
     if (isMouseOverDropZone.value) {
       isDocked.value = true
     }
-    // Reset drop zone state
     isMouseOverDropZone.value = false
   }
 })

@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 
-/** Whether the custom deployment dialog already opened on its own on this page. */
 export const useCustomDeploymentOfferStore = defineStore(
   'customDeploymentOffer',
   () => {

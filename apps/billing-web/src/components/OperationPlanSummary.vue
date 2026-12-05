@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import type { OperationPlanLabel } from '@/checkout/operationPlan'
 
-/**
- * A recovered payment's plan as the server reports it. Renders nothing while
- * no recovered payment is shown, so a step's own summary stands.
- */
 const { recovered } = defineProps<{
   recovered?: { readonly label?: OperationPlanLabel }
 }>()

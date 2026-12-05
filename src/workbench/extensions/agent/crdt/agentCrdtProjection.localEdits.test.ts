@@ -26,8 +26,6 @@ class TestSource extends LGraphNode {
   }
 }
 
-// Registered by the frontend only, absent from the catalog: the footing a
-// Get/Set node from a custom-node pack stands on.
 class TestNote extends LGraphNode {
   static override title = 'Note'
   constructor() {
@@ -56,7 +54,6 @@ function createRegisteredNode(type: string): LGraphNode {
   return node
 }
 
-/** The saved workflow the Agent bound to, as the user left it. */
 function buildLiveGraph() {
   const graph = new LGraph()
   const source = createRegisteredNode('TestSource')
@@ -76,12 +73,6 @@ function nodeIds(graph: LGraph) {
   }
 }
 
-/**
- * A follower bound to the doc minted from the graph's own save. `tabReturn`
- * does what leaving the workflow tab and coming back does to the follower:
- * bind again over the same doc, apply anything collected meanwhile, and
- * deliver the host's catch-up for the follower's state vector.
- */
 function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
@@ -103,19 +94,13 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
   projection.bind(WORKFLOW_ID, follower)
   deliver(Y.encodeStateAsUpdate(host))
 
-  /** The host applies the ops and echoes the delta, as the relay fans it out. */
   const hostApplies = (ops: Op[], applied = true): void => {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
     deliver(Y.encodeStateAsUpdate(host, before), applied)
   }
-  /** The host refuses the ops; the projection reverts what they claimed. */
   const hostRejects = (ops: Op[]) => projection.revertRejected(WORKFLOW_ID, ops)
-  /**
-   * The host applies this tab's own ops and echoes them; the follower drops
-   * the echo, as `useAgentCrdtFollower` does for its own actor.
-   */
   const hostEchoes = (ops: Op[]): void => {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
@@ -151,7 +136,6 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
 
 let stampClock = 1
 
-/** Each op carries a later stamp than the last, as a live host hands them out. */
 function setStepsOp(node: LGraphNode, value: number, actor = HUMAN_ACTOR): Op {
   return {
     op: 'set_widget',

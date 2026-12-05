@@ -12,20 +12,6 @@ import { resultItemType } from './resultItemTypeSchema'
 
 export type JobId = string
 
-/**
- * Core's OpenAPI defines no websocket frame schemas. It documents that
- * `workflow_metadata` is echoed onto every JSON frame carrying a `prompt_id`,
- * so this field is the request contract read back rather than a separate one.
- *
- * What transfers from the spec is the map's VALUE type, not the map: core types
- * `workflow_metadata` as an arbitrary string map, and the frame carries that
- * map's contents merged into the frame object. So a `Pick` or `Partial` of the
- * map would describe the wrong shape here even though it would compile.
- *
- * The generated package is bundled into the published declarations by
- * `tsconfig.types.json`, so this reference is inlined rather than emitted as an
- * import of a private package that an external consumer could not resolve.
- */
 type StampedWorkflowId = { workflow_id?: PromptWorkflowMetadata[string] }
 
 export const zResultItem = z.object({
@@ -37,8 +23,6 @@ export const zResultItem = z.object({
   preview_id: z.string().optional()
 })
 export type ResultItem = z.infer<typeof zResultItem>
-// Uses .passthrough() because custom nodes can output arbitrary keys.
-// See docs/adr/NODE-OUTPUTS-0007-output-passthrough-for-extensible-nodes.md
 const zOutputs = z
   .object({
     audio: z.array(zResultItem).optional(),
@@ -140,7 +124,6 @@ const zRelayedNodeError = z
   })
   .catch({ class_type: '', dependent_outputs: [], errors: [] })
 
-/** Relayed `node_errors` with every node kept and each part outside the contract emptied. */
 export const zRelayedNodeErrors = z.record(
   z.string(),
   zRelayedNodeError

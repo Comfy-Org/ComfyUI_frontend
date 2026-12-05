@@ -18,7 +18,6 @@
       data-testid="filter-chips-scroll"
       class="flex min-w-0 flex-1 items-center gap-2.5 overflow-x-auto pr-3"
     >
-      <!-- Category filter buttons -->
       <button
         v-for="btn in categoryButtons"
         :key="btn.id"
@@ -33,7 +32,6 @@
 
       <div class="h-5 w-px shrink-0 bg-border/50" />
 
-      <!-- Type filter popovers (Input / Output) -->
       <NodeSearchTypeFilterPopover
         v-for="tf in typeFilters"
         :key="tf.chip.key"

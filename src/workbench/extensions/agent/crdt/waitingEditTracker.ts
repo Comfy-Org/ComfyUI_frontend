@@ -10,12 +10,7 @@ interface WaitingEditTrackerOptions {
 }
 
 export interface WaitingEditTracker {
-  /**
-   * Workflows that have held unacknowledged hand edits, with no acknowledgement
-   * in between, for longer than the threshold.
-   */
   readonly waiting: Readonly<Ref<ReadonlySet<string>>>
-  /** Replace the set of workflows that currently hold unacknowledged hand edits. */
   update(pendingWorkflowIds: Iterable<string>): void
   acknowledged(workflowId: string): void
   destroy(): void

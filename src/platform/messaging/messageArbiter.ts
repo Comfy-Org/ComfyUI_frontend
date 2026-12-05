@@ -34,7 +34,6 @@ type MessageSource = 'pushed' | 'user_started' | 'follow_up'
 type MessageForm = 'dialog' | 'card' | 'tour' | 'banner'
 
 export interface MessageEnvelope {
-  /** Stable identity. A text edit keeps it and bumps `version`. */
   id: string
   version: number
   class: MessageClass
@@ -43,24 +42,17 @@ export interface MessageEnvelope {
   owner?: string
   startsAt?: number
   endsAt?: number
-  /** The kill switch, already resolved for this client. */
   switchedOff: boolean
-  /** The audience check, already resolved for this user. */
   forUser: boolean
-  /** An older message this one replaces; the old one is withdrawn. */
   replaces?: string
-  /** A PM move-up, which always carries its own end. */
   boostedUntil?: number
-  /** Beta or nightly feedback that may use the tester allowance. */
   testerFeedback?: boolean
 }
 
 export interface MessageExposure {
-  /** Done for good: dismissed, answered, actioned or shown out. */
   done: boolean
   showings: number
   snoozedUntil?: number
-  /** A critical message closed this session; it returns next session. */
   closedThisSession?: boolean
 }
 
@@ -70,25 +62,20 @@ export interface ArbiterInput {
   now: number
   moment: Moment
   user: {
-    /** First session of a new user: onboarding only. */
     firstSession: boolean
     signedUpAt?: number
     tester: boolean
   }
-  /** Things on screen that are not pushed messages. */
   screen: {
     dialogOpen: boolean
     unresolvedError: boolean
-    /** An onboarding tour or feature onboarding is running. */
     onboardingRunning: boolean
   }
   budget: {
     pushedToday: boolean
     testerPushToday: boolean
-    /** An account message already asked the user to pay today. */
     payAskToday: boolean
   }
-  /** When a message of each class last showed. */
   lastShownAt: Partial<Record<MessageClass, number>>
   exposure: Readonly<Partial<Record<string, MessageExposure>>>
   candidates: readonly MessageEnvelope[]
@@ -125,7 +112,6 @@ export interface ArbiterOutcome {
 
 export interface ArbiterDecision {
   outcomes: Record<string, ArbiterOutcome>
-  /** The one pushed message that gets the slot, if any. */
   pushedSlot: string | null
 }
 
@@ -374,10 +360,6 @@ function collectSupersededIds(
   return new Set(live.filter((m) => m.id !== newest?.id).map((m) => m.id))
 }
 
-/**
- * Decides every candidate for one moment. A repeated ID after the first is
- * ignored.
- */
 export function decideMessages(input: ArbiterInput): ArbiterDecision {
   const outcomes = new Map<string, ArbiterOutcome>()
   const candidates = uniqBy(input.candidates, (m) => m.id)
@@ -415,10 +397,6 @@ export function decideMessages(input: ArbiterInput): ArbiterDecision {
   }
 }
 
-/**
- * Merges install state into account state at sign-in. The stricter value
- * wins: done stays done, showings never go down, the later snooze holds.
- */
 export function mergeExposure(
   account: MessageExposure | undefined,
   install: MessageExposure | undefined

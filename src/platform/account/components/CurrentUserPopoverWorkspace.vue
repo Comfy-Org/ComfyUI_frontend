@@ -1,7 +1,5 @@
-<!-- A popover that shows current user information and actions -->
 <template>
   <div data-testid="current-user-popover" class="current-user-popover p-2">
-    <!-- User Info Section -->
     <div class="mb-4 flex flex-col items-center px-0 py-3">
       <UserAvatar
         :label="$t('auth.login.userAvatar')"
@@ -11,7 +9,6 @@
         size="large"
       />
 
-      <!-- User Details -->
       <h3 class="my-0 mb-1 truncate text-base font-bold text-foreground">
         {{ userDisplayName || $t('g.user') }}
       </h3>
@@ -20,11 +17,7 @@
       </p>
     </div>
 
-    <!-- Workspace Selector -->
     <div v-if="!accountActionsOnly" class="relative">
-      <!-- An API-key session is bound to one server-resolved workspace, and a
-           Desktop build without workspace switching fixes the host session's;
-           neither exposes discovery or switching -->
       <div
         v-if="isApiKeyLogin || isDesktopHostWorkspaceFixed"
         class="flex w-full items-center gap-2 rounded-lg px-4 py-2"
@@ -77,8 +70,6 @@
     </div>
 
     <CreateProjectButton v-if="!accountActionsOnly" class="mx-4 mb-2" />
-
-    <!-- Credits Section -->
 
     <div v-if="!accountActionsOnly" class="flex items-center gap-2 px-4 py-2">
       <i class="icon-[lucide--coins] text-sm text-credit" />
@@ -207,7 +198,6 @@
       }}</span>
     </button>
 
-    <!-- Partner Nodes Pricing (always shown) -->
     <div
       v-if="!accountActionsOnly"
       class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm hover:bg-accent"
@@ -222,7 +212,6 @@
 
     <div v-if="!accountActionsOnly" class="mx-0 my-2 border-t" />
 
-    <!-- Workspace Settings (always shown) -->
     <div
       v-if="!accountActionsOnly"
       class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm hover:bg-accent"
@@ -235,7 +224,6 @@
       }}</span>
     </div>
 
-    <!-- Account Settings (always shown) -->
     <div
       class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm hover:bg-accent"
       data-testid="user-settings-menu-item"
@@ -249,7 +237,6 @@
 
     <div class="mx-0 my-2 border-t" />
 
-    <!-- Logout (always shown) -->
     <div
       class="flex cursor-pointer items-center gap-2 px-4 py-2 text-sm hover:bg-accent"
       data-testid="logout-menu-item"
@@ -383,7 +370,6 @@ const isLoadingBalance = isLoading
 const displayedCredits = computed(() => {
   if (initState.value !== 'ready') return ''
 
-  // API field is named _micros but contains cents (naming inconsistency)
   const cents =
     balance.value?.effectiveBalanceMicros ?? balance.value?.amountMicros ?? 0
   return formatCreditsFromCents({
@@ -397,9 +383,6 @@ const displayedCredits = computed(() => {
 })
 
 const showPlansAndPricing = canOpenPricingSurface
-// Subscribing is a Cloud-only concept: Local users manage plan/credits
-// through settings instead (see showLocalPlansAndCredits below), regardless
-// of subscription status.
 const showLocalPlansAndCredits = computed(
   () => !isCloud && permissions.value.canManageSubscription
 )
@@ -437,13 +420,6 @@ const handleOpenWorkspaceSettings = () => {
   emit('close')
 }
 
-/**
- * Plan selection stays in the app: billing-web's `/v1/pricing` has no
- * personal/team tabs, cycle toggle, or credit slider (G7), and a per-credit
- * Team plan 400s there (FE-2642). Only checkout hands off to billing-web,
- * from inside the table (`useSubscriptionCheckout`'s `handleSubscribeClick`
- * / `handleSubscribeTeamClick`).
- */
 const handleOpenPlansAndPricing = () => {
   subscriptionDialog.showPricingTable({ reason: 'avatar_menu_plans' })
   emit('close')

@@ -299,9 +299,6 @@ export function useMembersPanel() {
     return sortMembers(searched, userEmail.value ?? null, originalOwnerId.value)
   })
 
-  // Built once per member list rather than per row on every render, so an
-  // unrelated re-render (e.g. typing in the search box) doesn't rebuild every
-  // row's menu and churn MemberListItem's props.
   const memberMenus = computed(
     () => new Map(filteredMembers.value.map((m) => [m.id, memberMenuItems(m)]))
   )

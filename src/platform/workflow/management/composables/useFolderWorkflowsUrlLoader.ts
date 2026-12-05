@@ -29,20 +29,6 @@ function isFolderName(value: unknown): value is string {
   )
 }
 
-/**
- * Opens the saved workflows of the folder a link names:
- * `?workflows=<folder>` opens every `.json` directly in `workflows/<folder>/`
- * as a tab, in natural name order, with the first in front. A tab already
- * open is reused and keeps its place, so the folder's tabs may sit among
- * tabs that were open before. A folder name that is not one path segment, a
- * repeated or bare param (which the preserved-query tracker stashes joined
- * with `,`), or a folder with no workflows, opens nothing. If the first
- * workflow fails to open, the tabs are left as they were. The param survives
- * the sign-in and onboarding redirects through the preserved-query stash. It
- * is then dropped, stash included, except while a Cloud deployment link (in
- * the URL or its own stash) is still to pick, since that pick reloads the page
- * and the boot after it opens the folder again.
- */
 export function useFolderWorkflowsUrlLoader() {
   const route = useRoute()
   const router = useRouter()
@@ -107,10 +93,6 @@ export function useFolderWorkflowsUrlLoader() {
     void router.replace({ query })
   }
 
-  /**
-   * Opens the linked folder's workflows. Resolves true when one of them is
-   * now the active workflow.
-   */
   async function openFolderWorkflowsFromUrl(): Promise<boolean> {
     const query = linkQuery()
     if (!('workflows' in query)) return false

@@ -36,7 +36,6 @@ interface WorkflowServiceAccess {
 
 let useWorkflowService: () => WorkflowServiceAccess
 
-/** Called by `workflowService` when it loads; it imports this store. */
 export function provideWorkflowService(
   useService: () => WorkflowServiceAccess
 ): void {
@@ -50,11 +49,6 @@ interface NavigationEntry {
   readonly hostId?: NodeId
 }
 
-/**
- * Stores the current subgraph navigation state; a stack representing subgraph
- * navigation history from the root graph to the subgraph that is currently
- * open.
- */
 export const useSubgraphNavigationStore = defineStore(
   'subgraphNavigation',
   () => {
@@ -64,31 +58,20 @@ export const useSubgraphNavigationStore = defineStore(
     const router = useRouter()
     const routeHash = useRouteHash()
 
-    /** The currently opened subgraph. */
     const activeSubgraph = shallowRef<Subgraph>()
 
     const entries = shallowRef<readonly NavigationEntry[]>([])
 
-    /** LRU cache for viewport states. Key: `workflowPath:graphId` */
     const viewportCache = new QuickLRU<string, DragAndScaleState>({
       maxSize: VIEWPORT_CACHE_MAX_SIZE
     })
 
-    /** Get the ID of the root graph for the currently active workflow. */
     const getCurrentRootGraphId = () => {
       return canvasStore.canvas?.graph?.rootGraph.id ?? 'root'
     }
 
-    /**
-     * Set by saveCurrentViewport() (called from beforeLoadNewGraph) to
-     * prevent onNavigated from re-saving a stale viewport during the
-     * workflow switch transition. Uses setTimeout instead of rAF so the
-     * flag resets even when the tab is backgrounded.
-     */
     let isWorkflowSwitching = false
-    // ── Helpers ──────────────────────────────────────────────────────
 
-    /** Build a workflow-scoped cache key. */
     function buildCacheKey(
       graphId: string,
       workflowRef?: { path?: string } | null
@@ -98,17 +81,10 @@ export const useSubgraphNavigationStore = defineStore(
       return `${prefix}:${graphId}`
     }
 
-    /** ID of the graph currently shown on the canvas. */
     function getActiveGraphId(): string {
       return canvasStore.canvas?.subgraph?.id ?? getCurrentRootGraphId()
     }
 
-    // ── Navigation stack ─────────────────────────────────────────────
-
-    /**
-     * A stack representing subgraph navigation history from the root graph to
-     * the current opened subgraph.
-     */
     const navigationStack = computed(() =>
       entries.value
         .map(({ subgraphId }) => useApp().rootGraph.subgraphs.get(subgraphId))
@@ -126,18 +102,10 @@ export const useSubgraphNavigationStore = defineStore(
       )
     }
 
-    /**
-     * Restore the navigation stack from a list of subgraph IDs.
-     * @see exportState
-     */
     const restoreState = (subgraphIds: string[]) => {
       entries.value = withSharedPrefixHosts(subgraphIds)
     }
 
-    /**
-     * Export the navigation stack as a list of subgraph IDs.
-     * @see restoreState
-     */
     const exportState = () => entries.value.map(({ subgraphId }) => subgraphId)
 
     function pathThrough(parent: LGraph, subgraph: Subgraph): string[] {
@@ -159,7 +127,6 @@ export const useSubgraphNavigationStore = defineStore(
       )
     }
 
-    /** The SubgraphNode the open subgraph edits values for: the one it was entered through, or its only instance. */
     const currentHost = computed((): NodeState | undefined => {
       const current = canvasStore.currentGraph
       if (!isSubgraph(current)) return undefined
@@ -199,9 +166,6 @@ export const useSubgraphNavigationStore = defineStore(
       }
     )
 
-    // ── Viewport save / restore ──────────────────────────────────────
-
-    /** Get the current viewport state, or null if the canvas is not available. */
     const getCurrentViewport = (): DragAndScaleState | null => {
       const canvas = canvasStore.canvas
       if (!canvas) return null
@@ -211,14 +175,12 @@ export const useSubgraphNavigationStore = defineStore(
       }
     }
 
-    /** Save the current viewport state for a graph. */
     function saveViewport(graphId: string, workflowRef?: object | null): void {
       const viewport = getCurrentViewport()
       if (!viewport) return
       viewportCache.set(buildCacheKey(graphId, workflowRef), viewport)
     }
 
-    /** Apply a viewport state to the canvas. */
     function applyViewport(viewport: DragAndScaleState): void {
       const canvas = canvasStore.canvas
       if (!canvas) return
@@ -243,7 +205,6 @@ export const useSubgraphNavigationStore = defineStore(
         return
       }
 
-      // First visit — fit to content so subgraph nodes are visible
       canvasScheduler.schedule({
         key: 'subgraph-navigation-fit',
         isCurrent: () =>
@@ -255,8 +216,6 @@ export const useSubgraphNavigationStore = defineStore(
         }
       })
     }
-
-    // ── Navigation handler ───────────────────────────────────────────
 
     function onNavigated(
       subgraph: Subgraph | undefined,
@@ -282,10 +241,6 @@ export const useSubgraphNavigationStore = defineStore(
       restoreViewport(subgraph.id)
     }
 
-    // ── Watchers ─────────────────────────────────────────────────────
-
-    // Sync flush ensures we capture the outgoing viewport before any other
-    // watchers or DOM updates from the same state change mutate the canvas.
     watch(
       () => workflowStore.activeSubgraph,
       (newValue, oldValue) => {
@@ -294,10 +249,6 @@ export const useSubgraphNavigationStore = defineStore(
       { flush: 'sync' }
     )
 
-    // Counter so nested/overlapping async navigations don't release
-    // suppression early; gates both the canvasStore.currentGraph watcher
-    // (updateHash) and the routeHash watcher to prevent re-entrant
-    // navigateToHash calls during router.replace().
     let blockNavDepth = 0
     let initialLoad = true
     let hashUpdateTail: Promise<void> = Promise.resolve()
@@ -311,8 +262,6 @@ export const useSubgraphNavigationStore = defineStore(
       | { id: number; source: 'workflow' }
     const routeWriteStateKey = 'comfySubgraphNavigationWrite'
     const pendingRouteWrites = new Map<number, string>()
-    // D14: the reset-suppression flag dies with shared-graph loading at
-    // ECS per-document scoping; the intent ids guard the router and survive.
     let deferredNavigationIntent: GraphNavigationIntent | undefined
     let latestNavigationIntent: NavigationIntent | undefined
     let navigationIntentId = 0
@@ -335,11 +284,6 @@ export const useSubgraphNavigationStore = defineStore(
       return intent.id
     }
 
-    /**
-     * Releases a workflow-load intent whose load FAILED: while it stays the
-     * newest intent it suppresses the surviving graph's hash forever, so
-     * clear it and republish the live graph.
-     */
     function endWorkflowNavigation(navigationId: number): void {
       if (
         latestNavigationIntent?.source !== 'workflow' ||
@@ -407,17 +351,12 @@ export const useSubgraphNavigationStore = defineStore(
         }, newHash)
       }
 
-      //Search all open workflows
       for (const workflow of workflowStore.openWorkflows) {
         const { activeState } = workflow
         if (!activeState) continue
         const subgraphs = activeState.definitions?.subgraphs ?? []
         for (const graph of [activeState, ...subgraphs]) {
           if (graph.id !== locatorId) continue
-          // This will trigger a navigation, which can break forward history.
-          // After openWorkflow resolves, app.rootGraph has been swapped, so we
-          // intentionally re-read app.rootGraph below instead of using the
-          // `root` captured at function entry.
           try {
             await withNavBlocked(
               () =>
@@ -660,8 +599,6 @@ export const useSubgraphNavigationStore = defineStore(
       { flush: 'sync' }
     )
 
-    /** Save the current viewport for the active graph/workflow. Called by
-     *  workflowService.beforeLoadNewGraph() before the canvas is overwritten. */
     function saveCurrentViewport(suppressWorkflowReset = true): void {
       saveViewport(getActiveGraphId())
       const graph = canvasStore.getCanvas().graph
@@ -675,8 +612,6 @@ export const useSubgraphNavigationStore = defineStore(
       }, 0)
     }
 
-    /** Swallow the hash write caused by moving the canvas onto `graph`; the
-     *  workflow load that follows publishes the real hash. */
     function suppressRootGraphHash(graph: LGraph): void {
       pendingWorkflowResetGraph = graph
     }
@@ -695,7 +630,6 @@ export const useSubgraphNavigationStore = defineStore(
       endWorkflowNavigation,
       navigateToGraph,
       updateHash,
-      /** @internal Exposed for test assertions only. */
       viewportCache
     }
   }

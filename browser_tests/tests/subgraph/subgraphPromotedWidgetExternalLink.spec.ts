@@ -18,9 +18,7 @@ const PLAIN_WIDTH_INPUT = 0
 const PLAIN_BATCH_SIZE_INPUT = 2
 const PLAIN_TEXT_INPUT = 0
 const ENDPOINT_TOLERANCE_PX = 2
-/** Canvas pixel below every node in the asset; clicking it also lets the change tracker capture the drag-connect. */
 const EMPTY_CANVAS_POSITION = { x: 640, y: 690 }
-/** A second empty pixel: clicking the first one again within the double-click window opens node search and swallows the redo shortcut. */
 const SECOND_EMPTY_CANVAS_POSITION = { x: 900, y: 690 }
 
 async function centerOf(locator: Locator) {
@@ -58,7 +56,6 @@ async function wireFirstOutputInto(
     .toBe(true)
 }
 
-/** Vertical gap between where litegraph draws the wire end and the slot dot the row renders. */
 async function wireEndpointOffsetFromSlotDot(
   comfyPage: ComfyPage,
   nodeId: string,
@@ -172,10 +169,6 @@ test.describe(
       ).toBeVisible()
     })
 
-    // Undo and redo reload the whole graph. The reload drops every DOM-measured
-    // slot offset while the Vue node stays mounted with identical rows, so
-    // litegraph falls back to its own widget layout and draws the wire end on
-    // the wrong row. Reproduces on the promoted host AND on a plain node.
     for (const [label, targetId, targetInput, slotName] of [
       ['promoted subgraph host', HOST_ID, HOST_WIDTH_INPUT, 'width'],
       [

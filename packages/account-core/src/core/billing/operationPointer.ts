@@ -1,13 +1,3 @@
-/**
- * The tab-local pointer to an operation this tab is observing, so a reload
- * reattaches to the same `billing_op_id` instead of starting a replacement
- * charge. The host supplies the storage (origin-scoped `sessionStorage` in a
- * browser); the SDK owns the key, the shape, and the rule for when the
- * pointer may go.
- *
- * The pointer is keyed by scope, so a workspace switch neither reads nor
- * clears another workspace's operation, and switching back finds it again.
- */
 import { z } from 'zod'
 
 import type { BillingScope } from './billingScope'
@@ -28,11 +18,8 @@ const PointerSchema = z.object({
   kind: z.enum(['subscription', 'topup', 'cancel']),
   presentation: z.enum(['embedded', 'hosted']),
   attemptStartedAt: z.number().finite(),
-  /** This tab issued the operation and has not yet seen it succeed. */
   awaited: z.literal(true).optional(),
-  /** The end this tab saw it reach, kept only by a store that retains settled pointers. */
   settled: z.enum(['succeeded', 'reconciliation_needed']).optional(),
-  /** The hosted step this page redirected to; the page it returns to reports the return. */
   redirect: z
     .object({
       destination: z.enum(['stripe', 'billing_web']),
@@ -58,30 +45,14 @@ export function operationPointerKey(scope: BillingScope): string {
 export interface OperationPointerStore {
   read: (scope: BillingScope) => BillingOperationPointer | undefined
   write: (scope: BillingScope, pointer: BillingOperationPointer) => void
-  /** Clears only when the stored pointer names `operationId`, or unconditionally without one. */
   clear: (scope: BillingScope, operationId?: string) => void
-  /**
-   * What the operation's phase does to the pointer naming it. A client-side
-   * timeout is this tab giving up, not the server finishing: an operation
-   * awaiting bank authentication stays pending for hours, so the pointer
-   * outlives it. A superseded operation belongs to a scope this tab left, and
-   * its pointer waits under that scope's key for a return. A failure clears
-   * it, so a reload offers a fresh attempt. A success, or an operation the
-   * server parked for reconciliation, clears it too, unless the store retains
-   * settled pointers.
-   */
   settle: (state: BillingOperationState) => void
 }
 
 export interface OperationPointerStoreOptions {
-  /**
-   * Keep a settled pointer, marked with how it ended, so a page that is the
-   * checkout itself can read it back after a reload.
-   */
   readonly retainSettled?: boolean
 }
 
-/** Storage that throws (private mode, quota) reads as empty and writes as a no-op. */
 function attempt<T>(read: () => T, fallback: T): T {
   try {
     return read()
@@ -103,7 +74,6 @@ function decodePointer(
     : undefined
 }
 
-/** A success is no longer awaited; an operation still being reconciled is. */
 function settledPointer(
   pointer: BillingOperationPointer,
   phase: SettledPhase
@@ -167,7 +137,6 @@ export function createOperationPointerStore(
   return { read, write, clear, settle }
 }
 
-/** A store for hosts without tab-local storage: nothing is ever recovered. */
 export const NO_POINTER_STORE: OperationPointerStore = {
   read: () => undefined,
   write: () => {},

@@ -52,12 +52,6 @@ interface ComposerDraft extends PromptSnapshot {
   attachments: ComposerAttachment[]
 }
 
-/**
- * `insertComposerReference` (composerPrompt.ts) pads an empty `text` with a
- * literal space on first insert. Once the last reference is removed, that
- * padding is meaningless whitespace rather than real content, so it is
- * cleared along with the reference that caused it.
- */
 function resetTextWhenReferencesCleared(
   text: string,
   references: ComposerReference[]
@@ -85,12 +79,10 @@ const zSavedDraft = z.object({
 
 type SavedDraft = z.infer<typeof zSavedDraft>
 
-/** The chat a saved draft belongs to: a thread, or a workflow tab's new chat. */
 type SavedDraftOwner =
   | { threadId: string }
   | { threadId: null; tabPath: string | undefined }
 
-// One saved draft per chat. Older builds stored a single draft object.
 const zSavedDrafts = z.union([
   z.array(zSavedDraft),
   zSavedDraft.transform((draft) => [draft])
@@ -205,7 +197,6 @@ const MAX_KEPT_DRAFTS = 20
 const MAX_ACTIVE_CAPTURES = 32
 const MAX_PENDING_SEND_BACKUPS = 32
 const MAX_SAVED_DRAFTS = 20
-// Draft key used before any chat has activated a draft.
 const NO_DRAFT_KEY = ''
 
 function emptyKeptDraft(): KeptDraft {
@@ -347,12 +338,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function markErrorReportMissing(chipId: string): void {
     chipsMissingReport.add(chipId)
   }
-  // Set by the affordance that supplied the text; read once at submission and
-  // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
-  // Which starter prompt supplied the text, when one did. Lives and dies with
-  // `promptOrigin` — same submission lifecycle, same retry restore — so the two
-  // can never disagree about whether this draft came from a chip.
   const starterPrompt = ref<AgentStarterPromptSource | null>(null)
   const insertionPoint = shallowRef<ComposerInsertionPoint>({
     textOffset: 0,
@@ -538,8 +524,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function markSuggestedPrompt(source?: AgentStarterPromptSource): void {
     promptOrigin.value = 'suggestion'
-    // Cleared, not left stale, when the affordance did not identify itself: an
-    // unattributed insert is not the previous chip's click.
     starterPrompt.value = source ?? null
   }
 
@@ -1242,11 +1226,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       drafts.length > 0 ? drafts.slice(-MAX_SAVED_DRAFTS) : null
   }
 
-  // The owner of each in-memory draft, by draft key. A workflow tab's new
-  // chat is owned by the newest draft key shown on that tab.
   const draftOwners = new Map<string, SavedDraftOwner>()
-  // Chats whose draft this page already holds in memory; storage only seeds
-  // a chat the first time it is shown after a reload.
   const restoredDraftChats = new Set<string>()
 
   function ownerChatKey(owner: SavedDraftOwner): string {
@@ -1298,7 +1278,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     return { text: source.text, workflowReferences: references }
   }
 
-  /** Writes the draft held under `key` through to storage, or removes it. */
   function persistDraft(key: string): void {
     const owner = draftOwners.get(key)
     if (owner !== undefined) writeSavedDraftFor(owner, savedContentFor(key))
@@ -1320,7 +1299,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       previous?.threadId === null &&
       !(next?.threadId === null && next.tabPath === previous.tabPath)
     )
-      // The tab was saved or renamed: its old path no longer has this chat.
       writeSavedDraftFor(previous, null)
     if (next === null) {
       draftOwners.delete(key)
@@ -1525,7 +1503,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (next.length !== drafts.length) writeSavedDrafts(next)
   }
 
-  /** Moves a new chat's saved draft to the thread that chat became. */
   function rekeySavedDraft(
     blankDraftKey: string,
     threadDraftKey: string,
@@ -1533,8 +1510,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   ): void {
     const previous = draftOwners.get(blankDraftKey)
     draftOwners.delete(blankDraftKey)
-    // Only while this chat still owns its tab: a newer new chat on the same
-    // tab keeps its own saved draft.
     if (previous?.threadId === null) writeSavedDraftFor(previous, null)
     const owner: SavedDraftOwner = { threadId }
     draftOwners.set(threadDraftKey, owner)

@@ -22,17 +22,6 @@ import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Recovering a pending operation across the billing SDK rail — FE-2485.
- *
- * `checkoutRecovery.spec.ts` covers the legacy path; nothing exercised
- * `lifecycle.recover()` in a browser on either rail, though recovery is the
- * path a customer takes after a redirect checkout, a reload mid-payment, or a
- * flag flip while an operation is pending.
- *
- * Both rails poll `GET /api/billing/ops/{id}`, so the request body cannot tell
- * them apart. The client that polled can, through `billingClient`.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const PENDING_CHECKOUT_STORAGE_KEY = 'comfy:pending-subscription-checkout'
@@ -51,7 +40,6 @@ const CREATOR_ANNUAL_PLAN = createPlan({
   maxSeats: 5
 })
 
-/** The server naming the operation it still has open for this scope. */
 const STATUS_WITH_PENDING_SUBSCRIPTION = {
   is_active: true,
   subscription_status: 'active',
@@ -99,8 +87,6 @@ const PENDING_OPERATION = {
   started_at: '2026-09-20T00:00:00Z'
 } satisfies BillingOpStatusResponse
 
-// ownerUid matches the mocked Firebase uid (CloudAuthHelper) and workspaceId
-// the personal workspace the boot mocks resolve as active.
 const PENDING_CREATOR_CHECKOUT = {
   operationId: RECOVERY_OPERATION_ID,
   workspaceId: workspace('personal', 'owner').id,
@@ -112,8 +98,6 @@ const PENDING_CREATOR_CHECKOUT = {
   }
 } satisfies Omit<PendingSubscriptionCheckout, 'attemptedAt'>
 
-// The recovery loader runs at the tail of GraphCanvas onMounted, so the boot
-// chain must not throw before it.
 async function mockGraphBootExtras(page: Page) {
   await page.route('**/api/settings/**', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -134,9 +118,7 @@ async function mockGraphBootExtras(page: Page) {
 }
 
 interface RecoveryRoutes {
-  /** Every poll of the pending operation, in order, with its transport. */
   readonly pollRequests: Request[]
-  /** Every hosted-action URL the rail offered, in order. */
   readonly hostedOpens: () => Promise<string[]>
 }
 
@@ -147,11 +129,6 @@ async function setupRecovery(
   const ws = workspace('personal', 'owner')
   const pollRequests: Request[] = []
 
-  // `billingSdkStore.openHostedAction` offers a pending operation's hosted step
-  // by opening it, off the lifecycle rather than a click. Recording the call
-  // instead of letting it through keeps the popup out of network isolation and
-  // makes the offer assertable; the truthy return keeps the popup-blocked
-  // toast path unentered, which is a different behaviour than the one here.
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.defineProperty(window, '__hostedOpens', { get: () => opened })
@@ -199,8 +176,6 @@ async function setupRecovery(
   }
 }
 
-// sessionStorage must be seeded before any app code runs; attemptedAt is
-// stamped in the init script so the entry is always fresher than the 24h cap.
 async function seedPendingCheckout(
   page: Page,
   entry: Omit<PendingSubscriptionCheckout, 'attemptedAt'>
@@ -227,13 +202,6 @@ const confirmPaymentHeading = (page: Page) =>
   page.getByRole('heading', { name: 'Confirm your payment' })
 
 test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
-  /**
-   * Asserts **exactly one adopter** first, and the rail second.
-   *
-   * The invariant is the one FE-2484 is actually about: two transports polling
-   * one operation is the double-poll this PR exists to prevent. It is also the
-   * stronger claim, because it holds no matter which rail wins.
-   */
   test('adopts a server-reported pending operation exactly once, on one rail', async ({
     page
   }) => {

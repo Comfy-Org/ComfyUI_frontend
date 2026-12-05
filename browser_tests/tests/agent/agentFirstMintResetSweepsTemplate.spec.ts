@@ -17,16 +17,6 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
-/**
- * The backend mints a workflow's CRDT doc lazily on the first agent turn that
- * touches it (`ensureDoc`, actor `system:mint`) and broadcasts a `doc_reset`
- * to an already-subscribed follower with no `doc_update`; the follower's
- * resubscribe catch-up carries the new lineage. The follower used to sweep the
- * canvas on every reset, blanking a freshly opened template until that
- * catch-up landed. A reset now only arms the next frame to replace the graph,
- * so the template nodes stay put.
- */
-
 const WORKFLOW_ID = 'c9a1e5c2-4f3b-4a8e-9d2f-6b7a8c9d0e1f'
 const THREAD_ID = 'e2b3c4d5-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
 const MESSAGE_ID = 'f3c4d5e6-7a8b-4c9d-0e1f-2a3b4c5d6e7f'
@@ -118,8 +108,6 @@ test.describe(
       await agentPanel.open()
       await agentPanel.sendMessage('Check the workflow.')
 
-      // A reset sent before the follower subscribed to WORKFLOW_ID is dropped
-      // by the bridge, which would make the assertions below vacuous.
       await expect
         .poll(() => hostSocket.subscribeCount())
         .toBeGreaterThanOrEqual(1)
@@ -154,8 +142,6 @@ test.describe(
         }
       } satisfies DocResetFrame)
 
-      // The bridge resubscribes once it has dispatched the reset, so the
-      // second subscribe proves the reset was processed.
       await expect
         .poll(() => hostSocket.subscribeCount())
         .toBeGreaterThanOrEqual(2)

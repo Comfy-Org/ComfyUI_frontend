@@ -64,7 +64,6 @@ describe('LGraphGroup', () => {
     test('uses visited set to avoid redundant computation', () => {
       const graph = new LGraph()
 
-      // Create 4 nested groups: outer -> mid1 -> mid2 -> inner
       const outer = new LGraphGroup('outer')
       outer.pos = [0, 0]
       outer.size = [400, 400]
@@ -85,18 +84,15 @@ describe('LGraphGroup', () => {
       inner.size = [100, 100]
       graph.add(inner)
 
-      // Track the visited set to verify each group is only fully processed once
       const visited = new Set<GroupId>()
       outer.recomputeInsideNodes(100, visited)
 
-      // All nested groups should be in the visited set
       expect(visited.has(outer.id)).toBe(true)
       expect(visited.has(mid1.id)).toBe(true)
       expect(visited.has(mid2.id)).toBe(true)
       expect(visited.has(inner.id)).toBe(true)
       expect(visited.size).toBe(4)
 
-      // Verify children relationships are correct
       expect(outer.children.has(mid1)).toBe(true)
       expect(outer.children.has(mid2)).toBe(true)
       expect(outer.children.has(inner)).toBe(true)
@@ -118,12 +114,9 @@ describe('LGraphGroup', () => {
       inner.size = [100, 100]
       graph.add(inner)
 
-      // With maxDepth=1, inner group is added as child but not processed
       outer.recomputeInsideNodes(1)
 
-      // outer should have inner as a child
       expect(outer.children.has(inner)).toBe(true)
-      // inner should not have computed its own children (it was never processed)
       expect(inner.children.size).toBe(0)
     })
   })
@@ -196,7 +189,6 @@ describe('LGraphGroup', () => {
 
     test('leaves the title text unchanged for a moderately dark, non-black background', () => {
       const group = new LGraphGroup('Group')
-      // "purple" preset groupcolor - dark but well above the black-ish threshold
       group.color = '#a1309b'
       const ctx = createMockContext()
 
@@ -374,7 +366,6 @@ describe('group layout in layoutStore', () => {
 
     group.resizeTo([node])
 
-    // Narrower than minWidth: fit-to-contents deliberately does not clamp.
     expect(group.size[0]).toBeLessThan(LGraphGroup.minWidth)
     expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
       id: group.id,

@@ -105,10 +105,6 @@ async function refreshNodeDefinitions(): Promise<boolean> {
   return !(hooksOwed && extensionStore.areNodeDefHooksOwed())
 }
 
-/**
- * Returns the `reconnected` handler that refreshes node definitions and the
- * open workflow after a local ComfyUI restart.
- */
 export function useReconnectNodeDefinitionRefresh() {
   if (isCloud) return async () => {}
 

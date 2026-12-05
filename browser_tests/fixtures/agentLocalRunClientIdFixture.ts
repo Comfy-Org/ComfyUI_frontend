@@ -13,39 +13,27 @@ import {
   TARGET_ID
 } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 
-/** A stale `sessionStorage` client id that must never reach the wire. */
 export const STALE_SESSION_CLIENT_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
 const PEER_SOCKET_SID = '6c0e1d2f-3a4b-5c6d-7e8f-901a2b3c4d5e'
 
 const turnPostBodySchema = zAgentPostMessageRequest.passthrough()
 const QUEUE_REMAINING_ATTRIBUTE = 'data-agent-local-run-queue-remaining'
 
-/** The turn POST body as the server receives it. */
 type TurnPostBody = z.infer<typeof turnPostBodySchema>
 
 export interface AgentLocalRunRig {
   page: Page
   harness: AgentMultiAutogrowRealignHarness
-  /** Every turn POST body the panel has sent, oldest first. */
   turnPosts: () => readonly TurnPostBody[]
-  /** `client_id` on the newest turn POST, or `undefined` when absent. */
   lastTurnClientId: () => string | undefined
-  /** Starts a server-submitted run and leaves it pinned mid-execution. */
   startRunForUser: (jobId: string) => Promise<void>
-  /** Waits two animation frames and a macrotask in the page. */
   settleExecutionFrames: () => Promise<void>
-  /** Waits until this page has processed a `status` frame with this count. */
   waitForQueueRemaining: (count: number) => Promise<void>
-  /** Finishes that run with one image output on the output node. */
   finishRunForUser: (jobId: string) => Promise<void>
-  /** {@link startRunForUser} then {@link finishRunForUser}. */
   runWorkflowForUser: (jobId: string) => Promise<void>
   runningOutline: Locator
-  /** The run's output as rendered on the output node. */
   outputImage: Locator
-  /** `filename` the completed run's output is served under. */
   outputFilename: (jobId: string) => string
-  /** Opens a separately connected canvas whose run frames target this rig. */
   openPeer: () => Promise<AgentLocalRunRig>
 }
 
@@ -160,7 +148,6 @@ async function createAgentLocalRunRig(
   }
 }
 
-/** The agent harness, its execution surface, and the turn POST bodies sent. */
 export const agentLocalRunTest = agentTest.extend<
   AgentLocalRunOptions & { rig: AgentLocalRunRig }
 >({

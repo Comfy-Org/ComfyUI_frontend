@@ -13,7 +13,6 @@ export type ResubscribeSource =
   | 'settings_billing_panel'
   | 'billing_web_subscription'
 
-/** Mirrors `BillingSource` in `@comfyorg/billing-contract`; a type test there fails when the two drift. */
 export type PaymentIntentSource =
   | 'subscription_required'
   | 'out_of_credits'
@@ -31,7 +30,6 @@ export type PaymentIntentSource =
   | 'free_tier_quota'
   | 'agent_paywall'
 
-/** Mirrors `BillingIntent` in `@comfyorg/billing-contract`; a type test there fails when the two drift. */
 export type HostedBillingIntent =
   | 'pricing'
   | 'checkout'

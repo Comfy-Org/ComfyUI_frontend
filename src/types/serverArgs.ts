@@ -21,11 +21,8 @@ export enum HashFunction {
 }
 
 export enum CudaMalloc {
-  // Let server decide whether to use CUDA malloc based on the current environment
   Auto = 'auto',
-  // Disable CUDA malloc
   Disable = 'disable',
-  // Enable CUDA malloc
   Enable = 'enable'
 }
 

@@ -9,17 +9,6 @@ export type {
   WidgetSurfaces,
   WidgetVisibilityComponent
 } from '@comfyorg/graph-model/widgetVisibility'
-/**
- * Widget visibility as a data-oriented component (ADR-ECS-0008,
- * ADR-ECS-WIDGETS-0023).
- *
- * Static, registration-time policy lives in {@link WidgetSurfaces}: one tier
- * per rendering surface. Dynamic, runtime state lives in
- * {@link WidgetSuppression}: orthogonal boolean reasons a widget is currently
- * not rendered anywhere. Surfaces resolve visibility with
- * {@link isWidgetVisibleOnSurface}; legacy `hidden` / `hideInPanel` /
- * `advanced` / `canvasOnly` fields are facades over this component.
- */
 
 import { isPlainObject } from 'es-toolkit'
 
@@ -70,12 +59,6 @@ export function isLegacyWidgetHidingType(
   )
 }
 
-/**
- * Registration `advanced` metadata (`options.advanced`) gates only the Vue
- * node and panel surfaces: the legacy canvas has no advanced section, so it
- * renders spec-advanced widgets as plain rows. Only the runtime
- * `widget.advanced` property (an extension write) gates the canvas surface.
- */
 export function deriveWidgetSurfaces(
   source: WidgetVisibilitySource
 ): WidgetSurfaces {
@@ -141,11 +124,6 @@ export function isWidgetVisibleOnSurface(
   return isTierVisible(surfaces[surface], view)
 }
 
-/**
- * Whether the widget keeps its legacy-canvas layout row. A
- * connection-suppressed widget renders no control but still occupies its row,
- * anchoring the connected input slot dot and the widget name.
- */
 export function occupiesCanvasRow(
   visibility: WidgetVisibilityComponent,
   view: { showAdvanced: boolean }
@@ -165,7 +143,6 @@ function isNeverShown(surfaces: WidgetSurfaces): boolean {
   )
 }
 
-/** Legacy `widget.hidden` read: suppressed, or statically hidden everywhere. */
 export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
   return (
     visibility.suppression.byExtension ||
@@ -174,17 +151,12 @@ export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
   )
 }
 
-/** Legacy `options.hideInPanel` read. */
 export function isWidgetHiddenInPanel(
   visibility: WidgetVisibilityComponent
 ): boolean {
   return visibility.surfaces.panel === 'never'
 }
 
-/**
- * Legacy `options.hideInPanel` write. Un-hiding restores the panel to the
- * vueNode tier, which is the panel's baseline before `hideInPanel` applies.
- */
 export function setWidgetHiddenInPanel(
   visibility: WidgetVisibilityComponent,
   hidden: boolean
@@ -192,7 +164,6 @@ export function setWidgetHiddenInPanel(
   visibility.surfaces.panel = hidden ? 'never' : visibility.surfaces.vueNode
 }
 
-/** Legacy `widget.advanced` read: any surface gated behind the advanced toggle. */
 export function isWidgetAdvanced(
   visibility: WidgetVisibilityComponent
 ): boolean {
@@ -200,10 +171,6 @@ export function isWidgetAdvanced(
   return canvas === 'advanced' || vueNode === 'advanced' || panel === 'advanced'
 }
 
-/**
- * Legacy `widget.advanced` write: toggles shown ⇄ advanced on the given
- * surfaces, never touches `never`.
- */
 export function setWidgetAdvanced(
   visibility: WidgetVisibilityComponent,
   advanced: boolean,
@@ -217,11 +184,6 @@ export function setWidgetAdvanced(
   }
 }
 
-/**
- * Legacy `widget.hidden` write. All legacy hiding — registration metadata,
- * legacy hidden type markers, and runtime extension writes — is extension
- * suppression, so un-hiding restores the widget's static surface tiers.
- */
 export function applyLegacyHiddenWrite(
   visibility: WidgetVisibilityComponent,
   hidden: boolean
@@ -241,13 +203,6 @@ export function applyLegacyCanvasOnlyWrite(
   visibility.surfaces.panel = panel
 }
 
-/**
- * Legacy runtime `widget.advanced` write. Runtime writes always gate the
- * canvas surface; they reach the Vue node and panel surfaces only when
- * registration metadata (`options.advanced`) is absent, matching the legacy
- * read precedence `options.advanced ?? widget.advanced`. Writing `undefined`
- * clears the runtime advanced flag.
- */
 export function applyLegacyAdvancedWrite(
   visibility: WidgetVisibilityComponent,
   advanced: boolean | undefined,

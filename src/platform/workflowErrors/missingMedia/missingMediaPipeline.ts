@@ -38,7 +38,6 @@ export async function runMissingMediaPipeline({
   const missingMediaStore = useMissingMediaStore()
   const activeWf = useWorkspaceStore().workflow.activeWorkflow
   const allCandidates = scanAllMediaCandidates(rootGraph)
-  // Drop candidates whose enclosing subgraph is muted/bypassed.
   const candidates = allCandidates.filter((candidate) =>
     isMissingMediaCandidateScopeActive(rootGraph, candidate)
   )
@@ -55,7 +54,6 @@ export async function runMissingMediaPipeline({
     void verifyMediaCandidates(candidates, { signal: controller.signal })
       .then(() => {
         if (controller.signal.aborted) return
-        // Re-check ancestor after async verification (see model pipeline).
         const confirmed = candidates.filter((candidate) =>
           isMissingMediaCandidateActive(rootGraph, candidate)
         )

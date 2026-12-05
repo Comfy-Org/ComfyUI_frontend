@@ -18,7 +18,6 @@ import {
   mapUniqueNodes
 } from '@/utils/graphTraversalUtil'
 
-/** Installed nodes whose definition is deprecated and whose registered replacement can be created. */
 export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
   const nodeTypes = ref<MissingNodeType[]>([])
 

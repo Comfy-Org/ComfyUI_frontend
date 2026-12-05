@@ -4,23 +4,6 @@ import type { Locator } from '@playwright/test'
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 
-// The assets sidebar's sort options live inside the settings popover and are
-// only rendered in cloud mode (`MediaAssetFilterBar.vue`:
-// `:show-sort-options="isCloud"`). We tag tests `@cloud` so they run against
-// the cloud Playwright project, and register `/api/assets` and
-// `/internal/files/input` route handlers as auto fixtures — Playwright runs
-// auto fixtures before the `comfyPage` fixture's internal `setup()`, so the
-// page first-loads with mocks already in place.
-
-// Three jobs whose name, create_time, and duration axes are intentionally
-// misaligned so all six sorts produce different orderings.
-//
-//   job       name      created_at (ms)    duration (s)
-//   ---------------------------------------------------
-//   job-001   apple          1000               5
-//   job-002   Zebra          2000              10
-//   job-003   Banana         3000               3
-
 const JOB_UUIDS: Record<string, string> = {
   'job-001': '00000000-0000-4000-a000-000000000001',
   'job-002': '00000000-0000-4000-a000-000000000002',
@@ -40,10 +23,6 @@ const SPECS: JobSpec[] = [
   { id: 'job-003', filename: 'Banana.png', createTime: 3000, durationSec: 3 }
 ]
 
-// 2 assets per job so outputCount > 1 and "See more outputs" renders.
-// The primary asset (with the expected filename) is created 1ms after the
-// extra so byCreatedAtAsc puts it last and findLast picks it as
-// the representative in unflattenOutputAssets.
 const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
   const jobId = JOB_UUIDS[spec.id]
   return [
@@ -72,8 +51,6 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
   ]
 })
 
-// MediaAssetCard renders the filename *without* extension via
-// getFilenameDetails(...).filename, so card-text matching uses the basename.
 const NAME_BY_ID: Record<string, string> = {
   'job-001': 'apple',
   'job-002': 'Zebra',
@@ -151,7 +128,6 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.open()
     await tab.waitForAssets(SPECS.length)
 
-    // Cards should appear in the order: job-003, job-002, job-001
     await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-003'])
     await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-002'])
     await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-001'])
@@ -205,7 +181,6 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.openSettingsMenu()
     await tab.sortLongestFirst.click()
 
-    // Expected: job-002 (10s), job-001 (5s), job-003 (3s)
     await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-002'])
     await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-001'])
     await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-003'])
@@ -221,7 +196,6 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.openSettingsMenu()
     await tab.sortFastestFirst.click()
 
-    // Expected: job-003 (3s), job-001 (5s), job-002 (10s)
     await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-003'])
     await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-001'])
     await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-002'])
@@ -237,8 +211,6 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.openSettingsMenu()
     await tab.sortOldestFirst.click()
 
-    // Type a query that matches all three jobs, then clear it; sort order
-    // must remain "oldest first".
     await tab.searchInput.fill('png')
     await tab.searchInput.fill('')
 

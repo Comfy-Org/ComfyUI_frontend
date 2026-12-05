@@ -42,10 +42,6 @@ interface DragAndDropOptions<T> {
   onReject?: (files: File[]) => boolean
 }
 
-/**
- * Adds drag and drop file handling to a node
- * Will also resolve 'text/uri-list' to a file before passing
- */
 export const useNodeDragAndDrop = <T>(
   node: LGraphNode,
   options: DragAndDropOptions<T>

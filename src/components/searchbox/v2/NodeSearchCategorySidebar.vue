@@ -6,7 +6,6 @@
     data-slot="node-search-categories"
     class="group/categories flex min-h-0 flex-col overflow-y-auto py-2.5 select-none"
   >
-    <!-- Preset categories -->
     <div v-if="!hidePresets" class="flex flex-col px-3">
       <RovingFocusItem
         v-for="preset in topCategories"
@@ -25,7 +24,6 @@
       </RovingFocusItem>
     </div>
 
-    <!-- Category tree -->
     <div
       role="tree"
       :aria-label="t('g.category')"
@@ -136,7 +134,6 @@ const categoryTree = computed<CategoryNode[]>(() => {
   return nodes
 })
 
-// Notify parent when there is only a single root category to auto-expand
 watch(
   categoryTree,
   (nodes) => {
@@ -164,8 +161,6 @@ function categoryBtnClass(id: string) {
 }
 
 const expandedCategory = ref(selectedCategory.value)
-// Skips the watch when selectCategory/collapseCategory set selectedCategory,
-// so their expandedCategory toggle isn't immediately undone.
 let lastEmittedCategory = ''
 
 watch(selectedCategory, (val) => {

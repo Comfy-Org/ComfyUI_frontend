@@ -103,9 +103,6 @@ describe('useOnboarding', () => {
   })
 
   it('honours a replay requested while no tour is mounted', async () => {
-    // The take-the-tour button stays clickable while the coach is deferred by
-    // App Mode, so there is no instance to take restart(). Clearing the flag
-    // has to survive until the coach next mounts, or the click is dropped.
     const finished = useOnboarding(STEPS, KEY)
     finished.finish()
     await nextTick()
@@ -125,8 +122,6 @@ describe('useOnboarding', () => {
     tour.restart()
     await nextTick()
 
-    // Same instance, no remount: the tour reads `seen` reactively, so the
-    // transition is visible to the consumer that was already listening.
     expect(tour.active.value).toBe(true)
     expect(tour.index.value).toBe(0)
     expect(tour.step.value).toEqual(STEPS[0])

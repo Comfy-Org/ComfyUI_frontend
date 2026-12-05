@@ -7,7 +7,6 @@ import type {
 } from '@comfyorg/account-core/webSession'
 import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
 
-/** A workspace-token mint failure whose message is localized user-facing copy. */
 export class WebSessionTokenError extends SessionTokenError {
   override readonly cause: SessionTokenError
 
@@ -19,23 +18,19 @@ export class WebSessionTokenError extends SessionTokenError {
   }
 }
 
-/** The user, session epoch and workspace one request was started for. */
 export interface WebSessionRequestScope {
   readonly session: WebSession
   readonly epoch: number
-  /** Absent means the personal workspace. */
   readonly workspaceId?: string
 }
 
 export interface WebSessionFetchPorts {
-  /** A fresh session for the same user and epoch, or undefined to abandon. */
   readonly refresh: (
     scope: WebSessionRequestScope
   ) => Promise<WebSessionRequestScope | undefined>
   readonly workspaceDenied: (workspaceId: string) => void
   readonly ssoRequired: (scope: WebSessionRequestScope) => void
   readonly authorize: RequestAuthorizer
-  /** Re-read the session and replay once when the server refuses it with a 401. */
   readonly retriesLapsedSession?: boolean
 }
 
@@ -50,13 +45,6 @@ async function refusalCode(
   return classifyWebSessionFailure(response.status, body).code
 }
 
-/**
- * Sends one ingest request on the session cookie. `csrf_invalid`, and a 401
- * when `retriesLapsedSession` is set, are retried once on a refreshed session
- * for the same user and workspace; `workspace_access_denied` drops that
- * workspace and is returned as is, never replayed elsewhere; `sso_required`
- * is reported and returned.
- */
 export async function fetchOnWebSession(
   url: string,
   init: RequestInit,
@@ -112,32 +100,25 @@ export async function fetchOnWebSession(
     : send(fresh)
 }
 
-/** What a signed-in tab's requests need from the web session. */
 export interface WebSessionRequests {
   readonly refreshSession: () => Promise<void>
-  /** Undefined unless this tab is signed in on the session. */
   readonly scope: () => Promise<WebSessionRequestScope | undefined>
-  /** The signed-in session's team workspace, for URLs that carry no header. */
   readonly workspaceId: () => string | undefined
   readonly send: (
     url: string,
     init: RequestInit,
     scope: WebSessionRequestScope
   ) => Promise<Response>
-  /** The headers `send` attaches to an ingest request with this method. */
   readonly ingestHeaders: (
     scope: WebSessionRequestScope,
     method: string
   ) => Promise<Readonly<Record<string, string>>>
-  /** The web session's token for this scope's workspace; never rejects. */
   readonly workspaceToken: (
     scope: WebSessionRequestScope
   ) => Promise<SessionTokenResult>
-  /** Mints past the cached token, for a token the server just refused; never rejects. */
   readonly remintWorkspaceToken: (
     scope: WebSessionRequestScope
   ) => Promise<SessionTokenResult>
-  /** Bearer headers for a service other than ingest; mints on first use. Rejects with WebSessionTokenError. */
   readonly authorizeResource: (
     scope: WebSessionRequestScope
   ) => Promise<Readonly<Record<string, string>>>
@@ -145,7 +126,6 @@ export interface WebSessionRequests {
 
 let provided: WebSessionRequests | undefined
 
-/** Set while the web session is on for this page load; returns its release. */
 export function provideWebSessionRequests(
   requests: WebSessionRequests
 ): () => void {
@@ -159,7 +139,6 @@ export function webSessionRequests(): WebSessionRequests | undefined {
   return provided
 }
 
-/** True when the session is on and this tab is signed in on it. */
 export async function signedInOnWebSession(): Promise<boolean> {
   return (await provided?.scope()) !== undefined
 }
@@ -169,7 +148,6 @@ export type WebSessionSend = (
   init: RequestInit
 ) => Promise<Response>
 
-/** Sends on the signed-in session, or undefined when this tab is not on it. */
 export async function webSessionSend(): Promise<WebSessionSend | undefined> {
   const requests = webSessionRequests()
   if (!requests) return undefined
@@ -177,7 +155,6 @@ export async function webSessionSend(): Promise<WebSessionSend | undefined> {
   return scope && ((url, init) => requests.send(url, init, scope))
 }
 
-/** Undefined unless the session is on and this tab is signed in on it. */
 export async function webSessionResourceHeader(): Promise<
   Readonly<Record<string, string>> | undefined
 > {

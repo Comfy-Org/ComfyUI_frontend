@@ -65,7 +65,6 @@ type SignInCallbackOutcome =
   | { kind: 'signed_in' }
   | FailedSignIn
 
-/** The sign-in window: opened blank on the click, then sent to authorize. */
 export interface LocalWebPopup {
   readonly closed: boolean
   close(): void
@@ -79,35 +78,23 @@ export interface LocalWebMessage {
 }
 
 export interface LocalWebAuthEnvironment {
-  /** Cloud origin that runs the OAuth server. */
   issuer: string
-  /** The page URL, which carries the authorize redirect on return. */
   pageUrl: () => string
   replaceUrl: (url: string) => void
   tabStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
   tokens: LocalWebTokenStore
-  /** Runs a refresh while no other tab of this origin is refreshing. */
   withRefreshLock: <T>(task: () => Promise<T>) => Promise<T>
   fetchImpl: typeof fetch
   now: () => number
-  /** Opens the authorize page in a popup; null when the browser blocked it. */
   openPopup: () => LocalWebPopup | null
-  /** Subscribes to messages posted to this page. */
   onMessage: (listener: (message: LocalWebMessage) => void) => () => void
-  /** Tells the person a popup sign-in did not finish. */
   reportSignInFailure: (failure: FailedSignIn) => void
 }
 
 export interface LocalWebAuthBridge extends DesktopHostAuthBridge {
-  /** Finishes a sign-in the authorize redirect brought back to this page. */
   completeSignIn(): Promise<SignInCallbackOutcome>
 }
 
-/**
- * The Desktop auth bridge contract served from the browser itself: the page
- * signs in to Cloud with authorization code + PKCE and hands out the OAuth
- * access token as the workspace credential, exactly as Desktop does.
- */
 export function createLocalWebAuthBridge(
   env: LocalWebAuthEnvironment
 ): LocalWebAuthBridge {

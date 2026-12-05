@@ -77,11 +77,6 @@ interface SubscriptionCheckoutOptions {
   rendersPastDueNotice?: () => boolean
 }
 
-/**
- * Which screen the `preview` step shows. Only a change prorates: a team change
- * carries `previewData`, a personal change is anything other than `new_subscription`;
- * the rest are display-only fresh-subscribe confirms.
- */
 type PreviewVariant =
   | 'team-change'
   | 'team-new'
@@ -104,7 +99,6 @@ function parseBillingPortalUrl(url: unknown): URL | null {
   }
 }
 
-// Module-scoped so closing checkout while Stripe is open doesn't drop the return refresh.
 let stopPaymentRecoveryReturnRefresh: (() => void) | null = null
 
 function armPaymentRecoveryReturnRefresh(): void {
@@ -115,10 +109,6 @@ function armPaymentRecoveryReturnRefresh(): void {
   )
 }
 
-/** Thrown by `assertReactivationAmountUnchanged` when a fresh preview no
- *  longer matches the billing state the reactivation banner showed and the
- *  user consented to. Caught by the surrounding try/catch and surfaced
- *  through the same toast as any other subscribe failure. */
 class ReactivationAmountChangedError extends Error {}
 
 export function findPlanSlug(
@@ -185,22 +175,9 @@ export function useSubscriptionCheckout(
   }
   onScopeDispose(() => dismissToasts(paymentRecoveryToasts))
   useCheckoutJourneyExit()
-  // Some legacy-rail status reads cannot expose a scheduled cancellation even
-  // though the subscribe authority can see it in Stripe. Once that authority
-  // rejects an unconfirmed change, keep the consent screen in reactivation
-  // mode until the user backs out or completes the change.
   const reactivationRequired = ref(false)
   const selectedBillingCycle = ref<BillingCycle>('yearly')
   const activeCheckoutOperationId = ref<string | null>(null)
-  // The operation this checkout is watching, from whichever rail is driving it.
-  // On the subscription rail the lifecycle owns it, so reading only the legacy
-  // store left the parked-recovery prompt, the authentication state and the
-  // busy state all answering off a store nothing was writing.
-  //
-  // Both are consulted, rail first, because the rail owning the flag does not
-  // mean it owns every operation: a subscribe that fell back to the legacy
-  // transport on a 404 registers its poller in the legacy store while the flag
-  // is still on, and reading only the rail would lose that one entirely.
   const activeCheckoutOperation = computed(() => {
     const operationId = activeCheckoutOperationId.value
     if (!operationId) {
@@ -222,43 +199,24 @@ export function useSubscriptionCheckout(
       subscriptionRail?.subscriptionActionUrl ??
       null
   )
-  // The server says whether the operation is parked; the client no longer
-  // guesses. Only awaiting_payment_method offers this recovery — an operation
-  // parked on an invoice needs authentication, which actionUrl already drives.
-  // A null phase is no claim, so the poll simply continues.
   const parkedCheckoutRecovery = computed(
     () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method'
   )
   const authenticationState = computed(
     () => activeCheckoutOperation.value?.authenticationState ?? null
   )
-  // Busy from submit until the checkout presents a terminal step. A pending
-  // operation only releases the confirm action while it is parked on the
-  // customer (a challenge to complete, a failed attempt to retry, a checkout
-  // still awaiting a card); the in-page challenge this tab drives keeps it
-  // busy, and a succeeded operation stays busy for the beat between settlement
-  // and the success step taking over — that beat reopened the pay button
-  // mid-checkout. A parked checkout keeps polling either way: releasing the
-  // action is about who is being waited on, not whether we are still watching.
   const isPolling = computed(() => {
     const operation = activeCheckoutOperation.value
     if (!operation) return false
     if (operation.status === 'succeeded') return true
     if (operation.status !== 'pending') return false
     if (operation.isAuthenticating) return true
-    // Deliberately narrower than isBlockedOnCustomerPhase: releasing the action
-    // exists so the customer can supply the card this park is waiting for. An
-    // invoice park has no such re-submit route — the server refuses a second
-    // operation while this one is open — so it keeps the action busy.
     if (operation.phase === 'awaiting_payment_method') return false
     return (
       operation.authenticationState !== 'failed_retryable' &&
       operation.authenticationState !== 'requires_action'
     )
   })
-  // Only the SDK rail carries the server's `cancelable` and the command that
-  // acts on it. A successful cancel wakes the lifecycle, whose re-read settles
-  // the operation through the existing failed path.
   const cancelablePaymentId = computed(() => {
     const opId = activeCheckoutOperation.value?.opId
     return opId && subscriptionRail?.getOperation(opId)?.cancelable
@@ -282,11 +240,6 @@ export function useSubscriptionCheckout(
       cancelPaymentError.value = t('billingOperation.cancelPaymentFailed')
   }
 
-  // The lock is owned by one attempt at a time. An attempt that releases early
-  // (see advanceToSuccessOnOperation) still runs its own finally afterwards, by
-  // which point a newer attempt may hold the lock — releasing on a bare boolean
-  // there would hand a third attempt a lock it does not own and let two submits
-  // run concurrently. So a release only counts from the holder.
   function beginCheckoutMutation(): number {
     if (checkoutMutationOwner !== 0) return 0
     checkoutMutationOwner = ++checkoutMutationSeq
@@ -305,9 +258,6 @@ export function useSubscriptionCheckout(
     return subscription.value?.isCancelled ?? false
   }
 
-  // An absent `requires_reactivation_confirmation` means the server did not
-  // decide, so fall back to the subscription's own state rather than assuming
-  // a cancellation the user may never have had.
   function previewRequiresReactivation(
     preview: PreviewSubscribeResponse | null | undefined
   ): boolean {
@@ -359,12 +309,6 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // A cancelled subscription needs confirm_reactivation, and the only place
-  // that can honestly collect it is the reactivation banner. Paths with no
-  // banner (add-payment preview, a preview-less team-new fallback) always
-  // call in with confirmReactivation=false, so block here instead of sending
-  // a request the BE is guaranteed to reject with no way for the user to
-  // consent.
   function notifyReactivationConfirmationRequired(): void {
     toast.error(t('g.error'), {
       description: t('subscription.preview.reactivation.confirmationRequired')
@@ -438,10 +382,6 @@ export function useSubscriptionCheckout(
     ])
   }
 
-  // Current backends return the exact proration instant used for the preview;
-  // subscribe() echoes it back so the charge cannot drift while the consent
-  // screen is open. A fresh preview still checks non-time-based plan, quantity,
-  // credit, and period state before the charge is submitted.
   async function assertReactivationAmountUnchanged(
     planSlug: string,
     options?: PreviewSubscribeOptions
@@ -483,10 +423,6 @@ export function useSubscriptionCheckout(
       !!confirmedPreview &&
       reactivationMaterialSnapshot(freshPreview) !==
         reactivationMaterialSnapshot(confirmedPreview)
-    // Install regardless of outcome: on drift this is what makes the confirm
-    // screen show the new amount and resets prior consent (via the
-    // component's own preview watcher), so the next attempt compares
-    // against what's on screen instead of repeating this same failure.
     installPreview(freshPreview)
     if (amountChanged || materialChanged) {
       throw new ReactivationAmountChangedError(
@@ -508,12 +444,6 @@ export function useSubscriptionCheckout(
     )
   }
 
-  /**
-   * The portal URL for recovery, from whichever rail owns the subscription.
-   * An `unavailable` route is not deployed here, so the legacy client answers;
-   * a failure throws into the caller's catch, where a legacy throw already
-   * lands.
-   */
   async function readPaymentPortalUrl(
     returnUrl: string
   ): Promise<{ url: string; billingClient: BillingClient }> {
@@ -678,8 +608,6 @@ export function useSubscriptionCheckout(
     return true
   }
 
-  // Resolves `true` when the checkout stays blocked, `false` when the refresh
-  // cleared the block and the caller may continue.
   async function refreshPreviewOnReactivationBlock(
     planSlug: string,
     options?: PreviewSubscribeOptions
@@ -694,7 +622,6 @@ export function useSubscriptionCheckout(
       const recovery = await recoverOutstandingPayment(error)
       if (recovery === 'failed') resetToPricing()
       if (recovery) return true
-      // Treated the same as an incapable preview below.
     }
     if (
       freshPreview?.requires_reactivation_confirmation !== false &&
@@ -705,17 +632,12 @@ export function useSubscriptionCheckout(
       notifyReactivationConfirmationRequired()
       return true
     }
-    // A first subscription has no prior plan to reactivate, so a valid
-    // new_subscription quote answers the block rather than failing it.
     if (
       freshPreview?.allowed &&
       freshPreview.transition_type === 'new_subscription' &&
       !isSubscriptionCancelled() &&
       !previewRequiresReactivation(freshPreview)
     ) {
-      // No installed quote means no amount the user has already seen; drop the
-      // `!!` and the empty-preview case this branch exists for compares a real
-      // amount against `undefined` and blocks again.
       const amountChanged =
         !!previewData.value &&
         amountDueTodayChanged(previewData.value, freshPreview)
@@ -751,9 +673,6 @@ export function useSubscriptionCheckout(
       : canSubscribeSelfServe.value
   }
 
-  // Synchronous so the caller can branch before any await: a hosted-tab
-  // open right after this needs the click's transient user activation,
-  // which an await can drop in stricter browsers (Safari).
   function needsTeamToPersonalDowngrade(): boolean {
     return tierPlanType !== 'team' && isTeamPlan.value
   }
@@ -912,13 +831,6 @@ export function useSubscriptionCheckout(
     }
   }
 
-  /**
-   * Team-plan checkout entry. A fresh subscribe has nothing to prorate and shows
-   * the display-only "Confirm your payment" step. An existing subscriber changing
-   * their credit commitment gets a prorated transition preview when the backend
-   * can describe it; until `preview-subscribe` accepts a team stop the attempt
-   * falls back to the same display-only step.
-   */
   async function handleSubscribeTeamClick(payload: {
     stop: TeamPlanSelection
     billingCycle: BillingCycle
@@ -1142,8 +1054,6 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // A refused attempt's toast stays until dismissed; a later attempt that
-  // succeeds takes them down rather than leaving a decline over the success.
   const attemptErrorToasts: ToastId[] = []
 
   function showSubscribeError(error: unknown) {
@@ -1163,12 +1073,6 @@ export function useSubscriptionCheckout(
     tier: CheckoutTierKey | 'team'
     cycle: BillingCycle
     checkoutType: SubscriptionCheckoutType
-    /**
-     * Timestamp captured alongside the canonical `subscription_checkout`
-     * `started` event, threaded through to the billing-op poller so its
-     * `duration_ms` spans the full attempt (including the initiating
-     * subscribe call), not just the poll-observation window.
-     */
     attemptStartedAt?: number
   }
 
@@ -1206,8 +1110,6 @@ export function useSubscriptionCheckout(
     submittingJourney: CheckoutJourneyRecord | null,
     billingOpId: string
   ): void {
-    // Bind only when the submitting journey is still active. A tier/cycle change
-    // mid-request starts a new journey that must not inherit this operation.
     if (
       !submittingJourney ||
       getActiveCheckoutJourney()?.journey_id !== submittingJourney.journey_id
@@ -1263,7 +1165,6 @@ export function useSubscriptionCheckout(
   ) {
     if (context.attemptStartedAt === undefined) return
 
-    // No checkout_url is a malformed response, not a caught error — 'unknown' is honest here.
     const failureCategory = errorCode
       ? 'unknown'
       : categorizeBillingApiError(error)
@@ -1301,7 +1202,6 @@ export function useSubscriptionCheckout(
     response: SettledSubscribeResponse | void,
     context: SubscriptionOutcomeContext,
     shouldTrackSubscriptionSuccess = true,
-    // 0 when the caller holds no lock; a release from a non-holder is a no-op.
     mutationToken = 0
   ): Promise<void> {
     if (!response) {
@@ -1315,13 +1215,6 @@ export function useSubscriptionCheckout(
         context.attemptStartedAt !== undefined
       ) {
         const durationMs = Date.now() - context.attemptStartedAt
-        // PostHog implements both trackBillingEvent and
-        // trackMonthlySubscriptionSucceeded (PostHogTelemetryProvider.ts:405,
-        // :444), so calling the legacy event for a plan the server activated
-        // on the spot would double-count that success for it. Only a subscribe
-        // the server charged for reaches the legacy event below, which is the
-        // set billingOperationStore.ts's success handler counts for the
-        // providers that need it (Mixpanel, GTM) on the legacy path.
         telemetry?.trackBillingEvent({
           operation: 'subscription_checkout',
           stage: 'succeeded',
@@ -1358,8 +1251,6 @@ export function useSubscriptionCheckout(
           })
         }
       }
-      // The poller announced every subscription operation it settled, whatever
-      // the caller was tracking; on this rail there is no poller to do it.
       if (response.requiredPayment) {
         toast.success(t('billingOperation.subscriptionSuccess'), {
           duration: 5000
@@ -1377,9 +1268,6 @@ export function useSubscriptionCheckout(
         throw new Error(t('subscription.preview.stripeUnavailable'))
       }
       checkoutPaymentMethodUrl = response.payment_method_url
-      // The open runs after `await subscribe(...)`, so it's not a direct user
-      // gesture and can be popup-blocked; offer a button click as a retry
-      // gesture instead of failing silently.
       if (!openBillingUrl(checkoutPaymentMethodUrl)) {
         const paymentMethodUrl = checkoutPaymentMethodUrl
         const opId = response.billing_op_id
@@ -1388,7 +1276,6 @@ export function useSubscriptionCheckout(
             description: t('subscription.preview.paymentPopupBlocked'),
             action: {
               label: t('subscription.planLoadErrorRetry'),
-              // Not the mutation lock, which is released once the op is adopted.
               onClick: () => {
                 if (activeCheckoutOperationId.value !== opId) return
                 window.open(paymentMethodUrl, '_blank')
@@ -1445,9 +1332,6 @@ export function useSubscriptionCheckout(
     })
   }
 
-  // A Stripe-backed subscribe finishes asynchronously: await the billing op and
-  // advance to the success step ourselves. The store refreshes status/balance
-  // before resolving and surfaces any failure via toast.
   async function advanceToSuccessOnOperation(
     opId: string,
     context: SubscriptionOutcomeContext,
@@ -1636,9 +1520,6 @@ export function useSubscriptionCheckout(
       source,
       payment_intent_source: paymentIntentSource
     })
-    // Emitted before the awaited call so a failure always has a preceding
-    // `started` — emitting it only after the call meant a failure produced a
-    // `failed` with no matching `started`, pushing failed/started over 100%.
     telemetry?.trackBillingEvent({
       operation: 'resubscribe',
       stage: 'started',
@@ -1649,11 +1530,6 @@ export function useSubscriptionCheckout(
     isResubscribing.value = true
     try {
       await resubscribe({ source })
-      // Workspace's resubscribe() call is itself the terminal reactivation, so it
-      // gets an immediate `succeeded` here. Legacy only opens a Stripe checkout
-      // tab, which isn't terminal — its `succeeded` is emitted later, from
-      // useSubscription.ts's pending-checkout recovery, once a status poll
-      // confirms the payment actually went through.
       if (isWorkspaceResubscribe) {
         telemetry?.trackBillingEvent({
           operation: 'resubscribe',

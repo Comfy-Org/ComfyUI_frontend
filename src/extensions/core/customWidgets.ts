@@ -176,7 +176,7 @@ function onCustomIntCreated(this: LGraphNode) {
     get: () => this.properties.step ?? 1,
     set: (v) => {
       this.properties.step = v
-      valueWidget.callback?.(valueWidget.value) // for vue reactivity
+      valueWidget.callback?.(valueWidget.value)
     }
   })
 }

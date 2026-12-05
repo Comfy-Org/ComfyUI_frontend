@@ -7,8 +7,6 @@
       :class="
         cn(
           'relative flex h-full flex-col gap-4 overflow-y-auto p-4 pt-6',
-          // The app's dark palette (src/assets/palettes/dark.json) replaces
-          // the design-system stroke at runtime.
           '[--border:color-mix(in_srgb,#171718_75.5%,#fff)]',
           step === 'payment' &&
             'xl:h-[min(740px,90vh)] xl:min-h-[min(740px,90vh)] xl:w-[min(1280px,95vw)] xl:gap-0 xl:overflow-hidden xl:rounded-2xl xl:p-0',
@@ -39,15 +37,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The cloud app's checkout dialog, as a page: the dialog's frame
- * (`useSubscriptionDialog`'s content class) around the step container
- * (`SubscriptionRequiredDialogContentUnified`'s embedded-step classes), so the
- * shared steps sit in the same box in both hosts. `payment` is the wide card
- * capture split; `confirm` and `success` are the narrow column; `fit` is the
- * dialog's own content-sized box, which the app keeps for the success step
- * of a plan change.
- */
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 

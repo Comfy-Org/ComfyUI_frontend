@@ -3,8 +3,6 @@ import { hexToInt, intToHex } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 import { BaseWidget } from './BaseWidget'
 
-// Have one color input to prevent leaking instances
-// Browsers don't seem to fire any events when the color picker is cancelled
 let colorInput: HTMLInputElement | null = null
 
 function getColorInput(): HTMLInputElement {
@@ -47,22 +45,18 @@ export class ColorWidget
     const swatchRadius = swatchHeight / 2
     const rightPadding = 10
 
-    // Swatch fixed on the right
     const swatchX = width - margin - rightPadding - swatchWidth
     const swatchY = y + 3
 
-    // Draw color swatch as rounded pill
     ctx.beginPath()
     ctx.roundRect(swatchX, swatchY, swatchWidth, swatchHeight, swatchRadius)
     ctx.fillStyle = this.hexValue
     ctx.fill()
 
-    // Draw label on the left
     ctx.fillStyle = this.secondary_text_color
     ctx.textAlign = 'left'
     ctx.fillText(this.displayName, margin * 2 + 5, y + height * 0.7)
 
-    // Draw hex value to the left of swatch
     ctx.fillStyle = this.text_color
     ctx.textAlign = 'right'
     ctx.fillText(this.hexValue, swatchX - 8, y + height * 0.7)
@@ -87,8 +81,6 @@ export class ColorWidget
       { once: true }
     )
 
-    // Wait for next frame else Chrome doesn't render the color picker at the mouse
-    // Firefox always opens it in top left of window on Windows
     requestAnimationFrame(() => input.click())
   }
 }

@@ -59,7 +59,6 @@ interface BillingEvent {
     | WebSessionTelemetryEvent['name']
     | SsoTelemetryEvent['name']
   readonly properties: Readonly<Record<string, unknown>>
-  /** Sent while the page goes away, after PostHog has drained its queue on `pagehide`. */
   readonly onPageExit?: true
 }
 
@@ -77,7 +76,6 @@ type PostHogSink =
       readonly disabledEvents: ReadonlySet<string>
     }
 
-/** Query parameters PostHog masks wherever it stores a URL, its cross-subdomain cookie included. */
 const MASKED_URL_PARAMS = [
   'promo',
   'payment_intent',
@@ -86,13 +84,10 @@ const MASKED_URL_PARAMS = [
   'setup_intent_client_secret'
 ]
 
-/** Bounds what waits on a PostHog load that never finishes. */
 const MAX_WAITING_EVENTS = 50
 
-/** Bounds how long events wait for the flags when `/flags` is slow or blocked. */
 const FLAG_LOAD_WAIT_MS = 3000
 
-/** Telemetry observes the billing flow; a failing sink must never break it. */
 function attempt(send: () => void): void {
   try {
     send()
@@ -101,7 +96,6 @@ function attempt(send: () => void): void {
   }
 }
 
-/** A refused or still-resolving session says nothing about who is signed in. */
 export function toSessionIdentity(
   phase: BillingWebSessionPhase | undefined,
   userId: string | undefined
@@ -112,14 +106,12 @@ export function toSessionIdentity(
     : { kind: 'signed_in', userId }
 }
 
-/** The identity lives in a cookie every *.comfy.org page shares, so it may already name someone. */
 function identifyUser(client: PostHogClient, userId: string): void {
   if (client.get_distinct_id() === userId) return
   if (client.get_property('$user_state') === 'identified') client.reset(true)
   client.identify(userId)
 }
 
-/** Only a sign-out of the user set here signs out, so a visitor never signed in here keeps the identity another page set. */
 function syncIdentity(
   sink: IdentitySink,
   identity: WatchSource<SessionIdentity>
@@ -143,10 +135,6 @@ function syncIdentity(
 
 const RUM_USER: IdentitySink = { signIn: setRumUser, signOut: clearRumUser }
 
-/**
- * PostHog stamps `$feature/<flag>` only once this origin has loaded the flags,
- * so events sent before that miss the rollout cohort.
- */
 function whenFlagsLoaded(client: PostHogClient): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, FLAG_LOAD_WAIT_MS)
@@ -203,7 +191,6 @@ export function createBillingWebTelemetry() {
     }
   }
 
-  /** Settles once PostHog is ready or known to be off; never rejects. */
   async function startPostHog({
     config,
     identity
@@ -240,10 +227,6 @@ export function createBillingWebTelemetry() {
     capture(event)
   }
 
-  /**
-   * One typed billing event to RUM and PostHog: the contract's allowlisted
-   * payload, stamped with this surface.
-   */
   function trackBillingEvent(event: BillingTelemetryEvent): void {
     attempt(() =>
       send({
@@ -256,7 +239,6 @@ export function createBillingWebTelemetry() {
     )
   }
 
-  /** One phase of the checkout journey, in the same stamped shape. */
   function trackCheckoutJourneyEvent(event: CheckoutJourneyTelemetryEvent) {
     attempt(() =>
       send({
@@ -283,7 +265,6 @@ export function createBillingWebTelemetry() {
     )
   }
 
-  /** The RUM user is the opaque id of the signed-in user, nothing else. */
   function startRumUser(identity: WatchSource<SessionIdentity>): void {
     syncIdentity(RUM_USER, identity)
   }

@@ -45,8 +45,6 @@ function previewFixture(
   }
 }
 
-// Only the renewal messages are supplied, so the renewal assertions verify
-// real interpolated output while every other key still renders as itself.
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
@@ -194,7 +192,6 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
       global: globalOptions
     })
 
-    // Both emit addCreditCard; rendering them together offers the same action twice.
     expect(
       screen.queryByRole('button', {
         name: /subscription\.preview\.(subscribeToPlan|payAndSubscribe)/

@@ -57,7 +57,6 @@ export interface IWidgetOptions<TValues = unknown> {
 
   y?: number
   multiline?: boolean
-  // TODO: Confirm this
   property?: string
   /** If `true`, an input socket will not be created for this widget. */
   socketless?: boolean
@@ -104,7 +103,6 @@ export interface IWidgetOptions<TValues = unknown> {
   callback?: IWidget['callback']
   iconClass?: string
 
-  // Vue widget options
   disabled?: boolean
   useGrouping?: boolean
   placeholder?: string
@@ -130,7 +128,7 @@ interface IWidgetKnobOptions extends IWidgetOptions<number[]> {
   min: number
   max: number
   step2: number
-  slider_color?: CanvasColour // TODO: Replace with knob color
+  slider_color?: CanvasColour
   marker_color?: CanvasColour
   gradient_stops?: string
 }
@@ -267,7 +265,6 @@ export interface IButtonWidget extends IBaseWidget<
   clicked: boolean
 }
 
-/** A custom widget - accepts any value and has no built-in special handling */
 interface ICustomWidget extends IBaseWidget<string | object, 'custom'> {
   type: 'custom'
   value: string | object
@@ -300,7 +297,6 @@ export interface IMarkdownWidget extends IBaseWidget<string, 'markdown'> {
   value: string
 }
 
-/** Image display widget */
 interface IImageWidget extends IBaseWidget<string, 'image'> {
   type: 'image'
   value: string
@@ -635,7 +631,6 @@ export interface IBaseWidget<
 
   tooltip?: string
 
-  // TODO: Confirm this format
   callback?(
     value: WidgetValue,
     canvas?: LGraphCanvas,

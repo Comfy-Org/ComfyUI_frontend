@@ -134,8 +134,6 @@ describe('taskService.cancelTask', () => {
   )
 
   it('keeps the response body out of rejected cancellation errors', async () => {
-    // A 5xx body is typically a gateway's HTML error page or a stack trace,
-    // and this message reaches a user-facing toast and telemetry.
     vi.mocked(api.fetchApi).mockResolvedValue(
       new Response(
         '<html><body>nginx: upstream 10.1.2.3 failed</body></html>',

@@ -21,7 +21,6 @@ const {
   userName?: string
   hasSelection?: boolean
   greeting?: AgentGreeting
-  /** Issues in the open workflow; above 0, "Fix the N issues" takes slot 1. */
   issueCount?: number
 }>()
 const emit = defineEmits<{

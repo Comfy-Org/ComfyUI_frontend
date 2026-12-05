@@ -1,9 +1,6 @@
 import type { LGraphCanvas } from './LGraphCanvas'
 import type { IContextMenuValue } from './types/contextMenu'
 
-/**
- * Simple compatibility layer for legacy getCanvasMenuOptions and getNodeMenuOptions monkey patches.
- */
 type ContextMenuValueProvider = (
   ...args: unknown[]
 ) => (IContextMenuValue | null)[]
@@ -20,22 +17,10 @@ class LegacyMenuCompat {
   >()
   private readonly wrapperInstalled = new Map<string, boolean>()
 
-  /**
-   * Set the name of the extension that is currently being set up.
-   * This allows us to track which extension is monkey-patching.
-   * @param extensionName The name of the extension
-   */
   setCurrentExtension(extensionName: string | null) {
     this.currentExtension = extensionName
   }
 
-  /**
-   * Register a wrapper method that should NOT be treated as a legacy monkey-patch.
-   * @param methodName The method name
-   * @param wrapperFn The wrapper function
-   * @param preWrapperFn The method that existed before the wrapper
-   * @param prototype The prototype to verify wrapper installation
-   */
   registerWrapper<K extends keyof LGraphCanvas>(
     methodName: K,
     wrapperFn: LGraphCanvas[K],
@@ -54,11 +39,6 @@ class LegacyMenuCompat {
     this.wrapperInstalled.set(methodName, !!isInstalled)
   }
 
-  /**
-   * Install compatibility layer to detect monkey-patching
-   * @param prototype The prototype to install on
-   * @param methodName The method name to track
-   */
   install(prototype: LGraphCanvas, methodName: keyof LGraphCanvas) {
     const originalMethod = prototype[methodName]
     this.originalMethods.set(
@@ -91,21 +71,6 @@ class LegacyMenuCompat {
     })
   }
 
-  /**
-   * Extract items that were added by legacy monkey patches.
-   *
-   * Uses set-based diffing by reference to reliably detect additions regardless
-   * of item reordering or replacement. Items present in patchedItems but not in
-   * originalItems (by reference equality) are considered additions.
-   *
-   * Note: If a monkey patch removes items (patchedItems has fewer unique items
-   * than originalItems), a warning is logged but we still return any new items.
-   *
-   * @param methodName The method name that was monkey-patched
-   * @param context The context to call methods with
-   * @param args Arguments to pass to the methods
-   * @returns Array of menu items added by monkey patches
-   */
   extractLegacyItems(
     methodName: keyof LGraphCanvas,
     context: LGraphCanvas,
@@ -146,8 +111,6 @@ class LegacyMenuCompat {
       if (!patchedItems) {
         return []
       }
-      // Use content-based diff to detect additions (not reference-based)
-      // Create composite keys from multiple properties to handle undefined content
       const createItemKey = (item: IContextMenuValue): string => {
         const parts = [
           item.content ?? '',
@@ -173,7 +136,6 @@ class LegacyMenuCompat {
         return !originalKeys.has(createItemKey(item))
       })
 
-      // Warn if items were removed (patched has fewer original items than expected)
       const patchedKeys = new Set(
         patchedItems
           .filter(

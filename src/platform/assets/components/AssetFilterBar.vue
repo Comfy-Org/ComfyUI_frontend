@@ -91,7 +91,6 @@ const ownership = ref<OwnershipOption>('all')
 const { availableFileFormats, availableBaseModels, ownershipOptions } =
   useAssetFilterOptions(() => assets)
 
-// Only show selected items that exist in the current scope
 const activeFileFormatObjects = computed({
   get() {
     return selectedFileFormats.value.filter((opt) =>

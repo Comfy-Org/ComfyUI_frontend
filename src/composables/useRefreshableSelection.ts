@@ -14,9 +14,6 @@ const isRefreshableWidget = (widget: unknown): widget is RefreshableItem =>
   'refresh' in widget &&
   typeof widget.refresh === 'function'
 
-/**
- * Tracks selected nodes and their refreshable widgets
- */
 export const useRefreshableSelection = () => {
   const graphStore = useCanvasStore()
   const selectedNodes = ref<LGraphNode[]>([])

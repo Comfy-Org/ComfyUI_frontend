@@ -440,7 +440,6 @@ describe('LGraph', () => {
   })
 
   test('is exactly the same type', ({ expect }) => {
-    // LGraph from barrel export and LiteGraph.LGraph should be the same
     expect(LiteGraph.LGraph).toBe(LGraph)
   })
 
@@ -461,7 +460,6 @@ describe('LGraph', () => {
     emptySubgraph.add(node)
 
     emptySubgraph.inputNode.pos = [0, 0]
-    // Reroute needs offset of ~20y to align with first slot
     const reroute = new Reroute(toRerouteId(1), emptySubgraph, [0, 20])
 
     node.snapToGrid(10)
@@ -475,7 +473,6 @@ describe('LGraph', () => {
     expect(reroute.pos[1]).toBe(yPos)
     expect(emptySubgraph.inputNode.emptySlot.pos[1]).toBe(yPos)
 
-    // Assign non-equal positions and repeat
     emptySubgraph.inputNode.pos = [0, 43]
     node.pos = [0, 50]
     reroute.pos = [0, 63]
@@ -494,7 +491,6 @@ describe('LGraph', () => {
 })
 
 describe('node id minting for a graph that shares its id space', () => {
-  /** Stands in for the agent panel's probe (`docOpMinter.ts`). */
   function bindRootGraph(rootGraphId: string): () => void {
     return registerDocBoundRootGraphProbe(() => rootGraphId)
   }
@@ -765,12 +761,10 @@ describe('Floating Links / Reroutes', () => {
     expect,
     floatingBranchGraph: graph
   }) => {
-    // Remove output node
     graph.remove(graph.nodes[0])
     expect(graph.nodes.length).toBe(2)
     expect(graph.links.size).toBe(0)
     expect(graph.floatingLinks.size).toBe(2)
-    // The original floating reroute should be removed
     expect(graph.reroutes.size).toBe(3)
     graph.remove(graph.nodes[0])
     expect(graph.nodes.length).toBe(1)
@@ -997,15 +991,12 @@ describe('Graph Clearing and Callbacks', () => {
   }) => {
     const graph = new LGraph()
 
-    // Create test nodes with onRemoved callbacks
     const node1 = new LGraphNode('TestNode1')
     const node2 = new LGraphNode('TestNode2')
 
-    // Add nodes to graph
     graph.add(node1)
     graph.add(node2)
 
-    // Track callback invocations
     const nodeRemovedCallbacks = new Set<string>()
     const graphRemovedCallbacks = new Set<string>()
     const beforeRemovedNodes: LGraphNode[] = []
@@ -1015,7 +1006,6 @@ describe('Graph Clearing and Callbacks', () => {
       beforeRemovedNodes.push(event.detail.node)
     })
 
-    // Set up node.onRemoved() callbacks
     node1.onRemoved = () => {
       nodeRemovedCallbacks.add(String(node1.id))
     }
@@ -1023,18 +1013,14 @@ describe('Graph Clearing and Callbacks', () => {
       nodeRemovedCallbacks.add(String(node2.id))
     }
 
-    // Set up graph.onNodeRemoved() callback
     graph.onNodeRemoved = (node) => {
       graphRemovedCallbacks.add(String(node.id))
     }
 
-    // Verify nodes are in graph before clearing
     expect(graph.nodes.length).toBe(2)
 
-    // Clear the graph
     graph.clear()
 
-    // Verify both types of callbacks were called
     expect(nodeRemovedCallbacks).toContain(String(node1.id))
     expect(nodeRemovedCallbacks).toContain(String(node2.id))
     expect(graphRemovedCallbacks).toContain(String(node1.id))
@@ -1042,7 +1028,6 @@ describe('Graph Clearing and Callbacks', () => {
     expect(beforeRemovedNodes).toHaveLength(2)
     expect(new Set(beforeRemovedNodes)).toEqual(new Set([node1, node2]))
 
-    // Verify nodes were actually removed
     expect(graph.nodes.length).toBe(0)
   })
 
@@ -1815,11 +1800,11 @@ describe('beforeChange deprecated onBeforeChange shim', () => {
 
 describe('Legacy LGraph Compatibility Layer', () => {
   test('can be extended via prototype', ({ expect, minimalGraph }) => {
-    // @ts-expect-error Should always be an error.
+    // @ts-expect-error
     LGraph.prototype.newMethod = function () {
       return 'New method added via prototype'
     }
-    // @ts-expect-error Should always be an error.
+    // @ts-expect-error
     expect(minimalGraph.newMethod()).toBe('New method added via prototype')
   })
 
@@ -2019,8 +2004,6 @@ describe('Subgraph Unpacking', () => {
 
     rootGraph.unpackSubgraph(subgraphNode)
 
-    // Unpacking centres the subgraph contents on the wrapper node, moving the
-    // group from [10, 20] to [100, 75].
     const unpacked = rootGraph.groups.find((g) => g.title === 'inner')!
     expect(
       layoutStore.getGroupLayout(rootGraph.id, unpacked.id)?.position
@@ -2049,7 +2032,6 @@ describe('Subgraph Unpacking', () => {
 
     expect(rootGraph.subgraphs.has(subgraph.id)).toBe(true)
 
-    // The unpacked copy must not share the retained definition's layout entry.
     const unpackedGroup = rootGraph.groups.find((g) => g.title === 'shared')!
     unpackedGroup.move(50, 50)
     expect([...retainedGroup.pos]).toEqual([10, 20])
@@ -2083,13 +2065,8 @@ describe('Subgraph Unpacking', () => {
       )!
       const mintedId = BigInt(unpacked.id)
 
-      // `unpackSubgraph` leaves the interior node's id unassigned and
-      // delegates minting to `graph.add`, which selects 'crdt-disjoint' mode
-      // for a doc-bound root — so the id it assigns must land in the
-      // disjoint range, not the agent's own reserved range.
       expect((mintedId >> 40n) & 1n).toBe(0n)
       expect((mintedId >> 41n) & 1n).toBe(1n)
-      // 'crdt-disjoint' mode never touches the plain sequential counter.
       expect(rootGraph.state.lastNodeId).toBe(lastNodeIdBefore)
     } finally {
       unbindRootGraph()

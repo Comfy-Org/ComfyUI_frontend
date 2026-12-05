@@ -31,9 +31,6 @@ vi.mock(import('three/examples/jsm/utils/SkeletonUtils'), () => ({
   clone: skeletonCloneMock
 }))
 
-// Track every node a test creates so the load3dService singleton's
-// internal viewerInstances map can be drained in beforeEach without
-// reaching into the module's private state.
 const createdNodes = new Set<LGraphNode>()
 
 function makeNode(id: number | string): LGraphNode {
@@ -73,17 +70,12 @@ describe('load3dService', () => {
 
   describe('getLoad3d (sync)', () => {
     it('returns null when the load3d module has not been loaded yet', () => {
-      // Before any async accessor has been called, the cache is empty.
-      // We can't easily simulate "module never loaded" because vi.mock makes
-      // it eagerly available, so this test verifies the behavior via missing
-      // entries instead.
       const node = makeNode('missing')
       expect(useLoad3dService().getLoad3d(node)).toBeNull()
     })
 
     it('returns null after async load when the node has no entry in the map', async () => {
       const svc = useLoad3dService()
-      // Trigger the async loader so the sync path has a populated cache.
       await svc.getLoad3dAsync(makeNode('anything'))
 
       expect(svc.getLoad3d(makeNode('still-missing'))).toBeNull()
@@ -477,8 +469,6 @@ describe('load3dService', () => {
       const animationManager = {
         setupModelAnimations: vi.fn()
       }
-      // Memoize the gizmo manager so production code's repeated
-      // `target.getGizmoManager()` calls reach the same vi.fn instances.
       const gizmoManager = {
         isEnabled: () => gizmoEnabled,
         detach: vi.fn(),
@@ -670,8 +660,6 @@ describe('load3dService', () => {
       const { target, state } = makeTarget()
       state.modelManager.materialMode = 'wireframe'
       skeletonCloneMock.mockReturnValue(sourceModel.clone(true))
-      // Mirror SceneModelManager.setMaterialMode's early return: the mode is
-      // only applied when it differs from the one already recorded.
       let applied = false
       vi.mocked(target.setMaterialMode).mockImplementation((mode) => {
         if (mode === state.modelManager.materialMode) return
@@ -893,7 +881,6 @@ describe('load3dService', () => {
       createdNodes.add(node)
       const source = makeSource({ backgroundInfo: { type: 'image' } })
       nodeMap.set(node, source)
-      // Warm the cache so `getNodeByLoad3d` finds the source.
       await useLoad3dService().getLoad3dAsync(node)
       const { target } = makeTarget()
 

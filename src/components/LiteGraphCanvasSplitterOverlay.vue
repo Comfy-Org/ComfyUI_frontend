@@ -293,11 +293,6 @@ const agentPanelHasOpaqueNeighbor = computed(
       !focusMode.value)
 )
 
-/**
- * The graph's right gutter is what separates it from whatever is drawn beside
- * it. When that is the agent panel, the panel's own gutter already spaces the
- * two and a second one reads as a gap.
- */
 const graphMeetsAgentPanel = computed(
   () => agentPanelOpen.value && !agentPanelHasOpaqueNeighbor.value
 )

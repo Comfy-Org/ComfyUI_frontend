@@ -53,15 +53,6 @@ const test = mergeTests(agentTest, workflowSelectionTest).extend<{
   }
 })
 
-// PM-1321 (parent) / PM-1322 (tab switch) / PM-1415 (tab creation): New Chat
-// used to keep whatever tab the previous chat was pinned to instead of
-// picking up the tab now on screen, so "in this workflow" could silently act
-// on a tab the user had already left. AgentPanelRoot.vue's onNewChat() now
-// re-targets to workflowStore.activeWorkflow, the same way onSelectHistory()
-// re-derives its target instead of carrying the old one forward.
-// Supersedes the repro-only PR #18080, whose test asserted a blank "select a
-// workflow" target after New Chat; the accepted PM-1321 acceptance criteria
-// call for the tab on screen, not a blank state.
 test.describe(
   'New chat targets the workflow tab on screen',
   { tag: ['@cloud', '@agent'] },

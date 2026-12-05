@@ -14,7 +14,6 @@ describe('Context Menu Extension API', () => {
   let extensionStore: ReturnType<typeof useExtensionStore>
   let extensionService: ReturnType<typeof useExtensionService>
 
-  // Mock menu items
   const canvasMenuItem1: IContextMenuValue = {
     content: 'Canvas Item 1',
     callback: () => {}
@@ -32,7 +31,6 @@ describe('Context Menu Extension API', () => {
     callback: () => {}
   }
 
-  // Mock extensions
   const createCanvasMenuExtension = (
     name: string,
     items: (IContextMenuValue | null)[]
@@ -142,7 +140,6 @@ describe('Context Menu Extension API', () => {
 
       extensionStore.registerExtension(extension)
 
-      // Collect items multiple times (simulating repeated menu opens)
       const items1: IContextMenuValue[] = extensionService
         .invokeExtensions('getCanvasMenuItems', mockCanvas)
         .flat() as IContextMenuValue[]
@@ -151,11 +148,9 @@ describe('Context Menu Extension API', () => {
         .invokeExtensions('getCanvasMenuItems', mockCanvas)
         .flat() as IContextMenuValue[]
 
-      // Both collections should have the same items (no duplication)
       expect(items1).toHaveLength(2)
       expect(items2).toHaveLength(2)
 
-      // Verify items are unique by checking their content
       const contents1 = items1.map((item) => item.content)
       const uniqueContents1 = new Set(contents1)
       expect(uniqueContents1.size).toBe(contents1.length)

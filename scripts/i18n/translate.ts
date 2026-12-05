@@ -107,10 +107,6 @@ const responseEnvelopeSchema = responseMetadataSchema.extend({
   )
 })
 
-// Unlike es-toolkit's mapAsync, which dispatches every item up front, this
-// pool stops dispatching once any task fails so a fatal error does not keep
-// spending API requests whose results nobody will consume; in-flight tasks
-// settle before the first failure is rethrown so no work outlives the call
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   concurrency: number,

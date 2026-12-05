@@ -20,10 +20,6 @@ function isProductionHost(hostname: string): boolean {
   return PRODUCTION_HOSTS.has(hostname)
 }
 
-/**
- * Why a comfy.org request must not leave the browser: production is refused
- * even when configured, any other comfy.org origin unless it is allowed.
- */
 export function refusedComfyEgress(
   url: URL,
   allowed: ReadonlySet<string>
@@ -107,7 +103,6 @@ export function missingSessionEnv(
   return keys.filter((key) => env[key] === undefined)
 }
 
-/** Origins served from a local upstream instead of the network. */
 export function mappedOrigins(env: CrossOriginSessionEnv): Map<string, string> {
   const pairs: [string | undefined, string | undefined][] = [
     [env.SESSION_E2E_WEBSITE_URL, env.SESSION_E2E_WEBSITE_UPSTREAM],
@@ -133,5 +128,4 @@ export function allowedOrigins(env: CrossOriginSessionEnv): Set<string> {
   ])
 }
 
-/** Per-project options for playwright.session.config.ts. */
 export type CrossOriginSessionOptions = { unifiedWebSession: boolean }

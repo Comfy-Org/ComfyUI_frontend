@@ -11,7 +11,6 @@ import {
   createMockNodeOutputSlot
 } from '@/utils/__tests__/litegraphTestUtils'
 
-// Mocks
 const mockSetConnectingLinks = vi.fn()
 
 type RenderLinkItem = LinkConnector['renderLinks'][number]
@@ -21,7 +20,6 @@ interface MockRenderLinkOptions {
   canConnectToReroute?: boolean
 }
 
-// Mock a structure that has the needed method
 function mockRenderLinkImpl(
   canConnect: boolean,
   {
@@ -59,7 +57,6 @@ describe('LinkConnector', () => {
 
   beforeEach(() => {
     connector = new LinkConnector(mockSetConnectingLinks)
-    // Clear the array directly before each test
     connector.renderLinks.length = 0
   })
 

@@ -24,7 +24,6 @@ async function displayFilename(asset: ReplyAsset): Promise<string> {
   return name ? preserveExtension(name, asset.filename) : fallback
 }
 
-/** Authenticates only the exact same-origin API view route; every other URL is fetched without credentials. */
 export async function resolveReplyAssetDownload(
   asset: ReplyAsset
 ): Promise<FetchedAssetDownload> {

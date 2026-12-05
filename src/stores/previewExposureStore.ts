@@ -147,10 +147,6 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
     }))
   }
 
-  /**
-   * @param resolveNestedHost If provided, recurses through nested SubgraphNode
-   * boundaries; otherwise the chain is a single-step walk on the starting host.
-   */
   function resolveChain(
     rootGraphId: UUID,
     hostNodeLocator: string,

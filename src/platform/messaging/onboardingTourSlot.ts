@@ -45,12 +45,10 @@ interface TourRun {
   retry?: ReturnType<typeof setTimeout>
 }
 
-/** Message ID a tour uses in the slot and in lifecycle events. */
 export function tourMessageId(tour: string): string {
   return `onboarding:${tour}`
 }
 
-/** Holds the pushed slot while a tour runs; never blocks it. Returns stop. */
 export function holdPushedSlotDuringTours(
   source: TourSlotSource,
   deps: TourSlotDeps
@@ -177,13 +175,11 @@ function defaultSlotLocks(): SlotLocks {
   return navigator.locks
 }
 
-/** Local calendar day as `YYYY-MM-DD`. */
 export function localDay(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-/** Production wiring: real locks, shared storage budget, no event sink yet. */
 export function defaultTourSlotDeps(): TourSlotDeps {
   return {
     locks: defaultSlotLocks(),

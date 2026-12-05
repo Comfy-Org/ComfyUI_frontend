@@ -65,10 +65,7 @@ describe('UrlInput', () => {
     const { rerender } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      validateUrlFn: () =>
-        new Promise(() => {
-          // Never resolves, simulating perpetual loading state
-        })
+      validateUrlFn: () => new Promise(() => {})
     })
 
     await rerender({ modelValue: 'https://test.com' })
@@ -139,7 +136,6 @@ describe('UrlInput', () => {
       }
     })
 
-    // Wait for initial validation
     await nextTick()
     await nextTick()
 
@@ -149,7 +145,7 @@ describe('UrlInput', () => {
     await nextTick()
     await nextTick()
 
-    expect(validationCount).toBe(2) // Once on mount, once on click
+    expect(validationCount).toBe(2)
   })
 
   it('disables URL validation when the input is disabled', async () => {
@@ -182,9 +178,7 @@ describe('UrlInput', () => {
       modelValue: '',
       validateUrlFn: () => {
         validationCount++
-        return new Promise(() => {
-          // Never resolves, simulating perpetual loading state
-        })
+        return new Promise(() => {})
       }
     })
 
@@ -202,7 +196,7 @@ describe('UrlInput', () => {
     await nextTick()
     await nextTick()
 
-    expect(validationCount).toBe(1) // Only the initial validation should occur
+    expect(validationCount).toBe(1)
   })
 
   describe('input cleaning functionality', () => {
@@ -214,8 +208,6 @@ describe('UrlInput', () => {
 
       const input = screen.getByRole('textbox')
 
-      // The component strips whitespace on input via handleInput
-      // We use fireEvent.input to simulate the input event handler directly
       await fireEvent.update(input, '  https://leading-space.com')
       await nextTick()
       expect(input).toHaveValue('https://leading-space.com')
@@ -241,14 +233,11 @@ describe('UrlInput', () => {
 
       const input = screen.getByRole('textbox')
 
-      // Check initial value is trimmed
       expect(input).toHaveValue('https://initial-value.com')
 
-      // Update props with whitespace
       await rerender({ modelValue: '  https://updated-value.com  ' })
       await nextTick()
 
-      // Check updated value is trimmed
       expect(input).toHaveValue('https://updated-value.com')
     })
   })

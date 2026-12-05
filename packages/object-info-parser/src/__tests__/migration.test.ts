@@ -134,7 +134,6 @@ describe('NodeDef Migration', () => {
 
     const result = transformNodeDefV1ToV2(nodeDef)
     expect(result.inputs['comboInput'].type).toBe('COMBO')
-    // Should pick the first choice as default
     expect(result.inputs['comboInput'].options).toEqual([1, 2, 3])
   })
 
@@ -190,8 +189,6 @@ describe('NodeDef Migration', () => {
   })
 
   it('should default a dynamic combo with no supplied options to an empty options array', () => {
-    // Synthetic subgraph-blueprint nodedefs (subgraphStore.ts) promote a
-    // boundary input's type into a bare [type, undefined] tuple.
     const result = transformInputSpecV1ToV2(
       ['COMFY_DYNAMICCOMBO_V3', undefined],
       { name: 'model' }

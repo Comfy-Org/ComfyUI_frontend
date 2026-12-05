@@ -121,30 +121,12 @@ const FOREIGN_TURN_DONE_EVENT: AgentWsEvent = {
 
 const RUN_APPROVAL_ASK_ID = `${TURN_ID}:call-run-workflow`
 
-/**
- * The workflow this ask names. Not exported: it is the same workflow the
- * panel's picker and tab already name, so a spec that matched it as text
- * would resolve to three elements. `approvalWorkflowLink` below is the
- * locator a spec should assert on instead.
- */
 const APPROVAL_WORKFLOW_NAME = 'Unsaved Workflow'
 
-/**
- * The option ids this ask offers. Declared separately because `AgentWsEvent`
- * types `data` loosely, so reading them back off the event would be an
- * `unknown` the route would have to cast.
- */
 const RUN_APPROVAL_OPTION_IDS = ['run', 'cancel'] as const
 
-/** The option id the panel's Run button answers with. */
 export const APPROVAL_RUN_OPTION_ID = RUN_APPROVAL_OPTION_IDS[0]
 
-/**
- * The frame the server sends when a turn parks waiting for the user to approve
- * a run. Shaped after `pendingRunApproval`'s reader and cloud's `asks` writer:
- * the turn does not proceed until an answer posts back, so a client that drops
- * this frame strands the user with no way to answer and no error.
- */
 export const RUN_APPROVAL_EVENT = {
   type: 'agent_ask',
   data: {
@@ -184,22 +166,6 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
   }
 }
 
-/**
- * The server's half of a turn, modelled on the real single-active-turn guard:
- * an assistant row goes `streaming` when a turn starts and only leaves that
- * state when the turn completes, fails, or is cancelled. Dropping the client's
- * socket does not touch it — that asymmetry is what these specs exercise.
- *
- * `transcript()` is the REST hydration input the minimize/restore specs read,
- * and this fake keeps its assistant row `streaming` for exactly as long as the
- * turn it simulates. The real server is weaker: a row can outlive the process
- * running it and stay `streaming` with nothing behind it. That orphan is out of
- * scope here, so these specs read a status that always matches the turn.
- *
- * One deliberate infidelity beyond that: the assistant row's `id` is `TURN_ID`,
- * so row id and turn id coincide where the real server mints them separately.
- * That keeps these specs on the turn-lock behaviour they exist for.
- */
 interface Deferred {
   promise: Promise<void>
   resolve: () => void
@@ -241,7 +207,6 @@ class TurnLockServer {
     return this.rejected
   }
 
-  /** Every post the server answered, accepted or rejected. */
   get postAttempts(): number {
     return this.posts
   }
@@ -258,7 +223,6 @@ class TurnLockServer {
     this.posts++
   }
 
-  /** Every ask answer the server accepted, in order, as the selected ids. */
   get answers(): string[][] {
     return this.answered
   }
@@ -619,13 +583,6 @@ export class AgentTurnLockHarness {
     this.workingRow = this.panel.getByText(enMessages.agent.working, {
       exact: true
     })
-    // The two status rows a live turn can show in this fixture's scenarios.
-    // `working` needs every part settled (AgentMessage.vue's `composing`), so
-    // it covers a turn resumed with its tool call intact; `thinking` covers one
-    // rebuilt from REST, which has no parts at all because the server stores a
-    // live row contentless. Asserting the pair keeps this about whether a live
-    // turn is on screen rather than which recovery shape produced it. Visible
-    // only, so a collapsed WorkSummary's retained trace cannot match.
     this.liveProgressRow = this.workingRow
       .or(this.panel.getByText(enMessages.agent.thinking, { exact: true }))
       .filter({ visible: true })
@@ -655,7 +612,6 @@ export class AgentTurnLockHarness {
       .toBeGreaterThanOrEqual(TURN_RECOVERY_DELAYS_MS.length + hydrationRead)
   }
 
-  /** Opens the panel on a blank workflow and points the composer at that tab. */
   async openOnBlankWorkflow(): Promise<void> {
     await expect(
       this.page.getByTestId(TestIds.topbar.integratedTabBarActions)
@@ -665,17 +621,10 @@ export class AgentTurnLockHarness {
     await expect(this.panel).toBeVisible()
   }
 
-  /** Sends a prompt and streams it to the point where a user sees work happening. */
   async startTurn(prompt: string): Promise<void> {
     const live = await this.getAgentSocket()
     await this.composer.fill(prompt)
     await this.sendButton.click()
-    // Stop is NOT an ack: Composer renders it from `isSending`, which
-    // useAgentSession sets before the POST (and before a prepare() race worth
-    // up to PREPARE_TIMEOUT_MS). The user bubble comes from recordUser(), one
-    // line above startTurn(), so it is the first signal that activeTurnId is
-    // set. Pushing a frame before that point gets it silently dropped by
-    // agentConversationStore.ingest, with no retry.
     await expect(this.userBubbles).toHaveText([prompt])
     this.push(live, TURN_THINKING_EVENT)
     await expect(this.panel.getByText(TURN_THINKING_TEXT)).toBeVisible()
@@ -717,41 +666,24 @@ export class AgentTurnLockHarness {
     this.server.lockThreadElsewhere(prompt)
   }
 
-  /** Makes an ask available through transcript hydration, independently of WS delivery. */
   primePendingAsk(event: AgentWsEvent): void {
     this.server.recordAsk(event)
   }
 
-  /**
-   * Parks the live turn on a run-approval ask the way the service does while
-   * it waits for the user: the assistant row stays `streaming` (so posts keep
-   * returning 409) and starts carrying `pending_ask`. No frame is pushed --
-   * that models the `agent_ask` a dropped socket never delivered.
-   */
   parkOnApproval({
     followedByStreamingRow = false
   }: { followedByStreamingRow?: boolean } = {}): void {
     this.server.recordAsk(RUN_APPROVAL_EVENT, followedByStreamingRow)
   }
 
-  /** The frame the server pushes once it accepts an answer to the approval. */
   resolveApproval(ws: WebSocketRoute): void {
     this.push(ws, RUN_APPROVAL_RESOLVED_EVENT)
   }
 
-  /** True only when a test explicitly primed transcript-based recovery. */
   pendingAskIsPrimed(): boolean {
     return this.server.askIsPending
   }
 
-  /**
-   * Replays the Web Audio work an audio preview does while a turn is live:
-   * open an AudioContext, `decodeAudioData` real WAV bytes, close it. This is
-   * the shape of `useWaveAudioPlayer.decodeAudioSource`, not a call into it —
-   * the product's `api.fetchApi` step and its waveform pass are not exercised,
-   * so this shows Web Audio alone is harmless rather than clearing the whole
-   * player.
-   */
   async decodeAudioLikeAPreview(): Promise<void> {
     await this.page.evaluate(async () => {
       const frames = 800
@@ -780,12 +712,6 @@ export class AgentTurnLockHarness {
     })
   }
 
-  /**
-   * Minimizes the panel from the topbar Agent button, the control the report
-   * used. `DockedAgentPanel.vue` gates the dock on `v-if`, so this unmounts
-   * `AgentPanelRoot` and runs its `onBeforeUnmount` — not a visual hide. The
-   * page is never reloaded and the shared websocket stays open.
-   */
   async minimizePanel(): Promise<void> {
     await this.entryButton.click()
     await expect(this.dock).toHaveCount(0)
@@ -808,16 +734,6 @@ export class AgentTurnLockHarness {
     await expect(this.panel).toBeVisible()
   }
 
-  /**
-   * Restores the panel, then waits out the remount's REST hydration for the
-   * one case that can race: a restore over a turn the unmount abandoned. That
-   * turn keeps its parts and renders `Worked...`, and hydration replaces it
-   * with a contentless row that renders none, so the summary going away is a
-   * real settle — it is what lets a caller assert on the restored turn rather
-   * than on the abandoned one still on screen. It is a no-op, not a
-   * guarantee, when there was no turn to abandon; that case leaves no summary
-   * to wait on.
-   */
   async restorePanel(): Promise<void> {
     await this.entryButton.click()
     await expect(this.panel).toBeVisible()
@@ -832,25 +748,15 @@ export class AgentTurnLockHarness {
     await expect(this.panel.getByTestId('user-message-bubble')).toBeVisible()
   }
 
-  /**
-   * Every ask the user answered through the panel, flattened to the selected
-   * option ids. Reads the fake server rather than the DOM, so it proves the
-   * answer actually left the client.
-   */
   answeredAsks(): string[] {
     return this.server.answers.flat()
   }
 
-  /** The socket the client is currently on, with no drop. */
   async liveSocket(): Promise<WebSocketRoute> {
     return this.getAgentSocket()
   }
 
-  /** Drops the live socket and resolves with the one the client reconnects on. */
   async dropSocket(): Promise<WebSocketRoute> {
-    // Resolve the live route first: with no socket open yet both calls would
-    // queue on the same waiter and hand back the same route, so the close
-    // below would kill the one returned as the reconnect.
     const live = await this.getAgentSocket()
     const reconnected = this.nextAgentSocket()
     await live.close()

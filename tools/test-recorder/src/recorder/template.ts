@@ -18,21 +18,9 @@ interface TemplateOptions {
   testName: string
   featureFlags?: Record<string, unknown>
   target?: RecordingTarget
-  /** Browser storage-state file that persists sign-in across recordings. */
   storageStateFile?: string
 }
 
-/**
- * Every custom backend previously shared one cache key ('custom'), so a
- * session saved against one host got replayed against a completely
- * different one — a stale/foreign cookie an unrelated origin will reject,
- * which can surface as an auth redirect loop. Custom backends key by a hash
- * of their full normalized origin+path instead (path included, since
- * path-routed backends like /tenant-a/ vs /tenant-b/ are distinct sessions);
- * the three fixed cloud distributions keep their id. Hashing also bounds the
- * resulting filename length and routes every unparseable/malformed URL to
- * one shared fallback bucket.
- */
 export function storageStateKey(distribution?: Distribution): string {
   if (!distribution) return 'cloud'
   if (distribution.id !== 'custom') {
@@ -44,10 +32,6 @@ export function storageStateKey(distribution?: Distribution): string {
       distribution.backendUrl
     )
     if ((protocol !== 'http:' && protocol !== 'https:') || !hostname) {
-      // A scheme-less input like 'localhost:8100' parses as a non-special
-      // `localhost:` URL with an empty hostname and the real host/port
-      // sitting in the opaque path — treat that the same as unparseable
-      // rather than silently sharing a bucket with other typos.
       return 'custom-unparsed'
     }
     const origin = `${protocol}//${hostname}${port ? `:${port}` : ''}${pathname}`
@@ -70,16 +54,11 @@ export function removeLegacyCustomStorageState(storageStateFile: string): void {
   if (storageStateFile !== legacyStorageStateFile) {
     try {
       rmSync(legacyStorageStateFile, { force: true })
-    } catch {
-      // Best-effort cleanup of an obsolete file — EACCES/EPERM/a lock on it
-      // shouldn't abort the recording session, same as cleanupRecordingTemplate
-      // and cleanupRecordedCode below.
-    }
+    } catch {}
   }
 }
 
 export function ensureStorageStateDir(storageStateFile: string): void {
-  // 0700 — the file holds live session cookies.
   mkdirSync(dirname(storageStateFile), { recursive: true, mode: 0o700 })
 }
 
@@ -95,12 +74,6 @@ export function recordedCodePath(browserTestsDir: string): string {
   return join(browserTestsDir, 'tests', RECORDED_CODE_FILENAME)
 }
 
-/**
- * The comfyPage fixture boots via OSS-only devtools APIs
- * (`/api/devtools/set_settings` etc.), which cloud backends don't serve.
- * Local recordings get the full fixture; everything else gets a bare-page
- * template that works against any backend.
- */
 export function recordingTarget(distribution?: {
   needsLocalBackend: boolean
 }): RecordingTarget {
@@ -145,7 +118,6 @@ function localTemplate(
   safeName: string,
   safeOutputPath: string
 ): string {
-  // Asset names come off disk, so they are quoted rather than hand-escaped.
   const workflowLine = options.workflow
     ? `  await comfyPage.workflow.loadWorkflow(${JSON.stringify(options.workflow)})\n  await comfyPage.nextFrame()\n`
     : ''
@@ -180,9 +152,6 @@ function cloudTemplate(
 
 `
       : ''
-  // The window can close at any moment and there is no reliable on-close
-  // hook, so the signed-in session is saved on a timer — the last save is
-  // what the next recording reuses to skip login.
   const persistLoginBlock = safeStateFile
     ? `  const persistLogin = setInterval(() => {
     void page
@@ -230,16 +199,12 @@ export function cleanupRecordingTemplate(browserTestsDir: string): void {
   const filePath = recordingSpecPath(browserTestsDir)
   try {
     unlinkSync(filePath)
-  } catch {
-    // File might already be deleted
-  }
+  } catch {}
 }
 
 export function cleanupRecordedCode(browserTestsDir: string): void {
   const filePath = recordedCodePath(browserTestsDir)
   try {
     unlinkSync(filePath)
-  } catch {
-    // File might already be deleted
-  }
+  } catch {}
 }

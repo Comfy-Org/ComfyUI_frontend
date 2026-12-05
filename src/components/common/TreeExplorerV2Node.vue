@@ -5,7 +5,6 @@
     :level="item.level"
     as-child
   >
-    <!-- Node -->
     <div
       v-if="item.value.type === 'node'"
       v-bind="$attrs"
@@ -59,7 +58,6 @@
       </div>
     </div>
 
-    <!-- Folder -->
     <div
       v-else
       v-bind="$attrs"

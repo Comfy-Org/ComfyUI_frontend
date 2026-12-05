@@ -319,8 +319,6 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
           (resp) => resp.url().includes('/upload/') && resp.status() === 200,
           { timeout: 10_000 }
         )
-        // File clipboard contents cannot be seeded reliably in Playwright;
-        // use the direct document paste mode to exercise usePaste.
         await comfyPage.clipboard.pasteFile(assetPath(LOAD_IMAGE_UPLOAD_FILE), {
           mode: 'direct'
         })
@@ -398,9 +396,6 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     test('parent subgraph node shows error ring when interior node has a validation error', async ({
       comfyPage
     }) => {
-      // Validation errors are keyed by execution id, so an interior error
-      // ("2:1") must propagate the ring up to the root-level subgraph
-      // container ("2") via errorAncestorExecutionIds.
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       const subgraphParentId =
         await comfyPage.vueNodes.getNodeIdByTitle('New Subgraph')

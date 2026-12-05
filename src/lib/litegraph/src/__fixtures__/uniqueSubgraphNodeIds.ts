@@ -4,14 +4,6 @@ import {
 } from '@/lib/litegraph/src/constants'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
-/**
- * Workflow with two subgraph definitions whose internal nodes already
- * have unique IDs. Deduplication should be a no-op — all IDs, links,
- * widgets, and proxyWidgets pass through unchanged.
- *
- * SubgraphA (node 102): nodes [10, 11, 12], link 10→11, widget ref 10
- * SubgraphB (node 103): nodes [20, 21, 22], link 20→22, widget ref 21
- */
 export const uniqueSubgraphNodeIds = {
   id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
   version: 1,

@@ -41,17 +41,11 @@ export interface BillingTab {
   close(): void
 }
 
-/** Opens a billing page in a new tab; `false` only when the browser blocked it. */
 export function openBillingUrl(url: string): boolean {
   const tab = window.open(url, '_blank')
   return tab !== null || handsPopupsToSystemBrowser()
 }
 
-/**
- * Reserves a billing tab during the click, before its URL is known; `null`
- * when the browser blocked it. On Desktop the open waits for the URL.
- * `opening` is shown in the reserved tab until it navigates.
- */
 export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
   if (handsPopupsToSystemBrowser()) {
     return {

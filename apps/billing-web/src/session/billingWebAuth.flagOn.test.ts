@@ -106,7 +106,6 @@ function stubCloud(state: FakeWebSessionState, overrides: CloudOverrides = {}) {
   return sent
 }
 
-/** The router plus the sign-in page's controller, as `SignInView` wires them. */
 async function arriveAt(path: string) {
   vi.resetModules()
   const [

@@ -18,7 +18,6 @@ describe('brushUtils', () => {
     it('should interpolate linearly', () => {
       const size = 100
       const hardness = 0.5
-      // Scale should be 1.0 + 0.5 * 0.5 = 1.25
       expect(getEffectiveBrushSize(size, hardness)).toBe(125)
     })
   })
@@ -34,9 +33,7 @@ describe('brushUtils', () => {
     it('should scale hardness down as effective size increases', () => {
       const size = 100
       const hardness = 0.5
-      // Effective size at 0.5 hardness is 125
       const effectiveSize = 125
-      // Hard core radius = 50. New hardness = 50 / 125 = 0.4
       expect(getEffectiveHardness(size, hardness, effectiveSize)).toBe(0.4)
     })
 

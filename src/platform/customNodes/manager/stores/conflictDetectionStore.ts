@@ -6,12 +6,10 @@ import type { ConflictDetectionResult } from '@/platform/customNodes/manager/typ
 export const useConflictDetectionStore = defineStore(
   'conflictDetection',
   () => {
-    // State
     const conflictedPackages = ref<ConflictDetectionResult[]>([])
     const isDetecting = ref(false)
     const lastDetectionTime = ref<string | null>(null)
 
-    // Getters
     const hasConflicts = computed(() =>
       conflictedPackages.value.some((pkg) => pkg.has_conflict)
     )
@@ -33,7 +31,6 @@ export const useConflictDetectionStore = defineStore(
       )
     )
 
-    // Actions
     function setConflictedPackages(packages: ConflictDetectionResult[]) {
       conflictedPackages.value = [...packages]
     }
@@ -51,16 +48,13 @@ export const useConflictDetectionStore = defineStore(
     }
 
     return {
-      // State
       conflictedPackages,
       isDetecting,
       lastDetectionTime,
-      // Getters
       hasConflicts,
       getConflictsForPackageByID,
       bannedPackages,
       securityPendingPackages,
-      // Actions
       setConflictedPackages,
       clearConflicts,
       setDetecting,

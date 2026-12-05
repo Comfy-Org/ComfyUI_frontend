@@ -8,13 +8,6 @@ declare global {
   }
 }
 
-/**
- * `prompt()` and `confirm()` share one dialog-stack key, and `showDialog`
- * raises an existing dialog with that key instead of wiring the new caller's
- * callbacks. Two extensions confirming at once therefore used to leave the
- * second promise pending forever. Both are driven through
- * `extensionManager.dialog`, the public API an extension would call.
- */
 test.describe('Concurrent confirm dialogs', () => {
   test('settles both promises when two confirmations are requested at once', async ({
     comfyPage
@@ -44,10 +37,8 @@ test.describe('Concurrent confirm dialogs', () => {
 
     await confirm.click()
 
-    // The queued second confirmation takes the freed key rather than being lost.
     await expect(root).toContainText('second request')
 
-    // Cancel settles through onRemoved, the hook the queue releases on.
     await reject.click()
     await expect(root).toBeHidden()
 

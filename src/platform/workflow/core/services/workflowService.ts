@@ -114,46 +114,19 @@ function adoptRootGraphId(
   return graph.id
 }
 
-// TRANSITIONAL (decision log D14): deletable when ECS scopes workflow
-// loading per document; the contract tests transfer.
 let workflowLoadTail: Promise<unknown> = Promise.resolve()
 let pendingWorkflowLoads = 0
 const pendingWorkflowLoadsByPath = new Map<string, Promise<unknown>>()
-// Object identity, not path: a mid-close rename would strand a path key.
 const closingWorkflowCounts = new Map<ComfyWorkflow, number>()
 
-/** The registry key: raw instance, so reactive proxies and raw references agree. */
 function closingKey(workflow: ComfyWorkflow): ComfyWorkflow {
   return toRaw(workflow)
 }
 
-/**
- * The id to fall back to when incoming workflow data carries none.
- *
- * Deliberately takes `ComfyWorkflow` rather than `LoadedComfyWorkflow`:
- * `LoadedComfyWorkflow` declares `activeState` non-null, but it is produced by
- * an unchecked `this as this & LoadedComfyWorkflow` cast over a getter that
- * still returns `this.changeTracker?.activeState ?? null`. Reading through the
- * nullable base contract is what makes the optional chain honest rather than
- * redundant. Returning `undefined` is safe: `ensureWorkflowId` generates a
- * fresh UUID for an absent or invalid fallback.
- *
- * Without this, activation threw `TypeError: Cannot read properties of null
- * (reading 'id')` (SEN-5, Sentry CLOUD-FRONTEND-PROD-1MB) — and it threw even
- * when the incoming data already had a valid id, because the argument is
- * evaluated before `ensureWorkflowId` can ignore it.
- */
 function activeStateFallbackId(workflow: ComfyWorkflow): string | undefined {
   return workflow.activeState?.id
 }
 
-/**
- * Resets the tracker of a workflow that `openWorkflow` just activated and
- * restores its view state. Typed against `ComfyWorkflow` for the same reason as
- * `activeStateFallbackId`: `LoadedComfyWorkflow` promises a tracker the
- * unchecked cast cannot guarantee. Returns false (after reporting) when the
- * workflow has none, so the caller skips the reset instead of throwing.
- */
 function resetAndRestoreTracker(
   workflow: ComfyWorkflow,
   workflowData: ComfyWorkflowJSON,
@@ -226,7 +199,6 @@ async function keepingSavedBaseline<T>(
   }
 }
 
-/** @internal Test-only: clears the module-level load queue between tests. */
 export function resetWorkflowLoadQueueForTests(): {
   pendingLoads: number
   closingCount: number
@@ -252,7 +224,6 @@ function queueWorkflowLoad<T>(
   const result = workflowLoadTail.then(load)
   const settledResult = result
     .catch((error) => {
-      // Keep fire-and-forget load failures observable.
       reportError(error, {
         surface: 'graph',
         errorType: 'workflow_load_failure'
@@ -296,12 +267,10 @@ function rememberOpening(
   return resolved
 }
 
-/** Whether opening this workflow failed because its stored file is unreadable. */
 export function isUnreadableWorkflow(workflow: ComfyWorkflow): boolean {
   return unreadableWorkflows.has(workflow)
 }
 
-/** Why openWorkflow resolved false; set on the caller's `failure` option. */
 export type OpenWorkflowFailure =
   | 'superseded'
   | 'closing'
@@ -413,11 +382,6 @@ export const useWorkflowService = () => {
     workflow.extra.ds = { scale, offset: [x, y] }
   }
 
-  /**
-   * Export the current workflow as a JSON file
-   * @param filename The filename to save the workflow as
-   * @param promptProperty The property of the prompt to export
-   */
   const exportWorkflow = async (
     filename: string,
     promptProperty: 'workflow' | 'output'
@@ -506,11 +470,6 @@ export const useWorkflowService = () => {
     }
     downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
   }
-  /**
-   * Save a workflow as a new file
-   * @param workflow The workflow to save
-   * @param options.filename Pre-supplied filename (skips the prompt dialog)
-   */
   const saveWorkflowAs = async (
     workflow: ComfyWorkflow,
     options: { filename?: string; isApp?: boolean } = {}
@@ -580,10 +539,6 @@ export const useWorkflowService = () => {
     return true
   }
 
-  /**
-   * Save a workflow
-   * @param workflow The workflow to save
-   */
   const saveWorkflow = async (workflow: ComfyWorkflow): Promise<boolean> => {
     if (workflow.isTemporary) {
       return await saveWorkflowAs(workflow)
@@ -622,18 +577,12 @@ export const useWorkflowService = () => {
     return true
   }
 
-  /**
-   * Load the default workflow
-   */
   const loadDefaultWorkflow = async (options: { initiator?: 'user' } = {}) => {
     return queueWorkflowLoad(() =>
       useApp().loadGraphData(getDefaultWorkflow(), true, true, null, options)
     )
   }
 
-  /**
-   * Load a blank workflow
-   */
   const loadBlankWorkflow = async (options: { initiator?: 'user' } = {}) => {
     const loaded = await queueWorkflowLoad(() =>
       useApp().loadGraphData(blankGraph)
@@ -702,10 +651,6 @@ export const useWorkflowService = () => {
     return workflowStore.activeWorkflow
   }
 
-  // A superseded open leaves the workflow as it found it. A saved file drops
-  // what it fetched, including a draft's modified mark, so a later save cannot
-  // write an empty graph; a temporary one has no remote copy to refetch, so it
-  // keeps its content, as closing it does.
   function discardSupersededLoad(
     workflow: ComfyWorkflow,
     wasModified: boolean
@@ -837,10 +782,6 @@ export const useWorkflowService = () => {
     if (initiator === 'user') workflowStore.reportUserActivation(workflow)
   }
 
-  /**
-   * Opens a workflow in the current workspace, resolving false when the graph
-   * load failed or the open was skipped.
-   */
   const openWorkflow = (
     workflow: ComfyWorkflow,
     options: {
@@ -850,7 +791,6 @@ export const useWorkflowService = () => {
       initiator?: 'user'
       keepSavedBaseline?: boolean
       opening?: WorkflowOpening
-      /** Receives the reason when the open resolves false. */
       failure?: { reason?: OpenWorkflowFailure }
     } = {}
   ): Promise<boolean> => {
@@ -996,13 +936,6 @@ export const useWorkflowService = () => {
     unreadableWorkflowToastIds.delete(workflow.path)
   }
 
-  /**
-   * Close a workflow with confirmation if there are unsaved changes
-   * @param workflow The workflow to close
-   * @returns true if the workflow was closed; false if the user
-   * cancelled or the replacement/default load reported failure (the
-   * workflow then stays open with its draft intact)
-   */
   const closeWorkflow = async (
     workflow: ComfyWorkflow,
     options: {
@@ -1022,7 +955,6 @@ export const useWorkflowService = () => {
         hint: options.hint,
         denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
       })
-      // Cancel
       if (confirmed === null) return false
 
       if (confirmed) {
@@ -1038,7 +970,6 @@ export const useWorkflowService = () => {
       return true
     }
 
-    // Captured once: a mid-close rename mutates workflow.path in place.
     const closingPath = workflow.path
     const closing = closingKey(workflow)
     closingWorkflowCounts.set(
@@ -1053,8 +984,6 @@ export const useWorkflowService = () => {
         wasActive ||
         (pendingWorkflowLoad && workflowStore.isActive(workflow))
       ) {
-        // Bounded drain: quiesce for the replacement decision without letting
-        // a hot enqueue stream starve the close.
         for (let spins = 0; spins < 16; spins++) {
           const observedOpenTail = workflowLoadTail
           await observedOpenTail
@@ -1062,7 +991,6 @@ export const useWorkflowService = () => {
         }
       }
 
-      // If this is the active workflow, load the most recent workflow from history
       if (workflowStore.isActive(workflow)) {
         const mostRecentWorkflow = workflowStore.getMostRecentWorkflow()
         let replacementWorkflow =
@@ -1080,9 +1008,6 @@ export const useWorkflowService = () => {
             replacementWorkflow = candidate
           }
         }
-        // `=== false` on purpose: only an EXPLICIT failure report aborts
-        // the close (a real configure failure resolves false - the dialog
-        // path); a rejection still propagates as before.
         if (replacementWorkflow) {
           if (await openWorkflow(replacementWorkflow)) {
             options.onReplacementOpened?.(replacementWorkflow)
@@ -1096,7 +1021,6 @@ export const useWorkflowService = () => {
           if (!(await loadDefaultAsReplacement())) return false
         }
       } else if (
-        // Read live, post-drain: the awaits above can change the answer.
         workflowStore.openWorkflows.length > 0 &&
         workflowStore.openWorkflows.every((open) =>
           closingWorkflowCounts.has(closingKey(open))
@@ -1106,7 +1030,6 @@ export const useWorkflowService = () => {
       }
 
       await workflowStore.closeWorkflow(workflow)
-      // Only after the close is real: a still-open tab keeps its draft.
       workflowDraftStore.removeDraft(closingPath)
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
@@ -1120,10 +1043,6 @@ export const useWorkflowService = () => {
     }
   }
 
-  /**
-   * Loads an open tab without showing it, and sets its app/graph mode the way
-   * opening it would.
-   */
   const loadWorkflowInBackground = (
     workflow: ComfyWorkflow
   ): Promise<ComfyWorkflow> =>
@@ -1158,14 +1077,6 @@ export const useWorkflowService = () => {
     return true
   }
 
-  /**
-   * Delete a workflow
-   * @param workflow The workflow to delete
-   * @param options.stillTarget Checked after each wait; `false` aborts
-   * @returns `true` if the workflow was deleted; `false` if the user
-   * cancelled, the target changed or the close was aborted by a failed
-   * replacement load
-   */
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     silent = false,
@@ -1202,16 +1113,6 @@ export const useWorkflowService = () => {
     return true
   }
 
-  /**
-   * This method is called before loading a new graph.
-   * There are 3 major functions that loads a new graph to the graph editor:
-   * 1. loadGraphData
-   * 2. loadApiJson
-   * 3. importA1111
-   *
-   * This function is used to save the current workflow states before loading
-   * a new graph.
-   */
   const beforeLoadNewGraph = (suppressWorkflowReset = true) => {
     const workflowStore = useWorkspaceStore().workflow
     const activeWorkflow = workflowStore.activeWorkflow
@@ -1255,17 +1156,6 @@ export const useWorkflowService = () => {
     return invalidateCanvasTracker
   }
 
-  /**
-   * Set the active workflow after the new graph is loaded.
-   *
-   * The call relationship is
-   * useWorkflowService().openWorkflow -> app.loadGraphData -> useWorkflowService().afterLoadNewGraph
-   * app.loadApiJson -> useWorkflowService().afterLoadNewGraph
-   * app.importA1111 -> useWorkflowService().afterLoadNewGraph
-   *
-   * @param value The value to set as the active workflow.
-   * @param workflowData The initial workflow data loaded to the graph editor.
-   */
   const afterLoadNewGraph = async (
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
@@ -1493,19 +1383,14 @@ export const useWorkflowService = () => {
     }
   }
 
-  /**
-   * Takes an existing workflow and duplicates it with a new name
-   */
   const duplicateWorkflow = async (
     workflow: ComfyWorkflow,
     options: { initiator?: 'user' } = {}
   ) => {
     if (!workflow.isLoaded) await workflow.load()
     const state = JSON.parse(JSON.stringify(workflow.activeState))
-    // Ensure duplicates are always treated as distinct workflows.
     if (state) state.id = generateUUID()
     const suffix = workflow.isPersisted ? ' (Copy)' : ''
-    // Remove the suffix `(2)` or similar
     const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
     const duplicate = workflowStore.createNewTemporary(
       appendJsonExt(filename),
@@ -1517,10 +1402,6 @@ export const useWorkflowService = () => {
     )
   }
 
-  /**
-   * Shows the missing node, model and media warnings stored on a workflow (the
-   * active one by default) and keeps them for later tab switches.
-   */
   function showPendingWarnings(
     workflow?: ComfyWorkflow | null,
     options?: {

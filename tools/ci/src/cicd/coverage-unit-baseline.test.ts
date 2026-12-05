@@ -39,7 +39,6 @@ function history(...commits: CommitFixture[]): History {
   }
 }
 
-/** `head` → `gap-1` → … → `gap-n` → `oldest`, measured only at `oldest`. */
 function historyWithGaps(gaps: number): History {
   const shas = ['head', ...Array.from({ length: gaps }, (_, i) => `gap-${i}`)]
   return history(
@@ -66,8 +65,6 @@ describe('resolveUnitBaseline', () => {
     })
   })
 
-  // Every row is a parent whose coverage cannot be trusted or does not exist,
-  // which is the whole reason the walk is not pinned to the direct parent.
   it.for<[reason: string, runs: RunFixture[]]>([
     [
       'was cancelled after its always() upload ran',
@@ -99,9 +96,6 @@ describe('resolveUnitBaseline', () => {
     })
   })
 
-  // A release-branch push of the same commit produces a second, newer run on a
-  // ref that still cancels, and that run may have died partway through merging
-  // the shard reports.
   it('prefers an older run that reached a verdict to a newer cancelled one', async () => {
     const baseline = await resolveUnitBaseline(
       history(
@@ -144,8 +138,6 @@ describe('resolveUnitBaseline', () => {
     expect(baseline).toEqual({ ancestor: 'oldest', runId: 71, spanned: true })
   })
 
-  // Naming the last candidate is what lets a reader tell whether the walk ran
-  // out of budget or ran out of history, and so whether a re-run would help.
   it(`gives up past ${MAX_HOPS} commits, naming how far it got`, async () => {
     const baseline = await resolveUnitBaseline(
       historyWithGaps(MAX_HOPS),
@@ -161,9 +153,6 @@ describe('resolveUnitBaseline', () => {
   })
 })
 
-// The listing endpoint returns expired artifacts too. Selecting a run on the
-// strength of one leaves the ancestor download empty, and unit silently drops
-// out of that report.
 describe('liveArtifactNamesOf', () => {
   it.for<[label: string, expired: boolean, expected: string[]]>([
     ['keeps a live artifact', false, [UNIT_COVERAGE]],

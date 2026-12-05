@@ -103,9 +103,6 @@ export class SubscriptionHelper {
       }
     })
 
-    // The cloud build calls `/api/features` at boot via `refreshRemoteConfig`,
-    // which overwrites `window.__CONFIG__` wholesale. Mock it to preserve
-    // `subscription_required: true` after that fetch resolves.
     const featuresPattern = '**/api/features'
     const featuresHandler = async (route: Route) => {
       await route.fulfill({ json: this.featuresResponse })
@@ -143,12 +140,6 @@ export class SubscriptionHelper {
     this.balanceResponse = { ...this.balanceResponse, ...overrides }
   }
 
-  /**
-   * Open the user popover and return its locator after verifying visibility.
-   * Uses `dispatchEvent` to bypass Playwright's actionability check — a
-   * subscription dialog backdrop can intercept a normal `.click()` during
-   * initial page load.
-   */
   async openUserPopover() {
     await this.page
       .getByTestId(TestIds.user.currentUserButton)
@@ -158,12 +149,6 @@ export class SubscriptionHelper {
     return popover
   }
 
-  /**
-   * Open the user popover and click the subscribe button.
-   * Uses `dispatchEvent` on the button too — the subscription dialog's
-   * backdrop appears mid-action, which would cause Playwright's actionability
-   * re-check to block a standard `.click()`.
-   */
   async clickPopoverSubscribe(): Promise<void> {
     const popover = await this.openUserPopover()
     await popover
@@ -172,18 +157,10 @@ export class SubscriptionHelper {
       .dispatchEvent('click')
   }
 
-  /**
-   * Dismiss the subscription-required dialog if it appears after boot.
-   * The dialog opens asynchronously after the `isLoggedIn` watcher fires,
-   * so we poll briefly; absence is not a failure.
-   */
   async dismissSubscriptionDialogIfOpen(): Promise<void> {
     const dialog = this.page.locator(
       '[data-dialog-key="subscription-required"]'
     )
-    // `expect().toBeVisible()` throws a Playwright AssertionError (not
-    // errors.TimeoutError) when the element is absent — both cases mean
-    // "dialog not present", which is the expected happy path here.
     const appeared = await expect(dialog)
       .toBeVisible({ timeout: 2000 })
       .then(() => true)

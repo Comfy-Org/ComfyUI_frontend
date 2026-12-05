@@ -18,9 +18,6 @@ test.use({
   nodeDefinitions: { ColorBalance: referenceNode }
 })
 
-// The first workflow saved gets this id from
-// `agentWorkflowSelectionFixture`; here that is "Portrait study", the tab the
-// staged node comes from.
 const PORTRAIT_CLOUD_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 const TURN_ACCEPTED: AgentTurnAccepted = {
   message_id: '0f7f0e9a-3c9a-4d0e-9a1b-2c6f5f4e8d11',
@@ -33,8 +30,6 @@ test(
   { tag: ['@cloud', '@ui'] },
   async ({ page, workflowSelection }, testInfo) => {
     const turns: AgentPostMessageRequest[] = []
-    // Registered after the fixture's broader `**/api/agent/threads**` route so
-    // this one wins for the send and can answer with a real acceptance.
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       turns.push(zAgentPostMessageRequest.parse(route.request().postDataJSON()))
@@ -86,10 +81,6 @@ test(
       'Warm up @[Node: Color balance #12]'
     )
     await expect.poll(() => turns.length).toBe(1)
-    // The regression: `node_ids` alone leaves the backend to guess an owner,
-    // and guessing "the workflow on screen" is wrong here. Replacing the
-    // captured target with the active workflow in `AgentPanelRoot.vue` drops
-    // `workflow_id` from this payload, so this assertion discriminates.
     expect(turns[0].selection).toEqual({
       node_ids: ['12'],
       workflow_id: PORTRAIT_CLOUD_ID

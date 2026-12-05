@@ -257,14 +257,7 @@ export interface AboutPageBadge {
 }
 
 type MenuCommandGroup = {
-  /**
-   * The path to the menu group.
-   */
   path: string[]
-  /**
-   * Command ids.
-   * Note: Commands must be defined in `commands` array in the extension.
-   */
   commands: string[]
 }
 
@@ -292,9 +285,6 @@ export interface TopbarBadge {
   tooltip?: string
 }
 
-/*
- * Action bar button definition: add buttons to the action bar
- */
 export interface ActionBarButton {
   /**
    * Icon class to display (e.g., "icon-[lucide--message-circle-question-mark]")
@@ -378,8 +368,6 @@ export interface ComfyExtension {
     defs: Record<string, ComfyNodeDef>,
     app: ComfyApp
   ): Promise<void> | void
-  // TODO(huchenlei): We should deprecate the async return value of
-  // getCustomWidgets.
   /**
    * Allows the extension to add custom widgets
    * @returns An array of {[widget name]: widget data}

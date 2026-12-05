@@ -15,13 +15,7 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-/**
- * Store-backed reads over the links attached to a node's slots.
- * These replace the `output.links[]` / `input.link` mirrors: the link
- * store is the source of truth, and floating links are never included.
- */
 
-/** True when a link targets the input slot. */
 export function inputHasLink(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
@@ -30,7 +24,6 @@ export function inputHasLink(
   return useLinkStore().isInputSlotConnected(graphScopeOf(graph), nodeId, slot)
 }
 
-/** Id of the link targeting an input slot, if any. */
 export function inputLinkId(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
@@ -39,7 +32,6 @@ export function inputLinkId(
   return useLinkStore().getInputSlotLink(graphScopeOf(graph), nodeId, slot)?.id
 }
 
-/** The link targeting an input slot, resolved in the owning graph. */
 export function inputLink(
   graph: LGraph,
   nodeId: NodeId,
@@ -49,7 +41,6 @@ export function inputLink(
   return id === undefined ? undefined : graph.getLink(id)
 }
 
-/** True when at least one link leaves the output slot. */
 export function outputHasLinks(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
@@ -58,7 +49,6 @@ export function outputHasLinks(
   return useLinkStore().isOutputSlotConnected(graphScopeOf(graph), nodeId, slot)
 }
 
-/** Ids of the links entering an input slot or leaving an output slot. */
 export function slotLinkIds(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
@@ -70,7 +60,6 @@ export function slotLinkIds(
   return linkId === undefined ? [] : [linkId]
 }
 
-/** Ids of the links leaving an output slot, in ascending id order. */
 export function outputLinkIds(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   nodeId: NodeId,
@@ -96,10 +85,6 @@ export function nodeLinkIds(
   return [...inputIds, ...outputIds]
 }
 
-/**
- * Snapshot of the links leaving an output slot, resolved in the owning
- * graph. Safe to disconnect links while iterating the result.
- */
 export function outputLinks(
   graph: LGraph,
   nodeId: NodeId,
@@ -168,7 +153,6 @@ export function finalizeInputLinkRemoval(
     )
   }
 }
-/** Applies every link endpoint patch at once, or none of them. */
 export function updateLinkEndpoints(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   updates: readonly { link: LLink; patch: EndpointPatch }[]

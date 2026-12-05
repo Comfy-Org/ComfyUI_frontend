@@ -2,14 +2,8 @@ import type { CoachStep, EntryPath } from './onboardingTours'
 
 export const IDLE = { phase: 'idle' } as const
 
-/**
- * One activation of a tour. The same tour can start, lose its trigger and start
- * again, so its name cannot tell a reply meant for this run apart from one that
- * outlived the run before it.
- */
 export type RunId = number & { readonly __brand: 'RunId' }
 
-/** `entering` is separate from `showing` because `onEnter` runs between them. */
 export type TourState =
   | typeof IDLE
   | { phase: 'resolving'; tour: EntryPath; run: RunId }
@@ -49,7 +43,6 @@ export function isRunning(state: TourState): state is RunningState {
   )
 }
 
-/** `fromIdx === null` means nothing is on screen yet, so nothing to travel. */
 export function shownIdx(state: TourState): number | null {
   if (state.phase === 'showing') return state.idx
   if (state.phase === 'entering')
@@ -58,7 +51,6 @@ export function shownIdx(state: TourState): number | null {
   return null
 }
 
-/** Events answering an `await` name their run, so a late reply can be refused. */
 export type TourEvent =
   | { type: 'requested'; tour: EntryPath; run: RunId }
   | { type: 'resolved'; run: RunId; steps: CoachStep[] }
@@ -68,18 +60,12 @@ export type TourEvent =
   | { type: 'stepShown'; run: RunId; idx: number }
   | { type: 'ended'; run: RunId }
 
-/**
- * The only transition table. An event meaningless in the current phase, or from
- * a run that is over, returns `state` itself rather than a phase that shouldn't
- * follow.
- */
 export function reduceTour(state: TourState, event: TourEvent): TourState {
   if (event.type === 'requested')
     return state.phase === 'idle'
       ? { phase: 'resolving', tour: event.tour, run: event.run }
       : state
 
-  // The tour name alone would let a later run inherit an earlier run's reply.
   if (state.phase === 'idle' || state.run !== event.run) return state
 
   switch (event.type) {

@@ -13,7 +13,6 @@ import type {
 
 import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPreviewWorkspace.vue'
 
-// Not cancelled: keeps the reactivation banner out of these baseline scenarios.
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 beforeEach(() => {
@@ -34,8 +33,6 @@ beforeEach(() => {
   vi.mocked(useBillingContext).mockReturnValue(billingContext)
 })
 
-// Only the renewal messages are supplied, so the renewal assertions verify
-// real interpolated output while every other key still renders as itself.
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
@@ -310,8 +307,6 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       },
       global: globalOptions
     })
-    // Plan name and refill credits come from the team stop, not the personal
-    // tier table (which would yield 0 credits for a team plan).
     expect(screen.getByText('subscription.teamPlan.name')).toBeTruthy()
     expect(screen.getByText('295,400')).toBeTruthy()
     expect(screen.getByText('$1,050.00')).toBeTruthy()
@@ -339,7 +334,6 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       },
       global: globalOptions
     })
-    // Yearly grants 12 months of the stop's monthly credits up front.
     expect(screen.getByText('subscription.teamPlan.name')).toBeTruthy()
     expect(screen.getByText('3,544,800')).toBeTruthy()
     expect(

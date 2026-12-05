@@ -97,8 +97,6 @@ describe('graphToPrompt widget serialization', () => {
   })
 
   it('omits a null widget value when options.serialize is false', async () => {
-    // Control arm for the test above: the prompt path filters on
-    // `options.serialize`, not on nullness.
     const graph = new LGraph()
     const node = addNode(graph, 'KSampler')
     const widget = node.addWidget('text', 'prompt', 'hello', () => undefined, {

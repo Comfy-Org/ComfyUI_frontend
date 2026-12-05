@@ -40,7 +40,6 @@ describe('ColorWidget', () => {
   let LGraphNode: typeof LGraphNodeType
 
   beforeEach(async () => {
-    // Reset modules to get fresh globalColorInput state
     vi.resetModules()
 
     const litegraph = await import('@/lib/litegraph/src/litegraph')
@@ -249,7 +248,6 @@ describe('ColorWidget', () => {
       input.value = '#0000ff'
       input.dispatchEvent(new Event('change'))
 
-      // Should only be called once despite two change events
       expect(setValueSpy).toHaveBeenCalledTimes(1)
       expect(setValueSpy).toHaveBeenCalledWith('#00ff00', expect.any(Object))
     })
@@ -258,7 +256,6 @@ describe('ColorWidget', () => {
       widget = new ColorWidget(createMockWidgetConfig(), node)
       const setValueSpy = vi.spyOn(widget, 'setValue')
 
-      // First click and change
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
       const input = document.querySelector(
         'input[type="color"]'
@@ -266,7 +263,6 @@ describe('ColorWidget', () => {
       input.value = '#00ff00'
       input.dispatchEvent(new Event('change'))
 
-      // Second click and change
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
       input.value = '#0000ff'
       input.dispatchEvent(new Event('change'))

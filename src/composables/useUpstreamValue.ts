@@ -54,7 +54,6 @@ export function boundsExtractor(): ValueExtractor<Bounds> {
     const singleResult = single(widgets, outputName)
     if (singleResult) return singleResult
 
-    // Fallback: assemble from individual widgets matching BoundingBoxInputSpec field names
     const getNum = (name: string): number | undefined => {
       const w = widgets.find((w) => w.name === name)
       return typeof w?.value === 'number' ? w.value : undefined

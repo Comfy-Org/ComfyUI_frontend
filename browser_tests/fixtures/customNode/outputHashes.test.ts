@@ -83,7 +83,6 @@ describe('S15 output hashes', () => {
     )
     expect(run1['3']).toBe(run2['3'])
     expect(run1['3']).not.toBe(changed['3'])
-    // non-PNG refs canonicalize to the extension alone (no content fetch)
     const video = await hashSinkPayloads(
       { '3': { gifs: [{ filename: 'out_00001.mp4', type: 'temp' }] } },
       never
@@ -177,8 +176,6 @@ describe('S15 output hashes', () => {
     expect(() => hashPngPixels(good.subarray(0, good.length - 12))).toThrow(
       /no IEND/
     )
-    // Cut inside the IDAT chunk (13 = IEND's 12 bytes + 1 byte of IDAT crc)
-    // so the chunk header is readable but its declared length overruns.
     expect(() => hashPngPixels(good.subarray(0, good.length - 13))).toThrow(
       /overruns the buffer/
     )

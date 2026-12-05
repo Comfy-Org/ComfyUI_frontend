@@ -44,10 +44,8 @@ export type SidebarWorkflowResolution =
   | { outcome: 'out_of_sync' }
   | { outcome: 'failed'; cause: unknown }
 
-/** Past this age a walk is presumed stalled, so a send replaces it. */
 const MAX_JOIN_AGE_MS = 15_000
 
-/** How a refresh of the cloud workflow list ended: last page reached, stopped early, or no answer. */
 export type CloudWorkflowRefreshOutcome = 'complete' | 'incomplete' | 'failed'
 
 function updatedAmbiguousNames(
@@ -74,7 +72,6 @@ export function useAgentWorkflowResolver({
   let refreshGeneration = 0
   let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
-  /** The walk still running that a send may wait for, and what it began with. */
   let joinableWalk: {
     run: Promise<CloudWorkflowRefreshOutcome>
     startedAt: number
@@ -96,11 +93,6 @@ export function useAgentWorkflowResolver({
     )
   })
 
-  /**
-   * A run that lost to a newer refresh reports the newer run's outcome. Once
-   * the panel is gone there is no newer run, and waiting on the latest promise
-   * could be waiting on itself, so a cancelled run settles as `incomplete`.
-   */
   async function supersededOutcome(): Promise<CloudWorkflowRefreshOutcome> {
     if (disposed) return 'incomplete'
     return await (latestRefreshPromise ?? Promise.resolve('failed'))
@@ -109,7 +101,6 @@ export function useAgentWorkflowResolver({
   function refreshCloudWorkflowListing(): Promise<CloudWorkflowRefreshOutcome> {
     if (disposed) return Promise.resolve('incomplete')
     const generation = ++refreshGeneration
-    // A newer refresh supersedes this one: stop walking its remaining pages.
     refreshController?.abort()
     const controller = new AbortController()
     refreshController = controller
@@ -165,10 +156,6 @@ export function useAgentWorkflowResolver({
     return run
   }
 
-  /**
-   * Whether a walk can still answer for the open tabs: it is recent, no id has
-   * been refused since it began, and each saved tab is the one it began with.
-   */
   function stillCovers(walk: NonNullable<typeof joinableWalk>): boolean {
     return (
       Date.now() - walk.startedAt < MAX_JOIN_AGE_MS &&
@@ -180,17 +167,11 @@ export function useAgentWorkflowResolver({
     )
   }
 
-  /**
-   * Restarting a walk that is still paging a large library can push it past the
-   * pre-send wait, so a send waits for one that still covers its tabs.
-   */
   async function cloudWorkflowListingForSend(): Promise<CloudWorkflowRefreshOutcome> {
     const walk = joinableWalk
     if (walk && stillCovers(walk)) {
-      // Coverage is judged again: tabs and refusals can change during the wait.
       if ((await walk.run) === 'complete' && stillCovers(walk))
         return 'complete'
-      // Another caller may have replaced it already; do not abort that walk.
       const newer = joinableWalk
       if (newer && newer !== walk && stillCovers(newer)) {
         const outcome = await newer.run
@@ -200,7 +181,6 @@ export function useAgentWorkflowResolver({
     return refreshCloudWorkflowListing()
   }
 
-  // Closing the panel cancels its page walk. Known identities stay as they are.
   if (getCurrentScope())
     onScopeDispose(() => {
       disposed = true
@@ -214,14 +194,7 @@ export function useAgentWorkflowResolver({
     return (await refreshCloudWorkflowListing()) !== 'failed'
   }
 
-  /**
-   * Drops a workflow the server has refused. `cloudIdFor` reads this index
-   * ahead of the binding store, and `refreshCloudWorkflowIds` both swallows
-   * its errors and races a timeout, so a stale entry would keep handing the
-   * refused id back to the next turn however often the binding is released.
-   */
   function forgetCloudWorkflowId(workflowId: string): void {
-    // A walk already running may still list the refused id.
     refusals++
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
   }
@@ -313,12 +286,6 @@ export function useAgentWorkflowResolver({
     return cloudIndex.value.find(({ id }) => id === workflowId)?.name
   }
 
-  /**
-   * A persisted binding is stale when the cloud index says `workflowId` is
-   * a different saved workflow than the tab it points at, and the tab's own
-   * name resolves to another cloud id. Applying mutations through such a
-   * binding would write one workflow's edits into another workflow's graph.
-   */
   function bindingIsStale(workflowId: string, bound: ComfyWorkflow): boolean {
     if (bound.isTemporary) return false
     const indexedName = indexedNameFor(workflowId)
@@ -373,10 +340,6 @@ export function useAgentWorkflowResolver({
     return listingComplete.value && !listedCloudIds.value.has(workflowId)
   }
 
-  /**
-   * Only a 404 proves deletion. A 403 can come from auth middleware for reasons
-   * unrelated to the workflow, so it stays `unknown` like every other failure.
-   */
   async function cloudWorkflowRow(
     workflowId: string
   ): Promise<CloudWorkflowRow> {

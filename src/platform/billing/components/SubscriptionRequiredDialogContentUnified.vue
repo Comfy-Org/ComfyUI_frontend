@@ -18,7 +18,6 @@
       <i class="icon-[lucide--x] size-5" />
     </Button>
 
-    <!-- The confirm and success steps title themselves. -->
     <div
       v-if="checkoutStep === 'pricing'"
       class="flex flex-col items-center gap-3"
@@ -45,9 +44,6 @@
       </p>
     </div>
 
-    <!-- Pricing Table Step. v-show (not v-if) keeps it mounted so the plan,
-         billing cycle, and credit-stop selection survive a round trip to the
-         confirm step and back. -->
     <UnifiedPricingTable
       v-show="checkoutStep === 'pricing'"
       class="xl:flex-1"
@@ -103,7 +99,6 @@
       />
     </template>
 
-    <!-- Success Step - "You're all set" -->
     <SubscriptionSuccessWorkspace
       v-if="checkoutStep === 'success' && (selectedTierKey || isTeamCheckout)"
       :tier-key="selectedTierKey"

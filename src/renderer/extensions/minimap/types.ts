@@ -4,17 +4,11 @@ import type {
   Bounds,
   PanZoom
 } from '@comfyorg/shared-frontend-utils/geometry'
-/**
- * Minimap-specific type definitions
- */
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 import type { ResolvedMinimapNodeDecoration } from '@/platform/canvas/minimapDecorationRegistry'
 
-/**
- * Minimal interface for what the minimap needs from the canvas
- */
 export interface MinimapCanvas {
   canvas: HTMLCanvasElement
   dpr: number
@@ -58,9 +52,6 @@ export type MinimapSettingsKey =
   | 'Comfy.Minimap.RenderBypassState'
   | 'Comfy.Minimap.RenderErrorState'
 
-/**
- * Node data required for minimap rendering
- */
 export interface MinimapNodeData extends Bounds {
   id: NodeId
   bgcolor?: string
@@ -69,9 +60,6 @@ export interface MinimapNodeData extends Bounds {
   executionState?: MinimapNodeExecutionState | null
 }
 
-/**
- * Link data required for minimap rendering
- */
 export interface MinimapLinkData {
   sourceNode: MinimapNodeData
   targetNode: MinimapNodeData
@@ -79,9 +67,6 @@ export interface MinimapLinkData {
   targetSlot: number
 }
 
-/**
- * Group data required for minimap rendering
- */
 export interface MinimapGroupData extends Bounds {
   color?: string
 }

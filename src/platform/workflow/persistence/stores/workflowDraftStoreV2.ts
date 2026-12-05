@@ -46,18 +46,12 @@ interface LoadPersistedWorkflowOptions {
 }
 
 export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
-  // In-memory cache of the index per workspace (synced with localStorage)
-  // Key is workspaceId, value is the cached index
   const indexCacheByWorkspace = ref<Record<string, DraftIndexV2>>({})
   const lineageByDraft = new Map<string, DraftLineage>()
   const pendingLineageByPath = new Map<string, DraftLineage>()
   const reportedQuotaByDraft = new Set<string>()
   const authSubject = ref<string | null | undefined>(undefined)
 
-  /**
-   * Gets the current workspace ID fresh (not cached).
-   * This ensures operations use the correct workspace after switches.
-   */
   function currentWorkspaceId(): string {
     const workspaceId = getWorkspaceId()
     const subject = authSubject.value
@@ -87,9 +81,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return { data, updatedAt, ...(lineage && { lineage }) }
   }
 
-  /**
-   * Loads the index from localStorage or creates empty.
-   */
   function loadIndex(): DraftIndexV2 {
     const workspaceId = currentWorkspaceId()
 
@@ -98,12 +89,10 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
     const stored = readIndex(workspaceId)
     if (stored) {
-      // Clean up any index/payload drift
       const payloadKeys = new Set(getPayloadKeys(workspaceId))
       const cleaned = removeOrphanedEntries(stored, payloadKeys)
       indexCacheByWorkspace.value[workspaceId] = cleaned
 
-      // Also clean up orphan payloads
       const indexKeys = new Set(cleaned.order)
       deleteOrphanPayloads(workspaceId, indexKeys)
 
@@ -135,9 +124,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     lineageByDraft.set(lineageKey(workspaceId, toKey), lineage)
   }
 
-  /**
-   * Persists the current index to localStorage.
-   */
   function persistIndex(index: DraftIndexV2): boolean {
     const workspaceId = currentWorkspaceId()
     indexCacheByWorkspace.value[workspaceId] = index
@@ -220,12 +206,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return index.entries[key]
   }
 
-  /**
-   * Approximates the UTF-8 byte size of the envelope `writePayload` actually
-   * stores. We hard-code `updatedAt: 0` rather than the real timestamp because
-   * the missing ~12 bytes are noise compared to the kilobyte-scale workflow
-   * payload this telemetry exists to measure.
-   */
   function payloadByteSize(data: string): number {
     return new TextEncoder().encode(JSON.stringify({ data, updatedAt: 0 }))
       .length
@@ -257,9 +237,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     )
   }
 
-  /**
-   * Removes a draft.
-   */
   function removeDraft(path: string): void {
     const workspaceId = currentWorkspaceId()
     const index = ownedIndex(workspaceId, path)
@@ -275,9 +252,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
-  /**
-   * Moves a draft from one path to another (rename).
-   */
   function moveDraft(oldPath: string, newPath: string, name: string): void {
     const workspaceId = currentWorkspaceId()
     const index = ownedIndex(workspaceId, oldPath)
@@ -359,9 +333,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       writePayload(workspaceId, draftKey, { ...payload, lineage })
   }
 
-  /**
-   * Marks a draft as recently used without rewriting its payload.
-   */
   function markDraftUsed(path: string): void {
     const index = loadIndex()
     const entry = getEntryByPath(index, path)
@@ -375,9 +346,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     })
   }
 
-  /**
-   * Gets the most recent draft path.
-   */
   function getMostRecentPath(): string | null {
     const index = loadIndex()
     const key = getMostRecentKey(index)
@@ -443,9 +411,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return false
   }
 
-  /**
-   * Resets the store (clears in-memory cache for current workspace).
-   */
   function reset(): void {
     const workspaceId = currentWorkspaceId()
     delete indexCacheByWorkspace.value[workspaceId]

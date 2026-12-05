@@ -7,11 +7,6 @@ import type { FlattenableWorkflowNode } from './workflowFlattening'
 type NodeModelMetadata = {
   type: string
   widgets_values?: readonly unknown[] | Record<string, unknown>
-  /**
-   * `models` is whatever the workflow carried. The legacy schema passes it
-   * through unparsed, so nothing upstream has checked that it is an array, or
-   * that its entries are model records.
-   */
   properties?: { models?: unknown }
 }
 
@@ -29,16 +24,6 @@ function declaredModels(models: unknown): DeclaredModelFile[] {
   })
 }
 
-/**
- * The declared models a node actually has selected in its widgets.
- *
- * Returns `undefined` when there is nothing to match against - the node
- * declares no models, or carries no widget values to select them with - and
- * an empty array when it declares models but none of them are selected.
- * Callers that only care whether a node contributes requirements can treat
- * both as "nothing"; callers that distinguish "no metadata" from "metadata
- * that matched nothing" have to check for `undefined`.
- */
 export function getSelectedModelsMetadata(
   node: NodeModelMetadata
 ): DeclaredModelFile[] | undefined {

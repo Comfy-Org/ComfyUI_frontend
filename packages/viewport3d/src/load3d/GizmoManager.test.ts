@@ -541,11 +541,9 @@ describe('GizmoManager', () => {
   describe('ensureHelperInScene', () => {
     it('re-adds helper if it was removed from its parent', () => {
       manager.init()
-      // Simulate helper being removed from scene
       scene.remove(mockHelper)
       expect(scene.children).not.toContain(mockHelper)
 
-      // setEnabled triggers ensureHelperInScene internally
       const model = new THREE.Object3D()
       manager.setupForModel(model)
       manager.setEnabled(true)

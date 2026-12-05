@@ -34,12 +34,6 @@ const STALE_THRESHOLD_MS = 10_000
 const POLL_INTERVAL_MS = 10_000
 const MAX_TASK_NOT_FOUND_ATTEMPTS = 2
 
-/**
- * `DELETE /tasks/{id}` is task-type agnostic, so an export can be cancelled
- * server-side even though this store offers no cancel control. Treating
- * `cancelled` as finished is what lets such an export leave `activeExports`,
- * stop being polled, and be cleared by `clearFinishedExports`.
- */
 const finishedExportStatuses = new Set<TaskStatus>([
   'completed',
   'failed',
@@ -195,11 +189,6 @@ export const useAssetExportStore = defineStore('assetExport', () => {
   function handleAssetExport(data: AssetExportWsMessage) {
     const existing = exports.value.get(data.task_id)
 
-    // Completion is authoritative even when fetching the signed URL failed;
-    // late progress/cancellation frames must not revive polling or erase the
-    // retryable download error.
-    // A cancelled export is only superseded by an authoritative completion;
-    // a stale progress message must not revive it and resume polling.
     if (shouldIgnoreExportUpdate(existing, data)) return
     if (settleUnknownExportStatus(existing, data)) return
 
@@ -284,9 +273,6 @@ export const useAssetExportStore = defineStore('assetExport', () => {
       pollingTaskIds.add(exp.taskId)
       try {
         const result = await taskService.getTask(exp.taskId)
-        // Without this identity guard, a poll that resolves after the user
-        // dismissed the toast re-inserts the export with `downloadTriggered`
-        // false, which resurrects it and downloads the archive a second time.
         if (exports.value.get(exp.taskId) !== exp) return
         if (!result.ok) {
           if (result.error instanceof TaskNotFoundError) {

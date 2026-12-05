@@ -48,14 +48,14 @@ describe('formatUtil', () => {
       const truncated = truncateFilename(longName, 20)
       expect(truncated).toContain('...')
       expect(truncated.endsWith('.png')).toBe(true)
-      expect(truncated.length).toBeLessThanOrEqual(25) // 20 + '...' + extension
+      expect(truncated.length).toBeLessThanOrEqual(25)
     })
 
     it('should handle filenames without extensions', () => {
       const longName = 'this-is-a-very-long-filename-without-extension'
       const truncated = truncateFilename(longName, 20)
       expect(truncated).toContain('...')
-      expect(truncated.length).toBeLessThanOrEqual(23) // 20 + '...'
+      expect(truncated.length).toBeLessThanOrEqual(23)
     })
 
     it('should handle empty strings', () => {

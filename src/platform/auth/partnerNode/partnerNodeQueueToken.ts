@@ -10,10 +10,6 @@ import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens
 import { isCloud } from '@/platform/distribution/types'
 import { useAuthStore } from '@/stores/authStore'
 
-/**
- * Who mints for `workspaceId`: a signed-in host session with its OAuth access
- * token for that workspace, else the Firebase user with its ID token.
- */
 function mintTarget(workspaceId: string): PartnerNodeTokenTarget | undefined {
   const hostUser = desktopHostUser.value
   if (hostUser) {
@@ -29,7 +25,6 @@ function mintTarget(workspaceId: string): PartnerNodeTokenTarget | undefined {
   return { ownerUid, workspaceId, credential: () => authStore.getIdToken() }
 }
 
-/** The workspace's partner-node token for `auth_token_comfy_org`, or the workspace token when none is available or the Desktop session changed meanwhile. */
 export async function queueAuthToken(
   workspaceToken: string | undefined,
   workspaceId: string | null

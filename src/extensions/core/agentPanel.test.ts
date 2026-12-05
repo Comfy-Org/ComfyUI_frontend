@@ -564,7 +564,6 @@ describe('AgentPanel extension flag gate', () => {
       }
     )
 
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854722
     it('binds a close made while the workspace resolves to that workspace only', async () => {
       Object.assign(workspaceStore, { activeWorkspaceId: null })
       Object.assign(consentStore, { identity: null })
@@ -590,7 +589,6 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
     })
 
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854751
     it('does not show a startup card that was still loading when the user closed the panel', async () => {
       let release = () => {}
       const loading = new Promise<void>((resolve) => {
@@ -1188,9 +1186,6 @@ describe('AgentPanel extension flag gate', () => {
     expect(agentStore.open).not.toHaveBeenCalled()
   })
 
-  // A user close answers the offer and keeps the card away (see "does not show
-  // a startup card that was still loading when the user closed the panel"), so
-  // the panel here goes away without one.
   it('opens the panel on Agree when the second-visit card first appears over a panel nobody closed', async () => {
     localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '1')
     setAgentReady(true)
@@ -1777,8 +1772,6 @@ describe('AgentPanel extension flag gate', () => {
         stage: 'startup',
         arrange: () => {
           const rejected = Promise.reject<boolean>(new Error('startup blew up'))
-          // Marked handled here so the rejection is not unhandled during the
-          // window before the extension attaches its own catch.
           rejected.catch(() => {})
           startupDecision = rejected
         }
@@ -1802,8 +1795,6 @@ describe('AgentPanel extension flag gate', () => {
     )
 
     it('reports why an undecided boot was also ineligible', async () => {
-      // `boot_undecided` is gated on eligibility, so this combination used to
-      // forfeit the offer and report nothing at all.
       setAgentReady(true)
       Object.assign(consentStore, { accepted: false, isChecking: false })
       let decide = (_: boolean) => {}
@@ -1826,11 +1817,6 @@ describe('AgentPanel extension flag gate', () => {
     })
 
     it('marks the exit that loses a held offer as still having a retry armed', async () => {
-      // This is gc-17's silent loss, made visible: a dialog holds the offer,
-      // the screen clears, and the retry's consent read fails. Before #18975
-      // the offer was gone for the page load; after it the hold survives - and
-      // either way the only telemetry was a first `dialog_open`, because the
-      // reason is deduplicated per page load.
       setAgentReady(true)
       openDialog()
       Object.assign(consentStore, { accepted: false, isChecking: false })
@@ -1892,10 +1878,6 @@ describe('AgentPanel extension flag gate', () => {
     })
 
     it('reports nothing for an unflagged page load', async () => {
-      // Not because the reporter is gated on the flag - it is not - but because
-      // `loadConsentIfEligible` returns on an off flag before reaching any
-      // reported exit. That is the whole mechanism keeping this event off the
-      // population outside the rollout, so it is asserted rather than assumed.
       setAgentReady(false)
       Object.assign(consentStore, { accepted: false, isChecking: false })
       vi.mocked(consentStore.load).mockRejectedValue(new Error('offline'))
@@ -1908,9 +1890,6 @@ describe('AgentPanel extension flag gate', () => {
     })
 
     it('still reports why the offer ended when the flag goes off mid-flight', async () => {
-      // The flag was on when the offer started, so this attempt is already
-      // under way and its ending is real. A reporter gated on the current flag
-      // value would hide exactly this case, which is why it is not.
       setAgentReady(true)
       Object.assign(consentStore, { accepted: false, isChecking: false })
       let fail = (_: Error) => {}
@@ -1964,12 +1943,6 @@ describe('AgentPanel extension flag gate', () => {
       reason: 'dialog_open'
     })
 
-    // The screen clears, but the retry's consent read fails - a cloud session
-    // whose auth is still settling is the ordinary way that happens. The
-    // release used to consume the hold before finding that out, which lost the
-    // offer for the rest of the page load and emitted nothing to say so: the
-    // reason is deduplicated per page load, so there is no second
-    // `agent_consent_not_offered` either.
     vi.mocked(consentStore.load).mockRejectedValueOnce(new Error('offline'))
     closeDialog()
     await flush()
@@ -1977,8 +1950,6 @@ describe('AgentPanel extension flag gate', () => {
     expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
     expect(await notOffered()).toHaveBeenCalledOnce()
 
-    // A later dialog comes and goes and the read works this time. The offer is
-    // still owed, so it lands.
     openDialog()
     await flush()
     closeDialog()

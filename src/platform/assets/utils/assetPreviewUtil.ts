@@ -15,9 +15,6 @@ interface AssetRecord {
   user_metadata?: Record<string, unknown>
 }
 
-/**
- * Whether the backend can serve asset preview/thumbnail data.
- */
 export function isAssetPreviewSupported(): boolean {
   return useFeatureFlags().flags.assetsEnabled
 }
@@ -43,11 +40,6 @@ export function resolvePreviewUrl(asset: AssetRecord): string {
   return api.apiURL(`/assets/${contentId}/content`)
 }
 
-/**
- * Find an output asset record by content hash, falling back to name.
- * On cloud, output filenames are content-hashed; use hash to match.
- * On local, filenames are not hashed; use name_contains to match.
- */
 export async function findOutputAsset(
   name: string
 ): Promise<AssetRecord | undefined> {
@@ -92,9 +84,7 @@ export async function persistThumbnail(
       preview_id: uploaded.id
     })
     await useAssetsStore().outputAssets.invalidate()
-  } catch {
-    // Non-critical — client still shows the rendered thumbnail
-  }
+  } catch {}
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {

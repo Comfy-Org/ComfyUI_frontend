@@ -86,7 +86,6 @@ function storedValue(widget: IBaseWidget) {
   return useWidgetValueStore().getWidget(widget.widgetId!)?.value
 }
 
-/** Node packs rebuild `node.widgets` by writing to the array directly. */
 describe('widgets view', () => {
   beforeEach(() => {
     LiteGraph.vueNodesMode = false

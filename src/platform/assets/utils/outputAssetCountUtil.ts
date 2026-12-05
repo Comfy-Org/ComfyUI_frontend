@@ -15,21 +15,6 @@ export function getAssetOutputCount(
   return typeof count === 'number' && count > 0 ? count : 1
 }
 
-/**
- * Counts the unique outputs a selection stands for.
- *
- * An expanded output stack puts a job-level parent and its children in the
- * same selection. The parent stands for every output of its job
- * (`outputCount`); each child stands for exactly one, and the child set never
- * includes the parent's own output. Summing them counts the job twice, so
- * outputs are grouped by job and each job contributes the larger of its
- * parent's `outputCount` and the number of distinct output identities
- * selected from it — the first covers a job-level selection whose children
- * were never expanded, the second a child-only selection.
- *
- * Assets that are not job outputs, and outputs whose metadata names no job,
- * count once each under their own id.
- */
 export function getTotalAssetOutputCount(assets: readonly AssetItem[]): number {
   const individualCounts = new Map<string, number>()
   const outputsByJobId = new Map<string, SelectedJobOutputs>()

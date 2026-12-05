@@ -46,16 +46,13 @@ export interface IDrawOptions {
 
 const ROTATION_OFFSET = -Math.PI
 
-/** Shared base class for {@link LGraphNode} input and output slots. */
 export abstract class NodeSlot extends SlotBase implements INodeSlot {
   pos?: Point
 
-  /** The offset from the parent node to the centre point of this slot. */
   private get _centreOffset(): Readonly<Point> {
     const nodePos = this.node.pos
     const { boundingRect } = this
 
-    // Use height; widget input slots may be thinner.
     const diameter = boundingRect[3]
 
     return getCentre([
@@ -66,7 +63,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     ])
   }
 
-  /** The center point of this slot when the node is collapsed. */
   abstract get collapsedPos(): Readonly<Point>
 
   protected _node: LGraphNode
@@ -86,7 +82,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       | OptionalProps<ISubgraphInput, 'link' | 'boundingRect'>,
     node: LGraphNode
   ) {
-    // https://github.com/Comfy-Org/litegraph.js/issues/1138
     const { boundingRect, name, type, ...rest } = slot
     if ('_listenerController' in rest) delete rest._listenerController
     const rectangle = boundingRect
@@ -98,21 +93,13 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     Object.assign(this, rest)
     this._node = node
 
-    // Return the proxy so in-place field writes (rename, retype) reach Vue.
     return shallowReactive(this)
   }
 
-  /**
-   * Whether this slot is a valid target for a dragging link.
-   * @param fromSlot The slot that the link is being connected from.
-   */
   abstract isValidTarget(
     fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
   ): boolean
 
-  /**
-   * The label to display in the UI.
-   */
   get renderingLabel(): string {
     return this.label || this.localized_name || this.name || ''
   }
@@ -127,7 +114,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       doStroke = false
     }: IDrawOptions
   ) {
-    // Save the current fillStyle and strokeStyle
     const originalFillStyle = ctx.fillStyle
     const originalStrokeStyle = ctx.strokeStyle
     const originalLineWidth = ctx.lineWidth
@@ -172,7 +158,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       }
       doStroke = false
     } else {
-      // Default rendering for circle, hollow circle.
       if (lowQuality) {
         ctx.rect(pos[0] - 4, pos[1] - 4, 8, 8)
       } else {
@@ -208,7 +193,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
             ctx.fill()
             ctx.beginPath()
           })
-          //add stroke dividers
           ctx.save()
           ctx.strokeStyle = 'black'
           ctx.lineWidth = 0.5
@@ -230,12 +214,10 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     if (!lowQuality && doStroke) ctx.stroke()
     ctx.restore()
 
-    // render slot label
     const hideLabel = lowQuality || this.isWidgetInputSlot
     if (!hideLabel) {
       const text = this.renderingLabel
       if (text) {
-        // TODO: Finish impl.  Highlight text on mouseover unless we're connecting links.
         ctx.fillStyle = labelColor
 
         if (labelPosition === LabelPosition.Right) {
@@ -254,7 +236,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       }
     }
 
-    // Draw a red circle if the slot has errors.
     if (this.hasErrors) {
       ctx.lineWidth = 2
       ctx.strokeStyle = 'red'
@@ -263,7 +244,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       ctx.stroke()
     }
 
-    // Restore the original fillStyle and strokeStyle
     ctx.fillStyle = originalFillStyle
     ctx.strokeStyle = originalStrokeStyle
     ctx.lineWidth = originalLineWidth
@@ -291,7 +271,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
   drawCollapsed(ctx: CanvasRenderingContext2D) {
     const [x, y] = this.collapsedPos
 
-    // Save original styles
     const { fillStyle } = ctx
 
     ctx.fillStyle = '#686'
@@ -300,7 +279,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     if (this.type === SlotType.Event || this.shape === RenderShape.BOX) {
       ctx.rect(x - 7 + 0.5, y - 4, 14, 8)
     } else if (this.shape === RenderShape.ARROW) {
-      // Adjust arrow direction based on whether this is an input or output slot
       const isInput = isNodeInputSlot(this)
       if (isInput) {
         ctx.moveTo(x + 8, y)
@@ -317,7 +295,6 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     }
     ctx.fill()
 
-    // Restore original styles
     ctx.fillStyle = fillStyle
   }
 }

@@ -75,20 +75,16 @@ const { toastErrorHandler } = useErrorHandling()
 const releaseStore = useReleaseStore()
 const { t } = useI18n()
 
-// Local state for dismissed status
 const isDismissed = ref(false)
 
-// Get latest release from store
 const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-// Show toast when new version available and not dismissed
 const shouldShow = computed(
   () => releaseStore.shouldShowToast && !isDismissed.value && isVisible
 )
 
-// Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {
     campaign: 'release_notification',
@@ -108,24 +104,20 @@ const formattedContent = computed(() => {
 
   try {
     const markdown = latestRelease.value.content
-    // Remove the h1 title line and images for toast mode
     const contentWithoutTitle = markdown.replace(/^# .+$/m, '')
     const contentWithoutImages = contentWithoutTitle.replace(
       /!\[.*?\]\(.*?\)/g,
       ''
     )
 
-    // Check if there's meaningful content left after cleanup
     const trimmedContent = contentWithoutImages.trim()
     if (!trimmedContent || trimmedContent.replace(/\s+/g, '') === '') {
       return DOMPurify.sanitize(`<p>${t('releaseToast.description')}</p>`)
     }
 
-    // renderMarkdownToHtml already sanitizes with DOMPurify, so this is safe
     return renderMarkdownToHtml(contentWithoutImages)
   } catch (error) {
     console.error('Error parsing markdown:', error)
-    // Fallback to plain text with line breaks - sanitize the HTML we create
     const fallbackContent = latestRelease.value.content.replace(/\n/g, '<br>')
     return fallbackContent.trim()
       ? DOMPurify.sanitize(fallbackContent)
@@ -133,14 +125,13 @@ const formattedContent = computed(() => {
   }
 })
 
-// Auto-hide timer
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 
 const startAutoHide = () => {
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = setTimeout(() => {
     dismissToast()
-  }, 8000) // 8 second auto-hide
+  }, 8000)
 }
 
 const clearAutoHide = () => {
@@ -209,15 +200,12 @@ watch(
   { immediate: true }
 )
 
-// Initialize on mount
 onMounted(async () => {
-  // Fetch releases if not already loaded
   if (!releaseStore.releases.length) {
     await releaseStore.fetchReleases()
   }
 })
 
-// Expose methods for testing
 defineExpose({
   handleSkip,
   handleLearnMore,

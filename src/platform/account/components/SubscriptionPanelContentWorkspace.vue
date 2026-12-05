@@ -16,7 +16,6 @@
         </template>
       </Menu>
     </DefineWorkspaceMenu>
-    <!-- Loading state while subscription is being set up -->
     <div v-if="isSettingUp" class="rounded-2xl border p-6">
       <div class="flex items-center gap-2 py-4 text-muted-foreground">
         <i
@@ -35,7 +34,6 @@
       </Button>
     </div>
 
-    <!-- Billing data still loading: avoid rendering a false Free/$0 plan -->
     <div v-else-if="isLoading && !subscription" class="rounded-2xl border p-6">
       <div class="flex items-center gap-2 py-4 text-muted-foreground">
         <i
@@ -45,7 +43,6 @@
       </div>
     </div>
 
-    <!-- Billing fetch failed: offer retry rather than a misleading Free plan -->
     <div
       v-else-if="error && !subscription"
       class="flex flex-col items-start gap-3 rounded-2xl border p-6"
@@ -66,7 +63,6 @@
     </div>
 
     <template v-else>
-      <!-- Cancelled subscription info card -->
       <div
         v-if="showSubscriptionStateCard"
         data-testid="subscription-state-card"
@@ -92,7 +88,6 @@
           <div
             class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-2"
           >
-            <!-- OWNER Unsubscribed TEAM workspace -->
             <template v-if="showTeamSubscribePrompt">
               <div class="flex flex-col gap-2">
                 <h3
@@ -154,7 +149,6 @@
               </div>
             </template>
 
-            <!-- MEMBER View - read-only, workspace not subscribed -->
             <template v-else-if="isMemberView">
               <div class="flex flex-col gap-2 text-sm">
                 <h3 class="m-0 font-bold text-foreground">
@@ -166,7 +160,6 @@
               </div>
             </template>
 
-            <!-- OWNER personal workspace without subscription (Free plan) -->
             <template v-else-if="isPersonalFree">
               <div class="flex flex-col gap-2">
                 <h3 class="m-0 text-base font-bold text-foreground">
@@ -202,7 +195,6 @@
               </div>
             </template>
 
-            <!-- Normal Subscribed State (Owner with subscription, or member viewing subscribed workspace) -->
             <template v-else>
               <div class="flex flex-col gap-2">
                 <div class="flex items-center gap-2">
@@ -264,9 +256,6 @@
                     )
                   }}
                 </Button>
-                <!-- The server capability alone decides who may reactivate:
-                     hideLifecycleCapabilities closes this for sales-managed
-                     tiers (cloud common/billing/policy/capabilities.go). -->
                 <Button
                   v-if="isSubscriptionCancelled && canReactivatePlan"
                   size="lg"
@@ -500,8 +489,6 @@ const isSubscriptionEnded = computed(() => {
   )
 })
 
-// Show subscribe prompt to owners without active subscription. A cancelled plan
-// stays active until its end date, so it keeps the subscribed treatment.
 const showSubscribePrompt = computed(() => {
   if (
     !(isCloud
@@ -525,9 +512,6 @@ const canChangePlan = computed(() =>
   isCloud ? canChangeSeats.value : permissions.value.canManageSubscription
 )
 
-// The never-subscribed upsell is Cloud-only; on Local the policy table keeps
-// top-up available instead. An ended Team plan keeps its inactive treatment
-// everywhere so billing, invoices, and reactivation stay reachable.
 const showTeamSubscribePrompt = computed(
   () =>
     showSubscribePrompt.value &&
@@ -636,9 +620,6 @@ const creditsTile = computed(() =>
   flags.billingNewUxEnabled ? CreditsTile : CreditsTileLegacy
 )
 
-// An end-dated Enterprise plan never shows the amber card; inside the notice
-// window the muted ending banner carries the message instead. The banner is
-// still rolling out, so the card stays wherever the ending banner is not shown.
 const showSubscriptionStateCard = computed(
   () =>
     isSubscriptionCancelled.value &&

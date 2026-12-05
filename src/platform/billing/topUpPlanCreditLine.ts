@@ -16,7 +16,6 @@ interface TopUpPlanCreditFacts {
   freeRunsRemaining: number
 }
 
-/** Add credits line on Cloud for a served `subscription_state` that has no plan. */
 export function topUpPlanCreditLine(
   facts: TopUpPlanCreditFacts
 ): TopUpPlanCreditLine | null {
@@ -31,7 +30,6 @@ export function topUpPlanCreditLine(
   return null
 }
 
-/** The same line, sending an ended plan to sales when the served `plan_kind` is `sales_managed`. */
 export function planCreditLine(
   facts: TopUpPlanCreditFacts & { planKind: PlanKind | null }
 ): PlanCreditLine | null {

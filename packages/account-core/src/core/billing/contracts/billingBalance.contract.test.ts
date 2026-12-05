@@ -13,7 +13,6 @@ function balanceBody(overrides: Partial<BalanceBody> = {}): BalanceBody {
   }
 }
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
 expectTypeOf<Balance['amount_micros']>().toEqualTypeOf<number>()
 expectTypeOf<
   Pick<

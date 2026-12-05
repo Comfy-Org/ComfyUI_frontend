@@ -157,7 +157,6 @@ describe('getDefaultSortOptions', () => {
         createItem('m_file.png', 'Beta')
       ]
       const result = azSorter({ items })
-      // 'a_file.png' (no label, uses name), 'Alpha', 'Beta'
       expect(result.map((i) => i.name)).toEqual([
         'a_file.png',
         'z_file.png',

@@ -24,28 +24,10 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Resubscribe and the payment portal across the billing SDK rail — FE-2477.
- *
- * Comfy-Org/ComfyUI_frontend#17853 put cancel, resubscribe **and** the payment
- * portal on the same rail, and `cancelSubscriptionSdkRail.spec.ts` covered
- * cancel only. Neither of the other two had a browser case on either rail.
- *
- * Both rails POST the same routes, so the recorded request is what separates
- * them — only the SDK transport sends an `Idempotency-Key`. The portal is the
- * exception and deliberately so: `openPaymentPortal` is a plain POST outside
- * the operation lifecycle, so it carries no key on either rail, and the
- * client that sent it, which `billingClient` reads, tells the two apart.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const PROVIDER_PORTAL_URL = 'https://billing.example/portal'
 
-/**
- * Six rows, which is the fixture gap #17853's evidence run recorded: the
- * reactivate button reads the catalog to name the plan being resumed, so a
- * one-row or empty `plans` response never renders it.
- */
 const PLAN_CATALOG = {
   current_plan_slug: 'pro-monthly',
   plans: (
@@ -80,13 +62,9 @@ const CANCELLED_STATUS: BillingStatusResponse = {
 }
 
 interface LifecycleRoutes {
-  /** Every POST to the resubscribe route, in order. */
   readonly resubscribeRequests: Request[]
-  /** Every POST to the payment-portal route, in order. */
   readonly portalRequests: Request[]
-  /** Answers the next resubscribe with a 404, as a closed backend gate does. */
   refuseResubscribe: () => void
-  /** Answers the next portal request with a 404. */
   refusePortal: () => void
 }
 
@@ -202,7 +180,6 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
 }
 
 interface AppBootOptions {
-  /** Every `window.open` is refused, as a browser blocking the popup does. */
   blockPopups?: boolean
 }
 
@@ -219,9 +196,6 @@ async function bootApp(
         ? `${opened} ${url}`
         : url
     }
-    // A handle whose navigation is recorded rather than performed, as in
-    // hostedBillingDestination.spec.ts: handing back the live `window` would
-    // let a disowned-tab open steer this page instead.
     const standInTab = new Proxy(window, {
       get: (target, property) =>
         property === 'location'
@@ -248,7 +222,6 @@ async function bootApp(
   })
 }
 
-/** Settings ▸ Workspace ▸ Plan & Credits, where both actions live. */
 async function openPlanAndCredits(page: Page) {
   await page
     .getByRole('button', { name: /^Settings/ })
@@ -268,7 +241,6 @@ async function openedUrls(page: Page): Promise<string[]> {
   return recorded ? recorded.split(' ') : []
 }
 
-/** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
@@ -353,11 +325,6 @@ test.describe(
         await expect.poll(() => openedUrls(page)).toContain(PROVIDER_PORTAL_URL)
       })
 
-      /**
-       * A pop-up blocker refuses this page, not one destination, so the portal
-       * tab is reserved before any portal session is minted: a refused
-       * reservation tells the customer why and asks neither transport.
-       */
       test('mints no portal session when the browser refuses the tab', async ({
         page,
         toast

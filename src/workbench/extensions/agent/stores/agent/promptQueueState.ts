@@ -49,7 +49,6 @@ export function emptyPromptQueue(): PromptQueueState {
   }
 }
 
-/** Node tags of a queued prompt, only for the target it was queued for. */
 export function queuedNodesFor(
   item: PromptQueueItem,
   target: ComfyWorkflow | null

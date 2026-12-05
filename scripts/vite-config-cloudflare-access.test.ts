@@ -6,8 +6,6 @@ import { describe, expect, it } from 'vitest'
 
 const execFileAsync = promisify(execFile)
 
-// Written straight to the stream because the config's import graph decorates
-// console output.
 const PRINT_API_PROXY_HEADERS = `import('./vite.config.mts').then(({ default: config }) => {
   process.stdout.write(
     '<headers>' +
@@ -43,9 +41,6 @@ async function apiProxyHeaders(
   return JSON.parse(printed[1])
 }
 
-// Exercises the real `configure` hook Vite would install, driving it with a
-// hostile, a same-origin and an origin-less upgrade so the assertion is on
-// observable socket behavior rather than on the config's shape.
 const PRINT_WS_UPGRADE_VERDICTS = `import('./vite.config.mts').then(({ default: config }) => {
   const ws = config.server.proxy['/ws']
   const handlers = {}
@@ -101,10 +96,6 @@ async function wsUpgradeVerdicts(
   return JSON.parse(printed[1]) as WsUpgradeVerdicts
 }
 
-// Drives the real `bypass` hook Vite would call on each token-bearing HTTP
-// route, so the assertion is on what a caller observes rather than on the
-// config's shape. A foreign page cannot read these responses, but the request
-// still reaches the gated backend with the service token attached.
 const PRINT_HTTP_BYPASS_VERDICTS = `import('./vite.config.mts').then(({ default: config }) => {
   const call = (route, headers, url) => {
     const bypass = config.server.proxy[route].bypass

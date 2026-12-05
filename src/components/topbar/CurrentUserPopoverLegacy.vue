@@ -1,7 +1,5 @@
-<!-- A popover that shows current user information and actions -->
 <template>
   <div data-testid="current-user-popover" class="current-user-popover p-2">
-    <!-- User Info Section -->
     <div class="mb-4 flex flex-col items-center px-0 py-3">
       <UserAvatar
         :label="$t('auth.login.userAvatar')"
@@ -11,7 +9,6 @@
         size="large"
       />
 
-      <!-- User Details -->
       <h3 class="my-0 mb-1 truncate text-base font-bold text-foreground">
         {{ userDisplayName || $t('g.user') }}
       </h3>
@@ -64,7 +61,6 @@
       </PopoverContent>
     </PopoverRoot>
 
-    <!-- Credits Section -->
     <div
       v-if="canAccessSubscriptionFeatures || showWorkspaceSwitcher"
       class="flex items-center gap-2 px-4 py-2"

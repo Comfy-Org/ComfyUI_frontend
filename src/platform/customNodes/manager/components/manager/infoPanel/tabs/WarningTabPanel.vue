@@ -5,7 +5,6 @@
       :key="index"
       class="rounded-md bg-secondary/60"
     >
-      <!-- Import failed conflicts show detailed error message -->
       <template v-if="conflict.type === 'import_failed'">
         <div
           v-if="conflict.required_value"
@@ -17,7 +16,6 @@
         </div>
       </template>
 
-      <!-- Other conflict types use standard message -->
       <template v-else>
         <div class="text-sm wrap-break-word">
           {{ getConflictMessage(conflict, $t) }}

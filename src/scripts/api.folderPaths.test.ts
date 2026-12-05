@@ -22,7 +22,6 @@ describe('getFolderPaths', () => {
 
     const result = await api.getFolderPaths()
 
-    // With dynamic discovery, we don't pre-generate directories when API is unavailable
     expect(result).toEqual({})
   })
 

@@ -1,5 +1,3 @@
-// The pure half of the recorder: the boundary schemas and every gate a
-// recording must clear. Nothing here touches the network, a socket or disk.
 import { basename } from 'node:path'
 
 import { isEqual } from 'es-toolkit'
@@ -29,7 +27,6 @@ const STACK =
 
 export const zJsonObject = z.record(z.string(), z.unknown())
 
-// psql hands a json column back as an object, as a string, or as NULL.
 const zJsonColumn = z.unknown().transform((value, ctx) => {
   if (typeof value !== 'string') return value
   try {
@@ -59,8 +56,6 @@ const zParentRow = z.object({
   )
 })
 
-// The draft is the doc host's projection as the cloud cached it, so it is read
-// as one: every node's class and widget values, and every link tuple.
 const zDraftNode = z
   .object({
     id: z.coerce.string(),
@@ -80,28 +75,23 @@ export const zRowsDump = z.object({
   )
 })
 
-// The candidate set: data.ops when it is a list, else data.op.
 const zOpsCarrier = z.object({
   data: z
     .object({ ops: z.array(z.unknown()).optional().catch(undefined) })
     .passthrough()
 })
 
-// Every socket frame the recorder saw, agent event or not; zAgentConversation
-// narrows the kept ones to the production event union.
 export interface RecordedFrame {
   type: string
   data: Record<string, unknown>
   at_ms?: number
 }
-// A frame the replay carries: the production parse of one agent event.
 interface KeptFrame {
   event: AgentWsEvent
   at_ms: number | undefined
 }
 type GraphOps = Array<Record<string, unknown>>
 
-// What the assembler hands to zAgentConversation, which narrows the op payloads.
 type DraftEntry =
   | { kind: 'event'; event: RecordedFrame; at_ms?: number }
   | { kind: 'graph_ops'; ops: GraphOps; at_ms?: number }
@@ -172,14 +162,12 @@ export interface TurnIds {
   messageId: string
 }
 
-// A refused recording is an expected outcome: main logs it and exits 1.
 export class RecordRefusal extends Error {}
 
 export function refuse(reason: string): never {
   throw new RecordRefusal(reason)
 }
 
-// A shape mismatch at a boundary is a refusal, named by its json path.
 export function parseOrRefuse<S extends z.ZodTypeAny>(
   schema: S,
   value: unknown,
@@ -203,7 +191,6 @@ const sameSet = (left: Set<string>, right: Set<string>): boolean =>
 
 export const turnLabel = (index: number): string => `turn ${index + 1}`
 
-// Everything the recording as a whole must clear before a turn means anything.
 function checkRecording(
   raw: RawCapture,
   seedIds: Set<string>,
@@ -248,7 +235,6 @@ function dropBucket(
   turn: number,
   seedTurn: TurnIds | null
 ): string | null {
-  // Unparseable payloads belong to no turn; the heartbeat carries no ids.
   if (type === '__raw__') return 'unparseable'
   if (type === 'draft_version') return 'type:draft_version'
   if (turn === -1)
@@ -325,7 +311,6 @@ function recordedWorkflowId(
   return seededId
 }
 
-// Every op the assembler will read out of this result, shape-checked once.
 function echoedOps(row: ParentRow): Array<Record<string, unknown>> {
   const carrier = zOpsCarrier.safeParse(row.result ?? {})
   if (!carrier.success) return []
@@ -337,8 +322,6 @@ function echoedOps(row: ParentRow): Array<Record<string, unknown>> {
   return ops.data
 }
 
-// Ops-shaped mutation record: the CRDT-on op echo or the CRDT-off ack summary.
-// Bare count keys are excluded because read tools carry them.
 function appliedOps(
   row: ParentRow,
   applied: string[]
@@ -358,7 +341,6 @@ function appliedOps(
     refuse(
       `parent row ${row.id} applied op ids ${missing.join(', ')} are not echoed in its result`
     )
-  // The envelope is the wire's, not the operation's; the replay mints its own.
   return applied.map((opId) => {
     const op = { ...byId.get(opId)! }
     for (const key of OP_ENVELOPE_KEYS) delete op[key]
@@ -393,7 +375,6 @@ function parentToolCall(
   return { toolCallId: row.tool_call_id, appliedOps: appliedOps(row, applied) }
 }
 
-// The ops a call applied ride the frame that closed it.
 const isTerminalToolCall = (
   event: AgentWsEvent
 ): event is Extract<AgentWsEvent, { type: 'agent_tool_call' }> =>
@@ -406,9 +387,6 @@ function replayEventData(event: AgentWsEvent): Record<string, unknown> {
   return data
 }
 
-// The replay's view of one turn: its frames, and the ops it applied, in order.
-// Frames belong to the turn (keepTurnFrames) and every row tool call has a
-// terminal frame here (checkTurnAgreement), so neither is re-checked.
 function buildResponse(
   frames: KeptFrame[],
   opsByToolCall: Map<string, GraphOps>,
@@ -443,10 +421,6 @@ function buildResponse(
   }
 }
 
-// The frames and the audit rows must describe the same turn's tool calls, one
-// terminal frame and one parent row each. Set equality alone hides multiplicity:
-// a second terminal frame replays the call's ops again, and a second parent row
-// is silently dropped from the replay while still counting toward the draft.
 function checkTurnAgreement(
   kept: KeptFrame[],
   rows: ParentRow[],
@@ -470,8 +444,6 @@ function checkTurnAgreement(
     refuse(
       `${label}: frames ${list(new Set(frameCalls))} and audit parent rows ${list(new Set(rowCalls))} disagree; the rows are not this turn`
     )
-  // One id is a join key, not proof that both records describe the same call:
-  // the frame and the row must also name the same tool and the same outcome.
   const frameById = new Map(
     kept.flatMap(({ event }) =>
       isTerminalToolCall(event) ? [[event.data.tool_call_id, event.data]] : []
@@ -487,8 +459,6 @@ function checkTurnAgreement(
   }
 }
 
-// The replay's own host after the emitted stream; a stream it refuses is a
-// recording nobody can replay.
 function replayHost(conversation: AgentConversation): HostDoc {
   try {
     return assertOpsApply(conversation)
@@ -505,8 +475,6 @@ interface ProjectedNode {
   widgets_values: unknown
 }
 
-// The projection reduced to what a replay must reproduce: each node's class
-// and widget values by id, and the link tuples as a sorted multiset.
 function projectedState(workflow: {
   nodes: Array<{ id: string | number; type: string; widgets_values?: unknown }>
   links: unknown[]
@@ -521,10 +489,6 @@ function projectedState(workflow: {
   }
 }
 
-// The draft is the only witness that the applied ops reached the document,
-// so it must agree with the replay's own projection on every node's class and
-// widget values and on every link, not only on which nodes exist. Interior
-// subgraph state and node layout stay outside this guarantee.
 function checkDraft(
   draft: NormalizedRows['draft'],
   seedIds: Set<string>,
@@ -546,8 +510,6 @@ function checkDraft(
     refuse(
       `draft for ${workflowId} holds node ids ${list(stored.keys()) || '(none)'} but the replayed ops leave ${list(outcome) || '(none)'}`
     )
-  // Structural equality: a draft that crossed a JSON column may order object
-  // keys differently, and that is not a different value.
   for (const node of replayed.nodes) {
     const kept = stored.get(node.id)!
     if (
@@ -664,8 +626,6 @@ function childStatuses(parents: ParentRow[]): Record<string, number> {
   return tally
 }
 
-// Where an accepted cancel falls among the turn's frames; the conversation
-// schema decides whether the replay can stop at that entry.
 function cancelAfterFrame(
   turn: RecordedTurn,
   frames: KeptFrame[],
@@ -685,7 +645,6 @@ function cancelAfterFrame(
   )
 }
 
-// One recorded turn: its own frames, its own rows, and the gates binding them.
 function assembleTurn(
   turn: RecordedTurn,
   ids: TurnIds,
@@ -761,7 +720,6 @@ export function assembleConversation(input: AssembleInput) {
     seedMessageId: seedTurn?.messageId ?? null,
     turns: turns.map((turn) => turn.turn)
   })
-  // The draft agrees with the document the replay itself is left with.
   const draft = checkDraft(
     rows.at(-1)!.draft,
     seedIds,

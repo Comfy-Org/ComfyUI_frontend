@@ -1,14 +1,3 @@
-/**
- * prompt() and confirm() share the 'global-prompt' key while
- * dialogStore.showDialog only raises an existing dialog with the same key, so
- * concurrent calls are serialized FIFO to guarantee every returned promise
- * settles. These tests use the real dialogStore because the bug lives in the
- * service/store interaction.
- *
- * The FIFO tail lives at module level in dialogService, so each test resets
- * the module registry and dynamically imports the modules it needs — a
- * mid-test failure then cannot wedge the queue for later tests.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@/i18n'))
@@ -21,12 +10,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
-/**
- * Macrotask flush: releasing the FIFO queue takes several promise hops inside
- * enqueueGlobalPrompt, and a macrotask runs only after all pending microtasks.
- * `nextTick()` awaits a fixed number of hops and would couple these tests to
- * that internal chain depth.
- */
 function flushQueue() {
   return new Promise((resolve) => setTimeout(resolve))
 }
@@ -39,11 +22,8 @@ async function importDialogModules() {
   return { service: useDialogService(), dialogStore: useDialogStore() }
 }
 
-// Each test reimports the dialog module graph after vi.resetModules(); that
-// transform costs more than the default 5s timeout on a cold cache.
 describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
   beforeEach(() => {
-    // flushQueue below needs a real macrotask; the shared setup fakes timers.
     vi.useRealTimers()
     vi.resetModules()
   })
@@ -141,8 +121,6 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
     const { service, dialogStore } = await importDialogModules()
     const filler = { render: () => null }
 
-    // 9 fillers first so the global-prompt lands at dialogStack[0] — equal
-    // priorities insert at the front, and the 10-cap evicts from index 0.
     for (let i = 0; i < 9; i++) {
       dialogStore.showDialog({ key: `filler-${i}`, component: filler })
     }
@@ -155,9 +133,6 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
     expect(dialogStore.dialogStack).toHaveLength(10)
     expect(dialogStore.dialogStack[0].key).toBe('global-prompt')
 
-    // Overflow the cap: the prompt at index 0 is evicted without any user
-    // interaction. Its promise must settle (null) instead of hanging, and
-    // the FIFO queue must release so the second confirm can show.
     dialogStore.showDialog({ key: 'overflow', component: filler })
 
     await expect(first).resolves.toBeNull()

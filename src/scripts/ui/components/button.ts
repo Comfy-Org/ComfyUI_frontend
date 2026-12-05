@@ -115,7 +115,6 @@ export class ComfyButton implements ComfyComponent {
     this.action = prop(this, 'action', action)
     this.element.addEventListener('click', (e) => {
       if (this.popup) {
-        // we are either a touch device or triggered by click not hover
         if (!this._over) {
           this.popup.toggle()
         }

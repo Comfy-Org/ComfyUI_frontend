@@ -26,7 +26,6 @@ function withCurrentReplacement(nodeType: MissingNodeType): MissingNodeType {
   return { ...nodeType, ...replacementFieldsFor(nodeType.type) }
 }
 
-/** Scan the live graph for unregistered node types and build a full MissingNodeType list. */
 function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
   const missingNodeTypes: MissingNodeType[] = []
 
@@ -57,7 +56,6 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
   return missingNodeTypes
 }
 
-/** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
   if (useMissingNodesErrorStore().surfaceMissingNodes(types)) {
@@ -65,7 +63,6 @@ export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   }
 }
 
-/** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
 export function refreshMissingNodeReplacements(): void {
   const store = useMissingNodesErrorStore()
   const surfaced = store.missingNodesError?.nodeTypes

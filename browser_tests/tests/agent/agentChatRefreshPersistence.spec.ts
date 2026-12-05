@@ -6,13 +6,6 @@ import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixtu
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 
-// PM-679: the transcript must survive a browser refresh with its content and
-// order intact. `promptHistory` mocks `/api/agent/threads*` statefully (POST
-// appends rows an in-memory array, GET replays it), so a `page.reload()` here
-// exercises the real client path: `useAgentSession.start()` reads the
-// persisted workspace-scoped thread ID from localStorage and calls
-// `hydrateFromServer`, which re-fetches this same history and replays it
-// through `agentConversationStore.hydrate()`.
 const THREAD_KEY = StorageKeys.agentThread('personal')
 
 test.describe.configure({ timeout: 120_000 })
@@ -46,8 +39,6 @@ test(
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
       firstMessage
     ])
-    // Settle the first turn (no WS connection means no agent_message_done
-    // will ever arrive) so Send reappears for the second message.
     await panel
       .getByRole('button', { name: enMessages.agent.stop, exact: true })
       .click()
@@ -93,8 +84,6 @@ test(
       })
     ).toHaveAttribute('aria-pressed', 'true')
 
-    // Same order and content, not merely the same count: a hydration bug
-    // that re-sorts or drops a row would still pass a bare toHaveCount check.
     await expect(reopenedPanel.getByTestId('user-message-bubble')).toHaveText(
       beforeReload,
       { timeout: 30_000 }

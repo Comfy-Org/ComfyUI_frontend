@@ -82,10 +82,6 @@ export class DragAndScale {
     this.element = element
   }
 
-  /**
-   * Returns `true` if the current state has changed from the previous state.
-   * @returns `true` if the current state has changed from the previous state, otherwise `false`.
-   */
   private _stateHasChanged(): boolean {
     return !statesEqual(this.state, this.lastState)
   }
@@ -372,11 +368,6 @@ function statesEqual(a: DragAndScaleState, b: DragAndScaleState): boolean {
   )
 }
 
-/**
- * Copies the values of one state into another, preserving references.
- * @param from The state to copy values from.
- * @param to The state to copy values into.
- */
 function copyState(from: DragAndScaleState, to: DragAndScaleState): void {
   to.scale = from.scale
   to.offset[0] = from.offset[0]

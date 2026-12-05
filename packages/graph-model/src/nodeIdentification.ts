@@ -192,21 +192,6 @@ export function createNodeExecutionId(
     : null
 }
 
-/**
- * Create a `NodeExecutionId` for a single, already-local node id, tolerating
- * a colon inside it.
- *
- * `createNodeExecutionId` treats every array element as one path SEGMENT and
- * rejects a colon inside any of them, because colon is the separator between
- * segments once they are joined. That is the right contract for a real
- * multi-segment path, but it is too strict for the single-id, no-ancestor
- * case some callers hit: a node materialized at the root graph can have a
- * raw id that itself contains colons for reasons that have nothing to do
- * with subgraph-path encoding (comfy-multi-player's `insert_workflow`
- * remapped ids, e.g. `insert:<opId>:root:node:<originalId>`, PM-1580).
- * There is no ancestor segment to disambiguate such an id from, so nothing
- * is lost by keeping it whole rather than rejecting it outright.
- */
 export function createLeafNodeExecutionId(
   nodeId: SerializedNodeId
 ): NodeExecutionId | null {
@@ -240,11 +225,6 @@ export function appendNodeExecutionId(
   return createNodeExecutionId([...parentNodeIds, childNodeId])
 }
 
-/**
- * Returns all ancestor execution IDs for a given execution ID, including itself.
- *
- * Example: "65:70:63" → ["65", "65:70", "65:70:63"]
- */
 export function getAncestorExecutionIds(
   executionId: string
 ): NodeExecutionId[] {
@@ -256,21 +236,10 @@ export function getAncestorExecutionIds(
     .filter((id): id is NodeExecutionId => id !== null)
 }
 
-/**
- * Returns all ancestor execution IDs for a given execution ID, excluding itself.
- *
- * Example: "65:70:63" → ["65", "65:70"]
- */
 export function getParentExecutionIds(executionId: string): NodeExecutionId[] {
   return getAncestorExecutionIds(executionId).slice(0, -1)
 }
 
-/**
- * Compare two NodeExecutionIds for ascending numeric sort order.
- * Splits each ID by ":" and compares segments numerically left to right.
- *
- * Example order: "1" < "1:20" < "2" < "10:11:12"
- */
 export function compareExecutionId(
   a: string | undefined,
   b: string | undefined

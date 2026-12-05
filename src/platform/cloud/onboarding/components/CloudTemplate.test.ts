@@ -11,10 +11,6 @@ const i18n = createI18n({
   messages: { en: { g: { comfyOrgLogoAlt: 'ComfyOrg Logo' } } }
 })
 
-/**
- * Drives the real `useMediaQuery`, so the breakpoint the component asks for is
- * part of what these tests pin rather than something a mock papers over.
- */
 function stubViewportWidth(pixels: number) {
   vi.stubGlobal(
     'matchMedia',

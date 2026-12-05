@@ -166,7 +166,6 @@ describe('useModelToNodeStore', () => {
         modelToNodeStore.quickRegister('level1', 'UNETLoader', 'key1')
         modelToNodeStore.quickRegister('level1/level2', 'VAELoader', 'key2')
 
-        // 3 levels: should match level1/level2 (nearest), not level1
         const provider = modelToNodeStore.getNodeProvider('level1/level2/child')
         expect(provider?.nodeDef.name).toBe('VAELoader')
       })
@@ -177,7 +176,6 @@ describe('useModelToNodeStore', () => {
         modelToNodeStore.quickRegister('a/b', 'VAELoader', 'k2')
         modelToNodeStore.quickRegister('a/b/c', 'StyleModelLoader', 'k3')
 
-        // 4 levels: should match a/b/c (nearest), not a/b or a
         const provider = modelToNodeStore.getNodeProvider('a/b/c/d')
         expect(provider?.nodeDef.name).toBe('StyleModelLoader')
       })
@@ -185,9 +183,7 @@ describe('useModelToNodeStore', () => {
       it('should skip intermediate unregistered levels', () => {
         const modelToNodeStore = useModelToNodeStore()
         modelToNodeStore.quickRegister('a', 'UNETLoader', 'k1')
-        // a/b is NOT registered
 
-        // 3 levels: a/b not found, falls back to a
         const provider = modelToNodeStore.getNodeProvider('a/b/c')
         expect(provider?.nodeDef.name).toBe('UNETLoader')
       })
@@ -494,7 +490,6 @@ describe('useModelToNodeStore', () => {
         modelToNodeStore.getCategoryForNodeType('NonExistentLoader')
       ).not.toThrow()
 
-      // Non-existent nodes are filtered out from registered types
       const types = modelToNodeStore.getRegisteredNodeTypes()
       expect(types['NonExistentLoader']).toBe(undefined)
 
@@ -529,7 +524,7 @@ describe('useModelToNodeStore', () => {
       const firstCheckpointCount =
         modelToNodeStore.getAllNodeProviders('checkpoints').length
 
-      modelToNodeStore.registerDefaults() // Call again
+      modelToNodeStore.registerDefaults()
       const secondCheckpointCount =
         modelToNodeStore.getAllNodeProviders('checkpoints').length
 
@@ -627,13 +622,9 @@ describe('useModelToNodeStore', () => {
     it('should return first category when node type exists in multiple categories', () => {
       const modelToNodeStore = useModelToNodeStore()
 
-      // Test with a node that exists in the defaults but add our own first
-      // Since defaults register 'StyleModelLoader' in 'style_models',
-      // we verify our custom registrations come after defaults in Object.entries iteration
       const result = modelToNodeStore.getCategoryForNodeType('StyleModelLoader')
-      expect(result).toBe('style_models') // This proves the method works correctly
+      expect(result).toBe('style_models')
 
-      // Now test that custom registrations after defaults also work
       modelToNodeStore.quickRegister(
         'unicorn_styles',
         'StyleModelLoader',
@@ -641,7 +632,6 @@ describe('useModelToNodeStore', () => {
       )
       const result2 =
         modelToNodeStore.getCategoryForNodeType('StyleModelLoader')
-      // Should still be style_models since it was registered first by defaults
       expect(result2).toBe('style_models')
     })
 
@@ -658,14 +648,12 @@ describe('useModelToNodeStore', () => {
       const modelToNodeStore = useModelToNodeStore()
       modelToNodeStore.registerDefaults()
 
-      // Measure performance without assuming implementation
       const start = performance.now()
       for (let i = 0; i < 1000; i++) {
         modelToNodeStore.getCategoryForNodeType('CheckpointLoaderSimple')
       }
       const end = performance.now()
 
-      // Should be fast enough for UI responsiveness (O(1) map lookup)
       expect(end - start).toBeLessThan(100)
     })
 

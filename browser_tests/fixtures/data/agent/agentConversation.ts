@@ -13,7 +13,6 @@ export const mintedIds: { thread_id: true; message_id: true } = {
   message_id: true
 }
 const mintedToolIds = { ...mintedIds, op_ids: true } as const
-// Every member gets the same transform, so the slot order only names them.
 const [
   thinking,
   toolCall,
@@ -43,8 +42,6 @@ export const zRecordedWsEvent = z.discriminatedUnion('type', [
 ])
 export type RecordedWsEvent = z.infer<typeof zRecordedWsEvent>
 
-// WorkflowJSON and WorkflowNode declare an index signature, so the schema
-// validates the guaranteed fields and keeps the rest.
 const zWorkflowJson = z
   .object({
     nodes: z.array(
@@ -73,7 +70,6 @@ const zWidgetCatalogEntry = z
   })
   .strict()
 
-// WidgetCatalog and WidgetCatalogEntry declare no index signature.
 const zWidgetCatalog = z
   .object({
     comment: z.string().optional(),
@@ -92,7 +88,6 @@ export const zAgentConversationRequest = z.object({
   content: z.string().min(1)
 })
 
-// Offset from the turn's first frame, so replays can reproduce real gaps.
 const zAtMs = z.number().int().nonnegative().optional()
 
 const zResponseEntry = z.discriminatedUnion('kind', [
@@ -108,7 +103,6 @@ const zTurn = z
   .object({
     message_id: z.string().min(1).optional(),
     request: zAgentConversationRequest,
-    // Response entry the recorded cancel followed; the replay stops there too.
     cancel_after: z.number().int().nonnegative().optional(),
     response: z.array(zResponseEntry).min(1)
   })
@@ -156,7 +150,6 @@ export const zAgentConversation = z
         .optional()
     }),
     workflow: zAgentConversationWorkflow,
-    // One thread; each turn lands on the graph the previous turn left.
     turns: z.array(zTurn).min(1)
   })
   .superRefine((conversation, ctx) => {
@@ -192,9 +185,6 @@ export function listRecordedConversations(): string[] {
     .sort()
 }
 
-// The first place the projection holds no value, if any. The persisted draft
-// is this projection as JSON, so a value JSON cannot carry never reached the
-// document, whatever the applier said about the op that wrote it.
 function missingValue(value: unknown, path: string): string | null {
   if (value === undefined) return path
   if (Array.isArray(value)) {
@@ -213,11 +203,6 @@ function missingValue(value: unknown, path: string): string | null {
   return null
 }
 
-// Applies every recorded op through the fixture's own host, minted from the
-// recording's seed and catalog. This is application, not parsing: it shows
-// the applier accepts each op against that document and that the projection
-// it leaves carries a value everywhere. The returned host holds the applied
-// document for whoever needs to compare against it.
 export function assertOpsApply(conversation: AgentConversation): HostDoc {
   const { workflow } = conversation
   const host = new HostDoc(workflow.id, workflow.seed, workflow.catalog)

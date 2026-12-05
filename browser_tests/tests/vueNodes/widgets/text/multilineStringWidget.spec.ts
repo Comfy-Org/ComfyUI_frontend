@@ -57,7 +57,6 @@ test.describe('Vue Multiline String Widget', { tag: '@vue-nodes' }, () => {
 
     await textarea.fill('Keep me around')
 
-    // Click another node
     const loadCheckpointNode =
       comfyPage.vueNodes.getNodeByTitle('Load Checkpoint')
     await loadCheckpointNode.click()

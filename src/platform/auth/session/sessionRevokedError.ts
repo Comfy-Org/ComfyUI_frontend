@@ -2,7 +2,6 @@ import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
 
 type RevokedCode = 'SESSION_REVOKED' | 'TOKEN_REVOKED'
 
-/** Ingest refused the sign-in because it predates a revocation. */
 export class SessionRevokedError extends Error {
   readonly code: RevokedCode
 
@@ -13,7 +12,6 @@ export class SessionRevokedError extends Error {
   }
 }
 
-/** The revoked session in a refused ingest response, or undefined for every other refusal. */
 export function sessionRevokedRefusal(
   message: string,
   status: number,

@@ -1,4 +1,4 @@
-/*
+/*!
   Original implementation:
     https://github.com/TahaSh/drag-to-reorder
     MIT License
@@ -194,7 +194,6 @@ export class DraggableList extends EventTarget {
     const draggableItemRect = draggableItem.getBoundingClientRect()
     const draggableItemY = draggableItemRect.top + draggableItemRect.height / 2
 
-    // Update state
     this.getIdleItems().forEach((item) => {
       const itemRect = item.getBoundingClientRect()
       const itemY = itemRect.top + itemRect.height / 2
@@ -213,7 +212,6 @@ export class DraggableList extends EventTarget {
       }
     })
 
-    // Update position
     this.getIdleItems().forEach((item) => {
       if (this.isItemToggled(item)) {
         const direction = this.isItemAbove(item) ? 1 : -1
@@ -301,9 +299,6 @@ export class DraggableList extends EventTarget {
       delete item.dataset.isToggled
       item.style.transform = ''
 
-      // Defer re-adding is-idle (which enables CSS transitions) until after
-      // the browser paints items in their final positions. Without this,
-      // the transition animates the stale drag transform.
       item.classList.remove('is-idle')
       requestAnimationFrame(() => {
         item.classList.add('is-idle')

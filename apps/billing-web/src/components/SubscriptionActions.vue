@@ -1,11 +1,4 @@
 <script setup lang="ts">
-/**
- * Cancel and resubscribe, offered only when the server's capabilities say so
- * and run through the shared commands. Cancel is not a checkout, so it goes
- * straight to `commands`; resubscribe can need a payment step, so it runs on
- * the checkout composable, whose continuation redirects this tab when the
- * server asks for a card.
- */
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -24,12 +17,10 @@ import type { CancelledPlan } from '@/telemetry/cancelTelemetry'
 import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 
 const { currentPlan } = defineProps<{
-  /** The plan a cancel would end, for the cancel flow's telemetry. */
   currentPlan?: CancelledPlan
 }>()
 
 const emit = defineEmits<{
-  /** The subscription changed on the server; readers over it are stale. */
   changed: []
 }>()
 
@@ -42,7 +33,6 @@ const { capabilities, commands } = useBillingClient<
 const checkout = useCheckout({
   openUrl: (url) => window.location.assign(url),
   navigationMode: 'redirect',
-  // Deferred: reads the key at challenge time, not this setup's snapshot.
   challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey)
 })
 const { entry } = useBillingEntry()
@@ -73,8 +63,6 @@ async function settle(
   busy.value = true
   notice.value = undefined
   failure.value = undefined
-  // Held until the capabilities behind these buttons have been read again:
-  // releasing on the command alone offers a second click against stale answers.
   try {
     const result = await run()
     if (result.status === 'error') {
@@ -94,7 +82,6 @@ async function settle(
   }
 }
 
-/** The trigger is replaced by these controls, so the keyboard has to follow. */
 async function askToCancel() {
   confirmingCancel.value = true
   cancelFlow.intent()

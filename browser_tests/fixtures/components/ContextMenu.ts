@@ -182,11 +182,6 @@ export class ContextMenu {
     )
   }
 
-  /**
-   * Click a litegraph menu entry. Selects the most recently opened matching
-   * entry so nested submenu items can be reached without being shadowed by
-   * the parent menu still visible behind them.
-   */
   async clickLitegraphMenuItem(name: string): Promise<void> {
     await this.page
       .locator('.litemenu-entry:visible', { hasText: name })
@@ -246,11 +241,6 @@ export class ContextMenu {
     return this
   }
 
-  /**
-   * Select a Vue node by clicking its header, then right-click to open
-   * the context menu. Vue nodes require a selection click before the
-   * right-click so the correct per-node menu items appear.
-   */
   async openForVueNode(header: Locator): Promise<this> {
     await header.click()
     await header.click({ button: 'right' })

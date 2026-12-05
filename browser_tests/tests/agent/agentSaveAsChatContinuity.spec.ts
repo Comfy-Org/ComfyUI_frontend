@@ -30,7 +30,6 @@ const LISTED_WORKFLOW = {
   name: 'Landscape Study'
 }
 
-// PM-2721: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24654
 test(
   'restores the original Agent chat when returning to a workflow after Save As',
   { tag: ['@cloud', '@agent'] },
@@ -109,8 +108,6 @@ test(
     await expect(savedTab.and(topbar.getActiveTab())).toHaveCount(0)
     await expect(panel.userMessageBubbles).toHaveCount(0)
 
-    // This workflow has no tab, so its menu item can only come from the
-    // refreshed listing that also contains the saved workflow's new ID.
     workflowSelection.addListedWorkflow(LISTED_WORKFLOW)
     await panel.composer.fill('@')
     await panel.root

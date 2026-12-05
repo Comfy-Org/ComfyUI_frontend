@@ -58,7 +58,6 @@ interface SyftDataClient {
   fetchID?: (...args: unknown[]) => Promise<unknown>
 }
 
-/** Installed by the Syft UMD instead of SyftDataClient when telemetry is opted out */
 interface SyftDisabledClient {
   enable: () => void
 }
@@ -109,13 +108,7 @@ interface Window {
 }
 
 interface Navigator {
-  /**
-   * Used by the electron API.  This is a WICG non-standard API, but is guaranteed to exist in Electron.
-   * It is `undefined` in Firefox and older browsers.
-   * @see https://developer.mozilla.org/en-US/docs/Web/API/Navigator/windowControlsOverlay
-   */
   windowControlsOverlay?: {
-    /** When `true`, the window is using custom window style. */
     visible: boolean
   }
 }

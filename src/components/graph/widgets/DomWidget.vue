@@ -78,7 +78,6 @@ const updateDomClipping = () => {
 
   const selectedNode = findFirstNode(lgCanvas.selectedItems)
   if (!selectedNode) {
-    // Clear clipping when no node is selected
     updateClipPath(widgetElement.value, lgCanvas.canvas, false, undefined)
     return
   }
@@ -106,21 +105,12 @@ const updateDomClipping = () => {
   )
 }
 
-/**
- * @note mapping between canvas position and client position depends on the
- * canvas element's position, so we need to watch the canvas element's position
- * and update the position of the widget accordingly.
- */
 const { left, top } = useElementBounding(canvasStore.getCanvas().canvas)
 
 watch(
   [
     () => widgetState.pos,
     () => widgetState.size,
-    // Visibility transitions (e.g. LOD low_quality flipping) must refresh
-    // style: while invisible, DomWidgets.vue does not update widgetState
-    // and ds.offset/ds.scale are non-reactive, so updatePosition must be
-    // re-run against the current viewport when the widget reappears.
     () => widgetState.visible,
     left,
     top,
@@ -173,12 +163,10 @@ onMounted(() => {
 const inputSpec = nodeDefinition(widget.node)
 const tooltip = inputSpec?.inputs?.[widget.name]?.tooltip
 
-// Mount DOM element when widget is or becomes visible
 const mountElementIfVisible = () => {
   if (!(widgetState.visible && isDOMWidget(widget) && widgetElement.value)) {
     return
   }
-  // Only append if not already a child
   if (widgetElement.value.contains(widget.element)) {
     return
   }
@@ -195,12 +183,10 @@ const mountElementIfVisible = () => {
   }
 }
 
-// Check on mount - but only after next tick to ensure visibility is calculated
 onMounted(() => {
   void nextTick(mountElementIfVisible)
 })
 
-// And watch for visibility changes
 watch(
   () => widgetState.visible,
   () => {

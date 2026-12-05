@@ -141,11 +141,9 @@ describe('promotion listener lifecycle', () => {
     vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(false)
   })
 
-  /** Lets a removal's own deferred reconcile land before the test seeds. */
   const flushRemovalReconcile = () =>
     new Promise((resolve) => setTimeout(resolve, 0))
 
-  /** A candidate for a node that does not exist, so any reconcile drops it. */
   function seedStaleCandidate() {
     const mediaStore = useMissingMediaStore()
     mediaStore.setMissingMedia([
@@ -182,8 +180,6 @@ describe('promotion listener lifecycle', () => {
       subgraphNode: host
     })
 
-    // The reconcile is deferred a microtask, so give it a turn to prove it
-    // never arrives rather than reading the store before it could have run.
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(mediaStore.missingMediaCandidates).not.toBeNull()
@@ -196,8 +192,6 @@ describe('promotion listener lifecycle', () => {
       hosts: [host]
     } = createSharedDefinitionGraph([65])
     installErrorClearingHooks(rootGraph)
-    // useGraphNodeManager chains onNodeAdded and replays it for every node
-    // already in the graph, so hosts counted at install time arrive again.
     rootGraph.onNodeAdded?.(host)
     rootGraph.remove(host)
     await flushRemovalReconcile()

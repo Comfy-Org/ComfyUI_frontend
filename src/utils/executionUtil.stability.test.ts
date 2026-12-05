@@ -8,16 +8,6 @@ import {
 
 import { graphToPrompt } from './executionUtil'
 
-/**
- * Characterization baseline for the API prompt (QA-13).
- *
- * The ECS migration's premise is that it preserves behavior. `output` is the
- * payload that actually reaches the backend, so any change to it is a
- * user-visible execution difference. These assertions describe what `main`
- * produces today; a post-migration diff here is a real regression, not a new
- * assertion.
- */
-
 function addNode(graph: LGraph, comfyClass: string): LGraphNode {
   const node = new LGraphNode(comfyClass)
   node.comfyClass = comfyClass
@@ -25,15 +15,10 @@ function addNode(graph: LGraph, comfyClass: string): LGraphNode {
   return node
 }
 
-/** The wire form: what `JSON.stringify` would actually put on the request. */
 function wire(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value))
 }
 
-/**
- * A small but representative graph: widget values, a chain of links, and a
- * branch that feeds a node which is muted.
- */
 function buildGraph() {
   const graph = new LGraph()
 
@@ -71,8 +56,6 @@ describe('graphToPrompt API prompt stability', () => {
 
     expect(wire(second.output)).toEqual(wire(first.output))
     expect(wire(second.workflow)).toEqual(wire(first.workflow))
-    // Byte-stable, not merely deeply equal: key order is part of the payload
-    // and `toEqual` would not see it change.
     expect(JSON.stringify(second.output)).toBe(JSON.stringify(first.output))
     expect(JSON.stringify(second.workflow)).toBe(JSON.stringify(first.workflow))
   })
@@ -141,9 +124,6 @@ describe('graphToPrompt API prompt stability', () => {
 
     const { workflow } = await graphToPrompt(graph)
 
-    // The two halves disagree on id type by design: runtime ids are branded
-    // strings, and `serializeNodeId` narrows integer-like ids back to numbers
-    // for the workflow, while the prompt keys them as strings.
     expect(workflow.nodes.map((node) => node.id)).toEqual([1, 2, 3])
     expect([loader.id, encode.id, sampler.id]).toEqual(['1', '2', '3'])
     expect(workflow.links).toHaveLength(3)

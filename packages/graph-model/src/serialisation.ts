@@ -37,23 +37,17 @@ export interface Serialisable<SerialisableObject> {
 }
 
 interface BaseExportedGraph {
-  /** Unique graph ID.  Automatically generated if not provided. */
   id: UUID
-  /** The revision number of this graph. Not automatically incremented; intended for use by a downstream save function. */
   revision: number
   config?: LGraphConfig
-  /** Details of the appearance and location of subgraphs shown in this graph. Similar to */
   subgraphs?: ExportedSubgraphInstance[]
-  /** Definitions of re-usable objects that are referenced elsewhere in this exported graph. */
   definitions?: {
-    /** The base definition of subgraphs used in this workflow. That is, what you see when you open / edit a subgraph. */
     subgraphs?: ExportedSubgraph[]
   }
   extensions?: ExtensionPayload
 }
 
 interface SerialisableGraphState {
-  /** Counter, not an id — brand at the point a group is constructed. */
   lastGroupId: number
   lastNodeId: number
   lastLinkId: number
@@ -118,7 +112,6 @@ export interface ISerialisedNode {
   extensions?: ExtensionPayload
 }
 
-/** Properties of nodes that are used by subgraph instances. */
 type NodeSubgraphSharedProps = Omit<
   ISerialisedNode,
   'properties' | 'showAdvanced'
@@ -171,7 +164,6 @@ export interface ExportedSubgraph extends SerialisableGraph {
   widgets?: ExposedWidget[]
 }
 
-/** Properties shared by subgraph and node I/O slots. */
 type SubgraphIOShared = Omit<
   INodeSlot,
   'boundingRect' | 'nameLocked' | 'locked' | 'removable'
@@ -223,7 +215,6 @@ export interface SerialisableReroute {
 }
 
 export interface SerialisableLLink extends LinkPresentation {
-  /** Link ID */
   id: number
   /** Output node ID */
   origin_id: SerializedNodeId

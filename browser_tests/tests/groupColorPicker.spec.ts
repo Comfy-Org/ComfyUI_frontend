@@ -9,12 +9,6 @@ import {
   screenshotRegion
 } from '@e2e/fixtures/utils/screenshotRegion'
 
-// LGraphCanvas.node_colors.red.groupcolor — the group-specific tint that
-// LGraphGroup#setColorOption applies. Regression: the right-click Color menu
-// used to assign colorOption.value.dark/light (the plain node bgcolor,
-// '#533' for red) directly to group.color instead of routing through
-// setColorOption, producing a visibly different shade from the toolbar
-// circle-swatch picker for the same color choice.
 const RED_GROUP_COLOR = '#A88'
 const RED_NODE_COLOR = 'rgb(85, 51, 51)'
 

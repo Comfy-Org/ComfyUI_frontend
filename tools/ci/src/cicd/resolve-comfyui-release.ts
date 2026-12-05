@@ -18,9 +18,6 @@ interface ReleaseInfo {
   release_pr_url: string | null
 }
 
-/**
- * Execute a command and return stdout
- */
 function exec(command: string, cwd?: string): string {
   try {
     return execSync(command, {
@@ -38,10 +35,6 @@ function exec(command: string, cwd?: string): string {
   }
 }
 
-/**
- * Parse version from requirements.txt
- * Handles formats: comfyui-frontend-package==1.2.3, comfyui-frontend-package>=1.2.3, etc.
- */
 function parseRequirementsVersion(requirementsPath: string): string | null {
   if (!fs.existsSync(requirementsPath)) {
     console.error(`Requirements file not found: ${requirementsPath}`)
@@ -63,9 +56,6 @@ function parseRequirementsVersion(requirementsPath: string): string | null {
   return match[1]
 }
 
-/**
- * Validate semantic version string
- */
 function isValidSemver(version: unknown): boolean {
   if (!version || typeof version !== 'string') {
     return false
@@ -82,10 +72,6 @@ function isValidSemver(version: unknown): boolean {
   })
 }
 
-/**
- * Parse a target branch override of the form `core/<major>.<minor>`.
- * Returns the parsed major/minor and normalized branch, or null if malformed.
- */
 function parseTargetBranchOverride(
   branch: string
 ): { major: number; minor: number; branch: string } | null {
@@ -100,13 +86,6 @@ function parseTargetBranchOverride(
   }
 }
 
-/**
- * Compute the next release version for a target major.minor line.
- *
- * With no prior tag, the line starts at `.0`. With a prior tag, the patch is
- * bumped when there are pending commits, otherwise the tagged version stands.
- * Returns null if the tag is not valid semver.
- */
 function computeTargetVersion(
   targetMajor: number,
   targetMinor: number,
@@ -134,11 +113,6 @@ function compareSemver(a: string, b: string): number {
   return aMajor - bMajor || aMinor - bMinor || aPatch - bPatch
 }
 
-/**
- * Resolve the version this release should end at. The bump applies
- * `pnpm version` to the branch's `package.json`, so a branch version ahead of
- * the newest tag is a pending bump: it needs tagging, not another bump.
- */
 function resolveTargetVersion({
   targetMajor,
   targetMinor,
@@ -184,16 +158,10 @@ function resolveTargetVersion({
     : null
 }
 
-/**
- * Check whether a branch exists on origin in the given repo.
- */
 function branchExists(branch: string, repoPath: string): boolean {
   return Boolean(exec(`git rev-parse --verify origin/${branch}`, repoPath))
 }
 
-/**
- * Read the version in a branch's package.json, or null if it cannot be read.
- */
 function getBranchVersion(branch: string, repoPath: string): string | null {
   const raw = exec(`git show origin/${branch}:package.json`, repoPath)
   if (!raw) {
@@ -216,18 +184,13 @@ function getBranchVersion(branch: string, repoPath: string): string | null {
   return null
 }
 
-/**
- * Get the latest patch tag for a given major.minor version
- */
 function getLatestPatchTag(
   repoPath: string,
   major: number,
   minor: number
 ): string | null {
-  // Fetch all tags
   exec('git fetch --tags', repoPath)
 
-  // Use git's native version sorting to get the latest tag
   const latestTag = exec(
     `git tag -l 'v${major}.${minor}.*' --sort=-version:refname | head -n 1`,
     repoPath
@@ -237,7 +200,6 @@ function getLatestPatchTag(
     return null
   }
 
-  // Validate the tag is a valid semver (vX.Y.Z format)
   const validTagRegex = /^v\d+\.\d+\.\d+$/
   if (!validTagRegex.test(latestTag)) {
     console.error(
@@ -249,14 +211,10 @@ function getLatestPatchTag(
   return latestTag
 }
 
-/**
- * Resolve the ComfyUI release information
- */
 function resolveRelease(
   comfyuiRepoPath: string,
   frontendRepoPath: string
 ): ReleaseInfo | null {
-  // Parse current version from ComfyUI requirements.txt
   const requirementsPath = path.join(comfyuiRepoPath, 'requirements.txt')
   const currentVersion = parseRequirementsVersion(requirementsPath)
 
@@ -264,7 +222,6 @@ function resolveRelease(
     return null
   }
 
-  // Validate version format
   if (!isValidSemver(currentVersion)) {
     console.error(
       `Invalid semantic version format: ${currentVersion}. Expected format: X.Y.Z`
@@ -274,11 +231,8 @@ function resolveRelease(
 
   const [currentMajor, currentMinor] = currentVersion.split('.').map(Number)
 
-  // Fetch all branches
   exec('git fetch origin', frontendRepoPath)
 
-  // Target major defaults to the current pin's major, but a TARGET_BRANCH
-  // override (below) can retarget both major and minor.
   let targetMajor = currentMajor
   let targetMinor: number
   let targetBranch: string
@@ -286,7 +240,6 @@ function resolveRelease(
   const targetBranchOverride = process.env.TARGET_BRANCH?.trim()
 
   if (targetBranchOverride) {
-    // Manual override takes precedence over RELEASE_TYPE / pin-derived selection.
     const parsed = parseTargetBranchOverride(targetBranchOverride)
     if (!parsed) {
       console.error(
@@ -310,9 +263,6 @@ function resolveRelease(
       `Manual override: targeting ${targetBranch} (ignoring release_type)`
     )
   } else {
-    // Determine target branch based on release type:
-    //   'patch' → target current minor (hotfix for production version)
-    //   'minor' → try next minor, fall back to current minor (weekly cadence)
     const releaseTypeInput =
       process.env.RELEASE_TYPE?.trim().toLowerCase() || 'minor'
     if (releaseTypeInput !== 'minor' && releaseTypeInput !== 'patch') {
@@ -338,12 +288,10 @@ function resolveRelease(
         `Patch release: targeting current production branch ${targetBranch}`
       )
     } else {
-      // Try next minor first, fall back to current minor if not available
       targetMinor = currentMinor + 1
       targetBranch = `core/${targetMajor}.${targetMinor}`
 
       if (!branchExists(targetBranch, frontendRepoPath)) {
-        // Fall back to current minor for minor release
         targetMinor = currentMinor
         targetBranch = `core/${targetMajor}.${targetMinor}`
 
@@ -361,7 +309,6 @@ function resolveRelease(
     }
   }
 
-  // Get latest patch tag for target major.minor
   const latestPatchTag = getLatestPatchTag(
     frontendRepoPath,
     targetMajor,
@@ -424,13 +371,10 @@ function resolveRelease(
     branch_head_sha: branchHeadSha,
     tag_commit_sha: tagCommitSha,
     diff_url: diffUrl,
-    release_pr_url: null // Will be populated by workflow if release is triggered
+    release_pr_url: null
   }
 }
 
-/**
- * Main execution: parse args, resolve, and print the JSON result.
- */
 function main(): void {
   const comfyuiRepoPath = process.argv[2]
   const frontendRepoPath = process.argv[3] || process.cwd()
@@ -449,12 +393,10 @@ function main(): void {
     process.exit(1)
   }
 
-  // Output as JSON for GitHub Actions
-  // oxlint-disable-next-line no-console -- stdout is captured by the workflow
+  // oxlint-disable-next-line no-console
   console.log(JSON.stringify(releaseInfo, null, 2))
 }
 
-// Only run when invoked directly, not when imported by tests.
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
   main()
 }

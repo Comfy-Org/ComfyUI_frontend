@@ -1,7 +1,6 @@
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
-/** Returns whether a live widget value belongs in the semantic document. */
 export function isReplicatedValueWidget(
   widget: IBaseWidget | undefined,
   stored?: WidgetState

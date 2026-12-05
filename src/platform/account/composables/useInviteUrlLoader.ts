@@ -30,16 +30,6 @@ function isDirectoryManagedRefusal(error: unknown): boolean {
   )
 }
 
-/**
- * Composable for loading workspace invites from URL query parameters
- *
- * Supports URLs like:
- * - /?invite=TOKEN (accepts workspace invite)
- *
- * The invite token is preserved through login redirects via the
- * preserved query system (sessionStorage), following the same pattern
- * as the template URL loader.
- */
 export function useInviteUrlLoader() {
   const route = useRoute()
   const router = useRouter()
@@ -52,10 +42,6 @@ export function useInviteUrlLoader() {
   const authStore = useAuthStore()
   const INVITE_NAMESPACE = PRESERVED_QUERY_NAMESPACES.INVITE
 
-  /**
-   * Hydrates preserved query from sessionStorage and merges into route.
-   * This restores the invite token after login redirects.
-   */
   const ensureInviteQueryFromIntent = async () => {
     hydratePreservedQuery(INVITE_NAMESPACE)
     const mergedQuery = mergePreservedQueryIntoQuery(
@@ -70,9 +56,6 @@ export function useInviteUrlLoader() {
     return mergedQuery ?? route.query
   }
 
-  /**
-   * Removes invite parameter from URL using Vue Router
-   */
   const cleanupUrlParams = () => {
     const newQuery = { ...route.query }
     delete newQuery.invite
@@ -144,13 +127,6 @@ export function useInviteUrlLoader() {
     }
   }
 
-  /**
-   * A parsed `code` marks a genuine API ErrorResponse; infra responses (WAF,
-   * proxy, CDN) carry none and fall through to the toast. On this endpoint
-   * each status has exactly one contract meaning: 404 covers expired /
-   * revoked / rotated-by-resend alike (the BE cannot distinguish them), 403
-   * is an email mismatch.
-   */
   async function presentAcceptFailure(error: unknown, inviteToken: string) {
     const status =
       error instanceof WorkspaceApiError && error.code !== undefined

@@ -50,10 +50,6 @@ export class CommandHelper {
     commandId: string,
     command: (() => void) | (() => Promise<void>)
   ): Promise<void> {
-    // SECURITY: eval() is intentionally used here to deserialize/execute functions
-    // passed from controlled test code across the Node/Playwright browser boundary.
-    // Execution happens in isolated Playwright browser contexts with test-only data.
-    // This pattern is unsafe for production and must not be copied elsewhere.
     await this.page.evaluate(
       ({ commandId, commandStr }) => {
         const app = window.app!
@@ -65,7 +61,7 @@ export class CommandHelper {
           commands: [
             {
               id: commandId,
-              // oxlint-disable-next-line no-eval -- intentional: eval reconstructs a serialized function inside Playwright's page context
+              // oxlint-disable-next-line no-eval
               function: eval(commandStr)
             }
           ]

@@ -120,12 +120,6 @@ const onSubmit = useThrottleFn(
   1_500
 )
 
-// Turnstile tokens are single-use. The parent calls this after a FAILED signup
-// (the form can't observe the submit outcome itself) to discard the spent token
-// and request a fresh challenge. Driving it from the actual result — instead of
-// watching the store-global loading flag — keeps an unrelated auth action from
-// wiping a freshly-solved token, and avoids resetting a widget that is about to
-// unmount on success.
 function resetTurnstile() {
   turnstileWidget.value?.reset()
 }

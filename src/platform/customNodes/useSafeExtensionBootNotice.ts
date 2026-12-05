@@ -14,9 +14,6 @@ function reloadWithExtensions() {
   window.location.reload()
 }
 
-/**
- * Tells the user when this load skipped custom extensions because of `?safe`.
- */
 export function useSafeExtensionBootNotice() {
   if (!isSafeExtensionBootActive()) return
   const { t } = useI18n()

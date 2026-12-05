@@ -68,18 +68,12 @@ test.describe('Properties panel - Info tab dynamic combo inputs', () => {
         comfyPage.page,
         addAdvancedDynamicComboInput
       )
-      // Reload so the node definition store boots from the patched object_info.
       await comfyPage.workflow.reloadAndWaitForApp()
       await comfyPage.workflow.loadWorkflow('inputs/string_input')
 
       const panel = new PropertiesPanel(comfyPage.page)
       await comfyPage.actionbar.propertiesButton.click()
 
-      // The workflow's only node sits at (15, 48), close enough to the canvas
-      // origin that its title bar renders under the fixed top toolbar at the
-      // default view offset/scale. Center on it first so the title-click below
-      // (used by selectNodes) actually lands on the node instead of the
-      // toolbar. See BuilderSelectHelper.selectInputWidget for the same pattern.
       const [nodeRef] = await comfyPage.nodeOps.getNodeRefsByTitle(NODE_TITLE)
       await nodeRef.centerOnNode()
 

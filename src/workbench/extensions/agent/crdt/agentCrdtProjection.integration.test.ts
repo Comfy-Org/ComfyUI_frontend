@@ -87,7 +87,6 @@ function createRegisteredNode<T extends LGraphNode>(
   return node
 }
 
-/** The live graph a user built and saved before the agent ever bound to it. */
 function buildLiveGraph() {
   const graph = new LGraph()
   const source = createRegisteredNode('TestSource', TestSource)
@@ -115,7 +114,6 @@ function renderedBoxesOverlap(a: LGraphNode, b: LGraphNode): boolean {
   return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
 }
 
-/** A canvas context whose text measures {@link width} px wide. */
 function measuringContext(width: number) {
   return fromPartial<CanvasRenderingContext2D>({
     font: '',

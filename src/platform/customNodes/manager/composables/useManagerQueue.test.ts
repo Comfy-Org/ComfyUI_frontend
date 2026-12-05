@@ -50,7 +50,6 @@ describe('useManagerQueue', () => {
     it('should track task queue length', () => {
       const queue = createManagerQueue()
 
-      // Add tasks to queue
       taskQueue.value.running_queue = [
         {
           ui_id: 'task1',
@@ -128,7 +127,7 @@ describe('useManagerQueue', () => {
         history: {
           task1: {
             ui_id: 'task1',
-            client_id: 'test-client-id', // This client
+            client_id: 'test-client-id',
             kind: 'install',
             timestamp: '2024-01-01T00:00:00Z',
             result: 'success',
@@ -140,7 +139,7 @@ describe('useManagerQueue', () => {
           },
           task2: {
             ui_id: 'task2',
-            client_id: 'other-client-id', // Different client
+            client_id: 'other-client-id',
             kind: 'install',
             timestamp: '2024-01-01T00:00:00Z',
             result: 'success',
@@ -158,7 +157,6 @@ describe('useManagerQueue', () => {
 
       queue.updateTaskState(mockState)
 
-      // Should only include task from this client
       expect(taskHistory.value).toHaveProperty('task1')
       expect(taskHistory.value).not.toHaveProperty('task2')
     })
@@ -186,7 +184,6 @@ describe('useManagerQueue', () => {
 
       queue.updateTaskState(mockState)
 
-      // Packs should be accessible by normalized keys
       expect(installedPacks.value['ComfyUI-GGUF']).toEqual({
         enabled: false,
         cnr_id: 'ComfyUI-GGUF',
@@ -198,8 +195,6 @@ describe('useManagerQueue', () => {
         ver: '2.0.0'
       })
 
-      // Version suffixed keys should not exist after normalization
-      // The pack should be accessible by its base name only (without @version)
       expect(installedPacks.value['ComfyUI-GGUF@1_1_4']).toBeUndefined()
     })
 
@@ -213,10 +208,8 @@ describe('useManagerQueue', () => {
         installed_packs: undefined!
       } satisfies Partial<ManagerTaskQueue> as ManagerTaskQueue
 
-      // Just call the function - if it throws, the test will fail automatically
       queue.updateTaskState(mockState)
 
-      // installedPacks should remain unchanged
       expect(installedPacks.value).toEqual({})
     })
   })

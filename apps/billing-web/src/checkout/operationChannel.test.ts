@@ -4,7 +4,6 @@ import {
   operationChannelName
 } from '@/checkout/operationChannel'
 
-/** An in-memory BroadcastChannel: every other instance on the same name hears a post. */
 class FakeBroadcastChannel extends EventTarget {
   static readonly open = new Set<FakeBroadcastChannel>()
   constructor(readonly name: string) {

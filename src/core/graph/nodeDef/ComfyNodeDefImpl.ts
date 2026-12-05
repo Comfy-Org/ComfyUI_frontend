@@ -26,12 +26,7 @@ import type { FuseSearchable, SearchAuxScore } from '@/utils/fuseUtil'
 export class ComfyNodeDefImpl
   implements ComfyNodeDefV1, ComfyNodeDefV2, FuseSearchable
 {
-  // ComfyNodeDef fields (V1)
   readonly name: string
-  /**
-   * Category is not marked as readonly as the bookmark system
-   * needs to write to it to assign a node to a custom folder.
-   */
   category: string
   readonly main_category?: string
   readonly python_module: string
@@ -41,70 +36,34 @@ export class ComfyNodeDefImpl
   readonly dev_only: boolean
   readonly output_node: boolean
   readonly api_node: boolean
-  /**
-   * @deprecated Use `inputs` instead
-   */
+  /** @deprecated */
   readonly input: ComfyInputSpecV1
-  /**
-   * @deprecated Use `outputs` instead
-   */
+  /** @deprecated */
   readonly output: ComfyOutputSpecV1
-  /**
-   * @deprecated Use `outputs[n].is_list` instead
-   */
+  /** @deprecated */
   readonly output_is_list?: boolean[]
-  /**
-   * @deprecated Use `outputs[n].name` instead
-   */
+  /** @deprecated */
   readonly output_name?: string[]
-  /**
-   * @deprecated Use `outputs[n].tooltip` instead
-   */
+  /** @deprecated */
   readonly output_tooltips?: string[]
-  /**
-   * Order of inputs for each category (required, optional, hidden)
-   */
   readonly input_order?: Record<string, string[]>
-  /**
-   * Price badge definition for API nodes.
-   * Contains a JSONata expression to calculate pricing based on widget values
-   * and input connectivity.
-   */
   readonly price_badge?: PriceBadge
-  /**
-   * Alternative names for search. Useful for synonyms, abbreviations,
-   * or old names after renaming a node.
-   */
   readonly search_aliases?: string[]
-  /** Category for the Essentials tab. If set, the node appears in Essentials. */
   readonly essentials_category?: string
-  /** Whether the blueprint is a global/installed blueprint (not user-created). */
   readonly isGlobal?: boolean
   readonly isCoreNode: boolean
 
-  // V2 fields
   readonly inputs: Record<string, InputSpecV2>
   readonly outputs: OutputSpecV2[]
   readonly hidden?: Record<string, unknown>
 
-  // ComfyNodeDefImpl fields
   readonly nodeSource: NodeSource
   readonly inputTypes: string[]
   readonly outputTypes: string[]
 
-  /**
-   * Raw `/object_info` text, kept unresolved so `display_name` and
-   * `description` can be resolved against the active locale on every read.
-   * Declared with TypeScript `private` rather than `#private`: Vue wraps store
-   * instances in a Proxy, and `#private` reads throw through one.
-   */
   private readonly backendDisplayName?: string
   private readonly backendDescription?: string
 
-  /**
-   * @internal
-   * Migrate default input options to forceInput.
-   */
   private static _migrateDefaultInput(nodeDef: ComfyNodeDefV1): ComfyNodeDefV1 {
     const usesDefaultInput = [
       ...Object.values(nodeDef.input?.required ?? {}),
@@ -113,8 +72,6 @@ export class ComfyNodeDefImpl
     if (!usesDefaultInput) return { ...nodeDef, input: nodeDef.input ?? {} }
     const def = cloneDeep(nodeDef)
     def.input ??= {}
-    // For required inputs, now we have the input socket always present. Specifying
-    // it now has no effect.
     for (const [name, spec] of Object.entries(def.input.required ?? {})) {
       const inputOptions = spec[1]
       if (inputOptions && inputOptions.defaultInput) {
@@ -123,9 +80,6 @@ export class ComfyNodeDefImpl
         )
       }
     }
-    // For optional inputs, defaultInput is used to distinguish the null state.
-    // We migrate it to forceInput. One example is the "seed_override" input usage.
-    // User can connect the socket to override the seed.
     for (const [name, spec] of Object.entries(def.input.optional ?? {})) {
       const inputOptions = spec[1]
       if (inputOptions && inputOptions.defaultInput) {
@@ -194,10 +148,6 @@ export class ComfyNodeDefImpl
     )
   }
 
-  /**
-   * Resolved against the active locale on read, so a locale switch retitles
-   * every def without refetching `/object_info`.
-   */
   get display_name(): string {
     return resolveNodeDefText(
       'display_name',

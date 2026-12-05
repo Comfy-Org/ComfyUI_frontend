@@ -9,7 +9,6 @@ import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 
-/** Opens the billing support form, tracks the click, and reports a failure to open it. */
 export function useMessageSupport() {
   const telemetry = useTelemetry()
   const { wrapWithErrorHandlingAsync, toastErrorHandler } = useErrorHandling()
@@ -43,9 +42,6 @@ export function useMessageSupport() {
   return { isLoadingSupport, handleMessageSupport }
 }
 
-/**
- * Composable for handling subscription panel actions and loading states
- */
 export function useSubscriptionActions() {
   const { showTopUpCreditsDialog } = useBillingDialogs()
   const telemetry = useTelemetry()

@@ -15,5 +15,4 @@ export type PromptWorkflowMetadata = StringMap<
   NonNullable<PromptRequest['workflow_metadata']>
 >
 
-/** Core's `agent` server feature: the local agent host's lifecycle. */
 export type ComfyAgentFeature = NonNullable<GetFeaturesResponse['agent']>

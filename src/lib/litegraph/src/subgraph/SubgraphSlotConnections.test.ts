@@ -45,19 +45,6 @@ describe('Subgraph slot connections', () => {
       expect(incompatibleSlot.isValidTarget(subgraphInput)).toBe(false)
     })
 
-    // "not implemented" yet, but the test passes in terms of type checking
-    // it("should connect to compatible SubgraphOutput", () => {
-    //   const subgraph = createTestSubgraph({
-    //     inputs: [{ name: "test_input", type: "number" }],
-    //     outputs: [{ name: "test_output", type: "number" }],
-    //   })
-
-    //   const subgraphInput = subgraph.inputs[0]
-    //   const subgraphOutput = subgraph.outputs[0]
-
-    //   expect(subgraphOutput.isValidTarget(subgraphInput)).toBe(true)
-    // })
-
     it('should not connect to another SubgraphInput', () => {
       const subgraph = createTestSubgraph({
         inputs: [
@@ -163,18 +150,15 @@ describe('Subgraph slot connections', () => {
 
   describe('LinkConnector dragging behavior', () => {
     it('should drag existing link when dragging from input slot connected to subgraph input node', () => {
-      // Create a subgraph with one input
       const subgraph = createTestSubgraph({
         inputs: [{ name: 'input1', type: 'number' }]
       })
 
-      // Create a node inside the subgraph
       const internalNode = new LGraphNode('InternalNode')
       internalNode.id = toNodeId(100)
       internalNode.addInput('in', 'number')
       subgraph.add(internalNode)
 
-      // Connect the subgraph input to the internal node's input
       const link = subgraph.inputNode.slots[0].connect(
         internalNode.inputs[0],
         internalNode
@@ -183,32 +167,24 @@ describe('Subgraph slot connections', () => {
       expect(link!.origin_id).toBe(SUBGRAPH_INPUT_ID)
       expect(link!.target_id).toBe(internalNode.id)
 
-      // Verify the input slot has the link
       expect(internalNode.inputs[0].link).toBe(link!.id)
 
-      // Create a LinkConnector
       const setConnectingLinks = vi.fn()
       const connector = new LinkConnector(setConnectingLinks)
 
-      // Now try to drag from the input slot
       connector.moveInputLink(subgraph, internalNode, internalNode.inputs[0])
 
-      // Verify that we're dragging the existing link
       expect(connector.isConnecting).toBe(true)
       expect(connector.state.connectingTo).toBe('input')
       expect(connector.state.draggingExistingLinks).toBe(true)
 
-      // Check that we have exactly one render link
       expect(connector.renderLinks).toHaveLength(1)
 
-      // The render link should be a ToInputFromIoNodeLink, not MovingInputLink
       expect(connector.renderLinks[0]).toBeInstanceOf(ToInputFromIoNodeLink)
 
-      // The input links collection should contain our link
       expect(connector.inputLinks).toHaveLength(1)
       expect(connector.inputLinks[0]).toBe(link)
 
-      // Verify the link is marked as dragging
       expect(link!._dragging).toBe(true)
     })
   })

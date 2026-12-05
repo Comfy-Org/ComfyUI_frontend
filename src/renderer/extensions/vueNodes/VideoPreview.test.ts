@@ -279,7 +279,6 @@ describe('VideoPreview', () => {
       })
       const user = userEvent.setup()
 
-      // Simulate initial video load
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const videoEl = container.querySelector('video')
       expect(videoEl).not.toBeNull()
@@ -290,12 +289,10 @@ describe('VideoPreview', () => {
         container.querySelector('[aria-busy="true"]')
       ).not.toBeInTheDocument()
 
-      // Click second navigation dot to cycle to identical URL
       const dots = screen.getAllByRole('button', { name: /^View video/ })
       await user.click(dots[1])
       await nextTick()
 
-      // Should NOT be in loading state since URL didn't change
       expect(
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
         container.querySelector('[aria-busy="true"]')
@@ -311,7 +308,6 @@ describe('VideoPreview', () => {
       })
       const user = userEvent.setup()
 
-      // Simulate initial video load
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const videoEl = container.querySelector('video')
       expect(videoEl).not.toBeNull()
@@ -322,12 +318,10 @@ describe('VideoPreview', () => {
         container.querySelector('[aria-busy="true"]')
       ).not.toBeInTheDocument()
 
-      // Click second dot — different URL
       const dots = screen.getAllByRole('button', { name: /^View video/ })
       await user.click(dots[1])
       await nextTick()
 
-      // Should be in loading state since URL changed
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
     })

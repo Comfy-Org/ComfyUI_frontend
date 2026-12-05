@@ -32,7 +32,6 @@ describe('NodeSlot', () => {
 
     it('removes pos from widget input slots', () => {
       const node = new LGraphNode('test')
-      // Minimal slot for serialization test - boundingRect is calculated at runtime, not serialized
       const widgetInputSlot: INodeInputSlot = {
         name: 'test-id',
         pos: [10, 20],
@@ -61,7 +60,6 @@ describe('NodeSlot', () => {
 
     it('preserves only widget name during serialization', () => {
       const node = new LGraphNode('test')
-      // Extra widget properties simulate real data that should be stripped during serialization
       const widgetInputSlot: INodeInputSlot = {
         name: 'test-id',
         type: 'STRING',

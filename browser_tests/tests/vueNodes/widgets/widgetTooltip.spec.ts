@@ -8,7 +8,6 @@ import {
   setStringInputTooltip
 } from '@e2e/fixtures/utils/objectInfo'
 
-// max-w-96 === 24rem === 384px at the default 16px root font size.
 const MAX_TOOLTIP_WIDTH = 384
 const label = 'Detection prompt for the segmentation model.'
 const longValue =
@@ -45,11 +44,6 @@ test.describe('Vue Node Widget Tooltip', { tag: '@vue-nodes' }, () => {
     }
   })
 
-  // BUG-020: a widget tooltip that joins a short label and a long value with a
-  // blank line collapsed onto a single line because the tooltip text had no
-  // whitespace-preserving rule. Reproduce that shape (label + blank line + long
-  // value) and assert the rendered tooltip keeps them on separate lines and
-  // stays within the widened width bound.
   test('renders a long widget tooltip with label and value on separate lines within bounds', async ({
     comfyPage
   }) => {

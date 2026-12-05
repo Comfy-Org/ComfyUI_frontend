@@ -1,34 +1,11 @@
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Locator, Page } from '@playwright/test'
 
-/**
- * Rendered-geometry policy for layout assertions.
- *
- * Node positions are chosen outside the browser, from a model of how LiteGraph draws a
- * node. These read what it actually drew, so a drift between the two is visible to a
- * test.
- */
-
 interface NodeBox extends Bounds {
   id: string
-  /**
-   * False in the cases where `boundingBox()` would have returned null, plus
-   * `visibility: hidden`, which reserves a box while drawing nothing.
-   */
   drawn: boolean
 }
 
-/**
- * Every node's id and rendered box, in one round trip.
- *
- * These helpers run inside `expect.poll`, so their cost is paid on every retry until
- * the layout settles. Measuring a pair at a time costs two `boundingBox()` round trips
- * per pair, which is quadratic in the node count; a ten node graph spends a hundred
- * round trips per poll iteration. That is slow enough to time out the poll, and a poll
- * that times out reports the same assertion failure as a genuine overlap, so the cost
- * is not merely slowness - it lets a slow harness impersonate the defect the assertion
- * is meant to catch.
- */
 async function readNodeBoxes(nodes: Locator): Promise<NodeBox[]> {
   return nodes.evaluateAll((elements) =>
     elements.map((element, index) => {
@@ -49,12 +26,6 @@ async function readNodeBoxes(nodes: Locator): Promise<NodeBox[]> {
   )
 }
 
-/**
- * Overlapping node pairs, as `"<idA> and <idB> overlap by WxHpx"`.
- *
- * Sub-pixel rounding in the compositor reports a hairline intersection between boxes
- * that abut exactly, so a pair counts only past one pixel in both axes.
- */
 export async function overlappingNodePairs(nodes: Locator): Promise<string[]> {
   const boxes = await readNodeBoxes(nodes)
 
@@ -86,14 +57,6 @@ export async function nodesWithoutGeometry(nodes: Locator): Promise<string[]> {
     .sort()
 }
 
-/**
- * Ids of nodes not wholly inside the viewport.
- *
- * Full containment, not mere intersection: a node half off the right edge is exactly
- * the "built outside the user's view" complaint, and an intersection test calls it
- * fine. Nodes with no box are reported too - an element with no layout box is its own
- * failure and must not read as "inside".
- */
 export async function nodesOutsideViewport(
   page: Page,
   nodes: Locator

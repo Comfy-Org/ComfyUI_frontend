@@ -660,8 +660,6 @@ describe('missingModelStore', () => {
 
       store.removeMissingModelsByPrefix('65:70:')
 
-      // 'only-interior' fully removed → interaction state cleared.
-      // 'shared' still referenced by 65:80:5 → interaction state preserved.
       expect(
         store.selectedLibraryModel['only-interior.safetensors']
       ).toBeUndefined()

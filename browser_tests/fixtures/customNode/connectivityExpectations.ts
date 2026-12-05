@@ -196,10 +196,6 @@ export const connectivityExpectations: ConnectivityExpectations = {
         'preserve the use_motion link during configure and remove this entry'
     }
   ],
-  // Packs too small to wire to themselves: the drag sweep needs a producer and
-  // a consumer inside one pack, and these register one or two nodes. The count
-  // is the assertion - a pack that grows past it has pairs to find and the
-  // entry must go.
   zeroPairDragExpectedNodeCounts: {
     'comfyui-impact-subpack': 1,
     'comfyui-qwenmultiangle': 1,

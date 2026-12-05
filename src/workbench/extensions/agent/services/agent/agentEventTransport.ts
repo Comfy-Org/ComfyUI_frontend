@@ -97,13 +97,6 @@ export interface AgentEventTransport {
   notifyCanvasCaughtUp: (evidence?: CanvasSyncEvidence) => void
   hasPendingCanvasSync: () => boolean
   retireAskPart: (askId: string, resolution: AskUserResolution) => void
-  /**
-   * Tears the transport down for a reason other than natural completion
-   * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
-   * canvas catch-up to `done` and cancels their `STALE_AFTER_MS` timers, so
-   * none can fire later against a `message` object the store has since
-   * discarded or replaced with authoritative content under the same id.
-   */
   dispose: () => void
 }
 
@@ -116,7 +109,6 @@ function updateSkill(part: ToolPart, skill: string | null | undefined): void {
   if (skill) part.skill = skill
 }
 
-/** Applies the frame's download name and progress; true when the part changed. */
 function updateDownload(
   part: ToolPart,
   data: AgentToolCallEvent['data']
@@ -508,8 +500,6 @@ export function createAgentEventTransport(
     return true
   }
 
-  /** Applies one `agent_message_delta` frame: appends its delta to the open
-   * text part, opening one first if none is open. */
   function handleMessageDeltaEvent(data: AgentMessageDeltaEvent['data']): void {
     dropDrafts()
     closeOpenThinking()
@@ -544,8 +534,6 @@ export function createAgentEventTransport(
     dropThinkingDraft()
   }
 
-  /** Applies one `agent_message_draft` frame: the whole reply so far replaces
-   * the last draft, and an empty one withdraws it. */
   function handleMessageDraftEvent(data: AgentMessageDraftEvent['data']): void {
     if (data.text) showDraft(data.text)
     else dropDraft()

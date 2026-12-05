@@ -82,8 +82,6 @@ function refreshSkills(): void {
     void builtinSkills.ensureSkills()
   }
 }
-// Opening a conversation refreshes the catalog its skills are shown against.
-// A live turn's first skill doesn't: the session refreshes when it ends.
 watch(
   () => conversation.historySkillNames,
   (names) => {

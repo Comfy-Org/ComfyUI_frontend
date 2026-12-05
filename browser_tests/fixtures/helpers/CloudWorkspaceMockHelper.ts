@@ -37,14 +37,6 @@ interface MemberMockState {
   patches: RoleChangeRequest[]
 }
 
-/**
- * Boots the cloud app against fully mocked workspace + billing endpoints so
- * member/role specs can drive a raw `page` (the `comfyPage` fixture would try
- * to reach the OSS devtools backend during setup).
- *
- * Returns the mutable mock state: `members` reflects PATCH-applied roles and
- * `patches` records every role-change request for assertion.
- */
 export class CloudWorkspaceMockHelper {
   constructor(private readonly page: Page) {}
 

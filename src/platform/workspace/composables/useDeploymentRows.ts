@@ -43,7 +43,6 @@ interface DeploymentStartProblem {
   fix: string
 }
 
-/** One row of the Run on menu, ready to render. */
 export interface DeploymentRow extends DeploymentRowLabels, MarkedRow {
   note: string | null
   action: DeploymentRowAction
@@ -102,10 +101,6 @@ const REASON_KEYS: Record<DeploymentRowReason, string> = {
   notReady: 'deploymentSwitcher.reason.notReady'
 }
 
-/**
- * Puts the picked row first in one Run on list or, once every row is marked
- * and the marks disagree, alone above the compatible and incompatible rows.
- */
 export function sectionRows<Row extends MarkedRow>(
   rows: readonly Row[],
   pickedValue: string
@@ -126,13 +121,6 @@ export function sectionRows<Row extends MarkedRow>(
   return sections.filter((section) => section.rows.length > 0)
 }
 
-/**
- * The Run on menu's rows under their headings, and the picked row's value.
- * Only a ready deployment can be picked. One the listing says can start
- * offers Start, in place when the `deployment_start_enabled` flag is on and on
- * the Developer Platform when it is off. Any row but the current one that
- * cannot be picked says why.
- */
 export function useDeploymentRows() {
   const { t, locale } = useI18n()
   const { flags } = useFeatureFlags()

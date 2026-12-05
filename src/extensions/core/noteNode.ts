@@ -8,8 +8,6 @@ import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets } from '@/scripts/widgets'
 import type { ComfyExtension } from '@/types/comfy'
 
-// Node that add notes to your project
-
 export const noteNodeExtension: ComfyExtension = {
   name: 'Comfy.NoteNode',
   registerCustomNodes() {
@@ -39,8 +37,6 @@ export const noteNodeExtension: ComfyExtension = {
       }
     }
 
-    // Load default visibility
-
     LiteGraph.registerNodeType(
       'Note',
       Object.assign(NoteNode, {
@@ -52,7 +48,6 @@ export const noteNodeExtension: ComfyExtension = {
 
     NoteNode.category = 'utilities'
 
-    /** Markdown variant of NoteNode */
     class MarkdownNoteNode extends LGraphNode {
       static override title = 'Markdown Note'
 

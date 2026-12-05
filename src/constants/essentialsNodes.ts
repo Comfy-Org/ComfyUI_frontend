@@ -13,14 +13,6 @@ export interface EssentialTile {
   icon?: string
   media?: EssentialsMediaType
   partnerLogo?: string
-  /**
-   * Backing ComfyUI node identifier resolved by the hover popover.
-   *   - For NODEs and PARTNER/API nodes: pass the registered
-   *     `name` (class key)
-   *   - For BLUEPRINTs: pass `SubgraphBlueprint.<filename>` where
-   *     `<filename>` is the bare blueprint JSON filename (no extension,
-   *     no `local-` prefix), e.g. `Image Inpainting (Qwen-image)`.
-   */
   nodeName: string
 }
 

@@ -100,8 +100,6 @@ const cloudUploadedVideoAsset: Asset & { hash?: string } = {
   last_access_time: '2026-05-01T00:00:00Z'
 }
 
-// The Cloud test app starts with a default LoadImage node. Keep that baseline
-// input resolvable so this spec only observes the media it creates.
 const cloudDefaultGraphInputAsset: Asset & { hash?: string } = {
   id: 'test-default-input-001',
   name: '00000000000000000000000Aexample.png',

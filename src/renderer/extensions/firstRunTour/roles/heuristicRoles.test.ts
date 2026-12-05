@@ -61,7 +61,6 @@ function addNode(
   return node
 }
 
-/** A sink already wired to image data, which is what makes a graph tourable. */
 function addWiredSink(graph: LGraph | Subgraph, slotType = 'IMAGE') {
   const producer = addNode(graph, 'VAEDecode', { outputs: [slotType] })
   const sink = addNode(graph, `Save${slotType}`, {
@@ -90,7 +89,6 @@ function addHostedSubgraph(root: LGraph, portName?: string) {
   return { subgraph, host }
 }
 
-/** A text node whose widget the subgraph exposes under `portName`. */
 function addExposedPrompt(root: LGraph, portName: string) {
   const { subgraph } = addHostedSubgraph(root, portName)
   const text = addNode(subgraph, 'CLIPTextEncode', { prompts: ['text'] })

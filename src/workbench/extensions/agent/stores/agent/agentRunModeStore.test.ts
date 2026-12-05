@@ -301,9 +301,6 @@ describe('agentRunModeStore', () => {
     }
   )
 
-  // PM-1660: the composer clears on the send click but the POST waits on the
-  // cloud-workflow refresh, so a mode saved in that window used to reach the
-  // server first and re-authorize the turn the user had already sent.
   it('holds a mode change back until the in-flight send settles', async () => {
     localStorage.setItem(
       'Comfy.Agent.RunModePreference',
@@ -332,9 +329,6 @@ describe('agentRunModeStore', () => {
     expect(store.mode).toBe('ask_approval')
   })
 
-  // Abandoning the VIEW does not abandon the turn: newChat/loadThread clear the
-  // composer's submission but stash the turn, which keeps running and keeps
-  // spending. Keying the wait on the draft let a later mode change overtake it.
   it('keeps holding a mode change after the composer submission is discarded', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse(200, { mode: 'auto', credit_limit: null })
@@ -357,11 +351,6 @@ describe('agentRunModeStore', () => {
     expect(api.fetchApi).toHaveBeenCalledOnce()
   })
 
-  // A send is only bounded as far as its response HEADERS, so a stalled body
-  // would hold the gate for the page's lifetime. The gate's own backstop is
-  // the only thing that ends such a hold, so this is what keeps the control
-  // usable without a reload. The assertion on isSending comes BEFORE the
-  // await: a missing backstop then fails here rather than by test timeout.
   it('recovers the run-mode control from a send that never settles', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse(200, { mode: 'ask_approval', credit_limit: null })
@@ -378,11 +367,6 @@ describe('agentRunModeStore', () => {
     expect(store.mode).toBe('ask_approval')
   })
 
-  // A save that parks on the gate does not bump saveRevision again while it
-  // waits, so load()'s revision check alone still matches when the PUT lands
-  // first — and a GET taken before that write would put the old mode back
-  // while the server enforces the new one. The hold widens that window from
-  // one PUT round trip to the length of a send.
   it('does not let a load started during the hold undo the saved mode', async () => {
     let resolveGet!: (response: Response) => void
     vi.mocked(api.fetchApi).mockImplementation((_route, init) => {
@@ -408,10 +392,6 @@ describe('agentRunModeStore', () => {
     expect(store.creditLimit).toBe(40)
   })
 
-  // Two picks can park on one hold (two popover instances, or one remounted
-  // mid-write) and both wake on the same release, so without the superseded-
-  // revision check both PUTs go out and the server keeps whichever landed
-  // last — which is not necessarily the mode the user picked last.
   it('sends only the latest of two picks parked on one send', async () => {
     vi.mocked(api.fetchApi).mockImplementation(async (_route, init) =>
       jsonResponse(200, JSON.parse(String(init?.body)))

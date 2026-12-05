@@ -3,7 +3,6 @@
     ref="dialogRef"
     class="flex h-[min(80vh,750px)] w-full flex-col overflow-hidden rounded-lg border bg-background"
   >
-    <!-- Search input row -->
     <NodeSearchInput
       ref="searchInputRef"
       v-model:search-query="searchQuery"
@@ -15,7 +14,6 @@
       @focusin="onSearchFocus"
     />
 
-    <!-- Filter header row -->
     <div class="flex items-center">
       <NodeSearchFilterBar
         v-model:is-sidebar-open="isSidebarOpen"
@@ -34,7 +32,6 @@
       />
     </div>
 
-    <!-- Content area -->
     <div class="relative flex min-h-0 flex-1 overflow-hidden">
       <NodeSearchCategorySidebar
         v-show="isSidebarOpen"
@@ -50,7 +47,6 @@
         @auto-expand="selectedCategory = $event"
       />
 
-      <!-- Mobile overlay backdrop to close sidebar on outside click -->
       <div
         v-if="isMobile && isSidebarOpen"
         data-testid="sidebar-backdrop"
@@ -58,7 +54,6 @@
         @click="isSidebarOpen = false"
       />
 
-      <!-- Results list -->
       <div
         id="results-list"
         role="listbox"
@@ -215,7 +210,6 @@ const selectedIndex = ref(0)
 const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
 const isSidebarOpen = ref(!isMobile.value)
 watch(isMobile, (mobile) => {
-  // On transitioning to mobile state, close the sidebar
   if (mobile) isSidebarOpen.value = false
 })
 
@@ -223,7 +217,6 @@ function onSearchFocus() {
   if (isMobile.value) isSidebarOpen.value = false
 }
 
-// Root filter from filter bar category buttons (radio toggle)
 const rootFilter = ref<RootCategoryId | null>(null)
 
 const rootFilterLabel = computed(() => {
@@ -308,7 +301,6 @@ const sidebarCategory = computed({
   }
 })
 
-// Check if any tree category has children (for chevron visibility)
 const anyTreeCategoryHasChildren = computed(() =>
   rootFilteredNodeDefs.value.some((n) => n.category.includes('/'))
 )

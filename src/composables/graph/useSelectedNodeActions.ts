@@ -5,9 +5,6 @@ import { useApp } from '@/scripts/appInstance'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
-/**
- * Composable for handling node information and utility operations
- */
 export function useSelectedNodeActions() {
   const { getSelectedNodes, toggleSelectedNodesMode } =
     useSelectedLiteGraphItems()

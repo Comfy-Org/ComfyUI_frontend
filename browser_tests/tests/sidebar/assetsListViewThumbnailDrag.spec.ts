@@ -11,21 +11,6 @@ declare global {
   }
 }
 
-// Regression test for a Sentry error in the assets panel's list view:
-// `NotSupportedError: Failed to execute 'add' on 'DataTransferItemList':
-// An item already exists for type 'text/uri-list'.`
-//
-// AssetsSidebarListView.vue makes each row a native drag source
-// (`:draggable="true"` + `@dragstart="startAssetDrag"`), the same contract
-// MediaAssetCard.vue uses in grid view. That is only safe when the row's own
-// div is what the browser treats as the drag source. AssetsListItem.vue's
-// thumbnail <img> has no `draggable="false"` guard, so a drag gesture that
-// starts on the thumbnail image itself (not the row) triggers Chromium's
-// built-in "drag an image" behavior, which pre-fills the DataTransfer with
-// its own `text/uri-list` entry before the bubbled `dragstart` reaches the
-// row's handler and calls `startAssetDrag()`, which then throws trying to
-// add that type a second time. MediaImageTop.vue and Media3DTop.vue (grid
-// view) already carry this guard; see assets3DCardDrag.spec.ts.
 const PREVIEW_FILENAME = 'list_view_thumbnail.png'
 const IMAGE_ASSET: Asset = {
   id: 'list-image-asset-001',
@@ -37,8 +22,6 @@ const IMAGE_ASSET: Asset = {
   updated_at: new Date().toISOString()
 }
 const IMAGE_ROW_NAME = 'output_list-001'
-// ADR-ASSETS-DRAG-DROP-0035: the drag URI names the asset's file, never its
-// preview, so it resolves through the assets-API content endpoint.
 const ASSET_CONTENT_PATH = `/api/assets/${IMAGE_ASSET.id}/content`
 
 function makeAssetsResponse(assets: Asset[]): ListAssetsResponse {

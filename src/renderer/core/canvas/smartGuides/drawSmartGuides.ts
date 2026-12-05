@@ -87,7 +87,6 @@ function endTick(axis: Axis, { x, y }: Point2D): [Point2D, Point2D] {
       ]
 }
 
-/** Draws `guides` in screen pixels with the context's current stroke, fill, and font. */
 export function drawSmartGuides(
   ctx: CanvasRenderingContext2D,
   guides: readonly SmartGuide[],

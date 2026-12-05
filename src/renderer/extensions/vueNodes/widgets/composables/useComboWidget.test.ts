@@ -102,7 +102,6 @@ function createMockNode(comfyClass = 'TestNode'): LGraphNode {
         value,
         options: normalizedOptions
       })
-      // Store the callback function on the widget for testing
       if (typeof callback === 'function') {
         widget.callback = callback
       }
@@ -230,8 +229,6 @@ describe('useComboWidget', () => {
   })
 
   describe('cloud asset browser widget', () => {
-    // "Select model" is the fallback from t('widgets.selectModel')
-    // in createAssetWidget when defaultValue is undefined.
     const PLACEHOLDER = 'Select model'
 
     function setupCloudAssetWidget(
@@ -314,7 +311,6 @@ describe('useComboWidget', () => {
       ])
 
       const { mockNode } = setupCloudAssetWidget({
-        // Note: no options array provided
         default: 'fallback.safetensors'
       })
 
@@ -325,7 +321,6 @@ describe('useComboWidget', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([])
 
       const { mockNode } = setupCloudAssetWidget({
-        // Note: no options array provided
         default: 'fallback.safetensors'
       })
 
@@ -357,7 +352,6 @@ describe('useComboWidget', () => {
     vi.mocked(mockNode.addWidget).mockReturnValue(mockWidget)
     const inputSpec = createMockInputSpec({
       name: 'ckpt_name'
-      // Note: no default, no options, not remote - getDefaultValue returns undefined
     })
 
     const widget = constructor(mockNode, inputSpec)
@@ -365,7 +359,7 @@ describe('useComboWidget', () => {
     expect(mockNode.addWidget).toHaveBeenCalledWith(
       'asset',
       'ckpt_name',
-      'Select model', // Should fallback to this instead of undefined
+      'Select model',
       expect.any(Function),
       expect.any(Object)
     )

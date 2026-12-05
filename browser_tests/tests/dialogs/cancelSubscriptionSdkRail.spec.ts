@@ -16,14 +16,6 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Cancel subscription across the billing SDK rail — FE-2216.
- *
- * Both rails POST the same route, so the recorded request is what separates
- * them: only the SDK transport sends an `Idempotency-Key` header. Drives a raw
- * `page` so the cloud app boots against fully mocked endpoints, the same
- * pattern as billingFacadeConsumers.spec.ts.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const SUBSCRIPTION_STATUS: BillingStatusResponse = {
@@ -44,9 +36,7 @@ const SUBSCRIPTION_STATUS: BillingStatusResponse = {
 }
 
 interface CancelRoute {
-  /** Every POST the app made to the cancel route, in order. */
   readonly requests: Request[]
-  /** Answers the next POST with a 404, as a backend whose gate is closed does. */
   respondNotFound: () => void
 }
 
@@ -136,7 +126,6 @@ async function bootApp(page: Page) {
   })
 }
 
-/** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }

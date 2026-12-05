@@ -249,7 +249,6 @@ export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
 
 export const AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT = 'a lighthouse at dawn'
 export const AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS = 33
-/** The interior `KSampler`'s `steps`, read from the asset so the two cannot drift. */
 export const AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS = (() => {
   const sampler = subgraphWorkflow.definitions.subgraphs
     .flatMap((definition) => definition.nodes)

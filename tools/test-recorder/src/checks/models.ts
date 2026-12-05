@@ -17,10 +17,6 @@ function readCheckpointNames(body: unknown): string[] {
   return Array.isArray(names) ? names.filter((n) => typeof n === 'string') : []
 }
 
-/**
- * With no checkpoints the Missing Models dialog covers the canvas, and every
- * recorded click then fails with "intercepts pointer events".
- */
 export async function checkModels(port = 8188): Promise<CheckResult> {
   try {
     const res = await fetch(
@@ -51,7 +47,6 @@ export async function checkModels(port = 8188): Promise<CheckResult> {
     ])
     return { name: NAME, ok: false, optional: true }
   } catch {
-    // The backend check already reports an unreachable server; stay quiet.
     return { name: NAME, ok: true, optional: true }
   }
 }

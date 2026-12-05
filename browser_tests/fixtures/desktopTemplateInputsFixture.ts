@@ -6,10 +6,6 @@ import type { Page } from '@playwright/test'
 
 import { desktopFixture } from '@e2e/fixtures/desktopFixture'
 
-/**
- * Seeds the host's answer for one template. Anything not seeded answers with an
- * empty asset list, the way a template that declares no inputs does.
- */
 export interface TemplateInputSeed {
   templateId: string
   assets: ComfyTemplateInputAsset[]
@@ -29,21 +25,14 @@ declare global {
 export class TemplateInputHost {
   constructor(private readonly page: Page) {}
 
-  /** Template ids the renderer asked about, in order. */
   async lookups(): Promise<string[]> {
     return this.page.evaluate(() => window.__templateInputMock?.lookups ?? [])
   }
 
-  /** Downloads the renderer requested, in order. */
   async downloads(): Promise<{ templateId: string; assetId: string }[]> {
     return this.page.evaluate(() => window.__templateInputMock?.downloads ?? [])
   }
 
-  /**
-   * Delivers one progress event to every listener the renderer registered.
-   * The host decides when a download advances, so the test does too - nothing
-   * here waits on a real transfer.
-   */
   async emitProgress(
     progress: ComfyTemplateInputDownloadProgress
   ): Promise<void> {
@@ -59,12 +48,6 @@ export const desktopTemplateInputsFixture = desktopFixture.extend<{
   templateInputHost: TemplateInputHost
   seedTemplateInputs: (seeds: TemplateInputSeed[]) => Promise<void>
 }>({
-  /**
-   * The bridge has to exist before the app boots, so it is installed here
-   * rather than from the test body - `addInitScript` only reaches navigations
-   * that have not happened yet. Seeding stays separate because the app reads
-   * the host lazily, when a template is opened.
-   */
   page: async ({ page }, use) => {
     await page.addInitScript(() => {
       const state = {
@@ -94,9 +77,6 @@ export const desktopTemplateInputsFixture = desktopFixture.extend<{
             progress: 0,
             status: 'pending' as const
           }
-          // The host reports an admitted job straight away; the renderer
-          // relies on that to know a file is spoken for before anything else
-          // judges it missing.
           for (const listener of state.listeners) {
             listener({
               ...download,

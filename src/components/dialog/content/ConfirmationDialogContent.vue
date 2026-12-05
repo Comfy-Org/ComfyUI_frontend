@@ -100,11 +100,9 @@
         <i class="icon-[lucide--eraser]" />
         {{ $t('desktopMenu.reinstall') }}
       </Button>
-      <!-- Info - just show an OK button -->
       <Button v-else-if="type === 'info'" variant="primary" @click="onCancel">
         {{ $t('g.ok') }}
       </Button>
-      <!-- Invalid - just show a close button. -->
       <Button v-else variant="primary" @click="onCancel">
         <i class="icon-[lucide--x]" />
         {{ $t('g.close') }}

@@ -63,15 +63,6 @@ export class NodeOperationsHelper {
     return selectedNodeIds.map(toNodeId)
   }
 
-  /**
-   * Add a node to the graph by type.
-   * @param type - The node type (e.g. 'KSampler', 'VAEDecode')
-   * @param options - GraphAddOptions (ghost, skipComputeOrder). When ghost is
-   *   true and position is provided, a synthetic MouseEvent is created as the
-   *   dragEvent.
-   * @param position - When ghost is true, client coordinates for the ghost
-   *   placement dragEvent. Otherwise, world coordinates assigned to node.pos.
-   */
   async addNode(
     type: string,
     options?: Omit<GraphAddOptions, 'dragEvent'>,
@@ -97,13 +88,11 @@ export class NodeOperationsHelper {
     return new NodeReference(id, this.comfyPage)
   }
 
-  /** Remove all nodes from the graph and clean. */
   async clearGraph() {
     await this.comfyPage.settings.setSetting('Comfy.ConfirmClear', false)
     await this.comfyPage.command.executeCommand('Comfy.ClearWorkflow')
   }
 
-  /** Reads from `window.app.graph` (the root workflow graph). */
   async getNodeCount(): Promise<number> {
     return await this.page.evaluate(() => window.app!.graph.nodes.length)
   }
@@ -122,7 +111,6 @@ export class NodeOperationsHelper {
     return this.getNodeRefById(id)
   }
 
-  /** Every node in the graph currently shown on the canvas. */
   async getAllNodeRefs(): Promise<NodeReference[]> {
     const ids = await this.page.evaluate(() =>
       window.app!.canvas.graph!.nodes.map((n: LGraphNode) => n.id)
@@ -242,7 +230,6 @@ export class NodeOperationsHelper {
       x: nodePos.x + nodeSize.width * ratioX,
       y: nodePos.y + nodeSize.height * ratioY
     }
-    // -1 to be inside the node.  -2 because nodes currently get an arbitrary +1 to width.
     await this.comfyPage.canvasOps.dragAndDrop(
       { x: bottomRight.x - 2, y: bottomRight.y - 1 },
       target
@@ -255,11 +242,6 @@ export class NodeOperationsHelper {
     }
   }
 
-  /**
-   * Enlarges the node titled `title` by dragging its bottom-right Vue resize
-   * handle. The returned size is read from the graph model, not a DOM bounding
-   * box, so it stays comparable across zoom and side-panel layout changes.
-   */
   async growNodeByDrag(
     title: string,
     delta: Point2D
@@ -270,7 +252,6 @@ export class NodeOperationsHelper {
     }
     const nodeRef = nodeRefs[0]
 
-    // Saved pans can leave the node too low for a downward drag to stay onscreen.
     await nodeRef.centerOnNode()
 
     const node = await this.comfyPage.vueNodes.getFixtureByTitle(title)

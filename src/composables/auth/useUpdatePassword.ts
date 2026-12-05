@@ -9,11 +9,6 @@ import { t } from '@/i18n'
 import { useDialogService } from '@/services/dialogService'
 import { useAuthStore } from '@/stores/authStore'
 
-/**
- * Password update with recovery from Firebase auth/requires-recent-login:
- * the user is asked to confirm, signed out, sent through `requestSignIn`,
- * and the update is retried after a successful sign-in.
- */
 export function useUpdatePassword(requestSignIn: () => Promise<boolean>) {
   const authStore = useAuthStore()
   const toast = useToast()

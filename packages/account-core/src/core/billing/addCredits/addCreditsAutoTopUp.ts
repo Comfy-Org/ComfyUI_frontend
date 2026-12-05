@@ -22,7 +22,6 @@ export interface AutoTopUpFormValues {
   readonly budgetCents: number | null
 }
 
-/** The served rules from GET /api/billing/auto-reload the fields are checked against. */
 export interface AutoTopUpRules {
   readonly minReloadCredits: number
   readonly maxReloadCredits: number | null
@@ -70,7 +69,6 @@ export function creditsToCents(credits: number): number {
   return (credits * 100) / CREDITS_PER_USD
 }
 
-/** Fields prefilled with the starting threshold and a target that adds the credits just picked. */
 export function startAutoTopUpForm(creditsPicked: number): AutoTopUpFormInput {
   return {
     threshold: String(AUTO_TOP_UP_STARTING_THRESHOLD_CREDITS),
@@ -102,7 +100,6 @@ export function parseAutoTopUpForm(
   }
 }
 
-/** What one top-up costs at least, as the server prices it when it checks the limit. */
 export function smallestTopUpCents(
   { thresholdCredits, targetCredits }: AutoTopUpFormValues,
   maxReloadCredits: number | null
@@ -119,7 +116,6 @@ export function smallestTopUpCents(
   return Math.ceil(creditsToCents(atMaximum ? reload : reload + 1))
 }
 
-/** The dollar value of target minus threshold, rounded down to the cent, so "at least" stays true. */
 export function eachTopUpAtLeastCents({
   thresholdCredits,
   targetCredits
@@ -182,7 +178,6 @@ export function validateAutoTopUp(
   }
 }
 
-/** The request settings for valid values; null while any field is in error. */
 export function autoTopUpActivationFor(
   values: AutoTopUpFormValues,
   rules: AutoTopUpRules
@@ -228,7 +223,6 @@ export interface AddCreditsAutoTopUpFacts {
   readonly defaultCard: AutoTopUpDefaultCard | null
 }
 
-/** The checkbox for a manager whose served status is off, the on line while it is on, otherwise nothing. */
 export function addCreditsAutoTopUpOffer(
   facts: AddCreditsAutoTopUpFacts
 ): AddCreditsAutoTopUpOffer {

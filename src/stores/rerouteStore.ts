@@ -13,7 +13,6 @@ import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
 import type { RerouteChain } from '@comfyorg/graph-model/rerouteChain'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
-/** The links whose chains pass through a reroute, split by link liveness. */
 export interface RerouteMembership {
   linkIds: ReadonlySet<LinkId>
   floatingLinkIds: ReadonlySet<LinkId>
@@ -24,12 +23,6 @@ export const EMPTY_MEMBERSHIP: Readonly<RerouteMembership> = {
   floatingLinkIds: new Set()
 } as const
 
-/**
- * Reroute chain store, holding each reroute's chain state (parent pointer
- * and floating slot marker) in root-and-owner-scoped buckets keyed by
- * `RerouteId`. Link membership is not stored; it is derived from the links'
- * parentId chains. See docs/architecture/reroute-chain-store.md.
- */
 export const useRerouteStore = defineStore('reroute', () => {
   interface RootRerouteBucket {
     chains: Map<RerouteId, RerouteChain>
@@ -54,11 +47,6 @@ export const useRerouteStore = defineStore('reroute', () => {
     return created
   }
 
-  /**
-   * Builds the reverse index from the links' parentId chains: a link is a
-   * member of exactly the reroutes on the chain walked from its terminal
-   * reroute upstream. A link with an unassigned endpoint is floating.
-   */
   function buildMembershipIndex(
     scope: GraphScope
   ): Map<RerouteId, RerouteMembership> {
@@ -110,11 +98,6 @@ export const useRerouteStore = defineStore('reroute', () => {
     )
   }
 
-  /**
-   * @returns The registered chain. Re-registering the same raw chain under the
-   * same owner returns the incumbent; `undefined` means a distinct chain
-   * occupies its ID.
-   */
   function registerReroute(
     scope: GraphScope,
     chain: RerouteChain
@@ -161,7 +144,6 @@ export const useRerouteStore = defineStore('reroute', () => {
     }
   }
 
-  /** Removes a chain's registration; only the registered state may vacate it. */
   function deleteReroute(scope: GraphScope, chain: RerouteChain): boolean {
     const bucket = roots.get(scope.rootGraphId)
     if (!bucket) return false

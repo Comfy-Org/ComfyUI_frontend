@@ -16,10 +16,6 @@ type RuntimeLinkToken = Omit<Tokens.Link, 'tokens'> & {
   tokens?: Tokens.Link['tokens']
 }
 
-// Escapes a value for safe interpolation into an HTML attribute or text
-// node, preventing it from breaking out of a quoted attribute (e.g. a
-// markdown image/link whose href or alt text contains a `"` followed by a
-// new attribute such as `style="..."`).
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -29,14 +25,9 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
-// Matches relative src attributes in img, source, and video HTML tags
-// Captures: 1) opening tag with src=", 2) relative path, 3) closing quote
-// Excludes absolute paths (starting with /) and URLs (http:// or https://)
 const MEDIA_SRC_REGEX =
   /(<(?:img|source|video)[^>]*\ssrc=['"])(?!(?:[/#?]|[a-z][a-z0-9+.-]*:))([^'"\s>]+)(['"])/gi
 
-// Rooted paths, fragments, queries, and anything carrying a scheme (http,
-// javascript, data, ...) must keep their original form for sanitizing.
 const NON_REBASEABLE_HREF = /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i
 const COMFY_ORG_HOST = /(?:^|\.)comfy\.org$/
 

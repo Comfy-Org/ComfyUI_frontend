@@ -11,8 +11,6 @@ const expectedGroupSize = (
   titleHeight: number
 ): Size => ({
   width: nodeBounds.width + padding * 2,
-  // Group height adds one title row above the contained node bounds (which
-  // themselves already include the node's own title), independent of padding.
   height: nodeBounds.height + padding * 2 + titleHeight
 })
 
@@ -41,7 +39,6 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
 
       await note.dragBy(DRAG_DELTA, { modifiers: ['Shift'] })
 
-      // raw final world pos = (550, 330); rounded to nearest 100 = (600, 300)
       const after = await note.getProperty<[number, number]>('pos')
       expect(after[0]).toBe(600)
       expect(after[1]).toBe(300)
@@ -53,7 +50,6 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
 
       await note.dragBy(DRAG_DELTA, { modifiers: ['Shift'] })
 
-      // raw final world pos = (550, 330); rounded to nearest 50 = (550, 350)
       const after = await note.getProperty<[number, number]>('pos')
       expect(after[0]).toBe(550)
       expect(after[1]).toBe(350)

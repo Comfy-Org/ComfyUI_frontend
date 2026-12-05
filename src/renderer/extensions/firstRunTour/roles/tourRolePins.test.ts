@@ -6,12 +6,6 @@ import {
 } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 import { MEDIA_KIND_BY_SINK_TYPE, TOUR_ROLE_PINS } from './tourRolePins'
 
-/**
- * These pins are maintained by hand against templates that move underneath
- * them, so the failure mode is a table that has drifted out of agreement with
- * itself. Asserting the individual ids back would only restate the table; what
- * is worth holding are the invariants that a hand edit can silently break.
- */
 describe('TOUR_ROLE_PINS', () => {
   const entries = Object.entries(TOUR_ROLE_PINS)
 

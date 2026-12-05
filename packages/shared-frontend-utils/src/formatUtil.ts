@@ -7,31 +7,24 @@ export function isHdrImageFilename(filename: string | undefined): boolean {
 }
 
 export function formatCamelCase(str: string): string {
-  // Check if the string is camel case
   const isCamelCase = /^([A-Z][a-z]*)+$/.test(str)
 
   if (!isCamelCase) {
-    return str // Return original string if not camel case
+    return str
   }
 
-  // Split the string into words, keeping acronyms together
   const words = str.split(/(?=[A-Z][a-z])|\d+/)
 
-  // Process each word
   const processedWords = words.map((word) => {
-    // If the word is all uppercase and longer than one character, it's likely an acronym
     if (word.length > 1 && word === word.toUpperCase()) {
-      return word // Keep acronyms as is
+      return word
     }
-    // For other words, ensure the first letter is capitalized
     return word.charAt(0).toUpperCase() + word.slice(1)
   })
 
-  // Join the words with spaces
   return processedWords.join(' ')
 }
 
-// Metadata cannot be associated with workflows, so extension encodes the mode.
 const JSON_SUFFIX = 'json'
 const APP_JSON_SUFFIX = `app.${JSON_SUFFIX}`
 const JSON_EXT = `.${JSON_SUFFIX}`
@@ -102,10 +95,6 @@ export function formatSize(value?: number | null) {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`
 }
 
-/**
- * Formats a commit hash by truncating long (40-char) hashes to 7 chars.
- * Returns the original string if not a valid full commit hash.
- */
 export function formatCommitHash(value: string): string {
   if (/^[a-f0-9]{40}$/i.test(value)) {
     return value.slice(0, 7)
@@ -113,13 +102,6 @@ export function formatCommitHash(value: string): string {
   return value
 }
 
-/**
- * Returns various filename components.
- * Recognises compound extensions like `.app.json`.
- * Example:
- * - fullFilename: 'file.txt'       → { filename: 'file',  suffix: 'txt' }
- * - fullFilename: 'file.app.json'  → { filename: 'file',  suffix: 'app.json' }
- */
 export function getFilenameDetails(fullFilename: string) {
   const lower = fullFilename.toLowerCase()
   if (
@@ -139,25 +121,12 @@ export function getFilenameDetails(fullFilename: string) {
   }
 }
 
-/**
- * Returns various path components.
- * Example:
- * - path: 'dir/file.txt'
- * - directory: 'dir'
- * - fullFilename: 'file.txt'
- * - filename: 'file'
- * - suffix: 'txt'
- */
 export function getPathDetails(path: string) {
   const directory = path.split('/').slice(0, -1).join('/')
   const fullFilename = path.split('/').pop() ?? path
   return { directory, fullFilename, ...getFilenameDetails(fullFilename) }
 }
 
-/**
- * Normalizes a string to be used as an i18n key.
- * Replaces dots with underscores.
- */
 export function normalizeI18nKey(key: string) {
   return typeof key === 'string' ? key.replace(/\./g, '_') : ''
 }
@@ -165,23 +134,6 @@ export function normalizeI18nKey(key: string) {
 const VUE_I18N_BACKSLASH = /\\/g
 const VUE_I18N_SYNTAX_CHARS = /[@${}|%]/g
 
-/**
- * Escapes vue-i18n message syntax so arbitrary text can be stored as a locale
- * message and rendered verbatim by `t()`.
- *
- * Backslash is doubled rather than wrapped in a literal interpolation: since
- * vue-i18n 11 the message compiler reads `\` as an escape introducer, so a
- * backslash before an escaped character would swallow the `{` this emits, and
- * `{'\'}` would escape its own closing quote. Doubling must therefore run
- * first; the literal interpolations it emits contain no backslashes.
- *
- * Apply exactly once. This is NOT idempotent, because the escape output itself
- * contains `{`/`}`.
- *
- * Apply only to values read back through `t()`/`st()`. Values read through
- * `tm()`/`stRaw()` are never compiled, so escaping them renders the escape
- * syntax literally.
- */
 export function escapeI18nMessage(text: string): string {
   if (typeof text !== 'string') return ''
   return text
@@ -189,15 +141,7 @@ export function escapeI18nMessage(text: string): string {
     .replace(VUE_I18N_SYNTAX_CHARS, (char) => `{'${char}'}`)
 }
 
-/**
- * Takes a dynamic prompt in the format {opt1|opt2|{optA|optB}|} and randomly replaces groups. Supports C style comments.
- * @param input The dynamic prompt to process
- * @returns
- */
 export function processDynamicPrompt(input: string): string {
-  /*
-   * Strips C-style line and block comments from a string
-   */
   function stripComments(str: string) {
     return str.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
   }
@@ -212,7 +156,6 @@ export function processDynamicPrompt(input: string): string {
   }
 
   function parseChoiceBlock() {
-    // Parse the content inside {}
     const options: string[] = []
     let choice = ''
     let depth = 0
@@ -292,18 +235,6 @@ function normalizeFilePathSeparators(filepath: string): string {
   return filepath.replace(/[\\/]+/g, '/')
 }
 
-/**
- * Parses a filepath into its filename and subfolder components.
- *
- * @example
- * parseFilePath('folder/file.txt')    // → { filename: 'file.txt', subfolder: 'folder' }
- * parseFilePath('/folder/file.txt')   // → { filename: 'file.txt', subfolder: 'folder' }
- * parseFilePath('file.txt')           // → { filename: 'file.txt', subfolder: '' }
- * parseFilePath('folder//file.txt')   // → { filename: 'file.txt', subfolder: 'folder' }
- *
- * @param filepath The filepath to parse
- * @returns Object containing filename and subfolder
- */
 export function parseFilePath(filepath?: string): {
   filename: string
   subfolder: string
@@ -311,8 +242,8 @@ export function parseFilePath(filepath?: string): {
   if (!filepath?.trim()) return { filename: '', subfolder: '' }
 
   const normalizedPath = normalizeFilePathSeparators(filepath)
-    .replace(/^\//, '') // Remove leading slash
-    .replace(/\/$/, '') // Remove trailing slash
+    .replace(/^\//, '')
+    .replace(/\/$/, '')
 
   const lastSlashIndex = normalizedPath.lastIndexOf('/')
 
@@ -329,7 +260,6 @@ export function parseFilePath(filepath?: string): {
   }
 }
 
-// Simple date formatter
 const parts = {
   d: (d: Date) => d.getDate(),
   M: (d: Date) => d.getMonth() + 1,
@@ -354,10 +284,6 @@ export function formatDate(text: string, date: Date) {
   })
 }
 
-/**
- * Generate a cache key from parameters
- * Sorts the parameters to ensure consistent keys regardless of parameter order
- */
 export const paramsToCacheKey = (params: unknown): string => {
   if (typeof params === 'string') return params
   if (typeof params === 'object' && params !== null)
@@ -372,16 +298,10 @@ export const paramsToCacheKey = (params: unknown): string => {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Accepts canonical UUIDs of any version or variant for legacy compatibility. */
 export const isValidUuid = (value: unknown): value is string =>
   typeof value === 'string' && UUID_PATTERN.test(value)
 
-/**
- * Generates a RFC4122 compliant UUID v4 using the native crypto API when available
- * @returns A properly formatted UUID string
- */
 export const generateUUID = (): string => {
-  // Use native crypto.randomUUID() if available (modern browsers)
   if (
     typeof crypto !== 'undefined' &&
     typeof crypto.randomUUID === 'function'
@@ -389,7 +309,6 @@ export const generateUUID = (): string => {
     return crypto.randomUUID()
   }
 
-  // Fallback implementation for older browsers
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0
     const v = c === 'x' ? r : (r & 0x3) | 0x8
@@ -403,24 +322,11 @@ const isCivitaiHost = (hostname: string): boolean =>
   hostname === 'civitai.red' ||
   hostname.endsWith('.civitai.red')
 
-/**
- * Checks if a URL belongs to any Civitai domain (civitai.com or civitai.red).
- * Use this for source-name detection; use `isCivitaiModelUrl` when the URL
- * must also match a specific model API path format.
- */
 export const isCivitaiUrl = (url: string): boolean => {
   if (!isValidUrl(url)) return false
   return isCivitaiHost(new URL(url).hostname.toLowerCase())
 }
 
-/**
- * Checks if a URL is a Civitai model URL
- * @example
- * isCivitaiModelUrl('https://civitai.com/api/download/models/1234567890') // true
- * isCivitaiModelUrl('https://civitai.com/api/v1/models/1234567890') // true
- * isCivitaiModelUrl('https://civitai.com/api/v1/models-versions/15342') // true
- * isCivitaiModelUrl('https://example.com/model.safetensors') // false
- */
 export const isCivitaiModelUrl = (url: string): boolean => {
   if (!isValidUrl(url)) return false
 
@@ -435,25 +341,14 @@ export const isCivitaiModelUrl = (url: string): boolean => {
   )
 }
 
-/**
- * Converts a Hugging Face download URL to a repository page URL
- * @param url The download URL to convert
- * @returns The repository page URL or the Hugging Face root if conversion fails
- * @example
- * downloadUrlToHfRepoUrl(
- *  'https://huggingface.co/bfl/FLUX.1/resolve/main/flux1-canny-dev.safetensors?download=true'
- * ) // https://huggingface.co/bfl/FLUX.1
- */
 export const downloadUrlToHfRepoUrl = (url: string): string => {
   try {
     const urlObj = new URL(url)
     const pathname = urlObj.pathname
 
-    // Use regex to match everything before /resolve/ or /blob/
     const regex = /^(.*?)(?:\/resolve\/|\/blob\/|$)/
     const repoPathMatch = regex.exec(pathname)
 
-    // Extract the repository path and remove leading slash if present
     const repoPath = repoPathMatch?.[1]?.replace(/^\//, '') || ''
 
     return `https://huggingface.co/${repoPath}`
@@ -462,19 +357,6 @@ export const downloadUrlToHfRepoUrl = (url: string): string => {
   }
 }
 
-/**
- * Converts Metronome's integer amount back to a formatted currency string.
- * For USD, converts from cents to dollars.
- * For all other currencies (including custom pricing units), returns the amount as is.
- * This is specific to Metronome's API requirements.
- *
- * @param amount - The amount in Metronome's integer format (cents for USD, base units for others)
- * @param currency - The currency to convert
- * @returns The formatted amount in currency with 2 decimal places for USD
- * @example
- * formatMetronomeCurrency(123, 'usd') // returns "1.23" (cents to USD)
- * formatMetronomeCurrency(1000, 'jpy') // returns "1000" (yen)
- */
 export function formatMetronomeCurrency(
   amount: number,
   currency: string
@@ -485,27 +367,10 @@ export function formatMetronomeCurrency(
   return amount.toString()
 }
 
-/**
- * Converts a USD amount to microdollars (1/1,000,000 of a dollar).
- * This conversion is commonly used in financial systems to avoid floating-point precision issues
- * by representing monetary values as integers.
- *
- * @param usd - The amount in US dollars to convert
- * @returns The amount in microdollars (multiplied by 1,000,000)
- * @example
- * usdToMicros(1.23) // returns 1230000
- */
 export function usdToMicros(usd: number): number {
   return Math.round(usd * 1_000_000)
 }
 
-/**
- * Converts URLs in a string to HTML links.
- * @param text - The string to convert
- * @returns The string with URLs converted to HTML links
- * @example
- * linkifyHtml('Visit https://example.com for more info') // returns 'Visit <a href="https://example.com" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">https://example.com</a> for more info'
- */
 export function linkifyHtml(text: string): string {
   if (!text) return ''
   const urlRegex =
@@ -517,46 +382,19 @@ export function linkifyHtml(text: string): string {
   })
 }
 
-/**
- * Converts newline characters to HTML <br> tags.
- * @param text - The string to convert
- * @returns The string with newline characters converted to <br> tags
- * @example
- * nl2br('Hello\nWorld') // returns 'Hello<br />World'
- */
 export function nl2br(text: string): string {
   if (!text) return ''
   return text.replace(/\n/g, '<br />')
 }
 
-/**
- * Converts a version string to an anchor-safe format by replacing dots with dashes.
- * @param version The version string (e.g., "1.0.0", "2.1.3-beta.1")
- * @returns The anchor-safe version string (e.g., "v1-0-0", "v2-1-3-beta-1")
- * @example
- * formatVersionAnchor("1.0.0") // returns "v1-0-0"
- * formatVersionAnchor("2.1.3-beta.1") // returns "v2-1-3-beta-1"
- */
 export function formatVersionAnchor(version: string): string {
   return `v${version.replace(/\./g, '-')}`
 }
 
-/**
- * Supported locale types for the application (from OpenAPI schema)
- */
 type SupportedLocale = NonNullable<
   operations['getReleaseNotes']['parameters']['query']['locale']
 >
 
-/**
- * Converts a string to a valid locale type with 'en' as default
- * @param locale - The locale string to validate and convert
- * @returns A valid SupportedLocale type, defaults to 'en' if invalid
- * @example
- * stringToLocale('fr') // returns 'fr'
- * stringToLocale('invalid') // returns 'en'
- * stringToLocale('') // returns 'en'
- */
 export function stringToLocale(locale: string): SupportedLocale {
   const supportedLocales: SupportedLocale[] = [
     'en',
@@ -646,19 +484,12 @@ export const MEDIA_TYPES = [
 ] as const
 export type MediaType = (typeof MEDIA_TYPES)[number]
 
-// Type guard helper for checking array membership
 type ImageExtension = (typeof IMAGE_EXTENSIONS)[number]
 export type VideoExtension = (typeof VIDEO_EXTENSIONS)[number]
 type AudioExtension = (typeof AUDIO_EXTENSIONS)[number]
 type ThreeDExtension = (typeof THREE_D_EXTENSIONS)[number]
 type TextExtension = (typeof TEXT_EXTENSIONS)[number]
 
-/**
- * Truncates a filename while preserving the extension
- * @param filename The filename to truncate
- * @param maxLength Maximum length for the filename without extension
- * @returns Truncated filename with extension preserved
- */
 export function truncateFilename(
   filename: string,
   maxLength: number = 20
@@ -672,24 +503,17 @@ export function truncateFilename(
     lastDotIndex > -1 ? filename.substring(0, lastDotIndex) : filename
   const extension = lastDotIndex > -1 ? filename.substring(lastDotIndex) : ''
 
-  // If the name without extension is short enough, return as is
   if (nameWithoutExt.length <= maxLength) {
     return filename
   }
 
-  // Calculate how to split the truncation
-  const halfLength = Math.floor((maxLength - 3) / 2) // -3 for '...'
+  const halfLength = Math.floor((maxLength - 3) / 2)
   const start = nameWithoutExt.substring(0, halfLength)
   const end = nameWithoutExt.substring(nameWithoutExt.length - halfLength)
 
   return `${start}...${end}${extension}`
 }
 
-/**
- * Determines the media type from a filename's extension (singular form)
- * @param filename The filename to analyze
- * @returns The media type: 'image', 'video', 'audio', '3D', 'text', or 'other'
- */
 export function getMediaTypeFromFilename(
   filename: string | null | undefined
 ): MediaType {
@@ -697,7 +521,6 @@ export function getMediaTypeFromFilename(
   const ext = filename.split('.').pop()?.toLowerCase()
   if (!ext) return 'other'
 
-  // Type-safe array includes check using type assertion
   if (IMAGE_EXTENSIONS.includes(ext as ImageExtension)) return 'image'
   if (VIDEO_EXTENSIONS.includes(ext as VideoExtension)) return 'video'
   if (AUDIO_EXTENSIONS.includes(ext as AudioExtension)) return 'audio'
@@ -718,10 +541,6 @@ export function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-/**
- * Format a number with the given BCP-47 locale.
- * Returns an em-dash for non-numeric, NaN, or infinite inputs.
- */
 export function formatLocalizedNumber(
   value: number | undefined,
   locale: string
@@ -730,11 +549,6 @@ export function formatLocalizedNumber(
   return new Intl.NumberFormat(locale).format(value)
 }
 
-/**
- * Format an ISO 8601 date string with the given BCP-47 locale using the
- * `medium` date style (e.g. "Apr 19, 2026"). Returns an em-dash for missing
- * or unparseable inputs.
- */
 export function formatLocalizedMediumDate(
   value: string | undefined,
   locale: string

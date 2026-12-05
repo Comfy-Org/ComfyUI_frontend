@@ -39,8 +39,6 @@ test(
     })
 
     const chip = editor.getByTestId('node-reference-chip')
-    // Visibility first: a hidden chip measures 0 and would satisfy the height
-    // bound without ever rendering on one line.
     await expect(chip).toBeVisible()
     await expect(chip).toHaveText('Color balance #12')
     await expect
@@ -168,7 +166,6 @@ test(
   'keeps a node reference through workflow rename, reload, and panel remount without selecting the canvas node',
   { tag: ['@cloud', '@canvas', '@node', '@ui', '@vue-nodes'] },
   async ({ page, workflowSelection }) => {
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/20172#discussion_r4204941442
     await page.locator('#comfy-file-input').setInputFiles({
       name: 'Portrait study.json',
       mimeType: 'application/json',

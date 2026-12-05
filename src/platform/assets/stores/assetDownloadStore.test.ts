@@ -61,8 +61,6 @@ function dispatch(msg: AssetDownloadWsMessage) {
 describe('useAssetDownloadStore', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: false })
-    // Only the service calls are stubbed. `TaskNotFoundError` and the result
-    // parser stay real because the store branches on them.
     vi.spyOn(taskService, 'getTask')
     vi.spyOn(taskService, 'cancelTask')
   })
@@ -164,8 +162,6 @@ describe('useAssetDownloadStore', () => {
       dispatch(createDownloadMessage({ status: 'completed', progress: 1 }))
       expect(store.lastCompletedDownload?.timestamp).toBe(completionTimestamp)
 
-      // Late progress after a terminal frame is still part of the dismissed
-      // task and must not reopen the toast.
       dispatch(createDownloadMessage({ status: 'running', progress: 0.25 }))
       expect(store.downloadList).toHaveLength(0)
     })
@@ -227,41 +223,18 @@ describe('useAssetDownloadStore', () => {
       ])
     })
 
-    // REGRESSION COVERAGE PM-1302 / PM-1309: cloud's HandleDownloadFile
-    // (download_file.go) can broadcast a terminal `failed` WS message for a
-    // retryable error before asynq decides whether to retry, then
-    // StatusMiddleware.ProcessTask quietly resets the task to pending and
-    // asynq retries it. handleAssetDownload now treats `failed` as
-    // recoverable (only `completed` is a trusted terminal state), so a later
-    // `completed` message for the same task_id still updates the store.
     it('does not get stuck on a premature failed status once a later completed message arrives (PM-1302)', () => {
       const store = useAssetDownloadStore()
 
-      // Backend reported a retryable error as a terminal failure...
       dispatch(
         createDownloadMessage({ status: 'failed', error: 'Network error' })
       )
-      // ...then silently retried and actually succeeded.
       dispatch(createDownloadMessage({ status: 'completed', progress: 100 }))
 
       expect(store.finishedDownloads[0].status).toBe('completed')
       expect(store.finishedDownloads[0].error).toBeUndefined()
     })
 
-    // OPEN DESIGN QUESTION (PM-1302 / PM-1309 both closed):
-    // `activeDownloads` is also the UI's `isInProgress` signal (see
-    // ModelImportProgressDialog.vue), and an existing, unmarked test above
-    // ("moves download to finished when failed") requires a `failed` download
-    // to leave `activeDownloads` so the dialog can show its failed state and
-    // close button. Reconciliation of a `failed`-then-actually-`completed`
-    // task is now handled separately (pollStaleDownloads() re-checks `failed`
-    // downloads too, and a later WS message is no longer dropped - see the
-    // test above), but deliberately without pulling `failed` downloads back
-    // into `activeDownloads`, which would make the dialog show them as
-    // in-progress again. Changing that UI-facing meaning of `activeDownloads`
-    // is a product decision, not a mechanical fix, so this assertion is left
-    // pinned as a known, deliberate gap for further discussion rather than
-    // flipped.
     it.fails('excludes a failed-then-actually-completed task from activeDownloads (PM-1302)', () => {
       const store = useAssetDownloadStore()
 
@@ -270,12 +243,6 @@ describe('useAssetDownloadStore', () => {
         createDownloadMessage({ status: 'failed', error: 'Network error' })
       )
 
-      // The task never actually stopped on the backend - it retried and
-      // completed - but it left activeDownloads the moment the premature
-      // `failed` message landed, so the dialog stops showing it as in
-      // progress. Reconciliation itself still happens: pollStaleDownloads()
-      // walks recheckableDownloads, which includes `failed` (see the
-      // polling test below).
       expect(store.activeDownloads).toHaveLength(1)
     })
   })
@@ -439,8 +406,6 @@ describe('useAssetDownloadStore', () => {
 
       await store.cancelDownload('task-123')
 
-      // Without this reconciliation the refusal is a silent no-op: the row
-      // stays `running` and Cancel simply re-enables.
       expect(taskService.getTask).toHaveBeenCalledWith('task-123')
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
@@ -799,8 +764,6 @@ describe('useAssetDownloadStore', () => {
         ok: true,
         value: 'cancelling'
       })
-      // An authoritative 404: the task row was purged after cancellation, so
-      // no terminal status or successful poll will ever arrive.
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
         error: new TaskNotFoundError('task-123')
@@ -812,8 +775,6 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.finishedDownloads[0].status).toBe('cancelled')
 
-      // The entry is terminal, so it stops being re-polled for the life of
-      // the page.
       await vi.advanceTimersByTimeAsync(60_000)
       expect(taskService.getTask).toHaveBeenCalledTimes(1)
     })
@@ -991,7 +952,6 @@ describe('useAssetDownloadStore', () => {
         ok: true,
         value: 'cancelling'
       })
-      // The DELETE was accepted, but the task never leaves `running`.
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
         value: createTaskResponse({ status: 'running', result: undefined })
@@ -1001,19 +961,14 @@ describe('useAssetDownloadStore', () => {
       await store.cancelDownload('task-123')
       await vi.advanceTimersByTimeAsync(50_000)
 
-      // Still provisional: the backend is given a bounded number of chances.
       expect(store.downloadList[0].status).toBe('cancellation_pending')
       expect(store.finishedDownloads).toHaveLength(0)
 
       await vi.advanceTimersByTimeAsync(10_000)
 
-      // Bound reached, so the entry becomes dismissible without falsely
-      // claiming the backend confirmed cancellation.
       expect(store.finishedDownloads[0].status).toBe('cancellation_unconfirmed')
       expect(store.hasPendingCancellation).toBe(false)
 
-      // The unconfirmed state is terminal for polling; a late WebSocket
-      // terminal event can still replace it.
       await vi.advanceTimersByTimeAsync(10_000)
       expect(taskService.getTask).toHaveBeenCalledTimes(6)
     })
@@ -1125,8 +1080,6 @@ describe('useAssetDownloadStore', () => {
         ok: true,
         value: createTaskResponse({ status: 'cancelled', result: undefined })
       })
-      // The backend attached an error to a still-running download, then the
-      // user cancelled it.
       dispatch(
         createDownloadMessage({
           status: 'running',

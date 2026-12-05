@@ -10,7 +10,6 @@ test.describe('@canvas Selection Rectangle', { tag: '@vue-nodes' }, () => {
       .toBeGreaterThan(0)
     const totalCount = await comfyPage.vueNodes.getNodeCount()
 
-    // Use canvas press for keyboard shortcuts (doesn't need click target)
     await comfyPage.keyboard.press('Control+a')
 
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(totalCount)
@@ -20,11 +19,9 @@ test.describe('@canvas Selection Rectangle', { tag: '@vue-nodes' }, () => {
     await comfyPage.keyboard.press('Control+a')
     await expect(comfyPage.vueNodes.emphasizedNodes).not.toHaveCount(0)
 
-    // Deselect by Ctrl+clicking the already-selected node (reliable cross-env)
     await comfyPage.page
       .getByText('Load Checkpoint')
       .click({ modifiers: ['Control'] })
-    // Then deselect remaining via Escape or programmatic clear
     await comfyPage.page.evaluate(() => {
       window.app!.canvas.deselectAll()
     })
@@ -66,8 +63,6 @@ test.describe('@canvas Selection Rectangle', { tag: '@vue-nodes' }, () => {
   }) => {
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
 
-    // Use Ctrl+A to select all, which is functionally equivalent to
-    // drag-selecting the entire canvas and more reliable in CI
     await comfyPage.keyboard.press('Control+a')
 
     await expect

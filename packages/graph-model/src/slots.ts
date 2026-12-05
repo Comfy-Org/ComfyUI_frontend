@@ -11,16 +11,12 @@ import type { LinkDirection } from './globalEnums'
 import type { IBaseWidget, IWidgetLocator } from './widgets'
 
 interface IInputOrOutput {
-  // If an input, this will be defined
   input?: INodeInputSlot | null
-  // If an output, this will be defined
   output?: INodeOutputSlot | null
 }
 
 export interface IFoundSlot extends IInputOrOutput {
-  // Slot index
   slot: SlotIndex
-  // Centre point of the rendered slot connection
   link_pos: Point
 }
 

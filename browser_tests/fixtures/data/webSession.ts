@@ -55,7 +55,6 @@ export function currentWorkspace(
   }
 }
 
-/** A Team plan on another user's personal-type workspace, joined as a member. */
 export const SHARED_PERSONAL_TEAM_WORKSPACE: WorkspaceWithRole = {
   id: 'ws-shared-personal',
   name: 'Shared Personal Workspace',

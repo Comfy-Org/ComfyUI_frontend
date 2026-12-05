@@ -151,10 +151,6 @@ describe('GroupNodeConfig.getLinks', () => {
 
 describe('findUnconsumedWidgetIndex', () => {
   it('pairs same-named widgets to distinct originating nodes in request order', () => {
-    // Two inner nodes (e.g. two CLIPTextEncode nodes both exposing `text`)
-    // that end up sharing an outer widget name. A plain `findIndex` by name
-    // would resolve both to the first "text" widget, copying that node's
-    // value into both inner nodes.
     const outerWidgets = [
       { name: 'text' },
       { name: 'text' },
@@ -186,7 +182,6 @@ describe('findUnconsumedWidgetIndex', () => {
 
     expect(indices).toEqual([0, 1, 2])
 
-    // A fourth request has nothing left to consume.
     expect(findUnconsumedWidgetIndex(outerWidgets, 'text', consumed)).toBe(-1)
   })
 
@@ -228,8 +223,6 @@ describe('GroupNodeConfig.processInputSlots', () => {
   })
 
   it('falls back to the positional slot index when the synthesized input name matches no real input name (e.g. Reroute)', () => {
-    // A Reroute's def is keyed by type (e.g. 'MODEL'), but its real slot is
-    // unnamed (`addInput('', '*')`), so the name lookup always misses.
     const config = new GroupNodeConfig('group', {
       nodes: [{ index: 0, type: 'Reroute' }],
       links: [],
@@ -247,8 +240,6 @@ describe('GroupNodeConfig.processInputSlots', () => {
       {}
     )
 
-    // Recognized as internally linked via the positional fallback, so it's
-    // skipped rather than wrongly exposed as an external group input.
     expect(inputMap).toEqual({})
   })
 })
@@ -313,17 +304,12 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
     config.processConvertedWidgets(
       { b: ['INT', {}] },
       { index: 0, type: 'KSampler' },
-      // The converted widget's real slot index is 5 (the map key), which
-      // doesn't equal `slots.length + i` for any plausible `slots` this
-      // node could have had.
       new Map([[5, 'b']]),
       { 5: link },
       inputMap,
       {}
     )
 
-    // Recognized as internally linked by its real slot index, so it's
-    // skipped rather than wrongly exposed as an external group input.
     expect(inputMap).toEqual({})
   })
 })
@@ -665,9 +651,6 @@ describe('GroupNodeHandler.convertToNodes', () => {
     })
   }
 
-  // Real ComfyUI node defs for the inner nodes of
-  // browser_tests/assets/groupnodes/group_node_v1.3.3.json, trimmed to the
-  // inputs that matter for widget/slot classification.
   const REAL_NODE_DEFS: Record<string, ComfyNodeDef> = {
     EmptyLatentImage: nodeDef({
       name: 'EmptyLatentImage',
@@ -794,12 +777,6 @@ describe('GroupNodeHandler.convertToNodes', () => {
     expect(background.extra.groupNodes).toBeUndefined()
   })
 
-  // QA found this broken on 2026-09-10 while running the 1.54 test plan (see
-  // the e2e regression test in browser_tests/tests/groupNode.spec.ts): a
-  // KSampler's combo widgets (sampler_name, scheduler) were misclassified as
-  // plain input slots, which then shifted every widget value after them by
-  // two positions on conversion, so denoise received sampler_name's value
-  // ('euler') and filename_prefix received scheduler's ('normal').
   it('preserves KSampler widget values through the real v1.3.3 fixture', async () => {
     await registerRealNodeDefs()
 
@@ -827,14 +804,6 @@ describe('GroupNodeHandler.convertToNodes', () => {
     outerNode.configure(outerNodeInfo)
     app.rootGraph.add(outerNode)
 
-    // Every asserted value in this fixture (steps, cfg, sampler_name,
-    // scheduler, denoise, filename_prefix) happens to equal that widget's
-    // own node-def default, so the test can't tell a real copy from the
-    // value simply being left untouched. Overwrite the *live* outer widget
-    // values - as if the user had edited them on canvas after the group
-    // was created - to values that differ from both the node-def defaults
-    // and the fixture's original recorded values, so only a real copy can
-    // produce a match.
     const setOuterWidget = (name: string, value: string | number) => {
       const widget = outerNode.widgets?.find((w) => w.name === name)
       if (!widget) throw new Error(`Outer widget '${name}' not found`)

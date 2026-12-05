@@ -8,7 +8,6 @@ import { useInstalledPacks } from '@/platform/customNodes/manager/composables/no
 import { useUpdateAvailableNodes } from '@/platform/customNodes/manager/composables/nodePack/useUpdateAvailableNodes'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 
-// Mock the dependencies
 vi.mock(
   import('@/platform/customNodes/manager/composables/nodePack/useInstalledPacks'),
 
@@ -85,19 +84,19 @@ describe('useUpdateAvailableNodes', () => {
 
   beforeEach(() => {
     vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
-    vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true) // Default: all packs are enabled
+    vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
     vi.mocked(
       useComfyManagerStore().getInstalledPackVersion
     ).mockImplementation((id) => {
       switch (id) {
         case 'pack-1':
-          return '1.0.0' // outdated
+          return '1.0.0'
         case 'pack-2':
-          return '1.0.0' // up to date
+          return '1.0.0'
         case 'pack-3':
-          return 'nightly-abc123' // nightly
+          return 'nightly-abc123'
         case 'pack-4':
-          return '1.0.0' // no latest version
+          return '1.0.0'
         default:
           return '1.0.0'
       }
@@ -112,8 +111,8 @@ describe('useUpdateAvailableNodes', () => {
     })
 
     mockSemverCompare.mockImplementation((latest, installed) => {
-      if (latest === '2.0.0' && installed === '1.0.0') return 1 // outdated
-      if (latest === '1.0.0' && installed === '1.0.0') return 0 // up to date
+      if (latest === '2.0.0' && installed === '1.0.0') return 1
+      if (latest === '1.0.0' && installed === '1.0.0') return 0
       return 0
     })
 
@@ -135,7 +134,6 @@ describe('useUpdateAvailableNodes', () => {
 
       const { updateAvailableNodePacks } = mountUpdateAvailableNodes()
 
-      // Should only include pack-1 (outdated)
       expect(updateAvailableNodePacks.value).toHaveLength(1)
       expect(updateAvailableNodePacks.value[0].id).toBe('pack-1')
     })
@@ -143,7 +141,7 @@ describe('useUpdateAvailableNodes', () => {
     it('excludes up-to-date packs', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[1]]), // pack-2: up to date
+          installedPacks: ref([mockInstalledPacks[1]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -156,7 +154,7 @@ describe('useUpdateAvailableNodes', () => {
     it('excludes nightly packs from updates', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[2]]), // pack-3: nightly
+          installedPacks: ref([mockInstalledPacks[2]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -169,7 +167,7 @@ describe('useUpdateAvailableNodes', () => {
     it('excludes packs with no latest version', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[3]]), // pack-4: no latest version
+          installedPacks: ref([mockInstalledPacks[3]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -204,7 +202,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns true when updates are available', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]), // pack-1: outdated
+          installedPacks: ref([mockInstalledPacks[0]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -217,7 +215,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns false when no updates are available', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[1]]), // pack-2: up to date
+          installedPacks: ref([mockInstalledPacks[1]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -304,15 +302,12 @@ describe('useUpdateAvailableNodes', () => {
       const { updateAvailableNodePacks, hasUpdateAvailable } =
         mountUpdateAvailableNodes()
 
-      // Initially empty
       expect(updateAvailableNodePacks.value).toEqual([])
       expect(hasUpdateAvailable.value).toBe(false)
 
-      // Update installed packs
       installedPacksRef.value = [mockInstalledPacks[0]]
       await nextTick()
 
-      // Should update available updates
       expect(updateAvailableNodePacks.value).toHaveLength(1)
       expect(hasUpdateAvailable.value).toBe(true)
     })
@@ -322,7 +317,6 @@ describe('useUpdateAvailableNodes', () => {
     it('returns only enabled packs with updates', () => {
       vi.mocked(useComfyManagerStore().isPackEnabled).mockImplementation(
         (id) => {
-          // pack-1 is disabled
           return id !== 'pack-1'
         }
       )
@@ -337,18 +331,16 @@ describe('useUpdateAvailableNodes', () => {
       const { updateAvailableNodePacks, enabledUpdateAvailableNodePacks } =
         mountUpdateAvailableNodes()
 
-      // pack-1 has updates but is disabled
       expect(updateAvailableNodePacks.value).toHaveLength(1)
       expect(updateAvailableNodePacks.value[0].id).toBe('pack-1')
 
-      // enabledUpdateAvailableNodePacks should be empty
       expect(enabledUpdateAvailableNodePacks.value).toHaveLength(0)
     })
 
     it('returns all packs when all are enabled', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]), // pack-1: outdated
+          installedPacks: ref([mockInstalledPacks[0]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -366,14 +358,13 @@ describe('useUpdateAvailableNodes', () => {
     it('returns true when there are disabled packs with updates', () => {
       vi.mocked(useComfyManagerStore().isPackEnabled).mockImplementation(
         (id) => {
-          // pack-1 is disabled
           return id !== 'pack-1'
         }
       )
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]), // pack-1: outdated
+          installedPacks: ref([mockInstalledPacks[0]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -386,7 +377,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns false when all packs with updates are enabled', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]), // pack-1: outdated
+          installedPacks: ref([mockInstalledPacks[0]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -399,7 +390,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns false when no packs have updates', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[1]]), // pack-2: up to date
+          installedPacks: ref([mockInstalledPacks[1]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -412,11 +403,11 @@ describe('useUpdateAvailableNodes', () => {
 
   describe('hasUpdateAvailable with disabled packs', () => {
     it('returns false when only disabled packs have updates', () => {
-      vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(false) // All packs disabled
+      vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(false)
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]), // pack-1: outdated
+          installedPacks: ref([mockInstalledPacks[0]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -429,14 +420,13 @@ describe('useUpdateAvailableNodes', () => {
     it('returns true when at least one enabled pack has updates', () => {
       vi.mocked(useComfyManagerStore().isPackEnabled).mockImplementation(
         (id) => {
-          // Only pack-1 is enabled
           return id === 'pack-1'
         }
       )
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]), // pack-1: outdated
+          installedPacks: ref([mockInstalledPacks[0]]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )

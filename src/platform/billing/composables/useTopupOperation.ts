@@ -34,12 +34,6 @@ function isRetryableCheckoutRefusal(error: unknown): boolean {
   )
 }
 
-/**
- * The top-up quote, checkout session and operation the dialog reads, from one rail.
- * The rail is fixed when the dialog opens: a flag flip mid-operation must not
- * issue on one rail and observe on the other, or move a live operation
- * between two observers.
- */
 export function useTopupOperation() {
   const { flags } = useFeatureFlags()
   const sdkStore = flags.billingSdkRailEnabled ? useBillingSdkStore() : null

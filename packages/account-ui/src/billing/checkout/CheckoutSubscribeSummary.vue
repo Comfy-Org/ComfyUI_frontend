@@ -72,11 +72,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The new-subscription confirm's money block: the plan and its price, the
- * credits a period refills, today's charge with the renewal terms, and the
- * discounts the quote applied.
- */
 import { computed } from 'vue'
 
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
@@ -106,7 +101,6 @@ const {
   locale: string
   previewData: SubscriptionPreview | null
   billingCycle: CheckoutBillingCycle
-  /** The embedded card form sits beside the summary, so it tightens up. */
   compact?: boolean
 }>()
 

@@ -1,7 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * Decides whether the latest E2E coverage can be reported under this commit.
- */
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -16,7 +13,6 @@ import { fetchGitHubJson, isRecord } from './github-rest'
 const CURRENT_DIR = 'temp/e2e-coverage'
 const BASELINE_DIR = 'temp/e2e-coverage-baseline'
 
-/** `compareCommits` statuses, plus the verdict for a comparison that failed. */
 export type CommitRelation =
   | 'ahead'
   | 'behind'
@@ -24,11 +20,9 @@ export type CommitRelation =
   | 'identical'
   | 'unknown'
 
-/** How `head` stands relative to `base`; `ahead` means `base` is its ancestor. */
 export type Compare = (base: string, head: string) => Promise<CommitRelation>
 
 export interface E2eCoverageShas {
-  /** Commit the measurement ran on, or `null` when it recorded none. */
   current: string | null
   baseline: string | null
 }
@@ -51,28 +45,11 @@ function withholding(target: Withheld['target'], reason: string): E2eOrder {
   return { usable: false, withheld: [{ target, reason }] }
 }
 
-/**
- * E2E has no per-commit artifact to pin — it is whichever run last finished on
- * main — so unlike unit it can be measured on a commit this one does not
- * contain. Publishing that under this PR's headline would credit it with
- * movement from a descendant.
- *
- * The baseline is withheld too, not just the comparison: E2E runs also finish
- * out of order, so the newest measurement can be older than the stored
- * baseline. Saving it would walk the baseline backwards and make the next
- * delta re-cover ground already reported.
- *
- * An artifact that never recorded its commit predates this check rather than
- * contradicting it; completeness already gates those.
- */
 export async function orderE2eCoverage(
   { current, baseline }: E2eCoverageShas,
   headSha: string,
   compare: Compare
 ): Promise<E2eOrder> {
-  // A failed comparison is an unavailable answer, not an answer about
-  // ancestry: claiming the commit does not contain it would send whoever
-  // reads the warning through the history for a problem that is in the API.
   if (current !== null && current !== headSha) {
     const toHead = await compare(current, headSha)
     if (toHead === 'unknown') {
@@ -91,9 +68,6 @@ export async function orderE2eCoverage(
 
   if (baseline === null) return ordered()
 
-  // An identified baseline must not be replaced by a measurement that cannot
-  // be placed against it. A baseline with no sha is the opposite case and is
-  // left replaceable, or a legacy one would block its own succession forever.
   if (current === null) {
     return withholding(
       'baseline',
@@ -101,9 +75,6 @@ export async function orderE2eCoverage(
     )
   }
 
-  // Re-reporting the same measurement is the steady state between E2E runs,
-  // not an anomaly: the delta is zero, and re-saving it leaves the baseline
-  // exactly where it was.
   if (baseline === current) return ordered()
 
   const toCurrent = await compare(baseline, current)

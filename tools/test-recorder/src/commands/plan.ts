@@ -25,12 +25,6 @@ export interface TestPlan {
   bodyLines: string[]
 }
 
-/**
- * `description`/`name` are free text from the caller — escaping `<`/`>`
- * keeps a value like `</test-suite><test-name>x` from fabricating extra
- * tags in the handoff block below. Newlines are flattened too, since each
- * field is meant to render on its own line.
- */
 function escapeForHandoff(value: string): string {
   return value
     .replace(/</g, '&lt;')
@@ -38,7 +32,6 @@ function escapeForHandoff(value: string): string {
     .replace(/\r?\n/g, ' ')
 }
 
-/** Builds the plan block handed to the playwright-test-generator agent. */
 export function buildTestPlan(
   options: PlanOptions,
   slug: string,
@@ -93,18 +86,6 @@ function printTestPlan(plan: TestPlan): void {
   console.log(pc.dim('  ─────────────────────────────────────────────────'))
 }
 
-/**
- * Produces a ready-to-hand-off test plan for an agent caller instead of
- * driving a browser itself — `record`'s page.pause() step assumes a human
- * clicking around, which no agent can do. This prints what to feed the
- * playwright-test-generator agent (already wired to the right MCP tools and
- * ComfyUI fixture conventions in .claude/agents/playwright-test-generator.md)
- * and the exact comfy-test command to run once it has written the spec.
- *
- * Deliberately skips runChecks: plan only reads the filesystem and prints
- * text, so a backend/dev-server/Playwright-browser gate built for `record`
- * would block it for services it never touches.
- */
 export async function runPlan(options: PlanOptions): Promise<void> {
   header('Test Plan')
 

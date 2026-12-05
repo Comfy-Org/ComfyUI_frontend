@@ -1,12 +1,3 @@
-/**
- * Pasting a subgraph blueprint arrives as an `insert_workflow` op. cmp's
- * `remapInsertedWorkflowIds` mints fresh ids for everything the op carries,
- * including a definition's interior `nodes`, `links` and each interior node's
- * `inputs[].link`. An earlier release did not rewrite the definition's OWN
- * top-level `inputs[].linkIds` (comfy-multi-player PR #230 fixed it), which
- * left the host's promoted widgets unresolvable. The live graph must resolve
- * the host's promoted widgets and carry the blueprint value onto them.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
@@ -49,7 +40,6 @@ class SourceNode extends LGraphNode {
   }
 }
 
-/** The value the pasted blueprint carries on its promoted host widget. */
 const BLUEPRINT_VALUE = 7
 
 const CATALOG: WidgetCatalog = {
@@ -59,37 +49,22 @@ const CATALOG: WidgetCatalog = {
   }
 }
 
-/**
- * A pasteable blueprint: one subgraph definition declaring a `value` input
- * wired to an interior node's widget-bearing input, plus one host instance of
- * it carrying a promoted value. Built by serializing a real litegraph graph,
- * the same shape the paste path hands the op layer.
- */
 function blueprint(): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
     inputs: [{ name: 'value', type: 'NUMBER' }]
   })
-  // createTestSubgraph never registers on the root; serialize() only emits
-  // definitions for subgraphs present in graph.subgraphs (LGraph.ts ~2761).
   graph.subgraphs.set(subgraph.id, subgraph)
-  // `new PromotedWidgetNode()` leaves `type` unset; only `createNode` stamps
-  // it, and cmp's insert path drops nodes whose serialized `type` is empty.
   const interior = LiteGraph.createNode('promoted-widget')!
   interior.id = toNodeId(7)
   subgraph.add(interior)
-  // The declared input feeds the interior widget: this is what makes `value` a
-  // genuinely promoted widget on the host.
   subgraph.inputNode.slots[0].connect(interior.inputs[0], interior)
 
   const host = createTestSubgraphNode(subgraph, { id: 1 })
   graph.add(host)
   host.widgets[0].value = BLUEPRINT_VALUE
 
-  // The op travels as JSON, so round-trip it: litegraph serializes some
-  // optional fields as `undefined`, which the op layer rejects as
-  // non-serializable before the wire ever sees them.
   return JSON.parse(JSON.stringify(graph.serialize())) as WorkflowJSON
 }
 
@@ -114,7 +89,6 @@ describe('pasting a subgraph blueprint through insert_workflow', () => {
     const graph = new LGraph()
     onTestFinished(enableSubgraphNodeCreation(graph))
 
-    // An existing document the blueprint is pasted into.
     const hostDoc = mint(
       {
         nodes: [

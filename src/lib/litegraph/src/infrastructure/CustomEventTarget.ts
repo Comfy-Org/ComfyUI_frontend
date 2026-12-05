@@ -109,7 +109,6 @@ export class CustomEventTarget<
     listener: EventListeners<EventMap>[K],
     options?: boolean | AddEventListenerOptions
   ): void {
-    // Assertion: Contravariance on CustomEvent => Event
     super.addEventListener(type, listener as EventListener, options)
   }
 
@@ -118,7 +117,6 @@ export class CustomEventTarget<
     listener: EventListeners<EventMap>[K],
     options?: boolean | EventListenerOptions
   ): void {
-    // Assertion: Contravariance on CustomEvent => Event
     super.removeEventListener(type, listener as EventListener, options)
   }
 

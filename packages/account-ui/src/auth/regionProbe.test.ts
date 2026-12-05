@@ -13,10 +13,8 @@ const traceResponse = (body: string, ok = true) =>
 const TRACE_BODY = (loc: string) =>
   `fl=1187f27\nh=cloud.comfy.org\nloc=${loc}\ntls=TLSv1.3\n`
 
-/** Blackholes: never settles and ignores the abort signal. */
 const neverSettles = () => new Promise<Response>(() => {})
 
-/** Resolves to the settled value, or to `PENDING` if the promise has not. */
 const settlementOf = <T>(promise: Promise<T>) =>
   Promise.race([promise, Promise.resolve().then(() => 'PENDING' as const)])
 

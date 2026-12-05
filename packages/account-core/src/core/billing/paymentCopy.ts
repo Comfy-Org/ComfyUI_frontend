@@ -1,8 +1,3 @@
-/**
- * The copy keys behind the payment projection, with a default English table
- * a host may override — except the safety line, which only the projection's
- * `noChargeConfirmed` may ever unlock.
- */
 import type {
   BillingDeclineReason,
   BillingRecoveryAction
@@ -72,7 +67,6 @@ export const DEFAULT_PAYMENT_COPY: Readonly<Record<PaymentCopyKey, string>> = {
   [SAFETY_KEY]: 'Nothing was charged.'
 }
 
-/** The host's toast detail for a payment the server declined. */
 export type DeclineDetailKey =
   | 'insufficientFundsDetail'
   | 'expiredCardDetail'
@@ -112,7 +106,6 @@ export function createPaymentCopy(
 
 export interface PaymentCopyKeys {
   readonly header: PaymentCopyKey
-  /** The server's recovery line when it names one, else the step's own body. */
   readonly body: PaymentCopyKey
   readonly reason?: PaymentCopyKey
   readonly safety?: typeof SAFETY_KEY

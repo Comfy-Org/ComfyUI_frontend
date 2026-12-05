@@ -23,8 +23,6 @@ describe('computeStats', () => {
   })
 
   it('computes correct stats for known values', () => {
-    // Values: [2, 4, 4, 4, 5, 5, 7, 9]
-    // Mean = 5, sample variance ≈ 4.57, sample stddev ≈ 2.14
     const stats = computeStats([2, 4, 4, 4, 5, 5, 7, 9])
     expect(stats.mean).toBe(5)
     expect(stats.stddev).toBeCloseTo(2.138, 2)
@@ -34,7 +32,6 @@ describe('computeStats', () => {
   })
 
   it('uses sample stddev (n-1 denominator)', () => {
-    // [10, 20] → mean=15, variance=(25+25)/1=50, stddev≈7.07
     const stats = computeStats([10, 20])
     expect(stats.mean).toBe(15)
     expect(stats.stddev).toBeCloseTo(7.071, 2)
@@ -101,7 +98,6 @@ describe('classifyChange', () => {
   })
 
   it('returns neutral when absDelta below minAbsDelta despite high z', () => {
-    // z=7.2 but only 1 unit change with minAbsDelta=5
     expect(classifyChange(7.2, 10, 1, 5)).toBe('neutral')
     expect(classifyChange(-7.2, 10, -1, 5)).toBe('neutral')
   })

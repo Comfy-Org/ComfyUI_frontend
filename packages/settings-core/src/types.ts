@@ -240,20 +240,12 @@ export interface SettingParams<TValue = unknown> extends FormItem {
   defaultsByInstallVersion?: Record<`${number}.${number}.${number}`, TValue>
   onChange?(newValue: TValue, oldValue?: TValue): void | Promise<void>
   telemetry?: SettingTelemetryOptions
-  // By default category is id.split('.'). However, changing id to assign
-  // new category has poor backward compatibility. Use this field to overwrite
-  // default category from id.
-  // Note: Like id, category value need to be unique.
   category?: string[]
   experimental?: boolean
   deprecated?: boolean
   migrateDeprecatedValue?: (value: unknown) => TValue
-  // Version of the setting when it was added
   versionAdded?: string
-  // Version of the setting when it was last modified
   versionModified?: string
-  // sortOrder for sorting settings within a group. Higher values appear first.
-  // Default is 0 if not specified.
   sortOrder?: number
   hideInVueNodes?: boolean
 }
@@ -295,6 +287,5 @@ export interface SettingDialogProps {
   onClose: () => void
   defaultPanel?: SettingPanelType
   scrollToSettingId?: string
-  /** Increments once per explicit navigation request. */
   navigationRequestId?: number
 }

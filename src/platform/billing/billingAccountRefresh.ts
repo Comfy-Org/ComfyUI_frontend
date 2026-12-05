@@ -16,7 +16,6 @@ async function refreshCapabilities(): Promise<void> {
   }
 }
 
-/** Re-reads plan, balance and capabilities once for `returned`, the return to this tab, however many listeners saw it. */
 export function refreshBillingAccount(returned: Event): Promise<unknown> {
   if (latest?.returned !== returned) {
     latest = {

@@ -60,11 +60,6 @@ afterEach(() => {
   clearRegisteredLiteGraphTypes()
 })
 
-// Modules below `@/scripts/app` reach the singleton through `useApp()`. Route
-// it to whatever `@/scripts/app` resolves to in the current test file (the
-// real module, `__mocks__/app`, or an inline factory). The import is started
-// but not awaited here: the app module's import tree includes `useApp()`
-// callers, so awaiting it inside this factory would deadlock on itself.
 const appBridge = vi.hoisted(() => ({
   loading: undefined as Promise<unknown> | undefined
 }))
@@ -80,8 +75,6 @@ vi.mock('@/scripts/appInstance', () => {
     }
   }
 })
-// Settle before vitest.timer.setup.ts resets the document so the app's DOM
-// side effects are cleared like any other import-time DOM.
 beforeAll(() => appBridge.loading)
 beforeEach(() => {
   safeLocalStorage.reset()
@@ -90,7 +83,6 @@ beforeEach(() => {
 
 beforeEach(() => appBridge.loading)
 
-// Augment Window interface for tests
 declare global {
   interface Window {
     __CONFIG__: {
@@ -120,7 +112,6 @@ declare global {
   }
 }
 
-// Define global variables for tests
 globalThis.__COMFYUI_FRONTEND_VERSION__ = '1.24.0'
 globalThis.__SENTRY_DSN__ = ''
 globalThis.__ALGOLIA_APP_ID__ = ''
@@ -129,7 +120,6 @@ globalThis.__USE_PROD_CONFIG__ = false
 globalThis.__DISTRIBUTION__ = 'localhost'
 globalThis.__IS_NIGHTLY__ = false
 
-// Mock Worker for extendable-media-recorder
 globalThis.Worker = vi.fn(function () {
   return {
     postMessage: vi.fn(),

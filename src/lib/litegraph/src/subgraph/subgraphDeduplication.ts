@@ -78,13 +78,6 @@ interface NestedSubgraphDefinitions<Subgraph> {
   definitions?: { subgraphs?: Subgraph[] }
 }
 
-/**
- * Flattens every subgraph definition reachable from `subgraphs` into one
- * array, descending into each definition's own nested
- * `definitions.subgraphs` (a subgraph-within-subgraph definition) at any
- * depth. Each definition's own nested list is cleared once its contents are
- * hoisted, since callers operate on the returned flat list.
- */
 function flattenSubgraphDefinitions<
   Subgraph extends NestedSubgraphDefinitions<Subgraph>
 >(subgraphs: Subgraph[]): Subgraph[] {
@@ -188,16 +181,6 @@ function firstById<T, Id>(
   })
 }
 
-/**
- * Dedupes node IDs across serialized subgraph definitions to prevent widget
- * store key collisions, and patches any root-level legacy proxyWidgets that
- * reference the remapped inner IDs. Returns deep clones; inputs are not
- * mutated. `state.lastNodeId` is advanced.
- *
- * `GraphCanvas.vue` also keys Vue node instances by bare `NodeId`, so
- * collisions could reuse a component across graph changes instead of
- * remounting it.
- */
 export function deduplicateSubgraphNodeIds(
   subgraphs: ExportedSubgraph[],
   reservedNodeIds: Set<number>,
@@ -284,12 +267,6 @@ function remapSubgraphNodeIds(
   return remappedIds
 }
 
-/**
- * Remaps duplicate node IDs to unique values, updating `usedNodeIds`
- * and `state.lastNodeId` as new IDs are allocated.
- *
- * @returns A map of old ID → new ID for nodes that were remapped.
- */
 function remapNodeIds(
   nodes: ISerialisedNode[],
   usedNodeIdKeys: Set<NodeId>,
@@ -324,7 +301,6 @@ function remapNodeIds(
   return remappedIds
 }
 
-/** Parses a serialized node ID as an integer, or `null` when non-numeric. */
 function numericSerializedNodeId(id: SerializedNodeId): number | null {
   const key = toNodeId(id)
   const numericId = Number(key)
@@ -333,7 +309,6 @@ function numericSerializedNodeId(id: SerializedNodeId): number | null {
     : null
 }
 
-/** Patches origin_id / target_id in serialized links. */
 function patchSerialisedLinks(
   links: SerialisableLLink[],
   remappedIds: Map<NodeId, SerializedNodeId>
@@ -347,7 +322,6 @@ function patchSerialisedLinks(
   }
 }
 
-/** Patches promoted widget node references. */
 function patchPromotedWidgets(
   widgets: ExposedWidget[],
   remappedIds: Map<NodeId, SerializedNodeId>
@@ -378,11 +352,6 @@ export function deduplicateSubgraphLinkIds(
   }
 }
 
-/**
- * Dedupes group IDs across serialized subgraph definitions. Groups have no
- * ID-based references to patch, but their layout-store keys share the root
- * graph scope and therefore require root-wide IDs.
- */
 export function deduplicateSubgraphGroupIds(
   subgraphs: ExportedSubgraph[],
   reservedGroupIds: Set<number>,
@@ -402,15 +371,6 @@ export function deduplicateSubgraphGroupIds(
   }
 }
 
-/**
- * Dedupes reroute IDs across serialized subgraph definitions. Reroute IDs
- * must be unique within a root graph: the reroute store keys every reroute
- * in a root graph (its subgraphs' included) in one bucket, but subgraph
- * definitions from older frontends or external tools may number their
- * reroutes from scratch. Remaps colliding IDs in place and patches every
- * reference within the subgraph (`reroute.parentId`, `link.parentId`),
- * advancing `state.lastRerouteId`.
- */
 export function deduplicateSubgraphRerouteIds(
   subgraphs: ExportedSubgraph[],
   reservedRerouteIds: Set<number>,
@@ -425,11 +385,6 @@ export function deduplicateSubgraphRerouteIds(
   }
 }
 
-/**
- * Remaps duplicate reroute IDs to unique values, updating `usedRerouteIds`
- * and `state.lastRerouteId` as new IDs are allocated.
- * @returns A map of old ID → new ID for reroutes that were remapped.
- */
 function remapRerouteIds(
   subgraph: ExportedSubgraph,
   usedRerouteIds: Set<number>,
@@ -472,7 +427,6 @@ function remapNumericIds(
   return remapped
 }
 
-/** Patches every reference to a remapped reroute ID within a subgraph. */
 function patchRerouteReferences(
   subgraph: ExportedSubgraph,
   remapped: Map<number, number>
@@ -492,15 +446,6 @@ function patchRerouteReferences(
   }
 }
 
-/**
- * Topologically sorts subgraph definitions so that leaf subgraphs (those
- * that no other subgraph depends on) are configured first. This ensures
- * that when a SubgraphNode is configured, the subgraph definition it
- * references already has its nodes, links, and inputs populated.
- *
- * Falls back to the original order if no reordering is needed or if the
- * dependency graph contains cycles.
- */
 export function topologicalSortSubgraphs(
   subgraphs: ExportedSubgraph[]
 ): ExportedSubgraph[] {

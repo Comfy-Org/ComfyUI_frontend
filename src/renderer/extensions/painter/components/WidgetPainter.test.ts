@@ -296,7 +296,6 @@ describe('WidgetPainter', () => {
       const colorInput = within(
         screen.getByTestId('painter-color-row')
       ).getByDisplayValue('#000000')
-      // <input type="color"> has no userEvent equivalent — fire input directly
       // oxlint-disable-next-line testing-library/prefer-user-event
       await fireEvent.input(colorInput, { target: { value: '#ff0000' } })
       expect(brushColor.value.toLowerCase()).toBe('#ff0000')
@@ -313,7 +312,7 @@ describe('WidgetPainter', () => {
       ).getByDisplayValue('100')
       await user.clear(percentInput)
       await user.type(percentInput, '50')
-      await user.tab() // blur to trigger @change
+      await user.tab()
       expect(brushOpacity.value).toBeCloseTo(0.5)
     })
 
@@ -329,7 +328,7 @@ describe('WidgetPainter', () => {
       await user.clear(percentInput)
       await user.type(percentInput, '999')
       await user.tab()
-      expect(brushOpacity.value).toBe(1) // clamped to 100% -> 1.0
+      expect(brushOpacity.value).toBe(1)
     })
 
     it('updates background color via the bg color input', async () => {

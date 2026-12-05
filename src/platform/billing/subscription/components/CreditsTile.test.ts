@@ -172,11 +172,10 @@ function activeProSubscription() {
     duration: 'MONTHLY',
     renewalDate: '2026-02-20T12:00:00Z'
   }
-  // amountMicros are cents; centsToCredits multiplies by 2.11.
   state.balance = {
-    amountMicros: 500, // -> 1,055 total
-    cloudCreditBalanceMicros: 200, // -> 422 monthly remaining
-    prepaidBalanceMicros: 300 // -> 633 additional
+    amountMicros: 500,
+    cloudCreditBalanceMicros: 200,
+    prepaidBalanceMicros: 300
   }
 }
 
@@ -285,7 +284,6 @@ describe('CreditsTile', () => {
   it('renders the monthly usage bar and additional breakdown', () => {
     activeProSubscription()
     const { container } = renderTile()
-    // PRO monthly allowance = 21,100; remaining 422 -> used 20,678.
     expect(container.textContent).toContain('Monthly')
     expect(container.textContent).toMatch(/Refills Feb/)
     expect(container.textContent).toContain('20,678 used')
@@ -370,8 +368,6 @@ describe('CreditsTile', () => {
     expect(container.textContent).toContain('422 left of 21K')
   })
 
-  // 1991 cents is what the backend grants for STANDARD's 4,200-credit
-  // allowance; reconstructing it yields 4,201, one above the plan (FE-1451).
   it('clamps monthly remaining to the allowance instead of exceeding it', () => {
     state.canAccessSubscriptionFeatures = true
     state.tier = 'STANDARD'
@@ -508,7 +504,6 @@ describe('CreditsTile', () => {
     activeProSubscription()
     expect(renderTile().container.textContent).toContain('Refills Feb 20')
 
-    // The suite is pinned to TZ=UTC, so opt this render into a UTC+13 viewer.
     vi.stubEnv('TZ', 'Pacific/Auckland')
     expect(renderTile().container.textContent).toContain('Refills Feb 21')
   })
@@ -665,8 +660,6 @@ describe('CreditsTile', () => {
     const { container } = renderTile({ inactivePlan: true })
 
     expect(container.textContent).toContain('Additional credits')
-    // The retained prepaid balance stays visible — a note promising the
-    // credits are spendable once restored must not sit beside a zero.
     expect(container.textContent).toContain('633')
     expect(container.textContent).toContain(
       'Spendable once your plan is restored.'

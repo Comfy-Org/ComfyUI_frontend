@@ -131,13 +131,6 @@ describe('agentGraphActivityStore', () => {
   })
 
   it('PM-1874: does not attribute a late materialization from a finished turn to the next turn', () => {
-    // Turn 1 finishes having materialized 1 node. Turn 2 starts and
-    // materializes 3 of its own nodes. Then a LATE materialization for turn
-    // 1's own node arrives (e.g. the CRDT follower resolved it only once the
-    // node's dependency became visible, well after turn 1 ended) -- this is
-    // the race: recordMaterialized has no turn-id check, only a
-    // workflowId/rootGraphId match, so it folds straight into turn 2's
-    // running report. The toast for turn 2 must still read 3, not 4.
     const activity = useAgentGraphActivityStore()
     activity.startTurn(TURN_1)
     activity.recordMaterialized(
@@ -157,9 +150,6 @@ describe('agentGraphActivityStore', () => {
     )
     expect(activity.state).toMatchObject({ nodeIds: ['2', '3', '4'] })
 
-    // The late straggler: belongs to turn 1, arrives while turn 2 is running.
-    // A real caller (AgentPanelRoot.vue) always passes its current turn id,
-    // so turn 1's straggler arrives tagged TURN_1 while TURN_2 is open.
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
       [toNodeId(1)],
@@ -170,8 +160,6 @@ describe('agentGraphActivityStore', () => {
   })
 
   it('PM-1874: a caller with no turn concept is unaffected by the turn guard', () => {
-    // Omitting turnId entirely (the pre-fix call shape) must behave exactly
-    // as before: no stale-turn filtering at all.
     const activity = useAgentGraphActivityStore()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },

@@ -7,11 +7,9 @@ const CORE_DIR = dirname(fileURLToPath(import.meta.url))
 const SRC_DIR = resolve(CORE_DIR, '..')
 
 const FORBIDDEN_IMPORTS = ['firebase', 'vue', 'pinia', 'astro', '@/']
-/** A browser global being read, not the word appearing in a comment. */
 const FORBIDDEN_GLOBALS =
   /\b(?:globalThis\.)?(window|document|localStorage|sessionStorage)\s*[.[(]/
 
-/** Any route into Firebase: the SDK, its scoped packages, or this package's firebase entry. */
 const FIREBASE_SPECIFIER = /^@?firebase(?:\/|$)|(?:^|\/)firebase(?:\/|\.|$)/
 
 const SPECIFIER = /(?:from|import|require)\s*\(?\s*['"]([^'"]+)['"]/g
@@ -27,7 +25,6 @@ function resolveLocalSpecifier(file: string, specifier: string): string {
   return `${path}.ts`
 }
 
-/** Every source file reachable from `entry` through package-local imports. */
 function relativeImportClosure(entry: string): Map<string, string[]> {
   const closure = new Map<string, string[]>()
   const pending = [resolve(CORE_DIR, entry)]

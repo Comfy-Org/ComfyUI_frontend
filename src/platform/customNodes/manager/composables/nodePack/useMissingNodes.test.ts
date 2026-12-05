@@ -27,8 +27,6 @@ vi.mock(
   })
 )
 
-// Backed by a `shallowRef`, like the real `ComfyApp`, so a test can install the
-// graph after the composable exists and have its watchers see it.
 const mockApp: { rootGraph?: Partial<LGraph> } = await vi.hoisted(async () => {
   const { shallowRef } = await import('vue')
   const graph = shallowRef<Partial<LGraph> | undefined>()
@@ -85,7 +83,6 @@ describe('useMissingNodes', () => {
   const mockStartFetchWorkflowPacks = vi.fn()
 
   beforeEach(() => {
-    // Default setup: pack-3 is installed, others are not
     vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
       (id) => id === 'pack-3'
     )
@@ -100,10 +97,8 @@ describe('useMissingNodes', () => {
       filterWorkflowPack: vi.fn()
     })
 
-    // Reset app.rootGraph.nodes
     mockApp.rootGraph = { nodes: [] }
 
-    // Default mock for collectAllNodes - returns empty array
     mockCollectAllNodes.mockReturnValue([])
   })
 
@@ -121,7 +116,6 @@ describe('useMissingNodes', () => {
 
       const { missingNodePacks } = useMissingNodes()
 
-      // Should only include packs that are not installed (pack-1, pack-2)
       expect(missingNodePacks.value).toHaveLength(2)
       expect(missingNodePacks.value[0].id).toBe('pack-1')
       expect(missingNodePacks.value[1].id).toBe('pack-2')
@@ -141,7 +135,6 @@ describe('useMissingNodes', () => {
         filterWorkflowPack: vi.fn()
       })
 
-      // Mock all packs as installed
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
 
       const { missingNodePacks } = useMissingNodes()
@@ -160,7 +153,6 @@ describe('useMissingNodes', () => {
         filterWorkflowPack: vi.fn()
       })
 
-      // Mock no packs as installed
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
 
       const { missingNodePacks } = useMissingNodes()
@@ -266,16 +258,12 @@ describe('useMissingNodes', () => {
 
       const { missingNodePacks } = useMissingNodes()
 
-      // Initially empty
       expect(missingNodePacks.value).toEqual([])
-
-      // Update workflow packs
 
       workflowPacksRef.value =
         mockWorkflowPacks as Partial<WorkflowPack>[] as WorkflowPack[]
       await nextTick()
 
-      // Should update missing packs (2 missing since pack-3 is installed)
       expect(missingNodePacks.value).toHaveLength(2)
     })
 
@@ -293,15 +281,12 @@ describe('useMissingNodes', () => {
 
       const { hasMissingNodes, missingNodePacks } = useMissingNodes()
 
-      // Should have missing nodes initially (2 missing since pack-3 is installed)
       expect(missingNodePacks.value).toHaveLength(2)
       expect(hasMissingNodes.value).toBe(true)
 
-      // Switch to empty workflow (simulates creating a new empty workflow)
       workflowPacksRef.value = []
       await nextTick()
 
-      // Should clear missing nodes
       expect(missingNodePacks.value).toHaveLength(0)
       expect(hasMissingNodes.value).toBe(false)
     })
@@ -389,7 +374,6 @@ describe('useMissingNodes', () => {
       const coreNode1 = createMockNode('CoreNode1', 'comfy-core', '1.2.0')
       const coreNode2 = createMockNode('CoreNode2', 'comfy-core', '1.2.0')
 
-      // Mock collectAllNodes to return only the filtered nodes (missing core nodes)
       mockCollectAllNodes.mockReturnValue([coreNode1, coreNode2])
 
       const namedNode = {
@@ -410,7 +394,6 @@ describe('useMissingNodes', () => {
     it('reports no missing core nodes instead of traversing an unready graph', () => {
       mockApp.rootGraph = undefined
       mockCollectAllNodes.mockImplementation((graph) => {
-        // Stands in for the real traversal's unconditional `graph.nodes` read.
         return [...(graph as unknown as Partial<LGraph>).nodes!]
       })
       useNodeDefStore().nodeDefsByName = {}
@@ -427,7 +410,6 @@ describe('useMissingNodes', () => {
       const node130 = createMockNode('Node130', 'comfy-core', '1.3.0')
       const nodeNoVer = createMockNode('NodeNoVer', 'comfy-core')
 
-      // Mock collectAllNodes to return these nodes
       mockCollectAllNodes.mockReturnValue([node120, node130, nodeNoVer])
 
       useNodeDefStore().nodeDefsByName = {}
@@ -443,7 +425,6 @@ describe('useMissingNodes', () => {
     it('ignores non-core nodes', () => {
       const coreNode = createMockNode('CoreNode', 'comfy-core', '1.2.0')
 
-      // Mock collectAllNodes to return only the filtered nodes (core nodes only)
       mockCollectAllNodes.mockReturnValue([coreNode])
 
       useNodeDefStore().nodeDefsByName = {}
@@ -502,7 +483,6 @@ describe('useMissingNodes', () => {
     })
 
     it('returns empty object when no core nodes are missing', () => {
-      // Mock collectAllNodes to return empty array (no missing nodes after filtering)
       mockCollectAllNodes.mockReturnValue([])
 
       useNodeDefStore().nodeDefsByName = {
@@ -553,22 +533,19 @@ describe('useMissingNodes', () => {
         '1.1.0'
       )
 
-      // Mock collectAllNodes to return all nodes including subgraph nodes
       mockCollectAllNodes.mockReturnValue([
         mainNode,
         subgraphNode1,
         subgraphNode2
       ])
 
-      // Mock none of the nodes as registered
       useNodeDefStore().nodeDefsByName = {}
 
       const { missingCoreNodes } = useMissingNodes()
 
-      // Should detect all 3 nodes as missing
-      expect(Object.keys(missingCoreNodes.value)).toHaveLength(2) // 2 versions: 1.0.0, 1.1.0
-      expect(missingCoreNodes.value['1.0.0']).toHaveLength(2) // MainNode + SubgraphNode1
-      expect(missingCoreNodes.value['1.1.0']).toHaveLength(1) // SubgraphNode2
+      expect(Object.keys(missingCoreNodes.value)).toHaveLength(2)
+      expect(missingCoreNodes.value['1.0.0']).toHaveLength(2)
+      expect(missingCoreNodes.value['1.1.0']).toHaveLength(1)
     })
 
     it('calls collectAllNodes with the app graph and filter function', () => {
@@ -576,7 +553,6 @@ describe('useMissingNodes', () => {
       mockApp.rootGraph = mockGraph
 
       const { missingCoreNodes } = useMissingNodes()
-      // Access the computed to trigger the function
       void missingCoreNodes.value
 
       expect(mockCollectAllNodes).toHaveBeenCalledWith(

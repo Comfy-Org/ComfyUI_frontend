@@ -56,9 +56,6 @@ const {
   isDraggable?: boolean
   hiddenFavoriteIndicator?: boolean
   showNodeName?: boolean
-  /**
-   * Whether to show the empty state slot when there are no widgets.
-   */
   enableEmptyState?: boolean
   tooltip?: string
 }>()

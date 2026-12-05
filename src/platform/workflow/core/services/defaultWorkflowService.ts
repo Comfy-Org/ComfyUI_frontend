@@ -75,11 +75,6 @@ async function fetchDefaultWorkflow(): Promise<ComfyWorkflowJSON | null> {
   }
 }
 
-/**
- * Loads the backend's default workflow, if it serves one. Requests it at most
- * once per page load and never rejects: every failure resolves to the bundled
- * default.
- */
 export function initDefaultWorkflow(): Promise<void> {
   if (usesLegacyDefaultGraph()) return Promise.resolve()
   prefetch ??= fetchDefaultWorkflow().then((workflow) => {
@@ -88,15 +83,10 @@ export function initDefaultWorkflow(): Promise<void> {
   return prefetch
 }
 
-/**
- * The backend's default workflow when one loaded, otherwise the bundled graph.
- * Always free of a document identity, so each caller mints its own.
- */
 export function getDefaultWorkflow(): ComfyWorkflowJSON {
   return asTemplate(remoteDefaultWorkflow ?? defaultGraph)
 }
 
-/** Drops the prefetched workflow so the request runs again. */
 export function resetDefaultWorkflowForTesting(): void {
   remoteDefaultWorkflow = null
   prefetch = null

@@ -20,23 +20,6 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-/**
- * Regression for "the agent says it added a node, but the canvas never shows
- * it".
- *
- * The tester's CRDT debug report showed `Connected: false` moments after the
- * complaint, with `add_node` operations present in the CRDT event log but
- * only 2 nodes in the follower's own document: the op was recorded
- * authoritatively, but the update carrying it never reached the connected
- * live canvas. This spec reproduces that shape directly: the doc host applies
- * an `add_node` op (the op enters the record) at the exact moment the
- * transport carrying it drops; the underlying websocket then reconnects (so
- * chat keeps working, matching "the agent reports it built the thing"), and
- * the host never answers the doc subscription that reconnect re-sends. The
- * follower has to notice the silence, retry the same-lineage subscribe once
- * the ack timeout expires, and land the node the agent added.
- */
-
 const WORKFLOW_ID = 'a3f6a3d2-7e3b-4b8a-9c1e-6e2a1c9f0a11'
 const THREAD_ID = 'c9b6a9c0-9b1a-4b9b-8f0e-1a2b3c4d5e6f'
 const MESSAGE_ID = '0c5b1e77-2d4a-4f9e-8b63-1a2c3d4e5001'

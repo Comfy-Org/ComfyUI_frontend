@@ -39,7 +39,6 @@ export function createTimeoutSignal(milliseconds: number): AbortSignal {
   return controller.signal
 }
 
-/** Native `signal.throwIfAborted()` is missing on Chrome < 100 and Safari < 15.4. */
 export function throwIfAborted(signal: AbortSignal | undefined): void {
   if (!signal?.aborted) return
   throw signal.reason === undefined
@@ -47,7 +46,6 @@ export function throwIfAborted(signal: AbortSignal | undefined): void {
     : signal.reason
 }
 
-/** Stops waiting on an operation whose underlying API does not accept a signal. */
 export function awaitWithAbort<T>(
   operation: Promise<T>,
   signal?: AbortSignal

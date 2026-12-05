@@ -51,26 +51,13 @@ import { ToOutputFromIoNodeLink } from './ToOutputFromIoNodeLink'
 import { ToOutputFromRerouteLink } from './ToOutputFromRerouteLink'
 import { ToOutputRenderLink } from './ToOutputRenderLink'
 
-/**
- * A Litegraph state object for the {@link LinkConnector}.
- * References are only held atomically within a function, never passed.
- * The concrete implementation may be replaced or proxied without side-effects.
- */
 interface LinkConnectorState {
-  /**
-   * The type of slot that links are being connected **to**.
-   * - When `undefined`, no operation is being performed.
-   * - A change in this property indicates the start or end of dragging links.
-   */
   connectingTo: 'input' | 'output' | undefined
   multi: boolean
-  /** When `true`, existing links are being repositioned. Otherwise, new links are being created. */
   draggingExistingLinks: boolean
-  /** When set, connecting links will all snap to this position. */
   snapLinksPos?: [number, number]
 }
 
-/** Discriminated union to simplify type narrowing. */
 type RenderLinkUnion =
   | MovingInputLink
   | MovingOutputLink
@@ -162,7 +149,6 @@ export class LinkConnector {
       ? (inputLinkId(node.graph, node.id, node.inputs.indexOf(input)) ?? null)
       : null
     if (linkId == null) {
-      // No link connected, check for a floating link
       const floatingLink = slotFloatingLinks(
         network,
         'input',
@@ -207,10 +193,7 @@ export class LinkConnector {
       const link = network.links.get(linkId)
       if (!link) return
 
-      // Special handling for links from subgraph input nodes
       if (link.origin_id === SUBGRAPH_INPUT_ID) {
-        // For subgraph input links, we need to handle them differently
-        // since they don't have a regular output node
         const subgraphInput = network.inputNode?.slots[link.origin_slot]
         if (!subgraphInput) {
           console.warn(
@@ -230,9 +213,6 @@ export class LinkConnector {
             link
           )
 
-          // Note: We don't dispatch the before-move-input event for subgraph input links
-          // as the event type doesn't support ToInputFromIoNodeLink
-
           renderLinks.push(renderLink)
 
           this.listenUntilReset('input-moved', () => {
@@ -250,7 +230,6 @@ export class LinkConnector {
         link._dragging = true
         inputLinks.push(link)
       } else {
-        // Regular node links
         try {
           const reroute = network.getReroute(link.parentId)
           const renderLink = new MovingInputLink(
@@ -307,7 +286,6 @@ export class LinkConnector {
 
     const { state, renderLinks } = this
 
-    // Floating links
     for (const floatingLink of slotFloatingLinks(
       network,
       'output',
@@ -346,7 +324,6 @@ export class LinkConnector {
       }
     }
 
-    // Normal links
     if (node.graph) {
       for (const link of outputLinks(
         node.graph,
@@ -859,7 +836,6 @@ export class LinkConnector {
     })
     if (!mayContinue) return
 
-    // Connecting to input
     if (this.state.connectingTo === 'input') {
       if (this.renderLinks.length !== 1) {
         console.error(
@@ -883,7 +859,6 @@ export class LinkConnector {
     }
   }
 
-  /** Resolves once: connecting a link re-anchors its chain, changing membership. */
   private _resolveOutputDrop(reroute: Reroute) {
     const result = reroute.findSourceOutput()
     if (!result) return
@@ -898,7 +873,6 @@ export class LinkConnector {
     return { node, output, links }
   }
 
-  /** @internal Temporary workaround - requires refactor. */
   _connectOutputToReroute(reroute: Reroute, renderLink: RenderLinkUnion): void {
     const results = reroute.findTargetInputs()
     if (!results?.length) return
@@ -911,14 +885,12 @@ export class LinkConnector {
 
     const originalReroutes = maybeReroutes.slice(0, -1).reverse()
 
-    // From reroute to reroute
     if (renderLink instanceof ToInputRenderLink) {
       const { node, fromSlotIndex } = renderLink
 
       reroute.setFloatingLinkOrigin(node, fromSlotIndex)
     }
 
-    // Filter before any connections are re-created
     const filtered = results.filter(
       (result) =>
         renderLink.toType === 'input' &&
@@ -948,7 +920,6 @@ export class LinkConnector {
       (link: RenderLink) => !!link.disconnectOnDrop
     ).forEach((link) => (link as { disconnect(): void }).disconnect())
     if (this.renderLinks.length === 0) return
-    // For external event only.
     const mayContinue = this.events.dispatch('dropped-on-canvas', event)
     if (!mayContinue) return
 
@@ -984,13 +955,10 @@ export class LinkConnector {
     const mayContinue = this.events.dispatch('dropped-on-node', { node, event })
     if (!mayContinue) return
 
-    // Assume all links are the same type, disallow loopback
     const firstLink = this.renderLinks.at(0)
     if (!firstLink) return
 
-    // Use a single type check before looping; ensures all dropped links go to the same slot
     if (connectingTo === 'output') {
-      // Dropping new output link
       const output = node.findOutputByType(firstLink.fromSlot.type)?.slot
       if (output === undefined) {
         console.warn(
@@ -1001,7 +969,6 @@ export class LinkConnector {
 
       this._dropOnOutput(node, output)
     } else if (connectingTo === 'input') {
-      // Dropping new input link
       const input = node.findInputByType(firstLink.fromSlot.type)?.slot
       if (input === undefined) {
         console.warn(
@@ -1014,7 +981,6 @@ export class LinkConnector {
     }
   }
 
-  /** @returns `true` if at least one link accepted {@link input}. */
   private _dropOnInput(node: LGraphNode, input: INodeInputSlot): boolean {
     let connected = false
     for (const link of this.renderLinks) {
@@ -1040,7 +1006,6 @@ export class LinkConnector {
             scope,
             link.link.id
           )
-          // Reconnect link without reroutes
           const reconnected = link.outputNode.connectSlots(
             link.outputSlot,
             link.inputNode,
@@ -1104,7 +1069,6 @@ export class LinkConnector {
     return false
   }
 
-  /** Sets connecting_links, used by some extensions still. */
   private _setLegacyLinks(fromSlotIsInput: boolean): void {
     const links = this.renderLinks.map((link) => {
       const input = fromSlotIsInput ? (link.fromSlot as INodeInputSlot) : null
@@ -1200,7 +1164,6 @@ export class LinkConnector {
   }
 }
 
-/** Validates that a single {@link RenderLink} can be dropped on the specified reroute. */
 function canConnectInputLinkToReroute(
   link:
     | ToInputRenderLink
@@ -1215,18 +1178,14 @@ function canConnectInputLinkToReroute(
 
   if (
     !link.canConnectToInput(inputNode, input) ||
-    // Would result in no change
     fromReroute?.id === reroute.id ||
-    // Cannot connect from child to parent reroute
     fromReroute?.getReroutes()?.includes(reroute)
   ) {
     return false
   }
 
-  // Would result in no change
   if (link instanceof ToInputRenderLink) {
     if (reroute.parentId == null) {
-      // Link would make no change - output to reroute
       if (reroute.firstLink?.hasOrigin(link.node.id, link.fromSlotIndex))
         return false
     } else if (link.fromReroute?.id === reroute.parentId) {

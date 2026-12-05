@@ -12,7 +12,6 @@ function hasPackId(nodeType: MissingNodeType): boolean {
   return typeof nodeType !== 'string' && Boolean(nodeType.cnrId)
 }
 
-/** Whether to offer a custom deployment for the missing nodes, and how to set one up. */
 export function useCustomDeploymentSetup() {
   const { offer } = useMissingNodeDeploymentOffer()
   const pickStore = useDeploymentPickStore()

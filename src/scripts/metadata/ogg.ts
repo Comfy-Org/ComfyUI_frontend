@@ -7,7 +7,6 @@ import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const NULL = '\0'
 
-/** Extracts the JSON text from a `<key>={...}` Vorbis comment ending at a null byte. */
 function readVorbisCommentJson(header: string, key: string) {
   const commentStart = header.indexOf(`${key}={`)
   if (commentStart === -1) return undefined

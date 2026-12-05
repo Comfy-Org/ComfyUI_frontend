@@ -19,23 +19,6 @@ import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { ComfyDialog } from '@/scripts/ui'
 import { $el } from '@/scripts/ui/utils'
 
-// Adds the ability to save and add multiple nodes as a template
-// To save:
-// Select multiple nodes (ctrl + drag to select a region or ctrl+click individual nodes)
-// Right click the canvas
-// Save Node Template -> give it a name
-//
-// To add:
-// Right click the canvas
-// Node templates -> click the one to add
-//
-// To delete/rename:
-// Right click the canvas
-// Node templates -> Manage
-//
-// To rearrange:
-// Open the manage dialog and Drag and drop elements using the "Name:" label as handle
-
 const id = 'Comfy.NodeTemplates'
 const file = 'comfy.templates.json'
 
@@ -197,13 +180,12 @@ class ManageTemplates extends ComfyDialog {
       return
     }
 
-    const json = JSON.stringify({ templates: this.templates }, null, 2) // convert the data to a JSON string
+    const json = JSON.stringify({ templates: this.templates }, null, 2)
     const blob = new Blob([json], { type: 'application/json' })
     downloadBlob('node_templates.json', blob)
   }
 
   override show() {
-    // Show list of template names + delete button
     super.show(
       $el(
         'div',
@@ -239,7 +221,6 @@ class ManageTemplates extends ComfyDialog {
                   row.style.border = '1px dashed transparent'
                   row.removeAttribute('draggable')
 
-                  // rearrange the elements
                   this.element
                     .querySelectorAll<HTMLElement>('.templateManagerRow')
                     .forEach((el, i) => {
@@ -285,7 +266,6 @@ class ManageTemplates extends ComfyDialog {
                       cursor: 'grab'
                     },
                     onmousedown: (e: MouseEvent) => {
-                      // enable dragging only from the label
                       const label = e.currentTarget
                       if (
                         e.target instanceof HTMLLabelElement &&
@@ -342,7 +322,7 @@ class ManageTemplates extends ComfyDialog {
                       fontWeight: 'normal'
                     },
                     onclick: () => {
-                      const json = JSON.stringify({ templates: [t] }, null, 2) // convert the data to a JSON string
+                      const json = JSON.stringify({ templates: [t] }, null, 2)
                       const blob = new Blob([json], {
                         type: 'application/json'
                       })
@@ -367,7 +347,6 @@ class ManageTemplates extends ComfyDialog {
                       item.remove()
                       this.templates.splice(Number(item.dataset.id), 1)
                       void this.store()
-                      // update the rows index, setTimeout ensures that the list is updated
                       setTimeout(() => {
                         this.element
                           .querySelectorAll<HTMLElement>('.templateManagerRow')

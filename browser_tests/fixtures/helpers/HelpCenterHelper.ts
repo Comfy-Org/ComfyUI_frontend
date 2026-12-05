@@ -57,10 +57,6 @@ export class HelpCenterHelper {
     await this.button.click()
   }
 
-  /**
-   * Mock the Comfy release API so the help center gets a deterministic
-   * list of releases. Empty array is used when `releases` is omitted.
-   */
   async mockReleases(releases: ReleaseNote[] = []): Promise<void> {
     await this.page.route('**/releases**', async (route: Route) => {
       const url = route.request().url()
@@ -79,7 +75,6 @@ export class HelpCenterHelper {
     })
   }
 
-  /** Keeps the support form opened by Contact Support from loading the real portal. */
   async stubSupportPage(): Promise<void> {
     await this.page
       .context()
@@ -92,10 +87,6 @@ export class HelpCenterHelper {
       )
   }
 
-  /**
-   * Intercept the docs.comfy.org changelog / guide pages so new tabs opened
-   * by help center actions don't hit the real site during tests.
-   */
   async stubDocsPage(): Promise<void> {
     await this.page
       .context()
@@ -108,10 +99,6 @@ export class HelpCenterHelper {
       )
   }
 
-  /**
-   * Intercept outbound static URLs (discord, github, ...) so new tabs
-   * opened by help center actions don't navigate to the real sites.
-   */
   async stubExternalPages(): Promise<void> {
     for (const pattern of [
       'https://comfy.org/**',
@@ -129,18 +116,6 @@ export class HelpCenterHelper {
   }
 }
 
-/**
- * Arms the `popup` listener, runs the action that triggers `window.open`,
- * then waits for the popup's initial navigation to commit so `popup.url()`
- * doesn't race and return `about:blank`. Returns a parsed `URL` and closes
- * the popup.
- *
- * @example
- * ```ts
- * const url = await waitForPopup(page, () => button.click())
- * expect(url.hostname).toBe('example.com')
- * ```
- */
 export async function waitForPopup(
   page: Page,
   action: () => Promise<void>
@@ -168,11 +143,6 @@ export function createMockRelease(
   }
 }
 
-/**
- * Extends the main comfyPageFixture so that depending on `helpCenter`
- * automatically boots the full Comfy app (via the underlying comfyPage
- * fixture's setup). Tests only need to destructure `helpCenter`.
- */
 export const helpCenterFixture = comfyPageFixture.extend<{
   helpCenter: HelpCenterHelper
 }>({

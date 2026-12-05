@@ -1,12 +1,3 @@
-/**
- * What every billing transport does identically, regardless of how the
- * request is credentialed: hold one timeout budget over the whole exchange,
- * send the request, and shape any answer into a `BillingHttpResponse`.
- *
- * Only the credential differs between transports, so only the credential
- * lives in them; keeping the budget and the response shaping here is what
- * lets a bearer-token host and a cookie host report the same failures.
- */
 import type {
   BillingHttpResponse,
   BillingRequest,
@@ -40,7 +31,6 @@ export interface BillingExchange {
   readonly fetchImpl: typeof fetch
   readonly url: string
   readonly signal: AbortSignal
-  /** Merged over the headers the request itself implies. */
   readonly headers?: Record<string, string>
   readonly credentials?: RequestCredentials
 }
@@ -49,7 +39,6 @@ export async function exchangeBillingRequest(
   request: BillingRequest,
   exchange: BillingExchange
 ): Promise<BillingResult<BillingHttpResponse>> {
-  // Called detached: the browser's fetch refuses any receiver but its global.
   const { fetchImpl, url, signal, headers, credentials } = exchange
   let response: Response
   try {
@@ -100,7 +89,6 @@ async function shapeResponse(
   }
 }
 
-/** A body that is absent, empty, or not JSON reaches callers as undefined. */
 async function readBody(response: Response): Promise<unknown> {
   const text = await response.text()
   if (text === '') return undefined

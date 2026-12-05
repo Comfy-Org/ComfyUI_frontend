@@ -46,8 +46,6 @@ describe('templateRankingStore', () => {
       const threeYearsAgo = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000)
         .toISOString()
         .split('T')[0]
-      // curation = neutral 0.5, freshness = 0.1 (old date), usage = 0
-      // score = 0 * 0.5 + 0.5 * 0.3 + 0.1 * 0.2 = 0.17
       expect(
         store.computeDefaultScore(threeYearsAgo, undefined, 0)
       ).toBeCloseTo(0.17, 2)

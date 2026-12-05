@@ -14,7 +14,6 @@ function snapTo(value: number, grid: number, rounding: Rounding = 'round') {
 
 export const GROUP_RESIZE_REACH = 10
 
-/** Returns the corner of `rect` whose resize handle contains the point, if any. */
 export function resizeCornerAt(
   [left, top, width, height]: ReadOnlyRect,
   x: number,
@@ -37,17 +36,14 @@ export function resizeCornerAt(
   return west ? 'SW' : 'SE'
 }
 
-/** True for corners on the left edge (SW, NW), which move the x-origin when dragged. */
 export function hasWestEdge(corner: CompassCorners): boolean {
   return corner === 'SW' || corner === 'NW'
 }
 
-/** True for corners on the top edge (NE, NW), which move the y-origin when dragged. */
 export function hasNorthEdge(corner: CompassCorners): boolean {
   return corner === 'NE' || corner === 'NW'
 }
 
-/** Resizes `start` by dragging `corner`, keeping the opposite corner fixed; with a grid, snaps a dragged west or north edge to the grid and rounds a dragged east or south size. */
 export function resizeFromCorner(
   start: Bounds,
   corner: CompassCorners,
@@ -78,7 +74,6 @@ export function resizeFromCorner(
   }
 }
 
-/** Grows `box` to the minimum size, keeping the edges opposite `corner` in place. */
 export function clampToMinimum(
   box: Bounds,
   corner: CompassCorners,
@@ -96,15 +91,12 @@ export function clampToMinimum(
 }
 
 export interface ResizeBoxOptions {
-  /** The minimum size at a given width, for content that reflows. */
   minAt: (width: number) => Size2D
   grid?: number
   sizeRounding?: Rounding
-  /** Snaps the resized box, honouring `min`; omit to leave it unsnapped. */
   snap?: (box: Bounds, min: Size2D) => Bounds
 }
 
-/** Resizes `start` by dragging `corner` by `delta`: grid, then snap, then the minimum size, keeping the opposite edges fixed. */
 export function resizeBox(
   start: Bounds,
   corner: CompassCorners,

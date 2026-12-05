@@ -1,9 +1,3 @@
-/**
- * The contract every billing reader inherits from `createScopedReader`, proved
- * once against each reader that is built on it rather than five times over.
- * A reader's own test file keeps what only that reader does: its route, its
- * decoder, its projection, and the cache or invalidation it owns.
- */
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
@@ -60,7 +54,6 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
   }
 }
 
-/** A transport whose every answer waits on a gate this test opens. */
 function gatedTransport(answer: BillingResult<BillingHttpResponse>) {
   let release = () => {}
   const gate = new Promise<void>((resolve) => {
@@ -207,7 +200,6 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
 
 interface ReaderUnderTest {
   readonly read: () => Promise<BillingResult<unknown>>
-  /** A read that reaches the transport even for a reader that paces itself. */
   readonly refetch: () => Promise<BillingResult<unknown>>
   readonly getSnapshot: () => unknown
   readonly dispose: () => void
@@ -220,11 +212,8 @@ interface ScopedReaderOptions {
 
 interface ReaderCase {
   readonly name: string
-  /** A 2xx body this reader's decoder accepts. */
   readonly body: unknown
-  /** A 2xx body this reader's decoder must reject. */
   readonly malformedBody: unknown
-  /** True for a reader that may serve a cached answer instead of asking. */
   readonly paced: boolean
   readonly create: (options: ScopedReaderOptions) => ReaderUnderTest
 }
@@ -302,7 +291,6 @@ const CASES: readonly ReaderCase[] = [
   }
 ]
 
-/** Readers that publish no cache to serve, so every read reaches the transport. */
 const UNPACED = CASES.filter((readerCase) => !readerCase.paced)
 
 describe('the scope fence every billing reader inherits', () => {
@@ -375,8 +363,6 @@ describe('the scope fence every billing reader inherits', () => {
     }
   )
 
-  // Disposal short-circuits the same guard for every reader, so one stands in
-  // for all five rather than crossing the trigger with the reader dimension.
   it('reports SUPERSEDED when a failure lands after dispose', async () => {
     const { scopeSource } = fakeSession()
     const { transport, release } = gatedTransport(httpStatus(500))
@@ -425,8 +411,6 @@ describe('the scope fence every billing reader inherits', () => {
 
       host.moveToTeam()
 
-      // Showing one workspace's billing state under another's name is the
-      // failure this guards; a stale answer is worse than none.
       expect(reader.getSnapshot()).toBeUndefined()
     }
   )
@@ -513,16 +497,11 @@ describe('what a settled read does to the published snapshot', () => {
       await reader.read()
       const result = await reader.refetch()
 
-      // The cache exists to survive a failure, not to skip a read: a transient
-      // outage leaves the answer stale rather than blanking it.
       expect(result).toEqual({ status: 'error', code: 'REQUEST_FAILED' })
       expect(reader.getSnapshot()).toBeDefined()
     }
   )
 
-  // Capabilities is excluded because it paces itself: a second read inside the
-  // server-declared lifetime is served from the cache by design, which its own
-  // test file covers.
   it.for(UNPACED)(
     'requests again on a later read rather than serving the cache, for $name',
     async (readerCase) => {
@@ -554,10 +533,6 @@ describe('what a settled read does to the published snapshot', () => {
   })
 })
 
-/**
- * One reader stands in for all five here: the sharing and release path is the
- * skeleton's alone, and these assertions need a concrete snapshot to read.
- */
 describe('sharing one request per scope', () => {
   it('serves concurrent readers of one scope from a single request', async () => {
     const { scopeSource } = fakeSession()

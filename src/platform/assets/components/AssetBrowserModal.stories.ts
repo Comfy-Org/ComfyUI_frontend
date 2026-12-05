@@ -7,7 +7,6 @@ import {
   mockAssets
 } from '@/platform/assets/fixtures/ui-mock-assets'
 
-// Story arguments interface
 interface StoryArgs {
   nodeType: string
   inputName: string
@@ -46,7 +45,6 @@ const meta: Meta<StoryArgs> = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// Modal Layout Stories
 export const Default: Story = {
   args: {
     nodeType: 'CheckpointLoaderSimple',
@@ -57,9 +55,7 @@ export const Default: Story = {
   render: (args) => ({
     components: { AssetBrowserModal },
     setup() {
-      const onAssetSelect = (_asset: AssetDisplayItem) => {
-        // Asset selection handler for story
-      }
+      const onAssetSelect = (_asset: AssetDisplayItem) => {}
       const onClose = () => {}
 
       return {
@@ -84,7 +80,6 @@ export const Default: Story = {
   })
 }
 
-// Story demonstrating single asset type (auto-hides left panel)
 export const SingleAssetType: Story = {
   args: {
     nodeType: 'CheckpointLoaderSimple',
@@ -95,14 +90,9 @@ export const SingleAssetType: Story = {
   render: (args) => ({
     components: { AssetBrowserModal },
     setup() {
-      const onAssetSelect = (_asset: AssetDisplayItem) => {
-        // Asset selection handler for story
-      }
-      const onClose = () => {
-        // Modal close handler for story
-      }
+      const onAssetSelect = (_asset: AssetDisplayItem) => {}
+      const onClose = () => {}
 
-      // Create assets with only one type (checkpoints)
       const singleTypeAssets = createMockAssets(15).map((asset) => ({
         ...asset,
         type: 'checkpoint'
@@ -133,7 +123,6 @@ export const SingleAssetType: Story = {
   }
 }
 
-// Story with left panel explicitly hidden
 export const NoLeftPanel: Story = {
   args: {
     nodeType: 'CheckpointLoaderSimple',
@@ -144,12 +133,8 @@ export const NoLeftPanel: Story = {
   render: (args) => ({
     components: { AssetBrowserModal },
     setup() {
-      const onAssetSelect = (_asset: AssetDisplayItem) => {
-        // Asset selection handler for story
-      }
-      const onClose = () => {
-        // Modal close handler for story
-      }
+      const onAssetSelect = (_asset: AssetDisplayItem) => {}
+      const onClose = () => {}
 
       return { ...args, onAssetSelect, onClose, assets: mockAssets }
     },

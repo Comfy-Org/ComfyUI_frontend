@@ -14,7 +14,6 @@ describe('useSettingSearch', () => {
   let mockSettings: Record<string, SettingParams>
 
   beforeEach(() => {
-    // Mock settings data
     mockSettings = {
       'Category.Setting1': {
         id: 'Category.Setting1' as SettingParams['id'],
@@ -55,11 +54,9 @@ describe('useSettingSearch', () => {
       }
     }
 
-    // Mock setting store
     mockSettingStore = useSettingStore()
     mockSettingStore.settingsById = mockSettings
 
-    // Mock st function to return fallback value
     vi.mocked(st).mockImplementation((_: string, fallback: string) => fallback)
   })
 
@@ -92,15 +89,12 @@ describe('useSettingSearch', () => {
     it('inSearch computed property works correctly', () => {
       const search = useSettingSearch()
 
-      // Empty query, not in search
       expect(search.inSearch.value).toBe(false)
 
-      // Has query but search in progress
       search.searchQuery.value = 'test'
       search.searchInProgress.value = true
       expect(search.inSearch.value).toBe(false)
 
-      // Has query and search complete
       search.searchInProgress.value = false
       expect(search.inSearch.value).toBe(true)
     })
@@ -108,10 +102,8 @@ describe('useSettingSearch', () => {
     it('searchResultsCategories computed property works correctly', () => {
       const search = useSettingSearch()
 
-      // No results
       expect(search.searchResultsCategories.value).toEqual(new Set())
 
-      // Add some filtered results
       search.filteredSettingIds.value = ['Category.Setting1', 'Other.Setting3']
       expect(search.searchResultsCategories.value).toEqual(
         new Set(['Category', 'Other'])
@@ -219,10 +211,8 @@ describe('useSettingSearch', () => {
     it('includes all visible settings in comprehensive search', () => {
       const search = useSettingSearch()
 
-      // Search for a partial match that should include multiple settings
       search.handleSearch('setting')
 
-      // Should find all visible settings (not hidden/deprecated)
       expect(search.filteredSettingIds.value.length).toBeGreaterThan(0)
       expect(search.filteredSettingIds.value).toEqual(
         expect.arrayContaining([
@@ -236,7 +226,6 @@ describe('useSettingSearch', () => {
     it('uses translated categories for search', () => {
       const search = useSettingSearch()
 
-      // Mock st to return translated category names
       vi.mocked(st).mockImplementation((key: string, fallback: string) => {
         if (key === 'settingsCategories.Category') {
           return 'Translated Category'
@@ -312,8 +301,6 @@ describe('useSettingSearch', () => {
     })
 
     it('returns results from all categories when searching cross-category term', () => {
-      // Simulates the "badge" scenario: same term matches settings in
-      // multiple categories (e.g. LiteGraph and Comfy)
       mockSettings['LiteGraph.BadgeSetting'] = {
         id: 'LiteGraph.BadgeSetting' as SettingParams['id'],
         name: 'Node source badge mode',
@@ -337,7 +324,6 @@ describe('useSettingSearch', () => {
       )
       expect(search.filteredSettingIds.value).toContain('Comfy.BadgeSetting')
 
-      // getSearchResults(null) should return both categories' results
       const results = search.getSearchResults(null)
       const labels = results.map((g) => g.label)
       expect(labels).toContain('Node')
@@ -356,7 +342,6 @@ describe('useSettingSearch', () => {
     it('handles multiple settings in same subcategory', () => {
       const search = useSettingSearch()
 
-      // Add another setting to Basic subcategory
       mockSettings['Category.Setting4'] = {
         id: 'Category.Setting4' as SettingParams['id'],
         name: 'Setting Four',
@@ -482,7 +467,6 @@ describe('useSettingSearch', () => {
     it('handles special characters in search query', () => {
       const search = useSettingSearch()
 
-      // Search for part of the ID that contains a dot
       search.handleSearch('category.setting')
 
       expect(search.filteredSettingIds.value).toContain('Category.Setting1')

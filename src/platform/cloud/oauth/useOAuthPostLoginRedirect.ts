@@ -13,11 +13,6 @@ type OAuthResumeResult =
   | { kind: 'resumed' }
   | { kind: 'error'; message: string }
 
-/**
- * Post-login OAuth resume. If the current login flow originated from an OAuth
- * authorize request, establishes the Cloud session cookie and navigates to the
- * consent route. Used by both `CloudLoginView` and `CloudSignupView`.
- */
 export function useOAuthPostLoginRedirect() {
   const router = useRouter()
   const sessionCookie = useSessionCookie()

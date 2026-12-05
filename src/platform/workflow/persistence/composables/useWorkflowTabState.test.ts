@@ -104,7 +104,6 @@ describe('useWorkflowTabState', () => {
 
       setOpenPaths(['workflows/test.json'], 0)
 
-      // Simulate re-reading (same workspace, same clientId)
       const result = getOpenPaths()
       expect(result).not.toBeNull()
       expect(result!.paths).toEqual(['workflows/test.json'])

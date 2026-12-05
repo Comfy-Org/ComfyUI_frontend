@@ -143,8 +143,6 @@ function renderComponent(props: Record<string, unknown> = {}) {
       plugins: [i18n],
       components: { Button },
       stubs: {
-        // Clicking moves the v-model selection to a different stop ($200) so
-        // tests can move off the current stop.
         CreditSlider: {
           template:
             '<button data-testid="team-slider" @click="$emit(\'update:modelValue\', 200)" />',
@@ -613,8 +611,6 @@ describe('UnifiedPricingTable team plan CTA', () => {
 
     const { emitted } = renderComponent({ initialPlanMode: 'team' })
 
-    // The subscription is monthly; the default view is yearly, so the same stop
-    // on the other cycle is a change, not the current plan.
     const cta = screen.getByRole('button', { name: 'Change plan' })
     expect(cta).toBeEnabled()
     await user.click(cta)
@@ -914,8 +910,6 @@ describe('UnifiedPricingTable outside Cloud', () => {
   })
 })
 
-// GET /api/billing/plans on testcloud, 2026-09-25. credits_cents is the grant in
-// USD cents, not a credit count.
 const TESTCLOUD_CATALOG: Plan[] = [
   apiPlan('STANDARD', 'MONTHLY', 1_991, 2_000),
   apiPlan('STANDARD', 'ANNUAL', 23_887, 19_200),

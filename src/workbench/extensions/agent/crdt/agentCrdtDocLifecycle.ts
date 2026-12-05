@@ -17,39 +17,10 @@ import {
   retryableDocSubscribeRefusalTelemetryCode
 } from './docFrameCodes'
 
-// FE-1902: the doc id is otherwise held only in memory (set on turn ack), so a
-// panel remount loses the binding until the NEXT turn ack. Persist it per-tab
-// in sessionStorage so an in-page remount can rebind immediately. A full page
-// reload deliberately does NOT rebind (see the nonce below): it mints a new
-// nonce, refuses the pre-reload record, and waits for the next turn ack.
-//
-// FEC-5: a bare `docId` string has no owner and no lifetime, so it survives
-// (a) a workflow switch in the same browser tab - the NEXT panel mount rebinds
-// to whichever workflow last confirmed a subscribe, not necessarily the one
-// about to become active - and (b) a browser-tab duplication, which clones
-// sessionStorage verbatim into a second tab that never subscribed to that doc
-// at all. Neither case can be caught by re-checking `workflowId`, because the
-// whole reason a rebind is attempted is that the caller does NOT yet know
-// which workflow it's asking about. Instead the persisted record carries (1)
-// a per-page-load session nonce, so a value only ever rebinds within the
-// SAME top-level navigation that wrote it - a duplicated tab gets a fresh
-// nonce and its inherited record is refused - and (2) a short expiry that
-// slides while the doc keeps delivering frames, so a tab left idle past the
-// window a doc realistically stays relevant is refused rather than trusted
-// indefinitely. (1) closes case (b). Case (a) happens inside one page load,
-// so the nonce cannot see it; it is only BOUNDED by (2), not closed. The
-// `fec-docid-1` reproducer tracks the remaining same-tab window.
 const DOC_ID_SESSION_KEY = 'Comfy.Agent.CrdtDocId'
 const DOC_ID_TTL_MS = 5 * 60 * 1000
-// Re-stamp the expiry on doc traffic at most this often, so a busy channel
-// does not turn every frame into a sessionStorage write.
 const DOC_ID_REFRESH_INTERVAL_MS = DOC_ID_TTL_MS / 2
 
-// FE-1901 (poc-2): a `doc_subscribed {ok:false}` is a SERVER refusal - e.g.
-// the subscribe raced the doc-host before the turn ack minted the doc. The
-// bridge's transport-level reconcile can never repair it: the frame WAS
-// delivered, so intent already equals reality. Retry the subscribe itself
-// with bounded exponential backoff while the desired doc is unchanged.
 const SUBSCRIBE_RETRY_BASE_MS = 500
 const SUBSCRIBE_RETRY_MAX_ATTEMPTS = 6
 
@@ -64,8 +35,6 @@ function isNotifyingPermanentRefusalCode(
   return !SILENT_PERMANENT_REFUSAL_CODES.has(code)
 }
 
-// The third unanswered attempt is terminal: frames at 0 s, 15 s and 30 s,
-// give-up at 45 s. Silent attempts also count into the shared refusal budget.
 export const SUBSCRIBE_ACK_MAX_TIMEOUTS = 3
 
 const pageSessionNonce = once(createUuidv4)
@@ -117,61 +86,20 @@ function clearPersistedDocId(): void {
 export class AgentCrdtDocLifecycle {
   private subscribeRetryTimer: ReturnType<typeof setTimeout> | null = null
   private subscribeRetryAttempt = 0
-  // The recency heartbeat: armed only while a subscribe is CONFIRMED (bound +
-  // healthy by definition), slid forward by every doc-scoped frame, cancelled
-  // by the same lifecycle exits as the subscribe retry. The probe is
-  // `resubscribe()` (not `reconcile()`, which no-ops while intent equals
-  // reality - and a stale channel's intent DOES equal reality). Within one
-  // catch-up-gap episode (see `usedCatchUpGrace`), only the first confirmed
-  // subscribe arms SUBSCRIBE_CATCHUP_GRACE_MS instead of the full budget;
-  // every later confirm in the same episode, and every re-arm on live
-  // traffic or on the probe firing, uses the full budget.
   private staleProbeTimer: ReturnType<typeof setTimeout> | null = null
-  // Armed by every subscribe frame that leaves the transport, disarmed by its
-  // answer (confirm or refusal). Expiry is the third outcome the bridge cannot
-  // see: the frame was delivered, intent equals reality, and nothing answers.
   private ackTimer: ReturnType<typeof setTimeout> | null = null
   private ackTimeouts = 0
-  // Latched after the silent budget is spent so neither the recency probe nor
-  // a status-frame reconcile can turn the bounded retry into an unbounded one.
-  // Released only by a lifecycle edge: confirm, reconnect, retarget.
   private gaveUp = false
   private recoverableGiveUpReason: Extract<
     SubscribeGiveUpReason,
     'retry_exhausted' | 'timeout'
   > | null = null
   private lastReportedRecoverableWorkflowId: string | null = null
-  // The workflow id last notified (reportError + onGaveUp) for a permanent
-  // refusal. A reconnect to the SAME workflow answered with the SAME
-  // permanent code is one unchanged fact, not a new one - re-arm only when
-  // the target or lineage changes, the tab activity changes, or a subscribe
-  // actually succeeds (`onSubscribeConfirmed`), never on a bare reconnect
-  // that never recovers. See `resetNotifiedGiveUp`.
   private lastNotifiedGiveUpWorkflowId: string | null = null
-  // Stale-ack race: an ack-timeout resubscribe can leave the OLDER attempt
-  // still outstanding at the doc-host while a NEWER one (sent on the same
-  // lineage) confirms first. A confirm and a refusal can never
-  // both be the answer to the SAME subscribe, so once this is true, any
-  // refusal that arrives before another subscribe is sent cannot
-  // be answering the one that just confirmed - it must be the older
-  // attempt's late answer unless it invalidates the active subscription.
-  // `onSubscribeRefused` discards late answers instead of
-  // tearing down the confirm's own probe/latch. Cleared by the next actual
-  // send (`onSubscribeSent`), which starts a fresh round.
   private confirmedSinceLastSend = false
-  // FEC-5: `Date.now()` of the last persisted-record write by this instance.
-  // A confirmed subscribe always writes; doc-scoped frames re-stamp the expiry
-  // no more often than DOC_ID_REFRESH_INTERVAL_MS, so a doc that keeps
-  // delivering frames keeps its rebind window instead of lapsing mid-session.
   private lastPersistedAt = 0
-  // Diagnostics for a recoverable give-up: the last retryable refusal code
-  // and when the document last confirmed, so a report can tell an idle
-  // credential expiry from a refusal loop on a fresh subscribe.
   private lastRetryableRefusalCode: string | null = null
   private lastConfirmedAt: number | null = null
-  // PM-1405: caps the fast catch-up probe to one shot per gap episode. Set on
-  // the first confirmed subscribe of an episode, cleared when real content
-  // arrives (the episode is over) or the episode restarts (bind/reconnect).
   private usedCatchUpGrace = false
   private socketClosed = false
   private silenceReconnectSpent = false
@@ -215,7 +143,6 @@ export class AgentCrdtDocLifecycle {
     return this.confirmedSinceLastSend && !invalidatesConfirmedSubscribe(code)
   }
 
-  /** Returns whether this refusal newly triggered a give-up notification. */
   onSubscribeRefused(code?: string): boolean {
     if (this.isLateSubscribeRefusal(code)) return false
     this.confirmedSinceLastSend = false
@@ -251,7 +178,6 @@ export class AgentCrdtDocLifecycle {
     this.recoverableGiveUpReason = null
   }
 
-  /** Drops the pending ack and probe while a socket reconnect answers the refusal. */
   awaitReconnect(): void {
     this.clearAckTimer()
     this.clearStaleProbe()
@@ -287,18 +213,10 @@ export class AgentCrdtDocLifecycle {
     }, SUBSCRIBE_ACK_TIMEOUT_MS)
   }
 
-  /**
-   * A new socket is a new server-side session: every budget starts over,
-   * including the permanent-give-up latch (a redeployed host may now be
-   * readable). `lastNotifiedGiveUpWorkflowId` deliberately survives this -
-   * see `resetNotifiedGiveUp` - so a refusal that recurs for the same
-   * workflow after reconnecting doesn't re-fire the notification.
-   */
   onReconnected(): void {
     this.resetForNewAttempt()
   }
 
-  /** Parks every timer until `onReconnected`. */
   onSocketClosed(): void {
     this.clearAckTimer()
     this.clearSubscribeRetry()
@@ -341,14 +259,12 @@ export class AgentCrdtDocLifecycle {
     this.resetNotifiedGiveUp()
   }
 
-  /** Starts a fresh reporting episode when the target or document lineage changes. */
   clearForNewDocument(): void {
     this.resetNotifiedGiveUp()
     this.lastRetryableRefusalCode = null
     this.lastConfirmedAt = null
   }
 
-  /** Re-reads the bound document, deferring to a retry or give-up in progress. */
   refresh(): void {
     if (this.shouldDeferSubscribe()) return
     this.resubscribeOrScheduleRetry()
@@ -364,13 +280,6 @@ export class AgentCrdtDocLifecycle {
     return false
   }
 
-  /**
-   * Lets a permanent refusal for a different episode of the same workflow
-   * id notify again. Called when the subscribed target actually changes
-   * (retarget), its lineage restarts (`doc_reset`), the tab changes activity,
-   * or it confirms (`onSubscribeConfirmed`) - never on a bare reconnect that never
-   * recovers, which keeps the same episode and the same unrecoverable fact.
-   */
   private resetNotifiedGiveUp(): void {
     this.lastNotifiedGiveUpWorkflowId = null
     this.lastReportedRecoverableWorkflowId = null
@@ -435,22 +344,12 @@ export class AgentCrdtDocLifecycle {
     }
   }
 
-  /** Returns whether this call actually notified (reportError + onGaveUp). */
   private giveUpPermanently(code: string, notify: boolean): boolean {
-    // A redelivered/duplicate refusal frame answers nothing new once the
-    // latch is already set — without this guard it would re-run the report
-    // and the caller's `onGaveUp` (toast/telemetry) a second time.
     if (this.gaveUp) return false
     this.gaveUp = true
-    // An already-armed retry from an earlier, retryable refusal must not
-    // survive the permanent latch: its callback checks only `workflowId()`,
-    // not `gaveUp`, so left alone it would still fire a resubscribe later.
     this.clearSubscribeRetry()
     if (!notify) return false
     const workflowId = this.workflowId()
-    // A reconnect that lands the same permanent code for the same workflow
-    // is one unchanged fact - only a different workflow (retarget/doc_reset,
-    // see `resetNotifiedGiveUp`) is a new one worth telling the person about.
     if (workflowId !== null && workflowId === this.lastNotifiedGiveUpWorkflowId)
       return false
     this.lastNotifiedGiveUpWorkflowId = workflowId

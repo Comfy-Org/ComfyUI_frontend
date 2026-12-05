@@ -11,7 +11,6 @@ test.describe('Viewport', { tag: ['@screenshot', '@smoke', '@canvas'] }, () => {
       'viewport/default-viewport-saved-offscreen'
     )
 
-    // Wait until all nodes are within the visible canvas area
     await expect
       .poll(
         () =>

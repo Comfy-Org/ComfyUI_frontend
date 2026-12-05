@@ -1,15 +1,3 @@
-/**
- * How sibling tabs on the same checkout hear that an operation started or
- * settled. A notice is a nudge, never state: a tab that receives one re-reads
- * the server, so a forged or stale notice can at worst cost a read. The
- * channel is scoped to one signed-in user and one workspace, like the
- * operation pointer, and a notice for any other workspace is dropped.
- *
- * BroadcastChannel where the browser has it; otherwise the `storage` event on
- * a localStorage key, which also fires only in other tabs. Feature detection
- * follows `crossTabRefresh.ts`: a present API can still refuse construction,
- * so it is probed once and the fallback used whenever it does.
- */
 export interface OperationNotice {
   readonly workspaceId: string
   readonly operationId: string
@@ -18,7 +6,6 @@ export interface OperationNotice {
 
 export interface OperationChannel {
   readonly publish: (notice: OperationNotice) => void
-  /** Hands over a sibling's notice for this workspace; returns the unsubscribe. */
   readonly subscribe: (
     listener: (notice: OperationNotice) => void
   ) => () => void
@@ -47,7 +34,6 @@ function isNotice(value: unknown): value is OperationNotice {
   )
 }
 
-/** Only a notice for the workspace this channel is scoped to reaches the listener. */
 function scopedListener(
   workspaceId: string,
   listener: (notice: OperationNotice) => void
@@ -101,7 +87,6 @@ function storageChannelOf(
   const handlers = new Set<(event: StorageEvent) => void>()
   return {
     publish: (notice) => {
-      // The event fires only when the value changes, so each notice is stamped.
       storage.setItem(
         name,
         JSON.stringify({ ...notice, at: Date.now(), nonce: Math.random() })
@@ -136,7 +121,6 @@ function localStorageOf(): Storage | undefined {
   }
 }
 
-/** Undefined where neither transport exists, such as a non-browser environment. */
 export function createOperationChannel(
   uid: string,
   workspaceId: string

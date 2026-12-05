@@ -102,7 +102,6 @@ export class Rectangle extends Float64Array {
     this[3] = value[1]
   }
 
-  // #region Property accessors
   /** The x co-ordinate of the top-left corner of this rectangle. */
   get x() {
     return this[0]
@@ -184,7 +183,6 @@ export class Rectangle extends Float64Array {
   get centreY() {
     return this[1] + this[3] * 0.5
   }
-  // #endregion Property accessors
 
   /**
    * Updates the rectangle to the values of {@link rect}.
@@ -450,10 +448,6 @@ export class Rectangle extends Float64Array {
     return [this[0], this[1], this[2], this[3]]
   }
 
-  /**
-   * Draws a debug outline of this rectangle.
-   * @internal Convenience debug/development interface; not for production use.
-   */
   _drawDebug(ctx: CanvasRenderingContext2D, colour = 'red') {
     const { strokeStyle, lineWidth } = ctx
     try {

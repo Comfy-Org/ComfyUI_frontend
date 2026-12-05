@@ -18,7 +18,6 @@ function signatureOf(event: ErrorEvent): string | undefined {
   return `${typeof errorType === 'string' ? errorType : ''}|${head}`
 }
 
-/** Drops an event after its signature reaches the per-page limit. */
 export function capRepeatedSentryEvent(
   event: ErrorEvent
 ): ErrorEvent | undefined {

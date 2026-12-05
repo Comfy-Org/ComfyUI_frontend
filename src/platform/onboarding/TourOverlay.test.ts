@@ -10,7 +10,6 @@ import TourOverlay from './TourOverlay.vue'
 import type { CoachStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
-// Stubbed so the suite covers only TourOverlay's branching and intent wiring.
 vi.mock(import('./TourSpotlight.vue'), () => ({
   default: defineComponent({
     emits: ['advance', 'back', 'skip'],

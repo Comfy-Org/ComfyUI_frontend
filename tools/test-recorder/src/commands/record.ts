@@ -62,10 +62,6 @@ export type PrCheckoutOptions = {
   allowExplicitFallback?: boolean
 }
 
-/**
- * Ctrl+D closes stdin for good, leaving every later prompt unanswerable, so
- * callers are told whether stdin survived the paste.
- */
 function readMultiline(): Promise<{ code: string; stdinOpen: boolean }> {
   return new Promise((resolve) => {
     const lines: string[] = []
@@ -86,12 +82,6 @@ function readMultiline(): Promise<{ code: string; stdinOpen: boolean }> {
   })
 }
 
-/**
- * Best-effort — offers to hand the spec to a locally installed coding-agent
- * CLI for a convention pass against docs/guidance and browser_tests' own
- * docs. Never runs without consent, and any failure here just means the
- * user keeps the untouched spec from the transform step.
- */
 async function offerAgentRefactor(
   specPath: string,
   projectRoot: string
@@ -725,7 +715,6 @@ export async function runRecord(
   }
 
   const workflows = listWorkflows(projectRoot)
-  // Hoisted so the ~150 other assets do not bury them off the top.
   const common = workflows.filter((wf) => wf === 'default')
   const rest = workflows.filter((wf) => wf !== 'default')
   const workflowOptions: {
@@ -1069,7 +1058,6 @@ export async function runRecord(
   }
 
   if (!stdinOpen) {
-    // stdin is at EOF, so prompting here would hang.
     blank()
     info([
       'Test saved. To open a PR for it, run:',

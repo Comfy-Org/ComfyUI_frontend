@@ -10,8 +10,6 @@ import { resolveRuntimeCatalogCopy } from './runtimeErrorCopy'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 import { i18n, st, t } from '@/i18n'
 
-// Resolves prompt-level errors and non-node-scoped failures before falling
-// back to prompt-specific catalog keys.
 const KNOWN_PROMPT_ERROR_TYPES = new Set([
   'prompt_no_outputs',
   'no_prompt',
@@ -35,7 +33,6 @@ function getPromptExceptionMessage(
     : message
 }
 
-/** A budget reset date as a short local date, such as "Dec 15". */
 export function formatResetDate(resetsAt: string): string {
   return new Date(resetsAt).toLocaleDateString(i18n.global.locale.value, {
     month: 'short',

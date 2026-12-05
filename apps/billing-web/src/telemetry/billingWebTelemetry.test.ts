@@ -51,7 +51,6 @@ function deferredConfig() {
   return { promise, resolve }
 }
 
-/** PostHog's identity as its cookie keeps it, shared with every *.comfy.org page. */
 function fakeIdentityCookie(identifiedAs?: string) {
   let identified = identifiedAs
   vi.mocked(posthog.get_distinct_id).mockImplementation(
@@ -72,7 +71,6 @@ function fakeIdentityCookie(identifiedAs?: string) {
   })
 }
 
-/** PostHog's own flag load, which stamps `$feature/<flag>` on every later capture. */
 function fakeFlagLoad() {
   const loaded: Array<() => void> = []
   vi.mocked(posthog.onFeatureFlags).mockImplementation((callback) => {

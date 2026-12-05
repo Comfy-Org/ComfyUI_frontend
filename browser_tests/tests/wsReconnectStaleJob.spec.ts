@@ -49,9 +49,7 @@ const emptyJobsBody = JSON.stringify(jobsResponse([]))
 
 type Scenario = {
   name: string
-  /** Built per-test so it can incorporate the runtime-assigned jobId. */
   queueBody: (jobId: string) => string
-  /** Whether the active job state should still be reflected after reconnect. */
   expectsActiveAfter: boolean
   reconnects?: number
 }
@@ -75,10 +73,6 @@ const scenarios: Scenario[] = [
   }
 ]
 
-/**
- * Stub the queue/history endpoints per `scenario`, close the WS, and wait
- * for the auto-reconnect to issue a fresh queue fetch.
- */
 async function triggerReconnect(
   comfyPage: ComfyPage,
   ws: WebSocketRoute,

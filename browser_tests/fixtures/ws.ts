@@ -3,11 +3,6 @@ import type { BrowserContext, WebSocketRoute } from '@playwright/test'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 
-/**
- * The connections the page opens on one routed socket URL, in order. A
- * reconnect routes a second time, so a test that drops the socket needs the
- * route the client opened *after* the drop, not the dead one it already holds.
- */
 interface WebSocketTracker {
   current: () => WebSocketRoute | undefined
   waitForNext: () => Promise<WebSocketRoute>
@@ -83,10 +78,6 @@ export const webSocketFixture = base.extend<{
   getWebSocket: async ({ webSocketTracker }, use) => {
     await use(() => currentOrNext(webSocketTracker))
   },
-  /**
-   * Resolves with the NEXT socket the page opens. Call it before closing the
-   * current one so the waiter is armed before the client reconnects.
-   */
   nextWebSocket: async ({ webSocketTracker }, use) => {
     await use(() => webSocketTracker.waitForNext())
   },

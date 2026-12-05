@@ -33,10 +33,6 @@ function buildUploadErrorMessage(resp: Response) {
 }
 
 interface ImageUploadFormFields {
-  /**
-   * The folder to upload the file to.
-   * @example 'input', 'output', 'temp'
-   */
   type: ResultItemType
 }
 
@@ -62,7 +58,6 @@ const uploadFile = async (
 
   const data = await resp.json()
 
-  // Update AssetsStore input assets when files are uploaded to input folder
   if (formFields.type === 'input' || !formFields.type) {
     await useAssetsStore().inputAssets.invalidate()
   }
@@ -74,24 +69,13 @@ interface ImageUploadOptions {
   fileFilter?: (file: File) => boolean
   onUploadComplete: (paths: (string | ResultItem)[]) => void
   allow_batch?: boolean
-  /**
-   * The file types to accept.
-   * @example 'image/png,image/jpeg,image/webp,video/webm,video/mp4'
-   */
   accept?: string
-  /**
-   * The folder to upload the file to.
-   * @example 'input', 'output', 'temp'
-   */
   folder?: ResultItemType
   onUploadStart?: (files: File[]) => void
   onUploadError?: () => void
   onReject?: (files: File[]) => boolean
 }
 
-/**
- * Adds image upload to a node via drag & drop, paste, and file input.
- */
 export const useNodeImageUpload = (
   node: LGraphNode,
   options: ImageUploadOptions
@@ -150,7 +134,6 @@ export const useNodeImageUpload = (
     }
   }
 
-  // Handle drag & drop
   useNodeDragAndDrop(node, {
     fileFilter,
     onReject: options.onReject,
@@ -177,7 +160,6 @@ export const useNodeImageUpload = (
     }
   })
 
-  // Handle paste
   useNodePaste(node, {
     fileFilter,
     onReject: options.onReject,
@@ -185,7 +167,6 @@ export const useNodeImageUpload = (
     onPaste: handleUploadBatch
   })
 
-  // Handle file input
   const { openFileSelection } = useNodeFileInput(node, {
     fileFilter,
     onReject: options.onReject,

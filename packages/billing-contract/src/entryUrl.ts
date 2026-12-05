@@ -1,9 +1,3 @@
-/**
- * The product side of the contract: turn a billing request into the URL to
- * navigate to. Failures are coded results in the style of the billing core's
- * `BillingResult` — the builder never throws, and a code carries no server or
- * caller text a host could render by accident.
- */
 import type { BillingIntent, BillingProduct } from './contract'
 import { billingIntentPath, isBillingSource } from './contract'
 import type {
@@ -26,21 +20,12 @@ import { isReturnTarget } from './returnTargets'
 import { parseUrl } from './url'
 
 export interface BillingEntryInput extends OptionalEntryValues {
-  /** Only the origin is used; any path or query on it is discarded. */
   readonly billingOrigin: string | URL
   readonly intent: BillingIntent
   readonly product: BillingProduct
-  /**
-   * A `ReturnTarget`. Typed wide because the registry lookup is the real gate:
-   * a JavaScript host, or a generic that widened the literal, still has to
-   * name a registered target.
-   */
   readonly returnTo: string
-  /** A `BillingSource`; anything else is left off the link. */
   readonly source?: string
-  /** The credit amount a top-up asks for, in whole cents. */
   readonly amountCents?: number
-  /** The auto top-up a top-up asks to turn on with its payment. */
   readonly autoTopUp?: EntryAutoTopUp
 }
 

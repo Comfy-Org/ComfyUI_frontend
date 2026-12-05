@@ -9,17 +9,6 @@ const EMPLOYEE_EMAIL_DOMAIN = '@comfy.org'
 
 type OverrideMap = Record<string, unknown>
 
-/**
- * Overrides apply only to a signed-in Comfy employee, so a link handed to a
- * customer stays inert on their machine. With every flag overridable, this is
- * the only thing standing between a `?ff=` link and the app's behaviour, so it
- * fails closed.
- *
- * Reads the identity modules rather than `authStore`, which imports
- * `useFeatureFlags` and would drag the whole app module graph into every
- * feature flag read. A web session sign-in has no Firebase user, so its
- * server-verified user counts too.
- */
 function isComfyEmployee(): boolean {
   return [firebaseUser(), webSessionUser.value].some(
     (user) =>
@@ -36,13 +25,6 @@ function firebaseUser() {
   }
 }
 
-/**
- * Reads the value with the same JSON semantics as the `ff:` localStorage
- * override, so `:false` is the boolean and `:12` the number rather than a
- * truthy string. Anything JSON rejects is taken as a plain string, which is
- * what makes `:enforce` work; quote it (`:"12"`) to force a numeric-looking
- * value to stay a string. A bare `?ff=name` means "turn this on".
- */
 function parseOverrideValue(rawValue: string | undefined): unknown {
   if (rawValue === undefined) return true
 
@@ -53,11 +35,6 @@ function parseOverrideValue(rawValue: string | undefined): unknown {
   }
 }
 
-/**
- * The captured overrides plus the query string they came from. Remembering the
- * source makes capture idempotent: re-reading the same URL does not rewrite
- * storage, so a flag can be read as often as a render needs.
- */
 type StoredState = { search: string; overrides: OverrideMap }
 
 function emptyState(): StoredState {
@@ -107,10 +84,6 @@ function readOverrideRequests(search: string): string[] {
   return new URLSearchParams(search).getAll(QUERY_PARAM)
 }
 
-/**
- * Merges `?ff=` requests from the current URL into the overrides already held
- * for this tab. An `?ff=` with no name clears every override in the session.
- */
 function captureRequests(
   requests: string[],
   stored: OverrideMap,
@@ -142,21 +115,6 @@ function loadSessionOverrides(): OverrideMap {
   return captureRequests(requests, stored.overrides, search)
 }
 
-/**
- * Gets a session override for any feature flag, requested via `?ff=name` to
- * turn it on or `?ff=name:value` for a specific value, repeatable to override
- * several flags at once. A nameless `?ff=` clears the session.
- *
- * The request is captured into `sessionStorage` on the first read, so it
- * survives reloads and in-app navigation but dies when the tab closes. Capture
- * happens before authentication resolves; the employee check is re-evaluated
- * on every read instead, against the SDK's current user. That read carries no
- * reactive dependency of its own, so a flag flips on the next read after the
- * user is known, not the moment it is.
- *
- * Returns undefined (not null) as the "no override" sentinel, matching
- * `getDevOverride`.
- */
 export function getSessionOverride<T>(
   flagKey: string & { readonly valueType?: T }
 ): T | undefined {

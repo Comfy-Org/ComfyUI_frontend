@@ -28,13 +28,8 @@ export type PromptEvent =
 export interface RunResult {
   outcome: CustomNodeOutcome
   executedNodes: string[]
-  // ui payloads from `executed` events, keyed by node id - proof that data
-  // reached each output node, not just that execution finished.
   outputsByNode: Record<string, unknown>
   error?: ExecutionError
-  // Set when queuePrompt THREW client-side (pack JS hooking the queue can
-  // crash on a graph shape it does not expect); carries the exception text
-  // so the failing node self-identifies in the report.
   clientError?: string
 }
 
@@ -49,13 +44,6 @@ export function describeRunOutcome(result: RunResult): string {
   return `${result.outcome} (${detail || 'error event carried no details'})`
 }
 
-// A node's output is present for this prompt via one of two disjoint signals:
-// `executing` fires solely for nodes that actually ran (execution.py:493), and
-// `execution_cached` names, once per prompt, every node the backend served from
-// cache instead. Counting only the first makes a verdict track the backend's
-// cache temperature - a node that PASSed on a cold cache reads PARTIAL on the
-// next run. The `executed` message stays excluded: it replays for cached nodes
-// without naming them, so it cannot distinguish the two.
 function executedNodesFrom(
   events: PromptEvent[],
   graphNodeIds?: string[]

@@ -137,8 +137,6 @@ describe('useDeploymentUrlLoader', () => {
       query: { other: 'param' }
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
-    // The pick reloads the page, which would run the link again if the
-    // params were still in the address.
     expect(mockRouterReplace.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(useDeploymentPickStore().pickFromLink).mock
         .invocationCallOrder[0]
@@ -293,7 +291,6 @@ describe('useDeploymentUrlLoader', () => {
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
 
-    // The reload lands in the named workspace with the link still there.
     Object.assign(useTeamWorkspaceStore(), { activeWorkspace: studio })
     await expect(
       useDeploymentUrlLoader().loadDeploymentFromUrl()
@@ -318,8 +315,6 @@ describe('useDeploymentUrlLoader', () => {
     expect(useToast().error).toHaveBeenCalledWith(STAYED, { duration: 8000 })
   })
 
-  // A switch reloads the page; if the boot after it lands elsewhere (the
-  // workspace was left meanwhile), switching again would reload forever.
   it('never switches twice for one link when the switch did not land', async () => {
     mockRouteQuery.value = { workspace: 'ws-2', deployment: 'dep-1' }
     await useDeploymentUrlLoader().loadDeploymentFromUrl()
@@ -403,7 +398,6 @@ describe('useDeploymentUrlLoader', () => {
     )
   })
 
-  // An API-key session is bound to one workspace and cannot pick.
   it('does not act for an API-key login, and leaves ?workspace to its own loader', async () => {
     Object.assign(useCurrentUser(), { isApiKeyLogin: computed(() => true) })
     mockRouteQuery.value = { workspace: 'ws-2', deployment: 'dep-1' }

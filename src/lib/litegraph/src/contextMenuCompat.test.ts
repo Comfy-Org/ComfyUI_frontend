@@ -10,21 +10,16 @@ describe('contextMenuCompat', () => {
   let mockCanvas: LGraphCanvas
 
   beforeEach(() => {
-    // Save original method
     originalGetCanvasMenuOptions = LGraphCanvas.prototype.getCanvasMenuOptions
 
-    // Create mock canvas
     mockCanvas = createMockCanvas({
       constructor: {
         prototype: LGraphCanvas.prototype
       } as typeof LGraphCanvas
     })
-
-    // Clear console warnings
   })
 
   afterEach(() => {
-    // Restore original method
     LGraphCanvas.prototype.getCanvasMenuOptions = originalGetCanvasMenuOptions
   })
 
@@ -32,10 +27,8 @@ describe('contextMenuCompat', () => {
     it('should install compatibility layer on prototype', () => {
       const methodName = 'getCanvasMenuOptions'
 
-      // Install compatibility layer
       legacyMenuCompat.install(LGraphCanvas.prototype, methodName)
 
-      // The method should still be callable
       expect(typeof LGraphCanvas.prototype.getCanvasMenuOptions).toBe(
         'function'
       )
@@ -44,13 +37,10 @@ describe('contextMenuCompat', () => {
     it('should detect monkey patches and warn', () => {
       const methodName = 'getCanvasMenuOptions'
 
-      // Install compatibility layer
       legacyMenuCompat.install(LGraphCanvas.prototype, methodName)
 
-      // Set current extension before monkey-patching
       legacyMenuCompat.setCurrentExtension('Test Extension')
 
-      // Simulate extension monkey-patching
       const original = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -59,7 +49,6 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Should have logged a warning with extension name
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('[DEPRECATED]'),
         expect.any(String),
@@ -71,7 +60,6 @@ describe('contextMenuCompat', () => {
         expect.any(String)
       )
 
-      // Clear extension
       legacyMenuCompat.setCurrentExtension(null)
     })
 
@@ -89,33 +77,26 @@ describe('contextMenuCompat', () => {
         return items
       }
 
-      // Patch twice with same function
       LGraphCanvas.prototype.getCanvasMenuOptions = patchFunction
       LGraphCanvas.prototype.getCanvasMenuOptions = patchFunction
 
-      // Should only warn once
       expect(console.warn).toHaveBeenCalledTimes(1)
     })
   })
 
   describe('extractLegacyItems', () => {
-    // Cache base items to ensure reference equality for set-based diffing
     const baseItem1 = { content: 'Item 1', callback: () => {} }
     const baseItem2 = { content: 'Item 2', callback: () => {} }
 
     beforeEach(() => {
-      // Setup a mock original method that returns cached items
-      // This ensures reference equality when set-based diffing compares items
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [baseItem1, baseItem2]
       }
 
-      // Install compatibility layer
       legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
     })
 
     it('should extract items added by monkey patches', () => {
-      // Monkey-patch to add items
       const original = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -125,7 +106,6 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Extract legacy items
       const legacyItems = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas
@@ -137,7 +117,6 @@ describe('contextMenuCompat', () => {
     })
 
     it('should return empty array when no items added', () => {
-      // No monkey-patching, so no extra items
       const legacyItems = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas
@@ -147,8 +126,6 @@ describe('contextMenuCompat', () => {
     })
 
     it('should detect replaced items as additions and warn about removed items', () => {
-      // Monkey-patch that replaces items with different ones (same count)
-      // With set-based diffing, these are detected as new items since they're different references
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [
           { content: 'Replaced 1', callback: () => {} },
@@ -161,19 +138,16 @@ describe('contextMenuCompat', () => {
         mockCanvas
       )
 
-      // Set-based diffing detects the replaced items as additions
       expect(legacyItems).toHaveLength(2)
       expect(legacyItems[0]).toMatchObject({ content: 'Replaced 1' })
       expect(legacyItems[1]).toMatchObject({ content: 'Replaced 2' })
 
-      // Should warn about removed original items
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('removed')
       )
     })
 
     it('should handle errors gracefully', () => {
-      // Monkey-patch that throws error
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         throw new Error('Test error')
       }
@@ -191,7 +165,6 @@ describe('contextMenuCompat', () => {
     })
 
     it('should handle multiple items with undefined content correctly', () => {
-      // Setup base method with items that have undefined content
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [
           { content: undefined, title: 'Separator 1' },
@@ -202,7 +175,6 @@ describe('contextMenuCompat', () => {
 
       legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-      // Monkey-patch to add an item with undefined content
       const original = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -211,14 +183,11 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Extract legacy items
       const legacyItems = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas
       )
 
-      // Should extract only the newly added item with undefined content
-      // (not collapse with existing undefined content items)
       expect(legacyItems).toHaveLength(1)
       expect(legacyItems[0]).toMatchObject({
         content: undefined,
@@ -228,20 +197,17 @@ describe('contextMenuCompat', () => {
   })
 
   describe('integration', () => {
-    // Cache base items to ensure reference equality for set-based diffing
     const integrationBaseItem = { content: 'Base Item', callback: () => {} }
     const integrationBaseItem1 = { content: 'Base Item 1', callback: () => {} }
     const integrationBaseItem2 = { content: 'Base Item 2', callback: () => {} }
 
     it('should work with multiple extensions patching', () => {
-      // Setup base method with cached item
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [integrationBaseItem]
       }
 
       legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-      // First extension patches
       const original1 = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -250,7 +216,6 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Second extension patches
       const original2 = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -259,27 +224,23 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Extract legacy items
       const legacyItems = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas
       )
 
-      // Should extract both items added by extensions
       expect(legacyItems).toHaveLength(2)
       expect(legacyItems[0]).toMatchObject({ content: 'Extension 1 Item' })
       expect(legacyItems[1]).toMatchObject({ content: 'Extension 2 Item' })
     })
 
     it('should extract legacy items only once even when called multiple times', () => {
-      // Setup base method with cached items
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [integrationBaseItem1, integrationBaseItem2]
       }
 
       legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-      // Simulate legacy extension monkey-patching the prototype
       const original = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -289,7 +250,6 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Extract legacy items multiple times (simulating repeated menu opens)
       const legacyItems1 = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas
@@ -303,12 +263,10 @@ describe('contextMenuCompat', () => {
         mockCanvas
       )
 
-      // Each extraction should return the same items (no accumulation)
       expect(legacyItems1).toHaveLength(2)
       expect(legacyItems2).toHaveLength(2)
       expect(legacyItems3).toHaveLength(2)
 
-      // Verify items are the expected ones
       expect(legacyItems1[0]).toMatchObject({ content: 'Legacy Item 1' })
       expect(legacyItems1[1]).toMatchObject({ content: 'Legacy Item 2' })
 
@@ -320,37 +278,31 @@ describe('contextMenuCompat', () => {
     })
 
     it('should not extract items from registered wrapper methods', () => {
-      // Setup base method with cached item
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [integrationBaseItem]
       }
 
       legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-      // Create a wrapper that adds new API items (simulating useContextMenuTranslation)
       const originalMethod = LGraphCanvas.prototype.getCanvasMenuOptions
       const wrapperMethod = function (
         this: LGraphCanvas
       ): (IContextMenuValue | null)[] {
         const items = originalMethod.apply(this)
-        // Add new API items
         items.push({ content: 'New API Item 1', callback: () => {} })
         items.push({ content: 'New API Item 2', callback: () => {} })
         return items
       }
 
-      // Set the wrapper as the current method
       LGraphCanvas.prototype.getCanvasMenuOptions = wrapperMethod
 
-      // Register the wrapper so it's not treated as a legacy patch
       legacyMenuCompat.registerWrapper(
         'getCanvasMenuOptions',
         wrapperMethod,
         originalMethod,
-        LGraphCanvas.prototype // Wrapper is installed
+        LGraphCanvas.prototype
       )
 
-      // Extract legacy items - should return empty because current method is a registered wrapper
       const legacyItems = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas
@@ -360,14 +312,12 @@ describe('contextMenuCompat', () => {
     })
 
     it('should extract legacy items even when a wrapper is registered but not active', () => {
-      // Setup base method with cached item
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [integrationBaseItem]
       }
 
       legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-      // Register a wrapper (but don't set it as the current method)
       const originalMethod = LGraphCanvas.prototype.getCanvasMenuOptions
       const wrapperMethod = function (): (IContextMenuValue | null)[] {
         return [{ content: 'Wrapper Item', callback: () => {} }]
@@ -376,10 +326,8 @@ describe('contextMenuCompat', () => {
         'getCanvasMenuOptions',
         wrapperMethod,
         originalMethod
-        // NOT passing prototype, so it won't be marked as installed
       )
 
-      // Monkey-patch with a different function (legacy extension)
       const original = LGraphCanvas.prototype.getCanvasMenuOptions
       LGraphCanvas.prototype.getCanvasMenuOptions =
         function (): (IContextMenuValue | null)[] {
@@ -388,7 +336,6 @@ describe('contextMenuCompat', () => {
           return items
         }
 
-      // Extract legacy items - should return the legacy item because current method is NOT the wrapper
       const legacyItems = legacyMenuCompat.extractLegacyItems(
         'getCanvasMenuOptions',
         mockCanvas

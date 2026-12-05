@@ -44,7 +44,6 @@ export function parseAnnotatedPath(
   }
 }
 
-/** Creates annotated filepath in format used by folder_paths.py */
 export function createAnnotatedPath(item: ResultItem): string
 export function createAnnotatedPath(
   item: string,

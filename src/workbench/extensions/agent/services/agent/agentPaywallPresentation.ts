@@ -83,7 +83,6 @@ const AGENT_PAYWALL_REMEDIATIONS = {
   AgentPaywallRemediation | undefined
 >
 
-/** The one purchase route a viewer in this presentation can actually take. */
 export function toAgentPaywallRemediation(
   presentation: AgentPaywallPresentation
 ): AgentPaywallRemediation | undefined {

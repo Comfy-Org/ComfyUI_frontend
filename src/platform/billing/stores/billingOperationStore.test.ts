@@ -237,9 +237,6 @@ describe('billingOperationStore', () => {
       expect(store.hasPendingOperations).toBe(true)
     })
 
-    // This API-to-store hop is what activates the recovery prompt. The checkout
-    // tests take an operation that already has a phase, so only these fail if
-    // the propagation is dropped.
     async function pollPhase(
       served?: 'awaiting_payment_method' | 'awaiting_invoice_payment',
       type: 'subscription' | 'topup' = 'subscription'
@@ -295,9 +292,6 @@ describe('billingOperationStore', () => {
       )
     })
 
-    // Nothing else tells the dialog this operation is blocked on the customer,
-    // so without it the purchase stays locked behind a button that never
-    // resolves for as long as the server holds the invoice open.
     it('exposes a top-up parked on an invoice without an action URL', async () => {
       const store = await pollPhase('awaiting_invoice_payment', 'topup')
 
@@ -876,7 +870,6 @@ describe('billingOperationStore', () => {
         void store.startOperation('op-1', 'subscription')
         await vi.advanceTimersByTimeAsync(5 * 60_000 + 8001)
 
-        // Only success ends a journey; a retry must stay on the same one.
         expect(getActiveCheckoutJourney()?.billing_op_id).toBe('op-1')
       }
     )
@@ -1186,9 +1179,6 @@ describe('billingOperationStore', () => {
     })
 
     it('does not fire the generic subscription-success event for a downgrade-to-personal success', async () => {
-      // A downgrade is churn, not a conversion — trackMonthlySubscriptionSucceeded
-      // drives a GA4 "subscription succeeded" conversion goal, so it must not
-      // fire here even though downgrades share the 'subscription' op type.
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         id: 'op-downgrade',
         status: 'succeeded',
@@ -1304,9 +1294,6 @@ describe('billingOperationStore', () => {
       })
     })
 
-    // Parity with .failed/.timeout, which fire for all three types: a
-    // succeeded/(succeeded+failed) ratio reads a permanent 0% for any type
-    // missing from the numerator.
     it.for(['subscription', 'topup', 'cancel'] as const)(
       'fires billing.operation.succeeded for a %s operation',
       async (type) => {
@@ -1403,8 +1390,6 @@ describe('billingOperationStore', () => {
         })
 
       const store = useBillingOperationStore()
-      // Simulate the canonical `started` event having fired 300ms before the
-      // initiating API call returned and startOperation() itself ran.
       const attemptStartedAt = Date.now() - 300
       void store.startOperation('op-1', 'topup', { attemptStartedAt })
 
@@ -1417,8 +1402,6 @@ describe('billingOperationStore', () => {
         .find(
           (event) => event.operation === 'topup' && event.stage === 'succeeded'
         )
-      // Poll-observed time alone is ~1500ms; duration_ms must also include the
-      // 300ms initiation latency that preceded startOperation() running.
       expect(successEvent?.duration_ms).toBeGreaterThanOrEqual(1800)
     })
 
@@ -1588,9 +1571,6 @@ describe('billingOperationStore', () => {
       })
     })
 
-    // The terminal denominator, so it needs the same attribution the
-    // numerator above carries. A poll left pending drains to the timeout
-    // branch, which is the third of the three handlers that emit here.
     it.for([
       { polled: 'failed', failureCategory: 'provider_decline' },
       {
@@ -1713,8 +1693,6 @@ describe('billingOperationStore', () => {
 
       await vi.advanceTimersByTimeAsync(0)
 
-      // Both emissions must agree: a downgrade that was merely replaced is not
-      // an unexplained billing failure in either event stream.
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'operation',
@@ -1787,10 +1765,6 @@ describe('billingOperationStore', () => {
       )
     })
 
-    // The bank refused to approve the charge without the customer. A failed
-    // operation has no action_url to offer, so the copy has to point at a fresh
-    // attempt rather than a link — and it must not fall back to the generic
-    // unknown-error text a top-up otherwise gets.
     it('asks for a fresh attempt when a failure reports authenticate_payment', async () => {
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         id: 'op-1',
@@ -1908,7 +1882,6 @@ describe('billingOperationStore', () => {
       )
     })
 
-    // Neither operation presents a card, so no recovery action can describe one.
     it.for([
       { name: 'a cancellation', type: 'cancel' as const, metadata: undefined },
       {
@@ -1941,8 +1914,6 @@ describe('billingOperationStore', () => {
     })
 
     it('categorizes a downgrade-to-personal poll failure as an api rejection, not a provider decline', async () => {
-      // Downgrade-to-personal never touches a card, so a poll failure here
-      // can't be a card decline regardless of the shared 'subscription' type.
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         id: 'op-downgrade',
         status: 'failed',
@@ -2427,10 +2398,6 @@ describe('billingOperationStore', () => {
       expect(store.subscriptionActionOperation).toBeUndefined()
     })
 
-    // A top-up parked on an invoice needing the bank's approval is blocked on
-    // the customer for as long as the server holds the invoice open. Expiring
-    // it under the short top-up budget clears actionUrl, which takes the
-    // authentication link away while it is still the only way to finish.
     it('keeps a top-up parked on its invoice pending past the short top-up budget', async () => {
       const actionUrl = 'https://invoice.example/authenticate'
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
@@ -2460,8 +2427,6 @@ describe('billingOperationStore', () => {
       )
     })
 
-    // The link is served only to billing managers, so the phase alone has to
-    // hold the operation open for everyone else watching it.
     it('keeps a top-up parked on its invoice pending without an action URL', async () => {
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         id: 'op-topup',
@@ -2479,10 +2444,6 @@ describe('billingOperationStore', () => {
       expect(store.getOperation('op-topup')?.status).toBe('pending')
     })
 
-    // The phase moves on while the server finalises the invoice the customer
-    // just authenticated. Elapsed time is still counted from the start, so
-    // re-reading the phase would measure the whole parked wait against the
-    // short budget and fail the operation exactly as the payment settles.
     it('holds the long budget after the server advances the phase off the park', async () => {
       const startedAt = Date.now()
       vi.mocked(billingApi.getBillingOpStatus)
@@ -2819,8 +2780,6 @@ describe('billingOperationStore', () => {
         'billingOperation.subscriptionActionRequired'
       )
 
-      // The verification action is gone, so the prompt pointing at it must go
-      // too rather than asking for something the customer can no longer do.
       await vi.advanceTimersByTimeAsync(30_000)
 
       expect(useToast().toasts).toEqual([
@@ -2887,9 +2846,6 @@ describe('billingOperationStore', () => {
       )
     })
 
-    // The response that widens the budget is the one being judged: a slow first
-    // read is the whole reason the short budget elapsed, so discarding it takes
-    // away the link the customer needs.
     it('keeps a parked first response that lands after the short budget', async () => {
       const actionUrl = 'https://invoice.example/authenticate'
       let resolveStatus!: (response: BillingOpStatusResponse) => void

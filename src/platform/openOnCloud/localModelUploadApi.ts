@@ -60,7 +60,6 @@ function cloudUploadUrl(route: string): string | undefined {
   }
 }
 
-/** Sends an upload route to Comfy Cloud as the signed-in workspace. */
 export async function cloudUploadRequest(
   route: string,
   init: RequestInit,
@@ -88,7 +87,6 @@ export async function cloudUploadRequest(
   return fetch(url, { ...init, headers, redirect: 'error' })
 }
 
-/** The model folders Comfy Cloud takes uploads into; empty when it takes none. */
 export async function readCloudUploadFolders(): Promise<string[]> {
   try {
     const url = cloudUploadUrl('/features')
@@ -110,7 +108,6 @@ export async function readCloudUploadFolders(): Promise<string[]> {
   }
 }
 
-/** Each model file's size in a local model folder, by its name there. */
 export async function readLocalModelSizes(
   folder: string
 ): Promise<Map<string, number>> {
@@ -196,7 +193,6 @@ async function readStoredTask(
   }
 }
 
-/** Polls the Comfy Cloud task that stores an uploaded file until it ends. */
 export async function waitForStoredModel(
   taskId: string,
   signal: AbortSignal,

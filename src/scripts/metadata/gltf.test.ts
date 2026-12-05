@@ -49,9 +49,6 @@ describe('GLTF binary metadata parser', () => {
     return createMockGltfFileFromText(JSON.stringify(jsonContent))
   }
 
-  // Builds a GLB whose JSON chunk is the literal text passed in - used to
-  // embed Python generated bare NaN/Infinity tokens that JSON.stringify
-  // would otherwise coerce to null.
   function createMockGltfFileFromText(jsonText: string): File {
     const jsonData = new TextEncoder().encode(jsonText)
     const { header, headerView } = createGLTFFileStructure()
@@ -144,7 +141,7 @@ describe('GLTF binary metadata parser', () => {
       asset: {
         version: '2.0',
         extras: {
-          workflow: workflowStr // As string instead of object
+          workflow: workflowStr
         }
       }
     })

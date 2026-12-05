@@ -35,11 +35,6 @@ const consentRoute = oauthLayout?.children?.find(
 const layoutLoader = oauthLayout?.component
 const consentLoader = consentRoute?.component
 
-/**
- * At module scope, not in the test body: these real loaders compile the views
- * and everything they import, and inside `it()` that is billed against the 5 s
- * test timeout (#14666). Collection time is untimed.
- */
 const resolvedComponents = await Promise.all(
   [layoutLoader, consentLoader].map(async (loader) =>
     typeof loader === 'function'
@@ -48,12 +43,6 @@ const resolvedComponents = await Promise.all(
   )
 )
 
-/**
- * Aborts in a global guard so the assertions see the fully resolved target
- * without loading the real onboarding views. Record-level redirects are applied
- * before guards run, so the guard observes the final destination and its
- * `redirectedFrom` says where the navigation started.
- */
 async function attemptNavigation(target: RouteLocationRaw) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -69,12 +58,6 @@ async function attemptNavigation(target: RouteLocationRaw) {
   return attempts[0]
 }
 
-/**
- * Swaps every view component — single or named — for a render-null stub while
- * leaving names, paths, meta, redirects and `beforeEnter` guards untouched.
- * `render` rather than `template` so the stubs need no runtime template
- * compiler.
- */
 function stubViews(routes: readonly RouteRecordRaw[]): RouteRecordRaw[] {
   const stub = { render: () => null }
   return routes.map((route) => ({
@@ -89,15 +72,6 @@ function stubViews(routes: readonly RouteRecordRaw[]): RouteRecordRaw[] {
   })) as RouteRecordRaw[]
 }
 
-/**
- * Lets navigation run to completion, unlike `attemptNavigation`, which aborts in
- * a global guard and so never reaches a per-route `beforeEnter`. Use this when
- * the guard itself is the thing under test.
- *
- * A guard that aborts or redirects unexpectedly makes `push` resolve with a
- * `NavigationFailure` rather than throw, so the failure is asserted here instead
- * of surfacing as a puzzling `currentRoute` mismatch in the caller.
- */
 async function completeNavigation(target: string) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -129,13 +103,6 @@ describe('cloudOnboardingRoutes', () => {
     expect(to.hash).toBe('#section')
   })
 
-  /**
-   * A repeated key arrives as an array, which a redirect that rebuilt the query
-   * value by value would flatten to whichever copy it saw last. Marketing links
-   * are the ones most likely to carry repeated UTM-style keys, and they are also
-   * the traffic this redirect exists to catch. Case contributed by @dante01yoon
-   * from the parallel fix in #15022.
-   */
   it('preserves repeated query keys through the legacy /login redirect', async () => {
     const to = await attemptNavigation(
       '/login?source=legacy&campaign=one&campaign=two'
@@ -192,12 +159,6 @@ describe('cloudOnboardingRoutes', () => {
   })
 })
 
-/**
- * The redirect tests above abort before any per-route guard runs, so they prove
- * the route table resolves `/login` but not that the destination still works
- * once it is entered. These drive the real `cloud-login` `beforeEnter` through
- * the redirect, which is the journey the reported bug actually took.
- */
 describe('legacy /login through the cloud-login guard', () => {
   beforeEach(() => {
     clearOAuthRequestId()

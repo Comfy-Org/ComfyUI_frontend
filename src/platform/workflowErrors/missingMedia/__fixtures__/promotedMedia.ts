@@ -91,7 +91,6 @@ export function deferMediaVerification() {
   return { verifySpy, resolveVerification }
 }
 
-/** A candidate addressed by node path, without laundering the id brand. */
 export function createMissingMediaCandidate(
   nodePath: readonly [NodeId, ...NodeId[]],
   overrides: Partial<MissingMediaCandidate> = {}

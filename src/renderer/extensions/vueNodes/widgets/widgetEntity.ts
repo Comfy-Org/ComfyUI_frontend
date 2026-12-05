@@ -109,7 +109,6 @@ function findLiveWidget(node: LGraphNode, id: WidgetId) {
   )
 }
 
-/** The live litegraph node and widget behind a widget id, for writes only. */
 export function widgetLive(
   id: WidgetId
 ): { node: LGraphNode; widget: IBaseWidget } | undefined {
@@ -126,7 +125,6 @@ export function widgetLive(
   return widget ? { node, widget } : undefined
 }
 
-/** The widget's display name, falling back to the name in its id. */
 export function widgetName(id: WidgetId): string {
   return widgetStore().getWidget(id)?.name ?? parseWidgetId(id).name
 }
@@ -139,7 +137,6 @@ export function widgetType(id: WidgetId): string | undefined {
   return widgetStore().getWidget(id)?.type
 }
 
-/** The ring class for an advanced widget in a grid that rings them. */
 export function useWidgetBorderStyle(
   id: MaybeRefOrGetter<WidgetId>
 ): ComputedRef<string | undefined> {
@@ -172,7 +169,6 @@ function widgetInputLink(id: WidgetId) {
   )
 }
 
-/** The upstream node and output feeding the widget's input, if linked. */
 export function widgetLinkedUpstream(
   id: WidgetId
 ): LinkedUpstreamInfo | undefined {
@@ -188,7 +184,6 @@ export function widgetLinkedUpstream(
   }
 }
 
-/** The widget's options, disabled while its input is linked. */
 export function widgetOptions(id: WidgetId): IWidgetOptions {
   const state = widgetStore().getWidget(id)
   if (!state) return NO_OPTIONS
@@ -209,7 +204,6 @@ function widgetPromotion(id: WidgetId) {
   return widgetStore().getWidgetRenderState(id)?.promotion
 }
 
-/** The interior widget a promoted widget's errors are reported against. */
 export function widgetErrorTarget(
   id: WidgetId,
   render = widgetStore().getWidgetRenderState(id)
@@ -227,7 +221,6 @@ export function widgetErrorTarget(
     : undefined
 }
 
-/** The control-after-generate widget attached to the widget, if any. */
 export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
   const store = widgetStore()
   const sourceWidgetId = widgetPromotion(id)?.sourceWidgetId
@@ -256,7 +249,6 @@ function ownNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
   )
 }
 
-/** The node the widget edits, through any subgraph promotion. */
 export function widgetNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
   const sourceWidgetId = widgetPromotion(id)?.sourceWidgetId
   return (
@@ -287,7 +279,6 @@ function nodeDefInputSpec(
   )
 }
 
-/** The input spec the widget was created from. */
 export function widgetSpec(
   id: WidgetId,
   render = widgetStore().getWidgetRenderState(id),
@@ -319,7 +310,6 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Writes a value from the UI: store, live widget callback, and stale errors. */
 export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   const store = widgetStore()
   if (!store.getWidget(id)) return

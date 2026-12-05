@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import { defineComponent, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The node preview constructs its observer at import time; jsdom omits this API.
 vi.hoisted(() => {
   globalThis.ResizeObserver = class {
     observe() {}

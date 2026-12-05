@@ -365,7 +365,6 @@ describe('normalizeAgentTranscript', () => {
     )
   })
 
-  /** PM-1643 / PM-717: metadata preserved in persisted attachment refs. */
   describe('persisted attachment resolution', () => {
     it('keeps the resolved asset id and media kind the server persisted on a ref', () => {
       const bareDigest = 'a'.repeat(64)
@@ -823,9 +822,6 @@ describe('normalizeAgentTranscript', () => {
     expect(transcript.messages[0].parts).toEqual([])
   })
 
-  // PM-1776 / PM-1682: the counterpart of the clamp above. A server row that
-  // is still `streaming` is the best snapshot signal available to a client
-  // hydrating mid-turn, so it restores a live turn, ask or no ask.
   it('restores a row the server still reports as streaming as the live turn', () => {
     const message = row(1, 'assistant', 'turn-a', '', 'row-1')
     message.status = 'streaming'
@@ -836,12 +832,6 @@ describe('normalizeAgentTranscript', () => {
     expect(transcript.messages[0].streaming).toBe(true)
   })
 
-  // The pair below fixes which trailing row counts as "a later turn started".
-  // `StartTurn` writes a turn's user and assistant rows in one transaction, so
-  // a started turn always has an assistant row; a trailing row without one
-  // belongs to no turn the server ever began, and treating it as one would put
-  // the thread back in PM-1776's state -- no indicator, and a send answered
-  // with 409.
   it('keeps a streaming row that only a later assistant-less row follows', () => {
     const live = row(1, 'assistant', 'turn-a', '', 'row-1')
     live.status = 'streaming'
@@ -872,9 +862,6 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  // A turn's own later row retires it just as a later turn does. Rows of one
-  // turn share a message, so the turn-level check above cannot see this: the
-  // stale row's `pending` still points at the message the newest turn owns.
   it('ignores a streaming row a later row of the same turn completed', () => {
     const started = row(1, 'assistant', 'turn-a', '', 'row-1')
     started.status = 'streaming'
@@ -922,9 +909,6 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  // Only a transport can resolve an ask, and a demoted row is not getting one.
-  // Kept, the card renders enabled and answering it posts against a turn that
-  // is no longer active -- a button that silently does nothing.
   it('drops the approval card from a streaming row a later turn retired', () => {
     const asked = row(1, 'assistant', 'turn-a', '', 'row-1')
     asked.status = 'streaming'
@@ -1393,13 +1377,6 @@ describe('normalizeAgentTranscript', () => {
   )
 
   it('does not fail the whole history load through zAgentMessages.parse() when one tool-call entry is malformed (regression for agent_history_load_failed)', () => {
-    // A raw wire payload, not the pre-typed `row()` fixture: this goes
-    // through the real `zAgentMessages.parse()` boundary that
-    // `agentRestClient.ts`'s `getMessages()` calls (and which throws, not
-    // safeParse). Before the fix, `content.tool_calls` was typed as
-    // `z.array(zToolCallSummary)`, so the single malformed entry below
-    // (missing `tool_name`) would have thrown during `.parse()` and failed
-    // the ENTIRE array -- every row, not just this one entry.
     const rawHistory: unknown = [
       {
         id: 'row-1',
@@ -1420,8 +1397,6 @@ describe('normalizeAgentTranscript', () => {
         content: {
           text: 'Done',
           tool_calls: [
-            // Malformed: no tool_name, so it can never become a ToolPart --
-            // this one entry should degrade, not the whole load.
             { id: 'audit-bad', tool_call_id: 'call-bad', status: 'success' },
             {
               id: 'audit-good',
@@ -1442,12 +1417,9 @@ describe('normalizeAgentTranscript', () => {
 
     const transcript = normalizeAgentTranscript(parsed!)
 
-    // The whole history loaded: both turns' content is present.
     expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe(
       'Search for upscalers'
     )
-    // Only the malformed entry degraded -- the valid sibling tool call and
-    // the reply text still rendered.
     expect(transcript.messages[0].parts).toEqual([
       {
         type: 'tool',

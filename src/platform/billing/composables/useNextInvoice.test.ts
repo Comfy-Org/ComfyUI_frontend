@@ -43,9 +43,6 @@ function makePlan(overrides: Partial<Plan> = {}): Plan {
   }
 }
 
-// Both stop prices are per-month figures; price_cents is the discounted
-// figure, kept distinct from list_price_cents and credits so a regression to
-// either fails the amount assertions.
 const teamCreditStops: TeamCreditStops = {
   default_stop_index: 0,
   stops: [

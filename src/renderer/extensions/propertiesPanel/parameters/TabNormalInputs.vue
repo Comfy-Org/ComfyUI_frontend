@@ -60,7 +60,6 @@ const collapseMap = reactive<Record<string, boolean>>({})
 const advancedCollapsed = ref(true)
 
 function isSectionCollapsed(nodeId: NodeId): boolean {
-  // When not explicitly set, sections are collapsed if multiple nodes are selected
   return collapseMap[nodeId] ?? isMultipleNodesSelected.value
 }
 
@@ -99,13 +98,13 @@ const label = computed(() => {
     ? sections[0].widgets.length !== 0
       ? t('rightSidePanel.inputs')
       : t('rightSidePanel.inputsNone')
-    : undefined // SectionWidgets display node titles by default
+    : undefined
 })
 
 const advancedLabel = computed(() => {
   return !mustShowNodeTitle && !isMultipleNodesSelected.value
     ? t('rightSidePanel.advancedInputs')
-    : undefined // SectionWidgets display node titles by default
+    : undefined
 })
 </script>
 

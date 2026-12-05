@@ -54,7 +54,6 @@ const LOCAL_STATE_RECORDS: ReadonlySet<string> = new Set(['failed'])
 const ROLE_VALUES: ReadonlySet<string> = new Set(['owner', 'member', 'admin'])
 const isRoleValue = (literal: string) => ROLE_VALUES.has(literal)
 const ROLE_FIELD = /(?:^r|R)ole$/
-// A role the user is picking in a form, not one the server reports.
 const CHOSEN_ROLES: ReadonlySet<string> = new Set([
   'targetRole',
   'selectedRole',
@@ -91,8 +90,6 @@ const EQUALITY_OPERATORS: ReadonlySet<string> = new Set([
 ])
 const ROLE_FALLBACK_OPERATORS: ReadonlySet<string> = new Set(['??', '||'])
 const SERVER_MESSAGE_NAME = /message$/i
-// Text matching is reported where the receiver is a server execution or API
-// error; elsewhere `message` is usually a browser or library error.
 const SERVER_MESSAGE_FILE =
   /(?:^|\/)src\/platform\/workflowErrors\/errorCatalog\//
 
@@ -151,8 +148,6 @@ function isNode(value: unknown): value is AstNode {
   )
 }
 
-// Property names are not references, so a `foo.canTopUp` key must not match a
-// destructured `canTopUp` binding.
 function childNodes(node: AstNode): AstNode[] {
   if (node.type === 'MemberExpression' && !node.computed) return [node.object]
   if (node.type === 'Property' && !node.computed) return [node.value]
@@ -256,8 +251,6 @@ function returnedValues({ body }: FunctionLike): AstNode[] {
   return body.type === 'BlockStatement' ? returnArguments(body) : [body]
 }
 
-// The values a binding holds: a getter's or function's return values, or the
-// argument a ref is seeded with.
 function boundValues(init: AstNode): AstNode[] {
   const expression = unwrap(init)
   if (isFunctionLike(expression)) return returnedValues(expression)
@@ -272,9 +265,6 @@ function boundValues(init: AstNode): AstNode[] {
     : [expression]
 }
 
-// A value is `boolean` when its shape says so, `opaque` when it is a reference
-// or a call whose type the AST cannot tell, and `other` when it is plainly not
-// a boolean, such as a string, an object or a function.
 type ValueKind = 'boolean' | 'opaque' | 'other'
 
 function joinKinds(kinds: ValueKind[]): ValueKind {
@@ -337,8 +327,6 @@ function projectedField(node: AstNode): string | undefined {
     : undefined
 }
 
-// `const canRun = computed(() => toValue(ctx.value.canRun))` re-exposes a
-// server `can*` fact under its own name, so it is that fact.
 function passesFieldThrough(name: string, init: AstNode): boolean {
   const values = boundValues(init)
   return (
@@ -382,7 +370,6 @@ function isLocalUiState(node: AstNode): boolean {
   )
 }
 
-// `failed.invites` reads one flag of a component's own load-error record.
 function isLocalStateRecordField(expression: AstNode): boolean {
   if (expression.type !== 'MemberExpression' || expression.computed) {
     return false
@@ -393,8 +380,6 @@ function isLocalStateRecordField(expression: AstNode): boolean {
 
 type IsCapability = (node: AstNode) => boolean
 
-// Local UI state may only narrow a capability: `cap && !isLoading` is true only
-// when `cap` is, and `!cap || isSubmitting` is true whenever `cap` is false.
 function impliesCapability(node: AstNode, isCapability: IsCapability): boolean {
   const inner = negated(node)
   if (inner) return isDisabledWithoutCapability(inner, isCapability)
@@ -511,8 +496,6 @@ function literalDefault({
     : { truthy: alternateTruthy, other: consequent, isConsequent: false }
 }
 
-// `isLoading ? false : cap` reads as `!isLoading && cap`, and
-// `isSubmitting ? true : !cap` as `isSubmitting || !cap`.
 function isNarrowedTernary(node: Ternary, isCapability: IsCapability): boolean {
   const fallback = literalDefault(node)
   if (!fallback || !isLocalUiState(node.test)) return false
@@ -543,7 +526,6 @@ function capabilityOwner(
   return member && memberPath(member.object)
 }
 
-// `caps ? caps.can_top_up : false` is `caps?.can_top_up ?? false`.
 function isPresenceDefault(node: Ternary, isCapability: IsCapability): boolean {
   const fallback = literalDefault(node)
   if (!fallback) return false
@@ -753,7 +735,6 @@ function enclosingFunction(node: AstNode): FunctionLike | undefined {
   return isFunctionLike(parent) ? parent : enclosingFunction(parent)
 }
 
-// A runtime guard such as `value is Workspace` validates a payload's shape.
 function isInsideTypeGuard(node: AstNode): boolean {
   return (
     enclosingFunction(node)?.returnType?.typeAnnotation.type ===
@@ -773,7 +754,6 @@ function isLabel(node: AstNode | null | undefined): boolean {
   )
 }
 
-// The value a branch yields: `return x`, or a block holding only `return x`.
 function returnedBy(statement: AstNode): AstNode | null | undefined {
   if (statement.type === 'ReturnStatement') return statement.argument
   if (statement.type !== 'BlockStatement' || statement.body.length !== 1) {
@@ -784,7 +764,6 @@ function returnedBy(statement: AstNode): AstNode | null | undefined {
 
 type Branch = AstNode | null | undefined
 
-// What a ternary or an `if` picks when `test` is its whole condition.
 function conditionBranches(test: AstNode): Branch[] | undefined {
   const { parent } = test
   if (parent?.type === 'ConditionalExpression' && parent.test === test) {
@@ -797,7 +776,6 @@ function conditionBranches(test: AstNode): Branch[] | undefined {
     : [returnedBy(consequent), returnedBy(alternate)]
 }
 
-// `role === 'owner' ? t('owner') : t('member')` picks copy, not a gate.
 function selectsLabel(node: AstNode): boolean {
   return conditionBranches(node)?.every(isLabel) ?? false
 }
@@ -832,8 +810,6 @@ function isBooleanLiteral(node: AstNode | null | undefined): boolean {
   return node?.type === 'Literal' && typeof node.value === 'boolean'
 }
 
-// A branch that returns `true` or `false` turns the condition into one step of
-// a composed gate, so only branches that pick a value read the status as is.
 function branchesOnValue(test: AstNode): boolean {
   return (
     conditionBranches(test)?.every((branch) => !isBooleanLiteral(branch)) ??
@@ -841,8 +817,6 @@ function branchesOnValue(test: AstNode): boolean {
   )
 }
 
-// `billingStatus === 'paused' ? a : b` renders one status as received; joined
-// with another fact, role or flag it derives a decision.
 function isStatusReadAsIs(node: Binary, { field, path }: FactComparison) {
   if (!STATUS_FIELDS.has(field) || path === undefined) return false
   const root = logicalRoot(node)

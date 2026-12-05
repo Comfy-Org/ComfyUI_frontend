@@ -9,9 +9,6 @@ interface KnownTool {
   icon: string
 }
 
-// Label and icon live in one entry so a tool can never render one without the
-// other, or drift into a mismatched pair. The active label is the present-tense
-// twin of the finished one: motion on screen and tense in the copy change together.
 const KNOWN_TOOLS: Record<string, KnownTool> = {
   new_tab: {
     labelKey: 'agent.toolOpenedNewTab',
@@ -45,8 +42,6 @@ const KNOWN_TOOLS: Record<string, KnownTool> = {
   }
 }
 
-// hasOwn, not a bare index: a tool named "constructor" would otherwise resolve
-// to something off Object.prototype.
 function knownTool(name: string): KnownTool | undefined {
   return Object.hasOwn(KNOWN_TOOLS, name) ? KNOWN_TOOLS[name] : undefined
 }

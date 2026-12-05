@@ -304,7 +304,6 @@ describe('remainingModelDownloadTotal', () => {
     const duplicated = model('shared.safetensors')
     const rows = rowsFor([duplicated, 1024], [duplicated, 1024])
 
-    // Must match the group header, which dedupes by identity.
     expect(remainingModelDownloadTotal(rows, idle)).toEqual({
       bytes: 1024,
       isComplete: true

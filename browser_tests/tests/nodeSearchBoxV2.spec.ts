@@ -37,7 +37,6 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
     const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 
     await searchBoxV2.open()
-    // Default results should be visible without typing.
     await expect(searchBoxV2.results.first()).toBeVisible()
 
     await comfyPage.page.keyboard.press('Enter')
@@ -185,7 +184,6 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       comfyPage
     }) => {
       const { searchBoxV2 } = comfyPage
-      // Narrow viewport so the chips overflow the filter bar
       await comfyPage.page.setViewportSize({ width: 360, height: 800 })
       await searchBoxV2.open()
 
@@ -200,8 +198,6 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
         el.scrollLeft = el.scrollWidth
       })
 
-      // The toggle lives outside the scroll container, so even when the
-      // chips scroll hundreds of px it must remain visible in the viewport.
       await expect(searchBoxV2.sidebarToggle).toBeInViewport()
     })
 
@@ -232,9 +228,6 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       await expect(searchBoxV2.categoryButton('model')).toBeVisible()
       await expect(searchBoxV2.sidebarBackdrop).toBeVisible()
 
-      // The backdrop spans the full content area, but the sidebar (z-20)
-      // covers its left ~208px (w-52). Click past that to land on the
-      // backdrop rather than the sidebar.
       await searchBoxV2.sidebarBackdrop.click({ position: { x: 240, y: 40 } })
 
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(

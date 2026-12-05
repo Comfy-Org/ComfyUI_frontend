@@ -1,13 +1,8 @@
-/**
- * Maps category IDs to their corresponding Lucide icon classes
- */
 export const getCategoryIcon = (categoryId: string): string => {
   const iconMap: Record<string, string> = {
-    // Main categories
     all: 'icon-[lucide--list]',
     'getting-started': 'icon-[lucide--graduation-cap]',
 
-    // Generation types
     'generation-image': 'icon-[lucide--image]',
     image: 'icon-[lucide--image]',
     'generation-video': 'icon-[lucide--film]',
@@ -18,43 +13,32 @@ export const getCategoryIcon = (categoryId: string): string => {
     audio: 'icon-[lucide--volume-2]',
     'generation-llm': 'icon-[lucide--message-square-text]',
 
-    // API and models
     'api-nodes': 'icon-[lucide--hand-coins]',
     'closed-models': 'icon-[lucide--hand-coins]',
 
-    // LLMs and AI
     llm: 'icon-[lucide--message-square-text]',
     llms: 'icon-[lucide--message-square-text]',
     'llm-api': 'icon-[lucide--message-square-text]',
 
-    // Performance and hardware
     'small-models': 'icon-[lucide--zap]',
     performance: 'icon-[lucide--zap]',
     'mac-compatible': 'icon-[lucide--command]',
     'runs-on-mac': 'icon-[lucide--command]',
 
-    // Training
     'lora-training': 'icon-[lucide--dumbbell]',
     training: 'icon-[lucide--dumbbell]',
 
-    // Extensions and tools
     extensions: 'icon-[lucide--puzzle]',
     tools: 'icon-[lucide--wrench]',
 
-    // Fallbacks for common patterns
     upscaling: 'icon-[lucide--maximize-2]',
     controlnet: 'icon-[lucide--sliders-horizontal]',
     'area-composition': 'icon-[lucide--layout-grid]'
   }
 
-  // Return mapped icon or fallback to folder
   return iconMap[categoryId.toLowerCase()] || 'icon-[lucide--folder]'
 }
 
-/**
- * Provider brand colors extracted from SVG icons.
- * Each entry can be a single color or [color1, color2] for gradient.
- */
 const PROVIDER_COLORS: Record<string, string | [string, string]> = {
   anthropic: '#D97757',
   bfl: '#ffffff',
@@ -90,35 +74,21 @@ const PROVIDER_COLORS: Record<string, string | [string, string]> = {
   wavespeed: '#B6B6B6'
 }
 
-/**
- * Extracts the provider name from a node category path.
- * e.g. "api/image/BFL" -> "BFL"
- */
 export function getProviderName(category: string): string {
   return category.split('/').at(-1) ?? ''
 }
 
-/**
- * Returns the icon class for an API node provider (e.g., BFL, OpenAI, Stability AI)
- * @param providerName - The provider name from the node category
- * @returns The icon class string (e.g., 'icon-[comfy--bfl]')
- */
 export function getProviderIcon(providerName: string): string {
   const iconKey = providerName.toLowerCase().replaceAll(/\s+/g, '-')
   return `icon-[comfy--${iconKey}]`
 }
 
-/**
- * Returns the border color(s) for an API node provider badge.
- * @param providerName - The provider name from the node category
- * @returns CSS color string or gradient definition
- */
 export function getProviderBorderStyle(providerName: string): string {
   const iconKey = providerName.toLowerCase().replaceAll(/\s+/g, '-')
   const colors = PROVIDER_COLORS[iconKey]
 
   if (!colors) {
-    return '#525252' // neutral-600 fallback
+    return '#525252'
   }
 
   if (Array.isArray(colors)) {
@@ -128,9 +98,6 @@ export function getProviderBorderStyle(providerName: string): string {
   return colors
 }
 
-/**
- * Generates a unique category ID from a category group and title
- */
 export function generateCategoryId(
   categoryGroup: string,
   categoryTitle: string

@@ -131,11 +131,9 @@ export const Queued: Story = {
       const jobId = 'job-queued-1'
       const priority = 104
 
-      // Current job in pending
       queue.pendingTasks = [
         makePendingTask(jobId, priority, Date.now() - 90_000)
       ]
-      // Add some other pending jobs to give context
       queue.pendingTasks.push(
         makePendingTask('job-older-1', 100, Date.now() - 60_000)
       )
@@ -143,9 +141,6 @@ export const Queued: Story = {
         makePendingTask('job-older-2', 101, Date.now() - 30_000)
       )
 
-      // Queued at (in metadata on job tuple)
-
-      // One running workflow
       exec.nodeProgressStatesByJob = {
         p1: {
           '1': {
@@ -179,23 +174,18 @@ export const QueuedParallel: Story = {
       const jobId = 'job-queued-parallel'
       const priority = 210
 
-      // Current job in pending with some ahead
       queue.pendingTasks = [
         makePendingTask('job-ahead-1', 200, Date.now() - 180_000),
         makePendingTask('job-ahead-2', 205, Date.now() - 150_000),
         makePendingTask(jobId, priority, Date.now() - 120_000)
       ]
 
-      // Seen 2 minutes ago - set via prompt metadata above
-
-      // History durations for ETA (in seconds)
       queue.historyTasks = [
         makeHistoryTask('hist-1', 150, 25, true),
         makeHistoryTask('hist-2', 151, 40, true),
         makeHistoryTask('hist-3', 152, 60, true)
       ]
 
-      // Two parallel workflows running
       exec.nodeProgressStatesByJob = {
         p1: {
           '1': {
@@ -409,8 +399,6 @@ export const Failed: Story = {
           'Example error: invalid inputs for node X'
         )
       ]
-      // Show a queued-at time for the failed job via history extra_data (2 minutes ago)
-      // Already set by makeHistoryTask using its start timestamp
 
       return { args: { ...args, jobId } }
     },

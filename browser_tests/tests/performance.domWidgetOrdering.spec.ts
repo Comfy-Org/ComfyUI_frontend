@@ -54,15 +54,12 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
 
           const widgetNodeIndexes: number[] = []
           for (let index = 0; index < nodeCount; index++) {
-            // VAEDecode has no built-in DOM widgets, so W is controlled solely
-            // by this fixture rather than implicitly growing with N.
             const node = LiteGraph.createNode('VAEDecode')
             if (!node) throw new Error('Could not create VAEDecode node')
             node.pos = [50, 50]
             node.size = [200, 100]
             graph.add(node)
 
-            // Spread sparse widgets deterministically across the full graph.
             const hasWidget =
               widgetCount === nodeCount ||
               (index * widgetCount) % nodeCount < widgetCount
@@ -109,14 +106,11 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         widgetCount: cell.widgetCount
       })
 
-      // Allow widget registration and initial Vue DOM work outside the window.
       await comfyPage.idleFrames(10)
       await expect(
         comfyPage.page.locator('[data-perf-dom-widget="true"]')
       ).toHaveCount(cell.widgetCount)
 
-      // Instrument the settled graph array. Installing this during setup can
-      // race with post-load graph replacement on the first test in a worker.
       await comfyPage.page.evaluate(() => {
         const app = window.app
         const state = window.__domWidgetOrderPerfState
@@ -163,7 +157,6 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         }
       })
 
-      // Flush Vue style updates within the measured window.
       await comfyPage.idleFrames(30)
       const measurement = await comfyPage.perf.stopMeasuring(cell.metric)
       recordMeasurement(measurement)
@@ -175,8 +168,6 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         return state.counter.indexOfCalls
       })
 
-      // Baseline proof for #16029: one graph-order scan per visible widget per
-      // update. Dense is W=N; sparse keeps W much smaller than N.
       expect(indexOfCalls).toBe(cell.widgetCount * INTERACTIONS)
       console.log(
         `${cell.metric}: indexOf=${indexOfCalls}, task=${measurement.taskDurationMs.toFixed(0)}ms, style=${measurement.styleRecalcs}/${measurement.styleRecalcDurationMs.toFixed(0)}ms, layout=${measurement.layouts}/${measurement.layoutDurationMs.toFixed(0)}ms, frame-p95=${measurement.p95FrameDurationMs.toFixed(1)}ms`

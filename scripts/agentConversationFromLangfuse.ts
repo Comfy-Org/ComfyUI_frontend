@@ -1,8 +1,5 @@
 #!/usr/bin/env tsx
 
-// The assembler reaches into src/ for the frame schemas, and that graph reads
-// Vite defines (__DISTRIBUTION__ via reportError). tsx is not Vite, so the shim
-// has to run before those modules evaluate.
 import './vite-define-shim'
 
 import { createHash } from 'node:crypto'
@@ -76,7 +73,6 @@ const zPage = z.object({
   meta: z.object({ cursor: z.string().nullish() }).passthrough().optional()
 })
 
-// The values are secrets: never logged, never written into an artifact.
 export function readEnvFile(path: string): LangfuseEnv {
   const pairs = readFileSync(path, 'utf8')
     .split('\n')
@@ -96,7 +92,6 @@ export function readEnvFile(path: string): LangfuseEnv {
   )
 }
 
-/** An OTel attribute from metadata.attributes, else flattened attributes.<key>, else <key>. */
 export function attributeOf(
   observation: Observation,
   key: string
@@ -143,7 +138,6 @@ interface TurnSpans {
 
 const atMs = (iso: string): number => Date.parse(iso)
 
-// Children inherit no attributes, so a tool span finds its turn through parentObservationId.
 function groupTurns(
   observations: Observation[],
   threadId: string
@@ -153,7 +147,6 @@ function groupTurns(
   )
   const byTurn = new Map<string, TurnSpans>()
   const turnOf = new Map<string, TurnSpans>()
-  // The launch span carries the ids but no text; invoke_agent marks the turn span (cloud loop/host.go:265).
   const isTurnSpan = (observation: Observation): boolean =>
     attributeOf(observation, 'gen_ai.operation.name') === 'invoke_agent'
   for (const observation of observations) {
@@ -274,7 +267,6 @@ export function captureFromObservations(
         body: { thread_id: options.threadId, message_id: turnId }
       }
     })
-    // Langfuse never sees the socket's tab frame, and the assembler binds through it.
     if (index === 0)
       frames.push({
         type: 'agent_active_tab',
@@ -310,7 +302,6 @@ export function captureFromObservations(
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
-// A transport or server failure: the run failed, the capture was not refused.
 export class LangfuseRequestError extends Error {
   constructor(path: string, status: number, page: number) {
     super(`Langfuse ${path} returned ${status} on page ${page}`)

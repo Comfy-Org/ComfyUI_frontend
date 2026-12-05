@@ -20,7 +20,6 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 const MAX_DETAIL_ATTEMPTS = 3
 
-/** Connect-surface state and funnel telemetry. */
 export const useLocalMcpStore = defineStore('localMcp', () => {
   const connected = useSafeLocalStorage('Comfy.LocalMcp.Connected', false)
   const panelOpened = ref(false)

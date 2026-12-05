@@ -72,18 +72,6 @@ interface QueuedEvent {
   properties?: TelemetryEventProperties
 }
 
-/**
- * Mixpanel Telemetry Provider - Cloud Build Implementation
- *
- * CRITICAL: OSS Build Safety
- * This provider integrates with Mixpanel for cloud telemetry tracking.
- * Entire file is tree-shaken away in OSS builds (DISTRIBUTION unset).
- *
- * To verify OSS builds exclude this code:
- * 1. `DISTRIBUTION= pnpm build` (OSS build)
- * 2. `grep -RinE --include='*.js' 'trackWorkflow|trackEvent|mixpanel' dist/` (should find nothing)
- * 3. Check dist/assets/*.js files contain no tracking code
- */
 export class MixpanelTelemetryProvider implements TelemetryProvider {
   private isEnabled = true
   private mixpanel: OverridedMixpanel | null = null
@@ -104,7 +92,6 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
 
     if (token) {
       try {
-        // Dynamic import to avoid bundling mixpanel in OSS builds
         void import('mixpanel-browser')
           .then((mixpanelModule) => {
             this.mixpanel = mixpanelModule.default
@@ -116,7 +103,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
               persistence: 'cookie',
               loaded: () => {
                 this.isInitialized = true
-                this.flushEventQueue() // flush events that were queued while initializing
+                this.flushEventQueue()
                 void whenStoresReady()
                   .then(() => {
                     useCurrentUser().onUserResolved((user) => {
@@ -178,14 +165,12 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
     const event: QueuedEvent = { eventName, properties }
 
     if (this.isInitialized && this.mixpanel) {
-      // Mixpanel is ready, track immediately
       try {
         this.mixpanel.track(eventName, properties || {})
       } catch (error) {
         console.error('Failed to track event:', error)
       }
     } else {
-      // Mixpanel not ready yet, queue the event
       this.eventQueue.push(event)
     }
   }
@@ -252,10 +237,6 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.MONTHLY_SUBSCRIPTION_SUCCEEDED, metadata)
   }
 
-  /**
-   * Track when a user completes a subscription cancellation flow.
-   * Fired after we detect the backend reports `is_active: false` and the UI stops polling.
-   */
   trackMonthlySubscriptionCancelled(): void {
     this.trackEvent(TelemetryEvents.MONTHLY_SUBSCRIPTION_CANCELLED)
   }
@@ -298,14 +279,12 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
         ? TelemetryEvents.USER_SURVEY_OPENED
         : TelemetryEvents.USER_SURVEY_SUBMITTED
 
-    // Apply normalization to survey responses
     const normalizedResponses = responses
       ? normalizeSurveyResponses(responses)
       : undefined
 
     this.trackEvent(eventName, normalizedResponses)
 
-    // If this is a survey submission, also set user properties with normalized data
     if (stage === 'submitted' && normalizedResponses && this.mixpanel) {
       try {
         this.mixpanel.people.set(normalizedResponses)

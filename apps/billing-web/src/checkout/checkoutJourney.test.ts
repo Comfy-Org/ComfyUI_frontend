@@ -357,7 +357,6 @@ describe('promoResultOfQuote', () => {
 
 type SdkRefusalCode = SubscriptionCommandFailure['code']
 
-/** Every code the SDK refuses with, so a code added to its union fails to compile here until it is listed. */
 const SDK_REFUSALS = {
   NOT_AUTHENTICATED: { code: 'NOT_AUTHENTICATED' },
   ACCESS_DENIED: { code: 'ACCESS_DENIED' },
@@ -377,7 +376,6 @@ const SDK_REFUSALS = {
   QUOTE_STALE: { code: 'QUOTE_STALE' }
 } satisfies { [Code in SdkRefusalCode]: { code: Code } }
 
-/** Each refusal as the server never answered it and as it answered with an error status. */
 const REFUSALS_BY_STATUS = Object.values(SDK_REFUSALS)
   .filter(({ code }) => code !== 'REACTIVATION_CONFIRMATION_REQUIRED')
   .flatMap((refusal) => [

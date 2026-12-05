@@ -107,12 +107,6 @@ function authenticatedSession(): BillingSession {
   return session
 }
 
-/**
- * The network edge: the billing routes a successful Pay touches, answered by
- * route. The server answers the operation's first poll only once the test
- * lets it, the way a network round trip lands after the page has already seen
- * the operation pending.
- */
 function stubBillingRoutes() {
   let answerPoll: () => void = () => {}
   const polled = new Promise<void>((resolve) => {
@@ -166,7 +160,6 @@ const FAMILIES = [
   'billing.operation.'
 ]
 
-/** Everything a Pay reports: the journey, the attempt and the SDK stream, in the order RUM got it. */
 function reported() {
   return vi
     .mocked(datadogRum.addAction)

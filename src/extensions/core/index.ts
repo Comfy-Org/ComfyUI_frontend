@@ -223,10 +223,6 @@ async function registerInOrder() {
   }
 }
 
-/**
- * Registers the core extensions in their fixed order. Later calls return the
- * first call's promise.
- */
 export function registerCoreExtensions(): Promise<void> {
   registration ??= registerInOrder()
   return registration

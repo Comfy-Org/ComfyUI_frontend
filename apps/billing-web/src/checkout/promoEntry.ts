@@ -5,18 +5,8 @@ import type { BillingEntry } from '@comfyorg/billing-contract'
 import type { CheckoutPage } from '@/checkout/checkoutPage'
 import { isLocked } from '@/checkout/checkoutPage'
 
-/**
- * Why Apply left the field open. `invalid` is the server refusing the code;
- * `unchecked` is a quote that failed for any other reason, so the code itself
- * was never judged.
- */
 export type PromoRejection = 'invalid' | 'unchecked'
 
-/**
- * The customer's one promo code, from the collapsed "Add promo code" control
- * to the chip. `applying` and `removing` are re-quotes in flight; `applied`
- * holds the code the current quote was priced with.
- */
 export type PromoEntry =
   | { readonly kind: 'idle' }
   | { readonly kind: 'editing'; readonly draft: string }
@@ -39,23 +29,15 @@ export type PromoEntryEvent =
   | { readonly type: 'removeRequested' }
   | { readonly type: 'removeSettled' }
   | { readonly type: 'removeFailed' }
-  /** Pay found the applied code lapsed; the page re-quoted without it. */
   | { readonly type: 'expired' }
 
 const IDLE: PromoEntry = { kind: 'idle' }
 
-/** What the entry URL carried for the promo field. */
 export type PromoPrefill = Pick<
   BillingEntry,
   'promotionCode' | 'unreadablePromotionCode'
 >
 
-/**
- * A code this page applied before a reload or a provider return comes back
- * applied, for the capture read to price again. A code carried in on the
- * entry URL opens the field with it typed, never applied. One the link could
- * not carry opens refused, as typed.
- */
 export function initialPromoEntry(
   prefill: PromoPrefill | undefined,
   restored?: string
@@ -72,7 +54,6 @@ export function initialPromoEntry(
 type Kind = PromoEntry['kind']
 type EntryOf<K extends Kind> = Extract<PromoEntry, { kind: K }>
 
-/** The field is open and holds what the customer typed. */
 const TYPING = ['editing', 'rejected'] as const
 
 function isIn<K extends Kind>(
@@ -82,7 +63,6 @@ function isIn<K extends Kind>(
   return kinds.some((kind) => kind === entry.kind)
 }
 
-/** Moves only from the named states; `next` may decline by returning undefined. */
 function from<K extends Kind>(
   entry: PromoEntry,
   kinds: readonly K[],
@@ -91,7 +71,6 @@ function from<K extends Kind>(
   return isIn(entry, kinds) ? (next(entry) ?? entry) : entry
 }
 
-/** An event that means nothing in the current state returns it untouched. */
 export function reducePromoEntry(
   entry: PromoEntry,
   event: PromoEntryEvent
@@ -140,13 +119,11 @@ export function reducePromoEntry(
   }
 }
 
-/** A typed code the server has not judged yet, which a Pay prices before it charges. */
 export function hasUnappliedDraft(entry: PromoEntry): boolean {
   if (entry.kind === 'rejected') return entry.reason === 'unchecked'
   return entry.kind === 'editing' && entry.draft.trim() !== ''
 }
 
-/** The server's refusals of the code itself; any other failure leaves it unjudged. */
 const REFUSED_CODE_SERVER_CODES = [
   'PROMOTION_CODE_INVALID',
   'PROMOTION_CODE_INAPPLICABLE'
@@ -161,11 +138,6 @@ export function promoRejectionOf(
     : 'unchecked'
 }
 
-/**
- * The quote-binding rule: the code may change only while the customer is
- * choosing. From the Pay click through every in-flight state, and while the
- * page re-reads a collided operation, the total they consented to holds.
- */
 export function promoEntryLive(
   page: CheckoutPage,
   payInFlight: boolean

@@ -65,12 +65,10 @@ describe('ComfyNodeDefImpl', () => {
     expect(result.deprecated).toBe(true)
   })
 
-  // Legacy way of marking a node as deprecated
   it('should mark deprecated with empty category', () => {
     const plainObject = {
       name: 'TestNode',
       display_name: 'Test Node',
-      // Empty category should be treated as deprecated
       category: '',
       python_module: 'test_module',
       description: 'A test node',

@@ -204,7 +204,7 @@ CI runs everything.
 3. Use vue-i18n in composition API for any string literals. Place new translation entries in src/locales/en/main.json. Use the plurals system in i18n instead of hardcoding pluralization in templates.
 4. PrimeVue has been removed. Its imports are permanently banned; use components from `@comfyorg/design-system`.
 5. Add tests for changed behavioral contracts or reproduced bugs when existing tests do not cover them. Behavior-preserving refactors need no new tests. Follow `docs/guidance/testing-principles.md` before proposing or writing tests.
-6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. The only permitted comment is curt JSDoc on an exported API (see Common Pitfalls)
+6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. Only machine instructions are allowed (see Common Pitfalls)
 7. Whenever a new piece of code is written, the author should ask themselves 'is there a simpler way to introduce the same functionality?'. If the answer is yes, the simpler course should be chosen
 8. Avoid mutable state, prefer immutability and assignment at point of declaration
 9. Favor pure functions (especially testable ones)
@@ -235,7 +235,7 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>]-<NNNN>-descriptive-title.md`: at mos
 ### Entity Architecture Constraints (ADR-CRDT-LAYOUT-0003 + ADR-ECS-0008)
 
 1. **Command pattern for durable layout mutations**: Persistent node, group, and reroute geometry changes must flow through serializable `LayoutOperation` objects rather than direct property access. Transient renderer measurements remain outside that command stream. Do not generalize layout command coverage to all ECS mutations; non-layout stores currently expose direct actions, and graph operations still coordinate imperative class callbacks.
-2. **Dedicated stores over instance state**: Entity data lives in dedicated Pinia stores keyed by each concern's established ID type. Most entity IDs are branded numbers; node IDs may be numbers or strings, graph IDs are UUID strings, and scoped concerns may use composite string keys such as `WidgetId` (`graphId:nodeId:name`, see `src/types/widgetId.ts`). Prefer a focused store to a single unified registry. Do not add new instance properties/methods to entity classes for data that belongs in a store. Do not use OOP inheritance for entity modeling.
+2. **Dedicated stores over instance state**: Entity data lives in dedicated Pinia stores keyed by each concern's established ID type. Most entity IDs are branded numbers; node IDs may be numbers or strings, graph IDs are UUID strings, and scoped concerns may use composite string keys such as `WidgetId` (`graphId:nodeId:name`, see `packages/graph-model/src/widgetId.ts`). Prefer a focused store to a single unified registry. Do not add new instance properties/methods to entity classes for data that belongs in a store. Do not use OOP inheritance for entity modeling.
 3. **No god-object growth**: Do not add methods to `LGraphNode`, `LGraphCanvas`, `LGraph`, or `Subgraph`. Extract to systems, stores, or composables.
 4. **Plain data components**: ECS components are plain data objects — no methods, no back-references to parent entities. Behavior belongs in systems (pure functions).
 5. **Extension ecosystem impact**: Changes to entity callbacks (`onConnectionsChange`, `onRemoved`, `onAdded`, `onConnectInput/Output`, `onConfigure`, `onWidgetChanged`), `node.widgets` access, `node.serialize`, or `graph._version++` affect 40+ custom node repos and require migration guidance.
@@ -276,13 +276,17 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>]-<NNNN>-descriptive-title.md`: at mos
 - NEVER circumvent quality checks
 - NEVER add code comments. No `//` lines, no `/* */` blocks, no Vue or HTML
   `<!-- -->` comments, in source, tests, or stories.
-  - The only exception is JSDoc on an exported API. It states the contract in
-    one or two lines. It does not narrate the implementation, give a history or
-    rationale, list the alternatives, or repeat what the name and type already
-    say. Longer JSDoc is a violation.
-  - Tool directives (`eslint-disable-next-line`, `@ts-expect-error`,
-    `fallow-ignore`, `@vitest-environment`) are machine instructions, and the
-    suppression rules above govern them. Never append a prose reason to one.
+  - That includes JSDoc, even on an exported API.
+  - The only exception is a machine instruction with no prose after it:
+    `oxlint-disable-next-line`, `@ts-expect-error`, `fallow-ignore`,
+    `@vitest-environment`, `@deprecated`, `// falls through`, and the others
+    `comfy/no-comments` accepts. The suppression rules above govern them.
+    A licence that must ship with copied code stays as a `/*!` comment;
+    attribution goes in `THIRD_PARTY_NOTICES.md`.
+  - `comfy/no-comments` (oxlint) and `template-comments/no-template-comments`
+    (ESLint) enforce this. The comments that remain are counted in
+    `oxlint-suppressions.json`; never raise those counts. Use the
+    `delete-comment` skill to purge an area.
   - Rationale, history, ticket links, workarounds, TODOs, and "why" belong in
     the commit message, the PR description, an issue, or an ADR. They never go
     in a code comment.

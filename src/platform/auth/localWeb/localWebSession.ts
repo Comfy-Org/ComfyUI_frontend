@@ -13,10 +13,6 @@ import {
 } from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-/**
- * Hosts whose origin Cloud allows to read `/oauth/token` responses. `[::1]` is
- * a registered redirect but has no CORS origin, so it cannot finish a sign-in.
- */
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([
   '127.0.0.1',
   'localhost'
@@ -72,14 +68,6 @@ function browserEnvironment({
 
 export type LocalWebSessionStart = 'off' | 'started' | 'sign-in-failed'
 
-/**
- * Signs a local ComfyUI in to Cloud from the browser when Desktop does not
- * host it. Off unless `local_web_sso` is on and the page is on a loopback
- * host; a sign-in the redirect brought back is finished before the session
- * starts, so the first state consumers read already includes it.
- * `sign-in-failed` means the returned sign-in failed for a reason other than
- * the person declining consent, so the page should say so once it mounts.
- */
 export async function startLocalWebSession(
   notices: SignInFailureNotices,
   env: LocalWebAuthEnvironment = browserEnvironment(notices)

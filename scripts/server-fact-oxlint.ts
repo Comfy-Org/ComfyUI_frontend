@@ -37,7 +37,6 @@ export function lintServerFacts(
       }
 }
 
-/** Lints file contents at their repo-relative paths without touching the checkout. */
 export function lintSnapshot(
   contents: ReadonlyMap<string, string>,
   config: string = SERVER_FACT_CONFIG

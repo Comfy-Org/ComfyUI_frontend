@@ -141,7 +141,6 @@ describe('useWorkspaceUrlLoader', () => {
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
 
-    // Throwing here (instead of resolving) would fail the test on its own.
     await loadWorkspaceFromUrl()
 
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
@@ -207,9 +206,6 @@ describe('useWorkspaceUrlLoader', () => {
   })
 
   it('stays on the active workspace and shows a toast for a bare ?workspace with no value', async () => {
-    // A bare `?workspace` (no `=`) reaches the router as null, distinct from
-    // a genuinely missing param (undefined) — the former is present but
-    // empty and must read as invalid, not absent.
     mockRouteQuery.value = { workspace: null }
 
     const { loadWorkspaceFromUrl } = useWorkspaceUrlLoader()
@@ -238,10 +234,6 @@ describe('useWorkspaceUrlLoader', () => {
   })
 
   it('treats a joined stash value from a repeated login-redirect link as invalid', async () => {
-    // router.ts's `rejectRepeated` stashes a repeated value joined with `,`
-    // (outside any real workspace id's charset) instead of just the first,
-    // so a link that was invalid before the redirect reads as invalid after
-    // it too, rather than resolving to one of the colliding values.
     mockRouteQuery.value = {}
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
       workspace: 'workspace-2,workspace-3'
@@ -289,9 +281,6 @@ describe('useWorkspaceUrlLoader', () => {
   })
 
   it('runs before the caller can read settings/pricing from the same URL', async () => {
-    // ?settings=plan-credits&workspace=workspace-2: the workspace switch must
-    // resolve before a caller (useUrlActionLoaders) proceeds to the settings
-    // loader, so it opens the requested workspace's settings.
     mockRouteQuery.value = {
       settings: 'plan-credits',
       workspace: 'workspace-2'

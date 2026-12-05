@@ -33,12 +33,6 @@ import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previ
 
 const SSO_DEFAULT_RETURN_TO = '/cloud/user-check'
 
-/**
- * Where SSO lands the person. A pending OAuth consent outranks
- * previousFullPath, as it does after a Firebase sign-in. The callback sets the
- * session cookie that the consent challenge is authenticated by, so it can land
- * on the consent page directly.
- */
 export function resolveSsoReturnTo(
   route: RouteLocationNormalizedLoaded,
   router: Router
@@ -56,7 +50,6 @@ export function resolveSsoReturnTo(
   return getSafePreviousFullPath(route.query) ?? SSO_DEFAULT_RETURN_TO
 }
 
-/** SSO sign-in for the cloud auth pages, where ingest is same-origin. */
 export function useSsoSignIn(surface: SsoSurface) {
   const route = useRoute()
   const router = useRouter()
@@ -69,8 +62,6 @@ export function useSsoSignIn(surface: SsoSurface) {
   const disposal = new AbortController()
   onScopeDispose(() => disposal.abort())
 
-  // Back from the identity provider restores this page from the bfcache with
-  // the navigation it started still showing as in flight.
   useEventListener(window, 'pageshow', (event) => {
     if (!event.persisted) return
     if (state.value.phase === 'redirecting') {
@@ -79,11 +70,6 @@ export function useSsoSignIn(surface: SsoSurface) {
     dispatch({ type: 'restored' })
   })
 
-  /**
-   * Sends an SSO email to its identity provider. True when SSO owns the
-   * sign-in from here (a redirect, or a check already in flight); false means
-   * the caller carries on with its own sign-in.
-   */
   async function trySso(
     email: string,
     via: SsoSignInVia = 'sso-entry'

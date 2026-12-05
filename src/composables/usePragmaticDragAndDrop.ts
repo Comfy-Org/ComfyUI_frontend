@@ -44,7 +44,6 @@ export function usePragmaticDraggable(
       element,
       ...options
     })
-    // TODO: Change to onScopeDispose
   })
 
   onBeforeUnmount(() => {

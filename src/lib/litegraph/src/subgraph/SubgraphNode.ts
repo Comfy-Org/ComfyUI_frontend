@@ -126,7 +126,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   declare widgets: IBaseWidget[]
 
-  /** Widgets added programmatically (e.g. addDOMWidget) outside the promotion system. */
   private readonly _extraWidgets: IBaseWidget[] = []
 
   /**
@@ -743,9 +742,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         break
       }
 
-      // Nested promotion: the source is itself a promoted subgraph input with
-      // no concrete widget. Resolve the deepest interior widget so this input
-      // still receives widget state and a widgetId.
       const nested = this._resolveNestedPromotedSource(inputNode, targetInput)
       if (nested) {
         this._setWidget(subgraphInput, input, nested.widget, targetInput.widget)
@@ -786,11 +782,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
@@ -878,11 +869,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return false
   }
 
-  /**
-   * Runs the host widget's `onRemove` (unregistering DOM widgets) and clears it.
-   * Unlike {@link ensureWidgetRemoved}, dispatches no demotion event, so it is
-   * safe on re-resolution.
-   */
   private _clearPromotedWidget(input: INodeInputSlot): void {
     input._widget?.onRemove?.()
     input._widget = undefined
@@ -893,9 +879,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     for (const input of this.inputs) {
       const previousId = input.widgetId
       if (!previousId) {
-        // Registration deferred by _setWidget while this.id was still
-        // UNASSIGNED_NODE_ID (e.g. widget resolution during construction).
-        // Perform it now that a real id is assigned.
         if (input._subgraphSlot)
           this._resolveInputWidget(input._subgraphSlot, input)
         continue
@@ -1204,8 +1187,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   override clone() {
     const clone = super.clone()
-
-    // TODO: Consider deep cloning subgraphs here.
 
     return clone
   }

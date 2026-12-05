@@ -6,10 +6,8 @@ interface LitegraphServiceAccess {
   fitView(): void
 }
 
-/** `useLitegraphService` for the modules it imports, which cannot import it back. */
 export let useLitegraphServiceAccess: () => LitegraphServiceAccess
 
-/** Called by `litegraphService` when it loads. */
 export function provideLitegraphService(
   useService: () => LitegraphServiceAccess
 ): void {

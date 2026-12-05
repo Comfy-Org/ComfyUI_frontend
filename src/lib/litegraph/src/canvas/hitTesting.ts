@@ -11,10 +11,6 @@ import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
 
-/**
- * Resolves the reroute under a canvas-space point, preferring the layout store
- * and falling back to a geometric hit test over the reroutes on screen.
- */
 export function findRerouteAtPoint(
   graph: LGraph,
   x: number,

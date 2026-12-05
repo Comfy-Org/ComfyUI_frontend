@@ -143,10 +143,6 @@ export function reportCustomNodeLoadFailures(
   })
 }
 
-/**
- * Imports the custom node scripts among `servedScripts` in parallel and reports the failures.
- * With a CPU server reading, scripts that miss the deadline turn on late until `signal` aborts.
- */
 export async function loadCustomNodeScripts(
   servedScripts: string[],
   signal: AbortSignal,

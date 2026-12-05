@@ -16,7 +16,6 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: { en: enMessages },
-  // Mirror src/i18n.ts, or the suite certifies strings production escapes.
   escapeParameter: true
 })
 
@@ -592,7 +591,6 @@ describe('WorkflowTemplateDetail', () => {
     trigger.focus()
     await userEvent.click(trigger)
 
-    // The button unmounts as the row starts.
     await rerender({
       groups: [
         {
@@ -612,7 +610,6 @@ describe('WorkflowTemplateDetail', () => {
       ]
     })
 
-    // The queued row takes the focus the vanished button was holding.
     await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
   })
   it('keeps focus in the row when Retry replaces its own button', async () => {

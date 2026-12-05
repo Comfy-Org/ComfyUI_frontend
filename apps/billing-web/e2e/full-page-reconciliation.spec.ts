@@ -1,9 +1,3 @@
-/**
- * One URL, re-read from the live operation on every mount: a reload while
- * money is in flight, a Pay that collides with an operation already under
- * way, and a session that expires mid-checkout all land on whatever the
- * server says is true, never on a fresh form over a pending charge.
- */
 import type { Page } from '@playwright/test'
 
 import { E2E_USER } from './fixtures/env'
@@ -50,7 +44,6 @@ function markPending(cloud: MockCloud, id: string) {
   }
 }
 
-/** The server reports the operation pending only from the given status read on. */
 function pendingFromRead(cloud: MockCloud, id: string, fromRead: number) {
   let reads = 0
   cloud.reply('GET', '/billing/status', () => {

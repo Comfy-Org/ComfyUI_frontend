@@ -20,9 +20,6 @@ import type {
 
 const test = mergeTests(comfyPageFixture, assetApiFixture, assetsStartupFixture)
 
-// Legacy coverage backed by AssetsHelper's shadow backend. New assets-sidebar
-// browser coverage should use typed route mocks in assetsSidebarTab.spec.ts.
-
 const JOB_IDS = {
   alpha: '00000000-0000-4000-a000-00000000000a',
   beta: '00000000-0000-4000-a000-00000000000b',
@@ -99,10 +96,6 @@ function makeCloudAsset(
   }
 }
 
-// Cloud assets matching SAMPLE_JOBS. job-gamma has 2 outputs so
-// unflattenOutputAssets gives it outputCount=2 and a "See more" button.
-// The second asset per job has an earlier created_at so the primary
-// filename is picked as the representative by findLast.
 const CLOUD_ASSETS: Asset[] = [
   makeCloudAsset('asset-alpha', 'landscape.png', JOB_IDS.alpha, 1000),
   makeCloudAsset('asset-beta', 'portrait.png', JOB_IDS.beta, 2000),
@@ -149,10 +142,6 @@ const JOB_GAMMA_DETAIL: JobDetail = {
   }
 }
 
-// ==========================================================================
-// 1. Empty states
-// ==========================================================================
-
 test.describe('Assets sidebar - empty states', () => {
   test.use({
     assetMocks: { setup: async (assets) => assets.mockEmptyState() }
@@ -182,10 +171,6 @@ test.describe('Assets sidebar - empty states', () => {
     await expect(tab.assetCards).toHaveCount(0)
   })
 })
-
-// ==========================================================================
-// 2. Tab navigation
-// ==========================================================================
 
 test.describe('Assets sidebar - tab navigation', () => {
   test.use({
@@ -230,10 +215,6 @@ test.describe('Assets sidebar - tab navigation', () => {
     await expect(tab.searchInput).toHaveValue('')
   })
 })
-
-// ==========================================================================
-// 3. Asset display - grid view
-// ==========================================================================
 
 test.describe('Assets sidebar - grid view display', () => {
   test.use({
@@ -292,10 +273,6 @@ test.describe('Assets sidebar - grid view display', () => {
     ).toBeVisible()
   })
 })
-
-// ==========================================================================
-// 4. View mode
-// ==========================================================================
 
 test.describe('Assets sidebar - view mode', () => {
   test.use({
@@ -405,10 +382,6 @@ test.describe('Assets sidebar - view mode', () => {
   })
 })
 
-// ==========================================================================
-// 5. Search functionality
-// ==========================================================================
-
 test.describe('Assets sidebar - search', () => {
   test.use({
     assetMocks: {
@@ -460,10 +433,6 @@ test.describe('Assets sidebar - search', () => {
     await expect(tab.assetCards).toHaveCount(0)
   })
 })
-
-// ==========================================================================
-// 6. Asset selection
-// ==========================================================================
 
 test.describe('Assets sidebar - selection', () => {
   test.use({
@@ -535,10 +504,6 @@ test.describe('Assets sidebar - selection', () => {
     await expect(tab.selectedCards).toHaveCount(0)
   })
 })
-
-// ==========================================================================
-// 7. Context menu
-// ==========================================================================
 
 test.describe('Assets sidebar - context menu', () => {
   test.use({
@@ -711,7 +676,6 @@ test.describe('Assets sidebar - context menu', () => {
 
     await comfyPage.toast.closeToasts()
 
-    // useKeyModifier('Control') needs keyboard events, not click modifiers.
     await cards.first().click()
     await comfyPage.page.keyboard.down('Control')
     await cards.nth(1).click()
@@ -720,7 +684,6 @@ test.describe('Assets sidebar - context menu', () => {
     await expect(tab.selectedCards).toHaveCount(2)
     await expect(tab.selectionFooter).toBeVisible()
 
-    // dispatchEvent avoids the selection footer intercepting a right click.
     const contextMenu = comfyPage.page.getByRole('menu')
     await cards.first().dispatchEvent('contextmenu', {
       bubbles: true,
@@ -732,10 +695,6 @@ test.describe('Assets sidebar - context menu', () => {
     await expect(tab.contextMenuItem('Download all')).toBeVisible()
   })
 })
-
-// ==========================================================================
-// 8. Bulk actions (footer)
-// ==========================================================================
 
 test.describe('Assets sidebar - bulk actions', () => {
   test.use({
@@ -918,10 +877,6 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
   })
 })
 
-// ==========================================================================
-// 9. Pagination
-// ==========================================================================
-
 test.describe('Assets sidebar - pagination', () => {
   test.use({
     assetMocks: {
@@ -975,10 +930,6 @@ test.describe('Assets sidebar - pagination', () => {
   })
 })
 
-// ==========================================================================
-// 10. Settings menu visibility
-// ==========================================================================
-
 test.describe('Assets sidebar - settings menu', () => {
   test.use({
     assetMocks: {
@@ -1000,10 +951,6 @@ test.describe('Assets sidebar - settings menu', () => {
     await expect(tab.gridLargeOption).toBeVisible()
   })
 })
-
-// ==========================================================================
-// 11. Delete confirmation
-// ==========================================================================
 
 test.describe('Assets sidebar - delete confirmation', () => {
   test.beforeEach(async ({ comfyPage }) => {

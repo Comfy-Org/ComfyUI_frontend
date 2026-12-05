@@ -50,11 +50,6 @@ function getHostExecutionId(executionId: string): NodeExecutionId | null {
   return tryNormalizeNodeExecutionId(executionId.slice(0, separatorIndex))
 }
 
-/**
- * Boundary surfaces that expose `(executionId, inputName)`, innermost first.
- * Walks one host per level and stops at the last resolvable surface, so an
- * unresolvable deeper host falls back to the shallower one (fail-open).
- */
 export function resolveLiftChain(
   rootGraph: LGraph,
   executionId: string,
@@ -93,7 +88,6 @@ function createEmptyNodeError(nodeError: NodeError): NodeError {
   }
 }
 
-// Lifted host entries use the host title for display; SubgraphNode.type is a UUID.
 function createLiftedHostEntry(
   rootGraph: LGraph,
   hostExecId: string

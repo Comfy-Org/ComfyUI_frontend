@@ -13,40 +13,9 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
-// PM-1933: a cloud mobile-web reporter said the agent "is disconnected from my
-// workflow and gets lost", and the intake form's "what happened instead"
-// answer was "Workflow is not selected or detected". The ticket left two
-// readings open and asked for a mobile pass to separate them: (1) a real
-// binding defect where the thread adopts a minted or restored workflow in
-// preference to the user's selection, or (2) a designed mint that only reads
-// as a defect on a phone, where the user cannot see which graph is held.
-//
-// Reading 1 is refuted by production telemetry and is not what this pins --
-// see reports/jobs/op345-pm1933-mobilebinding.md in the in-app-agent program
-// repo. What is pinned here is the contract that refutes it, at the reported
-// viewport: on a phone the Agent follows the tab on screen, mints for it when
-// that tab has no cloud id yet, never silently retargets to another saved
-// workflow, and holds a hand-picked target across the following turn.
-//
-// It also pins the layout fact that makes reading 2 legible and that no spec
-// covered: at 393 CSS px the docked panel is the whole viewport, so the
-// workflow chip inside it is the user's only view of which graph is bound and
-// the close control is the only way back to the canvas.
-//
-// Distinct from agentFirstTurnOnUnsavedTab.spec.ts, which pins the unbound
-// first turn's payload at desktop width and stops there, and from
-// agentNewChatTargetWorkflow.spec.ts, which pins picker retargeting without
-// sending. Neither runs at a phone viewport and neither pins a hand-picked
-// target surviving the next turn.
-//
-// Lands green on main: a regression guard for the binding contract, not a
-// live repro.
-
 const test = mergeTests(agentTest, workflowSelectionTest, webSocketFixture)
 
-// The id agentWorkflowSelectionFixture assigns the first workflow it saves.
 const SAVED_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
-// A workflow the account has never seen, standing in for a server-side mint.
 const MINTED_WORKFLOW_ID = 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f'
 const THREAD_ID = '59dbdbf7-ec7f-4a51-93b2-602668f3f1b4'
 const SAVED_THREAD_ID = '6a8c9e0f-1b2d-4c3e-9a4b-5c6d7e8f9a01'
@@ -62,10 +31,6 @@ const SECOND_PROMPT = 'Now reduce the step count'
 const THIRD_PROMPT = 'Finally simplify the labels'
 const THIRD_REPLY = 'Labels simplified.'
 
-// Android Chrome as reported: Pixel 5 is 393x851 CSS px against the reporter's
-// 394x853, and the panel's layout breakpoints are the point. Top-level because
-// a device descriptor carries `defaultBrowserType`, which Playwright refuses
-// inside a describe group.
 test.use({
   ...devices['Pixel 5'],
   hasTouch: true,

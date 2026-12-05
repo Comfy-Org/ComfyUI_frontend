@@ -7,14 +7,12 @@ interface TeamWorkspaceStoreAccess {
 
 let providedUseTeamWorkspaceStore: (() => TeamWorkspaceStoreAccess) | undefined
 
-/** Called by `teamWorkspaceStore` when it loads. */
 export function provideTeamWorkspaceStore(
   useStore: () => TeamWorkspaceStoreAccess
 ): void {
   providedUseTeamWorkspaceStore = useStore
 }
 
-/** `useTeamWorkspaceStore` for `workspaceAuthStore`, which it imports. */
 export function useTeamWorkspaceStoreAccess(): TeamWorkspaceStoreAccess {
   assert(
     providedUseTeamWorkspaceStore,

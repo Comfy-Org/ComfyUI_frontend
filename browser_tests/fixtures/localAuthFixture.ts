@@ -18,16 +18,6 @@ const LOCAL_AUTH_BOOT_TIMEOUT = 45_000
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
 
-/**
- * Boots the local (non-Cloud) build as a logged-in unsubscribed workspace owner.
- *
- * Firebase auth must be seeded via `ComfyPage.cloudAuth` *before* the app's
- * first navigation: seeding it against an already-booted page races the
- * app's own Firebase listener and can hang indefinitely. `comfyPageFixture`
- * seeds pre-boot for `@cloud`- and `@auth`-tagged tests. Prefer tagging a
- * spec `@auth` over using this fixture; it exists for specs that also need
- * the unsubscribed billing mocks and the bespoke boot below.
- */
 export const localAuthFixture = base.extend<{ comfyPage: ComfyPage }>({
   comfyPage: async ({ page, request }, use, testInfo) => {
     testInfo.setTimeout(LOCAL_AUTH_BOOT_TIMEOUT)

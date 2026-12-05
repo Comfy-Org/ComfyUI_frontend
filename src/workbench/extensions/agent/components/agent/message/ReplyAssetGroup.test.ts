@@ -435,9 +435,6 @@ describe('ReplyAssetGroup', () => {
 
     await vi.runAllTimersAsync()
 
-    // The initial attempt plus MAX_THUMBNAIL_BUSY_RETRIES. The backoff is
-    // exponential and capped at eight minutes, so this covers a longer busy
-    // period than a flat ladder of the same length would.
     expect(generateModelThumbnail).toHaveBeenCalledTimes(10)
   })
 

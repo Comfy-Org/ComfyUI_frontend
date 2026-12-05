@@ -1,7 +1,3 @@
-/**
- * The credit top-up on the full page: the quote the server gives for the
- * link's amount, the charge to the method on file, and its endings.
- */
 import type { Page } from '@playwright/test'
 
 import {

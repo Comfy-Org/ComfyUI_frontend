@@ -32,27 +32,15 @@ const LOADING_FIRST_PAGE: FirstPage = { status: 'loading' }
 
 type PageFreshness = 'current' | 'stale'
 
-/**
- * Offset-paged registry search as a {@link PagedList} that reloads from the
- * first page whenever its inputs change.
- */
 export function useRegistrySearch(inputs: {
   query: MaybeRefOrGetter<string>
   searchMode: MaybeRefOrGetter<SearchMode>
-  /** Whether the query came from the user typing, for analytics tagging. */
   isTypedQuery?: MaybeRefOrGetter<boolean>
-  /** Whether the results are on screen; only on-screen failures are reported. */
   isVisible?: MaybeRefOrGetter<boolean>
 }): PagedList<RegistryNodePack> & {
   suggestions: Readonly<Ref<QuerySuggestion[]>>
-  /**
-   * The first page for the current inputs: loading from an input change
-   * until its search settles, then the query it searched and its outcome.
-   */
   firstPage: Readonly<Ref<FirstPage>>
-  /** Whether the page after the loaded ones failed and waits for a retry. */
   isNextPageFailed: Readonly<Ref<boolean>>
-  /** Loads the failed next page again for the same search. */
   retryNextPage: () => Promise<boolean>
 } {
   const { searchPacks, resetCircuits } = useRegistrySearchGateway()

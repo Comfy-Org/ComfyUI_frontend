@@ -4,10 +4,7 @@ import type { ProxyOptions } from 'vite'
 
 import { readAgentDiscoveryToken } from './devAgentDiscovery.ts'
 
-// The agent proxy adds the session token, so only the dev server's own pages may use it.
 function isCrossOrigin(req: IncomingMessage): boolean {
-  // Fetch omits `Origin` on no-cors GETs, which `Sec-Fetch-Site` still flags.
-  // Neither header means a same-origin GET or a non-browser client.
   const fetchSite = req.headers['sec-fetch-site']
   if (
     typeof fetchSite === 'string' &&

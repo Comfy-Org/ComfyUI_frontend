@@ -44,7 +44,6 @@ function disarmPendingPaymentRefresh(source: RecoverySource) {
   pendingPaymentRefresh = null
 }
 
-/** Opens the served payment action for an unpaid initial-signup invoice, read from the plans or the status copy of the served fact. */
 export function useSubscriptionPaymentRecovery(
   source: RecoverySource = 'plans'
 ) {

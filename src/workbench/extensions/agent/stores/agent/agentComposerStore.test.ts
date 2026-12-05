@@ -317,10 +317,6 @@ describe('composer reference ownership', () => {
 })
 
 describe('composer draft reset (PM-1331)', () => {
-  // insertComposerReference (composerPrompt.ts) pads an empty `prompt.text`
-  // with a literal space on first insert. setNodes() now resets `text` to
-  // `''` once the last reference is removed and the leftover text is
-  // whitespace-only, so the draft reports empty again.
   it('clears the draft once the only node reference is removed from an empty composer', () => {
     const store = useAgentComposerStore()
     store.setNodeScope('workflow-A')
@@ -1616,7 +1612,6 @@ describe('composer prompt origin (PM-1474 F11)', () => {
       clickId: 'click-1'
     })
 
-    // A reword is still that chip's message.
     store.setText('find me an upscaler, but for hands')
     expect(store.starterPrompt).toEqual({
       id: 'slot_3',

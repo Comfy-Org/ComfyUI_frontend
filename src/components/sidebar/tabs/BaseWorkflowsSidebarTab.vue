@@ -273,11 +273,9 @@ const workflowsTree = computed(() =>
     groupLeaf: true
   })
 )
-// Bookmarked workflows tree is flat.
 const bookmarkedWorkflowsTree = computed(() =>
   buildTree(filteredBookmarkedWorkflows.value, (workflow) => [workflow.key])
 )
-// Open workflows tree is flat.
 const openWorkflowsTree = computed(() =>
   buildTree(applyFilter(workflowStore.openWorkflows), (workflow) => [
     workflow.key

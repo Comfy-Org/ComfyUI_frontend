@@ -177,9 +177,6 @@ describe('AssetsSidebarListView', () => {
     expect(onPreviewAsset).toHaveBeenCalledWith(imageAsset)
   })
 
-  // A row that is not draggable, or that starts a drag carrying nothing, is
-  // silently unattachable: the agent composer only accepts a drop whose
-  // dataTransfer advertises MIME_ASSET_INFO (AgentPanelRoot `isAssetDrag`).
   describe('dragging an asset out of list view', () => {
     const dragAsset = {
       ...buildAsset('drag-asset', 'clip.mp4'),
@@ -207,7 +204,6 @@ describe('AssetsSidebarListView', () => {
         bubbles: true,
         cancelable: true
       })
-      // happy-dom's DragEvent ignores dataTransfer/modifier init, so set them here.
       Object.defineProperties(event, {
         dataTransfer: { value: dataTransfer, configurable: true },
         ctrlKey: { value: init.ctrlKey ?? false, configurable: true },

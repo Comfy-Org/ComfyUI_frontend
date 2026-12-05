@@ -63,7 +63,6 @@ interface MetricDef {
   key: MetricKey
   label: string
   unit: string
-  /** Minimum absolute delta to consider meaningful (effect size gate) */
   minAbsDelta?: number
 }
 
@@ -91,7 +90,6 @@ const REPORTED_METRICS: MetricDef[] = [
   { key: 'eventListeners', label: 'event listeners', unit: '', minAbsDelta: 5 }
 ]
 
-/** Target: P5 FPS ≥ 52 */
 const TARGET_P5_FPS = 52
 
 function groupByName(

@@ -146,7 +146,6 @@ export function runDeniedPaymentPastDueFact(
   return computed(() => toValue(deniedPastDue))
 }
 
-/** Serves the billing notice facts the way billing-api answers for `plan`. */
 export function serveBillingNotices(plan: () => ServedNoticePlan) {
   capabilities.billingNoticeAudience = billingNoticeAudienceFact(() =>
     servedBillingNoticeAudience(plan())

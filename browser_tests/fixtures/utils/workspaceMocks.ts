@@ -36,10 +36,6 @@ export function member(
   }
 }
 
-/**
- * Stub `POST /api/auth/token` with a valid workspace token for `ws`. Without
- * this the mint fails and auth cannot resolve the active workspace.
- */
 export async function mockWorkspaceTokenMint(
   routeTarget: Page | BrowserContext,
   ws: Pick<WorkspaceWithRole, 'id' | 'name' | 'type' | 'role'>
@@ -58,10 +54,6 @@ export async function mockWorkspaceTokenMint(
   )
 }
 
-/**
- * Stub `GET /api/workspaces` with the roster and the session's
- * `GET /api/workspaces/current` for whichever of them the request selects.
- */
 export async function mockWorkspaceList(
   routeTarget: Page | BrowserContext,
   workspaces: WorkspaceWithRole[]
@@ -81,10 +73,6 @@ export async function mockWorkspaceList(
   })
 }
 
-/**
- * Stub the workspace resolution + members list so the cloud app boots into the
- * given workspace with the given roster (drives the original-owner gate).
- */
 export async function mockWorkspace(
   routeTarget: Page | BrowserContext,
   ws: WorkspaceWithRole,
@@ -102,7 +90,6 @@ export async function mockWorkspace(
   )
 }
 
-/** Refuse the deployment listing the way a workspace outside the rollout sees it. */
 export async function mockDeploymentRolloutRefusal(
   routeTarget: Page | BrowserContext
 ): Promise<void> {

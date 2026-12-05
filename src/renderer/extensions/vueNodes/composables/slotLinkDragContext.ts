@@ -2,13 +2,6 @@ import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 
-/**
- * Slot link drag context
- *
- * Non-reactive, per-drag ephemeral caches and RAF batching used during
- * link drag interactions. Keeps high-churn data out of the reactive UI state.
- */
-
 interface PendingPointerMoveData {
   clientX: number
   clientY: number

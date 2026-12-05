@@ -243,7 +243,6 @@ describe('useGLSLPreview', () => {
       await nextTick()
       vi.advanceTimersByTime(100)
       await nextTick()
-      // Allow async renderPreview to complete
       await nextTick()
 
       return result

@@ -10,17 +10,17 @@ describe('hostWhitelist utils', () => {
   describe('normalizeHost', () => {
     it.for([
       ['LOCALHOST', 'localhost'],
-      ['localhost.', 'localhost'], // trims trailing dot
-      ['localhost:5173', 'localhost'], // strips :port
-      ['127.0.0.1:5173', '127.0.0.1'], // strips :port
-      ['[::1]:5173', '::1'], // strips brackets + :port
-      ['[::1]', '::1'], // strips brackets
-      ['::1', '::1'], // leaves plain IPv6
-      ['  [::1]  ', '::1'], // trims whitespace
-      ['APP.LOCALHOST', 'app.localhost'], // lowercases
-      ['example.com.', 'example.com'], // trims trailing dot
-      ['[2001:db8::1]:8443', '2001:db8::1'], // IPv6 with brackets+port
-      ['2001:db8::1', '2001:db8::1'] // plain IPv6 stays
+      ['localhost.', 'localhost'],
+      ['localhost:5173', 'localhost'],
+      ['127.0.0.1:5173', '127.0.0.1'],
+      ['[::1]:5173', '::1'],
+      ['[::1]', '::1'],
+      ['::1', '::1'],
+      ['  [::1]  ', '::1'],
+      ['APP.LOCALHOST', 'app.localhost'],
+      ['example.com.', 'example.com'],
+      ['[2001:db8::1]:8443', '2001:db8::1'],
+      ['2001:db8::1', '2001:db8::1']
     ])('normalizeHost(%o) -> %o', ([input, expected]) => {
       expect(normalizeHost(input)).toBe(expected)
     })
@@ -62,8 +62,8 @@ describe('hostWhitelist utils', () => {
         '127.1.2.3',
         '127.255.255.255',
         '127.0.0.1:3000',
-        '127.000.000.001', // leading zeros are still digits 0-255
-        '127.0.0.1.' // trailing dot should be tolerated
+        '127.000.000.001',
+        '127.0.0.1.'
       ])('should allow %o', (input) => {
         expect(isHostWhitelisted(input)).toBe(true)
       })
@@ -78,8 +78,8 @@ describe('hostWhitelist utils', () => {
         '10.0.0.2',
         '0.0.0.0',
         '255.255.255.255',
-        '127.0.0', // malformed
-        '127.0.0.1.5' // malformed
+        '127.0.0',
+        '127.0.0.1.5'
       ])('should NOT allow %o', (input) => {
         expect(isHostWhitelisted(input)).toBe(false)
       })
@@ -93,10 +93,9 @@ describe('hostWhitelist utils', () => {
         '::0001',
         '0:0:0:0:0:0:0:1',
         '0000:0000:0000:0000:0000:0000:0000:0001',
-        // Compressed equivalents of ::1 (with zeros compressed)
         '0:0::1',
         '0:0:0:0:0:0::1',
-        '::0:1' // compressing the initial zeros (still ::1 when expanded)
+        '::0:1'
       ])('should allow %o', (input) => {
         expect(isHostWhitelisted(input)).toBe(true)
       })
@@ -106,11 +105,11 @@ describe('hostWhitelist utils', () => {
         '::',
         '::0',
         '0:0:0:0:0:0:0:2',
-        'fe80::1', // link-local, not loopback
+        'fe80::1',
         '2001:db8::1',
-        '::1:5173', // bracketless "port-like" suffix must not pass
-        ':::1', // invalid (triple colon)
-        '0:0:0:0:0:0:::1', // invalid compression
+        '::1:5173',
+        ':::1',
+        '0:0:0:0:0:0:::1',
         '[::1%25lo0]',
         '[::1%25lo0]:5173',
         '::1%25lo0'

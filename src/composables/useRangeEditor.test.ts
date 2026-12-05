@@ -304,8 +304,6 @@ describe('useRangeEditor', () => {
       showMidpoint: false
     })
 
-    // clientX 100 maps to value 50; midpoint would normally win since it sits
-    // mid-range, but showMidpoint=false forces min/max only — max (20) is nearest.
     harness.api.handleTrackPointerDown(
       createPointerEvent('pointerdown', { clientX: 100 })
     )

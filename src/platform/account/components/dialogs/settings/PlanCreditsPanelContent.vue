@@ -72,8 +72,6 @@ const { isHeaderCollapsed, handlePanelScroll, resetHeaderCollapse } =
 const { t } = useI18n()
 const { permissions } = useBillingUI()
 
-// Invoices covers a workspace-wide charge, so it is billing-manager only, and
-// the upcoming amount and Stripe portal only exist on cloud.
 const canSeeInvoices = computed(
   () => isCloud && permissions.value.canManageSubscription
 )
@@ -93,15 +91,10 @@ const tabs = computed<{ key: View; label: string }[]>(() => [
 
 const activeView = ref<View>('overview')
 
-// Switching workspaces can drop the billing-manager role while the dialog
-// stays open; leaving Invoices selected would keep the panel rendered after
-// its tab disappeared.
 watch(canSeeInvoices, (allowed) => {
   if (!allowed && activeView.value === 'invoices') activeView.value = 'overview'
 })
 
-// Each view owns a different scroller, so a collapsed header would otherwise
-// survive the switch and sit above content at scrollTop 0.
 watch(activeView, resetHeaderCollapse)
 
 const usageLogsTable = useTemplateRef('usageLogsTable')
