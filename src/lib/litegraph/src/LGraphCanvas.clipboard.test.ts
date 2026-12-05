@@ -133,6 +133,39 @@ describe('clipboard ID allocation', () => {
     expect(after).toHaveBeenCalledOnce()
   })
 
+  it('computes the execution order once per paste, after the pasted links exist', () => {
+    const nodeType = 'test/clipboard-execution-order'
+    registerClipboardNodeType(nodeType)
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const chainNode = (id: number): ISerialisedNode => ({
+      ...createSerialisedNode(id, nodeType),
+      inputs: [{ name: 'input', type: '*', link: null }],
+      outputs: [{ name: 'output', type: '*', links: null }]
+    })
+    const link = (id: number, origin: number, target: number) => ({
+      id,
+      origin_id: origin,
+      origin_slot: 0,
+      target_id: target,
+      target_slot: 0,
+      type: '*'
+    })
+    // Listed downstream-first: insertion order is the reverse of the topology.
+    const parsed: ClipboardItems = {
+      nodes: [chainNode(9), chainNode(8), chainNode(7)],
+      links: [link(1, 7, 8), link(2, 8, 9)]
+    }
+    const computeOrder = vi.spyOn(rootGraph, 'computeExecutionOrder')
+
+    const result = canvas._deserializeItems(parsed, {})
+
+    expect(computeOrder).toHaveBeenCalledOnce()
+    expect(rootGraph.links.size).toBe(2)
+    const pasted = (id: number) => result?.nodes.get(id)
+    expect(rootGraph._nodes_in_order).toEqual([pasted(7), pasted(8), pasted(9)])
+  })
+
   it('preserves advisory model properties through a cached copy and paste', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)

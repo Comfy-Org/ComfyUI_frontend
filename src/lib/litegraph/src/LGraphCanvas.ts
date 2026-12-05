@@ -4873,13 +4873,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     graph.beforeChange()
 
     const toDelete = [...this.selectedItems]
+    let removedNodes = 0
     this.withSelectionNotificationsSuppressed(() => {
       for (const item of toDelete) {
         if (item instanceof LGraphNode) {
           const node = item
           if (node.block_delete) continue
           node.connectInputToOutput()
-          graph.remove(node)
+          // One execution order update after the loop, not one per node
+          graph.remove(node, { skipComputeOrder: true })
+          removedNodes++
           this.onNodeDeselected?.(node)
         } else if (item instanceof LGraphGroup) {
           graph.remove(item)
@@ -4888,6 +4891,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
     })
+    if (removedNodes > 0) graph.updateExecutionOrder()
 
     applyCanvasSelection(this, { type: 'selection.clear' })
     this.current_node = null

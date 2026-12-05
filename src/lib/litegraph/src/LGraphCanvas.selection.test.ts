@@ -608,6 +608,18 @@ describe('LGraphCanvas selection', () => {
       expect(onSelectionChange).toHaveBeenCalledTimes(1)
     })
 
+    it('deleteSelected() recomputes the execution order once, not once per node', () => {
+      const c = addNode(graph, 'C', 600, 40)
+      const d = addNode(graph, 'D', 900, 40)
+      canvas.selectItems([a, b, c])
+      const computeOrder = vi.spyOn(graph, 'computeExecutionOrder')
+
+      canvas.deleteSelected()
+
+      expect(computeOrder).toHaveBeenCalledOnce()
+      expect(graph._nodes_in_order).toEqual([d])
+    })
+
     it('selectItems() preserves incremental hook state and reports one outer change', () => {
       const sizesSeenByHooks: number[] = []
       canvas.onNodeSelected = () =>
