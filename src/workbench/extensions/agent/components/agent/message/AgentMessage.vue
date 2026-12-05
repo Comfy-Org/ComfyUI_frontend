@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
-import { computed, watchEffect } from 'vue'
+import { computed, provide, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { AGENT_TURN_COMPARE_PAIRS } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import { useCreditUsageSummary } from '@/workbench/extensions/agent/experiments/creditUsageSummary'
 import type {
   ActivityPart,
@@ -52,6 +53,15 @@ const activityParts = computed<readonly ActivityPart[]>(() =>
   message.parts.filter(
     (part): part is ActivityPart =>
       part.type === 'tool' || part.type === 'thinking'
+  )
+)
+
+provide(
+  AGENT_TURN_COMPARE_PAIRS,
+  computed(() =>
+    activityParts.value.flatMap((part) =>
+      part.type === 'tool' ? (part.comparePairs ?? []) : []
+    )
   )
 )
 

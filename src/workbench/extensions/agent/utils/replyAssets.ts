@@ -15,6 +15,10 @@ export interface ReplyAsset {
   filename: string
   kind: ReplyAssetKind
   label?: string
+  /** Set only for `/view` URLs; `''` when the URL names no subfolder. */
+  subfolder?: string
+  /** Set only for `/view` URLs whose `type` is input, output or temp. */
+  type?: ReplyResultItemType
 }
 
 export type ReplyVisualAsset = ReplyAsset & {
@@ -185,7 +189,35 @@ export function classifyAssetUrl(
   if (!filename) return null
   const kind = getMediaTypeFromFilename(filename)
   if (!isReplyAssetKind(kind)) return null
-  return { url: resolveAgentAssetUrl(href), filename, kind }
+  const resolved = resolveAgentAssetUrl(href)
+  return {
+    url: resolved,
+    filename,
+    kind,
+    ...viewLocation(parseUrl(resolved, baseUrl))
+  }
+}
+
+function isOwnOrigin(url: URL): boolean {
+  const { origin } = window.location
+  return (
+    url.origin === origin ||
+    url.origin === parseUrl(api.apiURL('/view'), origin)?.origin
+  )
+}
+
+/**
+ * The subfolder and type this app's own `/view` route addresses, for
+ * compare-pair binding. Another origin's `/view` gets neither, so it can never
+ * be shown as a run's output.
+ */
+function viewLocation(
+  url: URL | null
+): Pick<ReplyAsset, 'subfolder' | 'type'> | Record<string, never> {
+  if (!url?.pathname.endsWith('/view') || !isOwnOrigin(url)) return {}
+  const subfolder = url.searchParams.get('subfolder') ?? ''
+  const type = url.searchParams.get('type')
+  return isResultItemType(type) ? { subfolder, type } : { subfolder }
 }
 
 type InlineToken = {
