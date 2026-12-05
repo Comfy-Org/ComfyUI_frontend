@@ -77,6 +77,8 @@ type OriginIndex = Map<OriginSlotKey, Set<LinkTopology>>
 interface RootTopologyBucket {
   byId: Map<LinkId, LinkTopology>
   idsByOwner: Map<OwningGraphId, Set<LinkId>>
+  /** Subset of {@link idsByOwner} holding only floating links. */
+  floatingIdsByOwner: Map<OwningGraphId, Set<LinkId>>
   targetIndex: Map<TargetSlotKey, LinkTopology>
   originIndex: OriginIndex
 }
@@ -113,6 +115,7 @@ export const useLinkStore = defineStore('link', () => {
     const created = reactive<RootTopologyBucket>({
       byId: new Map(),
       idsByOwner: new Map(),
+      floatingIdsByOwner: new Map(),
       targetIndex: new Map(),
       originIndex: new Map()
     })
@@ -162,6 +165,15 @@ export const useLinkStore = defineStore('link', () => {
     const ownerIds = bucket.idsByOwner.get(placed.graphId)
     if (ownerIds) ownerIds.add(placed.id)
     else bucket.idsByOwner.set(placed.graphId, reactive(new Set([placed.id])))
+    if (isFloatingTopology(placed)) {
+      const floatingIds = bucket.floatingIdsByOwner.get(placed.graphId)
+      if (floatingIds) floatingIds.add(placed.id)
+      else
+        bucket.floatingIdsByOwner.set(
+          placed.graphId,
+          reactive(new Set([placed.id]))
+        )
+    }
     if (hasUniqueTarget(topology)) {
       const key = targetKey(
         topology.graphId,
@@ -284,6 +296,10 @@ export const useLinkStore = defineStore('link', () => {
     const ownerIds = bucket.idsByOwner.get(topology.graphId)
     ownerIds?.delete(topology.id)
     if (ownerIds?.size === 0) bucket.idsByOwner.delete(topology.graphId)
+    const floatingIds = bucket.floatingIdsByOwner.get(topology.graphId)
+    floatingIds?.delete(topology.id)
+    if (floatingIds?.size === 0)
+      bucket.floatingIdsByOwner.delete(topology.graphId)
     unindexOrigin(bucket, topology)
   }
 
@@ -451,6 +467,22 @@ export const useLinkStore = defineStore('link', () => {
     }
   }
 
+  /**
+   * Iterates the floating topologies owned by a graph, without visiting its
+   * connected links.
+   */
+  function* graphFloatingTopologies(
+    scope: GraphScope
+  ): Generator<LinkTopology> {
+    const bucket = roots.get(scope.rootGraphId)
+    const ids = bucket?.floatingIdsByOwner.get(scope.owningGraphId)
+    if (!bucket || !ids) return
+    for (const id of ids) {
+      const topology = bucket.byId.get(id)
+      if (topology) yield topology
+    }
+  }
+
   function getTopology(
     rootGraphId: RootGraphId,
     id: LinkId
@@ -487,6 +519,7 @@ export const useLinkStore = defineStore('link', () => {
     getOutputSlotLinks,
     getTopology,
     graphTopologies,
+    graphFloatingTopologies,
     getRevision,
     clearOwner,
     clearGraph
