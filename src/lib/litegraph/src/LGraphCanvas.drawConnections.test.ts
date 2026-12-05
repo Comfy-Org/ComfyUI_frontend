@@ -132,6 +132,39 @@ describe('drawConnections', () => {
     expect(input.pos![1]).toBe(widget.y + offset)
   })
 
+  it('skips the slot positions of wires outside the view', () => {
+    function linkedPair(x: number) {
+      const source = new LGraphNode('Source')
+      source.pos = [x, 100]
+      source.size = [150, 60]
+      source.addOutput('out', 'STRING')
+      graph.add(source)
+      const target = new LGraphNode('Target')
+      target.pos = [x + 300, 100]
+      target.size = [150, 60]
+      target.addInput('in', 'STRING')
+      graph.add(target)
+      createTestLink(graph, source, 0, target, 0)
+      return { source, target }
+    }
+    const near = linkedPair(0)
+    const far = linkedPair(20_000)
+    canvas.ds.computeVisibleArea(undefined)
+    canvas.computeVisibleNodes()
+    canvas.drawConnections(createMockCtx())
+    const farEnds = [
+      vi.spyOn(far.source, 'getOutputPos'),
+      vi.spyOn(far.target, 'getInputPos')
+    ]
+    const nearEnd = vi.spyOn(near.target, 'getInputPos')
+
+    canvas.drawConnections(createMockCtx())
+
+    expect(nearEnd).toHaveBeenCalled()
+    for (const end of farEnds) expect(end).not.toHaveBeenCalled()
+    expect(canvas.renderedPaths.size).toBe(1)
+  })
+
   it('clears the pass link render context when the pass throws', () => {
     const node = new LGraphNode('Throws')
     node.addWidget('text', 'value', '', null)
