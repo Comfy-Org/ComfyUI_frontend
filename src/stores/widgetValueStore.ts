@@ -390,9 +390,9 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     const render = getWidgetRenderState(widgetId)
     if (!render) return undefined
     const sourceWidgetId = render.promotion?.sourceWidgetId
-    const controlId =
-      render.control ??
-      (sourceWidgetId && getWidgetRenderState(sourceWidgetId)?.control)
+    const controlId = sourceWidgetId
+      ? getWidgetRenderState(sourceWidgetId)?.control
+      : render.control
     return controlId && isOnItsNode(controlId) ? controlId : undefined
   }
 

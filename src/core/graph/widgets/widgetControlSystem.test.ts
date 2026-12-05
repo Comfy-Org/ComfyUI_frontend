@@ -182,6 +182,26 @@ describe('value control queue hooks', () => {
     expect(promotedSeed(host)).toBe(11)
   })
 
+  it('advances a promoted widget through the control that replaced its first one', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, seed, control } = addSeedNode(subgraph)
+    promote(host, node)
+    const replacement = addValueControlWidget(
+      node,
+      seed,
+      'increment',
+      undefined,
+      'seed_control'
+    )
+    seed.linkedWidgets = [replacement]
+
+    runAfterQueue(control, replacement)
+
+    expect(promotedSeed(host)).toBe(11)
+  })
+
   it('advances a promoted widget whose control was renamed', () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
