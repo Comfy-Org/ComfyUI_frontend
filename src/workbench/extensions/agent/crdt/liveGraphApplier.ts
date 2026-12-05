@@ -23,7 +23,7 @@ import {
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
-import { linkedControlWidget } from '@/lib/litegraph/src/utils/widget'
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import {
   nodeDefinition,
@@ -926,8 +926,10 @@ function selectionDependentAbsence(node: LGraphNode, name: string): boolean {
 }
 
 function removedValueControl(node: LGraphNode, name: string): boolean {
-  return (node.widgets ?? []).some(
-    (widget) => linkedControlWidget(widget)?.name === name
+  return (node.widgets ?? []).some((widget) =>
+    widget.linkedWidgets?.some(
+      (linked) => linked.name === name && linked[IS_CONTROL_WIDGET]
+    )
   )
 }
 
