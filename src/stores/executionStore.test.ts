@@ -2409,19 +2409,44 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       )
     })
 
-    it('leaves the completed-workflow setting alone once it is set', () => {
-      const set = vi
-        .spyOn(useSettingStore(), 'set')
-        .mockResolvedValue(undefined)
-      useSettingStore().settingValues['Comfy.Agent.CompletedWorkflow'] = true
-      queueJob('job-1')
+    it.for([
+      {
+        event: 'execution_error',
+        detail: {
+          prompt_id: 'job-1',
+          node_id: 'a',
+          node_type: 'NodeA',
+          exception_type: 'RuntimeError',
+          exception_message: 'failed',
+          traceback: []
+        }
+      },
+      {
+        event: 'execution_interrupted',
+        detail: {
+          prompt_id: 'job-1',
+          node_id: 'a',
+          node_type: 'NodeA',
+          executed: [],
+          timestamp: 0
+        }
+      }
+    ])(
+      'does not record a queued workflow that ends with $event',
+      ({ event, detail }) => {
+        const set = vi
+          .spyOn(useSettingStore(), 'set')
+          .mockResolvedValue(undefined)
+        queueJob('job-1')
+        fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
 
-      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+        fire(event, detail)
 
-      expect(set).not.toHaveBeenCalled()
-    })
+        expect(set).not.toHaveBeenCalled()
+      }
+    )
 
-    it('does not record a workflow another client queued', () => {
+    it('does not record a success for a job this client has no record of', () => {
       const set = vi
         .spyOn(useSettingStore(), 'set')
         .mockResolvedValue(undefined)
