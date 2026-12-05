@@ -72,6 +72,10 @@ export class AgentPanel {
   public readonly stopButton: Locator
   public readonly suggestedPrompts: Locator
   public readonly thinkingShortenedNotices: Locator
+  public readonly turnWaitBusyRow: Locator
+  public readonly turnWaitNotice: Locator
+  public readonly turnWaitNoticeDismissButton: Locator
+  public readonly turnWaitStartingRow: Locator
   public readonly userMessageBubbles: Locator
   private readonly toasts: ToastHelper
   public readonly workflowSwitch: Locator
@@ -197,6 +201,19 @@ export class AgentPanel {
       .getByRole('button', { includeHidden: true })
     this.thinkingShortenedNotices = this.root.getByTestId(
       TestIds.agent.thinkingShortened
+    )
+    this.turnWaitNotice = this.composerStack.getByRole('status')
+    this.turnWaitNoticeDismissButton = this.turnWaitNotice.getByRole('button', {
+      name: enMessages.agent.dismiss,
+      exact: true
+    })
+    this.turnWaitStartingRow = this.conversation.getByText(
+      enMessages.agent.turnWaitStarting,
+      { exact: true }
+    )
+    this.turnWaitBusyRow = this.conversation.getByText(
+      enMessages.agent.turnWaitBusy,
+      { exact: true }
     )
     this.userMessageBubbles = this.root.getByTestId('user-message-bubble')
     this.workflowSwitch = this.root.getByRole('switch', {
