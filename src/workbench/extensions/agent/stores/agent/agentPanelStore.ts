@@ -48,6 +48,8 @@ interface AgentOnboardingPolicy {
   agentButton: 'requestConsent' | 'togglePanel'
   persistSkipAsRefusal: boolean
   introduceBeforeSignIn: boolean
+  /** Whether startup may open the panel or offer the card unprompted. */
+  automaticIntroduction: boolean
 }
 
 const DEFAULT_ONBOARDING: AgentOnboardingPolicy = {
@@ -55,7 +57,8 @@ const DEFAULT_ONBOARDING: AgentOnboardingPolicy = {
   offerMemory: 'shown',
   agentButton: 'requestConsent',
   persistSkipAsRefusal: true,
-  introduceBeforeSignIn: false
+  introduceBeforeSignIn: false,
+  automaticIntroduction: true
 }
 
 const DESKTOP_ONBOARDING: AgentOnboardingPolicy = {
@@ -63,7 +66,8 @@ const DESKTOP_ONBOARDING: AgentOnboardingPolicy = {
   offerMemory: 'answered',
   agentButton: 'togglePanel',
   persistSkipAsRefusal: false,
-  introduceBeforeSignIn: true
+  introduceBeforeSignIn: true,
+  automaticIntroduction: false
 }
 
 function isLocalDesktopApp(): boolean {

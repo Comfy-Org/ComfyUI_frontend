@@ -17,68 +17,31 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
     initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' }
   })
 
-  test('remembers Skip, opens for two launches, then asks again only on Send', async ({
+  test('opens nothing by itself across three launches; the Agent button opens the panel and Send asks', async ({
     comfyPage,
     agentPanel,
     agentConsentWrites,
     postedMessages
   }) => {
-    await test.step('Startup shows consent above the open panel', async () => {
-      await expect(agentPanel.consentDialog).toBeVisible()
-      await expect(agentPanel.root).toBeVisible()
-      await expect(
-        agentPanel.consentDialog.getByRole('button', {
-          name: enMessages.agent.consent.agreeAndContinue
-        })
-      ).toBeVisible()
-      await agentPanel.consentRejectButton.click()
-      await expect(agentPanel.consentDialog).toHaveCount(0)
-      await expect(agentPanel.openButton).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
-      await expect(agentPanel.composer).toBeVisible()
-      expect(agentConsentWrites).toEqual([])
-      expect(postedMessages).toEqual([])
-    })
+    for (const launch of [1, 2, 3]) {
+      await test.step(`Launch ${launch} leaves the panel closed with no card`, async () => {
+        if (launch > 1) await comfyPage.workflow.reloadAndWaitForApp()
+        await expect(agentPanel.openButton).toHaveAttribute(
+          'aria-pressed',
+          'false'
+        )
+        await expect(agentPanel.root).toHaveCount(0)
+        await expect(agentPanel.consentDialog).toHaveCount(0)
+      })
+    }
 
-    await test.step('The Agent button only closes and reopens the panel', async () => {
-      await agentPanel.openButton.click()
-      await expect(agentPanel.root).toHaveCount(0)
+    await test.step('The Agent button opens the panel without a card', async () => {
       await agentPanel.openButton.click()
       await expect(agentPanel.root).toBeVisible()
       await expect(agentPanel.consentDialog).toHaveCount(0)
-    })
-
-    await test.step('The second launch opens the panel without repeating the introduction', async () => {
-      await agentPanel.openButton.click()
-      await expect(agentPanel.root).toHaveCount(0)
-      await expect(agentPanel.openButton).toHaveAttribute(
-        'aria-pressed',
-        'false'
-      )
-      await comfyPage.workflow.reloadAndWaitForApp()
-      await expect(agentPanel.root).toBeVisible()
-      await expect(agentPanel.consentDialog).toHaveCount(0)
-      expect(agentConsentWrites).toEqual([])
-    })
-
-    await test.step('The third launch preserves the intentional closed state', async () => {
-      await agentPanel.openButton.click()
-      await expect(agentPanel.root).toHaveCount(0)
-      await comfyPage.workflow.reloadAndWaitForApp()
-      await expect(agentPanel.openButton).toHaveAttribute(
-        'aria-pressed',
-        'false'
-      )
-      await expect(agentPanel.root).toHaveCount(0)
-      await expect(agentPanel.consentDialog).toHaveCount(0)
-      expect(agentConsentWrites).toEqual([])
     })
 
     await test.step('Send requests consent while preserving the original draft', async () => {
-      await agentPanel.openButton.click()
-      await expect(agentPanel.root).toBeVisible()
       await agentPanel.composer.fill('Keep this Desktop draft until consent')
       await agentPanel.sendButton.click()
       await expect(agentPanel.consentDialog).toBeVisible()
@@ -115,8 +78,7 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
       const message = 'Keep this Desktop draft across the sign-in reload'
 
       await test.step('Agree while signed out and start sign-in', async () => {
-        await expect(agentPanel.consentDialog).toBeVisible()
-        await agentPanel.consentRejectButton.click()
+        await agentPanel.openButton.click()
         await agentPanel.composer.fill(message)
         await agentPanel.sendButton.click()
         await agentPanel.consentDialog
@@ -172,7 +134,7 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
         JSON.stringify(window.app!.graph.serialize())
       )
 
-      await agentPanel.consentRejectButton.click()
+      await agentPanel.openButton.click()
       await agentPanel.composer.fill(message)
       await agentPanel.sendButton.click()
       await expect(agentPanel.consentDialog).toBeVisible()
@@ -222,9 +184,8 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
     })
 
     try {
-      await test.step('Skip the introduction and submit a draft', async () => {
-        await expect(agentPanel.consentDialog).toBeVisible()
-        await agentPanel.consentRejectButton.click()
+      await test.step('Open the panel and submit a draft', async () => {
+        await agentPanel.openButton.click()
         await agentPanel.composer.fill(message)
         await agentPanel.sendButton.click()
         await expect(agentPanel.consentDialog).toBeVisible()

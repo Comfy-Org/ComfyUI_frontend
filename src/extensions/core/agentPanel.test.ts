@@ -210,6 +210,17 @@ async function loadEntryAndSetup(): Promise<void> {
   await nextTick()
 }
 
+/** Turns back on the Desktop startup introduction that ships switched off. */
+function enableAutomaticIntroduction(): void {
+  Object.assign(agentStore, {
+    onboarding: { ...agentStore.onboarding, automaticIntroduction: true }
+  })
+}
+
+function useHostOnboarding(): void {
+  Object.assign(agentStore, { onboarding: undefined })
+}
+
 const DESKTOP_APPROVAL_KEY = 'global-desktop-login-confirm'
 const EmptyDialog = defineComponent(() => () => null)
 
@@ -276,6 +287,7 @@ describe('AgentPanel extension flag gate', () => {
     beforeEach(() => {
       mocks.isCloud = false
       mocks.isDesktop = true
+      enableAutomaticIntroduction()
       setAgentReady(true)
       Object.assign(consentStore, { accepted: false, isChecking: false })
       agentStore.isOpen = false
@@ -510,6 +522,8 @@ describe('AgentPanel extension flag gate', () => {
         mocks.isCloud = cloud
         mocks.isDesktop = desktop
         window.__comfyDesktop2 = bridge
+        useHostOnboarding()
+        if (desktop) enableAutomaticIntroduction()
         onTestFinished(() => {
           delete window.__comfyDesktop2
         })
@@ -739,6 +753,50 @@ describe('AgentPanel extension flag gate', () => {
     })
   })
 
+  describe('Desktop startup without the automatic introduction', () => {
+    beforeEach(() => {
+      setAgentReady(true)
+      Object.assign(consentStore, { accepted: false, isChecking: false })
+      agentStore.isOpen = false
+    })
+
+    const relaunch = async (): Promise<void> => {
+      setupScope.stop()
+      setupScope = effectScope()
+      await loadEntryAndSetup()
+      await flush()
+    }
+
+    it.for([
+      { session: 'signed out', user: null },
+      { session: 'signed in', user: { id: 'account-a' } }
+    ])(
+      'opens nothing by itself across three launches when $session',
+      async ({ user }) => {
+        mocks.isCloud = false
+        mocks.isDesktop = true
+        currentUser.value = user
+
+        await loadEntryAndSetup()
+        await flush()
+        await relaunch()
+        await relaunch()
+
+        expect(agentStore.open).not.toHaveBeenCalled()
+        expect(agentStore.isVisible).toBe(false)
+        expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+        expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBeNull()
+      }
+    )
+
+    it('still opens the panel on the first Cloud launch', async () => {
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+    })
+  })
+
   describe("a new local user's first session", () => {
     const DEFERRED_KEY = 'Comfy.AgentPanel.firstSessionDeferred.account-a'
     const AUTO_SHOWN_KEY = 'Comfy.AgentConsent.AutoShown.account-a.workspace-a'
@@ -750,6 +808,7 @@ describe('AgentPanel extension flag gate', () => {
     beforeEach(() => {
       mocks.isCloud = false
       mocks.isDesktop = true
+      enableAutomaticIntroduction()
       isLocalFirstRun.value = true
       setAgentReady(true)
       Object.assign(consentStore, { accepted: false, isChecking: false })
@@ -777,6 +836,7 @@ describe('AgentPanel extension flag gate', () => {
 
     it('keeps the one-shot browser offer for the next launch', async () => {
       mocks.isDesktop = false
+      useHostOnboarding()
 
       await loadEntryAndSetup()
       await flush()
@@ -951,6 +1011,7 @@ describe('AgentPanel extension flag gate', () => {
 
     it('shows a restored-open panel at once on cloud', async () => {
       mocks.isCloud = true
+      useHostOnboarding()
       isLocalFirstRun.value = false
       agentStore.isOpen = true
       startupDecision = new Promise(() => {})

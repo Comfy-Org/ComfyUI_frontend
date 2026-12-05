@@ -497,6 +497,10 @@ export function registerAgentPanelExtension(): void {
           dropHold()
           return false
         }
+        if (!agentPanelStore.onboarding.automaticIntroduction) {
+          dropHold()
+          return false
+        }
         if (!launchInActivationWindow) {
           reportOfferExit('activation_window_complete', 'startup')
           dropHold()
@@ -550,6 +554,7 @@ export function registerAgentPanelExtension(): void {
       const openWhenStartupDecided = (): void => {
         if (
           agentPanelStore.onboarding.startup !== 'activationVisits' ||
+          !agentPanelStore.onboarding.automaticIntroduction ||
           !agentPanelStore.enabled ||
           activationPending ||
           activationOffered
