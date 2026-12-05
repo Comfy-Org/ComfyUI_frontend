@@ -39,17 +39,23 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     }
 
     const os = systemStats.value.system.os.toLowerCase()
+    const isDesktopInstall =
+      isDesktop ||
+      systemStats.value.system.deploy_environment?.startsWith('local-desktop')
 
-    if (isDesktop) {
-      if (os.includes('windows')) {
-        return 'desktop-windows'
+    if (isDesktopInstall) {
+      if (os.startsWith('win')) {
+        return 'desktop-win'
       }
       if (os.includes('darwin') || os.includes('mac')) {
         return 'desktop-mac'
       }
+      if (os.includes('linux')) {
+        return 'desktop-linux'
+      }
     } else {
       // Git/source installation
-      if (os.includes('windows')) {
+      if (os.startsWith('win')) {
         return 'git-windows'
       }
       if (os.includes('darwin') || os.includes('mac')) {
