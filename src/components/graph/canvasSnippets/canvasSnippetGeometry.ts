@@ -81,13 +81,13 @@ const overlaps = (a: ScreenBox, b: ScreenBox) =>
 
 /**
  * Where a snippet card goes next to its badge: right of it, else below it,
- * left of it, then above it, taking the first place that stays on screen and
- * covers no other badge.
+ * left of it, then above it, taking the first place inside `viewport` that
+ * covers the fewest other badges.
  */
 export function placeCard(
   badge: ScreenBox,
   card: { width: number; height: number },
-  viewport: { width: number; height: number },
+  viewport: ScreenBox,
   otherBadges: readonly ScreenBox[],
   gap = 8
 ): ScreenPoint {
@@ -98,15 +98,17 @@ export function placeCard(
     { x: badge.x + badge.width - card.width, y: badge.y - gap - card.height }
   ]
   const onScreen = (p: ScreenPoint) =>
-    p.x >= gap &&
-    p.y >= gap &&
-    p.x + card.width <= viewport.width - gap &&
-    p.y + card.height <= viewport.height - gap
-  const clear = (p: ScreenPoint) =>
-    !otherBadges.some((other) => overlaps({ ...p, ...card }, other))
+    p.x >= viewport.x + gap &&
+    p.y >= viewport.y + gap &&
+    p.x + card.width <= viewport.x + viewport.width - gap &&
+    p.y + card.height <= viewport.y + viewport.height - gap
+  const covered = (p: ScreenPoint) =>
+    otherBadges.filter((other) => overlaps({ ...p, ...card }, other)).length
+  const fitting = candidates.filter(onScreen)
   return (
-    candidates.find((p) => onScreen(p) && clear(p)) ??
-    candidates.find(onScreen) ??
-    candidates[0]
+    fitting.reduce<ScreenPoint | undefined>(
+      (best, p) => (best && covered(best) <= covered(p) ? best : p),
+      undefined
+    ) ?? candidates[0]
   )
 }

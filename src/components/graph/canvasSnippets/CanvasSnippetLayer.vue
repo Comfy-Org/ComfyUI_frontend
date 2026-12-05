@@ -43,12 +43,18 @@ const STATUS_ORDER = [
   'done'
 ] as const
 const CARD_HEIGHT_GUESS = 220
+const CANVAS_TOP_BAR = 56
 
 const { t } = useI18n()
 const store = useCanvasSnippetStore()
 const panel = useAgentPanelStore()
 const lg = useCanvasStore().getCanvas()
-const { left: canvasLeft, top: canvasTop } = useElementBounding(lg.canvas)
+const {
+  left: canvasLeft,
+  top: canvasTop,
+  width: canvasWidth,
+  height: canvasHeight
+} = useElementBounding(lg.canvas)
 
 const tick = ref(0)
 onUnmounted(onCanvasFrame(lg, 'present', () => tick.value++))
@@ -141,7 +147,12 @@ const open = computed(() => {
   const at = placeCard(
     box(point.point),
     { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
-    { width: window.innerWidth, height: window.innerHeight },
+    {
+      x: canvasLeft.value,
+      y: canvasTop.value + CANVAS_TOP_BAR,
+      width: canvasWidth.value,
+      height: canvasHeight.value - CANVAS_TOP_BAR
+    },
     others,
     CARD_GAP
   )

@@ -51,7 +51,7 @@ describe('canvas snippet badges', () => {
       placeCard(
         { x: 400, y: 100, width: 32, height: 32 },
         { width: 300, height: 200 },
-        { width: 2000, height: 1000 },
+        { x: 0, y: 0, width: 2000, height: 1000 },
         others
       )
     ).toEqual(at)
