@@ -484,11 +484,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const { state } = pickStore
     if (!('buildsVisible' in state)) return false
     const listed = pickStore.deployments.find(
-      (deployment) =>
-        deployment.deployment_id === followed.deploymentId &&
-        deployment.release_id === followed.releaseId
+      (deployment) => deployment.deployment_id === followed.deploymentId
     )
-    return !listed || listed.status === 'stopped'
+    if (!listed || listed.status === 'stopped') return true
+    return followed.kind === 'new' && listed.release_id !== followed.releaseId
   }
 
   function isSettledByListing(waiting: ParkedBuild): boolean {
@@ -685,11 +684,38 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return followsBuild.value && isHidden.value && !holdsFrame(build.value)
   }
 
+  function withListedDeployment(started: FollowedBuild): FollowedBuild {
+    if (started.deploymentId) return started
+    const listed = useDeploymentPickStore().deployments.find(
+      (deployment) => deployment.release_id === started.releaseId
+    )
+    return listed ? { ...started, deploymentId: listed.deployment_id } : started
+  }
+
   function startedInThisBrowser(owner: BuildOwner): FollowedBuild[] {
     if (!('buildsVisible' in useDeploymentPickStore().state)) return []
-    return readBrowserBuilds().filter(
-      (started) => isOwnedBy(started, owner) && !isTracked(started)
+    return readBrowserBuilds()
+      .filter((started) => isOwnedBy(started, owner) && !isTracked(started))
+      .map((started) => ({ ...withListedDeployment(started), adopted: true }))
+  }
+
+  function listedSince(adopted: FollowedBuild): number {
+    const listed = useDeploymentPickStore().deployments.find(
+      (deployment) => deployment.release_id === adopted.releaseId
     )
+    return listed ? listedCreatedAt(listed) : adopted.startedAt
+  }
+
+  function oldestFirst(
+    adopted: FollowedBuild[],
+    startedEarlier: FollowedBuild[]
+  ): FollowedBuild[] {
+    return [
+      ...adopted.map((build) => ({ build, since: listedSince(build) })),
+      ...startedEarlier.map((build) => ({ build, since: build.startedAt }))
+    ]
+      .sort((a, b) => a.since - b.since)
+      .map(({ build }) => build)
   }
 
   function adoptNewest(listed: FollowedBuild[], origin: string) {
@@ -722,13 +748,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!isResumable() || origin === null) return false
     const owner = currentOwner()
     const startedEarlier = startedInThisBrowser(owner)
-    const listed = [
-      ...listedInFlight(owner).filter(
+    const listed = oldestFirst(
+      listedInFlight(owner).filter(
         (adopted) =>
           !startedEarlier.some((started) => isSameBuild(started, adopted))
       ),
-      ...startedEarlier
-    ]
+      startedEarlier
+    )
     if (listed.length === 0) return false
     if (isFrameFree()) adoptNewest(listed, origin)
     else
@@ -872,8 +898,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
 
   function settle(next: FollowedBuild) {
     build.value = next
-    if (isInFlight(next)) keepBuild(next)
-    else {
+    if (isInFlight(next)) {
+      keepBuild(next)
+      if (!next.adopted) keepForBrowser(next)
+    } else {
       markTold(next)
       forgetBuild()
     }

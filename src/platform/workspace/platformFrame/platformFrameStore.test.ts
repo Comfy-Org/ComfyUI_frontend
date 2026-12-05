@@ -2468,15 +2468,78 @@ describe('following a build after every editor tab closed', () => {
     expect(store.isHidden).toBe(true)
   })
 
-  it('shows the build is still building in the new tab', () => {
+  it('follows the build quietly in the new tab while it still builds', () => {
     closeEveryTab(startInFirstTab().store)
 
     const { store } = openNewTab([CREATED])
 
-    expect(store.build).toMatchObject({ releaseId: 'r-9', stage: 'building' })
-    expect(useToast().toasts).toEqual([
-      expect.objectContaining({ title: 'Building g-clean' })
+    expect(store.build).toMatchObject({
+      releaseId: 'r-9',
+      stage: 'building',
+      adopted: true
+    })
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('takes the deployment from the listing when the build started without one', () => {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    closeEveryTab(first)
+
+    const { store } = openNewTab([{ ...CREATED, status: 'starting' }])
+
+    expect(store.build).toMatchObject({
+      deploymentId: 'dep-9',
+      stage: 'deploying'
+    })
+  })
+
+  it('follows a newer build another editor started and parks the older one', () => {
+    closeEveryTab(startInFirstTab().store)
+    const NEWER: Deployment = {
+      ...CREATED,
+      deployment_id: 'dep-10',
+      deployment_name: 'newer',
+      release_id: 'r-10',
+      build_id: 'b-10',
+      created_at: '2026-12-04T23:48:30Z'
+    }
+
+    const { store } = openNewTab([CREATED, NEWER])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-10' })
+    expect(store.parkedBuilds).toEqual([
+      expect.objectContaining({ releaseId: 'r-9' })
     ])
+  })
+
+  it('lets the build go quietly when its deployment was deleted while no tab was open', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { store } = openNewTab([])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('keeps the other builds when one kept entry no longer reads', () => {
+    closeEveryTab(startInFirstTab().store)
+    const kept = JSON.parse(
+      localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]'
+    )
+    localStorage.setItem(
+      'Comfy.Deployment.BrowserBuilds',
+      JSON.stringify([{ releaseId: 'r-old' }, ...kept])
+    )
+
+    const { store } = openNewTab([CREATED])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9' })
   })
 
   it('tells the ready build once the listing shows it ready', async () => {

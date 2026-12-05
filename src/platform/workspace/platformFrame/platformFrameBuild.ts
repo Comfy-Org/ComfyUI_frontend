@@ -334,13 +334,20 @@ function readFreshBuilds(
   storage: typeof safeSessionStorage,
   key: string
 ): FollowedBuild[] {
-  const parsed = z.array(zKeptBuild).safeParse(readStored(storage, key))
-  if (!parsed.success) return []
-  return parsed.data.filter((build) => !isStale(build))
+  const kept = readStored(storage, key)
+  if (!Array.isArray(kept)) return []
+  return kept.flatMap((entry: unknown) => {
+    const parsed = zKeptBuild.safeParse(entry)
+    return parsed.success && !isStale(parsed.data) ? [parsed.data] : []
+  })
 }
 
 export function readBrowserBuilds(): FollowedBuild[] {
-  return readFreshBuilds(safeLocalStorage, BROWSER_BUILDS_KEY)
+  const kept = readStored(safeLocalStorage, BROWSER_BUILDS_KEY)
+  const fresh = readFreshBuilds(safeLocalStorage, BROWSER_BUILDS_KEY)
+  if (Array.isArray(kept) && kept.length !== fresh.length)
+    keepBrowserBuilds(fresh)
+  return fresh
 }
 
 function keepBrowserBuilds(builds: FollowedBuild[]): void {
@@ -348,18 +355,14 @@ function keepBrowserBuilds(builds: FollowedBuild[]): void {
     safeLocalStorage.removeItem(BROWSER_BUILDS_KEY)
     return
   }
-  try {
-    safeLocalStorage.setItem(
-      BROWSER_BUILDS_KEY,
-      JSON.stringify(
-        builds
-          .slice(-BROWSER_BUILDS_LIMIT)
-          .map((build) => ({ ...build, progress: null }))
-      )
+  safeLocalStorage.setItem(
+    BROWSER_BUILDS_KEY,
+    JSON.stringify(
+      builds
+        .slice(-BROWSER_BUILDS_LIMIT)
+        .map((build) => ({ ...build, progress: null }))
     )
-  } catch {
-    return
-  }
+  )
 }
 
 export function keepForBrowser(build: FollowedBuild): void {
