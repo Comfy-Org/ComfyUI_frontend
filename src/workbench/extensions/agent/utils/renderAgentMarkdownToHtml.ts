@@ -1,18 +1,23 @@
-import { Renderer } from 'marked'
+import { Tokenizer, marked } from 'marked'
+import type { Renderer, TokensList } from 'marked'
 
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
-// GFM also strikes out `~text~`, but agent replies write `~` for "about", so
-// two approximations in one sentence would cross out the text between them.
-const strikeDoubleTildeOnly: Renderer['del'] = function (
-  this: Renderer,
-  token
-) {
-  if (token.raw.startsWith('~~'))
-    return Renderer.prototype.del.call(this, token)
-  return `~${this.parser.parseInline(token.tokens)}~`
+class DoubleTildeTokenizer extends Tokenizer {
+  override del(src: string) {
+    return src.startsWith('~~') ? super.del(src) : undefined
+  }
 }
 
+/** Lexes agent reply markdown, where a single `~` means "about". */
+export function lexAgentMarkdown(markdown: string): TokensList {
+  return marked.lexer(markdown, {
+    ...marked.defaults,
+    tokenizer: new DoubleTildeTokenizer()
+  })
+}
+
+/** Renders agent reply markdown, striking out only `~~text~~`. */
 export function renderAgentMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
@@ -20,6 +25,6 @@ export function renderAgentMarkdownToHtml(
 ): string {
   return renderMarkdownToHtml(markdown, baseUrl, {
     table: renderTable,
-    del: strikeDoubleTildeOnly
+    tokenizer: new DoubleTildeTokenizer()
   })
 }

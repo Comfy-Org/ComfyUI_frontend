@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { escape } from 'es-toolkit'
-import { Renderer, marked } from 'marked'
+import { Renderer } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, onBeforeUpdate, onUpdated, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,7 +15,10 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import { resolveMarkdownUrl } from '@/utils/markdownRendererUtil'
 
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
-import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import {
+  lexAgentMarkdown,
+  renderAgentMarkdownToHtml
+} from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 import {
   classifyAssetUrl,
   replyAssetResultItem,
@@ -136,7 +139,7 @@ const segments = computed<Segment[]>(() => {
       }))
     )
   }
-  for (const token of marked.lexer(text)) {
+  for (const token of lexAgentMarkdown(text)) {
     if (isFencedCode(token)) {
       flushProse()
       out.push({

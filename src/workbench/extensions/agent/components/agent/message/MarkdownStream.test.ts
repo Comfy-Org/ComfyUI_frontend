@@ -44,6 +44,27 @@ describe('MarkdownStream', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps a code span that follows an earlier single tilde', () => {
+    renderMarkdownStream({
+      props: { text: 'Takes ~5 min, then open `~/ComfyUI/models`' }
+    })
+
+    expect(
+      screen.getByText('~/ComfyUI/models', { selector: 'code' })
+    ).toBeInTheDocument()
+  })
+
+  it('keeps a link that follows an earlier single tilde', () => {
+    renderMarkdownStream({
+      props: { text: 'Takes ~5 min, see [docs](https://example.com/~user)' }
+    })
+
+    expect(screen.getByRole('link', { name: 'docs' })).toHaveAttribute(
+      'href',
+      'https://example.com/~user'
+    )
+  })
+
   it('strikes out text wrapped in double tildes', () => {
     renderMarkdownStream({ props: { text: 'Use ~~24fps~~ 16fps' } })
 

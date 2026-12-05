@@ -1,6 +1,6 @@
 import { default as DOMPurify } from 'dompurify'
 import { Renderer, marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { Tokenizer, Tokens } from 'marked'
 
 const ALLOWED_TAGS = ['video', 'source']
 const ALLOWED_ATTRS = [
@@ -56,11 +56,14 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
-type RendererOverrides = Partial<Pick<Renderer, 'table' | 'del'>>
+interface MarkdownOverrides {
+  table?: Renderer['table']
+  tokenizer?: Tokenizer
+}
 
 function createMarkdownRenderer(
   baseUrl?: string,
-  { table, del }: RendererOverrides = {}
+  renderTable?: Renderer['table']
 ): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
@@ -80,20 +83,20 @@ function createMarkdownRenderer(
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
     return `<a href="${escapeHtml(target)}" ${titleAttr} target="_blank" rel="noopener noreferrer">${linkText}</a>`
   }
-  if (table) renderer.table = table
-  if (del) renderer.del = del
+  if (renderTable) renderer.table = renderTable
   return renderer
 }
 
 export function renderMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
-  overrides?: RendererOverrides
+  { table, tokenizer }: MarkdownOverrides = {}
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl, overrides),
+    renderer: createMarkdownRenderer(baseUrl, table),
+    ...(tokenizer && { tokenizer }),
     gfm: true
   }) as string
 
