@@ -30,6 +30,8 @@ interface Instruction {
 
 const RULE_LIST = String.raw`(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?`
 
+const CONFIG_ENTRY = String.raw`[\w$@/-]+(?::\s*(?:"[^"]*"|'[^']*'|\[[^\]]*\]|[\w-]+))?`
+
 export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'oxlint/eslint directive',
@@ -39,8 +41,9 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   },
   {
     name: 'eslint config comment',
-    pattern:
-      /^(?:eslint|eslint-env|globals?|exported)\s+[\w$:@/-]+(?:\s*,\s*[\w$:@/-]+)*/,
+    pattern: new RegExp(
+      String.raw`^(?:eslint|eslint-env|globals?|exported)\s+${CONFIG_ENTRY}(?:\s*,\s*${CONFIG_ENTRY})*`
+    ),
     blockOnly: true
   },
   {
@@ -87,7 +90,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'JSDoc type annotation in a JavaScript file',
     pattern:
-      /^(?:@(?:type|typedef|satisfies|param|returns?|template)\s+\{[^]*?\}(?:\s+[\w.[\]=]+)?\s*)+$/,
+      /^(?:(?:@(?:type|typedef|satisfies|param|returns?|template)\s+\{[^]*?\}(?:\s+[\w.[\]=]+)?|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+$/,
     javaScriptOnly: true
   }
 ]
