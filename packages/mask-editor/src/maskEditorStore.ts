@@ -51,6 +51,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
   const cursorPoint = ref<Point>({ x: 0, y: 0 })
   const resetZoomTrigger = ref<number>(0)
   const clearTrigger = ref<number>(0)
+  const maskColorSyncTrigger = ref<number>(0)
 
   const maskCanvas = ref<HTMLCanvasElement | null>(null)
   const maskCtx = ref<CanvasRenderingContext2D | null>(null)
@@ -226,6 +227,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
     panOffset.value = { x: 0, y: 0 }
     cursorPoint.value = { x: 0, y: 0 }
     maskOpacity.value = 0.8
+    maskColorSyncTrigger.value = 0
 
     // Reset GPU recreation flags
     gpuTexturesNeedRecreation.value = false
@@ -304,6 +306,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
     resetZoom,
     triggerClear,
     clearTrigger,
+    maskColorSyncTrigger,
     setMaskOpacity,
     resetState
   }
