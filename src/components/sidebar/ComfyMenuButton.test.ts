@@ -252,6 +252,23 @@ describe('ComfyMenuButton', () => {
     }
   )
 
+  it('saves a theme picked from the menu even when it is already showing', async () => {
+    const menu = await openMenu()
+
+    await menu.user.hover(screen.getByRole('menuitem', { name: 'menu.theme' }))
+    await screen.findByRole('menu', { name: 'menu.theme' })
+    await menu.user.keyboard('{ArrowRight}')
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Dark (Default)' })
+    ).toHaveFocus()
+    await menu.user.keyboard('{Enter}')
+
+    expect(menu.settingStore.set).toHaveBeenCalledExactlyOnceWith(
+      'Comfy.ColorPalette',
+      'dark'
+    )
+  })
+
   it('does not advertise Nodes 2.0 as beta', async () => {
     await openMenu()
 

@@ -17,7 +17,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import LinearControls from '@/renderer/extensions/linearMode/LinearControls.vue'
 import LinearPreview from '@/renderer/extensions/linearMode/LinearPreview.vue'
 import MobileError from '@/renderer/extensions/linearMode/MobileError.vue'
-import { useThemeService } from '@/platform/theme/themeService'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
@@ -31,7 +31,7 @@ const tabs = [
 ]
 
 const canvasStore = useCanvasStore()
-const themeService = useThemeService()
+const settingStore = useSettingStore()
 const themeStore = useThemeStore()
 const { isLoggedIn } = useCurrentUser()
 const { isVisible: isErrorOverlayVisible } = useErrorOverlayState()
@@ -138,7 +138,7 @@ const menuEntries = computed<MenuItem[]>(() => [
       label: palette.name,
       icon:
         themeStore.activePresetId === palette.id ? 'icon-[lucide--check]' : '',
-      command: () => themeService.setActiveTheme(palette.id)
+      command: () => settingStore.set('Comfy.ColorPalette', palette.id)
     }))
   },
   { separator: true },

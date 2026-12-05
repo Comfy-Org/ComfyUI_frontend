@@ -3,7 +3,10 @@ import type { Page } from '@playwright/test'
 import type { ComfyExtension } from '@/types/comfy'
 
 /** A test extension with no hooks: only data that survives `page.evaluate`. */
-export type DataOnlyExtension = Pick<ComfyExtension, 'name' | 'provenance'>
+export type DataOnlyExtension = Pick<
+  ComfyExtension,
+  'name' | 'provenance' | 'themes'
+>
 
 export class ExtensionHelper {
   constructor(private readonly page: Page) {}

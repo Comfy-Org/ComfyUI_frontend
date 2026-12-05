@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { themeSchema } from '@comfyorg/theme-core/themePresetSchema'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -22,6 +23,8 @@ vi.mock(import('@/scripts/app'), async () => {
     })
   }
 })
+
+const EMPTY_COLORS = { node_slot: {}, litegraph_base: {}, comfy_base: {} }
 
 const SHADOW_PROPERTY = '--interface-floating-panel-shadow'
 
@@ -424,6 +427,259 @@ describe('useThemeService', () => {
       })
     )
   })
+
+  it('lists a provided theme without saving it and keeps the hidden saved palette from deletion', async () => {
+    const themeStore = useThemeStore()
+    themeStore.customPresets = {
+      chalk: { id: 'chalk', name: 'Saved chalk', colors: EMPTY_COLORS }
+    }
+
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      { preset: { id: 'chalk', name: 'Provided chalk', colors: EMPTY_COLORS } }
+    ])
+    await service.deleteCustomThemePreset('chalk')
+
+    expect({
+      listed: themeStore.presetsLookup.chalk?.name,
+      saved: themeStore.customPresets.chalk.name
+    }).toEqual({
+      listed: 'Provided chalk',
+      saved: 'Saved chalk'
+    })
+  })
+
+  it('skips a legacy palette save for an id an extension provides, without a toast or a theme switch', async () => {
+    const themeStore = useThemeStore()
+    await useThemeService().registerProvidedThemes('Chalk.Extension', [
+      { preset: { id: 'chalk', name: 'Provided chalk', colors: EMPTY_COLORS } }
+    ])
+
+    await useLegacyColorPaletteService().addCustomColorPalette({
+      id: 'chalk',
+      name: 'Legacy chalk',
+      colors: EMPTY_COLORS
+    })
+
+    expect({
+      saved: Object.keys(themeStore.customPresets),
+      active: themeStore.activePresetId,
+      toasts: useToast().toasts
+    }).toEqual({ saved: [], active: 'dark', toasts: [] })
+  })
+
+  it('refuses an explicit palette save for an id an extension provides with an error toast', async () => {
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      { preset: { id: 'chalk', name: 'Provided chalk', colors: EMPTY_COLORS } }
+    ])
+
+    await service.addCustomThemePreset({
+      id: 'chalk',
+      name: 'Imported chalk',
+      colors: EMPTY_COLORS
+    })
+
+    expect({
+      saved: Object.keys(useThemeStore().customPresets),
+      toasts: useToast().toasts
+    }).toEqual({
+      saved: [],
+      toasts: [
+        expect.objectContaining({
+          kind: 'error',
+          description: 'Palette with id chalk already exists'
+        })
+      ]
+    })
+  })
+
+  it('keeps the first provider of an id and rejects built-in ids with one warning each', async () => {
+    const service = useThemeService()
+
+    await service.registerProvidedThemes('First.Extension', [
+      { preset: { id: 'chalk', name: 'First chalk', colors: EMPTY_COLORS } }
+    ])
+    await service.registerProvidedThemes('Second.Extension', [
+      { preset: { id: 'chalk', name: 'Second chalk', colors: EMPTY_COLORS } },
+      { preset: { id: 'dark', name: 'Fake dark', colors: EMPTY_COLORS } }
+    ])
+
+    expect(useThemeStore().presetsLookup.chalk?.name).toBe('First chalk')
+    expect(useThemeStore().presetsLookup.dark?.name).toBe(
+      BUILT_IN_THEME_PRESETS.dark.name
+    )
+    expect(vi.mocked(reportError).mock.calls).toEqual([
+      [
+        new Error(
+          'Second.Extension provided theme chalk, which First.Extension already provides'
+        ),
+        {
+          errorType: 'error_registering_provided_theme',
+          surface: 'platform',
+          level: 'warning',
+          tags: { extension: 'Second.Extension', reason: 'duplicate_id' }
+        }
+      ],
+      [
+        new Error(
+          'Second.Extension provided theme dark, which core already provides'
+        ),
+        {
+          errorType: 'error_registering_provided_theme',
+          surface: 'platform',
+          level: 'warning',
+          tags: { extension: 'Second.Extension', reason: 'duplicate_id' }
+        }
+      ]
+    ])
+  })
+
+  it('keeps the committed theme stylesheet until the next one loads, then replaces it', async () => {
+    clearRootThemeAfterTest()
+    const service = useThemeService()
+    await service.registerProvidedThemes('Board.Extension', [
+      {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+        stylesheetUrl: '/chalk.css'
+      },
+      {
+        preset: { id: 'slate', name: 'Slate', colors: EMPTY_COLORS },
+        stylesheetUrl: '/slate.css'
+      }
+    ])
+    const attachedSheets = () =>
+      Array.from(
+        document.querySelectorAll<HTMLStyleElement>(
+          'style[data-theme-stylesheet]'
+        ),
+        (sheet) => sheet.dataset.themeStylesheet
+      )
+
+    const toChalk = service.setActiveTheme('chalk')
+    document
+      .querySelector('style[data-theme-stylesheet="/chalk.css"]')
+      ?.dispatchEvent(new Event('load'))
+    await toChalk
+    const toSlate = service.setActiveTheme('slate')
+    const whileSlateLoads = attachedSheets()
+    document
+      .querySelector('style[data-theme-stylesheet="/slate.css"]')
+      ?.dispatchEvent(new Event('load'))
+    await toSlate
+
+    expect({
+      whileSlateLoads,
+      afterSlateLoads: attachedSheets(),
+      active: useThemeStore().activePresetId
+    }).toEqual({
+      whileSlateLoads: ['/chalk.css', '/slate.css'],
+      afterSlateLoads: ['/slate.css'],
+      active: 'slate'
+    })
+  })
+
+  it('drops a pending theme stylesheet as soon as a newer theme switch starts', async () => {
+    clearRootThemeAfterTest()
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+        stylesheetUrl: '/never-loads.css'
+      }
+    ])
+
+    const superseded = service.setActiveTheme('chalk')
+    await service.setActiveTheme('dark')
+    await superseded
+
+    expect({
+      active: useThemeStore().activePresetId,
+      sheets: document.querySelectorAll('style[data-theme-stylesheet]').length
+    }).toEqual({ active: 'dark', sheets: 0 })
+  })
+
+  it('applies a theme without its stylesheet when the stylesheet fails to load', async () => {
+    clearRootThemeAfterTest()
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+        stylesheetUrl: '/missing.css'
+      }
+    ])
+
+    const toChalk = service.setActiveTheme('chalk')
+    document
+      .querySelector('style[data-theme-stylesheet="/missing.css"]')
+      ?.dispatchEvent(new Event('error'))
+    await toChalk
+
+    expect({
+      active: useThemeStore().activePresetId,
+      sheets: document.querySelectorAll('style[data-theme-stylesheet]').length,
+      warnings: vi.mocked(console.warn).mock.calls
+    }).toEqual({
+      active: 'chalk',
+      sheets: 0,
+      warnings: [['Theme stylesheet /missing.css failed to load']]
+    })
+  })
+
+  it.for([
+    {
+      problem: 'a stylesheet URL that is not a string',
+      themes: [
+        {
+          preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+          stylesheetUrl: 42
+        }
+      ]
+    },
+    {
+      problem: 'a stylesheet URL that cannot be parsed',
+      themes: [
+        {
+          preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+          stylesheetUrl: 'http://['
+        }
+      ]
+    },
+    {
+      problem: 'a preset without colors',
+      themes: [{ preset: { id: 'chalk', name: 'Chalk' } }]
+    },
+    {
+      problem: 'themes that are not an array',
+      themes: {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS }
+      }
+    }
+  ])(
+    'leaves a theme out of the palette list and reports a warning for $problem',
+    async ({ themes }) => {
+      await useThemeService().registerProvidedThemes('Chalk.Extension', themes)
+
+      expect({
+        listed: Object.hasOwn(useThemeStore().presetsLookup, 'chalk'),
+        reports: vi
+          .mocked(reportError)
+          .mock.calls.map(([, options]) => options),
+        toasts: useToast().toasts
+      }).toEqual({
+        listed: false,
+        reports: [
+          {
+            errorType: 'error_registering_provided_theme',
+            surface: 'platform',
+            level: 'warning',
+            tags: { extension: 'Chalk.Extension', reason: 'invalid' }
+          }
+        ],
+        toasts: []
+      })
+    }
+  )
 
   it('removes a custom palette legacy shadow once the next palette omits it', async () => {
     clearRootThemeAfterTest()
