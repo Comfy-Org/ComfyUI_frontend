@@ -18,4 +18,4 @@ Accepted
 
 ## Consequences
 
-No prompt promise can hang while prompt keys stay distinct from non-prompt dialog keys and neither `onClose` nor `onRemoved` callbacks throw (`closeDialog` calls `onClose` before it removes the dialog, so a throwing `onClose` can leave the dialog open without calling `onRemoved`, unless `onClose` first opened a dialog that evicted it at the stack cap); new dialogs must settle in `onRemoved`.
+A promise that settles in `onRemoved` cannot hang while prompt keys stay distinct from non-prompt dialog keys and neither `onClose` nor `onRemoved` callbacks throw (`closeDialog` calls `onClose` before it removes the dialog, so a throwing `onClose` can leave the dialog open without calling `onRemoved`, unless `onClose` first opened a dialog that evicted it at the stack cap); new dialogs must settle in `onRemoved`. The agent consent dialog (`useAgentConsent`) still settles only in `onClose`, so if the cap evicts it its promise stays pending.
