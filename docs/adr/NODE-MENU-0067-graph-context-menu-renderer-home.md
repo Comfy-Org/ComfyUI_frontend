@@ -11,7 +11,7 @@ Proposed
 The Vue node, group, image, and selection menus were spread across
 `src/composables/graph`, `src/components/graph`, and `src/composables`, and were
 recorded as part of the selection toolbox. The section and action identities
-that order the Vue menu lived in `src/lib/litegraph/src/types/nodeMenu.ts`,
+that order the Vue menu lived in litegraph's types/nodeMenu.ts,
 although litegraph never read them. ADR-NODE-MENU-0001 to 0003 govern this code,
 but nothing tied them to one place.
 
