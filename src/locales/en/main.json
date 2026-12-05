@@ -7089,7 +7089,6 @@
     "coachWorkflowBody": "Each workflow tab has its own chats. Switching tabs switches to that tab's chat.",
     "coachHistoryTitle": "Pick up where you left off",
     "coachHistoryBody": "Previous chats are saved here. Open one to review it or continue working with the agent.",
-    "coachHoldNotice": "Your message will send when you finish or skip the tour.",
     "downloadAssets": "Download assets",
     "toolOpenedNewTab": "Opened a new tab",
     "toolOpeningNewTab": "Opening a new tab",

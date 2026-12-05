@@ -74,6 +74,15 @@ automatic introduction from racing this request during authentication or the
 post-reload save, and a Send made during that save waits for it. The flag is
 never stored across launches. A scope change closes a still-undecided card.
 
+Revised 2026-12-05: the Agent tour does not hold a submitted message. After
+consent is saved, the first send proceeds while the tour remains open, provided
+the submission and account/workspace scope are still current. Declining,
+dismissing, or cancelling a consent-held send still restores its draft.
+Requiring another onboarding action after accepting consent left the message
+on a sending spinner without issuing a request. Keeping the gate with clearer
+waiting copy was rejected because it still requires that extra action before
+the user's submitted message can run.
+
 ## Alternatives and Consequences
 
 Using accepted consent as the startup marker would make Skip ineffective across
