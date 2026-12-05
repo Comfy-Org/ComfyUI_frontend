@@ -166,8 +166,6 @@ export const useNodeImageUpload = (
           .fetchApi(`/view?${query}`)
           .catch(() => undefined)
         void response?.body?.cancel().catch(() => {})
-        // The drag URI can still resolve the asset's own file after its
-        // generated temp reference expires. Reuse the node's upload path.
         if (response?.status === 404 || response?.status === 410) {
           if (!(await uploadFromUri())) {
             useToast().warning(t('toastMessages.assetDropFailed'))

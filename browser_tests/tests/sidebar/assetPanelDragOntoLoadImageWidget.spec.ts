@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
+import type { UploadImageResponse } from '@comfyorg/ingest-types'
+
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -66,9 +68,12 @@ test.describe(
             !!multipart?.includes(`filename="${STALE_TEMP_ASSET.name}"`) &&
             multipart.includes(image)
           if (!uploadedOriginal) return route.abort()
-          return route.fulfill({
-            json: { name: uploadedName, subfolder: '', type: 'input' }
-          })
+          const uploadResponse: UploadImageResponse = {
+            name: uploadedName,
+            subfolder: '',
+            type: 'input'
+          }
+          return route.fulfill({ json: uploadResponse })
         })
 
         await comfyPage.page.route('**/view?**', async (route) => {
