@@ -5341,6 +5341,26 @@
       "failed": "could not be converted"
     }
   },
+  "mathExpressionFold": {
+    "title": "Math nodes",
+    "convertSelected": "Convert to Math Expression | Convert {count} Math Nodes to Math Expression",
+    "convertAll": "Convert All Math Nodes to Math Expression",
+    "converted": "Converted {count} math node to Math Expression | Converted {count} math nodes to Math Expression",
+    "leftUnchanged": "Left {count} math node unchanged: {reasons} | Left {count} math nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has a floating link",
+      "subgraphIO": "connects to a subgraph input or output",
+      "virtualSource": "fed by a frontend-only node",
+      "unsupportedOperation": "uses an operation Math Expression does not have",
+      "unsupportedSource": "fed by a type Math Expression cannot take",
+      "unsupportedValue": "has a value Math Expression cannot hold",
+      "noLinkedInput": "has no connected input",
+      "tooManyInputs": "needs more inputs than Math Expression has",
+      "failed": "could not be converted"
+    }
+  },
   "nodeReplacement": {
     "quickFixAvailable": "Quick Fix Available",
     "installationRequired": "Installation Required",
