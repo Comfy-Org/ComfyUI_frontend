@@ -619,14 +619,14 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(report()).toBeInTheDocument()
   })
 
-  it('shows the missing-report notice only beside the error it belongs to', async () => {
-    const running = workflowStore.activeWorkflow!
-    const other = addBoundTab(otherTab, 'wf-other')
+  it('clears auto-attached diagnostics when the user selects a different chat', async () => {
+    addBoundTab(otherTab, 'wf-other')
     respondWithChats([
       { id: 'th-1', title: 'Current chat', workflowId: 'wf-42' },
       { id: 'th-2', title: 'Other chat', workflowId: 'wf-other' }
     ])
     renderPanel()
+    await openChat('Current chat', 'th-1')
     useAgentPanelStore().pendingErrorReport = async () => ({
       status: 'ready',
       text: '# ComfyUI Error Report'
@@ -639,25 +639,11 @@ describe('AgentPanelRoot Ask agent about errors', () => {
       screen.queryByRole('group', { name: 'execution-failed-report.md' })
     await vi.waitFor(() => expect(report()).toBeInTheDocument())
 
-    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
-    await vi.waitFor(() =>
-      expect(useAgentChatHistoryStore().activeId).toBe('th-2')
-    )
-    useAgentPanelStore().pendingErrorReport = async () => ({
-      status: 'unavailable'
-    })
-    useAgentPanelStore().pendingErrorContext = {
-      ...errorContext,
-      workflowPath: otherTab
-    }
-    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+    await openChat('Other chat', 'th-2')
 
-    await useWorkflowService().openWorkflow(running, { initiator: 'user' })
-    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+    expect(report()).not.toBeInTheDocument()
+    expect(useAgentComposerStore().errorContext).toBeNull()
     expect(unavailableNotice()).not.toBeInTheDocument()
-
-    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
-    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
   })
 
   it('attaches a delayed report to the chat that asked for it, not one started later', async () => {

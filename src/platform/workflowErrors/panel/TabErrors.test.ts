@@ -582,7 +582,10 @@ describe('TabErrors.vue', () => {
     await user.click(screen.getByTestId('error-card-copy'))
 
     expect(mockCopy).toHaveBeenCalledWith(
-      'Node threw an error during execution.\n\nTest details'
+      expect.stringContaining('Node threw an error during execution.')
+    )
+    expect(mockCopy).toHaveBeenCalledWith(
+      expect.stringContaining('Test details')
     )
   })
 

@@ -396,10 +396,7 @@ const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
 const showAskAgentAction = computed(
   () =>
-    canAskAgent.value &&
-    !showImportAction.value &&
-    !showDownloadAction.value &&
-    !model.replacements?.length
+    canAskAgent.value && !showImportAction.value && !showDownloadAction.value
 )
 
 const askAgentLabel = computed(() =>

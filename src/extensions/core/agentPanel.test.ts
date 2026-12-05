@@ -958,7 +958,7 @@ describe('AgentPanel extension flag gate', () => {
 
       expect(
         useAgentConsent().resumeAcceptAfterReload
-      ).toHaveBeenCalledExactlyOnceWith('make it blue')
+      ).toHaveBeenCalledExactlyOnceWith({ draft: 'make it blue' })
     })
   })
 

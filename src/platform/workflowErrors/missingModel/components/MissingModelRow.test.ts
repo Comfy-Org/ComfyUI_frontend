@@ -19,7 +19,6 @@ import type { MissingModelViewModel } from '@/platform/workflowErrors/missingMod
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
@@ -299,19 +298,6 @@ describe('MissingModelRow', () => {
       expect(
         screen.getByTestId('missing-model-ask-agent')
       ).toHaveAccessibleName('Ask agent about SD1.5/model.safetensors')
-    })
-
-    it('stays out of the way of an available replacement', () => {
-      mockIsCloud.value = false
-      const model = makeUnresolvableModel()
-      model.replacements = ['other-model.safetensors']
-
-      renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
-
-      expect(
-        screen.getByTestId('missing-model-use-replacement')
-      ).toBeInTheDocument()
-      expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
     })
 
     it('offers nothing when the agent is unavailable', () => {

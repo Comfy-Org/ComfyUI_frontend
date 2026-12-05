@@ -215,6 +215,7 @@ const CrdtDevPanel = defineAsyncComponent(
 
 const { t } = useI18n()
 const toast = useToast()
+const ERROR_REPORT_ATTACHMENT_SOURCE = 'ask-agent-error-report:'
 let errorAttachRun = 0
 const errorReportToAttach = shallowRef<{
   produce: AgentErrorReportProducer
@@ -2060,6 +2061,7 @@ async function onSelectHistory(
   composerStore.invalidateSubmission()
   errorAttachRun++
   composerStore.clearErrorContext()
+  removeErrorReportAttachments()
   cancelWorkflowSelection()
   agentPanelStore.beginWorkflowRestoration()
   canvasStore.stopNodePicking()
@@ -2149,7 +2151,8 @@ async function attachErrorContext(
   agentPanelStore.retainWorkflowTarget()
   const chipId = composerStore.setErrorContext(context)
   if (!report) return
-  const scope = threadId.value
+  const thread = threadId.value
+  const workspace = workspaceStore.activeWorkspaceId
   errorReportToAttach.value = {
     produce: report,
     context,
@@ -2157,7 +2160,8 @@ async function attachErrorContext(
     isCurrent: () =>
       run === errorAttachRun &&
       composerStore.errorChipId === chipId &&
-      threadId.value === scope
+      threadId.value === thread &&
+      workspaceStore.activeWorkspaceId === workspace
   }
 }
 
@@ -2554,8 +2558,12 @@ watch(
         markUnavailable()
         return
       }
-      const attached = await attachment.addFiles([file])
-      if (!attached) markUnavailable()
+      const result = await attachment.addDeferredFile(
+        file.name,
+        async () => (pending.isCurrent() ? file : undefined),
+        ERROR_REPORT_ATTACHMENT_SOURCE + pending.chipId
+      )
+      if (result !== 'uploaded') markUnavailable()
     } catch (error) {
       reportError(error, {
         surface: 'agent',
@@ -2566,6 +2574,16 @@ watch(
   },
   { immediate: true }
 )
+
+function removeErrorReportAttachments(): void {
+  for (const item of composerStore.attachments) {
+    if (!item.sourceKey?.startsWith(ERROR_REPORT_ATTACHMENT_SOURCE)) continue
+    attachment.cancelUpload(item.id)
+    composerStore.removeAttachment(item.id)
+  }
+}
+
+watch(() => workspaceStore.activeWorkspaceId, removeErrorReportAttachments)
 
 function notifyDuplicateAttachments(names: string[]): void {
   toast.info(

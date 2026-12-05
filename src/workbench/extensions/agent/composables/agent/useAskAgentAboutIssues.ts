@@ -35,6 +35,11 @@ export function useAskAgentAboutIssues() {
       if (!panelStore.enabled) return
       panelStore.view = { screen: 'chat' }
       panelStore.open('error_context')
+      if (
+        !beforeAttach &&
+        request.workflowPath !== (workflowStore.activeWorkflow?.path ?? null)
+      )
+        return
       panelStore.pendingErrorReport = report ?? null
       panelStore.pendingErrorContext = beforeAttach
         ? requestIn(workflowStore.activeWorkflow)
@@ -57,7 +62,9 @@ export function useAskAgentAboutIssues() {
 
     panelStore.suppressRestoredOpen()
     try {
-      await withConsent('button_click', attachReportingFailure, { errorContext: request })
+      await withConsent('button_click', attachReportingFailure, {
+        errorContext: request
+      })
     } catch (error) {
       reportError(error, {
         surface: 'agent',

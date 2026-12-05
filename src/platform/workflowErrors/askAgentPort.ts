@@ -17,7 +17,10 @@ export interface AskAgentOptions {
 
 export interface AskAgentPort {
   canAskAgent: Readonly<Ref<boolean>>
-  askAgentAboutIssues(context: AgentErrorContext): Promise<void>
+  askAgentAboutIssues(
+    context: AgentErrorContext,
+    options?: AskAgentOptions
+  ): Promise<void>
 }
 
 export const AskAgentPortKey: InjectionKey<AskAgentPort> =
