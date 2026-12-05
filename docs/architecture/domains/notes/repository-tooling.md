@@ -52,7 +52,7 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 ## knip and lint-staged
 
 - `knip.config.ts` lists `xcode-select` as an optional host tool the recorder probes for and degrades without.
-- knip ignores `packages/comfyui-api-types/src/generated/**` because openapi-ts emits request/response wrappers and a barrel even for the single admitted operation; `src/index.ts` re-exports what is consumed.
+- knip ignores `packages/comfyui-api-types/src/generated/**` because openapi-ts emits request/response wrappers and a barrel even for the single admitted operation; `packages/comfyui-api-types/src/index.ts` re-exports what is consumed.
 - lint-staged calls the config once per concurrent chunk in one process, so `repoWide` claims each fixed-scope command once and only the first matching chunk runs it.
 - `skipCanonicalClasses` turns `enforce-canonical-classes` off locally because it costs a ~4.5 s Tailwind warm-up per ESLint process; the CI lint job runs it with `--fix` and commits the result, so canonical-class fixes arrive from CI.
 - Unused-directive reporting stays off in lint-staged, or `--fix` would strip the directives that silence the rule in the full run.
@@ -71,14 +71,14 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 
 ## comfyui-api-types generation
 
-- openapi-ts writes to `packages/comfyui-api-types/src/generated/`, never `src/`, because the generator's `clean` option wipes its output directory and `src/index.ts` is hand-written.
+- openapi-ts writes to `packages/comfyui-api-types/src/generated/`, never `src/`, because the generator's `clean` option wipes its output directory and `packages/comfyui-api-types/src/index.ts` is hand-written.
 - `packages/comfyui-api-types/scripts/check-pin.mjs` computes the spec hash in Node rather than with `sha256sum`, which is absent on macOS and would fail the pre-push hook there for a reason unrelated to drift.
 
 ## SDK package publishing
 
 - `account-core` keeps `ingest-types` external, so schema changes ship through the `ingest-types` release alone.
 - `packages/account-core/scripts/publishableTarball.ts` is the single pure definition of "publishable" for the dist-shipping tarballs (`account-core`, `billing-contract`, `ingest-types`); the pack smoke test and `checkPublishable.ts` both hand it the packed file list and manifest, so they enforce identical rules.
-- `@comfyorg/design-system` deliberately publishes `src/css`, `src/icons` and `src/workspaceAvatar.ts`, so it keeps its own allowlist in `.github/workflows/ci-design-system-pack.yaml`; another package that ships non-dist files gets its own allowlist rather than an exception in `publishableTarball.ts`.
+- `@comfyorg/design-system` deliberately publishes `packages/design-system/src/css`, `packages/design-system/src/icons` and `packages/design-system/src/workspaceAvatar.ts`, so it keeps its own allowlist in `.github/workflows/ci-design-system-pack.yaml`; another package that ships non-dist files gets its own allowlist rather than an exception in `publishableTarball.ts`.
 - `smokePack.ts` excludes `@comfyorg/account-ui/billing/stripe` and `billing/checkout` from the plain-Node import check, because `@stripe/stripe-js` has no `exports` map and Node ESM refuses its `pure` directory specifier; a new Stripe-backed `account-ui` entry joins that bundler-only list.
 - `account-ui/vite.config.ts` keeps Vue, VueUse, Reka and the sibling packages external, because a bundled Vue gives the consumer two runtimes and the billing composables' injection keys are compared by identity; any new stateful dependency must be external too.
 - `account-ui` bundles the stateless class recipes (`design-system` variants, `tailwind-utils` `cn`), because neither ships a build a plain consumer can import.
