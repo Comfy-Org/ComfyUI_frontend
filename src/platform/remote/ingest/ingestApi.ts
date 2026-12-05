@@ -11,6 +11,7 @@ import {
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { createWebSessionAdapter } from './webSessionAdapter'
 import { attachCapabilityRevisionInterceptor } from './capabilityRevision'
+import { selectedProjectId } from './selectedProject'
 import {
   NO_WORKSPACE_ACCESS,
   NoWorkspaceAccessError,
@@ -44,12 +45,27 @@ export function requireIngestApiAuth(): IngestApiAuth {
   return ingestApiAuth
 }
 
+function projectHeaders(): Record<string, string> {
+  const projectId = selectedProjectId()
+  return projectId ? { 'X-Comfy-Project-ID': projectId } : {}
+}
+
 export async function requestAuth() {
   if (webSessionRequests()) {
     const send = await webSessionSend()
-    if (send) return { adapter: createWebSessionAdapter(send) }
+    if (send) {
+      return {
+        adapter: createWebSessionAdapter(send),
+        headers: projectHeaders()
+      }
+    }
   }
-  return { headers: await requireIngestApiAuth().getWorkspaceAuthHeader() }
+  return {
+    headers: {
+      ...(await requireIngestApiAuth().getWorkspaceAuthHeader()),
+      ...projectHeaders()
+    }
+  }
 }
 
 function retryAfterSeconds(header: unknown): number | undefined {

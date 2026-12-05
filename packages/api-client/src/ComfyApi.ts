@@ -465,6 +465,7 @@ export interface ComfyApiPorts {
     featureName: string & { readonly valueType?: T }
   ) => T | undefined
   readonly onFreeMemory: (result: FreeMemoryResult) => void
+  readonly projectId?: () => string | undefined
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -777,6 +778,8 @@ export class ComfyApi extends EventTarget {
     }
 
     addHeaderEntry(headers, 'Comfy-User', this.user)
+    const projectId = this.ports.isCloud ? this.ports.projectId?.() : undefined
+    if (projectId) addHeaderEntry(headers, 'X-Comfy-Project-ID', projectId)
 
     const timeout =
       timeoutMs === null
