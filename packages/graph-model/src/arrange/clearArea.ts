@@ -65,8 +65,9 @@ export function nearestClearOffset(
   const blocked = areas.flatMap((area) =>
     obstacles.map((obstacle) => blockedOffsets(area, obstacle, gutter))
   )
-  const columns = [0, ...blocked.flatMap(({ left, right }) => [left, right])]
-  columns.sort(nearestFirstThenRightward)
+  const columns = [
+    ...new Set([0, ...blocked.flatMap(({ left, right }) => [left, right])])
+  ].sort(nearestFirstThenRightward)
 
   let nearest = { x: 0, y: 0, distance: Infinity }
   for (const x of columns) {
