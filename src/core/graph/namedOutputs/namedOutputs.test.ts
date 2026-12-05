@@ -72,6 +72,22 @@ function badgeTextCalls(graph: LGraph): unknown[] {
   return vi.mocked(ctx.fillText).mock.calls.map(([text]) => text)
 }
 
+function outlinedBadgeTexts(graph: LGraph): Set<unknown> {
+  const host = {}
+  const outlined = new Set<unknown>()
+  const ctx = createMockCanvasRenderingContext2D({
+    measureText: vi
+      .fn()
+      .mockReturnValue({ width: 50, actualBoundingBoxAscent: 8 })
+  })
+  vi.mocked(ctx.fillText).mockImplementation((text) => {
+    if (ctx.fillStyle === '#fff') outlined.add(text)
+  })
+  layoutGraphLinkBadges(host, ctx, graph, {}, '#fff')
+  drawHiddenLinkBadges(ctx, host, [-1e6, -1e6, 2e6, 2e6])
+  return outlined
+}
+
 function badgeTexts(graph: LGraph): Set<unknown> {
   return new Set(badgeTextCalls(graph))
 }
@@ -357,7 +373,7 @@ describe('named outputs', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
-  it('offers a target output the same-type names other outputs hold with getters, and takes one with its hidden links in one undo step', () => {
+  it('offers a target output the same-type names other outputs hold with getters, and makes it the setter of one with its hidden links in one undo step', () => {
     const graph = new LGraph()
     const original = createTestNode(graph, [], ['CLIP'], 'Loader')
     setOutputName(createHost(), graph, { node: original, slot: 0 }, 'clip_one')
@@ -384,16 +400,18 @@ describe('named outputs', () => {
         { node: encoder, slot: 0 }
       )
     const events: string[] = []
-    const take = getNamedLinkSlotOptions(
+    const makeSetterOption = getNamedLinkSlotOptions(
       createHost(events),
       graph,
       { node: target, slot: 1, direction: 'output' },
       () => Promise.resolve(null)
-    ).find(({ id }) => id === 'takeOutputName')
+    ).find(({ id }) => id === 'makeSetter')
 
-    expect(labels(take?.submenu)).toEqual([`clip_one (Loader #${holder.id})`])
+    expect(labels(makeSetterOption?.submenu)).toEqual([
+      `clip_one (Loader #${holder.id})`
+    ])
 
-    take?.submenu?.[0].action?.()
+    makeSetterOption?.submenu?.[0].action?.()
 
     expect(
       encoders.map((encoder) => inputLink(graph, encoder.id, 0)?.origin_id)
@@ -426,6 +444,24 @@ describe('named outputs', () => {
     expect([tagged, badgeTextCalls(graph)]).toEqual([
       ['backbone'],
       ['backbone', 'backbone']
+    ])
+  })
+
+  it('outlines the getters of a removed name, like a nametag without getters', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'])
+    const [a, b] = [1, 2].map(() => createTestNode(graph, ['MODEL']))
+    const host = createHost()
+    const output = { node: source, slot: 0 }
+    connectWithHiddenLink(host, graph, output, { node: a, slot: 0 }, 'alpha')
+    connectWithHiddenLink(host, graph, output, { node: b, slot: 0 }, 'beta')
+    const bound = outlinedBadgeTexts(graph)
+
+    removeOutputName(host, graph, { ...output, label: 'alpha' })
+
+    expect([bound, outlinedBadgeTexts(graph)]).toEqual([
+      new Set(),
+      new Set(['alpha'])
     ])
   })
 

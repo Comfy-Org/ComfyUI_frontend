@@ -52,6 +52,8 @@ export interface HiddenLinkBadge {
   startPos: Point
   endPos: Point
   color: string
+  /** A getter whose name no output holds any more, drawn outlined like a setter without getters. */
+  unbound?: boolean
 }
 
 interface LinkBadgePair {
@@ -78,6 +80,7 @@ interface BadgeEndpoint {
   memberOfStack?: string
   hitArea: BadgeHitArea
   tip: Point
+  outlined: boolean
 }
 
 const endpointsByHost = new WeakMap<object, BadgeEndpoint[]>()
@@ -214,10 +217,6 @@ export function linkBadgeText(
   return presentation.label?.trim() || linkTypeText(type)
 }
 
-function isNameTag({ linkIds }: Pick<BadgeHitArea, 'linkIds'>): boolean {
-  return !linkIds.length
-}
-
 function makeBadge(
   text: string,
   color: string,
@@ -339,6 +338,7 @@ interface EndpointSpec {
   stackKey?: string
   memberOfStack?: string
   layers?: number
+  outlined: boolean
 }
 
 function createBadgeEndpoint(
@@ -347,9 +347,9 @@ function createBadgeEndpoint(
 ): BadgeEndpoint {
   const { nodeId, slot, side, rank, socket, text, color, linkIds, stackKey } =
     spec
-  const { groupOrder, memberOfStack, socketKey } = spec
+  const { groupOrder, memberOfStack, socketKey, outlined } = spec
   const layers = spec.layers ?? 0
-  const badge = makeBadge(text, color, isNameTag(spec))
+  const badge = makeBadge(text, color, outlined)
   const width = badge.getWidth(ctx)
   const layerExtent =
     (stackKey ? Math.min(linkIds.length - 1, MAX_STACK_LAYERS) : layers) *
@@ -371,6 +371,7 @@ function createBadgeEndpoint(
     layers,
     socketKey,
     memberOfStack,
+    outlined,
     hitArea: {
       linkIds,
       side,
@@ -463,7 +464,8 @@ export function layoutHiddenLinkBadges(
       groupOrder: stacks.get(stackKey)?.[0] ?? link.id,
       text: linkBadgeText(link.type, presentation),
       linkIds: [link.id],
-      socketKey: socketKeyOf(hidden, side, graphId)
+      socketKey: socketKeyOf(hidden, side, graphId),
+      outlined: !!hidden.unbound
     }
     if (!stacks.has(stackKey)) return addEndpoint(spec)
     const head = stackHead(spec, stackKey)
@@ -489,7 +491,8 @@ export function layoutHiddenLinkBadges(
       groupOrder: -1,
       text: label,
       linkIds: [],
-      socketKey: `output:${nodeId}:${slot}`
+      socketKey: `output:${nodeId}:${slot}`,
+      outlined: true
     })
   endpoints.sort(compareBadgeEndpoints)
 
@@ -608,7 +611,7 @@ function drawBadgeEndpoint(
   endpoint: BadgeEndpoint,
   scale: number
 ): void {
-  const { side, socket, hitArea, width, badge, color } = endpoint
+  const { side, socket, hitArea, width, badge, color, outlined } = endpoint
   const [left, top] = hitArea.boundingRect
   const connectorX =
     side === 'output'
@@ -618,7 +621,7 @@ function drawBadgeEndpoint(
     drawConnector(ctx, socket, [connectorX, top + BADGE_HEIGHT / 2], color)
     drawStackLayers(ctx, endpoint, left, top)
     badge.draw(ctx, left, top)
-    if (isNameTag(hitArea)) drawNameTagOutline(ctx, left, top, width, color)
+    if (outlined) drawNameTagOutline(ctx, left, top, width, color)
   })
 }
 

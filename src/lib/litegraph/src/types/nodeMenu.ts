@@ -4,7 +4,7 @@ export const NODE_MENU_SECTIONS = {
     'nameOutput',
     'connectNamedOutput',
     'connectToInput',
-    'takeOutputName',
+    'makeSetter',
     'removeOutputName'
   ],
   media: [

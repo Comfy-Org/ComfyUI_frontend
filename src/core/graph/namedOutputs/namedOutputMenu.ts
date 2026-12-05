@@ -18,10 +18,10 @@ import {
   connectWithHiddenLink,
   defaultOutputLabel,
   getOutputLabels,
-  getTakeableOutputNames,
+  getSetterCandidateNames,
   removeOutputName,
   setOutputName,
-  takeOutputName
+  makeSetter
 } from './namedOutputs'
 import type { NamedSlot, SlotRef } from './namedOutputs'
 
@@ -98,12 +98,12 @@ function getterTargetPicker(
     .filter(({ submenu }) => submenu.length)
 }
 
-function takeNamePicker(
+function setterNamePicker(
   graph: LGraph,
   output: SlotRef,
   pick: (holder: NamedSlot) => void
 ): SubMenuOption[] {
-  return getTakeableOutputNames(graph, output)
+  return getSetterCandidateNames(graph, output)
     .map((holder) => ({
       label: `${holder.label} (${nodeLabel(holder.node)})`,
       action: () => pick(holder)
@@ -126,7 +126,7 @@ function picker(
   id:
     | 'connectNamedOutput'
     | 'connectToInput'
-    | 'takeOutputName'
+    | 'makeSetter'
     | 'removeOutputName',
   label: string,
   icon: string,
@@ -184,11 +184,11 @@ export function getNamedLinkSlotOptions(
       )
     ),
     picker(
-      'takeOutputName',
-      t('contextMenu.Take Name'),
+      'makeSetter',
+      t('contextMenu.Make Setter'),
       'icon-[lucide--arrow-down-to-dot]',
-      takeNamePicker(graph, ref, (holder) =>
-        takeOutputName(host, graph, holder, ref)
+      setterNamePicker(graph, ref, (holder) =>
+        makeSetter(host, graph, holder, ref)
       )
     ),
     picker(

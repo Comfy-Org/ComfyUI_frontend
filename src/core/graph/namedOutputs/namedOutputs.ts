@@ -145,6 +145,21 @@ function getters(graph: LGraph, { node, slot, label }: NamedSlot): LLink[] {
   )
 }
 
+/** Whether a hidden link is a getter of a name its output no longer holds, like a Get node whose Set node is gone. */
+export function isUnboundGetter(
+  graph: LGraph,
+  link: LLink,
+  presentation: Readonly<LinkPresentation> | undefined
+): boolean {
+  const label = labelOf(presentation)
+  const node = graph.getNodeById(link.origin_id)
+  return (
+    !!label &&
+    !!node &&
+    !getOutputLabels(graph, { node, slot: link.origin_slot }).includes(label)
+  )
+}
+
 /** Names that no getter shows, each drawn as its own nametag at the output like a Set node without Getters. */
 export function getUnshownOutputNames(graph: LGraph): NamedSlot[] {
   const store = useOutputNameStore()
@@ -160,7 +175,7 @@ export function getUnshownOutputNames(graph: LGraph): NamedSlot[] {
 }
 
 /** Same-type names that other outputs hold with getters, which `output` can take over. */
-export function getTakeableOutputNames(
+export function getSetterCandidateNames(
   graph: LGraph,
   output: SlotRef
 ): NamedSlot[] {
@@ -293,7 +308,7 @@ export function removeOutputName(
 }
 
 /** Moves the name `holder` gives its output, with its getters, onto `output`, as one undo step. */
-export function takeOutputName(
+export function makeSetter(
   host: LinkMutationHost,
   graph: LGraph,
   holder: NamedSlot,

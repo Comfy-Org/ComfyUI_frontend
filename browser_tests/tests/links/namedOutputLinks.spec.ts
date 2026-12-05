@@ -175,10 +175,10 @@ for (const { renderer, tag } of [
         await expectUndoSteps(15)
       })
 
-      await test.step('Take Name in the new source output slot menu takes the name and its links', async () => {
+      await test.step('Make Setter in the new source output slot menu moves the name and its links', async () => {
         await linkVisibility.openSlotMenu(loaderThree, 'output', 'CLIP')
         await linkVisibility.chooseMenuPath(
-          'Take Name',
+          'Make Setter',
           'clip_one (Load Checkpoint #2)'
         )
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))
@@ -238,7 +238,7 @@ for (const { renderer, tag } of [
       }
     })
 
-    test('names an output inline, connects an empty input by name, and takes the name onto another output', async ({
+    test('names an output inline, connects an empty input by name, and makes another output its setter', async ({
       comfyPage,
       linkVisibility
     }) => {
@@ -275,9 +275,9 @@ for (const { renderer, tag } of [
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(2)
       })
 
-      await test.step('Take Name on another output retargets the name and its hidden link to it', async () => {
+      await test.step('Make Setter on another output moves the name and its hidden link to it', async () => {
         await linkVisibility.clickSlot(loaderOne, 'output', 'CLIP')
-        await toolbox.getByRole('button', { name: 'Take Name' }).click()
+        await toolbox.getByRole('button', { name: 'Make Setter' }).click()
         await comfyPage.page
           .getByRole('menuitem', { name: 'clip_three (Load Checkpoint #3)' })
           .click()

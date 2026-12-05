@@ -4,7 +4,10 @@ import type { HiddenLinkBadge } from './linkBadges'
 import type { LinkConnector } from './LinkConnector'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { getUnshownOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  getUnshownOutputNames,
+  isUnboundGetter
+} from '@/core/graph/namedOutputs/namedOutputs'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
@@ -97,7 +100,8 @@ export function layoutGraphLinkBadges(
       color:
         (typeof link.color === 'string' && link.color) ||
         linkTypeColors[slotTypeKey(link.type)] ||
-        defaultLinkColor
+        defaultLinkColor,
+      unbound: isUnboundGetter(graph, link, presentation)
     })
   }
   const nameTags = getUnshownOutputNames(graph)
