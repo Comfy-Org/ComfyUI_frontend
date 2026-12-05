@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { camelCase } from 'es-toolkit'
+import { camelCase, uniqBy } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -35,27 +35,46 @@ const canvasStore = useCanvasStore()
 const nodeStore = useNodeDataStore()
 const { focusNodeInstance } = useFocusNode()
 
-const allRows = computed(() =>
-  activeValueControls(graphId).flatMap(({ targetId }) => {
+const controls = computed(() => {
+  const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
+  return activeValueControls(graphId).flatMap(({ targetId }) => {
     const control = widgetControl(targetId)
     if (!control) return []
-    const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
-    return [
-      {
-        targetId,
-        label: widgetLabel(targetId) || widgetName(targetId),
-        nodeTitle: resolveNodeDisplayName(
-          nodeStore.getNode(graphId, parseWidgetId(targetId).nodeId),
-          { emptyLabel: fallbackNodeTitle, untitledLabel: fallbackNodeTitle }
-        ),
-        mode: control.value,
-        modeOptions: control.modes.map((mode) => ({
-          value: mode,
-          name: t(`widgets.valueControl.${camelCase(mode)}`)
-        }))
-      }
-    ]
+    const { nodeId } = parseWidgetId(targetId)
+    const title = resolveNodeDisplayName(nodeStore.getNode(graphId, nodeId), {
+      emptyLabel: fallbackNodeTitle,
+      untitledLabel: fallbackNodeTitle
+    })
+    return [{ targetId, control, nodeId, title }]
   })
+})
+
+const titlesSharedByNodes = computed(() => {
+  const titles = uniqBy(controls.value, ({ nodeId }) => nodeId).map(
+    ({ title }) => title
+  )
+  return new Set(
+    titles.filter((title, index) => titles.indexOf(title) !== index)
+  )
+})
+
+const allRows = computed(() =>
+  controls.value.map(({ targetId, control, nodeId, title }) => ({
+    targetId,
+    label: widgetLabel(targetId) || widgetName(targetId),
+    nodeTitle: titlesSharedByNodes.value.has(title)
+      ? t(
+          'rightSidePanel.valueControls.nodeWithId',
+          { title, id: nodeId },
+          { escapeParameter: false }
+        )
+      : title,
+    mode: control.value,
+    modeOptions: control.modes.map((mode) => ({
+      value: mode,
+      name: t(`widgets.valueControl.${camelCase(mode)}`)
+    }))
+  }))
 )
 
 const rows = computed(() => {
