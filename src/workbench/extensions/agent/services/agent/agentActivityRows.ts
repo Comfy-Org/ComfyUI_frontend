@@ -5,6 +5,8 @@ interface ToolRow {
   name: string
   skill?: string
   download?: string
+  downloadBytes?: number
+  downloadTotalBytes?: number
   state: PartState
   ok?: boolean
   count: number
@@ -56,6 +58,8 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
     if (previous) {
       previous.count += 1
       if (part.state === 'streaming') previous.state = 'streaming'
+      previous.downloadBytes = part.downloadBytes
+      previous.downloadTotalBytes = part.downloadTotalBytes
       if (part.ok !== undefined) previous.ok = part.ok
       previous.canvasConfirmed = foldCanvasConfirmed(
         previous.canvasConfirmed,
@@ -67,6 +71,8 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         name: part.name,
         skill: part.skill,
         download: part.download,
+        downloadBytes: part.downloadBytes,
+        downloadTotalBytes: part.downloadTotalBytes,
         state: part.state,
         ok: part.ok,
         canvasConfirmed: part.canvasConfirmed,
