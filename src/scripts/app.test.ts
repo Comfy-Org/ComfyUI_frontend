@@ -3,6 +3,8 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
 import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -3655,6 +3657,42 @@ describe('ComfyApp', () => {
 
       expect(widget.beforeQueued).toHaveBeenCalledOnce()
       expect(widget.afterQueued).toHaveBeenCalledOnce()
+    })
+
+    it('advances a promoted value only through the queue hook of its control', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(executeWidgetsCallback).mockReset()
+      const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
+      const host = createTestSubgraphNode(subgraph)
+      app.rootGraph.add(host)
+      const interior = new LGraphNode('Interior')
+      subgraph.add(interior)
+      interior.addInput('seed', 'INT').widget = { name: 'seed' }
+      const seed = interior.addWidget('number', 'seed', 10, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1
+      })
+      const control = addValueControlWidget(interior, seed, 'increment')
+      seed.linkedWidgets = [control]
+      promoteValueWidgetViaSubgraphInput(host, interior, seed)
+      const hostWidgetId = host.inputs.find(
+        ({ name }) => name === 'seed'
+      )?.widgetId
+      assert.exists(hostWidgetId)
+      const advance = control.afterQueued
+      const isHeld = { value: true }
+      control.afterQueued = function (options) {
+        return isHeld.value ? undefined : advance?.call(this, options)
+      }
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job-1' })
+
+      await expect(app.queuePrompt(0, 1)).resolves.toBe(true)
+      expect(useWidgetValueStore().getWidget(hostWidgetId)?.value).toBe(10)
+
+      isHeld.value = false
+      await expect(app.queuePrompt(0, 1)).resolves.toBe(true)
+      expect(useWidgetValueStore().getWidget(hostWidgetId)?.value).toBe(11)
     })
 
     it('runs the before-queue hooks of the nodes left in the graph by an earlier hook', async () => {
