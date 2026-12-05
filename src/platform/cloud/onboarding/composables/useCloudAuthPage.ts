@@ -12,7 +12,7 @@ import { useSsoRequiredInlineHost } from '@/platform/auth/sso/ssoRequiredInline'
 import { resolveSsoReturnTo } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import { usePostAuthRedirect } from '@/platform/cloud/onboarding/composables/usePostAuthRedirect'
 import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 type AuthMode = 'social' | 'email' | 'sso'
 

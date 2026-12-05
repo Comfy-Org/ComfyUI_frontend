@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
 import {
   isLoopbackOnlyRefusal,

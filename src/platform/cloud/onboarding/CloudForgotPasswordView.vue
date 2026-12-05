@@ -74,7 +74,7 @@ import FieldError from '@comfyorg/design-system/field/FieldError'
 import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
 import Input from '@comfyorg/design-system/input/Input'
 import Message from '@comfyorg/design-system/message/Message'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import {
   CLOUD_AUTH_FIELD_CLASS,
   CLOUD_AUTH_LABEL_CLASS,

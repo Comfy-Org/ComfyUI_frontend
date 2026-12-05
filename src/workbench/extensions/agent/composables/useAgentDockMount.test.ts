@@ -4,7 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { computed, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type {
   BillingStatusReadOptions,
@@ -21,7 +21,7 @@ import { useAgentDockMount } from './useAgentDockMount'
 vi.mock(import('firebase/auth'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 const accountApi = vi.hoisted(() => ({

@@ -1,6 +1,6 @@
 import { createScriptLoader } from '@comfyorg/shared-frontend-utils/loadExternalScript'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
 

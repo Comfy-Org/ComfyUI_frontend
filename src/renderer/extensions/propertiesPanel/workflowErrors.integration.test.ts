@@ -55,7 +55,7 @@ import { createWorkflowErrorManager } from '@/platform/customNodes/manager/compo
 import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
   const rootGraph = {

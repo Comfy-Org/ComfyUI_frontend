@@ -10,8 +10,8 @@ import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSession
 import { invalidateRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { createAppRouter } from '@/router'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,

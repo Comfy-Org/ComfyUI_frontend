@@ -301,7 +301,7 @@
         "count": 1
       }
     },
-    "src/components/dialog/content/SignInContent.vue": {
+    "src/platform/auth/signin/SignInContent.vue": {
       "complexity_high": {
         "count": 1
       },
@@ -325,7 +325,7 @@
         "count": 1
       }
     },
-    "src/components/dialog/content/signin/SignInForm.vue": {
+    "src/platform/auth/signin/forms/SignInForm.vue": {
       "crap_high": {
         "count": 1
       }
@@ -736,7 +736,7 @@
         "count": 1
       }
     },
-    "src/composables/auth/useAuthActions.ts": {
+    "src/platform/auth/composables/useAuthActions.ts": {
       "complexity_high": {
         "count": 1
       },
@@ -2186,7 +2186,7 @@
         "count": 2
       }
     },
-    "src/platform/workspace/stores/workspaceAuthStore.ts": {
+    "src/platform/auth/workspace/workspaceAuthStore.ts": {
       "complexity_high": {
         "count": 3
       },
@@ -2843,7 +2843,7 @@
         "count": 2
       }
     },
-    "src/stores/authStore.ts": {
+    "src/platform/auth/stores/authStore.ts": {
       "crap_moderate": {
         "count": 1
       }
@@ -3110,7 +3110,7 @@
     "src/lib/litegraph/src/utils/type.ts:high impact",
     "src/components/graph/SelectionToolbox.vue:complexity",
     "src/platform/workflowErrors/missingModel/missingModelStore.ts:circular dependency",
-    "src/platform/workspace/stores/workspaceAuthStore.ts:circular dependency",
+    "src/platform/auth/workspace/workspaceAuthStore.ts:circular dependency",
     "src/platform/workspace/stores/teamWorkspaceStore.ts:circular dependency",
     "src/platform/workflow/management/stores/workflowStore.ts:circular dependency",
     "src/components/rightSidePanel/RightSidePanel.vue:complexity",
@@ -3137,7 +3137,7 @@
     "src/stores/assetsStore.ts:complexity",
     "src/platform/workflow/sharing/components/ShareWorkflowDialogContent.vue:complexity",
     "src/renderer/extensions/vueNodes/utils/nodeDataUtils.ts:high impact",
-    "src/composables/auth/useCurrentUser.ts:high impact",
+    "src/platform/auth/composables/useCurrentUser.ts:high impact",
     "src/extensions/core/widgetInputs.ts:high impact",
     "src/extensions/core/groupNode.ts:complexity",
     "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts:circular dependency",
@@ -3191,7 +3191,7 @@
     "src/platform/customNodes/manager/composables/useManagerDisplayPacks.ts:circular dependency",
     "src/extensions/core/load3d/Load3dUtils.ts:circular dependency",
     "src/platform/customNodes/manager/components/manager/packCard/PackCard.vue:circular dependency",
-    "src/components/dialog/content/SignInContent.vue:complexity",
+    "src/platform/auth/signin/SignInContent.vue:complexity",
     "src/lib/litegraph/src/ContextMenu.ts:complexity",
     "src/platform/customNodes/manager/components/manager/PackVersionBadge.vue:circular dependency",
     "src/platform/workflow/sharing/components/publish/ComfyHubThumbnailStep.vue:complexity",

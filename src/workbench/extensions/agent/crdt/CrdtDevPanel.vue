@@ -14,7 +14,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { reportError } from '@comfyorg/telemetry/reportError'

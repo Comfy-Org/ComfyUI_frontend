@@ -4,64 +4,7 @@
   "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. The Cloud build\u2019s web session store, identity boot, and API auth adapter belong here; local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
   "modules": [
     {
-      "path": "src/components/actionbar/PartnerNodesRunCaption.vue"
-    },
-    {
-      "path": "src/components/dialog/content/ApiNodesSignInContent.vue"
-    },
-    {
-      "path": "src/components/dialog/content/SignInContent.vue"
-    },
-    {
-      "path": "src/components/dialog/content/UpdatePasswordContent.vue"
-    },
-    {
-      "path": "src/components/dialog/content/setting/UserPanel.vue"
-    },
-    {
-      "path": "src/components/dialog/content/signin/**"
-    },
-    {
-      "path": "src/components/dialog/header/**"
-    },
-    {
-      "path": "src/components/topbar/LoginButton.vue"
-    },
-    {
-      "path": "src/composables/auth/**"
-    },
-    {
-      "path": "src/config/**"
-    },
-    {
-      "path": "src/platform/workspace/stores/legacyWorkspaceTokenRail.ts"
-    },
-    {
-      "path": "src/platform/workspace/stores/useWorkspaceAuth.test.ts"
-    },
-    {
-      "path": "src/platform/workspace/stores/workspaceAuthError.ts"
-    },
-    {
-      "path": "src/platform/workspace/stores/workspaceAuthStore.ts"
-    },
-    {
-      "path": "src/schemas/signInSchema.ts"
-    },
-    {
-      "path": "src/stores/__tests__/**"
-    },
-    {
-      "path": "src/stores/apiKeyAuthStore.ts"
-    },
-    {
-      "path": "src/stores/authStore.ts"
-    },
-    {
       "path": "src/storybook/mocks/useCurrentUser.ts"
-    },
-    {
-      "path": "src/utils/__tests__/stubAccountIdentityPort.ts"
     },
     {
       "path": "packages/account-core/src/**"
@@ -96,21 +39,21 @@
     {
       "name": "Firebase identity drives sign-in, sign-out, current-user projection, and auth headers",
       "checks": [
-        "src/stores/authStore.test.ts",
+        "src/platform/auth/stores/authStore.test.ts",
         "src/platform/auth/firebaseIdentity.test.ts",
         "src/platform/auth/firebaseIdentityPopupWatch.test.ts",
-        "src/composables/auth/useAuthActions.test.ts",
-        "src/composables/auth/authErrorEnumeration.test.ts",
-        "src/composables/auth/useCurrentUser.test.ts",
+        "src/platform/auth/composables/useAuthActions.test.ts",
+        "src/platform/auth/composables/authErrorEnumeration.test.ts",
+        "src/platform/auth/composables/useCurrentUser.test.ts",
         "src/platform/auth/social/useSocialSignIn.test.ts"
       ]
     },
     {
       "name": "Workspace-scoped credentials are valid on read, re-mint once on rejection, and fail closed",
       "checks": [
-        "src/platform/workspace/stores/useWorkspaceAuth.test.ts",
-        "src/platform/workspace/stores/legacyWorkspaceTokenRail.test.ts",
-        "src/platform/workspace/stores/legacyWorkspaceTokenRail.lifecycle.test.ts",
+        "src/platform/auth/workspace/useWorkspaceAuth.test.ts",
+        "src/platform/auth/workspace/legacyWorkspaceTokenRail.test.ts",
+        "src/platform/auth/workspace/legacyWorkspaceTokenRail.lifecycle.test.ts",
         "src/platform/auth/unified/remintRetry.test.ts",
         "src/platform/auth/authRejection.test.ts",
         "packages/api-client/src/authCredential.test.ts",
@@ -135,44 +78,47 @@
       "name": "Desktop host, API key, partner-node token, Turnstile sign-in paths",
       "checks": [
         "src/platform/auth/desktopHost/desktopHostSession.test.ts",
-        "src/stores/apiKeyAuthStore.integration.test.ts",
+        "src/platform/auth/stores/apiKeyAuthStore.integration.test.ts",
         "src/platform/auth/partnerNode/partnerNodeQueueToken.test.ts",
         "src/platform/auth/partnerNode/partnerNodeTokenSource.test.ts",
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.cloud.test.ts",
-        "src/composables/auth/useTurnstile.test.ts"
+        "src/platform/auth/composables/useTurnstile.test.ts"
       ]
     },
     {
       "name": "Sign-in dialog switches between sign-in, sign-up, and API key forms and guards sign-up with Turnstile",
       "checks": [
-        "src/components/dialog/content/SignInContent.test.ts",
-        "src/components/dialog/content/signin/SignInForm.test.ts",
-        "src/components/dialog/content/signin/SignUpForm.test.ts",
-        "src/components/dialog/content/signin/ApiKeyForm.test.ts",
-        "src/components/dialog/content/signin/TurnstileWidget.test.ts",
-        "src/components/dialog/content/ApiNodesSignInContent.test.ts"
+        "src/platform/auth/signin/SignInContent.test.ts",
+        "src/platform/auth/signin/forms/SignInForm.test.ts",
+        "src/platform/auth/signin/forms/SignUpForm.test.ts",
+        "src/platform/auth/signin/forms/ApiKeyForm.test.ts",
+        "src/platform/auth/signin/forms/TurnstileWidget.test.ts",
+        "src/platform/auth/signin/ApiNodesSignInContent.test.ts"
       ]
     },
     {
       "name": "Signed-out login button shows the Partner Nodes sign-in prompt behind the new billing UX flag",
-      "checks": ["src/components/topbar/LoginButton.test.ts"]
+      "checks": ["src/platform/auth/components/LoginButton.test.ts"]
     },
     {
       "name": "Auth header and token resolution prefer workspace, unified, Firebase, then API-key credentials",
-      "checks": ["src/stores/__tests__/authTokenPriority.test.ts"]
+      "checks": ["src/platform/auth/stores/authTokenPriority.test.ts"]
     },
     {
       "name": "The partner-node run gate, and sign-in hosts are whitelisted",
       "checks": [
         "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
         "src/platform/auth/signin/signInHostWhitelist.test.ts",
-        "src/stores/authStore.test.ts"
+        "src/platform/auth/stores/authStore.test.ts"
       ]
     },
     {
       "name": "Firebase and Turnstile configuration resolve per-environment keys with remote-config overrides",
-      "checks": ["src/config/firebase.test.ts", "src/config/turnstile.test.ts"]
+      "checks": [
+        "src/platform/auth/config/firebase.test.ts",
+        "src/platform/auth/config/turnstile.test.ts"
+      ]
     },
     {
       "name": "The Cloud web session, identity boot, and API auth adapter keep credential lifecycle behavior",

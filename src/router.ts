@@ -31,9 +31,9 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
@@ -183,7 +183,7 @@ function installCloudAuthGuards(router: Router): void {
         level: 'warning'
       })
       const { useCurrentUser } =
-        await import('@/composables/auth/useCurrentUser')
+        await import('@/platform/auth/composables/useCurrentUser')
       return useCurrentUser().isLoggedIn.value ? 'signed_in' : 'signed_out'
     }
   }

@@ -78,9 +78,9 @@ import {
   CLOUD_AUTH_FIELD_CLASS,
   CLOUD_AUTH_LABEL_CLASS
 } from '@/platform/cloud/onboarding/constants/authClasses'
-import { signInSchema } from '@/schemas/signInSchema'
-import type { SignInData } from '@/schemas/signInSchema'
-import { useAuthStore } from '@/stores/authStore'
+import { signInSchema } from '@/platform/auth/signin/signInSchema'
+import type { SignInData } from '@/platform/auth/signin/signInSchema'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const authStore = useAuthStore()
 const loading = computed(() => authStore.loading)

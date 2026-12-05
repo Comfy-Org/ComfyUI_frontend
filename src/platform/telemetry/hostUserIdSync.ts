@@ -1,7 +1,7 @@
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 function safelyReportFirebaseAuthState(report: () => void): void {
   try {

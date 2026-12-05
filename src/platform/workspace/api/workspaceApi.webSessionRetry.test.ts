@@ -6,7 +6,7 @@ import type {
   WebSessionRequestScope
 } from '@comfyorg/api-client/webSessionFetch'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { DEFAULT_RETRY_POLICY } from '@comfyorg/api-client/retryPolicy'
 
 import { workspaceApi } from './workspaceApi'

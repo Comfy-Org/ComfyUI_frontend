@@ -11,7 +11,7 @@ import { createI18n } from 'vue-i18n'
 
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type {
   BalanceInfo,
   SubscriptionInfo
@@ -45,7 +45,7 @@ afterAll(() => {
   window.open = originalWindowOpen
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 

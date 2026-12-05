@@ -14,7 +14,7 @@ import { computed, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { setImmediate } from 'node:timers/promises'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
@@ -65,7 +65,7 @@ const state = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 

@@ -22,7 +22,7 @@ import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/
 import ComposerModelRunControl from './ComposerModelRunControl.vue'
 import RunModePopover from './RunModePopover.vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
