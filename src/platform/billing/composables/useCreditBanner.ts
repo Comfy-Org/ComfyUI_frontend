@@ -33,7 +33,6 @@ type CreditAction = 'addCredits' | 'updatePayment' | null
 
 const bs = 'workspacePanel.billingStatus'
 
-/** The Billing tab's credit or auto top-up banner, its copy and its handlers. */
 export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   const billing = useBillingContext()
   const { flags } = useFeatureFlags()

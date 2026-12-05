@@ -1,9 +1,3 @@
-/**
- * With `unified_web_session` off, the whole sign-in-to-billing path sends
- * exactly main's requests: the Firebase config read, the token mint for the
- * restored sign-in, and the billing call on that token. The baseline is main's
- * own composition, run without the mode decision in front of it.
- */
 import { render, screen } from '@testing-library/vue'
 import { createMemoryHistory } from 'vue-router'
 

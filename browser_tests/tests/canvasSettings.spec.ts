@@ -201,8 +201,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       )
       await comfyPage.workflow.reloadAndWaitForApp()
 
-      // A preset also writes the two overrides it implies; those writes must
-      // not read back as the user hand-picking an override.
       expect(modeWrites).toContain('standard')
       expect(modeWrites).not.toContain('custom')
       expect(
@@ -213,8 +211,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     test('picking custom leaves the overrides untouched', async ({
       comfyPage
     }) => {
-      // Arrive on the standard pair first, so both overrides differ from their
-      // defaults and a handler that rewrote them would be caught.
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.NavigationMode',
         'standard'
@@ -239,8 +235,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       ).toBe('panning')
     })
 
-    // A mode stored before the overrides shipped in 1.27.4 is the only value on
-    // record, so they load as their defaults — which describe a different mode.
     test.describe('stored without the override settings', () => {
       test.use({
         initialSettings: { 'Comfy.Canvas.NavigationMode': 'standard' }
@@ -252,8 +246,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
         ).toBe('standard')
       })
 
-      // Reads the server, not the store: the migration is idempotent, so an
-      // in-memory read passes whether or not the write ever landed.
       test('persists the stored preset to the overrides', async ({
         comfyPage
       }) => {
@@ -270,9 +262,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       })
     })
 
-    // Every profile that already loaded a 1.27.4+ build has the mode demoted to
-    // 'custom' with the overrides never written. The original choice is
-    // unrecoverable, so this pins the no-op as deliberate.
     test.describe('already demoted to custom', () => {
       test.use({
         initialSettings: { 'Comfy.Canvas.NavigationMode': 'custom' }
@@ -305,9 +294,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
           await comfyPage.settings.getSetting('Comfy.Canvas.MouseWheelScroll')
         ).toBe('zoom')
 
-        // select + zoom is no preset, so demoting the mode is correct here.
-        // Overwriting the stored 'zoom' to match the mode instead would
-        // discard a real preference, which is the bug this all started as.
         expect(
           await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
         ).toBe('custom')
@@ -362,11 +348,6 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
   })
 
   test.describe('Pointer settings', () => {
-    /**
-     * Press left-mouse at canvas-relative `pos`, nudge by `(dx, dy)` absolute
-     * pixels, then release. Spec-local because it exists only to probe the
-     * CanvasPointer drift threshold.
-     */
     const nudgeAt = async (
       comfyPage: ComfyPage,
       pos: { x: number; y: number },

@@ -12,9 +12,6 @@ export type RegistrySubscriptionTier = components['schemas']['SubscriptionTier']
 
 export type TierKey = BillingTierKey
 
-// Self-serve personal-plan tiers only. TEAM and ENTERPRISE are workspace-level
-// and sales-managed respectively, and intentionally have no catalog key (see
-// toTierKey/isSalesManagedTier below).
 type CatalogTier = Exclude<RegistrySubscriptionTier, 'TEAM' | 'ENTERPRISE'>
 
 const TIER_TO_KEY: Record<CatalogTier, TierKey> = {
@@ -51,8 +48,6 @@ export const TIER_PRICING: Record<
 
 const MONTHS_PER_YEAR = 12
 
-// Annual plans grant the whole year up front (catalog `*-annual` credit_grant
-// is 12x the monthly grant), so a yearly cycle shows the year's total.
 export function amountForBillingCycle(
   monthlyAmount: number,
   isYearly: boolean
@@ -75,14 +70,6 @@ const TIER_FEATURES: Record<TierKey, TierFeatures> = {
 
 export const DEFAULT_TIER_KEY: TierKey = 'standard'
 
-// Membership is tested rather than listing the exclusions, so a tier added to
-// the ingest enum narrows to false and returns null instead of failing the
-// build. Two details are load-bearing:
-//   - `typeof`, because tier is unvalidated backend JSON and need not be a
-//     string; hasOwnProperty coerces its argument to a property key, so
-//     ['FREE'] would be accepted as FREE and a null toString would throw.
-//   - own-property rather than `in`, which walks the prototype chain and would
-//     return an inherited function for 'constructor' or 'toString'.
 function isRegistrySubscriptionTier(tier: unknown): tier is CatalogTier {
   return (
     typeof tier === 'string' &&
@@ -90,23 +77,14 @@ function isRegistrySubscriptionTier(tier: unknown): tier is CatalogTier {
   )
 }
 
-// Workspace-level tiers (TEAM, and any added later) map to no key in this
-// personal plan catalog.
 export function toTierKey(tier: IngestSubscriptionTier): TierKey | null {
   return isRegistrySubscriptionTier(tier) ? TIER_TO_KEY[tier] : null
 }
 
-// Enterprise plans are intentionally absent from the self-serve catalog, so a
-// scheduled change to one cannot be resolved through `plans` and carries no
-// tier to read. The slug is the only signal on that path; everywhere a tier
-// exists, compare it to 'ENTERPRISE' directly.
 export function isEnterprisePlanSlug(slug: string | null | undefined): boolean {
   return slug?.toLowerCase().startsWith('enterprise') === true
 }
 
-// A tier the frontend cannot map to its catalog and that is not one of the
-// workspace-level tiers it knows about. Price and feature claims must never be
-// borrowed for a plan we cannot identify (FE-1662 story 6).
 export function isUnknownTier(
   tier: IngestSubscriptionTier | null | undefined
 ): boolean {
@@ -114,11 +92,6 @@ export function isUnknownTier(
   return toTierKey(tier) === null
 }
 
-// Enterprise and unrecognized tiers share one presentation: no catalog price,
-// benefits, or pricing surfaces. The server hides their lifecycle capabilities
-// (billing-api hideLifecycleCapabilities); this helper only drives rendering.
-// Where a sales conversation starts. Shared by the pricing table's footnote
-// and the ended-plan Contact sales actions so the destination cannot drift.
 export const ENTERPRISE_URL = productLink(
   'https://comfy.org/cloud/enterprise/',
   'contact_sales'
@@ -148,8 +121,6 @@ export function isWithinEnterpriseEndingNotice(
   return !Number.isNaN(end) && end - now <= 14 * 24 * 60 * 60 * 1000
 }
 
-// Includes the workspace-level TEAM, which toTierKey maps to null: a catalog
-// key is not a usable test for "is on a paid plan".
 export function hasActivePaidPlan(
   tier: IngestSubscriptionTier | null | undefined
 ): boolean {

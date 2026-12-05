@@ -12,14 +12,12 @@ const { ledger } = defineProps<{ ledger: SummaryLedger }>()
 
 const { t } = useI18n()
 
-/** The balance comes off the final amount, so it is the last deduction. */
 const deductions = computed(() =>
   ledger.balance === undefined
     ? ledger.discounts
     : [...ledger.discounts, ledger.balance]
 )
 
-/** Deductions continue the item list unless a Subtotal divides them off. */
 const continuesItems = computed(
   () => ledger.items.length > 0 && ledger.subtotal === undefined
 )

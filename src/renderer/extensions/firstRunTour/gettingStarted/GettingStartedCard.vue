@@ -82,7 +82,6 @@ const {
   imageSrc?: string
   title?: string
   loading?: boolean
-  /** Shows an inline error; selecting the card again retries. */
   failed?: boolean
   skeleton?: boolean
   isVideo?: boolean

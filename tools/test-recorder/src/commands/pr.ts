@@ -5,7 +5,6 @@ import { findProjectRoot } from '../recorder/runner'
 import { openPr } from '../pr/openPr'
 import { header } from '../ui/logger'
 
-/** Opens a PR for an already-generated spec. */
 export async function runPr(
   filePath: string,
   description?: string

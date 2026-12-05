@@ -3,17 +3,11 @@ import type {
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
 
-/**
- * Tag names used in ComfyUI metadata
- */
 export enum ComfyMetadataTags {
   PROMPT = 'PROMPT',
   WORKFLOW = 'WORKFLOW'
 }
 
-/**
- * Metadata extracted from ComfyUI output files
- */
 export interface ComfyMetadata {
   workflow?: ComfyWorkflowJSON
   prompt?: ComfyApiWorkflow
@@ -21,9 +15,7 @@ export interface ComfyMetadata {
 }
 
 export type EbmlElementRange = {
-  /** Position in the buffer */
   pos: number
-  /** Length of the element in bytes */
   len: number
 }
 
@@ -33,9 +25,7 @@ export type EbmlTagPosition = {
 }
 
 export type VInt = {
-  /** The value of the variable-length integer */
   value: number
-  /** The length of the variable-length integer in bytes */
   length: number
 }
 
@@ -66,10 +56,6 @@ export type GltfChunkHeader = {
   chunkTypeIdentifier: number
 }
 
-/**
- * Represents the content range [start, end) of an ISOBMFF box, excluding its header.
- * Null if the box was not found.
- */
 export type IsobmffBoxContentRange = { start: number; end: number } | null
 
 export type AvifInfeBox = {

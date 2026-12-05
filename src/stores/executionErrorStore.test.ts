@@ -27,7 +27,6 @@ beforeEach(() => {
   settings['Comfy.Workflow.ShowMissingMediaWarning'] = true
 })
 
-// Mock dependencies
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -57,7 +56,6 @@ describe('executionErrorStore — node error operations', () => {
     it('does nothing if lastNodeErrors is null', () => {
       const store = useExecutionErrorStore()
       store.recordNodeErrors(null)
-      // Should not error
       store.clearSimpleNodeErrors(
         createNodeExecutionId([toNodeId(123)]),
         'widgetName'
@@ -87,7 +85,6 @@ describe('executionErrorStore — node error operations', () => {
         'testSlot'
       )
 
-      // Should be entirely removed (empty object becomes null)
       expect(store.lastNodeErrors).toBeNull()
     })
 
@@ -119,7 +116,6 @@ describe('executionErrorStore — node error operations', () => {
         'testSlot'
       )
 
-      // otherSlot error should still exist
       expect(store.lastNodeErrors).not.toBeNull()
       expect(store.lastNodeErrors?.['123'].errors).toHaveLength(1)
       expect(
@@ -149,7 +145,6 @@ describe('executionErrorStore — node error operations', () => {
         'testSlot'
       )
 
-      // Original error should remain untouched
       expect(store.lastNodeErrors?.['123'].errors).toHaveLength(1)
     })
 
@@ -181,7 +176,6 @@ describe('executionErrorStore — node error operations', () => {
         'testSlot'
       )
 
-      // Mixed simple+complex: not all are simple, so none are cleared
       expect(store.lastNodeErrors?.['123'].errors).toHaveLength(2)
     })
 
@@ -219,7 +213,6 @@ describe('executionErrorStore — node error operations', () => {
         'steps'
       )
 
-      // Node 123 cleared, node 456 remains
       expect(store.lastNodeErrors?.['123']).toBeUndefined()
       expect(store.lastNodeErrors?.['456'].errors).toHaveLength(1)
     })
@@ -286,7 +279,7 @@ describe('executionErrorStore — node error operations', () => {
         '123': {
           errors: [
             {
-              type: 'exception_type', // Complex error
+              type: 'exception_type',
               message: 'Failed execution',
               details: '',
               extra_info: { input_name: 'testSlot' }
@@ -302,7 +295,6 @@ describe('executionErrorStore — node error operations', () => {
         'testSlot'
       )
 
-      // Error should remain
       expect(store.lastNodeErrors?.['123'].errors).toHaveLength(1)
     })
 
@@ -416,7 +408,6 @@ describe('executionErrorStore — node error operations', () => {
         }
       })
 
-      // Valid value (5 < 10)
       store.clearWidgetRelatedErrors(
         createNodeExecutionId([toNodeId(123)]),
         'testWidget',
@@ -474,7 +465,6 @@ describe('executionErrorStore — node error operations', () => {
         }
       })
 
-      // Invalid value (15 > 10)
       store.clearWidgetRelatedErrors(
         createNodeExecutionId([toNodeId(123)]),
         'testWidget',
@@ -1350,10 +1340,6 @@ describe('absorbed-error retirement on candidate resolution', () => {
 
     const store = useExecutionErrorStore()
     const mediaStore = useMissingMediaStore()
-    // Production scanning keys promoted media by the host execution id and
-    // the boundary (renamed) widget, while the raw error stays interior.
-    // Shaped like a promoted-widget scan result: keyed by the host, carrying
-    // the interior identity the host widget name hides.
     mediaStore.setMissingMedia([
       {
         nodeId: '12',

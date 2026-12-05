@@ -21,7 +21,6 @@ const CLOUD_BASE_URL = 'https://cloud.local-billing.test'
 const BILLING_WEB_ORIGIN = 'https://billing.local-billing.test'
 export const ENTRY_URL = `${BILLING_WEB_ORIGIN}/handoff#token=one-time-handoff`
 
-/** `ENTRY_URL` as the app opens it: tagged with the local build, on the page `view` names. */
 export function taggedEntryUrl(view?: string): string {
   const url = new URL(ENTRY_URL)
   url.searchParams.set('utm_source', 'comfyui')
@@ -64,7 +63,6 @@ export const OWNER_ONLY: HandoffReply = {
   body: { code: 'BILLING_FORBIDDEN', message: OWNER_ONLY_MESSAGE }
 }
 
-/** Local ComfyUI signed in through local web OAuth, with Cloud's `local_billing_web` and `billing_new_ux_enabled` flags and handoff issuance mocked. */
 export const localWebBillingHandoffTest = workspaceSwitcherTest.extend<{
   localBillingWeb: boolean
   cloudBillingNewUx: boolean

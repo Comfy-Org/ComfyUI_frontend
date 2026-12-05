@@ -34,7 +34,6 @@ export function configValueOrDefault<K extends keyof RemoteConfig>(
   return configValue || defaultValue
 }
 
-/** Runtime configuration served by `/features`, changed only through its actions. */
 export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   const config = shallowRef<RemoteConfig>({})
   const loadState = ref<RemoteConfigLoadState>('unloaded')

@@ -7,7 +7,6 @@ import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploy
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
-/** Why the picked deployment cannot take a Run. */
 export type UnreadyDeploymentReason =
   | 'stopped'
   | 'starting'
@@ -36,7 +35,6 @@ function recheckListingOnce(): Promise<void> {
   return pendingRecheck
 }
 
-/** Whether Run would reach a deployment that is not ready while the Run on menu is on screen to open instead. */
 export function useUnreadyDeploymentRun() {
   const isSwitcherOffered = useDeploymentSwitcherOffered()
   const { isAppMode } = useAppMode()
@@ -58,10 +56,6 @@ export function useUnreadyDeploymentRun() {
     return unreadyReason.value !== null
   }
 
-  /**
-   * Opens the Run on menu in place of a Run the deployment would refuse; false when Run may go ahead.
-   * The listing is read again first. A Run made during that read, or one that no longer stands after it, is dropped.
-   */
   async function openSwitcherInsteadOfRun(
     runStillStands: () => boolean
   ): Promise<boolean> {

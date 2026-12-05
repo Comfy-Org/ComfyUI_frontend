@@ -53,10 +53,6 @@ const installed = {
   label: t('templateWorkflows.detail.installed')
 } as const
 
-/**
- * `buildTemplateDetailGroups` emits one `models` group, and its total only when
- * every declaration carries a size - so the resolving case shows none.
- */
 function modelsGroup(
   rows: TemplateDetailGroup['rows'],
   total?: string
@@ -75,10 +71,6 @@ const base = {
     'Generate an image from a text prompt with the SDXL base checkpoint.'
 }
 
-/**
- * Detail only opens when something is missing, so this state is a missing model
- * that cannot be fetched automatically rather than a template with none.
- */
 export const OpenNow: Story = {
   args: {
     ...base,

@@ -3,15 +3,9 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-// Run Oxlint's Node entrypoint directly; the .bin shim is a .cmd file on Windows
-// and cannot be spawned as a bare executable.
 const oxlintEntry = path.resolve('node_modules/oxlint/bin/oxlint')
 const repoConfig = path.resolve('.oxlintrc.json')
 
-// Probes are written into the trees `pnpm lint` actually lints and are checked
-// through the repo's own .oxlintrc.json. The rule is only correct together with
-// its override scope: spec files must be reported, while the fixtures that own
-// the one legitimate `comfyPage.setup()` call must stay silent.
 const PROBE_DIR = '__comfy_page_setup_probes__'
 const specProbeDir = path.resolve('browser_tests/tests', PROBE_DIR)
 const fixtureProbeDir = path.resolve('browser_tests/fixtures', PROBE_DIR)
@@ -89,7 +83,6 @@ function lint(targets: string[]): readonly Diagnostic[] {
       }
     )
   } catch (err) {
-    // Non-zero exit is expected: the rule reports at error severity.
     const failed = err as { stdout?: string; stderr?: string; status?: number }
     stdout = failed.stdout ?? ''
     failure = `exit ${failed.status ?? '?'}\n${failed.stderr ?? ''}`

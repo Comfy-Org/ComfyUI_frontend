@@ -4,7 +4,6 @@ export const COVERAGE_METADATA_FILE = 'coverage-metadata.json'
 
 export interface CoverageMetadata {
   complete: boolean
-  /** Commit the shards ran against, so a lagging baseline can name itself. */
   sourceSha?: string
 }
 
@@ -41,11 +40,6 @@ export function readCoverageMetadata(
   return parseCoverageMetadata(readFileSync(filePath, 'utf-8'))
 }
 
-/**
- * CLI shim so the notify workflow gates its baseline on the same parser the
- * reporter uses, instead of a second hand-rolled one. Prints exactly `true`
- * or `false`: anything it cannot read as a whole merge prints `false`.
- */
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
   const complete = readCoverageMetadata(process.argv[2])?.complete === true
   process.stdout.write(String(complete))

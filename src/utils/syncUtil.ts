@@ -1,16 +1,6 @@
 import { api } from '@/scripts/api'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 
-/**
- * Sync entities from the API to the entityByPath map.
- * @param dir The directory to sync from
- * @param entityByPath The map to sync to
- * @param createEntity A function to create an entity from a file
- * @param updateEntity A function to update an entity from a file
- * @param exclude A function to exclude an entity
- * @param beforeDelete Called before deleting an entity that no longer exists
- * remotely. Return false to keep the entity.
- */
 export async function syncEntities<T>(
   dir: string,
   entityByPath: Record<string, T>,
@@ -28,18 +18,14 @@ export async function syncEntities<T>(
     const existingEntity = entityByPath[file.path]
 
     if (!existingEntity) {
-      // New entity, add it to the map
       entityByPath[file.path] = createEntity(file)
     } else if (exclude(existingEntity)) {
-      // Entity has been excluded, skip it
       continue
     } else {
-      // Entity has been modified, update its properties
       updateEntity(existingEntity, file)
     }
   }
 
-  // Remove entities that no longer exist
   for (const [path, entity] of Object.entries(entityByPath)) {
     if (exclude(entity)) continue
     if (!files.some((file) => file.path === path)) {

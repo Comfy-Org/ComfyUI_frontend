@@ -13,7 +13,6 @@ import { useDialogStore } from '@/stores/dialogStore'
 const PERSONAL_WALLET_DIALOG_KEY = 'personal-wallet-credits'
 
 interface AccountPreconditionContext {
-  /** Node type that triggered the precondition, used as modal context. */
   nodeType?: string
   source?: PaymentIntentSource
   creditsLocked?: boolean

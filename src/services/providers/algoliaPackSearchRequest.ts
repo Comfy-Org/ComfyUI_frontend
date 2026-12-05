@@ -29,7 +29,6 @@ const RETRIEVE_ATTRIBUTES: SearchAttribute[] = [
   'banner_url'
 ]
 
-/** The nodes_index request for one pack search query. */
 export function buildPackSearchRequest(
   query: string,
   params: SearchNodePacksParams

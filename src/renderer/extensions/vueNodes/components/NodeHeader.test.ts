@@ -50,7 +50,6 @@ const setupMockStores = () => {
     }
   )
 
-  // Mock node definition store
   const baseMockNodeDef: ComfyNodeDef = {
     name: 'KSampler',
     display_name: 'KSampler',
@@ -144,11 +143,9 @@ describe('NodeHeader.vue', () => {
       nodeData: makeNodeData({ title: 'Start' })
     })
 
-    // Enter edit mode
     // oxlint-disable-next-line testing-library/prefer-user-event
     await fireEvent.dblClick(screen.getByTestId('node-header-1'))
 
-    // Edit and confirm
     const input = screen.getByTestId('node-title-input')
     await user.clear(input)
     await user.type(input, 'My Custom Sampler')

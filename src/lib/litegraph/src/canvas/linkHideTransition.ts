@@ -12,7 +12,6 @@ export const LINK_HIDE_TRANSITION = {
 
 const startedAtByRoot = new Map<RootGraphId, Map<LinkId, number>>()
 
-/** A damped spring from 0 to 1 that starts at rest and recoils once, slightly, past 1. */
 export function springEase(t: number): number {
   const { springDamping, springFrequency } = LINK_HIDE_TRANSITION
   const angle = springFrequency * t
@@ -41,7 +40,6 @@ function prefersReducedMotion(): boolean {
   )
 }
 
-/** Starts a render-only hide transition for each link, unless the user prefers reduced motion. */
 export function startLinkHideTransitions(
   rootGraphId: RootGraphId,
   linkIds: Iterable<LinkId>,
@@ -81,7 +79,6 @@ function elapsedSinceHide(
   cancelLinkHideTransition(rootGraphId, linkId)
 }
 
-/** How far each half of a hiding link has snapped back toward its socket, or `undefined` once the snap is over. */
 export function linkHideSnap(
   rootGraphId: RootGraphId,
   linkId: LinkId,
@@ -93,7 +90,6 @@ export function linkHideSnap(
   return springEase(elapsed / snapMs)
 }
 
-/** Scale of a hidden link's labels as they pop in alongside the snap; 1 once settled. */
 export function linkHideLabelScale(
   rootGraphId: RootGraphId,
   linkId: LinkId,

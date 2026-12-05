@@ -233,7 +233,6 @@ function isThumbnailType(value: string): value is ThumbnailType {
 
 function handleThumbnailTypeChange(value: unknown) {
   if (typeof value === 'string' && isThumbnailType(value)) {
-    // Keep existing URLs; they stay inert until the type matches again (see existingSingleUrl).
     emit('update:thumbnailFile', null)
     emit('update:comparisonBeforeFile', null)
     emit('update:comparisonAfterFile', null)
@@ -277,7 +276,6 @@ const existingSingleUrl = computed(() =>
     ? (thumbnailUrl ?? undefined)
     : undefined
 )
-// For imageComparison, thumbnailUrl is the "before" image (the backend's primary thumbnail_url).
 const existingComparisonUrls = computed(() =>
   existingThumbnailType === 'imageComparison'
     ? {

@@ -91,7 +91,6 @@ export class ToInputFromIoNodeLink implements RenderLink {
     const newLink = fromSlot.connect(input, node, fromReroute?.id)
 
     if (existingLink) {
-      // Moving an existing link
       transferLinkPresentation(scope, this.presentation, newLink?.id)
       const { input, inputNode } = existingLink.resolve(this.network)
       if (inputNode && input)
@@ -99,7 +98,6 @@ export class ToInputFromIoNodeLink implements RenderLink {
       events.dispatch('input-moved', this)
       fromSlot.events.dispatch('input-disconnected', { input: fromSlot })
     } else {
-      // Creating a new link
       events.dispatch('link-created', newLink)
     }
   }
@@ -122,28 +120,22 @@ export class ToInputFromIoNodeLink implements RenderLink {
 
     const scope = graphScopeOf(this.node.subgraph)
 
-    // Check before creating new link overwrites the value
     const floatingTerminus = fromReroute?.floating?.slotType === 'output'
 
-    // Set the parentId of the reroute we dropped on, to the reroute we dragged from
     reroute.parentId = fromReroute?.id
 
     const newLink = fromSlot.connect(input, inputNode, link.parentId)
     transferLinkPresentation(scope, this.presentation, newLink?.id)
 
-    // Connecting from the final reroute of a floating reroute chain
     if (floatingTerminus) fromReroute.removeAllFloatingLinks()
 
-    // Clean up reroutes
     for (const reroute of originalReroutes) {
       if (reroute.id === fromReroute?.id) break
 
       if (reroute.totalLinks === 0) {
         if (link.isFloating) {
-          // Cannot float from both sides - remove
           reroute.remove()
         } else {
-          // Convert to floating
           const cl = link.toFloating('output', reroute.id)
           this.network.addFloatingLink(cl)
           reroute.floating = { slotType: 'output' }
@@ -152,10 +144,8 @@ export class ToInputFromIoNodeLink implements RenderLink {
     }
 
     if (this.existingLink) {
-      // Moving an existing link
       events.dispatch('input-moved', this)
     } else {
-      // Creating a new link
       events.dispatch('link-created', newLink)
     }
   }

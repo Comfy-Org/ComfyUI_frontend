@@ -78,14 +78,12 @@ const {
       getSurveyCompletedStatus(useAuthStore().userId)
     ])
 
-    // Navigate based on user status
     if (!cloudUserStats) {
       skeletonType.value = 'login'
       await router.replace({ name: 'cloud-login' })
       return
     }
 
-    // Survey is required for all users when feature flag is enabled
     if (!surveyStatus) {
       skeletonType.value = 'survey'
       await router.replace({ name: 'cloud-survey' })
@@ -97,7 +95,6 @@ const {
       return
     }
 
-    // User is fully onboarded (active or whitelist check disabled)
     globalThis.location.href = '/'
   }),
   null,
@@ -107,7 +104,6 @@ const {
 const errorMessage = computed(() => {
   if (!error.value) return ''
 
-  // Provide user-friendly error messages
   const errorStr = error.value.toString().toLowerCase()
 
   if (errorStr.includes('network') || errorStr.includes('fetch')) {

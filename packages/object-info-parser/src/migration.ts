@@ -13,18 +13,11 @@ import {
   isComboInputSpecV1
 } from '#/schemas/nodeDefSchema'
 
-/**
- * Transforms a V1 node definition to V2 format
- * @param nodeDefV1 The V1 node definition to transform
- * @returns The transformed V2 node definition
- */
 export function transformNodeDefV1ToV2(
   nodeDefV1: ComfyNodeDefV1
 ): ComfyNodeDefV2 {
-  // Transform inputs
   const inputs: Record<string, InputSpecV2> = {}
 
-  // Process required inputs
   if (nodeDefV1.input?.required) {
     Object.entries(nodeDefV1.input.required).forEach(([name, inputSpecV1]) => {
       inputs[name] = transformInputSpecV1ToV2(inputSpecV1, {
@@ -34,7 +27,6 @@ export function transformNodeDefV1ToV2(
     })
   }
 
-  // Process optional inputs
   if (nodeDefV1.input?.optional) {
     Object.entries(nodeDefV1.input.optional).forEach(([name, inputSpecV1]) => {
       inputs[name] = transformInputSpecV1ToV2(inputSpecV1, {
@@ -44,7 +36,6 @@ export function transformNodeDefV1ToV2(
     })
   }
 
-  // Transform outputs
   const outputs: OutputSpecV2[] = []
 
   if (nodeDefV1.output) {
@@ -58,7 +49,6 @@ export function transformNodeDefV1ToV2(
           tooltip: nodeDefV1.output_tooltips?.[index]
         }
 
-        // Add options for combo outputs
         if (Array.isArray(outputType)) {
           outputSpec.options = outputType
         }
@@ -70,7 +60,6 @@ export function transformNodeDefV1ToV2(
     }
   }
 
-  // Create the V2 node definition
   return {
     inputs,
     outputs,
@@ -86,13 +75,6 @@ export function transformNodeDefV1ToV2(
   }
 }
 
-/**
- * Transforms a V1 input specification to V2 format
- * @param inputSpecV1 The V1 input specification to transform
- * @param name The name of the input
- * @param isOptional Whether the input is optional
- * @returns The transformed V2 input specification
- */
 export function transformInputSpecV1ToV2(
   inputSpecV1: InputSpecV1,
   kwargs: {
@@ -102,17 +84,14 @@ export function transformInputSpecV1ToV2(
 ): InputSpecV2 {
   const { name, isOptional = false } = kwargs
 
-  // Extract options from the input spec
   const options = inputSpecV1[1] || {}
 
-  // Base properties for all input types
   const baseProps = {
     name,
     isOptional,
     ...options
   }
 
-  // Handle different input types
   if (isComboInputSpec(inputSpecV1)) {
     return {
       type: 'COMBO',
@@ -122,7 +101,6 @@ export function transformInputSpecV1ToV2(
         : getComboSpecComboOptions(inputSpecV1)
     }
   } else if (inputSpecV1[0] === 'CHART') {
-    // CHART uses `chartType` in V2 because `type` is the discriminator key
     const { type, ...chartOptions } = options
     const chartType =
       type === 'bar' || type === 'line'
@@ -141,22 +119,18 @@ export function transformInputSpecV1ToV2(
     inputSpecV1[0] === 'COMFY_DYNAMICCOMBO_V3' &&
     inputSpecV1[1] === undefined
   ) {
-    // Synthetic nodedefs (e.g. subgraphStore.ts boundary inputs) promote the
-    // type into a bare [type, undefined] tuple with no options supplied
     return {
       type: 'COMFY_DYNAMICCOMBO_V3',
       ...baseProps,
       options: []
     }
   } else if (typeof inputSpecV1[0] === 'string') {
-    // Handle standard types (INT, FLOAT, BOOLEAN, STRING) and custom types
     return {
       type: inputSpecV1[0],
       ...baseProps
     }
   }
 
-  // Fallback for any unhandled cases
   return {
     type: 'UNKNOWN',
     ...baseProps

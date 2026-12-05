@@ -11,10 +11,6 @@ import {
 } from '@e2e/fixtures/utils/builderTestUtils'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 
-/**
- * After a first save, open save-as again from the chevron,
- * fill name + view type, and save.
- */
 async function reSaveAs(
   appMode: AppModeHelper,
   workflowName: string,
@@ -128,7 +124,6 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     await builderSaveAs(comfyPage.appMode, `${Date.now()} direct-save`, 'App')
     await dismissSuccessDialog(saveAs)
 
-    // Modify the workflow so the save button becomes enabled
     await comfyPage.appMode.steps.goToInputs()
     await comfyPage.appMode.select.deleteInput('seed')
     await expect(footer.saveButton).toBeEnabled()
@@ -163,31 +158,26 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     await fitToViewInstant(comfyPage)
     await appMode.enterBuilder()
 
-    // State 1: Disabled "Save as" (no outputs selected)
     await expect(appMode.footer.saveAsButton).toBeVisible()
     const disabledBox = await appMode.footer.saveAsButton.boundingBox()
     if (!disabledBox)
       throw new Error('saveAsButton boundingBox returned null while visible')
     const disabledWidth = disabledBox.width
 
-    // Select I/O to enable the button
     await appMode.steps.goToInputs()
     await appMode.select.selectInputWidget('KSampler', 'seed')
     await appMode.steps.goToOutputs()
     await appMode.select.selectOutputNode('Save Image')
 
-    // State 2: Enabled "Save as" (unsaved, has outputs)
     await expect
       .poll(
         async () => (await appMode.footer.saveAsButton.boundingBox())?.width
       )
       .toBe(disabledWidth)
 
-    // Save the workflow to transition to the Save + chevron state
     await builderSaveAs(appMode, `${Date.now()} width-test`, 'App')
     await dismissSuccessDialog(appMode.saveAs)
 
-    // State 3: Save + chevron button group (saved workflow)
     await expect
       .poll(async () => (await appMode.footer.saveGroup.boundingBox())?.width)
       .toBe(disabledWidth)
@@ -284,7 +274,6 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
       .toContain('.app.json')
     await dismissSuccessDialog(appMode.saveAs)
 
-    // Re-save as node graph — creates a copy
     await reSaveAs(appMode, `${Date.now()} copy`, 'Node graph')
     await expect(appMode.saveAs.successMessage).toBeVisible()
 
@@ -292,7 +281,6 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
       .poll(() => comfyPage.workflow.getActiveWorkflowPath())
       .not.toContain('.app.json')
 
-    // Dismiss success dialog, exit app mode, reopen the original
     await dismissSuccessDialog(appMode.saveAs, 'dismiss')
     await appMode.toggleAppMode()
     await openWorkflowFromSidebar(comfyPage, originalName)

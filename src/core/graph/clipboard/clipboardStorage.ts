@@ -40,7 +40,6 @@ function reportStorageError(error: unknown): void {
   })
 }
 
-/** Invalidates only this copy, without deleting the shared payload. */
 export function discardClipboardStorage(serialized: string): void {
   const { key, value } = invalidationFor(serialized)
   locallyDiscarded.set(key, value)
@@ -65,7 +64,6 @@ function reportReadError(error: unknown): void {
   })
 }
 
-/** Reads the usable cache, or undefined when storage is inaccessible. */
 export function readClipboardStorage(): string | null | undefined {
   const payload = safeLocalStorage.read(CANVAS_CLIPBOARD_KEY)
   if (!payload.ok) {

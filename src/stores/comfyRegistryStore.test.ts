@@ -86,7 +86,6 @@ describe('useComfyRegistryStore', () => {
       isLoading: ref(false),
       error: ref(null),
       listAllPacks: vi.fn().mockImplementation((params) => {
-        // If node_id is provided, return specific nodes
         if (params.node_id) {
           return Promise.resolve({
             nodes: params.node_id
@@ -108,7 +107,6 @@ describe('useComfyRegistryStore', () => {
             limit: 10
           })
         }
-        // Otherwise return paginated results
         return Promise.resolve(mockListResult)
       }),
       getPackById: vi.fn().mockResolvedValue(mockNodePack),
@@ -142,7 +140,7 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual(mockListResult)
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       params,
-      expect.any(Object) // abort signal
+      expect.any(Object)
     )
   })
 
@@ -198,7 +196,7 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual([mockNodePack, mockNodePack2, mockNodePack3])
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       { node_id: packIds },
-      expect.any(Object) // abort signal
+      expect.any(Object)
     )
   })
 
@@ -212,7 +210,7 @@ describe('useComfyRegistryStore', () => {
       expect(result).toEqual(mockNodePack)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledWith(
         nodeName,
-        expect.any(Object) // abort signal
+        expect.any(Object)
       )
     })
 
@@ -220,11 +218,9 @@ describe('useComfyRegistryStore', () => {
       const store = useComfyRegistryStore()
       const nodeName = 'KSampler'
 
-      // First call
       const result1 = await store.inferPackFromNodeName.call(nodeName)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledTimes(1)
 
-      // Second call - should use cache
       const result2 = await store.inferPackFromNodeName.call(nodeName)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledTimes(1)
       expect(result2).toEqual(result1)
@@ -243,14 +239,11 @@ describe('useComfyRegistryStore', () => {
       const store = useComfyRegistryStore()
       const nodeName = 'KSampler'
 
-      // First call to populate cache
       await store.inferPackFromNodeName.call(nodeName)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledTimes(1)
 
-      // Clear cache
       store.clearCache()
 
-      // Call again - should hit the service again
       await store.inferPackFromNodeName.call(nodeName)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledTimes(2)
     })

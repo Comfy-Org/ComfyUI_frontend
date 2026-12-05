@@ -102,13 +102,10 @@ test.describe('Combo text widget', { tag: ['@screenshot', '@widget'] }, () => {
     await comfyPage.workflow.loadWorkflow('inputs/optional_combo_input')
     const initialComboValues = await getComboValues()
 
-    // Focus canvas
     await comfyPage.page.mouse.click(400, 300)
 
-    // Press R to trigger refresh
     await comfyPage.page.keyboard.press('r')
 
-    // Wait for nodes' widgets to be updated
     await expect.poll(() => getComboValues()).not.toEqual(initialComboValues)
   })
 
@@ -126,9 +123,7 @@ test.describe('Combo text widget', { tag: ['@screenshot', '@widget'] }, () => {
       })
 
     await comfyPage.workflow.loadWorkflow('inputs/node_with_v2_combo_input')
-    // click canvas to focus
     await comfyPage.page.mouse.click(400, 300)
-    // press R to trigger refresh
     await comfyPage.page.keyboard.press('r')
 
     await expect.poll(() => getComboValues()).toEqual(['A', 'B'])
@@ -366,7 +361,6 @@ test.describe(
     }) => {
       await comfyPage.workflow.loadWorkflow('widgets/load_animated_webp')
 
-      // Get position of the load animated webp node
       const nodes = await comfyPage.nodeOps.getNodeRefsByType(
         'DevToolsLoadAnimatedImageTest'
       )
@@ -377,13 +371,11 @@ test.describe(
         type: 'input'
       })
 
-      // Drag and drop image file onto the load animated webp node
       await comfyPage.dragDrop.dragAndDropFile('animated_webp.webp', {
         dropPosition: { x, y },
         waitForUpload: true
       })
 
-      // Expect the filename combo value to be updated
       const fileComboWidget = await loadAnimatedWebpNode.getWidget(0)
       await expect
         .poll(() => fileComboWidget.getValue())
@@ -396,7 +388,6 @@ test.describe(
     }) => {
       await comfyPage.workflow.loadWorkflow('widgets/save_animated_webp')
 
-      // Get position of the load animated webp node
       const loadNodes = await comfyPage.nodeOps.getNodeRefsByType(
         'DevToolsLoadAnimatedImageTest'
       )
@@ -407,7 +398,6 @@ test.describe(
         type: 'input'
       })
 
-      // Drag and drop image file onto the load animated webp node
       await comfyPage.dragDrop.dragAndDropFile('animated_webp.webp', {
         dropPosition: { x, y },
         waitForUpload: true
@@ -424,15 +414,12 @@ test.describe(
         )
         .toBeGreaterThan(0)
 
-      // Get the SaveAnimatedWEBP node
       const saveNodes =
         await comfyPage.nodeOps.getNodeRefsByType('SaveAnimatedWEBP')
       const saveAnimatedWebpNode = saveNodes[0]
 
-      // Simulate the graph executing
       await comfyPage.page.evaluate(
         ([loadId, saveId]) => {
-          // Set the output of the SaveAnimatedWEBP node to equal the loader node's image
           window.app!.nodeOutputs[saveId] = window.app!.nodeOutputs[loadId]
           app!.canvas.setDirty(true)
         },
@@ -446,11 +433,6 @@ test.describe(
               ([loadId, saveId]) => {
                 const graph = window.app!.graph
 
-                // Re-dirty the canvas so onDrawBackground fires again on the
-                // next frame. Without this, the single setDirty(true) above
-                // only triggers one paint; if the async image load inside
-                // showPreview() hasn't completed by then, node.imgs stays
-                // empty and no further paints re-check it.
                 window.app!.canvas.setDirty(true, true)
 
                 return [loadId, saveId].map(
@@ -517,14 +499,11 @@ test.describe('Unserialized widgets', { tag: '@widget' }, () => {
   test('Unserialized widgets values do not mark graph as modified', async ({
     comfyPage
   }) => {
-    // Add workflow w/ LoadImage node, which contains file upload and image preview widgets (not serialized)
     await comfyPage.workflow.loadWorkflow('widgets/load_image_widget')
 
-    // Move mouse and click to trigger the `graphEqual` check in `changeTracker.ts`
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.page.mouse.click(10, 10)
 
-    // Expect the graph to not be modified
     await expect
       .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
       .toBe(false)

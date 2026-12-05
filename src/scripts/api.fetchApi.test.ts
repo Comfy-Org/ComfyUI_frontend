@@ -32,14 +32,9 @@ vi.mock(import('@sentry/vue'), () => ({ addBreadcrumb }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
-// Only the unified-remint regression suite below flips this to `true`; every
-// other test in this file runs the (unaffected) non-cloud path.
 const mockDistribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
-// authStore/workspaceAuthStore are real Pinia stores (global testing Pinia
-// from vitest.setup.ts); their actions are stubbed per-test below via
-// vi.mocked(store.action), not by mocking the store modules themselves.
 vi.mock(import('firebase/auth'))
 
 import { api } from '@/scripts/api'
@@ -71,7 +66,6 @@ describe('api.fetchApi', () => {
   beforeEach(() => {
     mockDistribution.isCloud = false
     installCloudApiAuth()
-    // Reset api state
     api.user = 'test-user'
   })
 
@@ -185,10 +179,6 @@ describe('api.fetchApi', () => {
     })
   })
 
-  // PM-1802: the auth-rejection diagnostic is only worth anything if the
-  // scheme it names is the scheme the request actually used. These are
-  // integration tests on purpose - the agentRestClient tests invoke
-  // `onAuthScheme` by hand, so they cannot falsify what fetchApi reports.
   describe('onAuthScheme (PM-1802)', () => {
     function signInOnCloud() {
       mockDistribution.isCloud = true
@@ -478,10 +468,6 @@ describe('api.fetchApi', () => {
       })
     })
 
-    // The case the alert is about, and the one the first implementation got
-    // wrong: `addCloudAuthHeader` attaches nothing when auth is unavailable,
-    // so announcing `cloud-auth-header` for taking this branch misidentified
-    // an unauthenticated request as an authenticated one.
     it('reports none when the cloud auth header was unavailable', async () => {
       signInOnCloud()
       vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue(null)
@@ -492,7 +478,6 @@ describe('api.fetchApi', () => {
       await api.fetchApi('/test', { onAuthScheme, onAuthHeader })
 
       expect(onAuthScheme).toHaveBeenCalledExactlyOnceWith('none')
-      // Agrees with the existing boolean rather than contradicting it.
       expect(onAuthHeader).toHaveBeenCalledExactlyOnceWith(false)
       expect(
         vi.mocked(global.fetch).mock.calls[0][1]?.headers
@@ -953,19 +938,10 @@ describe('api.fetchApi', () => {
     })
   })
 
-  // Regression coverage for the unified-remint retry inheriting a shrunk
-  // deadline (Sentry CLOUD-FRONTEND-STAGING-4MF): the post-401 retry used to
-  // reuse the original 60s AbortSignal, so a slow re-mint round trip could
-  // leave it only a few seconds before the retry itself finished. Before the
-  // fix, this test's retry would be aborted with a TimeoutError at t=60s;
-  // after the fix it gets a fresh 60s budget starting when the retry begins.
   describe('post-401 retry timeout budget', () => {
     beforeEach(() => {
       vi.useFakeTimers()
       mockDistribution.isCloud = true
-      // Real Pinia stores (global testing Pinia from vitest.setup.ts): the
-      // identity port is stubbed so constructing them never reaches real
-      // Firebase, and their actions stay real functions we override below.
       vi.spyOn(firebaseIdentity, 'onUserChanged').mockReturnValue(() => {})
       vi.spyOn(firebaseIdentity, 'onTokenChanged').mockReturnValue(() => {})
       useAuthStore().isInitialized = true

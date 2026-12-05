@@ -34,7 +34,6 @@ const OPERATION_ID = 'op-e2e-parity'
 const PORTAL_URL = 'https://billing.example/portal'
 
 const TOPUP_MICROS = 10_000
-/** What the Creator upgrade grants on the server. */
 const SUBSCRIPTION_GRANT_MICROS = 20_000
 const OPENING_BALANCE_MICROS = 1_000
 
@@ -115,7 +114,6 @@ const SETTLED_OPERATION = {
   completed_at: '2026-09-21T00:00:05Z'
 } satisfies BillingOpStatusResponse
 
-/** The credits tile's shape, with every half carrying the one total. */
 function balance(micros: number): BillingBalanceResponse {
   return {
     amount_micros: micros,
@@ -126,10 +124,6 @@ function balance(micros: number): BillingBalanceResponse {
   }
 }
 
-/**
- * A stand-in billing backend: each write moves the state the next read
- * returns, so a rendered value can only be right if the app re-read it.
- */
 interface BillingServer {
   status: BillingStatusResponse
   balanceMicros: number
@@ -287,7 +281,6 @@ async function setupParity(
   }
 }
 
-/** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
@@ -297,7 +290,6 @@ async function bootApp(page: Page) {
   await waitForCloudApp(page)
 }
 
-/** Settings ▸ Workspace ▸ Plan & Credits. */
 async function openPlanAndCredits(page: Page): Promise<Locator> {
   await page
     .getByRole('button', { name: /^Settings/ })
@@ -327,12 +319,10 @@ async function buyFiftyDollars(page: Page): Promise<Locator> {
   return settings.getByRole('main')
 }
 
-/** A customer coming back to this tab from another one. */
 async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }
 
-/** The plan summary on the success step, which names what was bought. */
 const successSummary = (page: Page) =>
   page.getByRole('heading', { name: "You're all set" }).locator('..')
 
@@ -343,19 +333,13 @@ async function confirmCreatorUpgrade(page: Page) {
   await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 }
 
-/** The credits tile's headline figure, apart from the additional-credits row. */
 const totalCredits = (panel: Locator) =>
   panel.getByText('Total credits').locator('..')
 
-/** 2.11 credits per micro, the rate the credits tile renders at. */
 function creditsLabel(micros: number): string {
   return Math.round(micros * 2.11).toLocaleString('en-US')
 }
 
-/**
- * Opens the portal from Plan & Credits, changes the plan on the server as the
- * portal would, and comes back: the panel must re-read and show the change.
- */
 async function expectPortalReturnRefresh(page: Page) {
   const expectedTransport = 'sdk'
   const routes = await setupParity(page, {})

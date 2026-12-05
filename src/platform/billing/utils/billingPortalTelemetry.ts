@@ -13,10 +13,8 @@ const PORTAL_TAB_BLOCKED: BillingTelemetryFailure = {
   error_code: 'payment_popup_blocked'
 }
 
-/** Only the latest portal trip waits for a return, so one return is reported once. */
 let stopWatchingForReturn: (() => void) | undefined
 
-/** Reports one trip to the provider's portal, which opens in its own tab. */
 export function createBillingPortalReporter(
   telemetry: TelemetryDispatcher | null,
   target: BillingPortalTarget
@@ -39,7 +37,6 @@ export function createBillingPortalReporter(
   }
 
   return {
-    /** Also reports the first return to this tab after the portal opened. */
     opened(billingClient?: BillingClient) {
       telemetry?.trackBillingEvent({
         operation: 'portal',

@@ -192,7 +192,6 @@ describe('Load3DMenuBar', () => {
     const { user } = renderMenuBar({ onToggleGizmo, onSetGizmoMode })
 
     await selectCategory(user, 'Gizmo')
-    // The chip and the enable toggle share the 'Gizmo' name; click the toggle.
     const gizmoButtons = screen.getAllByRole('button', { name: 'Gizmo' })
     await user.click(gizmoButtons[gizmoButtons.length - 1])
     expect(onToggleGizmo).toHaveBeenCalledWith(true)

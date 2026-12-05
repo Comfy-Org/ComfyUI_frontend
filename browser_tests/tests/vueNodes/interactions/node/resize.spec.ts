@@ -153,8 +153,6 @@ test.describe(
         }
         const getHeight = async () => (await node.boundingBox())?.height ?? -1
 
-        // Default nodes render at content-minimum height; grow from SE so NE
-        // has room to shrink back down to the clamp.
         await node.resizeFromCorner('SE', 0, 200)
 
         const expandedBox = await node.boundingBox()
@@ -162,8 +160,6 @@ test.describe(
           throw new Error('Node bounding box not found after SE grow')
         const bottomEdge = expandedBox.y + expandedBox.height
 
-        // Overdrag once to hit the clamp, then again to prove further dragging
-        // does not shrink past the minimum (idempotent clamp).
         await node.resizeFromCorner('NE', 0, expandedBox.height + 100)
         const clampedHeight = await getHeight()
         if (clampedHeight === -1)

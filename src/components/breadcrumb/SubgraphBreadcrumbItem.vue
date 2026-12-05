@@ -152,8 +152,6 @@ const tooltipText = computed(() => {
 })
 
 const startRename = async () => {
-  // Check if element is hidden (collapsed breadcrumb)
-  // When collapsed, root item is hidden via CSS display:none, so use rename command
   if (isRoot && labelRef.value?.offsetParent === null) {
     await useCommandStore().execute('Comfy.RenameWorkflow')
     return

@@ -5,9 +5,6 @@ import type { TelemetryEventName } from '@comfyorg/telemetry/types'
 
 export type { TurnstileMode } from '@comfyorg/account-core/turnstile'
 
-/**
- * Server health alert configuration from the backend
- */
 type ServerHealthAlert = {
   message: string
   tooltip?: string
@@ -26,21 +23,8 @@ type FirebaseRuntimeConfig = {
   measurementId?: string
 }
 
-/**
- * Server-driven onboarding survey schema.
- *
- * The backend ships the entire form definition so onboarding questions can
- * be tweaked without a frontend release. Field types map 1:1 to a component
- * in our internal UI library — see `DynamicSurveyField.vue`.
- */
 type OnboardingSurveyFieldType = 'single' | 'multi' | 'text'
 
-/**
- * A translatable string. Either:
- * - a single literal (treated as the fallback in any locale), or
- * - a locale → text map, e.g. `{ en: 'Personal use', ko: '개인 용도' }`,
- *   so the backend can ship translations without a frontend release.
- */
 export type LocalizedString = string | Record<string, string>
 
 export type OnboardingSurveyOption = {
@@ -75,10 +59,6 @@ export type OnboardingSurvey = {
   fields: OnboardingSurveyField[]
 }
 
-/**
- * Remote configuration type
- * Configuration fetched from the server at runtime
- */
 export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   gtm_container_id?: string
   ga_measurement_id?: string
@@ -106,17 +86,13 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   onboarding_survey_enabled?: boolean
   onboarding_survey?: OnboardingSurvey
   signed_out_reroute_enabled?: boolean
-  /** Full hosted (external) survey URL embedded in the Nodes Manager modal on Cloud. */
   manager_survey_url?: string
   cancellation_survey_id?: string
   'agent-in-app-experience'?: boolean
   'Comfy.Agent.CrdtDebug'?: boolean
   partner_node_governance_enabled?: boolean
-  /** Kill switch for the local partner-nodes run gate; defaults on client-side. */
   partner_run_gate_enabled?: boolean
-  /** Local prompts carry a renewable partner-node token instead of the workspace token. */
   partner_node_token?: boolean
-  /** Offers Start on a stopped deployment in the Run bar's deployment menu. */
   deployment_start_enabled?: boolean
   user_secrets_enabled?: boolean
   node_library_essentials_enabled?: boolean
@@ -125,19 +101,13 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   new_free_tier_subscriptions?: boolean
   comfyhub_upload_enabled?: boolean
   comfyhub_profile_gate_enabled?: boolean
-  /** The deployment switcher's marks of which deployments can run the open workflow; its own off switch, per workspace. */
   deployment_compatibility_marks_enabled?: boolean
-  /** The editor opens after 2 s of custom node scripts and turns the late ones on when they arrive. */
   late_custom_nodes_enabled?: boolean
-  /** Model dropdowns on a picked deployment also list the workspace's own library models. */
   runtime_library_models_enabled?: boolean
-  // Raw, unvalidated wire value ('stripe' | 'billing_web' by contract). Always
-  // funnel it through normalizeHostedBillingDestination before trusting it.
   hosted_billing_destination?: string
   web_session_lapse_recovery_enabled?: boolean
   sso_enabled?: boolean
   local_web_sso?: boolean
-  /** Comfy MCP connect surface on local installs. Never served on Cloud. */
   local_mcp_connect?: boolean
   billing_control_enabled?: boolean
   member_credit_limits_enabled?: boolean
@@ -149,12 +119,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   oauth_consent_switch_account_enabled?: boolean
   sentry_dsn?: string
   turnstile_sitekey?: string
-  /** Absent when the backend has no key configured, not an empty string; always sanitize with the reader before trusting it. */
   stripe_publishable_key?: string
-  /** Absent when this environment has no billing-web deployment yet; always validate with getBillingWebUrl before trusting it. */
   billing_web_url?: string
-  // Raw, unvalidated wire value (a server typo like 'enfroce' is possible).
-  // Always funnel it through normalizeTurnstileMode before trusting it as a
-  // TurnstileMode — that resolver is the single narrowing boundary.
   signup_turnstile?: string
 }

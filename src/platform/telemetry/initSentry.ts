@@ -21,7 +21,6 @@ import {
   redactTelemetryValues
 } from '@comfyorg/telemetry/redactTelemetryUrls'
 
-/** `@sentry/vue` re-exports neither `TransactionEvent` nor `SpanJSON`. */
 type SentryOptions = NonNullable<Parameters<typeof sentryInit>[0]>
 type SentryTransactionEvent = Parameters<
   NonNullable<SentryOptions['beforeSendTransaction']>
@@ -38,11 +37,6 @@ function redactSentryEvent(event: ErrorEvent, hint: EventHint) {
   return capRepeatedSentryEvent(filtered) ?? null
 }
 
-/**
- * `beforeSend` runs on error events only. A sampled transaction carries the
- * same page URL and referrer that `HttpContext` copies onto an error, so it
- * needs the shared pass of its own.
- */
 function redactSentryTransaction(event: SentryTransactionEvent) {
   redactSharedSentryEventFields(event)
   return event
@@ -167,10 +161,6 @@ const SENTRY_ENVIRONMENT_BY_HOSTNAME = new Map<string, string>([
   ['testcloud.comfy.org', 'test']
 ])
 
-/**
- * The Sentry environment for a cloud hostname. Unknown hosts get `undefined`,
- * which keeps the SDK default (`production`).
- */
 export function resolveSentryEnvironment(hostname: string): string | undefined {
   return (
     SENTRY_ENVIRONMENT_BY_HOSTNAME.get(hostname) ??

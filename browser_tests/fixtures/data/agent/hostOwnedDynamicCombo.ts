@@ -75,10 +75,6 @@ export const hostOwnedDynamicComboCatalog: WidgetCatalog = {
   }
 }
 
-/**
- * A subgraph host that promotes the dynamic combo `mode` and a plain `value`,
- * so the host itself owns `mode` and the option widget `mode.normalization`.
- */
 export function hostOwnedDynamicComboSeed(): WorkflowJSON {
   const raw: unknown = JSON.parse(fs.readFileSync(ASSET_PATH, 'utf8'))
   const asset = zComfyWorkflow.parse(raw)

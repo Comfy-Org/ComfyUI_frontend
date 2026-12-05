@@ -5,14 +5,6 @@ import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-/**
- * Slot link drag UI state
- *
- * Reactive, shared state for a single drag interaction that UI components subscribe to.
- * Tracks pointer position, source slot, and resolved drop candidate. Also exposes
- * a compatibility map used to dim incompatible slots during drag.
- */
-
 type SlotDragType = 'input' | 'output'
 
 interface SlotDragSource {

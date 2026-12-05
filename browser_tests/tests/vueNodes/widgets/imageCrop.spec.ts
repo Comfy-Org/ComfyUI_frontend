@@ -79,10 +79,6 @@ async function waitForImageNaturalSize(
     .toBe(true)
 }
 
-/**
- * Rewires the Crop Image node's `image` input in the `image_crop_with_source`
- * fixture, where node 1 is the Load Image source and node 2 is the crop node.
- */
 async function setImageInputConnected(
   comfyPage: ComfyPage,
   connected: boolean
@@ -892,9 +888,6 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
         try {
           failExamplePng = true
-          // Remount the widget so it requests the preview again. The widget
-          // only re-requests when its own source changes, so a run that leaves
-          // the source's outputs untouched would never retry the fetch.
           await comfyPage.workflow.reloadAndWaitForApp()
 
           const reloaded = comfyPage.vueNodes.getNodeLocator('2')
@@ -1253,9 +1246,6 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
       test('Shows loading text while the view image is delayed', async ({
         comfyPage
       }) => {
-        // Slow only example.png view fetches — simulates network latency for the
-        // loading overlay. Delay lives in the route handler (not
-        // page.waitForTimeout in the test body).
         await comfyPage.page.route('**/api/view**', async (route) => {
           const url = route.request().url()
           if (!url.includes('example.png')) {

@@ -127,10 +127,6 @@ function makeInstance() {
   const viewHelperManager = { recreateViewHelper: vi.fn() }
   const animationManager = { dispose: vi.fn() }
 
-  // Load3d's constructor instantiates THREE.WebGLRenderer, ResizeObserver
-  // and ViewHelper, none of which are available in happy-dom. Skip it and
-  // inject stubs directly onto the prototype instance so delegation methods
-  // can be exercised in isolation.
   const eventManager = { emitEvent: vi.fn() }
   const load3d = Object.create(Load3d.prototype) as Load3d
   Object.assign(load3d, {
@@ -366,7 +362,6 @@ describe('Load3d', () => {
 
       ctx.load3d.handleResize()
 
-      // Container 800x600, target aspect 2:1 → letterboxed render area 800x400
       expect(setSize).toHaveBeenCalledWith(800, 600)
       expect(cameraResize).toHaveBeenCalledWith(800, 400)
       expect(sceneResize).toHaveBeenCalledWith(800, 400)
@@ -446,7 +441,6 @@ describe('Load3d', () => {
 
       ctx.load3d.renderMainScene()
 
-      // Container 800x600, target aspect 2:1 → letterboxed rect 800x400 at y=100
       expect(r.setViewport).toHaveBeenNthCalledWith(1, 0, 0, 800, 600)
       expect(r.setScissor).toHaveBeenNthCalledWith(1, 0, 0, 800, 600)
       expect(r.setScissorTest).toHaveBeenCalledWith(true)
@@ -484,7 +478,6 @@ describe('Load3d', () => {
       ctx.load3d.renderMainScene()
 
       expect(r.renderBackground).toHaveBeenCalledWith()
-      // No viewport narrowing before the bars are dimmed.
       expect(r.setViewport).toHaveBeenNthCalledWith(2, 0, 0, 800, 100)
     })
 
@@ -493,8 +486,6 @@ describe('Load3d', () => {
 
       ctx.load3d.renderMainScene()
 
-      // Viewport/scissor narrow to the letterbox rect for the background
-      // pass, then restore to the full canvas for the scene pass.
       expect(r.setViewport).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
       expect(r.setScissor).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
       expect(r.setViewport).toHaveBeenNthCalledWith(3, 0, 0, 800, 600)
@@ -573,7 +564,6 @@ describe('Load3d', () => {
         'test.png',
         '/api/view?filename=test.png'
       )
-      // Container 800x600, target aspect 2:1 → letterbox render area 800x400
       const args = updateBackgroundSize.mock.calls[0]
       expect(args[2]).toBe(800)
       expect(args[3]).toBe(400)
@@ -719,8 +709,6 @@ describe('Load3d', () => {
       expect(loop).not.toBeNull()
       expect(typeof loop.stop).toBe('function')
 
-      // The first loop() ran synchronously; isActive() returned true
-      // (STATUS_MOUSE_ON_NODE), so the tick body executed once.
       expect(animationUpdate).toHaveBeenCalledOnce()
       expect(viewHelperUpdate).toHaveBeenCalledOnce()
       expect(controlsUpdate).toHaveBeenCalledOnce()
@@ -729,7 +717,6 @@ describe('Load3d', () => {
       expect(viewHelperRender).toHaveBeenCalledOnce()
       expect(blit).toHaveBeenCalledOnce()
 
-      // Cancel the queued rAF so the test doesn't leak frames.
       loop.stop()
     })
 
@@ -849,9 +836,6 @@ describe('Load3d', () => {
         cameraManager: { ...ctx.cameraManager, getCameraState }
       })
 
-      // Identity rotation, zero translation, fy=cy=1 → fovY = 2*atan(1) = 90°.
-      // OpenCV → three.js flips Y/Z, so position (0,0,0) stays at origin
-      // and forward (0,0,1) → target (0,0,-1).
       const extrinsics = [
         [1, 0, 0, 0],
         [0, 1, 0, 0],
@@ -879,7 +863,6 @@ describe('Load3d', () => {
       expect(stateArg.target.x).toBeCloseTo(0)
       expect(stateArg.target.y).toBeCloseTo(0)
       expect(stateArg.target.z).toBeCloseTo(-1)
-      // Zoom and cameraType must be preserved from the current state.
       expect(stateArg.zoom).toBe(1.5)
       expect(stateArg.cameraType).toBe('orthographic')
 
@@ -1206,7 +1189,6 @@ describe('Load3d', () => {
         zoom: 1,
         cameraType: 'orthographic'
       }))
-      // First load (active type stays perspective per the default mock).
       await ctx.load3d.loadModel('a.glb')
       ctx.cameraManager.toggleCamera.mockClear()
 
@@ -1357,7 +1339,6 @@ describe('Load3d', () => {
 
       expect(result).toBe('data:image/png;base64,scene')
       expect(cameraStub.setCameraState).toHaveBeenCalled()
-      // forceRender must be called AFTER the live state has been restored.
       const setCameraOrder = cameraStub.setCameraState.mock.invocationCallOrder
       const forceRenderOrder = ctx.forceRender.mock.invocationCallOrder
       expect(forceRenderOrder.at(-1)).toBeGreaterThan(setCameraOrder.at(-1)!)
@@ -1373,8 +1354,6 @@ describe('Load3d', () => {
 
     it('frames the camera and controls target using the adapter-aware bounds, not a naive Box3 of the model', async () => {
       const { cameraStub, controlsStub } = setupForCapture()
-      // A degenerate model (e.g. a Gaussian splat) whose naive Box3 would be
-      // empty/zero-sized, but whose adapter reports real bounds far away.
       const adapterBounds = new THREE.Box3(
         new THREE.Vector3(100, 100, 100),
         new THREE.Vector3(102, 102, 102)
@@ -1602,7 +1581,6 @@ describe('Load3d', () => {
       expect(overlays).toBe(0)
       expect(exportedMeshes).toHaveLength(1)
       expect(exportedMeshes[0].material).toBe(original)
-      // The on-screen model keeps its overlay and its wireframe material.
       expect(mesh.children).toContain(overlay)
       expect(mesh.material).not.toBe(original)
     })

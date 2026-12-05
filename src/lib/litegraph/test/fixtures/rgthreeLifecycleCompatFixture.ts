@@ -6,10 +6,6 @@ import type {
   CleanExtensionScheduler
 } from './cleanExtensionCompatFixture'
 
-/**
- * Clean-room lifecycle model derived from the already-proven public behavior
- * patterns, not from copied extension implementation.
- */
 export const RGTHREE_LIFECYCLE_FIXTURE_IDENTITY = Object.freeze({
   fixture: 'comfy.rgthree-lifecycle-compat.v1',
   labelPatternSource: 'rgthree-comfy@13b4399c00b5ef5a97b1b6800fc1185874740f5d',

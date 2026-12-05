@@ -16,9 +16,7 @@ const UNIT_BASELINE_DIR = 'temp/coverage-baseline'
 const E2E_COVERAGE_DIR = 'temp/e2e-coverage'
 const E2E_BASELINE_DIR = 'temp/e2e-coverage-baseline'
 
-/** Repo-relative prefixes of the files whose coverage this report is about. */
 const PROJECT_SOURCE = /^(src|packages)\//
-/** Below this the tracefile is degenerate, not sparse, and its ratio is noise. */
 const MIN_SOURCE_FILES = 100
 
 interface CoverageData {
@@ -41,7 +39,6 @@ interface ReportContext {
 }
 
 interface CliOptions extends ReportContext {
-  /** Empty unless the unit baseline is further back than the direct parent. */
   unitSpanFrom: string
   unitSpanTo: string
 }
@@ -118,23 +115,6 @@ function parseLcov(filePath: string): CoverageData | null {
   return parseLcovContent(readFileSync(filePath, 'utf-8'))
 }
 
-/**
- * A lost shard drops hits from commonly-loaded code and can remove files only
- * it exercised, so an incomplete merge is not comparable with a whole one.
- * Reporting it against a whole baseline invents movement, and storing it
- * invents the movement back. Absent or unreadable metadata is therefore
- * treated as incomplete: the artifact has to prove it is whole before its
- * number is published.
- *
- * The baseline is held to the same bar, and must prove itself separately:
- * baselines stored before this gate existed carry no metadata at all, and
- * were saved from partial merges. Withholding one costs a single run of
- * silence, after which this run's own artifact becomes the baseline.
- *
- * Because incomplete merges never become baselines, a vetted baseline can be
- * several merges behind. It carries the commit it measured so the report can
- * say so rather than implying one PR caused the whole movement.
- */
 function readE2eSnapshot(): CoverageSnapshot {
   const metadata = readCoverageMetadata(
     join(E2E_COVERAGE_DIR, COVERAGE_METADATA_FILE)
@@ -280,10 +260,6 @@ function direction(deltas: number[]): Direction {
   return 'mixed'
 }
 
-/**
- * Names the commits a delta actually spans. Silent unless the baseline
- * identifies itself, so nothing is claimed that cannot be shown.
- */
 function spanNote(metric: ReportedMetric): string | null {
   if (metric.baselineSha === undefined) return null
 

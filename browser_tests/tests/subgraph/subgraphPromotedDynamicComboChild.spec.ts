@@ -5,10 +5,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
 
-// Reduced from the `utility_seedvr2_3b_int8_upscale_image` template (FE-258):
-// a `ResizeImageMaskNode` whose `resize_type` dynamic combo is set to a
-// non-default option, with that option's `multiplier` child widget promoted
-// through the subgraph boundary.
 test.describe(
   'Promoted dynamic combo child widget',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },

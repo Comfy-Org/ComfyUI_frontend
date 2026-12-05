@@ -165,15 +165,6 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     test('Bypass/un-bypass cycle preserves Copy URL button on the restored row', async ({
       comfyPage
     }) => {
-      // Regression: on un-bypass, the realtime scan produced a fresh
-      // candidate without url/hash/directory — those fields were only
-      // attached by the full pipeline's enrichWithEmbeddedMetadata. The
-      // row's Copy URL button (v-if gated on representative.url) then
-      // disappeared. Per-node scan now enriches from node.properties.models
-      // which persists across mode toggles. Uses the `_from_node_properties`
-      // fixture because the enrichment source is per-node metadata, not
-      // the workflow-level `models[]` array (which the realtime scan
-      // path does not see).
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
         'missing/missing_models_from_node_properties'
@@ -421,8 +412,6 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       const node = await comfyPage.nodeOps.getNodeRefById('10')
       await node.click('title')
 
-      // Selection no longer filters the list — rows stay global and the
-      // selection is surfaced via the context strip instead.
       const strip = comfyPage.page.getByTestId(
         TestIds.propertiesPanel.selectionContextStrip
       )
@@ -431,7 +420,6 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       await expect(mediaRows).toHaveCount(2)
 
       await comfyPage.canvas.click({ position: { x: 400, y: 600 } })
-      // Deselecting swaps the always-visible strip back to the summary
       await expect(strip).toContainText('2 nodes — 2 items')
       await expect(mediaRows).toHaveCount(2)
     })
@@ -460,20 +448,15 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       await expect(strip).toContainText('2 nodes — 2 items')
 
       const mediaNode = await comfyPage.nodeOps.getNodeRefById('10')
-      // The node sits near the canvas top where overlays intercept clicks
       await mediaNode.centerOnNode()
       await mediaNode.click('title')
 
-      // The unrelated missing-node group auto-collapses while the matched
-      // media row stays visible and is marked as part of the selection
       await expect(missingNodeCard).toBeHidden()
       await expect(mediaRow).toBeVisible()
       await expect(mediaRow).toHaveAttribute('aria-current', 'true')
       await expect(strip).toContainText('1 issue')
 
       await comfyPage.canvas.click({ position: { x: 400, y: 600 } })
-      // Emphasis ends: the collapsed group re-expands and the strip
-      // returns to the workflow summary
       await expect(missingNodeCard).toBeVisible()
       await expect(mediaRow).not.toHaveAttribute('aria-current', 'true')
       await expect(strip).toContainText('2 nodes — 2 items')
@@ -740,9 +723,6 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     test('Deleting a node inside a subgraph removes its missing model error', async ({
       comfyPage
     }) => {
-      // Regression: before the execId fix, onNodeRemoved fell back to the
-      // interior node's local id (e.g. "1") when node.graph was already
-      // null, so the error keyed under "2:1" was never removed.
       await comfyPage.workflow.loadWorkflow(
         'missing/missing_models_in_subgraph'
       )
@@ -764,9 +744,6 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
       await subgraphNode.navigateIntoSubgraph()
 
-      // Select-all + Delete: interior node IDs may be reassigned during
-      // subgraph configure when they collide with root-graph IDs, so
-      // looking up by static id can fail.
       await comfyPage.keyboard.selectAll()
       await comfyPage.page.keyboard.press('Delete')
 
@@ -795,9 +772,6 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
       await subgraphNode.navigateIntoSubgraph()
 
-      // Select-all + Delete: interior node IDs may be reassigned during
-      // subgraph configure when they collide with root-graph IDs, so
-      // looking up by static id can fail.
       await comfyPage.keyboard.selectAll()
       await comfyPage.page.keyboard.press('Delete')
 

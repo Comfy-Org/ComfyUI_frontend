@@ -5,7 +5,6 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const BOOTSTRAP_FALLBACK_ACTION = 'remote_config_bootstrap_fallback'
 
-/** Tags the RUM session with the Firebase project startup initialized with, and records any build-time fallback. */
 export function reportFirebaseConfigSource(): void {
   const rum = getDatadogRum()
   if (!rum) return

@@ -1,9 +1,3 @@
-/**
- * The session's authoritative state and its only commit boundary. Effects
- * come back in the order the client must run them: persist before arming
- * the scheduler, publish last, so a host reacting to a snapshot never reads
- * state a later step would still change.
- */
 import type {
   AccountCredential,
   AccountUser,
@@ -17,26 +11,11 @@ export interface SessionState<TUser extends AccountUser = AccountUser> {
   readonly credential: AccountCredential | undefined
   readonly credentialTarget: string | undefined
   readonly failure: SessionFailure | undefined
-  /**
-   * The result the winning mint published, so a caller joining that same mint
-   * returns it instead of running the commit/publication path a second time.
-   */
   readonly committedMint:
     | { readonly mintId: number; readonly session: AccountCredential }
     | undefined
-  /**
-   * Bumped on every identity event so a mint can tell "the listener has not
-   * settled yet" (the legitimate popup path) from "an identity event
-   * happened while I was in flight" (must invalidate).
-   */
   readonly identityEpoch: number
   readonly invalidationEpoch: number
-  /**
-   * Monotonic id taken by every started mint; a commit is allowed only for
-   * the newest one. Target-agnostic on purpose — a slower mint for the old
-   * workspace resolving after a switch must never revert it. Ports the
-   * cloud store's unifiedRefreshRequestId guard.
-   */
   readonly mintSequence: number
 }
 
@@ -140,10 +119,6 @@ function applyIdentityChanged<TUser extends AccountUser>(
       identitySettled: true,
       identityEpoch: state.identityEpoch + 1
     },
-    // A sign-out or a different user makes the running mint unjoinable: it
-    // was started with the previous identity's token, and a caller arriving
-    // after the event must mint for itself. A same-uid re-auth must not
-    // adopt it either.
     effects:
       event.user === null
         ? [stopScheduler, abandonInFlight, clearStorage, publish]
@@ -168,8 +143,6 @@ function applyIdentityDetached<TUser extends AccountUser>(
 function applyInvalidated<TUser extends AccountUser>(
   state: SessionState<TUser>
 ): SessionTransition<TUser> {
-  // A mint still running belongs to the scope being discarded; a caller
-  // arriving after this must start its own rather than join it.
   return {
     state: {
       ...dropSession(state),
@@ -242,8 +215,6 @@ function applyCallerRejection<TUser extends AccountUser>(
       effects: [publish]
     }
   }
-  // A caller-initiated permanent failure must retire the armed scheduler
-  // and target too, or its old timer could resurrect the dead session.
   return {
     state: { ...dropSession(state), failure: event.failure },
     effects: [stopScheduler, clearStorage, publish]
@@ -263,8 +234,6 @@ function applyCredentialAdopted<TUser extends AccountUser>(
   state: SessionState<TUser>,
   event: EventOf<TUser, 'credential-adopted'>
 ): SessionTransition<TUser> {
-  // Adoption is a commit: it supersedes any in-flight mint of this
-  // tab's own, exactly like a newer mint would.
   return {
     state: {
       ...state,
@@ -323,7 +292,6 @@ export function transition<TUser extends AccountUser>(
 
 export interface MintAttempt {
   readonly mintId: number
-  /** Awaited another owner's in-flight mint instead of starting its own. */
   readonly joined: boolean
   readonly explicitUser: boolean
   readonly userUid: string
@@ -347,9 +315,6 @@ function supersededByInvalidation<TUser extends AccountUser>(
   return state.invalidationEpoch !== attempt.startInvalidation
 }
 
-// The newest mint won, but when it committed a credential for this
-// caller's exact target, that credential answers the request — a lost
-// race is not a failure. A different target (or none) stays undefined.
 function lostRace<TUser extends AccountUser>(
   state: SessionState<TUser>,
   attempt: MintAttempt
@@ -370,10 +335,6 @@ function crossedIdentityEvent<TUser extends AccountUser>(
   return state.identityEpoch !== attempt.startEpoch
 }
 
-// The one mint allowed to cross an identity event: an explicit-user
-// mint started while signed out, for the user the port then
-// delivered (the popup path) as the single event since. Everything else
-// was minted for an identity that is gone, even when the uid matches again.
 function popupSettled<TUser extends AccountUser>(
   state: SessionState<TUser>,
   attempt: MintAttempt
@@ -386,8 +347,6 @@ function popupSettled<TUser extends AccountUser>(
   )
 }
 
-// The explicit-user bypass is the popup path, valid only before the
-// identity port has ever fired; a settled null identity blocks it.
 function userMismatchBlocksCommit<TUser extends AccountUser>(
   state: SessionState<TUser>,
   attempt: MintAttempt

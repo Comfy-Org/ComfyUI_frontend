@@ -9,7 +9,6 @@ import { IsInstallingKey } from '@/platform/customNodes/manager/types/comfyManag
 
 import PackCardFooter from './PackCardFooter.vue'
 
-// Mock the child components
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/components/manager/button/PackInstallButton.vue'),
 

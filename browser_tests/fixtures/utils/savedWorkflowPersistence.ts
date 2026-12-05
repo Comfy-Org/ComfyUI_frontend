@@ -5,38 +5,13 @@ import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-/**
- * Captures every workflow save under `**\/api/userdata/*`, replays the exact
- * saved bytes back on a matching GET, reports the saved file in the
- * `**\/api/userdata?dir=workflows*` listing, and lists the most recently saved
- * workflow under `**\/api/workflows?*`, for the save/reopen round trip
- * `AgentConversationHarness.persistSavedWorkflow` needs. This is a separate
- * fake from `agentWorkflowSelectionFixture`'s own userdata mocking (which
- * keeps its own listing, GET/POST maps and lifecycle, and differs from this
- * one on missing-GET and deferred-save behavior) rather than a shared core
- * the two compose -- use this one for a spec that needs a real "reopen and
- * see the persisted content, not a draft" round trip.
- *
- * The listing is not optional. `workflowStore`'s `syncEntities` pass treats it
- * as the authority on which workflows exist: a saved path missing from it is
- * dropped from `openWorkflowPaths` after a reload, which empties the agent
- * panel's workflow picker (it lists `openWorkflows`) and leaves a reopen step
- * waiting on a menu item that can never appear.
- */
 export async function mockSavedWorkflowPersistence(
   page: Page,
   workflowId: string
 ): Promise<{
   savedName: () => string | undefined
-  /** The exact bytes the last save under `savedName()` posted. */
   savedContent: () => string | undefined
-  /**
-   * How many GETs this mock has answered with retained saved bytes. A reopen
-   * that never increments it read the workflow from somewhere other than the
-   * server.
-   */
   servedContentGets: () => number
-  /** Overwrites the bytes a later GET for the last-saved path serves. */
   corruptSavedContent: (content: string) => void
 }> {
   const savedWorkflowContent = new Map<string, string>()

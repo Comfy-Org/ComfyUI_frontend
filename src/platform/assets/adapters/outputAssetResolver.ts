@@ -32,7 +32,6 @@ function withStoredOutputIdentity(
   return Object.assign(item, { [storedOutputIdentityKey]: identity })
 }
 
-/** Root and stored hash of the grouped output an expanded stack item was built from. */
 export function getStoredOutputIdentity(
   asset: AssetItem & WithStoredOutputIdentity
 ): StoredOutputIdentity | undefined {
@@ -65,19 +64,6 @@ function shouldLoadFullOutputs(
   )
 }
 
-/**
- * Maps a job's outputs to AssetItems with ids derived from the composite
- * `[nodeId, subfolder, filename]` key. Records sharing a composite key are
- * dropped after the first to keep `:key` unique in VirtualGrid — colliding
- * ids cause Vue to reuse one DOM node and visibly duplicate the asset on
- * scroll.
- *
- * The dedupe key ignores `type`/`mediaType`/`format`/`frame_rate` because
- * those fields don't appear in `AssetItem.id`, so widening the key would
- * just let the collision propagate. The kept copy is the first one seen;
- * callers that reverse the input (e.g. `resolveOutputAssetItems`) retain
- * the last record in the API's original order.
- */
 function mapOutputsToAssetItems({
   jobId,
   outputs,
@@ -123,19 +109,6 @@ function mapOutputsToAssetItems({
   }, [])
 }
 
-/**
- * Overlays a resolved job asset onto a synthesized output item, linking it to
- * the asset system: the placeholder `<jobId>-<outputKey>` id becomes the real
- * asset id, and size/mime/preview are filled from the endpoint.
- *
- * `user_metadata` is left untouched. Its `nodeId` and `subfolder` come from
- * the same output entry and are read back as a pair — `useOutputStacks` rebuilds
- * `getOutputKey({ nodeId, subfolder, filename })` to exclude the output already
- * on screen — so overwriting only `nodeId` with the endpoint's (hash-correlated,
- * possibly disagreeing) `node_id` would describe an output that does not exist.
- * The endpoint's `node_id` is used to disambiguate matches instead, not to
- * relabel an item whose own `nodeId` is already required to be present.
- */
 function overlayJobAsset(item: AssetItem, asset: JobOutputAsset): AssetItem {
   return {
     ...item,
@@ -147,22 +120,12 @@ function overlayJobAsset(item: AssetItem, asset: JobOutputAsset): AssetItem {
   }
 }
 
-/**
- * Composite `(filename, node id)` key. The node id is stringified because the
- * output side carries a `SerializedNodeId` (`string | number`) while the
- * endpoint always sends a string, and `9` must pair with `'9'`.
- */
 function nodeScopedName(name: string, nodeId: unknown): string | null {
   return typeof nodeId === 'string' || typeof nodeId === 'number'
     ? JSON.stringify([name, String(nodeId)])
     : null
 }
 
-/**
- * Indexes items and assets under a shared key and returns a lookup that pairs
- * them only when the key identifies exactly one of each. A null key (the field
- * it needs is absent) is never indexed, so it can never pair.
- */
 function createUniquePairing(
   items: readonly AssetItem[],
   jobAssets: readonly JobOutputAsset[],
@@ -197,20 +160,6 @@ function createUniquePairing(
   }
 }
 
-/**
- * Resolves persisted job outputs to real asset entities via
- * GET /api/jobs/{job_id}/assets, matching by filename (the stable identifier
- * across the history and asset id spaces). Cloud-only; degrades to the
- * unresolved items when the endpoint returns nothing (e.g. not yet deployed).
- *
- * A filename duplicated on either side — among the outputs or among the
- * returned assets — falls back to `(filename, node_id)`, which separates the
- * common collision of one filename written by two different nodes. An output
- * still ambiguous under that pair, or whose asset carries no `node_id`, is
- * left unresolved: `zJobOutputAsset` carries no subfolder and the endpoint's
- * ordering is unspecified, so nothing else pairs duplicates reliably, and a
- * wrong pairing would render one file's preview under another's identity.
- */
 async function enrichWithJobAssets(
   jobId: string,
   items: AssetItem[]

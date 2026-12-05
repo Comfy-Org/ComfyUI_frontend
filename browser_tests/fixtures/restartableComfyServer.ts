@@ -69,10 +69,6 @@ function withProofPack(
   return { ...defs, [PROOF_NODE]: proof }
 }
 
-/**
- * Simulates a same-server reconnect or a restart by stamping a test-controlled
- * `server_boot_id` on the proxied socket's `feature_flags` reply.
- */
 export const restartableServerTest = comfyPageFixture.extend<{
   initialPack: ServedPack
   server: RestartableServer

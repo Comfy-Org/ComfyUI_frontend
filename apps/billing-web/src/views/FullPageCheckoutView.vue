@@ -60,10 +60,6 @@ const {
   reconcile
 } = useFullPageCheckout()
 
-// A page restored from the back-forward cache is whatever it was when the
-// customer left, which may be a form over money that has since moved (rule 16).
-// One that left for a payment method's own site loads afresh instead: the
-// challenge it handed over froze with it and never settles.
 useEventListener(window, 'pageshow', (event: PageTransitionEvent) => {
   if (!event.persisted) return
   if (leftForProvider()) window.location.reload()
@@ -135,11 +131,6 @@ const recoveredPlan = computed(() => {
   return { label: plan && operationPlanLabel(plan, ledgerContext.value) }
 })
 
-/**
- * The plan a settled payment bought, as the server reports it for the
- * operation. Only this page's own Pay, settled without a report that names or
- * prices the plan, names the plan its quote priced.
- */
 const endingPlan = computed<EndingPlan | undefined>(() => {
   const current = page.value
   if (current.kind !== 'terminal') return undefined

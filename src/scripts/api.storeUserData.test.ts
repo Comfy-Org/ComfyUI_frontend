@@ -16,13 +16,6 @@ describe('api.storeUserData', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
-  // PM-2045: a thin feedback-survey report with no logs or stack frame — this
-  // context (route template, status, overwrite/full_info) is what the next
-  // occurrence needs to actually diagnose the 405. The reported message and
-  // route template deliberately omit the file name: it's unbounded
-  // cardinality and would fragment grouping into one bucket per file instead
-  // of one for this failure mode (the file itself is still carried in
-  // `context.file` for debugging a specific occurrence).
   it('reports status and write options on a non-200, without the file name in the message', async () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
       new Response(null, { status: 405, statusText: 'Method Not Allowed' })
@@ -63,9 +56,6 @@ describe('api.storeUserData', () => {
     )
   })
 
-  // CodeRabbit flagged the route and the reported tags resolving
-  // overwrite/full_info independently, which could disagree when a caller
-  // omits them — assert they agree on the same (defaulted) values.
   it('resolves overwrite/full_info the same way for the request and the report', async () => {
     const fetchApiSpy = vi
       .spyOn(api, 'fetchApi')

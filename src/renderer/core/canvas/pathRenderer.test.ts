@@ -128,7 +128,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // stroke is called twice: once for border, once for main
       expect(ctx.stroke).toHaveBeenCalledTimes(2)
     })
 
@@ -146,7 +145,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // Only main stroke
       expect(ctx.stroke).toHaveBeenCalledTimes(1)
     })
   })
@@ -228,13 +226,9 @@ describe('CanvasPathRenderer', () => {
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
       expect(path.moveTo).toHaveBeenCalled()
-      // Linear mode: start -> innerA -> innerB -> end = 3 lineTo calls
       expect(lineToCalls).toHaveLength(3)
-      // innerA.x = start.x + 15 (right direction)
       expect(lineToCalls[0]).toEqual([15, 0])
-      // innerB.x = end.x - 15 (left direction)
       expect(lineToCalls[1]).toEqual([185, 100])
-      // end point
       expect(lineToCalls[2]).toEqual([200, 100])
     })
 
@@ -253,7 +247,6 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-      // innerA: y + 15 (down), innerB: y - 15 (up)
       expect(lineToCalls[0]).toEqual([50, 65])
       expect(lineToCalls[1]).toEqual([50, 185])
     })
@@ -271,7 +264,6 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-      // No offset — innerA == start, innerB == end
       expect(lineToCalls[0]).toEqual([0, 0])
       expect(lineToCalls[1]).toEqual([200, 100])
     })
@@ -293,15 +285,13 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-      // straight: start -> innerA -> (midX, innerA.y) -> (midX, innerB.y) -> innerB -> end
       expect(lineToCalls).toHaveLength(5)
 
-      // innerA = (10, 0), innerB = (190, 100), midX = 100
-      expect(lineToCalls[0]).toEqual([10, 0]) // innerA
-      expect(lineToCalls[1]).toEqual([100, 0]) // midX, innerA.y
-      expect(lineToCalls[2]).toEqual([100, 100]) // midX, innerB.y
-      expect(lineToCalls[3]).toEqual([190, 100]) // innerB
-      expect(lineToCalls[4]).toEqual([200, 100]) // end
+      expect(lineToCalls[0]).toEqual([10, 0])
+      expect(lineToCalls[1]).toEqual([100, 0])
+      expect(lineToCalls[2]).toEqual([100, 100])
+      expect(lineToCalls[3]).toEqual([190, 100])
+      expect(lineToCalls[4]).toEqual([200, 100])
     })
 
     it('handles up direction offset (l=10)', () => {
@@ -319,7 +309,6 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-      // innerA = (100, 90), innerB = (100, 310), midX = 100
       expect(lineToCalls[0]).toEqual([100, 90])
       expect(lineToCalls[3]).toEqual([100, 310])
     })
@@ -381,13 +370,10 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const bezier = vi.mocked(path.bezierCurveTo).mock.calls[0]
 
-      // dist=400, controlDist = max(30, 400*0.25) = 100
-      // cp1 = (0+100, 0) = (100, 0)
-      // cp2 = (400-100, 0) = (300, 0)
-      expect(bezier[0]).toBe(100) // cp1.x
-      expect(bezier[1]).toBe(0) // cp1.y
-      expect(bezier[2]).toBe(300) // cp2.x
-      expect(bezier[3]).toBe(0) // cp2.y
+      expect(bezier[0]).toBe(100)
+      expect(bezier[1]).toBe(0)
+      expect(bezier[2]).toBe(300)
+      expect(bezier[3]).toBe(0)
     })
 
     it('uses minimum controlDist of 30 for short links', () => {
@@ -403,9 +389,8 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const bezier = vi.mocked(path.bezierCurveTo).mock.calls[0]
 
-      // dist=10, controlDist = max(30, 10*0.25) = 30
-      expect(bezier[0]).toBe(30) // cp1.x = 0 + 30
-      expect(bezier[2]).toBe(-20) // cp2.x = 10 - 30
+      expect(bezier[0]).toBe(30)
+      expect(bezier[2]).toBe(-20)
     })
   })
 
@@ -427,7 +412,6 @@ describe('CanvasPathRenderer', () => {
 
     it('returns midpoint at t=0.5', () => {
       const result = renderer.findPointOnBezier(0.5, p0, p1, p2, p3)
-      // Cubic bezier at t=0.5: 0.125*p0 + 0.375*p1 + 0.375*p2 + 0.125*p3
       expect(result.x).toBeCloseTo(100)
       expect(result.y).toBeCloseTo(50)
     })
@@ -495,7 +479,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // innerA = (15, 0), innerB = (185, 100) → center = (100, 50)
       expect(link.centerPos).toEqual({ x: 100, y: 50 })
     })
 
@@ -513,7 +496,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // innerA = (10, 0), innerB = (190, 100) → center = (100, 50)
       expect(link.centerPos).toEqual({ x: 100, y: 50 })
     })
 
@@ -610,8 +592,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // Each arrow: translate + rotate + beginPath + moveTo + lineTo×2 + fill + setTransform
-      // 2 arrows → fill called 2 times
       expect(ctx.fill).toHaveBeenCalledTimes(2)
       expect(ctx.translate).toHaveBeenCalledTimes(2)
       expect(ctx.rotate).toHaveBeenCalledTimes(2)
@@ -674,7 +654,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // Arrow marker uses translate + rotate + moveTo + lineTo×2
       expect(ctx.translate).toHaveBeenCalled()
       expect(ctx.rotate).toHaveBeenCalled()
     })
@@ -748,7 +727,6 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // Disabled marker sets globalAlpha to 0.75
       expect(ctx.fill).toHaveBeenCalled()
     })
   })
@@ -763,9 +741,7 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      // Flow draws 5 arcs (one per circle)
       expect(ctx.arc).toHaveBeenCalledTimes(5)
-      // Each arc is followed by fill, plus save/restore pair
       expect(ctx.fill).toHaveBeenCalledTimes(5)
     })
 
@@ -826,7 +802,6 @@ describe('CanvasPathRenderer', () => {
         context
       )
 
-      // When fromInput, dragPoint becomes start and fixedPoint becomes end
       expect(path.moveTo).toHaveBeenCalledWith(0, 0)
     })
 

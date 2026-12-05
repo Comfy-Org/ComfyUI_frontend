@@ -63,7 +63,6 @@ const hasNoLabel = computed(
     props.slotData.name === ''
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
-// Error boundary implementation
 const renderError = ref<string | null>(null)
 
 const { toastErrorHandler } = useErrorHandling()

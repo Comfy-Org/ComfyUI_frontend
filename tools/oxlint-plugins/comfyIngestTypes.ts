@@ -112,16 +112,12 @@ function isComposite(node: TypeNode): boolean {
   return node.type === 'TSUnionType' || node.type === 'TSIntersectionType'
 }
 
-// `GeneratedX | null` and `Omit<GeneratedX, 'k'> & { … }` are both derivations,
-// so unions and intersections alike are flattened before looking for the import.
 function compositeLeaves(annotation: TypeNode): readonly TypeNode[] {
   return isComposite(annotation)
     ? (annotation.types ?? []).flatMap(compositeLeaves)
     : [annotation]
 }
 
-// Only an intersection can omit a key and add it back; a union's arms are
-// alternatives, so each arm is examined on its own.
 function intersectionGroups(
   annotation: TypeNode
 ): readonly (readonly TypeNode[])[] {
@@ -144,9 +140,6 @@ function heritageAsTypeReference(clause: InterfaceHeritage): TypeNode {
   }
 }
 
-// Resolves same-file aliases so `Omit<G, Keys>` is as readable as
-// `Omit<G, 'a' | 'b'>`. Keys behind an import or a mapped type stay unreadable
-// without type information, and are therefore never reported.
 function stringLiteralsIn(
   node: TypeNode | undefined,
   literalUnionAliases: ReadonlyMap<string, TypeNode>,
@@ -190,8 +183,6 @@ function keysOmittedFrom(
   return stringLiteralsIn(keys, literalUnionAliases)
 }
 
-// `{ tier: T }` and `{ 'tier': T }` declare the same property, so both key
-// forms have to count. Computed keys are unreadable and so never reported.
 function propertyNamesIn(
   members: readonly PropertySignature[] | undefined
 ): string[] {
@@ -208,10 +199,6 @@ function propertyNamesIn(
   return names
 }
 
-// A key omitted from the generated type and then re-declared locally is drift
-// wearing a derivation's clothes: the local shape claims to follow the contract
-// while silently replacing that field's type or optionality. Relaxing presence
-// with `Omit<G, K> & Partial<Pick<G, K>>` re-declares nothing, so it stays clean.
 function keysOmittedThenRedeclared(
   members: readonly TypeNode[],
   ownProperties: readonly string[],
@@ -250,8 +237,6 @@ function driftMessage(name: string, keys: readonly string[]): string {
   return `'${name}' omits ${list} from the generated '${name}' and re-declares ${plural ? 'them' : 'it'}, silently replacing the API contract for ${plural ? 'those fields' : 'that field'}. Keep the generated ${plural ? 'fields' : 'field'}, relax presence with 'Partial<Pick<...>>' so the ${plural ? 'types' : 'type'} still ${plural ? 'come' : 'comes'} from the contract, or rename the local model — see docs/guidance/typescript.md.`
 }
 
-// Imports and key aliases are only complete once the file has been walked, so
-// declarations are queued and judged on Program:exit rather than in place.
 export const noDuplicateIngestType = {
   create(context: RuleContext) {
     if (resolve(context.filename) === GENERATED_TYPES_PATH) return {}

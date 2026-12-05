@@ -1,12 +1,8 @@
 #!/usr/bin/env tsx
-/**
- * Picks the commit whose `unit-coverage` artifact a merge is measured against.
- */
 import { isMainModule } from '../isMainModule'
 import { setOutput } from './actions-output'
 import { fetchGitHubJson, isRecord } from './github-rest'
 
-/** Beyond this the walk gives up and unit is left out of that report. */
 export const MAX_HOPS = 10
 
 const UNIT_COVERAGE_ARTIFACT = 'unit-coverage'
@@ -14,17 +10,12 @@ const UNIT_WORKFLOW = 'ci-tests-unit.yaml'
 
 export interface WorkflowRun {
   id: number
-  /** `null` while the run is still in flight. */
   conclusion: string | null
 }
 
-/** The history the walk reads, injected so the policy above can be tested. */
 export interface History {
-  /** `null` at a root commit. */
   firstParentOf(sha: string): Promise<string | null>
-  /** `CI: Tests Unit` push runs for `sha`, newest first. */
   unitRunsFor(sha: string): Promise<WorkflowRun[]>
-  /** Names of the artifacts a run still holds unexpired. */
   liveArtifactsOf(runId: number): Promise<string[]>
 }
 
@@ -34,15 +25,9 @@ export type UnitBaseline =
       ancestor: null
       runId: null
       spanned: false
-      /** Oldest commit the walk rejected, or `null` at a root commit. */
       lastChecked: string | null
     }
 
-/**
- * A cancelled run can still hold coverage, because its upload is an `always()`
- * step, and may have been killed partway through merging the shard reports.
- * Only a run that reached a verdict is trusted.
- */
 async function measuredRunFor(
   history: History,
   sha: string
@@ -55,13 +40,6 @@ async function measuredRunFor(
   return null
 }
 
-/**
- * Walks first parents until one has coverage to compare against, rather than
- * pinning the direct parent: merge-queue batches land several commits per push
- * and only the batch head runs, a parent's own run can still be in flight, and
- * a run whose shards failed uploads nothing. `spanned` tells the report to
- * disclose how far back the comparison reaches.
- */
 export async function resolveUnitBaseline(
   history: History,
   headSha: string
@@ -103,11 +81,6 @@ function workflowRunsOf(page: unknown): WorkflowRun[] {
   )
 }
 
-/**
- * The listing endpoint still returns expired artifacts, and selecting a run on
- * the strength of one leaves the download empty, so unit silently drops out of
- * the report.
- */
 export function liveArtifactNamesOf(page: unknown): string[] {
   if (!isRecord(page) || !Array.isArray(page.artifacts)) return []
   return page.artifacts.flatMap((artifact: unknown) =>

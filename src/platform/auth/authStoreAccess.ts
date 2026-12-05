@@ -17,12 +17,10 @@ interface AuthStoreAccess {
 
 let providedUseAuthStore: (() => AuthStoreAccess) | undefined
 
-/** Called by `authStore` when it loads. */
 export function provideAuthStore(useStore: () => AuthStoreAccess): void {
   providedUseAuthStore = useStore
 }
 
-/** `useAuthStore` for the modules `authStore` depends on, which cannot import it back. */
 export function useAuthStoreAccess(): AuthStoreAccess {
   assert(providedUseAuthStore, 'authStore has not provided itself')
   return providedUseAuthStore()

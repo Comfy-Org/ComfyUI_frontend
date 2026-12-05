@@ -30,9 +30,6 @@ describe('AssetExportProgressDialog', () => {
     store.exportList[0].status = 'cancelled'
     await nextTick()
 
-    // `cancelled` is a reachable export status because `DELETE /tasks/{id}` is
-    // task-type agnostic. Falling through to the pending branch would report a
-    // finished export as still queued.
     expect(screen.queryByText('Pending')).toBeNull()
     expect(screen.getAllByText('Cancelled')).not.toHaveLength(0)
     expect(screen.queryByText('All exports completed')).toBeNull()

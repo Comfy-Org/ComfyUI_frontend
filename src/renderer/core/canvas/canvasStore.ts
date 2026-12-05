@@ -29,7 +29,6 @@ import { createPositionBounds } from '@/utils/positionBounds'
 
 let promoteRecommendedWidgets: (subgraphNode: SubgraphNode) => void
 
-/** Called by `promotionUtils` when it loads; it imports this store. */
 export function providePromoteRecommendedWidgets(
   promote: (subgraphNode: SubgraphNode) => void
 ): void {
@@ -44,7 +43,6 @@ export const useTitleEditorStore = defineStore('titleEditor', () => {
   }
 })
 
-/** Screen pixels reserved at the top of the canvas for the node-selection-mode banner. */
 export const NODE_PICKING_BANNER_CLEARANCE = 96
 
 function belowNodePickingBanner(viewport: ReadOnlyRect): ReadOnlyRect {
@@ -59,15 +57,9 @@ function belowNodePickingBanner(viewport: ReadOnlyRect): ReadOnlyRect {
 }
 
 export const useCanvasStore = defineStore('canvas', () => {
-  /**
-   * The LGraphCanvas instance.
-   *
-   * The root LGraphCanvas object is a shallow ref.
-   */
   const canvas = shallowRef<LGraphCanvas | null>(null)
   const selectionStore = useSelectionStore()
 
-  // Reactive scale percentage that syncs with app.canvas.ds.scale
   const appScalePercentage = ref(100)
   const updateAppScalePercentage = (scale: number) => {
     appScalePercentage.value = Math.round(scale * 100)
@@ -82,7 +74,6 @@ export const useCanvasStore = defineStore('canvas', () => {
   })
   const isReadOnly = ref(false)
 
-  // Set up scale synchronization when canvas is available
   let originalOnChanged: ((scale: number, offset: Point) => void) | undefined =
     undefined
   const initScaleSync = () => {
@@ -112,15 +103,10 @@ export const useCanvasStore = defineStore('canvas', () => {
     return canvas.value
   }
 
-  /**
-   * Sets the canvas zoom level from a percentage value
-   * @param percentage - Zoom percentage value (1-1000, where 1000 = 1000% zoom)
-   */
   const setAppZoomFromPercentage = (percentage: number) => {
     const currentCanvas = canvas.value
     if (!currentCanvas || percentage <= 0) return
 
-    // Convert percentage to scale (1000% = 10.0 scale)
     const newScale = percentage / 100
     const { ds } = currentCanvas
     const { element } = ds
@@ -128,7 +114,6 @@ export const useCanvasStore = defineStore('canvas', () => {
     ds.changeScale(newScale, [element.width / 2, element.height / 2])
     currentCanvas.setDirty(true, true)
 
-    // Update reactive value immediately for UI consistency
     updateAppScalePercentage(newScale)
   }
 
@@ -163,7 +148,6 @@ export const useCanvasStore = defineStore('canvas', () => {
     canvas.value?.deselectAll()
   }
 
-  /** The selected items of the on-screen graph, derived from the selection store. */
   const selectedItems = computed<Positionable[]>(() => {
     const graph = currentGraph.value
     if (!graph) return []
@@ -181,8 +165,6 @@ export const useCanvasStore = defineStore('canvas', () => {
     () => canvas.value,
     (newCanvas) => {
       currentGraph.value = newCanvas.graph
-      // Scoped to the on-screen graph: selection only holds items from it,
-      // so removals in other graphs can't affect the live selection.
       useEventListener(
         () => currentGraph.value?.events,
         'node:before-removed',
@@ -205,7 +187,7 @@ export const useCanvasStore = defineStore('canvas', () => {
         newCanvas.canvas,
         'litegraph:set-graph',
         (event: CustomEvent<{ newGraph?: LGraph; oldGraph: LGraph }>) => {
-          const newGraph = event.detail.newGraph ?? newCanvas.graph // TODO: Ambiguous Graph
+          const newGraph = event.detail.newGraph ?? newCanvas.graph
           currentGraph.value = newGraph
           isInSubgraph.value = Boolean(newCanvas.subgraph)
         }

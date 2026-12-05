@@ -263,7 +263,6 @@ describe('useLoad3d', () => {
       expect(mockNode.onResize).toBeDefined()
       expect(mockNode.onDrawBackground).toBeDefined()
 
-      // Test the handlers
       mockNode.onMouseEnter?.(createMockCanvasPointerEvent(0, 0))
       expect(mockLoad3d.refreshViewport).toHaveBeenCalled()
       expect(mockLoad3d.updateStatusMouseOnNode).toHaveBeenCalledWith(true)
@@ -467,11 +466,6 @@ describe('useLoad3d', () => {
   })
 
   describe('preserves existing node callbacks through initializeLoad3d', () => {
-    // Regression: FE-214 — undo triggers rootGraph.clear() which fires
-    // node.onRemoved on the outgoing node. addWidget() chains a cleanup that
-    // unregisters the component widget from the DOM widget store. If
-    // initializeLoad3d overwrites node.onRemoved instead of chaining, that
-    // cleanup is lost and the interactive UI persists with a stale reference.
     it('chains node.onRemoved with a preexisting callback', async () => {
       const existingOnRemoved = vi.fn()
       mockNode.onRemoved = existingOnRemoved
@@ -1794,7 +1788,6 @@ describe('useLoad3d', () => {
 
       await composable.initializeLoad3d(containerRef)
 
-      // Should not throw and should use defaults
       expect(createLoad3d).toHaveBeenCalled()
     })
 
@@ -2060,7 +2053,6 @@ describe('useLoad3d', () => {
     it('should not call gizmo methods when load3d is not initialized', () => {
       const composable = useLoad3d(mockNode)
 
-      // These should not throw
       composable.handleToggleGizmo(true)
       composable.handleSetGizmoMode('rotate')
       composable.handleResetGizmoTransform()
@@ -2093,7 +2085,6 @@ describe('useLoad3d', () => {
       expect(composable.modelConfig.value.gizmo!.scale).toEqual(
         fitTransform.scale
       )
-      // Rotation is owned by upDirection — fit must not overwrite it.
       expect(composable.modelConfig.value.gizmo!.rotation).toEqual({
         x: 0,
         y: 0,
@@ -2103,7 +2094,6 @@ describe('useLoad3d', () => {
 
     it('is a no-op when load3d is not initialized', () => {
       const composable = useLoad3d(mockNode)
-      // No initializeLoad3d() call.
       composable.handleFitToViewer()
       expect(mockLoad3d.fitToViewer).not.toHaveBeenCalled()
     })
@@ -2116,8 +2106,6 @@ describe('useLoad3d', () => {
 
       expect(() => composable.handleFitToViewer()).not.toThrow()
       expect(mockLoad3d.fitToViewer).toHaveBeenCalledOnce()
-      // Without a gizmo slot we silently skip persistence — getGizmoTransform
-      // is not called because the early-return saves the read.
       expect(mockLoad3d.getGizmoTransform).not.toHaveBeenCalled()
     })
   })
@@ -2183,7 +2171,6 @@ describe('useLoad3d', () => {
 
       const { handler } = await getModelReadyHandler()
       handler()
-      // Two awaits: one for captureThumbnail, one for fetch().blob() chain.
       await new Promise((r) => setTimeout(r, 0))
 
       expect(mockLoad3d.captureThumbnail).toHaveBeenCalledWith(256, 256)

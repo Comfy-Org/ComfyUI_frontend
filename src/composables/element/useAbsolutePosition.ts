@@ -34,11 +34,6 @@ export function useAbsolutePosition(
 
   const style = ref<CSSProperties>({})
 
-  /**
-   * Compute the style of the element based on the position and size.
-   *
-   * @param position
-   */
   const computeStyle = (position: PositionConfig): CSSProperties => {
     const { pos, size, scale = lgCanvas.ds.scale } = position
     const [left, top] = canvasPosToClientPos(pos)
@@ -63,11 +58,6 @@ export function useAbsolutePosition(
         }
   }
 
-  /**
-   * Update the position of the element on the litegraph canvas.
-   *
-   * @param config
-   */
   const updatePosition = (config: PositionConfig) => {
     style.value = computeStyle(config)
   }

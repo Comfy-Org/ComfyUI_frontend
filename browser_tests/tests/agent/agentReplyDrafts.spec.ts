@@ -247,20 +247,16 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
     test.setTimeout(60_000)
     const { panel, send } = await startTurn(page, 'Make me a fox video.')
 
-    // The render the user waited on has finished: the tool call settles and
-    // the panel is left composing, with nothing but a spinner to show.
     send(toolCall('wait_for_job', 'running'))
     send(toolCall('wait_for_job', 'success'))
     await expect(panel.getByText(WORKING_LABEL)).toBeVisible()
 
-    // The model's first words replace the spinner as it writes them.
     send(draft('Your fox video'))
     await expect(
       panel.getByText('Your fox video', { exact: true })
     ).toBeVisible()
     await expect(panel.getByText(WORKING_LABEL)).toHaveCount(0)
 
-    // Each draft replaces the last rather than adding to it.
     send(draft('Your fox video is ready'))
     await expect(
       panel.getByText('Your fox video is ready', { exact: true })
@@ -269,7 +265,6 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
       panel.getByText('Your fox video', { exact: true })
     ).toHaveCount(0)
 
-    // The delivered answer takes the draft's place: the reply reads once.
     const answer = 'Your fox video is ready — a red fox crossing fresh snow.'
     send({ type: 'agent_message_delta', data: { delta: answer, ...ids } })
     await expect(panel.getByText(answer, { exact: true })).toBeVisible()
@@ -289,8 +284,6 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
       panel.getByText('Checking it once more', { exact: true })
     ).toBeVisible()
 
-    // The round was narration for a run that needs the user's approval: the
-    // card arrives before the run's own tool call, which waits on the user.
     send({
       type: 'agent_thinking',
       data: { delta: 'Validated. Running it now.', ...ids }

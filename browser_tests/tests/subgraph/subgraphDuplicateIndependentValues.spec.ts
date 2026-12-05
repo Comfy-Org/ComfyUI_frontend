@@ -18,19 +18,16 @@ test.describe(
     }) => {
       const clipNodeTitle = 'CLIP Text Encode (Prompt)'
 
-      // Convert first CLIP Text Encode node to subgraph
       await openVueNodeContextMenu(comfyPage, clipNodeTitle)
       await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
       await comfyPage.contextMenu.waitForHidden()
       const subgraphNode = comfyPage.vueNodes.getNodeByTitle('New Subgraph')
       await expect(subgraphNode).toBeVisible()
 
-      // Duplicate the subgraph
       await openVueNodeContextMenu(comfyPage, 'New Subgraph')
       await comfyPage.contextMenu.clickMenuItemExact('Duplicate')
       await comfyPage.contextMenu.waitForHidden()
 
-      // Capture both subgraph node IDs
       const subgraphNodes = comfyPage.vueNodes.getNodeByTitle('New Subgraph')
       await expect(subgraphNodes).toHaveCount(2)
       const nodeIds = await subgraphNodes.evaluateAll((nodes) =>

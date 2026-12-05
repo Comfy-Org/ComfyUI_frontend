@@ -1,16 +1,3 @@
-/**
- * A fake `js.stripe.com` at the network boundary: enough of `window.Stripe`
- * for `StripePaymentForm` and the embedded-challenge port to run their real
- * code against, without a request ever reaching Stripe. Elements are inert
- * apart from reporting `ready` on the next task; `createConfirmationToken`
- * and `handleNextAction` always succeed, which is all the current specs need —
- * a decline or a timeout is modelled on the mocked Cloud's operation, not
- * on the payment provider.
- *
- * Playwright tries the most-recently-added matching route first, so this
- * must be installed after `installMockCloud`'s catch-all `abort` route
- * already exists — install it from a fixture that depends on `cloud`.
- */
 import type { BrowserContext } from '@playwright/test'
 
 const FAKE_STRIPE_JS = `

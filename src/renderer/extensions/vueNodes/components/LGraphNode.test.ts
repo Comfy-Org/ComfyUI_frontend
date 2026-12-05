@@ -661,9 +661,6 @@ describe('LGraphNode', () => {
       inputs: [{ name: 'audio', widget: { name: 'audio' } }],
       isInputConnected: vi.fn(() => isAudioLinked.value)
     }
-    // widgetIds/nodeLocatorId derive from canvasStore.rootGraphId
-    // (currentGraph.rootGraph.id), so this test needs a minimal root graph.
-    // Scoped to this test only; beforeEach resets currentGraph to null.
     const fakeRootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
@@ -684,8 +681,6 @@ describe('LGraphNode', () => {
     renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        // graphId must match the root graph id, or locatorIdFromState treats
-        // it as a (non-UUID) subgraph id and resolves no lgraphNode.
         graphId: 'graph-test',
         type: 'LoadAudio'
       }

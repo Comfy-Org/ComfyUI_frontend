@@ -176,7 +176,6 @@ type CropVm = Record<string, unknown> & {
 }
 
 function setupImageLayout(vm: CropVm, nw: number, nh: number) {
-  /* Harness root + image are not RTL queries — layout is driven by composable state */
   /* oxlint-disable testing-library/no-node-access */
   const container = vm.$el
   const img = container.querySelector('img')
@@ -276,11 +275,6 @@ describe('useImageCrop', () => {
 
   const SOURCE_LOCATOR = 'source'
 
-  /**
-   * The real `getNodeImageUrls` reads the output store, so these stand-ins do
-   * too: a preview only refreshes if the composable tracks the store entry it
-   * was derived from.
-   */
   function useSourcePreviews() {
     vi.mocked(outputStore.getNodeImageUrls).mockImplementation((n) =>
       n === sourceNode ? outputStore.nodePreviewImages[SOURCE_LOCATOR] : void 0

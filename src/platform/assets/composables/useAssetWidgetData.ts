@@ -6,17 +6,6 @@ import { isCloud } from '@/platform/distribution/types'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
-/**
- * Composable for fetching and transforming asset data for Vue node widgets.
- * Provides reactive asset data based on node type with automatic category detection.
- * Uses store-based caching to avoid duplicate fetches across multiple instances.
- *
- * Cloud-only composable - returns empty data when not in cloud environment.
- *
- * @param nodeType - ComfyUI node type (ref, getter, or plain value). Can be undefined.
- *   Accepts: ref('CheckpointLoaderSimple'), () => 'CheckpointLoaderSimple', or 'CheckpointLoaderSimple'
- * @returns Reactive data including category, assets, dropdown items, loading state, and errors
- */
 export function useAssetWidgetData(
   nodeType: MaybeRefOrGetter<string | undefined>
 ) {

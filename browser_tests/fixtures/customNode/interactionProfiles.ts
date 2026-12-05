@@ -2,42 +2,21 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
-// S13 differential interaction profiles: the def-driven tiers are
-// structurally blind to what pack JS does IN RESPONSE to an interaction,
-// and the curated tiers (S12 autogrow, S15 outputs) cover hand-picked
-// nodes only. This tier locks the OBSERVED interaction behavior of every
-// registered node - instantiate, connect-first, connect-last, disconnect -
-// as shape DELTAS, without needing to understand any pack: whatever a
-// node's JS does today is the baseline, and a frontend change that alters
-// it reds against the committed delta. Deltas (not absolute shapes) keep
-// baselines invariant to def changes a pin bump legitimately makes.
-
 const PROFILE_DIR = join(import.meta.dirname, 'interactionProfiles')
 
-// One facet entry per slot/widget: `kind:name:type`, model order ignored
-// (entries are sorted) so reordering alone is not drift.
 export interface LogicalShape {
   inputs: string[]
   outputs: string[]
   widgets: string[]
 }
 
-// The symmetric difference of two shapes: entries the interaction added
-// (`+kind:name:type`) or removed (`-kind:name:type`), sorted. Empty means
-// the interaction changed nothing - itself a locked observation.
 export type ShapeDelta = string[]
 
-// A probe that could not run carries its mechanism instead of a delta:
-// NO_PRODUCER = no synthesizable model-free source matches the input type;
-// NO_INPUTS = the node declares no connectable inputs (instantiate-only).
 type ProbeResult = ShapeDelta | 'NO_PRODUCER' | 'NO_INPUTS'
 
 export interface NodeInteractionProfile {
   connectFirst: ProbeResult
-  // SAME_AS_FIRST when the node has exactly one connectable input.
   connectLast: ProbeResult | 'SAME_AS_FIRST'
-  // Delta from disconnecting what connectLast (or connectFirst) attached,
-  // measured against the connected shape - autogrow shrink lives here.
   disconnect: ProbeResult
 }
 
@@ -48,11 +27,6 @@ export interface PackInteractionProfileFile {
   nodes: Partial<Record<string, NodeInteractionProfile>>
 }
 
-// Nodes whose interaction deltas are not reproducible run-to-run, keyed by
-// the MECHANISM (the console ledger discipline): registration-guarded in
-// the spec, announced in run output, omitted from baselines.
-// Empty until a record/compare cycle observes real instability - entries
-// are earned by evidence, never pre-emptively.
 export const INTERACTION_UNSTABLE_NODES: Record<
   string,
   Record<string, string>
@@ -101,9 +75,6 @@ export function interactionCorpusIdentity(nodeTypes: string[]): {
   }
 }
 
-// The offending field path, or null when the file is a valid profile set.
-// A malformed baseline must name itself here: left unchecked it surfaces as
-// an unrelated TypeError deep inside comparePackProfiles.
 function invalidProfileField(parsed: unknown): string | null {
   if (!isPlainObject(parsed)) return 'root (expected a JSON object)'
   if (parsed.schema !== 3) return 'schema (expected 3)'
@@ -163,8 +134,6 @@ function assertProfileFile(
     )
 }
 
-// null = no baseline recorded yet; compare mode must red on that (an
-// uncovered pack is the failure mode this suite bans), record mode expects it.
 export function loadPackProfiles(
   pack: string
 ): PackInteractionProfileFile | null {
@@ -211,9 +180,6 @@ function probesEqual(
   return problems
 }
 
-// Fail-closed compare, one problem string per drifted node: missing
-// baseline file, node missing from baseline (new node = re-record), node
-// gone from the live corpus (stale baseline), or any probe delta drifting.
 export function comparePackProfiles(input: {
   pack: string
   expectedPin: string

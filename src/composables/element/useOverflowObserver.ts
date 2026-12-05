@@ -3,15 +3,6 @@ import { debounce } from 'es-toolkit/compat'
 import { readonly, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-/**
- * Observes an element for overflow changes and optionally debounces the check
- * @param element - The element to observe
- * @param options - The options for the observer
- * @param options.debounceTime - The time to debounce the check in milliseconds
- * @param options.useMutationObserver - Whether to use a mutation observer to check for overflow
- * @param options.useResizeObserver - Whether to use a resize observer to check for overflow
- * @returns An object containing the isOverflowing state and the checkOverflow function to manually trigger
- */
 export const useOverflowObserver = (
   element: MaybeRefOrGetter<HTMLElement | null | undefined>,
   options?: {

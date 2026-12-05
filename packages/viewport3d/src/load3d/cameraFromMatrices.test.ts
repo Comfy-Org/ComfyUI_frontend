@@ -48,31 +48,20 @@ describe('computeCameraFromMatrices', () => {
     )
 
     closeTo(result.position, [0, 0, 0])
-    // Identity forward (0,0,1) in OpenCV world -> after 180° rotation about X
-    // becomes (0,0,-1) in three.js world (camera looks toward -Z, same as
-    // three.js PerspectiveCamera default).
     closeTo(result.target, [0, 0, -1])
   })
 
   it('computes position as -R^T * t for a pure-translation extrinsic (Z flipped to three.js)', () => {
-    // World-to-camera t = (0, 0, -5) means world origin is 5 units behind
-    // camera in OpenCV frame. -R^T * t = (0, 0, 5) in OpenCV world.
-    // After world-rotation 180° about X: three.js position = (0, 0, -5).
     const result = computeCameraFromMatrices(
       extrinsics(IDENTITY_R, [0, 0, -5]),
       intrinsics(500, 500, 320, 240)
     )
 
     closeTo(result.position, [0, 0, -5])
-    // Target is one step along camera +Z in OpenCV = (0, 0, 6), then Z-flip
-    // gives three.js target = (0, 0, -6).
     closeTo(result.target, [0, 0, -6])
   })
 
   it('rotates forward direction using the third row of R', () => {
-    // R whose third row = (1, 0, 0): camera +Z axis points along world +X
-    // in OpenCV. X is not flipped by the OpenCV->three.js rotation, so the
-    // forward ray stays along +X in three.js world.
     const r = [
       [0, 0, -1],
       [0, 1, 0],
@@ -89,8 +78,6 @@ describe('computeCameraFromMatrices', () => {
   })
 
   it('applies Y-flip to convert OpenCV Y-down to three.js Y-up', () => {
-    // Camera at OpenCV world Y = 3 (below origin in Y-down world).
-    // After 180° rotation about X: three.js Y = -3 (below in Y-up world).
     const result = computeCameraFromMatrices(
       extrinsics(IDENTITY_R, [0, -3, 0]),
       intrinsics(500, 500, 320, 240)
@@ -100,7 +87,6 @@ describe('computeCameraFromMatrices', () => {
   })
 
   it('computes vertical FOV from fy and cy', () => {
-    // fy = 500, cy = 250 → fov_y = 2 * atan(0.5) ≈ 53.13°
     const result = computeCameraFromMatrices(
       extrinsics(IDENTITY_R, [0, 0, 0]),
       intrinsics(500, 500, 320, 250)

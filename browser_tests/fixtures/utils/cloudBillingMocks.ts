@@ -31,10 +31,6 @@ export const DEFAULT_BILLING_STATUS: BillingStatusResponse = {
   next_charge: null
 }
 
-/**
- * Minimal valid billing shapes so the billing facade resolves while a
- * subscription dialog mounts.
- */
 export async function mockBilling(
   page: Page,
   {

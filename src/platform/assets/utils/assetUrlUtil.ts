@@ -1,7 +1,3 @@
-/**
- * Utilities for constructing asset URLs
- */
-
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   isMediaRoute,
@@ -15,18 +11,6 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetSubfolder, getAssetType } from '@comfyorg/assets-core/metadata'
 
-/**
- * Get the download/view URL for an asset
- * Constructs the proper URL with filename encoding, type, and subfolder parameters
- *
- * @param asset The asset to get URL for
- * @param defaultType Default type if asset doesn't have tags (default: 'output')
- * @returns Full URL for viewing/downloading the asset
- *
- * @example
- * const url = getAssetUrl(asset)
- * downloadFile(url, asset.name)
- */
 export function getAssetUrl(
   asset: AssetItem,
   defaultType: 'input' | 'output' = 'output'
@@ -42,7 +26,6 @@ export function getAssetUrl(
   return api.apiURL(`/view?${params}`)
 }
 
-/** `/view` URL of the asset's own file, not its preview. */
 export function getAssetViewUrl(asset: AssetItem): string {
   const root = asset.tags.find(isResultItemType)
   if (!asset.loader_path || !root) return getAssetUrl(asset)
@@ -55,30 +38,12 @@ export function getAssetViewUrl(asset: AssetItem): string {
   return api.apiURL(`/view?${params}`)
 }
 
-/**
- * Id of the assets-API asset holding this item's own file. A card grouped per
- * job carries the job id as its `id` and keeps its own asset id in metadata.
- */
 export function getAssetContentId(
   asset: Pick<AssetItem, 'id' | 'user_metadata'>
 ): string {
   return getOutputAssetMetadata(asset.user_metadata)?.assetId || asset.id
 }
 
-/**
- * URL of the asset's own file, for downloading or loading it whole.
- *
- * With the assets API enabled the file is served by id, so no path inference
- * is needed and a preview that is only a thumbnail is never mistaken for the
- * file. Otherwise the item came from the history API, whose `preview_url`
- * already points at the file, with a `/view` URL as fallback.
- *
- * `disposition: 'inline'` asks the assets-API content endpoint to serve the
- * file for in-page rendering (e.g. a `<video>` source) instead of its
- * default `attachment` disposition, which browsers try to save rather than
- * play. It has no effect on the history-backed fallback, whose `/view`
- * endpoint has no such distinction.
- */
 export function getAssetFileUrl(
   asset: AssetItem,
   options?: { disposition?: 'inline' | 'attachment' }
@@ -92,20 +57,6 @@ export function getAssetFileUrl(
   return asset.preview_url || getAssetUrl(asset)
 }
 
-/**
- * URL for loading the asset's own video or audio file into a `<video>` or
- * `<audio>` `src`, which sends cookies but no headers.
- *
- * On Cloud, a cookie-authenticated `/assets/:id/content` request is looked up
- * in the session's default workspace only, so it 404s for an asset that lives
- * in another workspace. `/view` looks across the user's workspaces, so an
- * asset with a content hash is loaded through `/view?filename=<hash>`, the same
- * way image previews are. Without a hash (or off Cloud) this falls back to
- * {@link getAssetFileUrl} with an inline disposition.
- *
- * @param asset The asset whose file should be played
- * @returns The URL to set as the media element's `src`
- */
 export function getAssetInlineMediaUrl(asset: AssetItem): string {
   if (isCloud && asset.hash) {
     const params = new URLSearchParams({
@@ -117,19 +68,6 @@ export function getAssetInlineMediaUrl(asset: AssetItem): string {
   return getAssetFileUrl(asset, { disposition: 'inline' })
 }
 
-/**
- * Prepares a server-supplied media URL (e.g. `thumbnail_url`/`preview_url`)
- * for an `<img>`, `<video>` or `<audio>` `src`, which sends cookies but no
- * headers.
- *
- * Root-relative media routes go through `api.apiURL` so a web session names
- * its workspace on them, as do absolute URLs on this page's own origin. Any
- * other URL is returned as is: other-origin and signed external URLs, `blob:`
- * and `data:` URLs, protocol-relative URLs and non-media routes.
- *
- * @param url The URL the server supplied, if any
- * @returns The URL to load, or an empty string when there is none
- */
 export function resolveMediaSrc(url: string | undefined): string {
   if (!url) return ''
   if (url.startsWith('//')) return url

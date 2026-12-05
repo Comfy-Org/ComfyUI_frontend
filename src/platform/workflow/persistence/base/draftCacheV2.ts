@@ -1,17 +1,7 @@
-/**
- * V2 Draft Cache - Pure functions for draft index manipulation.
- *
- * This module provides immutable operations on the draft index structure.
- * All functions return new objects rather than mutating inputs.
- */
-
 import type { DraftEntryMeta, DraftIndexV2 } from './draftTypes'
 import { MAX_DRAFTS } from './draftTypes'
 import { hashPath } from './hashUtil'
 
-/**
- * @returns `path`'s existing draft key, otherwise one absent from `index.entries`.
- */
 export function resolveDraftKey(index: DraftIndexV2, path: string): string {
   const existing = Object.entries(
     index.entries as Record<string, unknown>
@@ -32,7 +22,6 @@ export function resolveDraftKey(index: DraftIndexV2, path: string): string {
   return key
 }
 
-/** Adopts stored owners until `path` resolves to an available or owned slot. */
 export function adoptContendedSlot(
   cached: DraftIndexV2,
   stored: DraftIndexV2 | null,
@@ -59,9 +48,6 @@ export function adoptContendedSlot(
   }
 }
 
-/**
- * Creates an empty draft index.
- */
 export function createEmptyIndex(): DraftIndexV2 {
   return {
     v: 2,
@@ -71,20 +57,11 @@ export function createEmptyIndex(): DraftIndexV2 {
   }
 }
 
-/**
- * Moves a draft key to the end of the LRU order (most recently used).
- */
 export function touchOrder(order: string[], draftKey: string): string[] {
   const filtered = order.filter((key) => key !== draftKey)
   return [...filtered, draftKey]
 }
 
-/**
- * Adds or updates a draft entry in the index.
- * Handles LRU eviction if over the limit.
- *
- * @returns Object with updated index and list of evicted draft keys
- */
 export function upsertEntry(
   index: DraftIndexV2,
   path: string,
@@ -125,11 +102,6 @@ export function upsertEntry(
   }
 }
 
-/**
- * Removes a draft entry from the index.
- *
- * @returns Object with updated index and the removed draft key (if any)
- */
 export function removeEntry(
   index: DraftIndexV2,
   path: string
@@ -154,14 +126,6 @@ export function removeEntry(
   }
 }
 
-/**
- * Re-points a draft from one path to another (rename operation), keeping its
- * slot. Updates index recency only; callers keep the payload timestamp
- * unchanged.
- *
- * @returns Object with updated index and keys involved, or null when `oldPath`
- * has no draft or `newPath` has its own.
- */
 export function moveEntry(
   index: DraftIndexV2,
   oldPath: string,
@@ -196,16 +160,10 @@ export function moveEntry(
   }
 }
 
-/**
- * Gets the most recently used draft key.
- */
 export function getMostRecentKey(index: DraftIndexV2): string | null {
   return index.order.length > 0 ? index.order[index.order.length - 1] : null
 }
 
-/**
- * Gets entry metadata by path.
- */
 export function getEntryByPath(
   index: DraftIndexV2,
   path: string
@@ -214,14 +172,6 @@ export function getEntryByPath(
   return index.entries[draftKey] ?? null
 }
 
-/**
- * Removes entries from index that don't have corresponding payloads.
- * Used for index/payload drift recovery.
- *
- * @param index - The draft index
- * @param existingPayloadKeys - Set of draft keys that have payloads in storage
- * @returns Updated index with orphaned entries removed
- */
 export function removeOrphanedEntries(
   index: DraftIndexV2,
   existingPayloadKeys: Set<string>

@@ -16,10 +16,8 @@ import { legacyOperationActionHold } from './customerAttention'
 type Served = Omit<BillingOpStatusResponse, 'id' | 'status' | 'started_at'>
 
 interface Scenario {
-  /** The tab can drive an embedded challenge: SDK embedded, legacy flag on. */
   readonly embedded: boolean
   readonly served: readonly Served[]
-  /** This tab ran the challenge from the first response and it failed. */
   readonly challengeFailed?: boolean
 }
 
@@ -54,8 +52,6 @@ function sdkCanAct({ embedded, served, challengeFailed }: Scenario): boolean {
   return customerCanActHere(pendingOperationActionHold(state))
 }
 
-// Mirrors the store's poll: authentication state and client secret are read
-// only with embedded checkout on, and the latest response wins.
 function legacyCanAct({ embedded, served }: Scenario): boolean {
   const latest = served[served.length - 1]
   return customerCanActHere(

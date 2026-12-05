@@ -13,12 +13,10 @@ export interface ServerConfig<T> extends FormItem {
   id: string
   defaultValue: T
   category?: string[]
-  // Override the default value getter with a custom function.
   getValue?: (value: T) => Record<string, ServerConfigValue>
 }
 
 export const SERVER_CONFIG_ITEMS = [
-  // Network settings
   {
     id: 'listen',
     name: 'Host: The IP address to listen on',
@@ -31,7 +29,6 @@ export const SERVER_CONFIG_ITEMS = [
     name: 'Port: The port to listen on',
     category: ['Network'],
     type: 'number',
-    // The default launch port for desktop app is 8000 instead of 8188.
     defaultValue: 8000
   },
   {
@@ -63,7 +60,6 @@ export const SERVER_CONFIG_ITEMS = [
     defaultValue: 100
   },
 
-  // CUDA settings
   {
     id: 'cuda-device',
     name: 'CUDA device index to use',
@@ -94,7 +90,6 @@ export const SERVER_CONFIG_ITEMS = [
     }
   },
 
-  // Precision settings
   {
     id: 'global-precision',
     name: 'Global floating point precision',
@@ -125,7 +120,6 @@ export const SERVER_CONFIG_ITEMS = [
     }
   },
 
-  // UNET precision
   {
     id: 'unet-precision',
     name: 'UNET precision',
@@ -154,7 +148,6 @@ export const SERVER_CONFIG_ITEMS = [
     }
   },
 
-  // VAE settings
   {
     id: 'vae-precision',
     name: 'VAE precision',
@@ -187,7 +180,6 @@ export const SERVER_CONFIG_ITEMS = [
     defaultValue: false
   },
 
-  // Text Encoder settings
   {
     id: 'text-encoder-precision',
     name: 'Text Encoder precision',
@@ -214,7 +206,6 @@ export const SERVER_CONFIG_ITEMS = [
     }
   },
 
-  // Memory and performance settings
   {
     id: 'force-channels-last',
     name: 'Force channels-last memory format',
@@ -237,7 +228,6 @@ export const SERVER_CONFIG_ITEMS = [
     defaultValue: false
   },
 
-  // Preview settings
   {
     id: 'preview-method',
     name: 'Method used for latent previews',
@@ -259,7 +249,6 @@ export const SERVER_CONFIG_ITEMS = [
     }
   },
 
-  // Cache settings
   {
     id: 'cache-classic',
     name: 'Use classic cache system',
@@ -276,7 +265,6 @@ export const SERVER_CONFIG_ITEMS = [
     tooltip: 'May use more RAM/VRAM.'
   },
 
-  // Attention settings
   {
     id: 'cross-attention-method',
     name: 'Cross attention method',
@@ -316,7 +304,6 @@ export const SERVER_CONFIG_ITEMS = [
     defaultValue: false
   },
 
-  // VRAM management
   {
     id: 'vram-management',
     name: 'VRAM management mode',
@@ -345,7 +332,6 @@ export const SERVER_CONFIG_ITEMS = [
       'Set the amount of vram in GB you want to reserve for use by your OS/other software. By default some amount is reserved depending on your OS.'
   },
 
-  // Misc settings
   {
     id: 'default-hashing-function',
     name: 'Default hashing function for model files',
@@ -412,7 +398,6 @@ export const SERVER_CONFIG_ITEMS = [
       }
     }
   },
-  // Directories
   {
     id: 'input-directory',
     name: 'Input directory',

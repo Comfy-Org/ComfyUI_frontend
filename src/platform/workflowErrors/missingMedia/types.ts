@@ -25,7 +25,6 @@ export interface MissingMediaCandidate {
   isMissing: boolean | undefined
 }
 
-/** View model grouping multiple candidate references under a single file name. */
 export interface MissingMediaViewModel {
   name: string
   mediaType: MediaType
@@ -37,7 +36,6 @@ export interface MissingMediaViewModel {
   }>
 }
 
-/** A group of missing media items sharing the same media type. */
 export interface MissingMediaGroup {
   mediaType: MediaType
   items: MissingMediaViewModel[]

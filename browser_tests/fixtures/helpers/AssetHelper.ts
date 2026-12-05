@@ -37,11 +37,6 @@ function emptyConfig(): AssetConfig {
 
 export type AssetOperator = (config: AssetConfig) => AssetConfig
 
-/**
- * Scoped to the API path so the built frontend's own `/assets/*.js` chunks
- * are never intercepted (a page navigated after `mock()` would otherwise
- * fail to load).
- */
 const ASSET_API_ROUTE_PATTERN = '**/api/assets**'
 
 function addAssets(config: AssetConfig, newAssets: Asset[]): AssetConfig {

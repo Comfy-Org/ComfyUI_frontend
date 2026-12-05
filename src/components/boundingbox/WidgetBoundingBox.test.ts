@@ -87,10 +87,10 @@ describe('WidgetBoundingBox', () => {
     it('sets min=0 for x/y and min=1 for width/height', () => {
       renderBox({ x: 0, y: 0, width: 1, height: 1 })
       const inputs = screen.getAllByRole('spinbutton')
-      expect(inputs[0].dataset.min).toBe('0') // x
-      expect(inputs[1].dataset.min).toBe('0') // y
-      expect(inputs[2].dataset.min).toBe('1') // width
-      expect(inputs[3].dataset.min).toBe('1') // height
+      expect(inputs[0].dataset.min).toBe('0')
+      expect(inputs[1].dataset.min).toBe('0')
+      expect(inputs[2].dataset.min).toBe('1')
+      expect(inputs[3].dataset.min).toBe('1')
     })
   })
 

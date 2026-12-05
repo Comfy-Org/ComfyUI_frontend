@@ -4,7 +4,6 @@ import {
   modifierLabel
 } from '@/platform/keybindings/canvasActionShortcuts'
 
-/** Reports every key sequence a command is bound to now. */
 export type KeySequenceResolver = (commandId: string) => string[][]
 
 const NON_PROSE_ELEMENTS = new Set([
@@ -216,7 +215,6 @@ function proseRuns(root: DocumentFragment): Text[][] {
   return runs
 }
 
-/** Renders the key combos in reply HTML as keycaps showing the user's binding. */
 export function renderShortcutKeycaps(
   html: string,
   resolve: KeySequenceResolver

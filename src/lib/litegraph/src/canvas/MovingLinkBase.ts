@@ -72,7 +72,6 @@ export abstract class MovingLinkBase implements RenderLink {
       target_slot: inputIndex
     } = link
 
-    // Store output info
     const outputNode = network.getNodeById(outputNodeId) ?? undefined
     if (!outputNode)
       throw new Error(
@@ -91,7 +90,6 @@ export abstract class MovingLinkBase implements RenderLink {
     this.outputIndex = outputIndex
     this.outputPos = outputNode.getOutputPos(outputIndex)
 
-    // Store input info
     const inputNode = network.getNodeById(inputNodeId) ?? undefined
     if (!inputNode)
       throw new Error(

@@ -5,16 +5,6 @@ import type * as Y from 'yjs'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident } from './liveGraphApplier'
 
-/**
- * The live-graph changes that put a host-rejected human batch back the way
- * the document has it. Each op names exactly the node, widget, link, or field
- * register it claimed; replaying those registers from the document undoes the
- * live edit without touching anything else. A node the document lacks is
- * removed live along with its links; one it holds is restored with the
- * document links incident to it. Interior (`path`) writes are skipped: a
- * rejected op never reached the document, so the live interior already
- * holds the document value and there is nothing to undo here.
- */
 export function changesForRejectedOps(
   doc: Y.Doc,
   ops: readonly Op[]

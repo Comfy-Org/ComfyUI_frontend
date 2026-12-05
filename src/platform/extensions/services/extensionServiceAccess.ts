@@ -7,10 +7,8 @@ interface ExtensionServiceAccess {
   ): unknown
 }
 
-/** `useExtensionService` for `queueStore`, which `extensionService` reaches through the widget stores. */
 export let useExtensionServiceAccess: () => ExtensionServiceAccess
 
-/** Called by `extensionService` when it loads. */
 export function provideExtensionService(
   useService: () => ExtensionServiceAccess
 ): void {

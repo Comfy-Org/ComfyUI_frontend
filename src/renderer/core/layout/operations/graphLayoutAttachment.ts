@@ -131,7 +131,6 @@ export function nodePositionView(node: LayoutNode): LegacyPoint {
   return projection.positionView
 }
 
-/** The node's current position for reading only: writes to it are not committed. */
 export function readNodePosition(node: LayoutNode): Readonly<LegacyPoint> {
   const projection = nodeGeometryProjection(node)
   void projection.layoutRef?.value
@@ -245,7 +244,6 @@ const rerouteAttachments = new WeakMap<
   LayoutAttachment<Reroute['id']>
 >()
 
-/** Shared operation meta attributing the operation to the canvas. */
 function canvasOperationMeta() {
   return {
     source: LayoutSource.Canvas,
@@ -253,12 +251,10 @@ function canvasOperationMeta() {
   }
 }
 
-/** A newly attached node stacks above those already attached. */
 export function attachNodeLayout(graph: LayoutGraph, node: LGraphNode): void {
   attachNodeLayoutIn(graph.rootGraph.id, node)
 }
 
-/** Keys a subgraph IO pseudo-node's layout by its definition. */
 export function attachIoNodeLayout(ioNode: IoLayoutNode): void {
   attachNodeLayoutIn(ioNode.subgraph.id, ioNode)
 }
@@ -425,7 +421,6 @@ export function detachGroupLayout(group: LGraphGroup): void {
   })
 }
 
-/** Attaches a reroute, adopting an existing store entry when one exists. */
 export function materializeRerouteLayout(
   graph: LayoutGraph,
   reroute: Reroute
@@ -620,11 +615,6 @@ function detachRerouteAttachments(
   })
 }
 
-/**
- * Invalidates every attachment a graph owns, including those inside its
- * subgraph definitions. Layout entries are removed in one store transaction
- * unless their graph bucket will be cleared separately.
- */
 export function detachGraphLayouts(
   graphs: readonly GraphLayoutOwner[],
   { removeRootKeyedLayouts = true }: { removeRootKeyedLayouts?: boolean } = {}

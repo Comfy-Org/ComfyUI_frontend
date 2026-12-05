@@ -75,8 +75,8 @@ describe('useReconnectQueueRefresh', () => {
       .mockImplementation(() => {})
 
     const refresh = useReconnectQueueRefresh()
-    await refresh() // primes the store with run-1
-    await refresh() // network failure here — store must not go empty
+    await refresh()
+    await refresh()
 
     expect(clearSpy).toHaveBeenLastCalledWith(new Set(['run-1']))
   })

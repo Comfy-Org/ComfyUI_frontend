@@ -45,8 +45,8 @@ describe('createPr', () => {
       if (sub === 'add') return ok()
       if (sub === 'stash') return noStashNeeded()
       if (sub === 'commit') return failure(LINT_STAGED_MISSING_ASSERTION)
-      if (sub === 'checkout') return ok() // back to original branch
-      if (sub === 'branch') return ok() // -D new branch
+      if (sub === 'checkout') return ok()
+      if (sub === 'branch') return ok()
       throw new Error(`unexpected git ${args.join(' ')}`)
     })
 
@@ -259,7 +259,7 @@ describe('createPr', () => {
       const [sub] = args
       if (sub === 'rev-list') return ok('0')
       if (sub === 'rev-parse') return ok('feature/in-progress')
-      if (sub === 'ls-remote') return ok() // branch exists on origin
+      if (sub === 'ls-remote') return ok()
       if (sub === 'checkout') return ok()
       if (sub === 'add') return ok()
       if (sub === 'stash') return noStashNeeded()
@@ -288,7 +288,7 @@ describe('createPr', () => {
       const [sub] = args
       if (sub === 'rev-list') return ok('0')
       if (sub === 'rev-parse') return ok('feature/local-only')
-      if (sub === 'ls-remote') return failure('', 2) // not on origin
+      if (sub === 'ls-remote') return failure('', 2)
       if (sub === 'checkout') return ok()
       if (sub === 'add') return ok()
       if (sub === 'stash') return noStashNeeded()

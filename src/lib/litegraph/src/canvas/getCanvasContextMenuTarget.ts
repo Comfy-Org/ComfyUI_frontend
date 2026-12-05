@@ -55,7 +55,6 @@ function queryVisibleLinkCentreAtPoint(
   }
 }
 
-/** Resolves the canvas items under a canvas-space point for a right-click. */
 export function getCanvasContextMenuTarget(
   canvas: LGraphCanvas,
   x: number,

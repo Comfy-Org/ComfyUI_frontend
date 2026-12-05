@@ -294,7 +294,6 @@ function draftSkillNeedsRefresh(
 ): boolean {
   if (!name || !enabled) return false
   if (epoch !== oldEpoch || enabled !== oldEnabled) return true
-  // A pick from the open skills menu is covered by the menu-open refresh.
   return name !== oldName && oldSection !== 'skills'
 }
 

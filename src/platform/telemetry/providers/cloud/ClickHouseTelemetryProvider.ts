@@ -5,19 +5,6 @@ import type {
   WorkflowImportMetadata
 } from '@comfyorg/telemetry/types'
 
-/**
- * ClickHouse Telemetry Provider - Cloud Build Implementation
- *
- * Sends observability events to the cloud backend's ClickHouse pipeline
- * via POST /api/internal/cloud_analytics. Currently tracks missing node
- * data when users open/import workflows with unsupported nodes.
- *
- * This provider is separate from Mixpanel because ClickHouse is the
- * canonical store for post-hoc analytics (per observability philosophy).
- *
- * CRITICAL: OSS Build Safety
- * This file is tree-shaken away in OSS builds (DISTRIBUTION unset).
- */
 export class ClickHouseTelemetryProvider implements TelemetryProvider {
   trackWorkflowImported(metadata: WorkflowImportMetadata): void {
     this.reportMissingNodes(metadata)

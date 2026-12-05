@@ -16,21 +16,6 @@ import type {
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-/**
- * Pins the remint→remap contract for serialized link endpoints (ADR-ECS-0008,
- * "Collision recovery lives at the remint site").
- *
- * When `LGraph.configure` adds a payload node whose id collides with a live
- * registration, `attachNodeToStores` remints the node's id. Links restored
- * from the same payload named the node by its *requested* (serialized) id, so
- * their endpoints must follow the remint — otherwise they silently attach to
- * the incumbent that kept the old id (link theft) or dangle.
- *
- * The remap applies only to unambiguous remints: a serialized id requested by
- * more than one payload node cannot name a single node, so links referencing
- * it are left on the first claimant (status quo) rather than guessed at.
- */
-
 const GRAPH_ID = 'aa000000-0000-4000-8000-000000000000'
 
 class DummyNode extends LGraphNode {
@@ -93,10 +78,6 @@ function legacyGraph(
   }
 }
 
-/**
- * Merge payload whose node 1 collides with the live incumbent. Its links name
- * the payload's own node 1: 200 originates there, 201 targets it.
- */
 function mergePayload(): SerialisableGraph {
   return baseGraph({
     state: { lastNodeId: 3, lastLinkId: 201, lastGroupId: 0, lastRerouteId: 0 },
@@ -156,7 +137,6 @@ describe('LGraph.configure remint link remap', () => {
     graph.configure(mergePayload(), true)
 
     const newcomer = getNodeByTitle(graph, 'newcomer')
-    // The collision itself: the payload's node 1 must have been reminted.
     expect(newcomer.id).not.toBe(toNodeId(1))
 
     const origin = graph.links.get(toLinkId(200))
@@ -392,8 +372,6 @@ describe('LGraph.configure remint link remap', () => {
     expect(first.id).toBe(toNodeId(5))
     expect(second.id).not.toBe(toNodeId(5))
 
-    // Ambiguous claim: the link stays with the first claimant instead of
-    // being guessed onto the remint.
     const link = graph.links.get(toLinkId(300))
     expect(link?.origin_id).toBe(toNodeId(5))
     expect(link?.target_id).toBe(toNodeId(6))

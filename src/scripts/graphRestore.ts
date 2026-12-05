@@ -4,7 +4,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
-/** A workflow's own graph after an undo/redo restore, with its serialized state before and after. */
 export interface GraphRestore {
   workflow: ComfyWorkflow
   graph: LGraph

@@ -1,6 +1,3 @@
-/**
- * Vue Node Test Helpers
- */
 import type { Locator, Page } from '@playwright/test'
 
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
@@ -14,9 +11,6 @@ import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 const GRAPH_SIZE_GROWTH: [number, number] = [90, 100]
 
 export class VueNodeHelpers {
-  /**
-   * Get locator for all Vue node components in the DOM
-   */
   public readonly nodes: Locator
   public readonly emphasizedNodes: Locator
 
@@ -25,16 +19,10 @@ export class VueNodeHelpers {
     this.emphasizedNodes = page.locator('[data-node-id][data-emphasized]')
   }
 
-  /**
-   * Get locator for a Vue node by its NodeId
-   */
   getNodeLocator(nodeId: string): Locator {
     return this.page.locator(`[data-node-id="${nodeId}"]`)
   }
 
-  /**
-   * Get the inner wrapper element of a Vue node.
-   */
   getNodeInnerWrapper(nodeId: string): Locator {
     return this.getNodeLocator(nodeId).getByTestId(TestIds.node.innerWrapper)
   }
@@ -101,27 +89,16 @@ export class VueNodeHelpers {
       .toBeLessThan(0.5)
   }
 
-  /**
-   * Get locator for Vue nodes by the node's title (displayed name in the header).
-   * Matches against the actual title element, not the full node body.
-   * Use `.first()` for unique titles, `.nth(n)` for duplicates.
-   */
   getNodeByTitle(title: string | RegExp): Locator {
     return this.page.locator('[data-node-id]').filter({
       has: this.page.getByTestId('node-title').filter({ hasText: title })
     })
   }
 
-  /**
-   * Get total count of Vue nodes in the DOM
-   */
   async getNodeCount(): Promise<number> {
     return await this.nodes.count()
   }
 
-  /**
-   * Get all Vue node IDs currently in the DOM
-   */
   async getNodeIds(): Promise<string[]> {
     return await this.nodes.evaluateAll((nodes) =>
       nodes
@@ -156,25 +133,17 @@ export class VueNodeHelpers {
     })
   }
 
-  /**
-   * Select a specific Vue node by ID
-   */
   async selectNode(nodeId: string): Promise<void> {
     await this.page
       .locator(`[data-node-id="${nodeId}"] .lg-node-header`)
       .click()
   }
 
-  /**
-   * Select multiple Vue nodes by IDs using Ctrl+click
-   */
   async selectNodes(nodeIds: string[]): Promise<void> {
     if (nodeIds.length === 0) return
 
-    // Select first node normally
     await this.selectNode(nodeIds[0])
 
-    // Add additional nodes with Ctrl+click on header
     for (let i = 1; i < nodeIds.length; i++) {
       await this.page
         .locator(`[data-node-id="${nodeIds[i]}"] .lg-node-header`)
@@ -184,38 +153,20 @@ export class VueNodeHelpers {
     }
   }
 
-  /**
-   * Clear all selections by clicking empty space
-   */
   async clearSelection(): Promise<void> {
     await this.page.mouse.click(50, 50)
   }
 
-  /**
-   * Delete selected Vue nodes using Delete key
-   */
   async deleteSelected(): Promise<void> {
     await this.page.locator('#graph-canvas').focus()
     await this.page.keyboard.press('Delete')
   }
 
-  /**
-   * Select a node by ID and delete it.
-   */
   async deleteNode(nodeId: string): Promise<void> {
     await this.selectNode(nodeId)
     await this.deleteSelected()
   }
 
-  /**
-   * Rename a node via its canvas title editor: double-click the title to
-   * start editing, fill in the new text, then press Enter to commit it
-   * (blurring the input, which is what `EditableText` treats as confirm).
-   *
-   * The `delay` matches the canvas double-clicks elsewhere in this suite: a
-   * zero-delay synthetic dblclick on a canvas surface is a documented flake
-   * source, since the two downs can land inside one frame.
-   */
   async renameNode(nodeId: string, newTitle: string): Promise<void> {
     const title = this.getNodeLocator(nodeId).getByTestId('node-title')
     await title.dblclick({ delay: 5 })
@@ -224,17 +175,11 @@ export class VueNodeHelpers {
     await input.press('Enter')
   }
 
-  /**
-   * Delete selected Vue nodes using Backspace key
-   */
   async deleteSelectedWithBackspace(): Promise<void> {
     await this.page.locator('#graph-canvas').focus()
     await this.page.keyboard.press('Backspace')
   }
 
-  /**
-   * Resolve the data-node-id of the first rendered node matching the title.
-   */
   async getNodeIdByTitle(title: string | RegExp): Promise<string> {
     const node = this.getNodeByTitle(title).first()
     await node.waitFor({ state: 'visible' })
@@ -249,10 +194,6 @@ export class VueNodeHelpers {
     return nodeId
   }
 
-  /**
-   * Return a DOM-focused VueNodeFixture for the first node matching the title.
-   * Resolves the node id up front so subsequent interactions survive title changes.
-   */
   async getFixtureByTitle(title: string | RegExp): Promise<VueNodeFixture> {
     const nodeId = await this.getNodeIdByTitle(title)
     return new VueNodeFixture(this.getNodeLocator(nodeId))
@@ -266,9 +207,6 @@ export class VueNodeHelpers {
     await this.waitForNodes()
   }
 
-  /**
-   * Wait for Vue nodes to be rendered
-   */
   async waitForNodes(): Promise<void> {
     await this.page.waitForFunction(
       () => window.app?.extensionManager && window.app.canvas.graph
@@ -285,9 +223,6 @@ export class VueNodeHelpers {
     }
   }
 
-  /**
-   * Get a specific widget by node title and widget name
-   */
   getWidgetByName(nodeTitle: string, widgetName: string): Locator {
     return this.getNodeByTitle(nodeTitle).getByLabel(widgetName, {
       exact: true
@@ -303,9 +238,6 @@ export class VueNodeHelpers {
     return root.getByTestId(TestIds.widgets.widget).filter({ has: widgetLabel })
   }
 
-  /**
-   * Select an option from a combo widget on a node.
-   */
   async selectComboOption(
     nodeTitle: string,
     widgetName: string,
@@ -317,9 +249,6 @@ export class VueNodeHelpers {
     ).selectOption(optionName)
   }
 
-  /**
-   * Get controls for input number widgets (increment/decrement buttons and input)
-   */
   getInputNumberControls(widget: Locator) {
     return {
       input: widget.locator('input'),
@@ -336,25 +265,14 @@ export class VueNodeHelpers {
     await expect(input).toHaveValue(value)
   }
 
-  /**
-   * Locator for the Enter Subgraph footer button.
-   */
   getSubgraphEnterButton(nodeId?: string): Locator {
     const root = nodeId ? this.getNodeLocator(nodeId) : this.page
     return root.getByTestId(TestIds.widgets.subgraphEnterButton).first()
   }
 
-  /**
-   * Enter the subgraph of a node.
-   * @param nodeId - The ID of the node to enter the subgraph of. If not provided, the first matched subgraph will be entered.
-   */
   async enterSubgraph(nodeId?: string): Promise<void> {
     const editButton = this.getSubgraphEnterButton(nodeId)
 
-    // The footer tab button extends below the node body (visible area),
-    // but its bounding box center overlaps the node body div.
-    // Click at the bottom 25% of the button which is the genuinely visible
-    // and unobstructed area outside the node body boundary.
     const box = await editButton.boundingBox()
     if (!box) {
       throw new Error(

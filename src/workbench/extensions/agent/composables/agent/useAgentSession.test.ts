@@ -212,9 +212,6 @@ function fakeEvents() {
   }
 }
 
-// Mirrors AgentPanelRoot's originWorkflow(): an explicit `null` origin means
-// the send had no origin tab and must resolve to nothing, while an omitted
-// origin falls back to whatever tab is active right now.
 const pathFor = (
   origin: TurnOrigin | undefined,
   activePath: string | undefined
@@ -374,12 +371,6 @@ type SettleCapMailbox = (history: AgentMessages) => void
 const capThread = (index: number) => `cap-thread-${index}`
 const capMessage = (index: number) => `cap-message-${index}`
 
-/**
- * Arms `count` hydrates that never resolve, lets each hand off to a mailbox
- * holding its own terminal frame, and stops every owner. Returns the resolvers
- * so the caller can settle them all at once -- which is the moment the cap can
- * finally evict, since nothing pending is a candidate.
- */
 async function armStoppedCapMailboxes(
   conversation: ReturnType<typeof useAgentConversationStore>,
   count: number
@@ -1048,8 +1039,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.activeTurnId).toBeNull()
   })
 
-  // PM-1776 / PM-1682. (b4) above is the minimize, which abandons the turn
-  // locally while the server keeps running it; this is the reopen.
   it('(b4a) a reopen over a turn the server still runs restores it as live', async () => {
     const conversation = useAgentConversationStore()
     const rest = fakeRest({
@@ -1623,10 +1612,6 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
-  // The other half of (b4a): `subscribe()` runs before the GET resolves, and
-  // the reopen dropped its background turns, so a done arriving in that window
-  // has nowhere to land. Lost, it would leave the restored turn running for
-  // good -- Stop answered 409 and swallowed, Send never offered.
   it('(b4b) a done that lands while the reopen is hydrating still settles the turn', async () => {
     const conversation = useAgentConversationStore()
     let deliverHistory: ((history: AgentMessages) => void) | undefined
@@ -1687,10 +1672,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.liveTurns()).toEqual([])
   })
 
-  // (b4u)'s same-thread sibling. The store deliberately leaves an older stash
-  // routable when a newer turn takes the slot on the thread being displayed, so
-  // the frame has a transport here too -- capturing it defers delivery onto a
-  // drain that a mailbox expiry can cancel outright.
   it('(b4v) routes a terminal frame to a same-thread stash before hydration capture', async () => {
     const conversation = useAgentConversationStore()
     const rest = fakeRest({ getMessages: vi.fn(hangingGetMessages) })
@@ -1711,10 +1692,6 @@ describe('useAgentSession (v1 composition root)', () => {
     ])
   })
 
-  // Reopening over a turn this client never started is the state that buffers a
-  // frame: nothing is live locally, so `ingest` has nowhere to route it. A
-  // local turn would not do -- a stash keeps its transport, and a frame it can
-  // still receive is delivered rather than held ((b4v)).
   it('(b4n) isolates a failed replay frame and still delivers the terminal frame after it', async () => {
     const conversation = useAgentConversationStore()
     let deliverHistory: ((history: AgentMessages) => void) | undefined
@@ -1779,10 +1756,6 @@ describe('useAgentSession (v1 composition root)', () => {
     )
   })
 
-  // A buffered frame defers, it does not disappear: the hydrate that armed the
-  // buffer may never reach its own replay, and the background turn waiting on
-  // that done is the one `resumeBackgroundTurn` would otherwise restore as
-  // permanently running.
   it('(b4c) a superseded hydrate still delivers the done its stashed turn waits on', async () => {
     const conversation = useAgentConversationStore()
     let deliverHistory: ((history: AgentMessages) => void) | undefined
@@ -1801,8 +1774,6 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(thinking('msg-1', 'planning'))
     expect(session.isStreaming.value).toBe(true)
 
-    // Re-selecting the open thread stashes the live turn and starts a hydrate;
-    // New chat abandons that hydrate while its GET is still in flight.
     const reselect = session.loadThread('th-1')
     session.newChat('new_chat_button')
 
@@ -1817,9 +1788,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.isStreaming).toBe(false)
   })
 
-  // A panel can close after the terminal frame was buffered but before its
-  // history request installs a transport. The successor must own that frame:
-  // replaying it during stop has no active turn to settle.
   it('(b4d) hands a buffered done to the successor when the panel closes mid-fetch', async () => {
     const conversation = useAgentConversationStore()
     const rest = fakeRest({
@@ -1918,9 +1886,6 @@ describe('useAgentSession (v1 composition root)', () => {
       session.start()
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledOnce())
 
-      // Past the handoff into the mailbox, then past the mailbox's own TTL --
-      // the GET has still not come back, so there is nothing else left to
-      // settle the turn the transcript is about to report as streaming.
       await vi.advanceTimersByTimeAsync(30_001)
       await vi.advanceTimersByTimeAsync(5 * 60_000 + 1)
       emit(done('msg-1'))
@@ -1960,10 +1925,6 @@ describe('useAgentSession (v1 composition root)', () => {
       session.start()
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledOnce())
 
-      // A second session for the filler loads: `loadGeneration` is per
-      // session, so driving them through this one would supersede th-1's own
-      // hydrate and it would never install the transcript at all. Never
-      // started, so `sessionGeneration` stays with the session under test.
       const filler = useAgentSession({ rest, events: fakeEvents().source })
       const loads = Array.from({ length: 33 }, (_, i) =>
         filler.loadThread(`filler-${i}`)
@@ -2013,9 +1974,6 @@ describe('useAgentSession (v1 composition root)', () => {
       stopping.start()
       await vi.waitFor(() => expect(first.getMessages).toHaveBeenCalledOnce())
 
-      // Into the mailbox, holding a terminal frame, then past the TTL that
-      // its own pending GET makes it skip -- so settling is the only thing
-      // left that can unregister it.
       await vi.advanceTimersByTimeAsync(30_001)
       emit(done('msg-1'))
       await vi.advanceTimersByTimeAsync(5 * 60_000 + 1)
@@ -2024,9 +1982,6 @@ describe('useAgentSession (v1 composition root)', () => {
       deliverFirst([])
       await vi.advanceTimersByTimeAsync(0)
 
-      // The successor restores that same turn as streaming, so the captured
-      // `done` is owed to it -- dropping it is the stranded turn this whole
-      // change is against, and (b4d) states the same invariant.
       const second = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'turn-1', 'go'),
@@ -2053,9 +2008,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  // The other side of (b4q): parking those frames restores the bounds that
-  // were suspended while the GET was outstanding, so the mailbox they wait in
-  // is a bounded one rather than a permanent registration.
   it('(b4r) expires a stopped mailbox on the TTL its settlement re-arms', async () => {
     vi.useFakeTimers()
     try {
@@ -2321,11 +2273,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.activeTurnId).toBeNull()
   })
 
-  // Both halves of the hazard at once, which (b4c)/(b4d) and (b4e) only cover
-  // apart: a stash owns the turn, so the replay is a candidate for buffering
-  // again, and hydrates of that thread are stacked with only the newest
-  // resolving. Nothing bounds the older ones -- `loadThread` discards a stale
-  // response but never aborts its request.
   it('(b4f) delivers a done through stacked hydrates of a stashed turn', async () => {
     const conversation = useAgentConversationStore()
     const deliver: ((history: AgentMessages) => void)[] = []
@@ -2343,8 +2290,6 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('go')
     emit(thinking('msg-1', 'planning'))
 
-    // Each re-select stashes the live turn and stacks another hydrate of the
-    // same thread on the one still fetching.
     const reselects = [
       session.loadThread('th-1'),
       session.loadThread('th-1'),
@@ -2366,11 +2311,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.activeTurnId).toBeNull()
   })
 
-  // Two overlapping hydrates of one thread, which `onSelectHistory` reaches on
-  // a double-click. Both resolution orders assert the same outcome, and that
-  // symmetry is the point: arming moves the superseded buffer's frames, so
-  // neither GET resolving first may change what is replayed. (b4g) below is
-  // what fails if that move degrades to a copy; these two only fail together.
   it.for([
     ['superseded hydrate first', [0, 1]],
     ['newer hydrate first', [1, 0]]
@@ -2424,10 +2364,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
-  // (b4e) cannot see a frame left behind on the superseded buffer: whichever
-  // order it resolves in, the stray replay is either re-buffered and then
-  // dropped past the done, or arrives with nothing to land on. Here the stash
-  // is resumed between the two drains, so the turn is live and accepts it.
   it('(b4g) does not replay a frame the superseding hydrate already took', async () => {
     const deliver: ((history: AgentMessages) => void)[] = []
     const history: AgentMessages = [
@@ -2470,11 +2406,6 @@ describe('useAgentSession (v1 composition root)', () => {
     ).toBe('half ')
   })
 
-  // The mirror of (b4g): there the superseding hydrate drains first, here the
-  // superseded one does, while its replacement is still fetching. Retiring a
-  // thread's registration on that drain takes the live buffer with it, and the
-  // `done` arriving in the window left behind reaches a turn that is stashed
-  // rather than active, so `ingest` drops it -- restoring the turn for good.
   it('(b4h) keeps buffering for a hydrate whose superseded twin drained first', async () => {
     const conversation = useAgentConversationStore()
     const deliver: ((history: AgentMessages) => void)[] = []
@@ -3845,11 +3776,6 @@ describe('useAgentSession (v1 composition root)', () => {
     )
   })
 
-  // A 500 here is ambiguous, not a clean miss: `asks.go` CASes the answer onto
-  // the row and only then tries to wake the turn, reporting 500 for the wake
-  // alone. Re-offering the card would invite the opposite click, which the
-  // server answers by replaying the FIRST selection while the card disappears
-  // as though the new one had landed. So the card is retired, not retried.
   it('retires an approval after an answer failure that may still have landed', async () => {
     const answerAsk = vi
       .fn<AgentRestClient['answerAsk']>()
@@ -3869,8 +3795,6 @@ describe('useAgentSession (v1 composition root)', () => {
       surface: 'agent',
       errorType: 'agent_ask_answer_failed'
     })
-    // Not the raw server string: the user is told the outcome is unknown,
-    // because it is.
     expect(session.notices.value).toEqual([
       { level: 'error', text: expect.not.stringContaining('backend blip') }
     ])
@@ -3882,16 +3806,7 @@ describe('useAgentSession (v1 composition root)', () => {
     ).toBe(false)
   })
 
-  // PM-1658. A live->down socket transition aborts the active turn, which
-  // nulls activeTurnId and disposes the transport, while the turn's parts -- a
-  // pending consent card among them -- stay on screen. Most cases below put
-  // the card in that detached state. Together they hold the whole answer path
-  // to two rules: a click on a rendered card is never a no-op, and nothing
-  // that answers it may leave it on screen with no way to release it.
   describe('answering a consent card', () => {
-    // Comfortably past the composable's answer backoff and the store's
-    // resolution grace, without restating either: a test that pinned the exact
-    // values would fail on a tuning change that broke nothing.
     const PAST_ASK_RESOLUTION_GRACE_MS = 60_000
 
     const parkedOnApproval = async () => {
@@ -3930,11 +3845,6 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     )
 
-    // A socket drop is not the only way to reach the detached state: a turn
-    // COMPLETING gets there too, by agent_message_done -> settleActiveTurn ->
-    // clearActive(), which nulls activeTurnId just the same. One gate, two
-    // triggers — evidence for the second one came from #18834, which pins the
-    // identical symptom with no socket involved.
     it('sends the answer after the turn that raised the card completed', async () => {
       const { session, answerAsk, emit } = await parkedOnApproval()
       emit(done('msg-1'))
@@ -3946,8 +3856,6 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(answerAsk).toHaveBeenCalledWith('th-1', 'turn-1:call-1', {
         selected: ['run']
       })
-      // No transport survives a settled turn, so no resolution frame can land
-      // — the card has to retire on the response instead of waiting for one.
       expect(cardOnScreen()).toBe(false)
     })
 
@@ -4018,9 +3926,6 @@ describe('useAgentSession (v1 composition root)', () => {
 
         await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
-        // Retrying reproduces it, so the card goes -- but it must not go
-        // silently, or its disappearance is indistinguishable from the answer
-        // having landed.
         expect(cardOnScreen()).toBe(false)
         expect(session.notices.value).toHaveLength(1)
         expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
@@ -4030,9 +3935,6 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     )
 
-    // startTurn aborts whatever turn preceded it, so a card left over from the
-    // dropped turn is detached by the NEW turn too — and an ask_resolved frame
-    // routed to the new turn's transport lands on a message with no such card.
     it('dismisses itself when a newer turn has taken over the transport', async () => {
       const postMessage = vi
         .fn<
@@ -4063,10 +3965,6 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.answeringAskIds.value.size).toBe(0)
     })
 
-    // `asks.go` documents 5xx here as the retryable status and re-drives the
-    // STORED selection, so resending the same answer is both what the server
-    // asks for and the only recovery that cannot become a second, contradictory
-    // choice.
     it('re-drives the same selection when the server asks the client to retry', async () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
@@ -4104,9 +4002,6 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
-    // commitAsk arms a grace timer when the turn is still attached, because
-    // the resolution frame is the normal release and can be lost. Nothing else
-    // would ever re-enable the card.
     it('retires a committed answer whose resolution frame never arrives', async () => {
       vi.useFakeTimers()
       try {
@@ -4124,10 +4019,6 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     })
 
-    // The server commits the FIRST answer and takes later ones with 202 while
-    // replaying the stored selection, so another tab can decide this card. The
-    // frame names the winner; a dismissal on someone else's choice must not
-    // read as confirmation of ours.
     it('warns when the resolution names a selection other than the one it sent', async () => {
       const { session, emit } = await parkedOnApproval()
       await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
@@ -4250,10 +4141,6 @@ describe('useAgentSession (v1 composition root)', () => {
       })
     })
 
-    // The resolution frame retires the card on its way through, so by the time
-    // a slow request rejects there is nothing left to warn about — and telling
-    // the user their answer might not have arrived, after the server has said
-    // it resolved, is worse than saying nothing.
     it('stays quiet when a request rejects after the ask was already resolved', async () => {
       const onRequestFailed = vi.fn()
       let reject: ((reason: unknown) => void) | undefined
@@ -4281,8 +4168,6 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(askResolved('msg-1'))
       expect(cardOnScreen()).toBe(false)
 
-      // 400: neither terminal nor retryable, so it reaches the generic catch
-      // immediately rather than being re-driven.
       reject?.(new AgentApiError('bad request', 400, undefined))
 
       expect(await answered).toBe(false)
@@ -4369,10 +4254,6 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(cardOnScreen()).toBe(false)
     })
 
-    // The card lives in the conversation store, which outlives the panel, so
-    // the record of having answered it has to as well. A remount that forgot
-    // would render the surviving card enabled and take a second answer the
-    // server would discard.
     it('keeps a committed answer locked across a panel remount', async () => {
       const { session } = await parkedOnApproval()
       await session.answerAsk('turn-1:call-1', { selected: ['run'] })
@@ -4604,8 +4485,6 @@ describe('useAgentSession (v1 composition root)', () => {
       .fn<
         (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
       >()
-      // A 402 has no standard Retry-After semantics; assert the reason gate,
-      // not merely the header's absence, in case a proxy ever forwards one.
       .mockRejectedValue(admissionError('manual_block', message, 30))
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -4729,12 +4608,6 @@ describe('useAgentSession (v1 composition root)', () => {
     now.mockRestore()
   })
 
-  // PM-1776's other end. Reading `streaming` as live restores a row whose
-  // worker died too, and the server only reclaims those on a boot at least
-  // `staleStreamingCutoff` later -- so the row outlives its process by a long
-  // way. 404 is how the server says the row is an orphan rather than that the
-  // stop landed; ignoring it leaves the indicator up and Stop offered for a
-  // turn no frame will ever settle, which no reopen or refresh escapes.
   it('settles a restored turn the server reports as no longer running', async () => {
     const cancelMessage = vi
       .fn()
@@ -4771,12 +4644,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.activeTurnId).toBeNull()
   })
 
-  // The launch window: `Launch` commits the `streaming` row and then starts
-  // the run from a goroutine, so a Stop that beats it there names a workflow
-  // that does not exist yet and is answered exactly like one that finished.
-  // A turn this client started has its own stream and must survive that --
-  // abandoning it hands the user a thread the server goes on to run and then
-  // answers with 409, which is the state this change exists to remove.
   it('keeps a turn it started when a stop reports the run missing', async () => {
     const cancelMessage = vi
       .fn()
@@ -4800,12 +4667,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(conversation.activeTurnId).toBe('msg-1')
   })
 
-  // The done-before-open ordering, which (b4b) cannot reach because it emits
-  // through a listener already installed. Here the turn ends while this
-  // session's socket is still attaching, so the frame reaches nobody and is
-  // never replayed -- yet the GET, taken at an earlier instant, still reports
-  // `streaming`. Nothing will settle the turn it restores, so the 409 that
-  // Stop earns against the now-terminal row has to be the thing that does.
   it('settles a snapshot-restored turn whose completion was never delivered', async () => {
     const cancelMessage = vi
       .fn()
@@ -4842,11 +4703,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(reopened.notices.value).toHaveLength(0)
   })
 
-  // A snapshot only says how the turn was restored, not that it stayed
-  // stream-less. One frame delivered to it proves this session has a stream
-  // after all, and from then on a stop failure has to leave it alone -- the
-  // stop is awaited while frames keep arriving, so the frame really can land
-  // first. Both statuses, because both retire a snapshot turn.
   it.for([404, 409] as const)(
     'keeps a restored turn a live frame reached when a stop fails with %i',
     async (status) => {
@@ -4930,10 +4786,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
-  // The rejection can outlive the turn it was issued for: the stop is awaited
-  // while frames keep arriving, so by the time a 404 lands the user may have
-  // sent again. Settling whatever is active then would abandon a turn that is
-  // genuinely running -- the very state this change exists to prevent.
   it.for([
     [
       'not running',
@@ -4994,11 +4846,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
-  // The reconciliation GET outlives the turn that asked for it: the restored
-  // turn settles and the user sends again while it is in flight, so the
-  // snapshot it returns describes a turn nobody is showing. Applied anyway it
-  // overwrites the newer transport, and the abort that follows takes the live
-  // turn down with it.
   it('discards a reconciliation snapshot a newer turn has outrun', async () => {
     const streamingHistory: AgentMessages = [
       historyRow(1, 'user', 'turn-1', 'go'),
@@ -5421,10 +5268,6 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   it('(g) a socket blip keeps the turn live and re-checks the server once on the way back up', async () => {
-    // PM-1199 / PM-1200. The server never learns the socket went away: it
-    // keeps running the turn and keeps the row `streaming`. Aborting locally
-    // on `false` therefore strands the user behind a 409 with a reply that
-    // looks finished.
     const rest = fakeRest()
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5452,10 +5295,6 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   it('(g2) an initial onStatus(false) snapshot does not abort a surviving turn', async () => {
-    // agentEventSource.onStatus reports the current socket state synchronously
-    // on subscribe, so the very first callback can be `false` before any real
-    // reconnect transition (e.g. the socket hasn't opened yet). That must not
-    // abort a turn that survived a remount.
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
@@ -5493,11 +5332,6 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
-  // Backend invariant (cloud `newAssistantMessage` + the complete/fail writes):
-  // an assistant row carries content only once it goes terminal, so a live turn
-  // has nothing to re-hydrate from. Keep this row contentless — giving it text
-  // would let a repair that re-hydrates mid-turn pass these, when that repair
-  // blanks the reply on screen.
   const streamingTurnRest = () =>
     fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
@@ -6639,10 +6473,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  // PM-1738. A turn parked on a run approval stays `streaming` for as long as
-  // the user takes to answer, so the drop that swallowed its `agent_ask` frame
-  // leaves the server waiting on a card the panel never drew. Recovery already
-  // polls the row, and the row carries the unanswered ask.
   const PARKED_ASK: NonNullable<AgentMessages[number]['pending_ask']> = {
     message_id: 'msg-1',
     ask_id: 'turn-1:call-1',
@@ -6999,10 +6829,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  // A hydrated turn renders under its user-row turn id but is addressed on
-  // the wire by its assistant row id. If the turn settles during the
-  // late-frame wait, a fresh lookup can only find the wire id, so the
-  // outcome must keep the id its attempt was reported under.
   it.for(['grace elapses', 'panel closes'] as const)(
     'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
     async (ending) => {
@@ -7129,10 +6955,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  // The 409 branch resolves the ask straight on the store, so the ledger only
-  // learns of a hydrated card's ask from `answerAsk` itself. Without that the
-  // next poll, whose row still carries the ask the server has not cleared yet,
-  // would draw the card back over a reply the user had already released.
   it('(g33) answering a hydrated ask keeps a stale poll from drawing it again', async () => {
     vi.useFakeTimers()
     try {
@@ -7500,12 +7322,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(second.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
   })
 
-  // The same lag `(g33)` describes, read from the other side: the server
-  // clears `pending_ask` behind the answer, so a row it has already closed can
-  // still be carrying a spent one. A later row keeps the turn open, so
-  // recovery still polls -- and must take the ask only from the open row, or
-  // the turn's own closed row resurrects a card nobody can answer. The
-  // hydrate path is already gated this way (`applyAssistantRow`).
   it('(g36) a closed row still carrying a spent ask does not restore a card', async () => {
     vi.useFakeTimers()
     try {
@@ -7542,10 +7358,6 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  // A frame published while the first history fetch is still in flight has no
-  // turn in memory to reach: `ingest` drops it. Recovery is the only thing
-  // left that can draw the card, so the drop must not be recorded as a
-  // delivery.
   it('(g34) a frame the store could not route yet is still restored by recovery', async () => {
     vi.useFakeTimers()
     try {
@@ -7556,8 +7368,6 @@ describe('useAgentSession (v1 composition root)', () => {
       let served = 0
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => {
-          // The first response is the one that predates the ask row, so
-          // hydration has nothing to draw the card from.
           if (served++ === 0) {
             await history
             return [historyRow(1, 'user', 'msg-1', 'go'), unparkedRow()]
@@ -7601,10 +7411,6 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(g35) a drop while a hydrate job is polling files the ask as a lost frame', async () => {
     vi.useFakeTimers()
     try {
-      // The row parks only once the socket is down, so the hydrate job's own
-      // polls see nothing and the restore can only come from the reconnect
-      // job that takes it over. Keyed on the drop rather than on a call count
-      // because hydrate and its first poll share the 0ms head of the schedule.
       let parked = false
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
@@ -8114,10 +7920,6 @@ describe('useAgentSession (v1 composition root)', () => {
       session.start()
       status(true)
 
-      // Hydrate and its first recovery poll share the 0ms head of the
-      // schedule, so the restore lands in the same tick as the hydrate that
-      // missed the ask -- and it is filed as the benign publish race, not as
-      // a lost frame, because no socket ever dropped here.
       await vi.advanceTimersByTimeAsync(0)
 
       expect(approvalParts(session)).toHaveLength(1)
@@ -8543,13 +8345,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(vi.mocked(postMessage).mock.calls[0][1]).not.toHaveProperty('draft')
   })
 
-  // PM-1429/PM-1430: an unbound target (a tab with no cloud id yet) must be
-  // flagged as such - and carry its draft, since the server mints a
-  // workflow for it and an empty mint would drop whatever is already on
-  // the tab's canvas. This must hold even once the thread already exists
-  // (started elsewhere, or an earlier turn already exists), not only on the
-  // very first "new" turn - canSendDraft's own threadId==='new' clause would
-  // otherwise drop the draft here.
   it('(h9) an unbound target on an existing thread is flagged unbound and keeps its draft', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-9',
@@ -9261,9 +9056,6 @@ describe('useAgentSession (v1 composition root)', () => {
       rest,
       events: source,
       workflow: {
-        // Mirrors the real deps: honor an explicit origin (resolved
-        // post-prepare) and fall back to whatever tab is active right now
-        // when called with no argument (the pre-await identity capture).
         current: (origin) => {
           const path = pathFor(origin, activePath)
           return path === undefined
@@ -9284,7 +9076,6 @@ describe('useAgentSession (v1 composition root)', () => {
     session.start()
 
     const sendPromise = session.sendMessage('hello')
-    // Simulate the user switching tabs while prepare() is still in flight.
     activePath = 'tab-b'
     releasePrepare()
     await sendPromise
@@ -9334,9 +9125,6 @@ describe('useAgentSession (v1 composition root)', () => {
         },
         adopted: vi.fn(),
         prepare,
-        // The draft is read on the same post-await leg as current()/tabs(), so
-        // it has to honor the same pinned identity or the turn ships one tab's
-        // canvas under another tab's workflow id.
         draft: (origin) => {
           const path = pathFor(origin, activePath)
           return path === undefined
@@ -9374,9 +9162,6 @@ describe('useAgentSession (v1 composition root)', () => {
           releasePrepare = resolve
         })
     )
-    // The panel is detached when the user hits send, so there is no origin
-    // tab: activeWorkflowTurnContext() returns undefined for every lookup
-    // while `detached` holds, exactly like the real deps.
     let detached = true
     let activePath: string | undefined = undefined
     const resolve = (origin: TurnOrigin | undefined) =>
@@ -9409,8 +9194,6 @@ describe('useAgentSession (v1 composition root)', () => {
     session.start()
 
     const sendPromise = session.sendMessage('hello')
-    // The user re-attaches (onSelectTab clears workflowDetached) and selects
-    // tab-b while prepare() is still in flight.
     detached = false
     activePath = 'tab-b'
     releasePrepare()
@@ -9420,11 +9203,9 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(sent).not.toHaveProperty('workflowId')
     expect(sent).not.toHaveProperty('draft')
     expect(sent.tabs?.current_tab).toBeUndefined()
-    // open_tabs is context, not attribution, so it still travels.
     expect(sent.tabs?.open_tabs).toEqual([
       { workflow_id: 'wf-b', name: 'tab-b' }
     ])
-    // The ack echoes wf-b; with no origin tab there is nothing to bind it to.
     expect(adopted).toHaveBeenCalledWith(
       'wf-b',
       undefined,
@@ -9435,12 +9216,6 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   it('(h10) the selection owner is resolved after prepare() and stays with the staged tab through a switch during the hold', async () => {
-    // Two failure modes share this window. Resolving the selection owner
-    // before prepare() sends `selection` without a workflow_id when the tab's
-    // cloud id was still unresolved on mount (QAF-19). Resolving it from the
-    // tab active after the hold attributes the staged nodes to the tab the
-    // user switched to while waiting. The callback runs once, after the
-    // hold, and the send pins both ids to the originating tab.
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
@@ -9477,9 +9252,6 @@ describe('useAgentSession (v1 composition root)', () => {
     })
     session.start()
 
-    // Mirrors AgentPanelRoot: the target is captured when Send is clicked and
-    // its cloud id is looked up lazily, so an id that prepare() resolves is
-    // only visible once the hold has released.
     const stagedTarget = activePath
     const selectionWorkflowId = vi.fn(() =>
       prepared ? idForPath(stagedTarget) : undefined
@@ -9494,9 +9266,6 @@ describe('useAgentSession (v1 composition root)', () => {
     )
     expect(selectionWorkflowId).not.toHaveBeenCalled()
     activePath = 'tab-b'
-    // Drain microtasks while the hold is still up: a resolver queued before
-    // prepare() settles fires here with `prepared` still false, instead of
-    // being masked by releasePrepare() flipping it synchronously.
     await Promise.resolve()
     expect(selectionWorkflowId).not.toHaveBeenCalled()
     releasePrepare()
@@ -9510,12 +9279,6 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   it('(h6) a bind landing in the prepare()/POST window makes an echoed id read as an echo', async () => {
-    // Regression for the r3929083595 race: priorWorkflowId was snapshotted
-    // before prepare(), so a bindWorkflow() landing in that window (a late
-    // agent_active_tab frame, loadThread, an overlapping send) left the guard
-    // comparing the echoed id against a stale pre-turn binding and
-    // re-binding the origin tab to a workflow the mid-turn event had already
-    // bound elsewhere.
     const postMessage = vi.fn<AgentRestClient['postMessage']>(
       () =>
         new Promise<AgentTurnAccepted>((resolve) =>
@@ -9540,12 +9303,9 @@ describe('useAgentSession (v1 composition root)', () => {
     session.start()
 
     const sendPromise = session.sendMessage('hello')
-    // The mid-turn bind establishes the thread's existing workflow while the
-    // POST is in flight; the ack then echoes exactly that id.
     session.bindWorkflow('wf-x')
     await sendPromise
 
-    // An echo of the current binding is not a mint: no re-adoption.
     expect(adopted).not.toHaveBeenCalled()
     expect(session.boundWorkflowId.value).toBe('wf-x')
   })
@@ -9606,11 +9366,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.boundWorkflowId.value).toBeNull()
   })
 
-  // FE-2501: the tab -> workflow binding is persisted, so a workflow the
-  // backend refuses to serve poisons its tab for good - every later turn from
-  // that tab re-posts the same dead id, and a reload re-affirms the binding
-  // from the thread's own workflow pointer. Only the workflow-scoped refusal
-  // releases the binding; the thread-scoped one names a different resource.
   it.for([
     { refusal: 'workflow not found or access denied', released: true },
     { refusal: 'thread not found or access denied', released: false }
@@ -9656,10 +9411,6 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
-  // The refusal names a workflow, so the release must be keyed by that id.
-  // `agent_active_tab`, reference navigation and commitWorkflowTarget all
-  // rebind the same tab path mid-flight without bumping the send generation,
-  // and a path-keyed release would delete whichever binding won that race.
   it('(k3) a late refusal does not disturb a binding the tab was rebound to', async () => {
     const tabPath = 'workflows/portrait.json'
     const bindings = useAgentWorkflowTabBindingStore()
@@ -9688,9 +9439,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(bindings.workflowIdFor(tabPath)).toBe('wf-live')
   })
 
-  // The binding store is page-global and persisted, so it outlives the send
-  // generation. A refusal that lands after newChat()/loadThread() has moved on
-  // must still release, or the dead id survives exactly as before the fix.
   it('(k4) releases the binding even when the send generation moved on', async () => {
     const tabPath = 'workflows/portrait.json'
     const bindings = useAgentWorkflowTabBindingStore()
@@ -9719,8 +9467,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(await session.sendMessage('run it')).toBe(false)
 
     expect(bindings.tabPathFor('wf-dead')).toBeUndefined()
-    // The resolver prefers its name-derived cloud index over the binding
-    // store, so the refused id has to leave that index too.
     expect(disowned).toHaveBeenCalledWith('wf-dead')
   })
 
@@ -10974,11 +10720,6 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.notices.value).toHaveLength(0)
   })
 
-  // PM-1660: the gate has to be taken in sendMessage, before performSend
-  // awaits prepareWorkflow(), and released however the POST settles. Without
-  // these two cases the wiring can be removed or moved into the success branch
-  // with every agent unit suite still green — only the @cloud spec notices,
-  // and only on the success path.
   it.for([
     ['resolves', (resolve: () => void) => resolve()],
     ['rejects', (_resolve: () => void, reject: () => void) => reject()]
@@ -11565,7 +11306,6 @@ describe('app:agent_error telemetry (TEL-8)', () => {
   it('treats an unreadable ack body as an accepted turn', async () => {
     const rest = fakeRest({
       postMessage: vi.fn(async () => {
-        // What a 2xx with an unexpected body raises past `response.ok`.
         return zAgentTurnAccepted.parse({ thread_id: 'th-1' })
       })
     })
@@ -11728,7 +11468,6 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     for (let i = 0; i < 20; i++)
       emit({ type: 'agent_message_done', data: { thread_id: 'th-1' } })
 
-    // The aborted turn, then the idle session the other nineteen arrived into.
     expect(telemetry.trackAgentError).toHaveBeenCalledTimes(2)
   })
 

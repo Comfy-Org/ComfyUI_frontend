@@ -145,7 +145,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 30,
-      animationProgress: 50 // half of 30s = 15s
+      animationProgress: 50
     })
 
     expect(screen.getByText('15.0s / 30.0s')).toBeInTheDocument()
@@ -155,7 +155,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 90,
-      animationProgress: 50 // half of 90s = 45s, total 1:30.0
+      animationProgress: 50
     })
 
     expect(screen.getByText('45.0s / 1:30.0')).toBeInTheDocument()

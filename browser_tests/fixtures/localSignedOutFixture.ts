@@ -9,16 +9,6 @@ const LOCAL_AUTH_BOOT_TIMEOUT = 45_000
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
 
-/**
- * Boots the local (non-Cloud) build as a *signed-out* workspace owner: a
- * real ComfyUI multi-user profile is created (so the app reaches the main
- * UI instead of the profile picker), but Firebase auth is never seeded.
- *
- * `localAuthFixture` covers the opposite case — already signed in via
- * `cloudAuth.mockAuth()`. This fixture is for specs that drive the sign-in
- * dialog's own credential flow (`showSignInDialog()`), where a pre-seeded
- * session would skip the very thing under test.
- */
 export const localSignedOutFixture = base.extend<{ comfyPage: ComfyPage }>({
   comfyPage: async ({ page, request }, use, testInfo) => {
     testInfo.setTimeout(LOCAL_AUTH_BOOT_TIMEOUT)

@@ -200,17 +200,14 @@ end_header
       expect(result!.colors).toBeInstanceOf(Float32Array)
       expect(result!.colors!.length).toBe(6)
 
-      // First vertex position
       expect(result!.positions[0]).toBeCloseTo(1.0)
       expect(result!.positions[1]).toBeCloseTo(2.0)
       expect(result!.positions[2]).toBeCloseTo(3.0)
 
-      // First vertex color (normalized to 0-1)
-      expect(result!.colors![0]).toBeCloseTo(1.0) // 255/255
+      expect(result!.colors![0]).toBeCloseTo(1.0)
       expect(result!.colors![1]).toBeCloseTo(128 / 255)
       expect(result!.colors![2]).toBeCloseTo(0.0)
 
-      // Second vertex color
       expect(result!.colors![3]).toBeCloseTo(0.0)
       expect(result!.colors![4]).toBeCloseTo(1.0)
       expect(result!.colors![5]).toBeCloseTo(128 / 255)
@@ -468,7 +465,6 @@ end_header
       const result = parseASCIIPLY(buffer)
 
       expect(result).not.toBeNull()
-      // hasColor is true but green/blue indices are -1, so colors won't be parsed
       expect(result!.positions[0]).toBeCloseTo(1.0)
     })
 

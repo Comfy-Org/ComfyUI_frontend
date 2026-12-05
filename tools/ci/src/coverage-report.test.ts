@@ -30,9 +30,6 @@ function render(
   }
   try {
     const result = spawnSync(TSX, [SCRIPT, lcov], { encoding: 'utf8' })
-    // unified-report.ts runs this through execFileSync, which throws on a
-    // nonzero exit and degrades the PR comment to a render failure. Returning
-    // stdout regardless would let a case pass on output the report never got.
     if (result.status !== 0) {
       throw new Error(
         `coverage-report.ts exited ${result.status}: ${result.stderr}`
@@ -58,8 +55,6 @@ describe('coverage-report shard banner', () => {
     )
   })
 
-  // The totals may well be fine - a red matrix just cannot prove it. That
-  // earns a note, not a warning.
   it('notes an unverified merge when the matrix did not pass', () => {
     const output = render({ complete: false })
 
@@ -78,8 +73,6 @@ describe('coverage-report shard banner', () => {
     expect(output).toContain('could not be verified')
   })
 
-  // A sidecar that exists but cannot be parsed proves nothing, so it has to
-  // read as unknown rather than throwing and taking the PR comment with it.
   it('notes that completeness is unknown when metadata is malformed', () => {
     const output = render('{ truncated')
 

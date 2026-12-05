@@ -16,12 +16,6 @@ interface AutoPanOptions {
   onPan: (canvasDeltaX: number, canvasDeltaY: number) => void
 }
 
-/**
- * Calculates the pan speed for a single axis based on distance from the edge.
- * Returns negative speed for left/top edges, positive for right/bottom edges,
- * or 0 if the pointer is not near any edge. Pans at max speed when the
- * pointer is outside the bounds (e.g. dragged outside the window).
- */
 export function calculateEdgePanSpeed(
   pointerPos: number,
   minBound: number,

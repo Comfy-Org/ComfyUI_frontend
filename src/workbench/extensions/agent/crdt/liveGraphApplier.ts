@@ -85,12 +85,6 @@ import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export type NodeChange = 'add' | 'update' | 'delete'
 
-/**
- * What one delivered document frame touched, as collected from Y observers.
- * Ids are document keys (strings); the applier resolves them against the live
- * graph.
- */
-
 type InteriorChanges = ReadonlyMap<
   string,
   ReadonlyMap<string, ReadonlySet<string> | 'all'>
@@ -98,9 +92,7 @@ type InteriorChanges = ReadonlyMap<
 
 export interface FrameChanges {
   nodes: ReadonlyMap<string, NodeChange>
-  /** Widget names edited per node, or `'all'` when the storage was replaced. */
   widgets: ReadonlyMap<string, ReadonlySet<string> | 'all'>
-  /** Synced node-map keys edited per node. */
   resyncNodes: ReadonlyMap<string, ReadonlySet<string>>
   links: ReadonlySet<string>
 
@@ -108,7 +100,6 @@ export interface FrameChanges {
 
   interiorDefinitions?: ReadonlySet<string>
 
-  /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
 }
 
@@ -121,14 +112,8 @@ export interface RemoteApplyContext {
 export interface LiveGraphApplierDeps {
   getGraph(): LGraph | null
   getCanvas?(): LGraphCanvas | null | undefined
-  /** Scopes layout provenance to the remote actor while `fn` writes. */
   withRemoteActor?<T>(actor: string, fn: () => T): T
   viewportBounds?(): PlacementRect | null
-  /**
-   * True when a local write to the widget register is still in flight and
-   * `docValue` is not it; the frame's value is then left unapplied so the
-   * register is not rewound under the edit.
-   */
   holdsLocalWrite?(nodeId: string, widget: string, docValue: unknown): boolean
 }
 
@@ -137,18 +122,8 @@ export interface ApplyResult {
   failureCount: number
 }
 
-/**
- * `merge` applies one frame's changes on top of the live graph. `replace`
- * applies the first frame of a new document lineage: the document is the
- * whole graph, so live nodes and links it does not hold are removed.
- */
 export type ApplyMode = 'merge' | 'replace'
 
-/**
- * Node-map keys mirrored onto a live node when the document edits them.
- * Structural keys (`inputs`, `outputs`, `pos`, `size`, widget storage) are
- * excluded: slots follow links, layout stays local.
- */
 export const SYNCED_NODE_FIELDS: ReadonlySet<string> = new Set([
   'title',
   'mode',
@@ -202,21 +177,11 @@ function plain(value: unknown): unknown {
   return structuredClone(value)
 }
 
-/**
- * `flags.ghost` marks a node the user is still placing; the snapshot minted
- * while placement is live carries it, but the flag is local interaction
- * state, never document state.
- */
 function syncedFlags(flags: INodeFlags | undefined): INodeFlags {
   const { ghost: _ghost, ...rest } = flags ?? {}
   return rest
 }
 
-/**
- * A slot type is a name, a numeric type id, or a combo's option list. The
- * option list can be empty (a forced combo input whose options are all
- * gone); the workflow loader accepts that, so the agent canvas does too.
- */
 const zDocSlot = z
   .object({
     name: z.string(),
@@ -235,14 +200,6 @@ const zNodeProperty = z.union([
   z.null()
 ])
 
-/**
- * The shape a document node must have before it can configure a live node.
- * Agent-minted nodes are sparse, so geometry and mode fall back to defaults;
- * slot and property shapes are enforced because `LGraphNode.configure` maps
- * over them without checking. Slot link references are not validated because
- * `detachSerialisedLinks` discards them; links come from the links map.
- * Widget values live in the node's `widgets` map, never in `widgets_values`.
- */
 const zDocNodeFields = zComfyNode
   .partial({ pos: true, size: true, flags: true, order: true, mode: true })
   .omit({ widgets_values: true })
@@ -258,10 +215,6 @@ const zDocNodeFields = zComfyNode
 
 const zDocGroup = zGroup.extend({ id: z.unknown().optional() })
 
-/**
- * The `meta.groups` records that configure a canvas group, keyed by id; a
- * record without a usable id is keyed by a hash of its content.
- */
 export function readDocGroups(groups: unknown): Map<string, ISerialisedGroup> {
   const parsed = new Map<string, ISerialisedGroup>()
   if (!Array.isArray(groups)) return parsed
@@ -310,10 +263,6 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/**
- * Only the actor's kind is reported: the segments after it in
- * `agent:<thread>:<turn>` and `human:<user>:<tab>` identify a user.
- */
 type ActorKind = 'agent' | 'human' | 'unknown'
 type NodeProducer =
   | { origin: 'operation'; actorKind: ActorKind; opId: string; version: number }
@@ -448,7 +397,6 @@ function boundedContext(
   return replaceDiagnosticStrings(context, truncated)
 }
 
-/** `absent` when the path's own key is missing, so it is not read as `undefined`. */
 function shapeAtPath(root: unknown, path: readonly PropertyKey[]): string {
   let cursor: unknown = root
   for (const [depth, key] of path.entries()) {
@@ -619,7 +567,6 @@ function readDocLink(doc: Y.Doc, key: string): DocLink | null {
   }
 }
 
-/** `[id, origin, originSlot, target, targetSlot, type]` with both endpoints present and integer slots. */
 function isLinkTuple(tuple: unknown, id: LinkId): tuple is readonly unknown[] {
   if (!Array.isArray(tuple) || tuple.length < 5) return false
   const [tupleId, origin, originSlot, target, targetSlot] = tuple
@@ -632,11 +579,6 @@ function isLinkTuple(tuple: unknown, id: LinkId): tuple is readonly unknown[] {
   )
 }
 
-/**
- * A document node's slot names in document order (an unnamed slot record is
- * `undefined` at its position), or null when the document has no such node
- * or no slot list for it.
- */
 export function readDocSlotNames(
   doc: Y.Doc,
   nodeId: string,
@@ -663,7 +605,6 @@ function readDocSlotName(
   return readDocSlotNames(doc, nodeId, kind)?.[slot]
 }
 
-/** The document's value for a node's named widget, or undefined when it holds none. */
 export function readDocWidgetValue(
   doc: Y.Doc,
   nodeId: string,
@@ -953,7 +894,6 @@ function documentWidget(
   )
 }
 
-/** The live widget an overflow alias addresses, if the node has that position. */
 function overflowWidget(
   node: LGraphNode,
   name: string
@@ -964,12 +904,6 @@ function overflowWidget(
     : serializableWidgets(node).at(overflowIndex)
 }
 
-/**
- * Whether `name` is an overflow alias for a position the document also
- * addresses by the live widget's real name; the named entry wins. Judged
- * against the node's whole document map so an alias-only partial frame cannot
- * overwrite the named value.
- */
 function supersededOverflowAlias(
   node: LGraphNode,
   name: string,
@@ -1041,12 +975,6 @@ function deferredRowCounts(
   )
 }
 
-/**
- * Document entries for widgets that only exist after `configure`: aliases past
- * the constructed list, and names the constructor did not build but the node
- * now serializes. `constructed` is the serializable list from before
- * `configure`; a name that still matches nothing is dropped without a report.
- */
 function mountedWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
@@ -1071,12 +999,6 @@ function mountedWidgetValues(
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
 }
 
-/**
- * The document stores an ordinary node's widget values by name; `configure`
- * restores them positionally over the node's serializable widgets, so project
- * the named map into that order, keeping the constructor default for any
- * widget the document does not mention.
- */
 function positionalWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
@@ -1117,11 +1039,6 @@ function isUnregisteredPlaceholder(node: LGraphNode): boolean {
   )
 }
 
-/**
- * Shells `missingNode` stood up because construction failed. A successfully
- * constructed node with execution errors also sets `has_errors`, but only a
- * shell stands in for an edit the live graph never actually applied.
- */
 const constructorFallbackShells = new WeakSet<LGraphNode>()
 const missingNodePlaceholders = new WeakSet<LGraphNode>()
 
@@ -1153,13 +1070,6 @@ function missingNode(
   return node
 }
 
-/**
- * A document may carry a size smaller than the node's widgets need (or none
- * at all). Every human path — `loadGraphData`, which the undo stack restores
- * through, and interactive resize — floors the size at `computeSize()`, so a
- * node born below that floor snapshots at one size and restores at another,
- * which the change tracker then records as a fresh edit.
- */
 function floorSizeToContent(node: LGraphNode): void {
   const [minWidth, minHeight] = node.computeSize()
   const [width, height] = node.size
@@ -1196,7 +1106,6 @@ export class LiveGraphApplier {
     this.deps = deps
   }
 
-  /** Applies the collected changes of one delivered frame to the live graph. */
   applyChanges(
     doc: Y.Doc,
     changes: FrameChanges,
@@ -1989,12 +1898,6 @@ export class LiveGraphApplier {
     }
   }
 
-  /**
-   * `options.documentWidgets` is the node's whole document map. It differs
-   * from `widgets` on partial frames, where alias precedence still depends on
-   * every key. Creation can suppress reports for unmatched names while still
-   * reporting unresolved overflow aliases.
-   */
   private applyWidgets(
     node: LGraphNode,
     widgets: DocNode['widgets'],
@@ -2596,19 +2499,11 @@ function toPlacementRect([x, y, width, height]: ReadOnlyRect): PlacementRect {
   return { x, y, width, height }
 }
 
-/** True once a frame has measured the node; until then its bounds are zero. */
 function isRendered(node: LGraphNode): boolean {
   const [, , width, height] = node.boundingRect
   return width > 0 || height > 0
 }
 
-/**
- * The bounds the next frame will give a node that has not been drawn yet,
- * measured the way LiteGraph does it, including a collapsed node's title width.
- * `measure()` caches the collapsed width the node renders at; that cache is
- * left for the next frame to write, because without a canvas context it would
- * be written as zero.
- */
 function pendingBounds(
   node: LGraphNode,
   ctx: CanvasRenderingContext2D | undefined
@@ -2652,16 +2547,8 @@ function isLinkPresent(
   )
 }
 
-/** Rank of a not-yet-mounted document name; past every live/overflow position. */
 const MOUNTED_LAST = Number.MAX_SAFE_INTEGER
 
-/**
- * Apply order for a document widget map: live widgets in their positional
- * order, then overflow aliases by position, then names no widget carries yet.
- * The live order keeps a selector ahead of children it may rebuild. Unresolved
- * entries are retried after each round, so selectors can mount widgets at any
- * depth.
- */
 function widgetEntryRank(node: LGraphNode, name: string): number {
   const live = node.widgets ?? []
   const liveIndex = live.findIndex((widget) => widget.name === name)
@@ -2718,11 +2605,6 @@ function restoreWidgetRecord(
   })
 }
 
-/**
- * Whether the changed-name set covers this document key, either directly or
- * through the live widget an overflow alias resolves to (rejected-op name sets
- * carry the widget's real name).
- */
 function changed(
   node: LGraphNode,
   name: string,
@@ -2789,7 +2671,6 @@ function promotedInputKeys(node: LGraphNode): string[] {
   )
 }
 
-/** Host widget values by promoted-input name; a positional list is read in promoted-input order. */
 function hostWidgetEntries(
   promoted: readonly INodeInputSlot[],
   widgets: DocNode['widgets']
@@ -2884,11 +2765,6 @@ function applyAppearance(
   }
 }
 
-/**
- * Root ids the document owns. Definitions register before the frame's root
- * nodes and links exist live, so id deduplication has to be told about them
- * or it hands a definition interior an id the root graph is about to need.
- */
 function docRootIds(doc: Y.Doc): { nodeIds: NodeId[]; linkIds: number[] } {
   const nodeIds: NodeId[] = []
   nodesMap(doc).forEach((_, id) => nodeIds.push(toNodeId(id)))
@@ -2938,11 +2814,6 @@ function tryCreateSubgraphs(
   }
 }
 
-/**
- * Definitions carry interior widget values by name
- * (`widgets_values_named`); `configure` only reads them while the
- * `namedValuesRestore` flag is set, so set it for the definition alone.
- */
 function withNamedValuesRestore<T>(fn: () => T): T {
   const previous = LiteGraph.namedValuesRestore
   LiteGraph.namedValuesRestore = true

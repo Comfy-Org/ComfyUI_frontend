@@ -8,7 +8,6 @@ export const MEDIA_ASSET_VIEW_MODE = {
   ...MEDIA_ASSET_GRID_MODE
 } as const
 
-// TODO: Introduce a shared ValueOf<T> for object-value unions across the codebase.
 export type MediaAssetGridMode =
   (typeof MEDIA_ASSET_GRID_MODE)[keyof typeof MEDIA_ASSET_GRID_MODE]
 

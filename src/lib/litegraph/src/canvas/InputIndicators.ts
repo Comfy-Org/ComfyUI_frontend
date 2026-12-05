@@ -15,7 +15,6 @@ import { isMiddleButtonHeld } from '@/base/pointerUtils'
  * ```
  */
 export class InputIndicators implements Disposable {
-  // #region config
   radius = 8
   startAngle = 0
   endAngle = Math.PI * 2
@@ -25,9 +24,7 @@ export class InputIndicators implements Disposable {
   colour2 = '#00ff7c'
   colour3 = '#dea7ff'
   fontString = 'bold 12px Inter, sans-serif'
-  // #endregion
 
-  // #region state
   enabled: boolean = true
 
   shiftDown: boolean = false
@@ -41,7 +38,6 @@ export class InputIndicators implements Disposable {
 
   x: number = 0
   y: number = 0
-  // #endregion
 
   controller?: AbortController
 

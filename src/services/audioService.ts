@@ -61,7 +61,6 @@ export const useAudioService = () => {
   }
 
   return {
-    // Methods
     convertBlobToFileAndSubmit,
     registerWavEncoder,
     stopAllTracks

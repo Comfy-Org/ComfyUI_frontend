@@ -8,7 +8,6 @@ export type SubscriptionPaymentRecovery = z.infer<
   typeof zSubscriptionPaymentRecovery
 >
 
-/** How the signup operation lets the customer pay: loading until read, unavailable when the read failed or serves no way to pay here. */
 export type RecoveryPaymentPage =
   | { readonly kind: 'loading' }
   | { readonly kind: 'hostedPage' }
@@ -27,7 +26,6 @@ export interface PlanNotStartedFacts {
   readonly paymentPage: RecoveryPaymentPage
 }
 
-/** The Billing-tab banner for a served unfinished first plan payment, once its operation is read; Cloud only. */
 export function planNotStartedBannerFor({
   isCloud,
   recovery,

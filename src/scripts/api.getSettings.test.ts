@@ -11,14 +11,6 @@ describe('api.getSettings', () => {
     await expect(api.getSettings()).resolves.toEqual(settings)
   })
 
-  // HTTP/2 carries no reason phrase, so `statusText` is empty on every real
-  // cloud response. An error built from it alone reaches Sentry as the
-  // untitled "Error: No error message" group — the largest user-facing group
-  // on cloud-frontend-prod — so the message must not depend on it.
-  // The reason phrase in the second row is deliberately NOT `Unauthorized`.
-  // That is also the fallback, so a row using it cannot tell "the phrase the
-  // protocol supplied was used" from "the fallback was used" — both branches
-  // produce the same string and the row passes either way.
   it.for([
     {
       name: 'HTTP/2, no reason phrase',

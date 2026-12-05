@@ -9,21 +9,6 @@ import {
   inputSpecTree
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
 
-/**
- * Select DynamicCombo options so that `node` exposes a socket of `wantedType`.
- *
- * Node search reports the union of every DynamicCombo option's input types, so
- * a node can be offered for a link type whose socket only exists under an
- * option the node was not created with.
- *
- * Only reports success once the socket actually exists. A combo option's types
- * include types reachable through a *nested* combo, which selecting the outer
- * option alone does not materialize, so the result is verified rather than
- * assumed; any selection made while failing is rolled back so a failed reveal
- * leaves the node exactly as it was.
- *
- * @returns whether the node now exposes `wantedType`
- */
 export function revealDynamicInputSlot(
   node: LGraphNode,
   wantedType: string

@@ -118,9 +118,6 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
     )
   })
 
-  /**
-   * https://github.com/Comfy-Org/ComfyUI_frontend/issues/98
-   */
   test('Paste in text area with node previously copied', async ({
     comfyPage
   }) => {
@@ -272,7 +269,6 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
       await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler')
       await comfyPage.expectNodeCount(2)
 
-      // Step 1: Copy a KSampler node with Ctrl+C and paste with Ctrl+V
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
       await ksamplerNodes[0].copy()
@@ -283,7 +279,6 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
       await comfyPage.clipboard.paste()
       await comfyPage.expectNodeCount(3)
 
-      // Step 2: Paste image onto selected LoadImage node
       const loadImageNodes =
         await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
       await loadImageNodes[0].click('title')
@@ -305,7 +300,6 @@ test.describe('Copy Paste', { tag: ['@screenshot', '@workflow'] }, () => {
         .toContain('image32x32')
       await comfyPage.expectNodeCount(3)
 
-      // Step 3: Click empty canvas area, paste image → creates new LoadImage
       await comfyPage.canvas.click({
         position: DefaultGraphPositions.emptyCanvasClick
       })

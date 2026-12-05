@@ -1,11 +1,4 @@
 // oxlint-disable no-empty-pattern
-/**
- * Vitest Fixtures for Subgraph Testing
- *
- * This file provides reusable Vitest fixtures that other developers can use
- * in their test files. Each fixture provides a clean, pre-configured subgraph
- * setup for different testing scenarios.
- */
 import type {
   LGraph,
   Subgraph,
@@ -35,45 +28,26 @@ import {
 import type { EventCapture } from './subgraphHelpers'
 
 interface SubgraphFixtures {
-  /** A minimal subgraph with no inputs, outputs, or nodes */
   emptySubgraph: Subgraph
 
-  /** A simple subgraph with 1 input and 1 output */
   simpleSubgraph: Subgraph
 
-  /** A complex subgraph with multiple inputs, outputs, and internal nodes */
   complexSubgraph: Subgraph
 
-  /** A nested subgraph structure (3 levels deep) */
   nestedSubgraph: ReturnType<typeof createNestedSubgraphs>
 
-  /** A subgraph with its corresponding SubgraphNode instance */
   subgraphWithNode: {
     subgraph: Subgraph
     subgraphNode: SubgraphNode
     parentGraph: LGraph
   }
 
-  /** Event capture system for testing subgraph events */
   eventCapture: {
     subgraph: Subgraph
     capture: EventCapture<SubgraphEventMap>
   }
 }
 
-/**
- * Extended test with subgraph fixtures.
- * Use this instead of the base `test` for subgraph testing.
- * @example
- * ```typescript
- * import { subgraphTest } from "./fixtures/subgraphFixtures"
- *
- * subgraphTest("should handle simple operations", ({ simpleSubgraph }) => {
- *   expect(simpleSubgraph.inputs.length).toBe(1)
- *   expect(simpleSubgraph.outputs.length).toBe(1)
- * })
- * ```
- */
 export const subgraphTest = test.extend<SubgraphFixtures>({
   emptySubgraph: async ({}, use) => {
     const subgraph = createTestSubgraph({

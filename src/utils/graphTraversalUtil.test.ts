@@ -48,7 +48,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { createMockLGraphNode } from './__tests__/litegraphTestUtils'
 
-// Mock node factory
 function createMockNode(
   id: string | number,
   options: {
@@ -69,7 +68,6 @@ function createMockNode(
   return node
 }
 
-// Mock graph factory
 const ROOT_GRAPH_ID = '00000000-0000-4000-8000-0000000000ff'
 
 function createMockGraph(nodes: LGraphNode[]): LGraph {
@@ -82,7 +80,6 @@ function createMockGraph(nodes: LGraphNode[]): LGraph {
   } satisfies Partial<LGraph> as LGraph
 }
 
-// Mock subgraph factory
 function createMockSubgraph(
   id: string,
   nodes: LGraphNode[],
@@ -267,7 +264,7 @@ describe('graphTraversalUtil', () => {
 
         const node1 = createMockNode(1, { callback: callback1 })
         const node2 = createMockNode(2, { callback: callback2 })
-        const node3 = createMockNode(3) // No callback
+        const node3 = createMockNode(3)
 
         const graph = createMockGraph([node1, node2, node3])
 
@@ -282,11 +279,9 @@ describe('graphTraversalUtil', () => {
         const callback2 = vi.fn()
         const callback3 = vi.fn()
 
-        // Create a subgraph with one node
         const subNode = createMockNode(100, { callback: callback3 })
         const subgraph = createMockSubgraph('sub-uuid', [subNode])
 
-        // Create main graph with two nodes, one being a subgraph
         const node1 = createMockNode(1, { callback: callback1 })
         const node2 = createMockNode(2, {
           isSubgraph: true,
@@ -306,7 +301,6 @@ describe('graphTraversalUtil', () => {
       it('should handle nested subgraphs', () => {
         const callbacks = [vi.fn(), vi.fn(), vi.fn(), vi.fn()]
 
-        // Create deeply nested structure
         const deepNode = createMockNode(300, { callback: callbacks[3] })
         const deepSubgraph = createMockSubgraph('deep-uuid', [deepNode])
 
@@ -556,7 +550,6 @@ describe('graphTraversalUtil', () => {
         const nodes = [createMockNode(1), createMockNode(2), createMockNode(3)]
         const graph = createMockGraph(nodes)
 
-        // Add a title property to each node
         forEachNode(graph, (node) => {
           node.title = `Node ${node.id}`
         })
@@ -787,7 +780,6 @@ describe('graphTraversalUtil', () => {
           createMockNode('456', { isSubgraph: true, subgraph })
         ])
 
-        // Wrong path - node 123 doesn't exist
         const found = getNodeByExecutionId(graph, '123:789')
         expect(found).toBeNull()
       })
@@ -846,14 +838,11 @@ describe('graphTraversalUtil', () => {
 
         const rootGraph = createMockGraph([topNode])
 
-        // set up parent graphs
         ;(midSubgraph as Subgraph & { rootGraph: LGraph }).rootGraph = rootGraph
         ;(
           deepSubgraph as Subgraph & { rootGraph: LGraph | Subgraph }
         ).rootGraph = midSubgraph
 
-        // also need a way for nodes to point to their parent graphs
-        // assuming node.graph === graph
         targetNode.graph = deepSubgraph
         midNode.graph = midSubgraph
         topNode.graph = rootGraph
@@ -915,9 +904,6 @@ describe('graphTraversalUtil', () => {
       })
 
       it('works when node is detached (node.graph = null)', () => {
-        // This is the primary use case — onNodeRemoved fires after
-        // LiteGraph nulls node.graph, but the hook closure still has
-        // the local graph instance, which is enough.
         const interior = createMockNode('63')
         const subgraph = createMockSubgraph('sub-uuid', [interior])
         const subgraphNode = createMockNode('65', {
@@ -961,7 +947,6 @@ describe('graphTraversalUtil', () => {
           isSubgraph: true,
           subgraph
         })
-        // container mode defaults to ALWAYS (active)
         const rootGraph = createMockGraph([container])
 
         expect(isAncestorPathActive(rootGraph, '65:63')).toBe(true)
@@ -1002,7 +987,6 @@ describe('graphTraversalUtil', () => {
 
       it('returns true when ancestor node cannot be resolved (defensive)', () => {
         const rootGraph = createMockGraph([])
-        // Unknown ancestor ID "99" — not found, treated as active.
         expect(isAncestorPathActive(rootGraph, '99:63')).toBe(true)
       })
 
@@ -1068,9 +1052,6 @@ describe('graphTraversalUtil', () => {
       })
 
       it('drops confirmed missing candidates whose ancestor is bypassed (cloud .then race)', () => {
-        // Mirrors the reopen gap: pipeline-start filter passed, then
-        // the user bypassed the container during verification, and the
-        // async resolver must not resurface the candidate.
         const rootGraph = makeBypassedContainer('63')
         expect(
           isMissingCandidateActive(rootGraph, {
@@ -1158,11 +1139,6 @@ describe('graphTraversalUtil', () => {
       })
 
       it('regression: keeps a root-level node id whole when it carries a colon that is not a subgraph-scope prefix (PM-1580)', () => {
-        // comfy-multi-player's insert_workflow remaps every inserted node's
-        // id to a derived string with colons unrelated to subgraph scoping
-        // (insert:<opId>:root:node:<originalId>). Neither branch below has a
-        // live node to resolve, so this exercises the same
-        // `createLeafNodeExecutionId` fallback both take.
         const graph = createMockGraph([])
         const rawId = 'insert:abc123:root:node:5'
         const execId = executionIdFromState(graph, {
@@ -1214,9 +1190,6 @@ describe('graphTraversalUtil', () => {
       })
 
       it('regression: resolves a non-null locator id for a root-level id carrying a colon that is not a subgraph-scope prefix (PM-1580)', () => {
-        // comfy-multi-player's insert_workflow remaps every inserted node's
-        // id to a derived string with colons unrelated to subgraph scoping
-        // (insert:<opId>:root:node:<originalId>).
         const rawId = 'insert:abc123:root:node:5'
         const locatorId = locatorIdFromState(
           { id: toNodeId(rawId), graphId: ROOT_GRAPH_ID },
@@ -1512,7 +1485,7 @@ describe('graphTraversalUtil', () => {
           initialContext: 'root'
         })
 
-        expect(visited).toEqual(['3:root', '2:root', '1:root']) // DFS processes in LIFO order
+        expect(visited).toEqual(['3:root', '2:root', '1:root'])
       })
 
       it('should traverse into subgraphs when expandSubgraphs is true', () => {
@@ -1532,7 +1505,7 @@ describe('graphTraversalUtil', () => {
           initialContext: 0
         })
 
-        expect(visited).toEqual(['2:0', 'sub1:1', '1:0']) // DFS: last node first, then its children
+        expect(visited).toEqual(['2:0', 'sub1:1', '1:0'])
       })
 
       it('should skip subgraphs when expandSubgraphs is false', () => {
@@ -1555,7 +1528,7 @@ describe('graphTraversalUtil', () => {
           expandSubgraphs: false
         })
 
-        expect(visited).toEqual(['2', '1']) // DFS processes in LIFO order
+        expect(visited).toEqual(['2', '1'])
         expect(contexts).toEqual([null, null])
         expect(visited).not.toContain('sub1')
       })
@@ -1603,7 +1576,7 @@ describe('graphTraversalUtil', () => {
           initialContext: null
         })
 
-        expect(results).toEqual(['node-3', 'node-2', 'node-1']) // DFS processes in LIFO order
+        expect(results).toEqual(['node-3', 'node-2', 'node-1'])
       })
 
       it('should filter out null results', () => {
@@ -1619,7 +1592,7 @@ describe('graphTraversalUtil', () => {
           initialContext: null
         })
 
-        expect(results).toEqual(['node-3', 'node-2']) // DFS processes in LIFO order, node-1 filtered out
+        expect(results).toEqual(['node-3', 'node-2'])
       })
 
       it('should collect from subgraphs with context', () => {
@@ -1637,12 +1610,7 @@ describe('graphTraversalUtil', () => {
           expandSubgraphs: true
         })
 
-        expect(results).toEqual([
-          'node-2',
-          'node-2-10', // Actually processes in original order within subgraph
-          'node-2-11',
-          'node-1'
-        ])
+        expect(results).toEqual(['node-2', 'node-2-10', 'node-2-11', 'node-1'])
       })
 
       it('should not expand subgraphs when expandSubgraphs is false', () => {
@@ -1660,7 +1628,7 @@ describe('graphTraversalUtil', () => {
           expandSubgraphs: false
         })
 
-        expect(results).toEqual(['2', '1']) // DFS processes in LIFO order
+        expect(results).toEqual(['2', '1'])
       })
     })
 
@@ -1673,7 +1641,7 @@ describe('graphTraversalUtil', () => {
 
         const executionIds = getExecutionIdsForSelectedNodes(graph.nodes)
 
-        expect(executionIds).toEqual(['789', '456', '123']) // DFS processes in LIFO order
+        expect(executionIds).toEqual(['789', '456', '123'])
       })
 
       it('should keep a colon-bearing root node ID whole', () => {
@@ -1694,7 +1662,7 @@ describe('graphTraversalUtil', () => {
 
         const executionIds = getExecutionIdsForSelectedNodes(graph.nodes)
 
-        expect(executionIds).toEqual(['2', '2:10', '2:11', '1']) // DFS: node 2 first, then its children
+        expect(executionIds).toEqual(['2', '2:10', '2:11', '1'])
       })
 
       it('should handle deeply nested subgraphs correctly', () => {
@@ -1730,13 +1698,7 @@ describe('graphTraversalUtil', () => {
 
         const executionIds = getExecutionIdsForSelectedNodes(graph.nodes)
 
-        expect(executionIds).toEqual([
-          '3',
-          '2',
-          '2:100', // Subgraph children in original order
-          '2:101',
-          '1'
-        ])
+        expect(executionIds).toEqual(['3', '2', '2:100', '2:101', '1'])
       })
 
       it('should handle empty selection', () => {
@@ -1759,7 +1721,6 @@ describe('graphTraversalUtil', () => {
       })
 
       it('should handle nodes with very long execution paths', () => {
-        // Create a chain of 10 nested subgraphs
         let currentSubgraph = createMockSubgraph('deep-10', [
           createMockNode('10')
         ])
@@ -1787,15 +1748,14 @@ describe('graphTraversalUtil', () => {
       })
 
       it('should handle duplicate node IDs in different subgraphs', () => {
-        // Create two subgraphs with nodes that have the same IDs
         const subgraph1 = createMockSubgraph('sub1-uuid', [
           createMockNode('100'),
           createMockNode('101')
         ])
 
         const subgraph2 = createMockSubgraph('sub2-uuid', [
-          createMockNode('100'), // Same ID as in subgraph1
-          createMockNode('101') // Same ID as in subgraph1
+          createMockNode('100'),
+          createMockNode('101')
         ])
 
         const graph = createMockGraph([])
@@ -1815,7 +1775,6 @@ describe('graphTraversalUtil', () => {
       })
 
       it('should handle subgraphs with many children efficiently', () => {
-        // Create a subgraph with 100 nodes
         const manyNodes = []
         for (let i = 0; i < 100; i++) {
           manyNodes.push(createMockNode(`child-${i}`))
@@ -1835,14 +1794,12 @@ describe('graphTraversalUtil', () => {
 
         expect(executionIds).toHaveLength(101)
         expect(executionIds[0]).toBe('parent')
-        expect(executionIds[100]).toBe('parent:child-99') // Due to backward iteration optimization
+        expect(executionIds[100]).toBe('parent:child-99')
 
-        // Should complete quickly even with many nodes
         expect(duration).toBeLessThan(50)
       })
 
       it('should handle selection of nodes at different depths', () => {
-        // Create a complex nested structure
         const deepNode = createMockNode('300')
         const deepSubgraph = createMockSubgraph('deep-uuid', [deepNode])
 
@@ -1854,7 +1811,6 @@ describe('graphTraversalUtil', () => {
         const midSubgraph = createMockSubgraph('mid-uuid', [midNode1, midNode2])
 
         const graph = createMockGraph([])
-        // Select nodes at different nesting levels
         createMockNode('100', {
           isSubgraph: true,
           subgraph: midSubgraph,

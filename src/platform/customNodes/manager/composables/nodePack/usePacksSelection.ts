@@ -9,10 +9,6 @@ type NodePack = components['schemas']['Node']
 
 type SelectionState = 'all-installed' | 'none-installed' | 'mixed'
 
-/**
- * Composable for managing multi-package selection states
- * Handles installation status tracking and selection state determination
- */
 export function usePacksSelection(nodePacks: Ref<NodePack[]>) {
   const managerStore = useComfyManagerStore()
 
@@ -42,10 +38,6 @@ export function usePacksSelection(nodePacks: Ref<NodePack[]>) {
     return 'mixed'
   })
 
-  /**
-   * Nightly packs are installed packs with a non-semver version (git hash)
-   * that are also enabled
-   */
   const nightlyPacks = computed(() =>
     installedPacks.value.filter((pack) => {
       if (!pack.id) return false

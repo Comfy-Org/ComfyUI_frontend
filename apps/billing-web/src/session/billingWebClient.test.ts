@@ -94,7 +94,6 @@ function signedInSession() {
   return { session, listeners }
 }
 
-/** Each member paired with the entry point that proves it was really built. */
 const MEMBERS = [
   ['lifecycle', (client: BillingClient) => client.lifecycle.begin],
   ['capabilities', (client: BillingClient) => client.capabilities.read],
@@ -183,7 +182,6 @@ const STATUS_BODY = {
   team_credit_stop: null
 } satisfies BillingStatusResponse
 
-/** The network edge: the billing routes the lifecycle reads, answered by route. */
 function stubBillingRoutes(operation: Record<string, unknown>) {
   const answers: Record<string, unknown> = {
     '/api/billing/status': STATUS_BODY,

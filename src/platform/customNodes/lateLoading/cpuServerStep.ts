@@ -29,7 +29,6 @@ function readingOfFailure(error: unknown): CpuServerReading {
   return { answer: 'unknown', error }
 }
 
-/** Asks which step the CPU server of the current workspace's deployment is on; an answer that outlived its workspace is `unknown`. */
 export async function askCpuServer(): Promise<CpuServerReading> {
   const workspace = useTeamWorkspaceStore()
   const { workspaceId, workspaceTransitionGeneration: askedIn } = workspace
@@ -47,7 +46,6 @@ export async function askCpuServer(): Promise<CpuServerReading> {
     : { answer: 'unknown' }
 }
 
-/** Whether the CPU server does not exist yet, so the routes its packs serve fail until it does. */
 export function isBeingSetUp(reading: CpuServerReading | undefined): boolean {
   return reading?.answer === 'creating' || reading?.answer === 'building'
 }
@@ -164,7 +162,6 @@ export interface CpuServerWatch {
   ready: Promise<void>
 }
 
-/** Follows the CPU server's step from `firstReading`, asking every five seconds until it exists or will not come, for at most half an hour or until `signal` aborts; `ready` settles then, or once a step it named can no longer be read. */
 export function watchCpuServer(
   firstReading: Promise<CpuServerReading>,
   signal: AbortSignal

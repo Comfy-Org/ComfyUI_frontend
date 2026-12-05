@@ -121,7 +121,6 @@ export const EveryState: Story = {
   })
 }
 
-/** The same states outside a row, where grid placement does nothing. */
 export const WithoutRowContext: Story = {
   render: () => ({
     components: { WorkflowTemplateModelStatus },

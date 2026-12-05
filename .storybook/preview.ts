@@ -16,9 +16,7 @@ import { registerStorybookApp } from '@/storybook/mocks/app'
 import '@/lib/litegraph/public/css/litegraph.css'
 import '@/assets/css/style.css'
 
-// Setup Vue app for Storybook
 setup((app) => {
-  // Create Pinia instance
   const pinia = createPinia()
 
   app.use(pinia)

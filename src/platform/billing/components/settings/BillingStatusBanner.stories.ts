@@ -15,20 +15,6 @@ import { setWorkspaceUIMock } from '@/storybook/mocks/useBillingUI'
 
 import BillingStatusBanner from './BillingStatusBanner.vue'
 
-/**
- * The single billing banner slot for team and personal plans (FE-1246), rendered in
- * priority order: paused > payment declined > out of credits > ending. At most
- * one state shows at a time. Each story drives the real `deriveBillingStatusBanner`
- * through the stubbed billing context, so these are the states the backend can
- * actually emit — not hand-set banner kinds.
- *
- * The amber triangle-alert marks action-needed states; the muted circle-alert is
- * reserved for the informational "plan ends" notice (DES-380 severity rule).
- *
- * RUN WITH `DISTRIBUTION=cloud pnpm storybook`. The banner is cloud-only, and
- * `isCloud` is compile-time, so under a plain `pnpm storybook` every story below
- * renders empty.
- */
 const meta: Meta<typeof BillingStatusBanner> = {
   title: 'Platform/Workspace/BillingStatusBanner',
   component: BillingStatusBanner,
@@ -109,11 +95,6 @@ function story(
   }
 }
 
-/**
- * Stripe suspended the subscription. The backend folds billing_status into
- * is_active, so a paused workspace always reports `is_active: false` — the
- * pairing these stories pin.
- */
 export const PausedOwner: Story = story(
   {
     subscription: funded,
@@ -124,7 +105,6 @@ export const PausedOwner: Story = story(
   owner
 )
 
-/** Members get an admin-directed notice and no action. */
 export const PausedMember: Story = story(
   {
     subscription: funded,
@@ -136,10 +116,6 @@ export const PausedMember: Story = story(
   { canTopUp: false }
 )
 
-/**
- * A failed charge with Stripe still retrying. Owner-only, and `is_active: false`
- * for the same reason paused is — payment_failed also denies spend.
- */
 export const PaymentDeclined: Story = story(
   {
     subscription: funded,
@@ -151,7 +127,6 @@ export const PaymentDeclined: Story = story(
   owner
 )
 
-/** Payment declined before a renewal date is known. */
 export const PaymentDeclinedNoDate: Story = story(
   {
     subscription: funded,
@@ -162,7 +137,6 @@ export const PaymentDeclinedNoDate: Story = story(
   owner
 )
 
-/** Shared team credits exhausted. Session-dismissible. */
 export const OutOfCreditsOwner: Story = story(
   {
     subscription: exhausted,
@@ -174,7 +148,6 @@ export const OutOfCreditsOwner: Story = story(
   owner
 )
 
-/** Members can't top up, so they get contact-admin copy and no Add credits. */
 export const OutOfCreditsMember: Story = story(
   {
     subscription: exhausted,
@@ -187,7 +160,6 @@ export const OutOfCreditsMember: Story = story(
   { canTopUp: false }
 )
 
-/** Cancelled but still active until the period end. Informational. */
 export const EndingOwner: Story = story(
   {
     subscription: cancelled,
@@ -198,7 +170,6 @@ export const EndingOwner: Story = story(
   owner
 )
 
-/** Members see the end date without an action. */
 export const EndingMember: Story = story(
   {
     subscription: cancelled,
@@ -220,7 +191,6 @@ export const EndingPromotedOwner: Story = story(
   { canManageSubscriptionLifecycle: true }
 )
 
-/** A plan change is scheduled for the next period. Informational. */
 export const PlanChangeOwner: Story = story(
   {
     subscription: {
@@ -240,7 +210,6 @@ export const PlanChangeOwner: Story = story(
 
 const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000
 
-/** An Enterprise end date stays quiet until it is two weeks out. */
 const enterpriseEnding: Partial<BillingContextMockState> = {
   subscription: {
     ...cancelled,
@@ -269,7 +238,6 @@ const endedTeam: Partial<BillingContextMockState> = {
   subscriptionStatus: 'ended'
 }
 
-/** The plan is over. Ships without the billing control flag. */
 export const PlanEndedOwner: Story = story(endedTeam, owner)
 
 export const PlanEndedMember: Story = story(endedTeam, member, {
@@ -301,7 +269,6 @@ function personalPlan(
   }
 }
 
-/** Personal plans get first-person copy and no member version. */
 export const OutOfCreditsPersonal: Story = story(
   personalPlan(exhausted, {
     canAccessSubscriptionFeatures: true,
@@ -321,7 +288,6 @@ export const EndingPersonal: Story = story(
   personalOwner
 )
 
-/** Resubscribe opens the pricing table on Personal plans. */
 export const PlanEndedPersonal: Story = story(
   personalPlan(endedTeam.subscription!, {
     canAccessSubscriptionFeatures: false,

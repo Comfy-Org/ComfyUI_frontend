@@ -69,7 +69,6 @@ test.describe(
         { name: `${REFERENCE_IMAGES_PREFIX}image_3`, originNodeId: '20' }
       ])
 
-      // Keep scripted drag targets clear of viewport-edge auto-pan.
       await comfyPage.page.evaluate(() => {
         window.app!.canvas.ds.scale = 0.4
         window.app!.canvas.ds.offset[0] = 0

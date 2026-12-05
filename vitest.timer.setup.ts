@@ -16,8 +16,6 @@ function fixHappyDomNodeName() {
   const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'nodeName')
   const originalNodeName = descriptor?.get
 
-  // DOMPurify reads nodeName through Node.prototype, whose happy-dom getter does
-  // not dispatch to the concrete node type: https://github.com/capricorn86/happy-dom/issues/2182
   if (originalNodeName?.call(document.createElement('div')) === '') {
     Object.defineProperty(Node.prototype, 'nodeName', {
       ...descriptor,

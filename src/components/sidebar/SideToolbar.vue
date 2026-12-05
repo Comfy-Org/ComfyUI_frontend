@@ -180,11 +180,6 @@ const tabs = computed(() => {
 const selectedTab = computed(() => workspaceStore.sidebarTab.activeSidebarTab)
 const isHidden = computed(() => canvasStore.isPickingNodes)
 
-/**
- * Handle sidebar tab icon click.
- * - Emits UI button telemetry for known tabs
- * - Delegates to the corresponding toggle command
- */
 const onTabClick = async (item: SidebarTabExtension) => {
   const telemetry = useTelemetry()
 
@@ -239,11 +234,6 @@ const groupClasses = computed(() =>
 
 const CANVAS_GUTTER_VAR = '--comfy-canvas-gutter'
 
-/**
- * The canvas gutter in pixels. Custom properties come back from
- * `getComputedStyle` unresolved, so the token is measured through a length
- * property the browser does resolve.
- */
 function canvasGutter(): number {
   const probe = document.createElement('div')
   probe.style.position = 'absolute'

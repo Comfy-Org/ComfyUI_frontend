@@ -528,8 +528,6 @@ describe('OnboardingCoach', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(telemetry().trackAgentOnboardingShown).toHaveBeenCalledTimes(1)
 
-    // `reportedShown` latches per tour. A replay reuses the mounted component,
-    // so without clearing it the second showing goes unreported.
     await user.click(screen.getByTestId('coach-restart'))
     await screen.findByRole('dialog', { name: STEPS[0].title })
 

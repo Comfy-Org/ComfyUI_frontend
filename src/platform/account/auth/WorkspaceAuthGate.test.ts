@@ -575,19 +575,16 @@ describe('WorkspaceAuthGate', () => {
     })
 
     it('shows a recoverable error when remote config refresh times out', async () => {
-      // Never-resolving promise simulates a hanging request
       mockRefreshRemoteConfig.mockReturnValue(new Promise(() => {}))
 
       mountComponent()
       await vi.advanceTimersByTimeAsync(0)
 
-      // Slot not yet rendered before timeout
       expect(screen.queryByTestId('slot-content')).not.toBeInTheDocument()
       expect(
         screen.queryByText("Couldn't load your workspace")
       ).not.toBeInTheDocument()
 
-      // Advance past the 10 second timeout
       await vi.advanceTimersByTimeAsync(10_001)
 
       expect(

@@ -1,4 +1,3 @@
-<!-- A message that displays the current user -->
 <template>
   <Message
     v-if="userStore.isMultiUserServer"

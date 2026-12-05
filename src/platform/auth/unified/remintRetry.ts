@@ -25,33 +25,20 @@ type UnifiedRemint = (expectedToken: string) => Promise<string | null>
 
 let remintUnified: UnifiedRemint | undefined
 
-/** Installed by `workspaceAuthStore`; importing it here cycles through `authStore`. */
 export function provideUnifiedRemint(remint: UnifiedRemint): void {
   remintUnified = remint
 }
 
-/** Single gate for the reactive 401 guard, reused at every cloud request seam: true on Cloud. */
 export async function shouldRemintCloudRequest(): Promise<boolean> {
   return isCloud
 }
 
-/** `policy`, also sending a write the sign-in check refused once more on cloud. */
 export function cloudRetryPolicy(
   policy?: RetryPolicy
 ): RetryPolicy | undefined {
   return isCloud ? withSignInRefusalRetry(policy) : policy
 }
 
-/**
- * Re-mints the unified Cloud JWT once from the current Firebase identity and
- * returns the fresh token, or `null` when there is nothing to retry with: no
- * active unified session, or the re-mint failed. A permanent auth failure is
- * surfaced + torn down inside `remintUnifiedOnce` (error toast + session clear,
- * matching the proactive refresh path); the `catch` here only guards an
- * unexpected throw (e.g. no active Pinia), which it
- * reports as `auth_unified_remint_unexpected`. Either way `null` makes the
- * caller surface its original 401 unchanged.
- */
 async function tryRemintToken(expectedToken: string): Promise<string | null> {
   try {
     return (await remintUnified?.(expectedToken)) ?? null
@@ -112,7 +99,6 @@ function fetchRequestHeaders(
   return input instanceof Request ? new Headers(input.headers) : new Headers()
 }
 
-/** Best-effort: the SSO screen never replaces the 403 the caller is owed. */
 async function presentSsoRequired(present: () => unknown): Promise<void> {
   try {
     await present()
@@ -124,19 +110,6 @@ async function presentSsoRequired(present: () => unknown): Promise<void> {
   }
 }
 
-/**
- * Issues a `fetch` and, on a `401`, re-mints the unified Cloud JWT once and
- * retries the request exactly once with the fresh token. A persistent `401`
- * (or a `null` re-mint) surfaces the original Response unchanged — no retry
- * loop. Requires a replayable body: a one-shot `ReadableStream` body cannot be
- * replayed, so such a request surfaces its original `401` without a retry (no
- * current cloud caller sends one).
- *
- * `shouldRetryOn401` is the caller's gate (see {@link shouldRemintCloudRequest}).
- *
- * `retrySignalLifecycle`, when supplied, ends the initial fetch's timeout
- * before re-minting and creates a fresh signal immediately before the retry.
- */
 export async function fetchWithUnifiedRemint(
   input: RequestInfo | URL,
   init: RequestInit,
@@ -216,12 +189,6 @@ async function presentSsoRefusal(error: unknown): Promise<void> {
   )
 }
 
-/**
- * Installs a response interceptor that gives a cloud axios client the same
- * reactive 401 guard as {@link fetchWithUnifiedRemint}: a single re-mint + a
- * single retry on `401`, surfacing a persistent `401` unchanged. A no-op off
- * Cloud: the original error rejects unchanged.
- */
 export function attachUnifiedRemintInterceptor(client: AxiosInstance): void {
   client.interceptors.response.use(
     (response) => response,
@@ -248,8 +215,6 @@ export function attachUnifiedRemintInterceptor(client: AxiosInstance): void {
         throw error
       }
 
-      // Clone (don't mutate) the caller's config so the re-minted Bearer never
-      // leaks into a caller-retained reference, matching fetchWithUnifiedRemint.
       const { config } = error
       const headers = new AxiosHeaders(config.headers)
       headers.set('Authorization', `Bearer ${token}`)

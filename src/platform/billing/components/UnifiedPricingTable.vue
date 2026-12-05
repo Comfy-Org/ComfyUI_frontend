@@ -1,7 +1,5 @@
 <template>
   <div class="flex flex-col xl:h-full">
-    <!-- Plan-scope toggle (personal vs team PLAN on one workspace): sits directly
-         on top of the content area — outside it, attached with no gap (DES QA). -->
     <div class="flex justify-center">
       <ToggleGroup v-model="planMode" type="single" :allow-empty="false">
         <ToggleGroupItem
@@ -15,16 +13,9 @@
       </ToggleGroup>
     </div>
 
-    <!-- Content well: a borderless base-background area (DES-197 "Personal Plan,
-         Yearly" 2951:584251 — bg base-background, rounded-2xl, NO border, 32px
-         padding) holding the description, billing toggle and plan cards on one
-         uniform surface. "Remove the outline" = drop the border, not the area.
-         Grows to fill the dialog so its height stays constant across the
-         personal/team toggle. -->
     <div
       class="flex min-h-0 flex-col gap-6 rounded-2xl bg-background p-8 xl:flex-1"
     >
-      <!-- Plan-scope description, above the billing toggle (DES-197). -->
       <I18nT
         v-if="planMode === 'personal'"
         keypath="subscription.personalHeader"
@@ -58,8 +49,6 @@
         </template>
       </I18nT>
 
-      <!-- Billing-cycle toggle: drives both the personal tier cards and the
-           team credit slider (team monthly halves the yearly discount). -->
       <div class="flex justify-center">
         <ToggleGroup
           v-model="currentBillingCycle"
@@ -92,8 +81,6 @@
         </ToggleGroup>
       </div>
 
-      <!-- PERSONAL PLANS: tier cards (data-driven via the billing facade,
-         falling back to TIER_PRICING). -->
       <div
         v-if="planMode === 'personal'"
         class="flex flex-col gap-6 xl:flex-1 xl:flex-row xl:justify-center"
@@ -138,8 +125,6 @@
 
             <div class="h-px w-full bg-border" />
 
-            <!-- Progressive feature list: "What's included" then
-                 "Everything in {prev tier}, plus:" (DES-197). -->
             <div class="flex flex-col gap-3">
               <span class="text-sm text-muted-foreground">
                 {{ tier.featuresHeader }}
@@ -156,8 +141,6 @@
               </div>
             </div>
 
-            <!-- Credit grant + template-based video estimate, pinned to the
-                 card bottom so the figures align across tiers. -->
             <div class="mt-auto flex flex-col gap-1">
               <div class="flex items-center gap-2">
                 <i class="icon-[lucide--coins] bg-credit" aria-hidden="true" />
@@ -206,16 +189,13 @@
         </Card>
       </div>
 
-      <!-- TEAM PLAN: [Team Plan | Details] card + Enterprise card -->
       <div v-else class="flex min-h-0 flex-col gap-6 xl:flex-1">
         <div
           class="flex flex-col gap-6 xl:flex-1 xl:flex-row xl:justify-center"
         >
-          <!-- Team Plan + Details share one card, split by a divider. -->
           <Card
             class="flex flex-[2.6] flex-col shadow-sm xl:flex-row xl:overflow-hidden"
           >
-            <!-- Team Plan column -->
             <div class="flex flex-[1.6] flex-col gap-6 p-6">
               <div class="flex flex-col gap-1">
                 <span class="text-base/normal font-bold">
@@ -226,8 +206,6 @@
                 </span>
               </div>
 
-              <!-- Credit slider owns its price/discount/billed display; the
-                   cycle halves the yearly discount when monthly. -->
               <CreditSlider
                 v-model="teamUsd"
                 :stops="teamStops"
@@ -235,7 +213,6 @@
                 :cycle="currentBillingCycle"
               />
 
-              <!-- Selected credit grant + template-based video estimate -->
               <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
                   <i
@@ -258,7 +235,6 @@
                 </span>
               </div>
 
-              <!-- CTA pinned to the card bottom (aligns with Enterprise CTA) -->
               <Button
                 variant="inverted"
                 :disabled="isTeamButtonDisabled"
@@ -270,12 +246,10 @@
               </Button>
             </div>
 
-            <!-- Divider: horizontal when stacked, vertical at xl -->
             <div
               class="h-px w-full shrink-0 self-stretch bg-border xl:h-auto xl:w-px"
             />
 
-            <!-- Details column -->
             <div class="flex flex-1 flex-col gap-4 p-6">
               <span class="text-base/normal font-bold">
                 {{ t('subscription.teamPlan.detailsTitle') }}
@@ -315,7 +289,6 @@
             </div>
           </Card>
 
-          <!-- Enterprise card -->
           <Card class="flex flex-1 flex-col gap-4 p-6 shadow-sm">
             <span class="text-base/normal font-bold">
               {{ t('subscription.enterprise.name') }}
@@ -532,7 +505,6 @@ type CheckoutTierKey = Exclude<TierKey, 'free' | 'founder'>
 interface Props {
   isLoading?: boolean
   loadingTier?: CheckoutTierKey | null
-  /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
 }
@@ -551,7 +523,6 @@ const emit = defineEmits<{
     payload: {
       stop: TeamPlanSelection
       billingCycle: BillingCycle
-      /** See `isTeamPlanChange`. */
       isChange: boolean
     }
   ]
@@ -560,15 +531,6 @@ const emit = defineEmits<{
 const { t, n, locale } = useI18n()
 const capabilities = useBillingCapabilities()
 
-// Every CTA here resolves to a billing write the server authorizes on its own,
-// so each catalog asks whether any write that reaches it is permitted instead of
-// mapping each card to one capability itself — that mapping is policy, and the
-// response carries no plan dimension to derive it from. An unresolved snapshot
-// is not a denial: the CTA stays live and the checkout endpoint answers, the
-// same trade canOpenPricingSurface and canTopUp already make.
-//
-// The team catalog is not reachable by downgrading to personal, so its gate
-// stops at the three writes that do reach it.
 const lifecycleActionPermitted = computed(() => {
   if (!capabilities.snapshotAuthoritative.value) return true
   return (
@@ -578,8 +540,6 @@ const lifecycleActionPermitted = computed(() => {
   )
 })
 
-// Read on its own by the plan-scope toggle, which offers or withholds the whole
-// personal catalog rather than one CTA, so it keeps its own capability.
 const canDowngradeToPersonal = computed(() => {
   if (!capabilities.snapshotAuthoritative.value) return true
   return capabilities.canDowngradeToPersonal.value
@@ -587,7 +547,6 @@ const canDowngradeToPersonal = computed(() => {
 
 const planMode = ref<'personal' | 'team'>(initialPlanMode)
 
-/** The Wan 2.2 i2v template the video estimates are based on. */
 const VIDEO_TEMPLATE_URL = isCloud
   ? 'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
   : productLink(
@@ -608,8 +567,6 @@ const PRICING_URL = productLink(
   'pricing_table'
 )
 
-/** Videos-per-credit ratio is constant across tiers; reuse it for the team
- *  plan's template-based estimate until the BE carries a team figure. */
 const VIDEO_PER_CREDIT =
   TIER_PRICING.pro.videoEstimate / TIER_PRICING.pro.credits
 
@@ -628,7 +585,6 @@ interface PricingTierConfig {
   key: CheckoutTierKey
   name: string
   pricing: TierPricing
-  /** "What's included:" (Standard) or "Everything in {prev}, plus:". */
   featuresHeader: string
   features: string[]
   isPopular?: boolean
@@ -644,7 +600,6 @@ const billingCycleOptions: BillingCycleOption[] = [
   { label: t('subscription.monthly'), value: 'monthly' }
 ]
 
-/** Team-plan "Details" column perks (DES-197), shown under "Everything in Pro". */
 const teamDetailPerks: string[] = [
   t('subscription.teamPlan.perkInviteMembers'),
   t('subscription.teamPlan.perkConcurrentRuns'),
@@ -764,9 +719,6 @@ const showScheduledPlanChange = computed(
 // held must not read as current — it is buyable again.
 const isEnded = computed(() => subscriptionStatus.value === 'ended')
 
-// An active current plan has nothing to transition to, which describes the card
-// rather than the actor's permission — so it stays a client-side check while
-// permission comes from lifecycleActionPermitted.
 const offersTransition = (isCurrent: boolean): boolean =>
   !isCurrent || isCancelled.value
 
@@ -781,9 +733,6 @@ const creditsLabelKey = computed(() =>
   isYearly.value ? 'subscription.yearlyCredits' : 'subscription.monthlyCredits'
 )
 
-// Team credit stops: backend-sourced when the API supplies them, otherwise the
-// hardcoded DES-197 fallback so OSS / pre-deploy still renders. Always non-empty
-// so the default/selected stops below are guaranteed defined.
 const teamStops = computed(() => {
   const apiStops = teamCreditStops.value?.stops
   return apiStops?.length
@@ -800,9 +749,6 @@ const defaultTeamStop = computed(
 
 const teamUsd = ref<number>(defaultTeamStop.value.usd)
 
-// The selected stop follows the slider's USD value; when it matches none (e.g.
-// the API stops loaded after mount with different breakpoints) it falls back to
-// the default stop so the id/credits stay consistent with what's displayed.
 const selectedTeamStop = computed(
   () =>
     teamStops.value.find((stop) => stop.usd === teamUsd.value) ??
@@ -815,25 +761,16 @@ const teamVideoEstimate = computed(() =>
   Math.round(teamCreditsForCurrentCycle.value * VIDEO_PER_CREDIT)
 )
 
-// The team's currently-subscribed stop (null when on no team plan). Matched to
-// the slider stops by list price so the current stop can be disabled.
 const isTeamSubscribed = computed(
   () => currentTeamCreditStop.value !== null && !isEnded.value
 )
 
-// `teamUsd` is seeded at mount from the fallback default; when the API stops
-// resolve afterwards with different breakpoints that seed can match no stop,
-// leaving the slider position and the subscribe payload out of sync. Snap to the
-// resolved default — but only while no real stop is pinned (a subscriber's stop
-// is set below; a user's own selection already matches a stop).
 watch(defaultTeamStop, (stop) => {
   if (currentTeamCreditStop.value) return
   if (teamStops.value.some((s) => s.usd === teamUsd.value)) return
   teamUsd.value = stop.usd
 })
 
-// Start the slider on the current stop so an active subscriber sees their plan
-// (disabled) and must move off it to change.
 watch(
   currentTeamCreditStop,
   (stop) => {
@@ -843,11 +780,6 @@ watch(
   { immediate: true }
 )
 
-// The CTA — not the slider stop — reflects the current plan: on the active stop
-// it reads "Current plan" (disabled); a cancelled plan re-subscribes on its
-// stop. Any other stop is locked because the credit stop can't be changed. The
-// subscribed stop must be one of the available stops for the slider to land on
-// it, so match against `teamStops` rather than the hardcoded fallback.
 const isTeamCurrentStopSelected = computed(() => {
   const usd = currentTeamCreditStop.value?.stop_usd
   return (
@@ -857,8 +789,6 @@ const isTeamCurrentStopSelected = computed(() => {
   )
 })
 
-// Yearly and monthly at the same credit stop are distinct plans, so toggling
-// the cycle is a change, not the current plan.
 const subscribedCycle = computed<BillingCycle>(() =>
   subscription.value?.duration === 'MONTHLY' ? 'monthly' : 'yearly'
 )
@@ -874,8 +804,6 @@ const teamButtonLabel = computed(() => {
       ? t('subscription.teamPlan.cta')
       : t('subscription.teamPlan.ctaMonthly')
   }
-  // The exact current plan re-subscribes (cancelled) or reads "Current plan"
-  // (active); any other stop or cycle is a change.
   if (isTeamCurrentPlanSelected.value) {
     return isCancelled.value
       ? t('subscription.resubscribe')
@@ -893,9 +821,6 @@ const isTeamButtonDisabled = computed(
     !lifecycleActionPermitted.value
 )
 
-// A subscriber moving off their current plan is a prorated change rather than a
-// fresh subscribe; re-subscribe and the locked current plan exit before the
-// change emit, so this drives the prorated transition preview.
 const isTeamPlanChange = computed(
   () => isTeamSubscribed.value && !isTeamCurrentPlanSelected.value
 )
@@ -1042,9 +967,6 @@ function handleSubscribe(tierKey: CheckoutTierKey) {
 
 function handleSubscribeTeam() {
   if (isTeamButtonDisabled.value) return
-  // Re-subscribe only when keeping the exact current plan; any other stop or
-  // cycle is a change. An ended subscription still reports its credit stop, so
-  // the stop alone is no proof there is a subscription left to resume.
   if (
     isTeamSubscribed.value &&
     isCancelled.value &&

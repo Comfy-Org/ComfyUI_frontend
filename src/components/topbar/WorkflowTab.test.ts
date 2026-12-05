@@ -95,8 +95,6 @@ function makeWorkflowOption(overrides: WorkflowOverrides = {}): WorkflowOption {
     changeTracker: null,
     ...overrides
   })
-  // markRaw keeps a stable identity through prop reactivity so the store's
-  // identity-based status lookup resolves against the same object.
   return { value: 'test-key', workflow: markRaw(workflow) }
 }
 

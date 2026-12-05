@@ -8,8 +8,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
-  // Should be able to fix link input slot index after swap the input order
-  // Ref: https://github.com/Comfy-Org/ComfyUI_frontend/issues/3348
   test('Fix link input slots', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('inputs/input_order_swap')
     await expect
@@ -35,13 +33,6 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
     await expect(comfyPage.toast.visibleToasts).toHaveCount(2)
   })
 
-  // Regression: duplicate links with shifted target_slot (widget-to-input
-  // conversion) caused the wrong link to survive during deduplication.
-  // Switch(CFG) node 120 connects to both KSamplerAdvanced 85 and 86 (2 links).
-  // Links 257 and 276 shared the same tuple (origin=120 → target=85 slot=5).
-  // Node 85's input.link was 276 (valid), but the bug kept 257 (stale) and
-  // removed 276, breaking the cfg connection on KSamplerAdvanced 85.
-  // Ref: https://github.com/Comfy-Org/ComfyUI_frontend/issues/10291
   test('Deduplicates links without breaking connections on slot-drift workflow', async ({
     comfyPage
   }) => {
@@ -86,14 +77,12 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
         const subgraph = graph.subgraphs.values().next().value
         if (!subgraph) return { error: 'No subgraph found' }
 
-        // Node 120 = Switch (CFG), connects to both KSamplerAdvanced 85 and 86
         const switchCfg = subgraph.getNodeById(nodeIds.switchCfg)
         const ksampler85 = subgraph.getNodeById(nodeIds.ksampler85)
         const ksampler86 = subgraph.getNodeById(nodeIds.ksampler86)
         if (!switchCfg || !ksampler85 || !ksampler86)
           return { error: 'Required nodes not found' }
 
-        // Find cfg inputs by name (slot indices shift due to widget-to-input)
         const cfgInput85 = findCfgInput(ksampler85.inputs)
         const cfgInput86 = findCfgInput(ksampler86.inputs)
         const cfg85Linked = cfgInput85?.link != null
@@ -108,7 +97,6 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
           cfg86LinkId: cfgInput86?.link ?? null,
           switchOutputLinkIds: [...(switchCfg.outputs[0]?.links ?? [])],
           switchOutputLinkCount: switchCfg.outputs[0]?.links?.length ?? 0,
-          // Count links from Switch(CFG) to node 85 cfg (should be 1, not 2)
           cfgLinkToNode85Count: countDuplicateLinks(
             subgraph.links.values(),
             '120',
@@ -119,22 +107,16 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
     }
 
     await test.step('Verify duplicate links are removed without breaking connections', async () => {
-      // Poll graph state once, then assert all properties
       await expect(async () => {
         const r = await evaluateGraph()
         expect(r).toEqual(
           expect.objectContaining({
-            // Both KSamplerAdvanced nodes must have their cfg input connected
             cfg85Linked: true,
             cfg86Linked: true,
-            // Links must exist in the subgraph link map
             cfg85LinkValid: true,
             cfg86LinkValid: true,
-            // Switch(CFG) output has exactly 2 links (one per KSamplerAdvanced)
             switchOutputLinkCount: 2,
-            // Only 1 link from Switch(CFG) to node 85 (duplicate removed)
             cfgLinkToNode85Count: 1,
-            // Output link IDs must match the input link IDs (source/target integrity)
             switchOutputLinkIds: expect.arrayContaining([
               r.cfg85LinkId,
               r.cfg86LinkId

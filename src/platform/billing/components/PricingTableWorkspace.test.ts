@@ -38,8 +38,6 @@ function apiPlan(
   }
 }
 
-// GET /api/billing/plans on testcloud, 2026-09-25. credits_cents is the grant in
-// USD cents, not a credit count.
 const TESTCLOUD_CATALOG: Plan[] = [
   apiPlan('STANDARD', 'MONTHLY', 1_991, 2_000),
   apiPlan('STANDARD', 'ANNUAL', 23_887, 19_200),

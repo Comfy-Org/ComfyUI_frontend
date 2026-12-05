@@ -35,7 +35,6 @@ export type PlanConfirmEvent =
 
 export const PLAN_CONFIRM_CLOSED: PlanConfirmState = { phase: 'closed' }
 
-/** The Stay on {plan} confirmation for a row whose status carries a scheduled change. */
 export function stayIntent(state: PlanRowState): PlanLifecycleIntent | null {
   if (state.kind !== 'active' || state.scheduledChange === null) return null
   return {
@@ -46,7 +45,6 @@ export function stayIntent(state: PlanRowState): PlanLifecycleIntent | null {
   }
 }
 
-/** The Resume plan confirmation for a row whose plan is ending. */
 export function resumeIntent(state: PlanRowState): PlanLifecycleIntent | null {
   if (state.kind !== 'ending') return null
   return {

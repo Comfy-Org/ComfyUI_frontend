@@ -118,14 +118,13 @@ function dispatchDragStart(
   const dataTransfer = new DataTransfer()
   const add = vi.spyOn(dataTransfer.items, 'add').mockImplementation(() => null)
   const event = new DragEvent('dragstart', { bubbles: true, cancelable: true })
-  // happy-dom's DragEvent ignores dataTransfer/modifier init, so set them here.
   Object.defineProperties(event, {
     dataTransfer: { value: dataTransfer, configurable: true },
     ctrlKey: { value: init.ctrlKey ?? false, configurable: true },
     metaKey: { value: init.metaKey ?? false, configurable: true }
   })
   const cardSelector = `[data-asset-id="${init.assetId ?? 'a'}"]`
-  // oxlint-disable-next-line testing-library/no-node-access -- the draggable card intentionally has no interactive role
+  // oxlint-disable-next-line testing-library/no-node-access
   container.querySelector(cardSelector)!.dispatchEvent(event)
   return { event, add }
 }
@@ -169,7 +168,6 @@ describe('MediaAssetCard', () => {
           subfolder: '',
           type: 'output',
           display_name: 'Display A',
-          // The agent composer resolves an attachment from these three.
           attachment_ref: 'a.png',
           media_kind: 'image',
           preview_url: 'http://localhost:3000/api/preview.png'
@@ -247,7 +245,7 @@ describe('MediaAssetCard', () => {
     })
     const preview = await screen.findByRole('img', { name: 'a.png' })
     const outsideClick = vi.fn()
-    // oxlint-disable-next-line testing-library/no-container -- verifies the card's event boundary against its rendered parent
+    // oxlint-disable-next-line testing-library/no-container
     container.addEventListener('click', outsideClick)
 
     await user.click(preview)
@@ -304,7 +302,7 @@ describe('MediaAssetCard', () => {
       loading: false,
       asset: { ...asset, name: 'model.glb' }
     })
-    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- verifies the preview event boundary independently of its async media component
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const preview = container.querySelector('.aspect-square')!
 
     await user.click(preview)
@@ -326,7 +324,7 @@ describe('MediaAssetCard', () => {
         asset: { ...asset, name: 'clip.mp4' }
       })
       const video = await vi.waitFor(() => {
-        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
         const element = container.querySelector('video')
         expect(element).toBeInTheDocument()
         return element!
@@ -386,7 +384,7 @@ describe('MediaAssetCard', () => {
         }
       })
       const video = await vi.waitFor(() => {
-        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
         const element = container.querySelector('video')
         expect(element).toBeInTheDocument()
         return element!
@@ -409,7 +407,7 @@ describe('MediaAssetCard', () => {
       showNativeVideoControls: false
     })
     const video = await vi.waitFor(() => {
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const element = container.querySelector('video')
       expect(element).toBeInTheDocument()
       return element!
@@ -422,7 +420,7 @@ describe('MediaAssetCard', () => {
     })
 
     await fireEvent.play(video)
-    // oxlint-disable-next-line testing-library/no-node-access -- the video hover target has no role
+    // oxlint-disable-next-line testing-library/no-node-access
     const hoverTarget = video.parentElement!
     await user.hover(hoverTarget)
 
@@ -444,13 +442,13 @@ describe('MediaAssetCard', () => {
       showNativeVideoControls: false
     })
     const video = await vi.waitFor(() => {
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const element = container.querySelector('video')
       expect(element).toBeInTheDocument()
       return element!
     })
 
-    // oxlint-disable-next-line testing-library/no-node-access -- the video hover target has no role
+    // oxlint-disable-next-line testing-library/no-node-access
     const hoverTarget = video.parentElement!
     const selectionControl = screen.getByRole('button', {
       name: 'assetBrowser.ariaLabel.assetCard'

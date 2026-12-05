@@ -1195,7 +1195,6 @@ describe('missingModelPipeline', () => {
       controller.abort()
       resolveFolderPaths({ checkpoints: ['/models/checkpoints'] })
       await folderPathsPromise
-      // Settle both .then() and .finally() microtasks on getFolderPaths().
       await Promise.resolve()
       await Promise.resolve()
 

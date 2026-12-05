@@ -13,27 +13,15 @@ import { useBillingClient } from './billingClient'
 
 export interface PaymentMethodsOptions {
   readonly client?: Pick<BillingClient, 'paymentMethods'>
-  /** Read once on setup; false leaves the first read to the host. */
   readonly immediate?: boolean
 }
 
 export interface PaymentMethods {
-  /** The cards the server publishes for this workspace, in its order. */
   readonly methods: Readonly<Ref<readonly SavedPaymentMethod[] | undefined>>
   readonly defaultMethod: ComputedRef<SavedPaymentMethod | undefined>
   readonly loading: Readonly<Ref<boolean>>
-  /**
-   * The last read's failure; a failed refresh keeps the previous list on
-   * screen. A scope change is not surfaced as one: it drops the list, which
-   * names cards the workspace the host moved to cannot charge, and leaves
-   * nothing for the user to retry.
-   */
   readonly failure: Readonly<Ref<BillingFailure | undefined>>
   readonly refresh: () => Promise<BillingResult<PaymentMethodsSnapshot>>
-  /**
-   * Drops the published list before re-reading it, for a host coming back
-   * from the payment portal where a card was added or removed.
-   */
   readonly invalidateAndRefresh: () => Promise<
     BillingResult<PaymentMethodsSnapshot>
   >
@@ -50,8 +38,6 @@ export function usePaymentMethods(
   const loading = ref(false)
   const failure = ref<BillingFailure | undefined>()
 
-  // A read that settles after a later one started says nothing about the list
-  // that one published, and its `SUPERSEDED` would drop it.
   let latestAttempt = 0
 
   async function refresh() {

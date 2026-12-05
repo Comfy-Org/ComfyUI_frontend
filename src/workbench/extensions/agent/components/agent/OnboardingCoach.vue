@@ -27,7 +27,6 @@ import {
   useOnboarding
 } from '@/workbench/extensions/agent/composables/agent/useOnboarding'
 
-/** Long enough for any panel layout to settle; a target still absent is a regression. */
 const TARGET_MISSING_AFTER_MS = 8000
 const COACH_HOVER_ATTRIBUTE = 'data-coach-hover'
 const NUDGE_MS = 1200
@@ -46,12 +45,8 @@ const emit = defineEmits<{
 const { active, index, step, isLast, next, previous, finish, restart } =
   useOnboarding(() => steps, storageKey)
 
-// Reported off `visible` below, latched so one tour reports once.
 let reportedShown = false
 
-// The replay control lives in the panel header, outside this component.
-// `reportedShown` is latched per tour, so a replay has to clear it or the
-// second showing never reaches trackAgentOnboardingShown().
 defineExpose({
   restart: () => {
     reportedShown = false
@@ -70,8 +65,6 @@ const advanceLabelKey = computed(() =>
 )
 const target = ref<HTMLElement | null>(null)
 const visible = computed(() => active.value && target.value !== null)
-// Let surfaces like the What's New popup defer while a coach card is on
-// screen. The store drops the source with this component's scope on unmount.
 useOnboardingOverlayStore().registerSource(() => visible.value)
 const card = ref<HTMLElement | null>(null)
 const arrowElement = ref<HTMLElement | null>(null)
@@ -99,9 +92,6 @@ function resolveTargets(): void {
   scheduleTargetRetry()
 }
 
-// Reported off `visible`, the same condition the card renders and the overlay
-// source registers on, so the tour is never counted as seen while it is still
-// waiting for a target to mount.
 watch(visible, (isVisible) => {
   if (!isVisible || reportedShown) return
   reportedShown = true

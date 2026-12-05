@@ -25,7 +25,6 @@ export interface ResizeSnap {
   stop(): void
 }
 
-/** Supplies snapping for drag and resize gestures; `undefined` leaves a gesture unsnapped. */
 export interface GestureSnapProvider {
   move(canvas: LGraphCanvas, items: Positionable[]): MoveSnap | undefined
   resize(canvas: LGraphCanvas, item: Positionable): ResizeSnap | undefined
@@ -40,7 +39,6 @@ const passthroughResize: ResizeSnap = {
 let provider: GestureSnapProvider | undefined
 let providerRegistration: symbol | undefined
 
-/** Registers the gesture snap provider; returns a function that removes it. */
 export function registerGestureSnapProvider(
   next: GestureSnapProvider
 ): () => void {
@@ -94,7 +92,6 @@ export function beginIncrementalDragSnap(
   })
 }
 
-/** Restarts snapping from the items' current positions when the dragged set changes mid-drag. */
 export function retargetIncrementalDragSnap(
   canvas: LGraphCanvas,
   items: Iterable<Positionable>
@@ -109,7 +106,6 @@ export function retargetIncrementalDragSnap(
   })
 }
 
-/** Converts a raw relative step into the step that lands on the snapped offset. */
 export function snapIncrementalDragStep(
   canvas: LGraphCanvas,
   [deltaX, deltaY]: readonly [number, number],

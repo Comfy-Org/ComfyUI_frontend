@@ -17,9 +17,6 @@ test.describe(
       await fitToViewInstant(comfyPage)
     })
 
-    /**
-     * Helper to get the z-index of a node by its title
-     */
     async function getNodeZIndex(
       comfyPage: ComfyPage,
       title: string
@@ -30,9 +27,6 @@ test.describe(
       return match ? parseInt(match[1], 10) : Number.NaN
     }
 
-    /**
-     * Helper to get the bounding box center of a node
-     */
     async function getNodeCenter(
       comfyPage: ComfyPage,
       title: string

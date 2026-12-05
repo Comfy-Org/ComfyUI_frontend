@@ -11,10 +11,6 @@ export interface CadenceOptions {
   intervalMs?: number
 }
 
-/**
- * Assert the sampled frames cover the measurement window rather than a slice of
- * it, so a recorded baseline describes the cadence under test.
- */
 export function expectFramesToSpanMeasurementWindow(
   measurement: PerfMeasurement
 ) {

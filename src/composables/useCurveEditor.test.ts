@@ -167,7 +167,6 @@ describe('useCurveEditor', () => {
       )
       expect(path.startsWith('M0,1')).toBe(true)
       expect(path.endsWith('L1,0')).toBe(true)
-      // 1 M + 128 L commands for 129 sample points
       expect(path.split('L')).toHaveLength(129)
     })
 

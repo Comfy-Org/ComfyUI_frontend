@@ -124,7 +124,6 @@ const bookmarkedRoot = computed<TreeNode<ComfyNodeDefImpl>>(() => {
     if (node.leaf) {
       if (!node.data) return null
       const nodeData = node.data
-      // Check if the node's display_name is in the filteredNodeDefs list
       return filteredNodeDefs.some((def) => def.name === nodeData.name)
         ? node
         : null
@@ -141,7 +140,7 @@ const bookmarkedRoot = computed<TreeNode<ComfyNodeDefImpl>>(() => {
       }
     }
 
-    return null // Remove empty folders
+    return null
   }
 
   return filteredNodeDefs.length
@@ -199,7 +198,6 @@ const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
     ): TreeExplorerNode<ComfyNodeDefImpl> => {
       const children = node.children?.map(fillNodeInfo)
 
-      // Sort children: non-leaf nodes first, then leaf nodes, both alphabetically
       const sortedChildren = children?.sort((a, b) => {
         if (a.leaf === b.leaf) {
           return a.label.localeCompare(b.label)
@@ -240,7 +238,6 @@ const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
           const folderNodeDef = node.data
           const nodeDefToAdd = data.data.data
           if (!folderNodeDef || !nodeDefToAdd) return
-          // Remove bookmark if the source is the top level bookmarked node.
           if (nodeBookmarkStore.isBookmarked(nodeDefToAdd)) {
             await nodeBookmarkStore.toggleBookmark(nodeDefToAdd)
           }

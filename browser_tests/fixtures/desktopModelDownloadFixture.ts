@@ -27,17 +27,14 @@ declare global {
 export class ModelDownloadHost {
   constructor(private readonly page: Page) {}
 
-  /** Model downloads the renderer handed to the host, in order. */
   async downloads(): Promise<RequestedModelDownload[]> {
     return this.page.evaluate(() => window.__modelDownloadMock?.downloads ?? [])
   }
 
-  /** Pause, resume and cancel calls the renderer sent, in order. */
   async controls(): Promise<DownloadControl[]> {
     return this.page.evaluate(() => window.__modelDownloadMock?.controls ?? [])
   }
 
-  /** Delivers one progress event to every listener the renderer registered. */
   async emitProgress(progress: ComfyDownloadProgress): Promise<void> {
     await this.page.evaluate((event) => {
       for (const listener of window.__modelDownloadMock?.listeners ?? []) {

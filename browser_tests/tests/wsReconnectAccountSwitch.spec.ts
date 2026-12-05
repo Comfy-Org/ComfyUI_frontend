@@ -19,9 +19,6 @@ test.describe('WebSocket reconnect on account switch', { tag: '@ui' }, () => {
       initialClosed = true
     })
 
-    // The account-switch path (authStore.onAuthStateChanged) reconnects the
-    // realtime socket through api.resetSocket(); drive it directly to assert
-    // the connection-plane contract without a full cloud-auth harness.
     await comfyPage.page.evaluate(() => window.app!.api.resetSocket())
 
     await expect.poll(() => initialClosed).toBe(true)

@@ -23,17 +23,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 
-/**
- * Regression: the follower's widget write used to skip the
- * `widget.value = value` assignment whenever the preceding store write
- * already left `widget.value` reporting the new value. A `DynamicCombo`
- * widget's value getter (`dynamicComboWidget` in
- * `src/core/graph/widgets/dynamicWidgets.ts`) always does, so its setter —
- * which mounts the option's nested sub-widgets — never ran.
- *
- * BE-16625: https://linear.app/comfyorg/issue/BE-16625/widget-catalog-arity-mismatch-extra-n-positional-overflow-is-a
- */
-
 const NODE_TYPE = 'TestMagnificSkinEnhancer'
 const NODE_ID = 501
 const WORKFLOW_ID = '7c1e2a4d-9b3f-4e5a-8c6d-1f2a3b4c5d6e'

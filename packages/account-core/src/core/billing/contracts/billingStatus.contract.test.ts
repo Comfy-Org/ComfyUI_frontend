@@ -23,20 +23,17 @@ const BILLING_RAILS = ['stripe'] as const satisfies readonly NonNullable<
   Status['billing_rail']
 >[]
 
-/** Every kind the lifecycle adopts from a server-reported pending operation. */
 const PENDING_OP_TYPES = [
   'subscription',
   'topup'
 ] as const satisfies readonly NonNullable<Status['pending_billing_op_type']>[]
 
-/** Every value subscribe eligibility distinguishes; only 'canceled' reroutes to resubscribe. */
 const SUBSCRIPTION_STATUSES = [
   'active',
   'ended',
   'canceled'
 ] as const satisfies readonly NonNullable<Status['subscription_status']>[]
 
-/** Every tier the status can report; eligibility reads only 'FREE' as unpaid. */
 const SUBSCRIPTION_TIERS = [
   'FREE',
   'STANDARD',
@@ -47,9 +44,6 @@ const SUBSCRIPTION_TIERS = [
   'ENTERPRISE'
 ] as const satisfies readonly NonNullable<Status['subscription_tier']>[]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The tables above are exhaustive, so a new member reaches an `it.for` row.
 expectTypeOf<Status['billing_rail']>().toEqualTypeOf<
   (typeof BILLING_RAILS)[number] | undefined
 >()
@@ -63,8 +57,6 @@ expectTypeOf<Status['subscription_tier']>().toEqualTypeOf<
   (typeof SUBSCRIPTION_TIERS)[number] | undefined
 >()
 expectTypeOf<Status['is_active']>().toEqualTypeOf<boolean>()
-// The pending operation the lifecycle reattaches to, and the continuations it
-// adopts alongside it.
 expectTypeOf<Status['pending_billing_op_id']>().toEqualTypeOf<
   string | undefined
 >()

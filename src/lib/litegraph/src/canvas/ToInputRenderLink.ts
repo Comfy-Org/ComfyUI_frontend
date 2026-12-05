@@ -96,10 +96,8 @@ export class ToInputRenderLink implements RenderLink {
   ) {
     const { node: outputNode, fromSlot, fromReroute } = this
 
-    // Check before creating new link overwrites the value
     const floatingTerminus = fromReroute?.floating?.slotType === 'output'
 
-    // Set the parentId of the reroute we dropped on, to the reroute we dragged from
     reroute.parentId = fromReroute?.id
 
     const newLink = outputNode.connectSlots(
@@ -109,19 +107,15 @@ export class ToInputRenderLink implements RenderLink {
       link.parentId
     )
 
-    // Connecting from the final reroute of a floating reroute chain
     if (floatingTerminus) fromReroute.removeAllFloatingLinks()
 
-    // Clean up reroutes
     for (const reroute of originalReroutes) {
       if (reroute.id === fromReroute?.id) break
 
       if (reroute.totalLinks === 0) {
         if (link.isFloating) {
-          // Cannot float from both sides - remove
           reroute.remove()
         } else {
-          // Convert to floating
           const cl = link.toFloating('output', reroute.id)
           this.network.addFloatingLink(cl)
           reroute.floating = { slotType: 'output' }

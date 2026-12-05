@@ -43,7 +43,6 @@ function onCancel() {
 async function onLeave() {
   loading.value = true
   try {
-    // leaveWorkspace() handles switching to personal workspace internally and reloads
     await workspaceStore.leaveWorkspace()
     dialogStore.closeDialog({ key: 'leave-workspace' })
     window.location.reload()

@@ -2,7 +2,6 @@ import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { isCloud } from '@/platform/distribution/types'
 
-/** The Cloud session cookie, served by the shared web session. */
 export const useSessionCookie = () => {
   const isApiKeyLogin = () => useCurrentUserAccess().isApiKeyLogin.value
 
@@ -22,7 +21,6 @@ export const useSessionCookie = () => {
     startedWebSession()
   }
 
-  /** After an interactive sign-in: whether ingest refused its session for SSO. */
   const sessionRequiresSso = async (): Promise<boolean> => {
     if (!isCloud || isApiKeyLogin()) return false
     return (await startedWebSession().whenSessionCreated()) === 'SSO_REQUIRED'

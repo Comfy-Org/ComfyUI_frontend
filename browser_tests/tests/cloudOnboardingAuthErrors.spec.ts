@@ -18,13 +18,6 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
 
-/**
- * The cloud onboarding pages' equivalents of `signInDialogAuthErrors.spec.ts`
- * and `signInDialogPasswordRules.spec.ts`: extra Firebase error codes, the
- * live password-requirements checklist, and the China region gate on
- * `/cloud/signup`, all through the standalone `CloudSignInForm.vue` /
- * `SignUpForm.vue` pages rather than the local dialog.
- */
 const test = comfyPageFixture.extend<{ cloudAuth: CloudAuthHelper }>({
   page: async ({ page }, use) => {
     await mockCloudBoot(page, { features: {} })

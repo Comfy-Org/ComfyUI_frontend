@@ -12,7 +12,6 @@ const { outcome } = defineProps<{
 const { t } = useI18n()
 const { refusal } = useHostedCopy()
 
-/** A Pay the server refused outright is worded by its code, or by the sentence the server wrote. */
 const body = computed(() => {
   if (outcome.kind === 'processing_error' && 'code' in outcome)
     return refusal(outcome)

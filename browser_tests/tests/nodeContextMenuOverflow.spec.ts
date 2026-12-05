@@ -15,7 +15,6 @@ test.describe(
     })
 
     test.beforeEach(async ({ comfyPage }) => {
-      // Keep the viewport well below the menu content height so overflow is guaranteed.
       await comfyPage.page.setViewportSize({ width: 1280, height: 300 })
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     })
@@ -27,7 +26,6 @@ test.describe(
         throw new Error('No KSampler nodes found')
       }
 
-      // Drag the KSampler toward the lower-left so the menu has limited space below it.
       const nodePos = await ksamplerNodes[0].getPosition()
       const viewportSize = comfyPage.page.viewportSize()!
       const centerX = viewportSize.width / 3
@@ -68,8 +66,6 @@ test.describe(
         })
         .toBe(true)
 
-      // "Delete" is the last item in the More Options menu.
-      // It must become reachable by scrolling the bounded menu list.
       const deleteItem = menu.getByRole('menuitem', {
         name: 'Delete',
         exact: true
@@ -96,7 +92,6 @@ test.describe(
       await deleteItem.click()
       await comfyPage.nextFrame()
 
-      // The node should be removed from the graph
       await comfyPage.expectNodeCount(0)
     })
   }

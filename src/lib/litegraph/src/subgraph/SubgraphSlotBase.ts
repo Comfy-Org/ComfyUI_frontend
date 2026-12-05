@@ -184,29 +184,23 @@ export abstract class SubgraphSlot
     fromSlot,
     editorAlpha = 1
   }: SubgraphSlotDrawOptions): void {
-    // Assertion: SlotShape is a subset of RenderShape
     const shape = this.shape as unknown as SlotShape
     const {
       isPointerOver,
       pos: [x, y]
     } = this
 
-    // Check if this slot is a valid target for the current dragging connection
     const isValidTarget = fromSlot ? this.isValidTarget(fromSlot) : true
     const isValid = !fromSlot || isValidTarget
 
-    // Only highlight if the slot is valid AND mouse is over it
     const highlight = isValid && isPointerOver
 
-    // Save current alpha
     const previousAlpha = ctx.globalAlpha
 
-    // Set opacity based on validity when dragging a connection
     ctx.globalAlpha = isValid ? editorAlpha : 0.4 * editorAlpha
 
     ctx.beginPath()
 
-    // Default rendering for circle, hollow circle.
     const color = this.renderingColor(colorContext)
     if (lowQuality) {
       ctx.fillStyle = color
@@ -221,7 +215,6 @@ export abstract class SubgraphSlot
       ctx.arc(x, y, radius, 0, Math.PI * 2)
       ctx.stroke()
     } else {
-      // Normal circle
       ctx.fillStyle = color
 
       const radius = highlight ? 5 : 4
@@ -229,15 +222,12 @@ export abstract class SubgraphSlot
       ctx.fill()
     }
 
-    // Draw label with current opacity
     if (this.displayName) {
       const [labelX, labelY] = this.labelPos
-      // Also apply highlight logic to text color
       ctx.fillStyle = highlight ? 'white' : LiteGraph.NODE_TEXT_COLOR || '#AAA'
       ctx.fillText(this.displayName, labelX, labelY)
     }
 
-    // Restore alpha
     ctx.globalAlpha = previousAlpha
   }
 

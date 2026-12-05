@@ -5,7 +5,6 @@
     :style="{ minHeight: `${IMAGE_PREVIEW_CONTENT_MIN_HEIGHT}px` }"
     @keydown="handleKeyDown"
   >
-    <!-- Grid View -->
     <div
       v-if="viewMode === 'grid'"
       ref="gridEl"
@@ -52,7 +51,6 @@
       </Button>
     </div>
 
-    <!-- Gallery View (Image Wrapper) -->
     <div
       v-if="viewMode === 'gallery'"
       ref="galleryPanelEl"
@@ -63,7 +61,6 @@
       :aria-label="$t('g.imagePreview')"
       :aria-busy="showLoader"
     >
-      <!-- Error State -->
       <div
         v-if="imageError"
         role="alert"
@@ -77,7 +74,6 @@
           {{ currentItem?.filename }}
         </p>
       </div>
-      <!-- Loading State -->
       <div
         v-if="
           showLoader &&
@@ -130,11 +126,9 @@
           {{ $t('hdrViewer.openInHdrViewer') }}
         </span>
       </button>
-      <!-- Floating Action Buttons (appear on hover and focus) -->
       <div
         class="actions invisible absolute top-2 right-2 flex gap-1 group-focus-within/panel:visible group-hover/panel:visible"
       >
-        <!-- Mask/Edit Button -->
         <Button
           v-if="!hasMultipleImages && !imageError && !isHdr"
           variant="inverted"
@@ -159,7 +153,6 @@
           <i class="icon-[lucide--sun]" />
         </Button>
 
-        <!-- Layer Editor Button -->
         <Button
           v-if="hasMultipleImages && !imageError"
           variant="inverted"
@@ -172,7 +165,6 @@
           <i class="icon-[lucide--layers]" />
         </Button>
 
-        <!-- Download Button -->
         <Button
           v-if="!imageError"
           variant="inverted"
@@ -185,7 +177,6 @@
           <i class="icon-[lucide--download]" />
         </Button>
 
-        <!-- Back to Grid Button -->
         <Button
           v-if="hasMultipleImages"
           variant="inverted"
@@ -200,7 +191,6 @@
       </div>
     </div>
 
-    <!-- Image Dimensions (gallery mode only) -->
     <div
       v-if="
         viewMode === 'gallery' &&
@@ -225,12 +215,10 @@
       </template>
     </div>
 
-    <!-- Multiple Images Navigation (gallery mode only) -->
     <div
       v-if="viewMode === 'gallery' && hasMultipleImages"
       class="flex flex-wrap items-center justify-center gap-1 pt-4"
     >
-      <!-- Back to Grid button -->
       <button
         class="mr-1 flex cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0.5 text-foreground/50 transition-colors hover:text-foreground"
         :title="$t('g.viewGrid')"
@@ -240,7 +228,6 @@
         <i class="icon-[lucide--layout-grid] size-3.5" />
       </button>
 
-      <!-- Navigation Dots -->
       <button
         v-for="(_, index) in displayUrls"
         :key="index"
@@ -348,7 +335,6 @@ const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
     showLoader.value = true
   },
   250,
-  // Make sure it doesnt run on component mount
   { immediate: false }
 )
 

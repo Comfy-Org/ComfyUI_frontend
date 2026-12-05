@@ -237,10 +237,6 @@ describe('useWidgetValueStore', () => {
       const first = store.registerWidget(seedA, state('number', 5))!
       first.value = 42
 
-      // After a subgraph convert the graphId:nodeId:name key can be reused by a
-      // different widget. A type mismatch means it is not the same widget, so
-      // the live type/value must win rather than the stale entry (BUG: a text
-      // widget rendered as int until reload).
       const reconciled = store.registerWidget(seedA, state('string', 'hello'))!
       expect(reconciled.type).toBe('string')
       expect(reconciled.value).toBe('hello')
@@ -841,16 +837,13 @@ describe('useWidgetValueStore', () => {
   })
 
   describe('un-keyable widget ids', () => {
-    // A custom node can register a widget with an empty/malformed name (spacer,
-    // header, preview, button). Such an id cannot be keyed; the store must
-    // decline it rather than throw and blank every widget on the node.
     const malformedIds = [
-      widgetId(graphA, toNodeId('node-1'), ''), // empty name
+      widgetId(graphA, toNodeId('node-1'), ''),
       'no-colons' as WidgetId,
-      `${graphA}:node-1` as WidgetId, // missing name segment
-      `${graphA}:node-1:seed:extra` as WidgetId, // extra segment
-      `:node-1:seed` as WidgetId, // empty graphId
-      `${graphA}::seed` as WidgetId // empty nodeId
+      `${graphA}:node-1` as WidgetId,
+      `${graphA}:node-1:seed:extra` as WidgetId,
+      `:node-1:seed` as WidgetId,
+      `${graphA}::seed` as WidgetId
     ]
 
     it('registerWidget declines every un-keyable id instead of throwing', () => {
@@ -906,13 +899,6 @@ describe('stripGraphPrefix', () => {
     expect(stripGraphPrefix(`${uuidA}:${uuidB}:42`)).toBe('42')
   })
 
-  // PM-1580: `insert_workflow`'s remapped node ids (comfy-multi-player
-  // `remap.ts`'s `derivedId`, e.g. `insert:<opId>:root:node:<originalId>`)
-  // carry colons that have nothing to do with subgraph scoping. Widget
-  // registration (`attachNodeToStores`/`setNodeId`) always keys on the full
-  // id, never a stripped one, so collapsing it here made every widget
-  // lookup for such a node come back empty — nodes materialized with the
-  // right position/type/links but rendered with no widgets at all.
   it('leaves a non-scoped id carrying colons for an unrelated reason intact', () => {
     const derived = 'insert:insert-workflow-op-id-padded-to-32c:root:node:9'
     expect(stripGraphPrefix(derived)).toBe(derived)

@@ -4,7 +4,6 @@ import { t } from '@/i18n'
 
 let memoryOnlyFailureShown = false
 
-/** Shows the failed-draft toast; only once per page while storage is memory-only. */
 export function showDraftSaveFailedToast(): void {
   if (!safeLocalStorage.isPersistent) {
     if (memoryOnlyFailureShown) return

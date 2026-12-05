@@ -59,7 +59,6 @@ function createTask(
   return new TaskItemImpl(job, {}, flatOutputs)
 }
 
-// Generate unique IDs per test to avoid cache collisions
 let testCounter = 0
 function uniqueId(prefix: string): string {
   return `${prefix}-${++testCounter}-${Date.now()}`
@@ -405,11 +404,9 @@ describe('jobOutputCache', () => {
       }
       vi.mocked(api.getJobDetail).mockResolvedValue(mockDetail)
 
-      // First call
       await getJobDetail(jobId)
       expect(api.getJobDetail).toHaveBeenCalledTimes(1)
 
-      // Second call should use cache
       const result = await getJobDetail(jobId)
       expect(result).toEqual(mockDetail)
       expect(api.getJobDetail).toHaveBeenCalledTimes(1)

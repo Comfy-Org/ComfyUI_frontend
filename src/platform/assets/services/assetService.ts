@@ -50,10 +50,6 @@ export interface PaginationOptions {
 }
 
 export interface AssetPaginationOptions extends PaginationOptions {
-  /**
-   * Opaque keyset cursor from a prior response's `next_cursor`. When set, the
-   * server resumes after that cursor and `offset` is ignored.
-   */
   after?: string
   signal?: AbortSignal
 }
@@ -84,12 +80,8 @@ interface AssetExportOptions {
   include_previews?: boolean
 }
 
-/**
- * Maps CivitAI validation error codes to localized error messages
- */
 function getLocalizedErrorMessage(errorCode: string): string {
   const errorMessages: Record<string, string> = {
-    // Validation errors
     FILE_TOO_LARGE: st('assetBrowser.errorFileTooLarge', 'File too large'),
     FORMAT_NOT_ALLOWED: st(
       'assetBrowser.errorFormatNotAllowed',
@@ -108,7 +100,6 @@ function getLocalizedErrorMessage(errorCode: string): string {
       'Model type not supported'
     ),
 
-    // HTTP 400 - Bad Request
     INVALID_URL: st('assetBrowser.errorInvalidUrl', 'Please provide a URL.'),
     INVALID_URL_FORMAT: st(
       'assetBrowser.errorInvalidUrlFormat',
@@ -119,13 +110,11 @@ function getLocalizedErrorMessage(errorCode: string): string {
       'This URL is not supported. Only Hugging Face and Civitai URLs are allowed.'
     ),
 
-    // HTTP 401 - Unauthorized
     UNAUTHORIZED: st(
       'assetBrowser.errorUnauthorized',
       'Please sign in to continue.'
     ),
 
-    // HTTP 422 - External Source Errors
     USER_TOKEN_INVALID: st(
       'assetBrowser.errorUserTokenInvalid',
       'Your stored API token is invalid or expired. Please update your token in settings.'
@@ -187,7 +176,6 @@ function getLocalizedErrorMessage(errorCode: string): string {
       'An error occurred while fetching metadata.'
     ),
 
-    // HTTP 500 - Internal Server Errors
     SERVICE_UNAVAILABLE: st(
       'assetBrowser.errorServiceUnavailable',
       'Service temporarily unavailable. Please try again later.'
@@ -209,10 +197,6 @@ const ASSETS_SEED_ENDPOINT = '/assets/seed'
 const ASSETS_DOWNLOAD_ENDPOINT = '/assets/download'
 const ASSETS_EXPORT_ENDPOINT = '/assets/export'
 const DEFAULT_LIMIT = 500
-// Defensive backstop against a server that never signals exhaustion (e.g. an
-// unbounded stream of unique cursors); mirrors assetsStore's walk cap. At
-// DEFAULT_LIMIT per page this allows 500k assets per walk, so it only ever
-// trips on pathological pagination.
 const MAX_PAGINATION_BATCHES = 1000
 
 const DEFAULT_EXCLUDED_ASSET_TAGS = [MISSING_TAG]
@@ -226,12 +210,6 @@ function normalizeAssetTags(tags: string[]): string[] {
   return tags.map((tag) => tag.trim()).filter(Boolean)
 }
 
-/**
- * Orders loader paths as subdirectories before files at every level,
- * alphabetical within each group. The asset API returns models in storage
- * order, which would otherwise interleave root-level files with folder
- * contents in the sidebar tree.
- */
 function compareLoaderPaths(a: string, b: string): number {
   const aSegments = a.split('/')
   const bSegments = b.split('/')
@@ -252,9 +230,6 @@ const WORKSPACE_LIBRARY_PARAM = 'workspace_library' satisfies keyof NonNullable<
   ListAssetsData['query']
 >
 
-/**
- * Validates asset response data using Zod schema
- */
 function validateAssetResponse(data: unknown): AssetResponse {
   const result = assetResponseSchema.safeParse(data)
   if (result.success) return result.data
@@ -280,41 +255,20 @@ function validateUploadedAssetResponse(
   )
 }
 
-/**
- * Private service for asset-related network requests
- * Not exposed globally - used internally by ComfyApi
- */
 function createAssetService() {
   const assetChangeListeners = new Set<() => void>()
 
-  /**
-   * Model assets bucketed by folder category, built from a single walk of the
-   * `models` tag rather than a fetch per category. Shared by the folder list
-   * and per-folder listings so the sidebar loads every model in one pass.
-   */
   let modelBuckets: Map<string, AssetItem[]> | null = null
   let modelBucketsRequestId = 0
   let pendingModelBuckets: Promise<Map<string, AssetItem[]>> | null = null
-  // The supports_model_type_tags value the cached buckets were built under.
-  // The flag arrives asynchronously over the websocket handshake, so a cache
-  // built before it lands (or surviving a reconnect that flips it) groups tags
-  // by the wrong scheme and must be discarded.
   let modelBucketsMode: boolean | null = null
 
-  /**
-   * Discards the cached model buckets so the next read re-walks the models
-   * tag. Bumping the request id keeps a walk that was already in flight from
-   * repopulating the cache with pre-invalidation data.
-   */
   function invalidateModelBuckets(): void {
     modelBucketsRequestId++
     modelBuckets = null
     pendingModelBuckets = null
   }
 
-  /**
-   * Handles API response with consistent error handling and Zod validation
-   */
   async function handleAssetRequest(
     options: AssetRequestOptions,
     context: string
@@ -364,21 +318,9 @@ function createAssetService() {
     const data = await res.json()
     return validateAssetResponse(data)
   }
-  /**
-   * Walks every `models`-tagged asset once and buckets each into the folder
-   * categories `getAssetCategories` resolves for it. A single asset lands in
-   * every category it is tagged with (e.g. a shared-root model in both
-   * `checkpoints` and `diffusion_models`); an asset covered by `model_type:`
-   * tags is grouped by those alone, so a legacy bare-tag twin left over from a
-   * partial re-tagging cannot also cross-list it into another folder. Which
-   * folders are actually shown is decided by `/experiment/models`; models with
-   * no category tag are dropped with a warning rather than hidden silently.
-   */
   async function buildModelBuckets(
     modelTypeMode: boolean
   ): Promise<Map<string, AssetItem[]>> {
-    // Private-only, matching the legacy per-folder listing this walk
-    // replaces: the local sidebar never surfaced public/community assets.
     const assets = await getAllAssetsByTag(MODELS_TAG, false)
     const buckets = new Map<string, AssetItem[]>()
 
@@ -392,9 +334,6 @@ function createAssetService() {
         continue
       }
 
-      // On loader_path-contract backends a null loader_path marks an
-      // unloadable asset (e.g. an orphan): it must not mint a widget value,
-      // and `name` is deprecated for path semantics.
       if (modelTypeMode && !asset.loader_path) {
         console.warn(
           `Asset ${asset.id} (${asset.name}) has no loader_path; skipping.`
@@ -402,9 +341,6 @@ function createAssetService() {
         continue
       }
 
-      // The loader value flows into viewMetadata URLs and widget values, so a
-      // traversal-shaped path must not pass through even if the backend's own
-      // validation ever regresses.
       const loaderValue = asset.loader_path ?? getAssetFilename(asset)
       if (!assetFilenameSchema.safeParse(loaderValue).success) {
         console.warn(
@@ -432,11 +368,8 @@ function createAssetService() {
     return buckets
   }
 
-  /** Returns the memoized model buckets, walking the models tag on first read. */
   async function loadModelBuckets(): Promise<Map<string, AssetItem[]>> {
     const modelTypeMode = useFeatureFlags().flags.supportsModelTypeTags
-    // Discard a cache (or in-flight walk) built under a different flag value:
-    // the buckets would key tags by the wrong scheme otherwise.
     if (modelBucketsMode !== modelTypeMode) invalidateModelBuckets()
     if (modelBuckets) return modelBuckets
     if (pendingModelBuckets) return pendingModelBuckets
@@ -461,11 +394,6 @@ function createAssetService() {
     return pendingModelBuckets
   }
 
-  /**
-   * Gets the models in the specified folder from the single models walk.
-   * @param folder The folder to list models from, such as 'checkpoints'
-   * @returns The list of model filenames within the specified folder
-   */
   async function getAssetModels(folder: string): Promise<ModelFile[]> {
     const modelTypeMode = useFeatureFlags().flags.supportsModelTypeTags
     const buckets = await loadModelBuckets()
@@ -482,31 +410,11 @@ function createAssetService() {
         )
 
     return (assets ?? []).map((asset) => ({
-      // `loader_path` is the category-relative path the loader widget expects
-      // and the source for the sidebar tree. Backends that predate it (bare-tag
-      // mode; today's cloud) fall back to the filename metadata — the same
-      // value the asset browser serializes — rather than `name`, which is a
-      // content hash on cloud.
       name: asset.loader_path ?? getAssetFilename(asset),
-      // Asset records carry no root identity, so every model reports root 0.
-      // Known limitation on multi-root categories (extra_model_paths.yaml):
-      // preview reads target root 0 (wrong file or 404 for secondary-root
-      // files), and same-relative-path files in different roots collapse
-      // onto one sidebar row. Metadata is unaffected unless relative paths
-      // collide (/view_metadata searches roots in order without an index),
-      // as are loader widget values; lifting this needs the backend to carry
-      // root identity on assets.
       pathIndex: 0
     }))
   }
 
-  /**
-   * Asks the backend to rescan the model roots on disk so newly added files
-   * become assets. Fire-and-forget: the scan's fast (insert) phase already
-   * writes the category tags and filenames the sidebar needs and is announced
-   * by an `assets.seed.fast_complete` websocket event. A 409 means a scan is
-   * already running, which will emit the same event, so it is not an error.
-   */
   async function seedModelAssets(): Promise<void> {
     const res = await api.fetchApi(ASSETS_SEED_ENDPOINT, {
       method: 'POST',
@@ -520,12 +428,6 @@ function createAssetService() {
     }
   }
 
-  /**
-   * Subscribes to the backend's scan fast-phase completion broadcast — the
-   * moment newly scanned files' tags and loader paths become queryable. The
-   * wire-level event name is shared via `ASSETS_SEED_FAST_COMPLETE_EVENT`;
-   * consumers receive a callback and an unsubscribe function.
-   */
   function onModelsScanned(callback: () => void | Promise<void>): () => void {
     const handler = () => {
       void callback()
@@ -536,13 +438,6 @@ function createAssetService() {
     }
   }
 
-  /**
-   * Checks if a widget input should use the asset browser based on both input name and node comfyClass
-   *
-   * @param nodeType - The ComfyUI node comfyClass (e.g., 'CheckpointLoaderSimple', 'LoraLoader')
-   * @param widgetName - The name of the widget to check (e.g., 'ckpt_name')
-   * @returns true if this input should use asset browser
-   */
   function isAssetBrowserEligible(
     nodeType: string | undefined,
     widgetName: string
@@ -551,24 +446,10 @@ function createAssetService() {
     return useModelToNodeStore().isModelWidget(nodeType, widgetName)
   }
 
-  /**
-   * Whether widget-embedded asset pickers (canvas + Vue node model widgets) are
-   * enabled on Comfy Cloud without a deployment: MODEL_NODE_MAPPINGS is maintained for
-   * cloud asset tagging. NOT the asset-API gate — that is
-   * useFeatureFlags().flags.assetsEnabled.
-   */
   function isWidgetAssetPickerEnabled(): boolean {
     return isCloud && !useDeploymentPickStore().bootDeployment
   }
 
-  /**
-   * Checks if the asset browser should be used for a given node input.
-   * Combines the cloud environment check, user setting, and eligibility check.
-   *
-   * @param nodeType - The ComfyUI node comfyClass
-   * @param widgetName - The name of the widget to check
-   * @returns true if this input should use the asset browser
-   */
   function shouldUseWidgetAssetPicker(
     nodeType: string | undefined,
     widgetName: string
@@ -579,42 +460,15 @@ function createAssetService() {
     )
   }
 
-  /**
-   * Gets assets for a specific node type by finding the matching category
-   * and fetching all assets with that category tag
-   *
-   * @param nodeType - The ComfyUI node type (e.g., 'CheckpointLoaderSimple')
-   * @param options - Pagination options
-   * @param options.limit - Maximum number of assets to return (default: 500)
-   * @param options.offset - Number of assets to skip (default: 0)
-   * @returns Promise<AssetItem[]> - Full asset objects with preserved metadata
-   */
   async function getAssetsForNodeType(
     nodeType: string,
     options: PaginationOptions = {}
   ): Promise<AssetItem[]> {
     const data = await getAssetsPageForNodeType(nodeType, options)
 
-    // Return full AssetItem[] objects (don't strip like getAssetModels does)
     return data.assets
   }
 
-  /**
-   * Gets one paginated asset response for a specific node type by finding the
-   * matching category and fetching assets with that category tag.
-   *
-   * Unlike {@link getAssetsForNodeType}, the full response envelope is
-   * returned so callers can drive keyset cursor pagination from
-   * `next_cursor`/`has_more`.
-   *
-   * @param nodeType - The ComfyUI node type (e.g., 'CheckpointLoaderSimple')
-   * @param options - Pagination options
-   * @param options.limit - Maximum number of assets to return (default: 500)
-   * @param options.offset - Number of assets to skip (ignored when `after` is set)
-   * @param options.after - Keyset cursor from a prior response's `next_cursor`
-   * @param options.signal - Optional abort signal for cancelling the request
-   * @returns Promise<AssetResponse> - Page of assets plus pagination metadata
-   */
   async function getAssetsPageForNodeType(
     nodeType: string,
     {
@@ -648,13 +502,6 @@ function createAssetService() {
     )
   }
 
-  /**
-   * Gets complete details for a specific asset by ID
-   * Calls the detail endpoint which includes user_metadata and all fields
-   *
-   * @param id - The asset ID
-   * @returns Promise<AssetItem> - Complete asset object with user_metadata
-   */
   async function getAssetDetails(id: AssetId): Promise<AssetItem> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}`)
     if (!res.ok) {
@@ -671,17 +518,6 @@ function createAssetService() {
     throw new Error(`Invalid asset response against zod schema:\n${error}`)
   }
 
-  /**
-   * Gets assets filtered by a specific tag
-   *
-   * @param tag - The tag to filter by (e.g., 'models', 'input')
-   * @param includePublic - Whether to include public assets (default: true)
-   * @param options - Pagination options
-   * @param options.limit - Maximum number of assets to return (default: 500)
-   * @param options.offset - Number of assets to skip (default: 0)
-   * @param options.signal - Optional abort signal for cancelling the request
-   * @returns Promise<AssetItem[]> - Full asset objects filtered by tag, excluding missing assets
-   */
   async function getAssetsByTag(
     tag: string,
     includePublic: boolean = true,
@@ -702,9 +538,6 @@ function createAssetService() {
     return data.assets
   }
 
-  /**
-   * Gets one paginated asset response filtered by a specific tag.
-   */
   async function getAssetsPageByTag(
     tag: string,
     includePublic: boolean = true,
@@ -735,22 +568,6 @@ function createAssetService() {
     )
   }
 
-  /**
-   * Gets every asset for a tag by walking paginated asset API responses.
-   *
-   * Uses keyset (cursor) pagination: each page is fetched with the prior
-   * response's `next_cursor`, which is stable under concurrent inserts/deletes
-   * and avoids the duplicate/skip drift that offset paging exhibits when the
-   * underlying set changes mid-walk. Falls back to terminating on `has_more`
-   * when the server omits `next_cursor`.
-   *
-   * @param tag - The tag to filter by (e.g., 'models', 'input')
-   * @param includePublic - Whether to include public assets (default: true)
-   * @param options - Pagination options
-   * @param options.limit - Page size for each request (default: 500)
-   * @param options.signal - Optional abort signal for cancelling requests
-   * @returns Promise<AssetItem[]> - Full asset objects filtered by tag
-   */
   async function getAllAssetsByTag(
     tag: string,
     includePublic: boolean = true,
@@ -794,7 +611,6 @@ function createAssetService() {
 
       assets.push(...batch)
 
-      // A server that returns a non-advancing cursor would loop forever.
       if (!data.has_more || !data.next_cursor || data.next_cursor === after) {
         return assets
       }
@@ -803,9 +619,6 @@ function createAssetService() {
     }
   }
 
-  /**
-   * Lists the unique loader names in one folder of the workspace library, the ones this deployment's Build runs apart from the ones its model rules block.
-   */
   async function getWorkspaceLibraryModels(
     folder: string
   ): Promise<WorkspaceLibraryModels> {
@@ -856,9 +669,6 @@ function createAssetService() {
     for (const listener of assetChangeListeners) listener()
   }
 
-  /**
-   * Calls back after this client deletes an asset, adds or removes an asset's tags, or an import finishes at once; returns the unsubscribe.
-   */
   function onAssetsChanged(callback: () => void): () => void {
     assetChangeListeners.add(callback)
     return () => {
@@ -866,15 +676,6 @@ function createAssetService() {
     }
   }
 
-  /**
-   * Update metadata of an asset by ID
-   * Only available in cloud environment
-   *
-   * @param id - The asset ID (UUID)
-   * @param newData - The data to update
-   * @returns Promise<AssetUpdated>
-   * @throws Error if update fails
-   */
   async function updateAsset(
     id: AssetId,
     newData: AssetUpdatePayload
@@ -903,13 +704,6 @@ function createAssetService() {
     )
   }
 
-  /**
-   * Retrieves metadata from a download URL without downloading the file
-   *
-   * @param url - Download URL to retrieve metadata from (will be URL-encoded)
-   * @returns Promise with metadata including content_length, final_url, filename, etc.
-   * @throws Error if metadata retrieval fails
-   */
   async function getAssetMetadata(url: string): Promise<AssetMetadata> {
     const encodedUrl = encodeURIComponent(url)
     const res = await api.fetchApi(
@@ -933,18 +727,6 @@ function createAssetService() {
     return data
   }
 
-  /**
-   * Uploads an asset by providing a URL to download from
-   *
-   * @param params - Upload parameters
-   * @param params.url - HTTP/HTTPS URL to download from
-   * @param params.name - Display name (determines extension)
-   * @param params.tags - Optional freeform tags
-   * @param params.user_metadata - Optional custom metadata object
-   * @param params.preview_id - Optional UUID for preview asset
-   * @returns Promise<AssetItem & { created_new: boolean }> - Asset object with created_new flag
-   * @throws Error if upload fails
-   */
   async function uploadAssetFromUrl(params: {
     url: string
     name: string
@@ -973,34 +755,20 @@ function createAssetService() {
     return asset
   }
 
-  /**
-   * Uploads an asset from base64 data
-   *
-   * @param params - Upload parameters
-   * @param params.data - Base64 data URL (e.g., "data:image/png;base64,...")
-   * @param params.name - Display name (determines extension)
-   * @param params.tags - Optional freeform tags
-   * @param params.user_metadata - Optional custom metadata object
-   * @returns Promise<AssetItem & { created_new: boolean }> - Asset object with created_new flag
-   * @throws Error if upload fails
-   */
   async function uploadAssetFromBase64(params: {
     data: string
     name: string
     tags?: string[]
     user_metadata?: Record<string, unknown>
   }): Promise<AssetItem & { created_new: boolean }> {
-    // Validate that data is a data URL
     if (!params.data || !params.data.startsWith('data:')) {
       throw new Error(
         'Invalid data URL: expected a string starting with "data:"'
       )
     }
 
-    // Convert base64 data URL to Blob
     const blob = await fetch(params.data).then((r) => r.blob())
 
-    // Create FormData and append the blob
     const formData = new FormData()
     formData.append('file', blob, params.name)
 
@@ -1027,12 +795,6 @@ function createAssetService() {
     return asset
   }
 
-  /**
-   * Add tags to an asset
-   * @param id - The asset ID (UUID)
-   * @param tags - Tags to add
-   * @returns Promise<TagsOperationResult>
-   */
   async function addAssetTags(
     id: string,
     tags: string[]
@@ -1058,12 +820,6 @@ function createAssetService() {
     return parseResult.data
   }
 
-  /**
-   * Remove tags from an asset
-   * @param id - The asset ID (UUID)
-   * @param tags - Tags to remove
-   * @returns Promise<TagsOperationResult>
-   */
   async function removeAssetTags(
     id: string,
     tags: string[]
@@ -1089,18 +845,6 @@ function createAssetService() {
     return parseResult.data
   }
 
-  /**
-   * Uploads an asset asynchronously using the /api/assets/download endpoint
-   * Returns immediately with either the asset (if already exists) or a task to track
-   *
-   * @param params - Upload parameters
-   * @param params.source_url - HTTP/HTTPS URL to download from
-   * @param params.tags - Optional freeform tags
-   * @param params.user_metadata - Optional custom metadata object
-   * @param params.preview_id - Optional UUID for preview asset
-   * @returns Promise<AsyncUploadResponse> - Either sync asset or async task info
-   * @throws Error if upload fails
-   */
   async function uploadAssetAsync(params: {
     source_url: string
     tags?: string[]

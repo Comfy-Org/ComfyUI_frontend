@@ -6,7 +6,6 @@ interface Engines {
   pnpm?: string
 }
 
-/** Anchored on package.json so this still works from inside tools/. */
 function findRepoRoot(start = process.cwd()): string | undefined {
   let dir = start
   const { root } = parse(dir)
@@ -16,9 +15,7 @@ function findRepoRoot(start = process.cwd()): string | undefined {
       try {
         const pkg = JSON.parse(readFileSync(candidate, 'utf-8'))
         if (pkg.engines || pkg.workspaces || pkg.packageManager) return dir
-      } catch {
-        // Unreadable package.json — keep walking
-      }
+      } catch {}
     }
     if (dir === root) return undefined
     dir = dirname(dir)
@@ -36,7 +33,6 @@ export function readEngines(from?: string): Engines {
   }
 }
 
-/** The exact version .nvmrc pins, so install steps do not guess. */
 export function readNvmrc(from?: string): string | undefined {
   const root = findRepoRoot(from)
   if (!root) return undefined
@@ -72,10 +68,6 @@ function compare(a: number[], b: number[]): number {
   return 0
 }
 
-/**
- * Covers the comparator forms engines actually uses. Unparseable ranges are
- * treated as satisfied: guessing wrong is worse than deferring.
- */
 export function satisfies(version: string, range: string): boolean {
   const actual = parseVersion(version)
   const comparators = range.trim().split(/\s+/).filter(Boolean)

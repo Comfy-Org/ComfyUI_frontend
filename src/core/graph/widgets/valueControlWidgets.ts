@@ -30,11 +30,6 @@ export function updateControlWidgetLabel(widget: IBaseWidget) {
 
 const HAS_EXECUTED = Symbol()
 
-/**
- * `control_after_generate` is either a group-node widget name override or a
- * control mode that core's `io.ControlAfterGenerate` enum serialises into
- * `object_info`. Only a non-blank string that is not a mode is a name.
- */
 function controlAfterGenerateNameOverride(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.trim() === '') return undefined
   return isValueControlMode(value) ? undefined : value
@@ -77,7 +72,6 @@ export function addValueControlWidgets(
   options: ValueControlWidgetOptions = {},
   inputData?: InputSpec
 ): [IComboWidget, ...IStringWidget[]] {
-  // `useIntWidget` forwards a group-node name override here as the mode.
   const specNameOverride = controlAfterGenerateNameOverride(
     inputData?.[1]?.control_after_generate
   )
@@ -113,7 +107,7 @@ export function addValueControlWidgets(
     function () {},
     {
       values: [...CONTROL_OPTIONS],
-      serialize: false, // Don't include this in prompt.
+      serialize: false,
       surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
     }
   ) as IComboWidget
@@ -140,7 +134,7 @@ export function addValueControlWidgets(
       '',
       function () {},
       {
-        serialize: false // Don't include this in prompt.
+        serialize: false
       }
     ) as IStringWidget
     updateControlWidgetLabel(comboFilter)
@@ -176,7 +170,6 @@ export function addValueControlWidgets(
 
   valueControl.beforeQueued = () => {
     if (controlValueRunBefore()) {
-      // Don't run on first execution
       if (valueControl[HAS_EXECUTED]) {
         applyWidgetControl()
       }

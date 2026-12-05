@@ -75,7 +75,6 @@ export class HDRIManager {
     newTexture.mapping = THREE.EquirectangularReflectionMapping
     const newEnvMapTarget = this.pmremGenerator.fromEquirectangular(newTexture)
 
-    // Dispose old resources only after the new one is ready
     this.hdriTexture?.dispose()
     this.envMapTarget?.dispose()
     this.hdriTexture = newTexture

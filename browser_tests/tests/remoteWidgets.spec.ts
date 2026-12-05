@@ -190,7 +190,6 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
     })
 
     test('refreshes options when TTL expires', async ({ comfyPage }) => {
-      // Fulfill each request with a unique timestamp
       await comfyPage.page.route(
         '**/api/models/checkpoints**',
         async (route, _request) => {
@@ -203,13 +202,11 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
 
       const nodeName = 'Remote Widget Node With 300ms Refresh'
       await addRemoteWidgetNode(comfyPage, nodeName)
-      // Wait for initial options to load before capturing baseline
       await expect
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .toBeTruthy()
       const initialOptions = await getWidgetOptions(comfyPage, nodeName)
 
-      // Click on the canvas to trigger widget refresh
       await comfyPage.page.mouse.click(400, 300)
 
       await expect
@@ -229,18 +226,16 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
 
       const nodeName = 'Remote Widget Node'
       await addRemoteWidgetNode(comfyPage, nodeName)
-      // Wait for initial fetch to complete
       await expect
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .toEqual(['test'])
 
-      // Force multiple re-renders
       for (let i = 0; i < 3; i++) {
         await comfyPage.page.mouse.click(100, 100)
         await comfyPage.nextFrame()
       }
 
-      await expect.poll(() => requestCount, { timeout: 1000 }).toBe(1) // Should only make initial request
+      await expect.poll(() => requestCount, { timeout: 1000 }).toBe(1)
     })
 
     test('retries failed requests with backoff', async ({ comfyPage }) => {
@@ -305,18 +300,14 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
 
       const nodeName = 'Remote Widget Node With Refresh Button'
 
-      // Trigger initial fetch when adding node to the graph
       await addRemoteWidgetNode(comfyPage, nodeName)
-      // Wait for initial options to load before capturing baseline
       await expect
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .toBeTruthy()
       const initialOptions = await getWidgetOptions(comfyPage, nodeName)
 
-      // Click refresh button
       await clickRefreshButton(comfyPage, nodeName)
 
-      // Verify refresh occurred
       await expect
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .not.toEqual(initialOptions)
@@ -343,17 +334,13 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
       const nodeName =
         'Remote Widget Node With Refresh Button and Control After Refresh'
 
-      // Trigger initial fetch when adding node to the graph
       await addRemoteWidgetNode(comfyPage, nodeName)
-      // Wait for initial options to load
       await expect
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .toBeTruthy()
 
-      // Click refresh button
       await clickRefreshButton(comfyPage, nodeName)
 
-      // Verify the selected value of the widget is the first option in the refreshed list
       await expect
         .poll(() => getWidgetValue(comfyPage, nodeName))
         .toEqual('new first option')
@@ -376,15 +363,13 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
         }
       )
 
-      // Add two widgets with same config
       const nodeName = 'Remote Widget Node'
       await addRemoteWidgetNode(comfyPage, nodeName, 2)
-      // Wait for options to be populated before checking request count
       await expect
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .toEqual(mockOptions)
 
-      await expect.poll(() => requestCount, { timeout: 1000 }).toBe(1) // Should reuse cached data
+      await expect.poll(() => requestCount, { timeout: 1000 }).toBe(1)
     })
   })
 })

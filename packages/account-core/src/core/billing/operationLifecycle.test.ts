@@ -153,7 +153,6 @@ type TransportAnswer =
   | BillingResult<BillingHttpResponse>
   | Promise<BillingResult<BillingHttpResponse>>
 
-/** Answers are consumed in order; the last one repeats. */
 function fakeTransport(answers: TransportAnswer[]) {
   const calls: BillingRequest[] = []
   const transport: BillingTransport = vi.fn(async (request) => {
@@ -309,7 +308,6 @@ describe('createBillingOperationLifecycle', () => {
         status: 'error',
         code: 'OPERATION_ALREADY_PENDING'
       })
-      // Nothing was taken over, so no attempt started under this caller.
       expect(telemetry).toEqual([])
     })
 

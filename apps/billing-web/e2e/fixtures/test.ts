@@ -5,7 +5,6 @@ import { E2E_USER } from './env'
 import type { MockCloud } from './cloud'
 import { installMockCloud } from './cloud'
 
-/** The entry URL a product would mint for one intent, on the `test` family. */
 export function entryPath(
   intent: string,
   extra: Record<string, string> = {}
@@ -30,10 +29,8 @@ async function signInThroughEmail(page: Page, path: string): Promise<void> {
 
 export const test = base.extend<{
   cloud: MockCloud
-  /** Opens an entry link, signs in through the mocked identity, and lands back on it. */
   signIn: (path: string) => Promise<void>
 }>({
-  // Auto, so no spec can reach the network before the mock is in place.
   cloud: [
     async ({ context }, use) => {
       await use(await installMockCloud(context))

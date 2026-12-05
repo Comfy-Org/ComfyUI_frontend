@@ -113,11 +113,6 @@ const {
   canvasEmptyAfterTurn?: boolean
   getMentionNodes?: () => SelectedNode[]
   paywallPresentation?: AgentPaywallPresentation
-  /**
-   * The workspace is out of credits right now, and no inline paywall card is
-   * already on screen saying so. Renders the standing surface beside the
-   * composer; see AgentPanelRoot's `creditsExhausted` for why it exists.
-   */
   creditsExhausted?: boolean
   sessionId?: string | null
   chatKey?: string

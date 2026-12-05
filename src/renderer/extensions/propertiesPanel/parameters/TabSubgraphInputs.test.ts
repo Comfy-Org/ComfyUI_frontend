@@ -162,8 +162,6 @@ describe('TabSubgraphInputs', () => {
     const seedRow = captured.rows.find((row) => row.widget.name === 'seed')!
     expect(seedRow.widget.value).toBe(42)
 
-    // A value edit must not require a new descriptor object: the same row
-    // reflects the store change via its live getter, keeping render keys stable.
     useWidgetValueStore().setValue(
       widgetId(host.rootGraph.id, host.id, 'seed'),
       100

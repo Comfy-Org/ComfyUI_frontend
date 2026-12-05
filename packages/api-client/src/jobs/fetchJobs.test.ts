@@ -85,10 +85,9 @@ describe('fetchJobs', () => {
 
       const result = await fetchHistory(mockFetch)
 
-      // Priority should be assigned from total down
-      expect(result[0].priority).toBe(3) // total - 0 - 0
-      expect(result[1].priority).toBe(2) // total - 0 - 1
-      expect(result[2].priority).toBe(1) // total - 0 - 2
+      expect(result[0].priority).toBe(3)
+      expect(result[1].priority).toBe(2)
+      expect(result[2].priority).toBe(1)
     })
 
     it('calculates priority correctly with non-zero offset', async () => {
@@ -101,21 +100,19 @@ describe('fetchJobs', () => {
                 createMockJob('job4', 'completed'),
                 createMockJob('job5', 'completed')
               ],
-              10, // total of 10 jobs
+              10,
               { offset: 5 }
             )
           )
       })
 
-      // Fetch page 2 (offset=5)
       const result = await fetchHistory(mockFetch, 200, 5)
 
       expect(mockFetch).toHaveBeenCalledWith(
         '/jobs?status=completed,failed,cancelled&limit=200&offset=5'
       )
-      // Priority base is total - offset = 10 - 5 = 5
-      expect(result[0].priority).toBe(5) // (total - offset) - 0
-      expect(result[1].priority).toBe(4) // (total - offset) - 1
+      expect(result[0].priority).toBe(5)
+      expect(result[1].priority).toBe(4)
     })
 
     it('preserves server-provided priority', async () => {
@@ -463,10 +460,8 @@ describe('fetchJobs', () => {
 
       const result = await fetchQueue(mockFetch)
 
-      // Queue priorities should be above 1_000_000 (QUEUE_PRIORITY_BASE)
       expect(result.Running[0].priority).toBeGreaterThan(1_000_000)
       expect(result.Pending[0].priority).toBeGreaterThan(1_000_000)
-      // Pending should have higher priority than running
       expect(result.Pending[0].priority).toBeGreaterThan(
         result.Running[0].priority
       )
@@ -783,7 +778,6 @@ describe('fetchJobs', () => {
             ]
           }
         },
-        // No `extra_data` key at all — the fallback path this fixture covers.
         workflow: { prompt: PM_1150_API_PROMPT }
       }
     }

@@ -78,16 +78,12 @@ describe('WorkflowActionsDropdown', () => {
   beforeEach(() => {
     Object.assign(useAppModeStore(), { viewMode: 'graph' })
     useAppModeStore().displayViewMode = 'graph'
-    // A prior test's segment switch arms the module-level focus handoff;
-    // a throwaway mount consumes it so it cannot steal focus mid-test.
     renderDropdown().unmount()
   })
 
   it('keeps the active segment label in its accessible name alongside the actions label', () => {
     renderDropdown()
 
-    // Graph is the active segment, so its name must contain the visible "Graph"
-    // label (label-in-name) while still matching the "Workflow actions" trigger.
     const active = screen.getByRole('button', { name: /workflow actions/ })
     expect(active).toHaveAttribute('aria-label', 'Graph mode, workflow actions')
   })
@@ -95,8 +91,6 @@ describe('WorkflowActionsDropdown', () => {
   it('labels the inactive segment with its switch action only', () => {
     renderDropdown()
 
-    // getByRole with a string name requires an exact accessible-name match,
-    // so this also proves the name has no "mode, workflow actions" suffix.
     expect(
       screen.getByRole('button', { name: 'Enter app mode' })
     ).toBeInTheDocument()
@@ -115,7 +109,6 @@ describe('WorkflowActionsDropdown', () => {
   })
 
   it('derives the active segment from the real mode, not the lagged display mode', () => {
-    // Mid-animation: the mode has flipped to app but the display still lags.
     Object.assign(useAppModeStore(), { viewMode: 'app' })
     useAppModeStore().displayViewMode = 'graph'
     renderDropdown()
@@ -149,7 +142,6 @@ describe('WorkflowActionsDropdown', () => {
         metadata: { source: 'test' }
       }
     )
-    // The switch must not also open the menu as a side effect.
     expect(
       screen.getByRole('button', { name: /workflow actions/ })
     ).toHaveAttribute('aria-expanded', 'false')
@@ -214,7 +206,6 @@ describe('WorkflowActionsDropdown', () => {
         metadata: { source: 'test' }
       }
     )
-    // The keydown must not reach the trigger and open the menu.
     expect(
       screen.getByRole('button', { name: /workflow actions/ })
     ).toHaveAttribute('aria-expanded', 'false')
@@ -231,8 +222,6 @@ describe('WorkflowActionsDropdown', () => {
     await user.keyboard('r{Enter}')
     document.removeEventListener('keydown', recordKey)
 
-    // App-level keybindings rely on keydowns bubbling; only the keys that
-    // would open the reka trigger may be stopped.
     expect(bubbledKeys).toContain('r')
     expect(bubbledKeys).not.toContain('Enter')
   })
@@ -261,8 +250,6 @@ describe('WorkflowActionsDropdown', () => {
   it('forwards focus from the toggle group to the active segment', () => {
     renderDropdown()
 
-    // Reka returns focus to the trigger div when the menu closes; the div
-    // hands it on so focus lands on an interactive element.
     screen.getByRole('group', { name: 'Workflow actions' }).focus()
 
     expect(
@@ -274,8 +261,6 @@ describe('WorkflowActionsDropdown', () => {
     const { user, unmount } = renderDropdown()
     await user.click(screen.getByRole('button', { name: 'Enter app mode' }))
 
-    // The mode flip unmounts this instance and mounts a fresh one in the
-    // other mode's host.
     unmount()
     Object.assign(useAppModeStore(), { viewMode: 'app' })
     useAppModeStore().displayViewMode = 'app'

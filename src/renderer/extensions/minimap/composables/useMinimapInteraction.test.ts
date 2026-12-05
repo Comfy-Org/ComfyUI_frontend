@@ -128,7 +128,6 @@ describe('useMinimapInteraction', () => {
       canvasRef
     )
 
-    // Start dragging
     interaction.handlePointerDown(
       new PointerEvent('pointerdown', {
         clientX: 150,
@@ -136,7 +135,6 @@ describe('useMinimapInteraction', () => {
       })
     )
 
-    // Move pointer
     const moveEvent = new PointerEvent('pointermove', {
       clientX: 200,
       clientY: 150
@@ -144,16 +142,14 @@ describe('useMinimapInteraction', () => {
 
     interaction.handlePointerMove(moveEvent)
 
-    // Should calculate world coordinates and center view
-    expect(centerViewOnMock).toHaveBeenCalledTimes(2) // Once on down, once on move
+    expect(centerViewOnMock).toHaveBeenCalledTimes(2)
 
-    // Calculate expected world coordinates
-    const x = 200 - 100 // clientX - containerLeft
-    const y = 150 - 50 // clientY - containerTop
-    const offsetX = (250 - 500 * 0.5) / 2 // (width - bounds.width * scale) / 2
-    const offsetY = (200 - 400 * 0.5) / 2 // (height - bounds.height * scale) / 2
-    const worldX = (x - offsetX) / 0.5 + 0 // (x - offsetX) / scale + bounds.minX
-    const worldY = (y - offsetY) / 0.5 + 0 // (y - offsetY) / scale + bounds.minY
+    const x = 200 - 100
+    const y = 150 - 50
+    const offsetX = (250 - 500 * 0.5) / 2
+    const offsetY = (200 - 400 * 0.5) / 2
+    const worldX = (x - offsetX) / 0.5 + 0
+    const worldY = (y - offsetY) / 0.5 + 0
 
     expect(centerViewOnMock).toHaveBeenLastCalledWith(worldX, worldY)
   })
@@ -200,7 +196,6 @@ describe('useMinimapInteraction', () => {
       canvasRef
     )
 
-    // Start dragging
     interaction.handlePointerDown(
       new PointerEvent('pointerdown', {
         clientX: 150,
@@ -240,7 +235,6 @@ describe('useMinimapInteraction', () => {
 
     interaction.handleWheel(wheelEvent)
 
-    // Should update canvas scale (zoom in)
     expect(mockCanvas.ds.scale).toBeCloseTo(1.1)
     expect(centerViewOnMock).toHaveBeenCalled()
   })
@@ -261,11 +255,10 @@ describe('useMinimapInteraction', () => {
       canvasRef
     )
 
-    // Set scale close to minimum
     mockCanvas.ds.scale = 0.011
 
     const wheelEvent = new WheelEvent('wheel', {
-      deltaY: 100, // Zoom out
+      deltaY: 100,
       clientX: 200,
       clientY: 150
     })
@@ -273,7 +266,6 @@ describe('useMinimapInteraction', () => {
 
     interaction.handleWheel(wheelEvent)
 
-    // Should not go below minimum scale
     expect(mockCanvas.ds.scale).toBe(0.011)
     expect(centerViewOnMock).not.toHaveBeenCalled()
   })
@@ -294,7 +286,6 @@ describe('useMinimapInteraction', () => {
       canvasRef
     )
 
-    // Should not throw
     expect(() => interaction.updateContainerRect()).not.toThrow()
     expect(() =>
       interaction.handlePointerDown(new PointerEvent('pointerdown'))
@@ -317,7 +308,6 @@ describe('useMinimapInteraction', () => {
       canvasRef
     )
 
-    // Should not throw
     expect(() =>
       interaction.handlePointerMove(new PointerEvent('pointermove'))
     ).not.toThrow()

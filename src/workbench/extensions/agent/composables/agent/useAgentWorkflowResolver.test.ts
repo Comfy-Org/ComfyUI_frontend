@@ -759,10 +759,6 @@ describe('Agent workflow resolution', () => {
     ])
   })
 
-  // cloudIdFor reads the name-derived index ahead of the binding store, so
-  // releasing the binding alone still leaves a refused id resolvable here -
-  // and refreshCloudWorkflowIds cannot be relied on to drop it, since it
-  // swallows its errors and the caller races it against a timeout.
   it('stops resolving a refused cloud id once it is forgotten', async () => {
     const portrait = workflow('workflows/portrait.json', 'Portrait')
     const { resolver, bindings } = setup(

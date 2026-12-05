@@ -27,13 +27,13 @@ describe('LGraphButton', () => {
       expect(button.fgColor).toBe('#FF0000')
       expect(button.bgColor).toBe('#0000FF')
       expect(button.fontSize).toBe(16)
-      expect(button.visible).toBe(true) // visible is computed based on text length
+      expect(button.visible).toBe(true)
     })
   })
 
   describe('draw', () => {
     it('should not draw if not visible', () => {
-      const button = new LGraphButton({ text: '' }) // Empty text makes it invisible
+      const button = new LGraphButton({ text: '' })
       const ctx = {
         measureText: vi.fn().mockReturnValue({ width: 100 })
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
@@ -46,7 +46,7 @@ describe('LGraphButton', () => {
       button.draw(ctx, 50, 100)
 
       expect(superDrawSpy).not.toHaveBeenCalled()
-      expect(button._last_area.width).toBe(0) // Rectangle default width
+      expect(button._last_area.width).toBe(0)
     })
 
     it('should draw and update last area when visible', () => {
@@ -76,9 +76,8 @@ describe('LGraphButton', () => {
 
       button.draw(ctx, x, y)
 
-      // Check that last area was updated correctly
-      expect(button._last_area[0]).toBe(x + button.xOffset) // 100 + 5 = 105
-      expect(button._last_area[1]).toBe(y + button.yOffset) // 50 + 10 = 60
+      expect(button._last_area[0]).toBe(x + button.xOffset)
+      expect(button._last_area[1]).toBe(y + button.yOffset)
       expect(button._last_area[2]).toBe(80)
       expect(button._last_area[3]).toBe(button.height)
     })
@@ -114,37 +113,32 @@ describe('LGraphButton', () => {
   describe('isPointInside', () => {
     it('should return true when point is inside button area', () => {
       const button = new LGraphButton({ text: 'Test' })
-      // Set the last area manually
       button._last_area[0] = 100
       button._last_area[1] = 50
       button._last_area[2] = 80
       button._last_area[3] = 20
 
-      // Test various points inside
-      expect(button.isPointInside(100, 50)).toBe(true) // Top-left corner
-      expect(button.isPointInside(179, 69)).toBe(true) // Bottom-right corner
-      expect(button.isPointInside(140, 60)).toBe(true) // Center
+      expect(button.isPointInside(100, 50)).toBe(true)
+      expect(button.isPointInside(179, 69)).toBe(true)
+      expect(button.isPointInside(140, 60)).toBe(true)
     })
 
     it('should return false when point is outside button area', () => {
       const button = new LGraphButton({ text: 'Test' })
-      // Set the last area manually
       button._last_area[0] = 100
       button._last_area[1] = 50
       button._last_area[2] = 80
       button._last_area[3] = 20
 
-      // Test various points outside
-      expect(button.isPointInside(99, 50)).toBe(false) // Just left
-      expect(button.isPointInside(181, 50)).toBe(false) // Just right
-      expect(button.isPointInside(100, 49)).toBe(false) // Just above
-      expect(button.isPointInside(100, 71)).toBe(false) // Just below
-      expect(button.isPointInside(0, 0)).toBe(false) // Far away
+      expect(button.isPointInside(99, 50)).toBe(false)
+      expect(button.isPointInside(181, 50)).toBe(false)
+      expect(button.isPointInside(100, 49)).toBe(false)
+      expect(button.isPointInside(100, 71)).toBe(false)
+      expect(button.isPointInside(0, 0)).toBe(false)
     })
 
     it('should work with buttons that have not been drawn yet', () => {
       const button = new LGraphButton({ text: 'Test' })
-      // _last_area has default values (0, 0, 0, 0)
 
       expect(button.isPointInside(10, 10)).toBe(false)
       expect(button.isPointInside(0, 0)).toBe(false)
@@ -174,18 +168,16 @@ describe('LGraphButton', () => {
         globalAlpha: 1
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
-      // Draw the button
       button.draw(ctx, 100, 50)
 
-      // Verify button draws text without background
-      expect(ctx.beginPath).not.toHaveBeenCalled() // No background
-      expect(ctx.roundRect).not.toHaveBeenCalled() // No background
-      expect(ctx.fill).not.toHaveBeenCalled() // No background
+      expect(ctx.beginPath).not.toHaveBeenCalled()
+      expect(ctx.roundRect).not.toHaveBeenCalled()
+      expect(ctx.fill).not.toHaveBeenCalled()
       expect(ctx.fillText).toHaveBeenCalledWith(
         '→',
         expect.any(Number),
         expect.any(Number)
-      ) // Just text
+      )
     })
   })
 })

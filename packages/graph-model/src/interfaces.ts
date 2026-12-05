@@ -39,7 +39,6 @@ export type RequiredProps<T, Properties extends keyof T> = Omit<
   Properties
 > & { [K in Properties]-?: T[K] }
 
-/** Bitwise AND intersection of two types; returns a new, non-union type that includes only properties that exist on both types. */
 export type SharedIntersection<T1, T2> = {
   [P in keyof T1 as P extends keyof T2 ? P : never]: T1[P]
 } & {
@@ -53,9 +52,7 @@ export interface ColorStop {
   readonly color: readonly [r: number, g: number, b: number]
 }
 
-/** An object containing a set of child objects */
 interface Parent<TChild> {
-  /** All objects owned by the parent object. */
   readonly children?: ReadonlySet<TChild>
 }
 
@@ -155,7 +152,6 @@ export interface LinkSegment {
    */
   _centreAngle?: number
 
-  /** Whether the link is currently being moved. @internal */
   _dragging?: boolean
 
   /** Output node ID */
@@ -164,7 +160,6 @@ export interface LinkSegment {
   readonly origin_slot: SlotIndex | undefined
 }
 
-/** Union of property names that are of type Match */
 type KeysOfType<T, Match> = Exclude<
   { [P in keyof T]: T[P] extends Match ? P : never }[keyof T],
   undefined

@@ -256,7 +256,6 @@ function insertPastedContent(
     )
       usedIds.add(node.attrs.id)
   })
-  // The default clipboard parser collapses whitespace in inline slices.
   const pasted = DOMParser.fromSchema(inlinePromptSchema).parseSlice(
     DOMPurify.sanitize(clipboard.getData('text/html'), {
       RETURN_DOM_FRAGMENT: true

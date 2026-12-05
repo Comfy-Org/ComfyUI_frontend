@@ -25,10 +25,6 @@ test.describe('Asset-supported node default value', { tag: '@cloud' }, () => {
     cloudAssetRequests,
     comfyPage
   }) => {
-    // Wait for the checkpoint asset query to complete and the existing widget
-    // to upgrade into asset mode before creating a fresh node. The current
-    // default node may keep a previously resolved value; what matters is that
-    // new nodes resolve against the cloud asset list after the fetch.
     await expect
       .poll(() =>
         cloudAssetRequests.some((url) =>
@@ -54,21 +50,12 @@ test.describe('Asset-supported node default value', { tag: '@cloud' }, () => {
       )
       .toBe('asset')
 
-    // Add a new CheckpointLoaderSimple — should use first cloud asset,
-    // not the server's object_info default.
-    // Production resolves via getAssetFilename (user_metadata.filename →
-    // metadata.filename → asset.name). Test fixtures have no metadata
-    // filename, so asset.name is the resolved value.
     const nodeId = await comfyPage.page.evaluate(() => {
       const node = window.LiteGraph!.createNode('CheckpointLoaderSimple')
       window.app!.graph.add(node)
       return node!.id
     })
 
-    // Wait for the asset widget to mount AND its value to resolve.
-    // The widget type becomes 'asset' before the value is populated,
-    // so poll for both conditions together to avoid a race where the
-    // type check passes but the value is still the placeholder.
     await expect
       .poll(
         () =>

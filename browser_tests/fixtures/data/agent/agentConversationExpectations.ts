@@ -1,8 +1,3 @@
-// What a user sees on the panel for each recorded turn: the complete assistant
-// text, and the tool call groups in order with each row's label, multiplicity
-// and failure state. Explicit per recording, so the replay never predicts
-// production rendering. The panel rebases comfy.org API links onto the page's
-// own API base, so a recording that shows one writes {apiBase} for that prefix.
 interface ExpectedToolRow {
   label: string
   count: number

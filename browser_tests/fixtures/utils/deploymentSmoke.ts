@@ -8,7 +8,6 @@ const I18N_404_IN_EVERY_CLOUD_ENVIRONMENT =
 const SIGNED_OUT_SESSION_401_IN_EVERY_CLOUD_ENVIRONMENT =
   /^Failed to load resource: the server responded with a status of 401 \([^)]*\) \[https:\/\/[^\s\]/?#]+\/api\/auth\/session\]$/
 
-/** True only for the console lines every Cloud environment logs at a signed-out boot: the `/api/i18n` 404 and the `/api/auth/session` 401. */
 export function isBootConsoleErrorInEveryCloudEnvironment(
   error: string
 ): boolean {
@@ -18,7 +17,6 @@ export function isBootConsoleErrorInEveryCloudEnvironment(
   )
 }
 
-/** Records failed same-origin JS/CSS requests, one line per URL, and counts those still in flight. */
 export function collectAppChunkFailures(
   page: Page,
   deploymentOrigin: string

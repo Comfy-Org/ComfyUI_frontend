@@ -14,11 +14,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
-/**
- * Good design limits dependencies and simplifies the interface of the abstraction layer.
- * Here, we only care about the getColorOption and setColorOption methods,
- * and do not concern ourselves with other methods.
- */
 type PickedNode = Pick<LGraphNode, 'getColorOption' | 'setColorOption'>
 
 const { nodes } = defineProps<{ nodes: PickedNode[] }>()

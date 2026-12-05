@@ -1,4 +1,3 @@
-/** ES2022-safe equivalent of `Array.prototype.findLastIndex`. */
 export function findLastIndex<T>(
   array: readonly T[],
   predicate: (value: T, index: number, array: readonly T[]) => unknown
@@ -9,7 +8,6 @@ export function findLastIndex<T>(
   return -1
 }
 
-/** ES2022-safe equivalent of `Array.prototype.findLast`. */
 export function findLast<T>(
   array: readonly T[],
   predicate: (value: T, index: number, array: readonly T[]) => unknown

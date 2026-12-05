@@ -25,22 +25,6 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Hosted billing destination — FE-2218, Layer C of the billing rollout.
- *
- * `hosted_billing_destination` decides where Billing & invoices and Plans and
- * pricing land, and nothing else does: on `stripe` the app opens the URL
- * `/billing/payment-portal` handed back and shows the in-app pricing table, on
- * `billing_web` it mints the contract's `/v1/payment-methods` and `/v1/pricing`
- * entries and never asks the server for a portal link.
- *
- * Drives a raw `page` so the cloud app boots against fully mocked endpoints,
- * the same pattern as creditsTile.spec.ts.
- *
- * The hosted origin is baked in at build time. `.github/actions/build-cloud-frontend`
- * supplies the value below; a locally served build needs the same
- * `VITE_BILLING_WEB_URL`, or the hosted case falls back to the provider page.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const BILLING_WEB_ORIGIN = 'https://billing-web.example'
@@ -83,9 +67,7 @@ const NEW_STANDARD_SUBSCRIPTION: PreviewSubscribeResponse = {
 }
 
 interface CloudBootRequests {
-  /** Every request the app made for a provider portal URL, in order. */
   portalRequests: Request[]
-  /** Every request the app made for billing status, in order. */
   statusRequests: Request[]
 }
 
@@ -157,10 +139,6 @@ async function bootApp(page: Page, options: { blockPopups?: boolean } = {}) {
     const recordDestination = (url: string) => {
       document.documentElement.dataset.openedUrl = url
     }
-    // A handle whose navigation is recorded rather than performed. Handing
-    // back the live `window` would let the disowned-tab open -- blank tab,
-    // null the opener, then assign `location.href` -- steer this page to the
-    // hosted origin instead.
     const standInTab = new Proxy(window, {
       get: (target, property) =>
         property === 'location'
@@ -173,16 +151,8 @@ async function bootApp(page: Page, options: { blockPopups?: boolean } = {}) {
               }
             }
           : Reflect.get(target, property),
-      // The tab is disowned before it navigates, and a stand-in that never
-      // navigates has nothing to disown, so the write is swallowed rather
-      // than reaching this page's own `window.opener`.
       set: () => true
     })
-    // Records the destination instead of opening a tab the test would have to
-    // dismiss. The handle follows the spec: a `noopener` open always yields
-    // null, while a plain one returns a window and keeps the app's
-    // portal-return refresh armed. `blockPopups` simulates the browser's own
-    // popup blocker, which yields null regardless of `noopener`.
     window.open = (url, _target, features) => {
       if (url) recordDestination(String(url))
       if (blockPopups) return null
@@ -195,7 +165,6 @@ async function bootApp(page: Page, options: { blockPopups?: boolean } = {}) {
   })
 }
 
-/** Settings ▸ Workspace ▸ Plan & Credits, where Billing & invoices lives. */
 async function openPlanAndCredits(page: Page) {
   await page
     .getByRole('button', { name: /^Settings/ })
@@ -215,11 +184,6 @@ function openedUrl(page: Page) {
   return page.locator('html').getAttribute('data-opened-url')
 }
 
-/**
- * The opened billing-web entry, with its `correlation_id` checked against the
- * contract's identifier rule rather than by value: an entry with no checkout
- * journey mints a fresh one on every open.
- */
 async function openedBillingEntry(page: Page) {
   const url = await openedUrl(page)
   if (url === null) return null
@@ -244,24 +208,15 @@ async function openPricingFromPlanAndCredits(page: Page) {
 const pricingHeading = (page: Page) =>
   page.getByRole('heading', { name: 'Choose a Plan' })
 
-/**
- * The in-app pricing dialog's frame. Pushed synchronously by the click
- * handler, unlike its lazily imported contents, so its absence right after
- * the handler ran is a settled answer rather than a race.
- */
 const pricingDialog = (page: Page) =>
   page.locator('[data-dialog-key="subscription-required"]')
 
-/** The Standard tier's card action, whether it reads "Subscribe to" or "Change to". */
 const standardTierButton = (page: Page) =>
   page.getByRole('button', { name: /Standard Yearly/ })
 
 const confirmPaymentHeading = (page: Page) =>
   page.getByRole('heading', { name: 'Confirm your payment' })
 
-/** `/api/billing/plans` and `/api/billing/preview-subscribe`, mocked for a
- * fresh Standard-yearly subscribe: the billing_web handoff never reaches
- * preview-subscribe, but the embedded fallback tests do. */
 async function mockStandardPlan(page: Page): Promise<Request[]> {
   const previewRequests: Request[] = []
   await page.route('**/api/billing/plans', (r) =>

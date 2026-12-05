@@ -41,7 +41,6 @@ export abstract class BaseSteppedWidget<
     const arrowTipX = margin + arrowMargin
     const arrowInnerX = arrowTipX + arrowWidth
 
-    // Draw left arrow
     ctx.fillStyle = this.canDecrement() ? text_color : disabledTextColor
     ctx.beginPath()
     ctx.moveTo(arrowInnerX, y + 5)
@@ -49,7 +48,6 @@ export abstract class BaseSteppedWidget<
     ctx.lineTo(arrowInnerX, y + height - 5)
     ctx.fill()
 
-    // Draw right arrow
     ctx.fillStyle = this.canIncrement() ? text_color : disabledTextColor
     ctx.beginPath()
     ctx.moveTo(width - arrowInnerX, y + 5)
@@ -62,7 +60,6 @@ export abstract class BaseSteppedWidget<
     ctx: CanvasRenderingContext2D,
     options: DrawWidgetOptions
   ) {
-    // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
 
     this.drawWidgetShape(ctx, options)
@@ -72,7 +69,6 @@ export abstract class BaseSteppedWidget<
       this.drawTruncatingText({ ctx, width: options.width })
     }
 
-    // Restore original context attributes
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 }

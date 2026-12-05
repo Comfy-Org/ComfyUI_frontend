@@ -494,8 +494,6 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
         'subgraphs/subgraph-with-promoted-text-widget'
       )
 
-      // Assert against the visible textbox the user sees, not the internal
-      // graph/widget projection.
       const promotedTextWidgets = comfyPage.page.getByRole('textbox', {
         name: 'text',
         exact: true

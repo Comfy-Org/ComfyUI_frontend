@@ -9,50 +9,40 @@ import {
   readbackShader
 } from './brushShaders'
 
-// ... (rest of the file)
-
 const QUAD_VERTS = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1])
 const QUAD_INDICES = new Uint16Array([0, 1, 2, 0, 2, 3])
 
-const UNIFORM_SIZE = 48 // Uniform buffer size aligned to 16 bytes
-const STROKE_STRIDE = d.sizeOf(StrokePoint) // 16
+const UNIFORM_SIZE = 48
+const STROKE_STRIDE = d.sizeOf(StrokePoint)
 const MAX_STROKES = 10000
 
 export class GPUBrushRenderer {
   private device: GPUDevice
 
-  // Buffers
   private quadVertexBuffer: GPUBuffer
   private indexBuffer: GPUBuffer
   private instanceBuffer: GPUBuffer
   private uniformBuffer: GPUBuffer
 
-  // Pipelines
-  private renderPipeline: GPURenderPipeline // Standard alpha blending pipeline
-  private accumulatePipeline: GPURenderPipeline // Maximum coverage pipeline for stroke accumulation
+  private renderPipeline: GPURenderPipeline
+  private accumulatePipeline: GPURenderPipeline
   private blitPipeline: GPURenderPipeline
-  private compositePipeline: GPURenderPipeline // Composite pipeline that applies opacity
-  private compositePipelinePreview: GPURenderPipeline // Pipeline for rendering to the preview canvas
-  private erasePipeline: GPURenderPipeline // Pipeline for erasing (Destination Out)
-  private erasePipelinePreview: GPURenderPipeline // Eraser pipeline for the preview canvas
-  readbackPipeline: GPUComputePipeline // Compute pipeline for texture readback
+  private compositePipeline: GPURenderPipeline
+  private compositePipelinePreview: GPURenderPipeline
+  private erasePipeline: GPURenderPipeline
+  private erasePipelinePreview: GPURenderPipeline
+  readbackPipeline: GPUComputePipeline
 
-  // Bind Group Layouts
   private uniformBindGroupLayout: GPUBindGroupLayout
   private textureBindGroupLayout: GPUBindGroupLayout
 
-  // Shared Bind Groups
   private mainUniformBindGroup: GPUBindGroup
 
-  // Textures
   private currentStrokeTexture: GPUTexture | null = null
   private currentStrokeView: GPUTextureView | null = null
 
-  // Cached Bind Groups
   private compositeTextureBindGroup: GPUBindGroup | null = null
   private previewTextureBindGroup: GPUBindGroup | null = null
-
-  // Removed separate uniform bind groups as we will use mainUniformBindGroup
 
   private lastReadbackTexture: GPUTexture | null = null
   private lastReadbackBuffer: GPUBuffer | null = null
@@ -67,7 +57,6 @@ export class GPUBrushRenderer {
   ) {
     this.device = device
 
-    // --- 1. Initialize Buffers ---
     this.quadVertexBuffer = device.createBuffer({
       size: QUAD_VERTS.byteLength,
       usage: GPUBufferUsage.VERTEX,
@@ -94,11 +83,9 @@ export class GPUBrushRenderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     })
 
-    // --- 2. Brush Shader (Drawing) ---
     const brushModuleV = device.createShaderModule({ code: brushVertex })
     const brushModuleF = device.createShaderModule({ code: brushFragment })
 
-    // Create explicit bind group layouts
     this.uniformBindGroupLayout = device.createBindGroupLayout({
       entries: [
         {
@@ -114,7 +101,7 @@ export class GPUBrushRenderer {
         {
           binding: 0,
           visibility: GPUShaderStage.FRAGMENT,
-          texture: {} // default is float, 2d
+          texture: {}
         }
       ]
     })
@@ -128,7 +115,6 @@ export class GPUBrushRenderer {
       bindGroupLayouts: [this.uniformBindGroupLayout]
     })
 
-    // Standard Render Pipeline (Alpha Blend)
     this.renderPipeline = device.createRenderPipeline({
       layout: renderPipelineLayout,
       vertex: {
@@ -138,15 +124,15 @@ export class GPUBrushRenderer {
           {
             arrayStride: 8,
             stepMode: 'vertex',
-            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] // Quad vertex attributes
+            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
           },
           {
             arrayStride: 16,
             stepMode: 'instance',
             attributes: [
-              { shaderLocation: 1, offset: 0, format: 'float32x2' }, // Instance attributes: position
-              { shaderLocation: 2, offset: 8, format: 'float32' }, // size
-              { shaderLocation: 3, offset: 12, format: 'float32' } // pressure
+              { shaderLocation: 1, offset: 0, format: 'float32x2' },
+              { shaderLocation: 2, offset: 8, format: 'float32' },
+              { shaderLocation: 3, offset: 12, format: 'float32' }
             ]
           }
         ]
@@ -175,7 +161,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // Keep the highest coverage reached by each stroke sample.
     this.accumulatePipeline = device.createRenderPipeline({
       layout: renderPipelineLayout,
       vertex: {
@@ -222,7 +207,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 3. Blit Pipeline (For Preview) ---
     const blitPipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [this.textureBindGroupLayout]
     })
@@ -238,7 +222,7 @@ export class GPUBrushRenderer {
         entryPoint: 'fs',
         targets: [
           {
-            format: presentationFormat, // Use the presentation format
+            format: presentationFormat,
             blend: {
               color: {
                 srcFactor: 'one',
@@ -257,8 +241,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 4. Composite Pipeline ---
-
     const compositePipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [
         this.textureBindGroupLayout,
@@ -266,7 +248,6 @@ export class GPUBrushRenderer {
       ]
     })
 
-    // Standard composite pipeline for offscreen textures
     this.compositePipeline = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -297,7 +278,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // Composite pipeline for the preview canvas
     this.compositePipelinePreview = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -328,8 +308,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 5. Erase Pipeline (Destination Out) ---
-    // Standard erase pipeline for offscreen textures
     this.erasePipeline = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -345,12 +323,12 @@ export class GPUBrushRenderer {
             blend: {
               color: {
                 srcFactor: 'zero',
-                dstFactor: 'one-minus-src-alpha', // dst * (1 - src_alpha)
+                dstFactor: 'one-minus-src-alpha',
                 operation: 'add'
               },
               alpha: {
                 srcFactor: 'zero',
-                dstFactor: 'one-minus-src-alpha', // dst_alpha * (1 - src_alpha)
+                dstFactor: 'one-minus-src-alpha',
                 operation: 'add'
               }
             }
@@ -360,7 +338,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // Erase pipeline for the preview canvas
     this.erasePipelinePreview = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -391,7 +368,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 6. Readback Pipeline (Compute) ---
     this.readbackPipeline = device.createComputePipeline({
       layout: 'auto',
       compute: {
@@ -402,7 +378,6 @@ export class GPUBrushRenderer {
   }
 
   public prepareStroke(width: number, height: number) {
-    // Initialize or resize the accumulation texture
     if (
       !this.currentStrokeTexture ||
       this.currentStrokeTexture.width !== width ||
@@ -419,17 +394,14 @@ export class GPUBrushRenderer {
       })
       this.currentStrokeView = this.currentStrokeTexture.createView()
 
-      // Invalidate texture-dependent bind groups
       this.compositeTextureBindGroup = null
       this.previewTextureBindGroup = null
-      // Readback bind group might also be invalid if it was using the old texture
       if (this.lastReadbackTexture === this.currentStrokeTexture) {
         this.readbackBindGroup = null
         this.lastReadbackTexture = null
       }
     }
 
-    // Clear the accumulation texture
     const encoder = this.device.createCommandEncoder()
     const pass = encoder.beginRenderPass({
       colorAttachments: [
@@ -470,7 +442,7 @@ export class GPUBrushRenderer {
     settings: {
       opacity: number
       color: [number, number, number]
-      hardness: number // Required for uniform buffer layout
+      hardness: number
       screenSize: [number, number]
       brushShape: number
       isErasing?: boolean
@@ -478,7 +450,6 @@ export class GPUBrushRenderer {
   ) {
     if (!this.currentStrokeTexture) return
 
-    // Update uniforms for the composite pass
     const buffer = new ArrayBuffer(UNIFORM_SIZE)
     const f32 = new Float32Array(buffer)
     const u32 = new Uint32Array(buffer)
@@ -488,20 +459,18 @@ export class GPUBrushRenderer {
     f32[2] = settings.color[2]
     f32[3] = settings.opacity
     f32[4] = settings.hardness
-    f32[5] = 0 // Padding
+    f32[5] = 0
     f32[6] = settings.screenSize[0]
     f32[7] = settings.screenSize[1]
-    u32[8] = settings.brushShape // Brush shape: 0=Circle, 1=Square
+    u32[8] = settings.brushShape
     this.device.queue.writeBuffer(this.uniformBuffer, 0, buffer)
 
     const encoder = this.device.createCommandEncoder()
 
-    // Choose pipeline based on operation
     const pipeline = settings.isErasing
       ? this.erasePipeline
       : this.compositePipeline
 
-    // 1. Texture Bind Group (Group 0)
     if (!this.compositeTextureBindGroup) {
       this.compositeTextureBindGroup = this.device.createBindGroup({
         layout: this.textureBindGroupLayout,
@@ -510,9 +479,6 @@ export class GPUBrushRenderer {
         ]
       })
     }
-
-    // 2. Uniform Bind Group (Group 1) - Use shared mainUniformBindGroup
-    // It is compatible because we used the same layout
 
     const pass = encoder.beginRenderPass({
       colorAttachments: [
@@ -616,7 +582,6 @@ export class GPUBrushRenderer {
     }
   }
 
-  // Blit the accumulated stroke to the preview canvas
   public blitToCanvas(
     destinationCtx: GPUCanvasContext,
     settings: {
@@ -633,7 +598,6 @@ export class GPUBrushRenderer {
     const destView = destinationCtx.getCurrentTexture().createView()
 
     if (backgroundTexture) {
-      // Draw background texture to allow erasing effect on existing content
       if (
         this.lastBackgroundTexture !== backgroundTexture ||
         !this.backgroundBindGroup
@@ -649,7 +613,7 @@ export class GPUBrushRenderer {
         colorAttachments: [
           {
             view: destView,
-            loadOp: 'clear', // Clear attachment before drawing
+            loadOp: 'clear',
             clearValue: { r: 0, g: 0, b: 0, a: 0 },
             storeOp: 'store'
           }
@@ -660,7 +624,6 @@ export class GPUBrushRenderer {
       pass.draw(3)
       pass.end()
     } else {
-      // Clear the destination texture
       const clearPass = encoder.beginRenderPass({
         colorAttachments: [
           {
@@ -674,9 +637,7 @@ export class GPUBrushRenderer {
       clearPass.end()
     }
 
-    // Draw the accumulated stroke
     if (this.currentStrokeTexture) {
-      // Update uniforms for the preview pass
       const buffer = new ArrayBuffer(UNIFORM_SIZE)
       const f32 = new Float32Array(buffer)
       const u32 = new Uint32Array(buffer)
@@ -686,18 +647,16 @@ export class GPUBrushRenderer {
       f32[2] = settings.color[2]
       f32[3] = settings.opacity
       f32[4] = settings.hardness
-      f32[5] = 0 // Padding
+      f32[5] = 0
       f32[6] = settings.screenSize[0]
       f32[7] = settings.screenSize[1]
       u32[8] = settings.brushShape
       this.device.queue.writeBuffer(this.uniformBuffer, 0, buffer)
 
-      // Select preview pipeline based on operation
       const pipeline = settings.isErasing
         ? this.erasePipelinePreview
         : this.compositePipelinePreview
 
-      // 1. Texture Bind Group (Group 0)
       if (!this.previewTextureBindGroup) {
         this.previewTextureBindGroup = this.device.createBindGroup({
           layout: this.textureBindGroupLayout,
@@ -707,13 +666,11 @@ export class GPUBrushRenderer {
         })
       }
 
-      // 2. Uniform Bind Group (Group 1) - Use shared mainUniformBindGroup
-
       const passStroke = encoder.beginRenderPass({
         colorAttachments: [
           {
             view: destView,
-            loadOp: 'load', // Load the previous pass result
+            loadOp: 'load',
             storeOp: 'store'
           }
         ]
@@ -728,7 +685,6 @@ export class GPUBrushRenderer {
     this.device.queue.submit([encoder.finish()])
   }
 
-  // Clear the preview canvas
   public clearPreview(destinationCtx: GPUCanvasContext) {
     const encoder = this.device.createCommandEncoder()
     const pass = encoder.beginRenderPass({
@@ -769,7 +725,6 @@ export class GPUBrushRenderer {
 
     const width = texture.width
     const height = texture.height
-    // Dispatch workgroups based on texture dimensions (8x8 block size)
     pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8))
     pass.end()
 
@@ -783,7 +738,6 @@ export class GPUBrushRenderer {
     this.uniformBuffer.destroy()
     if (this.currentStrokeTexture) this.currentStrokeTexture.destroy()
 
-    // Clear cached bind groups
     this.compositeTextureBindGroup = null
     this.previewTextureBindGroup = null
     this.readbackBindGroup = null

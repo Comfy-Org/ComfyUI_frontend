@@ -464,9 +464,6 @@ describe('useBillingSdkStore subscription commands', () => {
     value: { phase: 'succeeded', operation: settledOperation('succeeded') }
   } as const
 
-  // A subscribe the server activated on the spot, so the projection's
-  // `requiredPayment` reads off a status the fixture states rather than off a
-  // field it happens to omit.
   const SETTLED_SUBSCRIBE = {
     status: 'ok',
     value: {

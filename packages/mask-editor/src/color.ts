@@ -8,7 +8,6 @@ export interface Rgb {
 
 const BLACK: Rgb = { r: 0, g: 0, b: 0 }
 
-/** Parses a hex, `rgb()` or `rgba()` colour; anything else is black. */
 export function parseToRgb(color: string): Rgb {
   if (color.startsWith('#')) return hexToRgb(color)
   const channels = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(color)

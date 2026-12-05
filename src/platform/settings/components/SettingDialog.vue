@@ -195,8 +195,6 @@ const { activeSummary } = storeToRefs(useWorkspaceBillingStateStore())
 const { isHeaderCollapsed, handlePanelScroll, resetHeaderCollapse } =
   useSettingsHeaderCollapse()
 
-// A panel change swaps the scroller out from under the collapse state, and the
-// state outlives the dialog, so a reopen would otherwise start collapsed.
 watch(activeCategoryKey, resetHeaderCollapse)
 onBeforeUnmount(resetHeaderCollapse)
 
@@ -288,7 +286,6 @@ const searchResults = computed<ISettingGroup[]>(() => getSearchResults(null))
 
 useSearchQueryTracking('settings', searchQuery, searchResults)
 
-// Scroll to and highlight the target setting once the correct category renders.
 if (scrollToSettingId) {
   const stopScrollWatch = watch(
     activeCategoryKey,

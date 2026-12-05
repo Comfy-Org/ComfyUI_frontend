@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-/**
- * A host test mock of `firebase/auth` without the browser persistences, the
- * way billing-web's is: an identity that is not watched must still load.
- */
 vi.mock<unknown>(import('firebase/app'), () => ({
   FirebaseError: class FirebaseError extends Error {},
   getApps: () => [],

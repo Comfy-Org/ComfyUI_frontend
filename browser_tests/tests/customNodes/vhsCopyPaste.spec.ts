@@ -16,7 +16,7 @@ test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
   test('pasting a connected Load Video (Upload) restores its widgets and links', async ({
     comfyPage
   }) => {
-    // oxlint-disable-next-line playwright/no-skipped-test -- pack availability differs by manifest shard
+    // oxlint-disable-next-line playwright/no-skipped-test
     test.skip(
       !loadManifest().some(({ pack }) =>
         ['ComfyUI-VideoHelperSuite', 'comfyui-videohelpersuite'].includes(pack)

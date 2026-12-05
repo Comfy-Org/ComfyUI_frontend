@@ -146,11 +146,9 @@ describe('NodeSearchCategorySidebar', () => {
 
       const { user } = createRender()
 
-      // Expand sampling
       await clickCategory(user, 'sampling', true)
       await screen.findByText('advanced')
 
-      // Expand image — sampling should collapse
       await clickCategory(user, 'image', true)
 
       await waitFor(() => {
@@ -168,11 +166,9 @@ describe('NodeSearchCategorySidebar', () => {
 
       const { user, onUpdateSelectedCategory } = createRender()
 
-      // Expand sampling category
       await clickCategory(user, 'sampling', true)
       await screen.findByText('advanced')
 
-      // Click on advanced subcategory
       await clickCategory(user, 'advanced')
 
       const calls = onUpdateSelectedCategory.mock.calls
@@ -205,7 +201,6 @@ describe('NodeSearchCategorySidebar', () => {
         selectedCategory: 'most-relevant'
       })
 
-      // Expand and click subcategory
       await clickCategory(user, 'sampling', true)
       await screen.findByText('advanced')
       await clickCategory(user, 'advanced')
@@ -237,7 +232,6 @@ describe('NodeSearchCategorySidebar', () => {
 
       expect(screen.getByText('Extensions')).toBeInTheDocument()
 
-      // Expand the wrapper root
       const customBtn = screen.getByTestId('category-custom')
       expect(customBtn).toBeInTheDocument()
       await user.click(customBtn)
@@ -246,7 +240,6 @@ describe('NodeSearchCategorySidebar', () => {
         expect(screen.getByText('loaders')).toBeInTheDocument()
       })
 
-      // Subcategories should be prefixed with the root key
       expect(screen.getByTestId('category-custom/sampling')).toBeInTheDocument()
 
       await user.click(screen.getByTestId('category-custom/sampling'))
@@ -319,21 +312,17 @@ describe('NodeSearchCategorySidebar', () => {
 
     const { user, onUpdateSelectedCategory } = createRender()
 
-    // Only top-level visible initially
     expect(screen.getByText('api')).toBeInTheDocument()
     expect(screen.queryByText('image')).not.toBeInTheDocument()
     expect(screen.queryByText('BFL')).not.toBeInTheDocument()
 
-    // Expand api
     await clickCategory(user, 'api', true)
     await screen.findByText('image')
     expect(screen.queryByText('BFL')).not.toBeInTheDocument()
 
-    // Expand image
     await clickCategory(user, 'image', true)
     await screen.findByText('BFL')
 
-    // Click BFL and verify emission
     await clickCategory(user, 'BFL', true)
 
     const calls = onUpdateSelectedCategory.mock.calls
@@ -356,7 +345,6 @@ describe('NodeSearchCategorySidebar', () => {
       samplingBtn.focus()
       await user.keyboard('{ArrowRight}')
 
-      // Should have emitted select for sampling, expanding it
       expect(onUpdateSelectedCategory).toHaveBeenCalledWith('sampling')
     })
 
@@ -369,7 +357,6 @@ describe('NodeSearchCategorySidebar', () => {
 
       const { user } = createRender()
 
-      // First expand sampling by clicking
       await clickCategory(user, 'sampling', true)
       await screen.findByText('advanced')
 
@@ -377,7 +364,6 @@ describe('NodeSearchCategorySidebar', () => {
       samplingBtn.focus()
       await user.keyboard('{ArrowLeft}')
 
-      // Collapse toggles internal state; children should be hidden
       await waitFor(() => {
         expect(screen.queryByText('advanced')).not.toBeInTheDocument()
       })
@@ -438,22 +424,17 @@ describe('NodeSearchCategorySidebar', () => {
 
       const { user } = createRender()
 
-      // Step 1: Expand sampling
       await clickCategory(user, 'sampling', true)
       await screen.findByText('custom_sampling')
 
-      // Step 2: Expand custom_sampling
       await clickCategory(user, 'custom_sampling', true)
       await screen.findByText('child')
 
-      // Step 3: Navigate back to sampling (keyboard focus only)
       const samplingBtn = screen.getByTestId('category-sampling')
       samplingBtn.focus()
 
-      // Step 4: Press left on sampling
       await user.keyboard('{ArrowLeft}')
 
-      // Sampling should collapse entirely — custom_sampling should not be visible
       await waitFor(() => {
         expect(screen.queryByText('custom_sampling')).not.toBeInTheDocument()
       })
@@ -470,7 +451,6 @@ describe('NodeSearchCategorySidebar', () => {
 
       const { user } = createRender()
 
-      // Expand a → a/b → a/b/c
       await clickCategory(user, 'a', true)
       await screen.findByText('b')
 
@@ -480,14 +460,11 @@ describe('NodeSearchCategorySidebar', () => {
       await clickCategory(user, 'c', true)
       await screen.findByText('d')
 
-      // Focus level 2 (a/b) and press ArrowLeft
       const bBtn = screen.getByTestId('category-a/b')
       bBtn.focus()
 
       await user.keyboard('{ArrowLeft}')
 
-      // Level 2 and below should collapse, but level 1 (a) stays expanded
-      // so 'b' is still visible but 'c' and 'd' are not
       await waitFor(() => {
         expect(screen.queryByText('c')).not.toBeInTheDocument()
       })
@@ -509,7 +486,6 @@ describe('NodeSearchCategorySidebar', () => {
         'false'
       )
 
-      // Leaf node should not have aria-expanded
       expect(screen.getByTestId('category-loaders')).not.toHaveAttribute(
         'aria-expanded'
       )

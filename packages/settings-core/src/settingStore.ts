@@ -58,16 +58,6 @@ function tryMigrateDeprecatedValue(
   return setting?.migrateDeprecatedValue?.(value) ?? value
 }
 
-/**
- * Runs the handler, absorbing both a synchronous throw and a rejected promise.
- * `SettingParams.onChange` is extension-facing public API and its caller
- * persists the setting only after awaiting it, so letting a third-party
- * failure escape would discard the user's own change without saving it.
- *
- * Logged at `warn` for the same reason {@link ComfyApi.wrapListener} is: RUM
- * collects `console.error`, so reporting third-party faults there would just
- * relocate the noise this guard exists to remove.
- */
 async function callHandler(
   setting: SettingParams | undefined,
   newValue: unknown,
@@ -86,10 +76,6 @@ async function onChange(
   oldValue: unknown,
   notify: (change: SettingChange) => void
 ) {
-  // Started before notifying so extensions keep observing the change at the
-  // same point, but awaited afterwards: a handler that cascades into other
-  // settings must finish writing them before the caller writes this one, or
-  // the two requests race in the backend's read-modify-write.
   const handled = callHandler(setting, newValue, oldValue)
   if (setting) {
     notify({ id: setting.id, value: newValue, oldValue })
@@ -97,13 +83,6 @@ async function onChange(
   await handled
 }
 
-/**
- * Migrations run inside the boot-critical settings loader, where a rejection
- * becomes `settingStore.error` and GraphCanvas rethrows it before any core
- * setting registers — turning a failed write into an app that will not start.
- * The migrated value is already in memory and the server still holds the
- * un-migrated state, so swallowing the failure leaves the next load to retry.
- */
 async function persistMigration(write: () => Promise<unknown>) {
   try {
     await write()
@@ -137,7 +116,6 @@ function settingChangedEvent<K extends keyof Settings>(
     : { setting_id: key }
 }
 
-/** The backend calls the setting store persists through. */
 export interface SettingPersistence {
   getSettings(options: { skipStatusRetry: boolean }): Promise<Partial<Settings>>
   storeSetting(
@@ -153,7 +131,6 @@ function isSessionEnded(error: unknown): boolean {
   )
 }
 
-/** The setting store's state and actions, persisting through the given port. */
 export function settingStoreSetup(persistence: SettingPersistence) {
   const settingValues: Ref<Partial<Settings>> = ref({})
   const settingsById = ref<Record<string, SettingParams>>({})
@@ -207,19 +184,10 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     await loadSettingValues()
   }
 
-  /**
-   * Check if a setting's value exists, i.e. if the user has set it manually.
-   * @param key - The key of the setting to check.
-   * @returns Whether the setting exists.
-   */
   function exists(key: keyof Settings) {
     return settingValues.value[key] !== undefined
   }
 
-  /**
-   * Apply a setting value in memory and fire onChange, without persisting it.
-   * @returns The migrated value, or `undefined` when it was already current.
-   */
   async function applySettingLocally<K extends keyof Settings>(
     key: K,
     value: Settings[K]
@@ -307,12 +275,6 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     }
   }
 
-  /**
-   * Set a setting value, reverting it when the server refuses the save.
-   * @param key - The key of the setting to set.
-   * @param value - The value to set.
-   * @returns Whether the server saved the value.
-   */
   async function set<K extends keyof Settings>(
     key: K,
     value: Settings[K]
@@ -328,10 +290,6 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     return { status: 'saved' }
   }
 
-  /**
-   * Set multiple setting values in a single API call.
-   * @param settings - A partial settings object with key-value pairs to set.
-   */
   async function setMany(settings: Partial<Settings>) {
     const updatedSettings: Partial<Settings> = {}
     const telemetryEvents: SettingChangedMetadata[] = []
@@ -354,37 +312,19 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     }
   }
 
-  /**
-   * Get a setting value.
-   * @param key - The key of the setting to get.
-   * @returns The value of the setting.
-   */
   function get<K extends keyof Settings>(key: K): Settings[K] {
-    // Clone the value when returning to prevent external mutations
     return cloneDeep(settingValues.value[key] ?? getDefaultValue(key)!)
   }
 
-  /**
-   * Gets the setting params, asserting the type that is intentionally left off
-   * of {@link settingsById}.
-   * @param key The key of the setting to get.
-   * @returns The setting.
-   */
   function getSettingById<K extends keyof Settings>(
     key: K
   ): SettingParams<Settings[K]> | undefined {
     return settingsById.value[key] as SettingParams<Settings[K]> | undefined
   }
 
-  /**
-   * Get the default value of a setting.
-   * @param key - The key of the setting to get.
-   * @returns The default value of the setting.
-   */
   function getDefaultValue<K extends keyof Settings>(
     key: K
   ): Settings[K] | undefined {
-    // Assertion: settingsById is not typed.
     const param = getSettingById(key)
 
     if (param === undefined) return
@@ -398,7 +338,6 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     K extends keyof Settings,
     TValue = Settings[K]
   >(key: K, param: SettingParams<TValue> | undefined): TValue | null {
-    // get default versioned value, skipping if the key is 'Comfy.InstalledVersion' to prevent infinite loop
     const defaultsByInstallVersion = param?.defaultsByInstallVersion
     if (defaultsByInstallVersion && key !== 'Comfy.InstalledVersion') {
       const installedVersion = get('Comfy.InstalledVersion')
@@ -409,7 +348,6 @@ export function settingStoreSetup(persistence: SettingPersistence) {
         )
 
         for (const version of sortedVersions) {
-          // Ensure the version is in a valid format before comparing
           if (!valid(version)) {
             continue
           }
@@ -432,15 +370,8 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     return null
   }
 
-  /**
-   * Register a setting.
-   * @param setting - The setting to register.
-   */
   function addSetting(setting: SettingParams) {
     if (setting.id in settingsById.value) {
-      // Setting already registered - skip to allow component remounting
-      // TODO: Add store reset methods to bootstrapStore and settingStore, then
-      // replace window.location.reload() with router.push() in SidebarLogoutIcon.vue
       console.warn(`Setting already registered: ${setting.id}`)
       return
     }
@@ -458,17 +389,6 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     void onChange(setting, get(setting.id), undefined, settingChanged.trigger)
   }
 
-  /**
-   * A Navigation Mode preset stored before the Left Mouse Click Behavior and
-   * Mouse Wheel Scroll settings shipped in 1.27.4 is the only record of that
-   * choice. Materialise the overrides it implies before anything can read
-   * their defaults, which describe a different preset and would otherwise
-   * demote the stored mode to 'custom'.
-   *
-   * Runs from `load()` rather than the settings' own `onChange` so it is
-   * awaited, and so it does not depend on the order `CORE_SETTINGS` happens
-   * to register these three settings in.
-   */
   async function migrateCanvasNavigationOverrides() {
     const storedMode = settingValues.value['Comfy.Canvas.NavigationMode']
     const preset =
@@ -489,40 +409,23 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     await persistMigration(() => persistence.storeSettings(unset))
   }
 
-  /**
-   * Migrate the old zoom threshold setting to the new font size setting.
-   * Preserves the exact zoom threshold behavior by converting it to equivalent font size.
-   */
   async function migrateZoomThresholdToFontSize() {
     const oldKey = 'LiteGraph.Canvas.LowQualityRenderingZoomThreshold'
     const newKey = 'LiteGraph.Canvas.MinFontSizeForLOD'
 
-    // Only migrate if old setting exists and new setting doesn't
     if (
       settingValues.value[oldKey] !== undefined &&
       settingValues.value[newKey] === undefined
     ) {
       const oldValue = settingValues.value[oldKey]
 
-      // Convert zoom threshold to equivalent font size to preserve exact behavior
-      // The threshold formula is: threshold = font_size / (14 * sqrt(DPR))
-      // For DPR=1: threshold = font_size / 14
-      // Therefore: font_size = threshold * 14
-      //
-      // Examples:
-      // - Old 0.6 threshold → 0.6 * 14 = 8.4px → rounds to 8px (preserves ~60% zoom threshold)
-      // - Old 0.5 threshold → 0.5 * 14 = 7px (preserves 50% zoom threshold)
-      // - Old 1.0 threshold → 1.0 * 14 = 14px (preserves 100% zoom threshold)
       const mappedFontSize = Math.round(oldValue * 14)
       const clampedFontSize = Math.max(1, Math.min(24, mappedFontSize))
 
-      // Set the new value
       settingValues.value[newKey] = clampedFontSize
 
-      // Remove the old setting to prevent confusion
       delete settingValues.value[oldKey]
 
-      // Store the migrated setting
       await persistMigration(async () => {
         await persistence.storeSetting(newKey, clampedFontSize)
         await persistence.storeSetting(oldKey, undefined)

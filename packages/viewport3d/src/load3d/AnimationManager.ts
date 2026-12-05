@@ -126,7 +126,6 @@ export class AnimationManager implements AnimationManagerInterface {
 
     this.animationActions = [action]
 
-    // Emit initial progress to set duration
     this.eventManager.emitEvent('animationProgressChange', {
       progress: 0,
       currentTime: 0,
@@ -186,7 +185,6 @@ export class AnimationManager implements AnimationManagerInterface {
     const duration = this.getAnimationDuration()
     const clampedTime = Math.max(0, Math.min(time, duration))
 
-    // Temporarily unpause to allow time update, then restore
     const wasPaused = this.animationActions.map((action) => action.paused)
     this.animationActions.forEach((action) => {
       action.paused = false
@@ -198,7 +196,6 @@ export class AnimationManager implements AnimationManagerInterface {
       this.currentAnimation.update(0)
     }
 
-    // Restore paused state
     this.animationActions.forEach((action, i) => {
       action.paused = wasPaused[i]
     })

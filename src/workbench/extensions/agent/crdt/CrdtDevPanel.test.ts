@@ -210,9 +210,6 @@ describe('CrdtDevPanel', () => {
     await user.click(chip()!)
     await user.click(screen.getByTestId('crdt-dev-panel-dismiss'))
 
-    // The panel lives in a slot inside `v-if="!showHistory"`, so opening chat
-    // history destroys and re-creates it. Per-mount state alone would bring a
-    // deliberately hidden chip back with no user action.
     first.unmount()
     renderPanel()
 

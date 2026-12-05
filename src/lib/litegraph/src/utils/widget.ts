@@ -13,22 +13,10 @@ import { findLastIndex } from '@/utils/arrayUtil'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
 
-/**
- * The step value for numeric widgets.
- * Use {@link IWidgetOptions.step2} if available, otherwise fallback to
- * {@link IWidgetOptions.step} which is scaled up by 10x in the legacy frontend logic.
- */
 export function getWidgetStep(options: IWidgetOptions): number {
   return options.step2 || (options.step || 10) * 0.1
 }
 
-/**
- * Coerces a numeric widget value for legacy canvas rendering.
- *
- * Persisted workflows and extension-provided widgets can contain values that do
- * not match the current numeric widget type. Keep coercion at this runtime
- * boundary so an invalid value cannot throw and stop the canvas render loop.
- */
 export function coerceNumericWidgetValue(value: unknown): number {
   try {
     return Number(value)
@@ -103,12 +91,6 @@ function toAsciiNumber(input: string, locales: readonly string[]) {
     )
 }
 
-/**
- * Parses a typed number or arithmetic expression, also accepting the digits,
- * decimal and group separators, and minus sign of each of `locales`. In each
- * number, the last decimal separator that appears only once is the decimal
- * point and group separators are removed; any other separator is invalid.
- */
 export function evaluateInput(
   rawInput: string,
   locales: readonly string[] = navigator.languages
@@ -165,7 +147,6 @@ function prefersDOMElement(widget: Readonly<IBaseWidget>): boolean {
   )
 }
 
-/** The renderer a live widget demands over the one registered for its type, if any. */
 export function widgetRenderer(
   widget: Readonly<IBaseWidget>
 ): WidgetRenderer | undefined {
@@ -175,7 +156,6 @@ export function widgetRenderer(
   return undefined
 }
 
-/** The id of the control-after-generate widget linked to a widget, if any. */
 export function controlWidgetId(
   widget: Readonly<IBaseWidget>,
   id: WidgetId | undefined

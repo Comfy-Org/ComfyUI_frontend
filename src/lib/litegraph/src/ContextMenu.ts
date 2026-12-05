@@ -43,7 +43,6 @@ function sanitizeMenuHTML(html: string): string {
   })
 }
 
-// TODO: Replace this pattern with something more modern.
 export interface ContextMenu<TValue = unknown> {
   constructor: new (
     ...args: ConstructorParameters<typeof ContextMenu<TValue>>
@@ -408,7 +407,6 @@ export class ContextMenu<TValue = unknown> {
   }
 
   /** @deprecated Likely unused, however code search was inconclusive (too many results to check by hand). */
-  // this code is used to trigger events easily (used in the context menu mouseleave
   static trigger(
     element: HTMLDivElement,
     event_name: string,
@@ -417,11 +415,9 @@ export class ContextMenu<TValue = unknown> {
     const evt = document.createEvent('CustomEvent')
     evt.initCustomEvent(event_name, true, true, params)
     element.dispatchEvent(evt)
-    // else nothing seems bound here so nothing to do
     return evt
   }
 
-  // returns the top most menu
   getTopMenu(): ContextMenu<TValue> {
     return this.options.parentMenu ? this.options.parentMenu.getTopMenu() : this
   }

@@ -677,8 +677,6 @@ describe('useAssetGridSelection', () => {
       window.dispatchEvent(
         pointer('pointermove', { clientX: 100, clientY: 100 })
       )
-      // The selection bar under the cursor unmounts on "deselect all", which
-      // latches useElementHover false while the pointer is still inside.
       panel().dispatchEvent(new MouseEvent('mouseleave'))
 
       const event = pressSelectAll()

@@ -68,7 +68,6 @@ import { useBillingEntry } from '@/entry/billingEntry'
 import { useAutoTopUpSettings } from '@/session/autoTopUpSettings'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
 
-/** The contract bounds the amount; the server's quote applies its own limits. */
 const MAX_AMOUNT_CENTS = 999_999_999
 
 function capabilityStop(
@@ -87,7 +86,6 @@ const CARD_METHOD_TYPE = 'card'
 const CARD_REQUIRED = 'CARD_REQUIRED'
 const PURCHASE_NOT_PAYABLE_HERE = 'PURCHASE_NOT_PAYABLE_HERE'
 
-/** A purchase is paid only by its own pay-once attempts, so a page bound to one never falls back to an unbound checkout. */
 function refusesUnboundPay(
   purchaseBound: boolean,
   paysOnce: boolean,
@@ -123,18 +121,10 @@ function awaitedOperationOf(
     : {}
 }
 
-/**
- * A top-up link is always for sale, so a top-up this tab already saw
- * succeed ends the revisit on Already completed instead of a second form.
- */
 function revisited(page: CheckoutPage): boolean {
   return page.kind === 'resolving' && page.settled?.kind === 'topup'
 }
 
-/**
- * The full-page credit top-up. Where `awaitInPageTopup` allows and the quote has a payment
- * configuration it pays once with a saved or new card, carrying any auto top-up; otherwise the method on file.
- */
 export function useFullPageTopup() {
   const { entry, error: unreadableLink } = useBillingEntry()
   const arrival = entry.value
@@ -142,7 +132,6 @@ export function useFullPageTopup() {
     'capabilities' | 'lifecycle' | 'paymentMethods' | 'topup'
   >(undefined)
 
-  /** This page's latest successful read only: empty while reading, and after a failure. */
   const savedMethods = shallowRef<readonly SavedPaymentMethod[]>([])
   const savedMethodsRead = shallowRef(false)
   let savedGeneration = 0
@@ -202,11 +191,6 @@ export function useFullPageTopup() {
     () => page.value.kind === 'capture' && page.value.attempt.kind === 'sent'
   )
 
-  /**
-   * The lifecycle runs the bank's check in this page only when it already
-   * holds this origin's Stripe key; a Pay started before then goes to the
-   * hosted invoice, which never returns here.
-   */
   const stripeKeyRead = awaitBillingWebStripeKey()
   const challengePort = createDeferredStripeChallengePort(
     awaitBillingWebStripeKey

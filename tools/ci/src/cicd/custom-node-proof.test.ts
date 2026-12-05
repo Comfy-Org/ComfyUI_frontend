@@ -10,14 +10,8 @@ import {
   proofIdentity
 } from './custom-node-proof'
 
-// The guard greps `src/` only, so this literal is inert here in `scripts/`.
 const SOURCE_TIER_SWITCH = '__COMFY_CUSTOM_NODE_DETECTION_PROOF_TIER__'
 
-/**
- * Runs `fn` against a fresh temporary directory and removes it afterwards.
- * The directory is scoped to the caller rather than registered in a
- * module-level list, so no state is shared between test cases.
- */
 function withTempDir(prefix: string, fn: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), prefix))
   try {
@@ -27,11 +21,6 @@ function withTempDir(prefix: string, fn: (root: string) => void): void {
   }
 }
 
-/**
- * Runs `fn` against a throwaway git repo with one tracked `src/` file.
- * `git grep` searches tracked files, so the file is staged but never
- * committed.
- */
 function withSourceFixture(contents: string, fn: (root: string) => void): void {
   withTempDir('proof-switch-', (root) => {
     mkdirSync(join(root, 'src'))

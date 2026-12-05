@@ -87,7 +87,6 @@ describe('describeImageLoadFailure', () => {
 
     expect(fetch).toHaveBeenCalledTimes(20)
     expect(results.at(-1)?.probe_outcome).toBe('probe_capped')
-    // The report still lands — a capped probe must not silence the event.
     expect(results.at(-1)?.source).toBe('node_image_preview')
   })
 
@@ -155,8 +154,6 @@ describe('describeImageLoadFailure', () => {
   })
 
   it('emits the report rather than holding it for a probe while the page unloads', async () => {
-    // A probe that never settles: without the unload race this await hangs and
-    // the failure is never reported.
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}))
 
     const pending = describeImageLoadFailure(
@@ -172,9 +169,6 @@ describe('describeImageLoadFailure', () => {
 
   it('drops the unload listener once the race settles, on every failure', async () => {
     vi.mocked(fetch).mockImplementation(respondWith(404))
-    // Observes registration without replacing it, so the listeners under test
-    // are the real ones the DOM holds — a mocked implementation would register
-    // nothing and the teardown assertion below would pass vacuously.
     const addSpy = vi.spyOn(window, 'addEventListener')
 
     for (let i = 0; i < 3; i++) {
@@ -187,7 +181,6 @@ describe('describeImageLoadFailure', () => {
     addSpy.mockRestore()
 
     expect(signals).toHaveLength(3)
-    // Every listener is torn down, so repeated failures cannot accumulate them.
     expect(signals.every((signal) => signal?.aborted)).toBe(true)
   })
 

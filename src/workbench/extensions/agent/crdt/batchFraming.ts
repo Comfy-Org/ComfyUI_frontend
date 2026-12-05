@@ -22,7 +22,6 @@ function isMeasured(rect: ReadOnlyRect): boolean {
   )
 }
 
-/** Returns whether a whole-graph batch is outside the measured viewport. */
 export function shouldFrameAgentBatch({
   batch,
   nodesNotInBatch,

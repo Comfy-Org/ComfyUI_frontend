@@ -2,11 +2,6 @@ import type { CapabilitiesSnapshot } from '@comfyorg/account-core/billing'
 
 import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
 
-/**
- * The SDK's cached capabilities snapshot in the shape the capabilities
- * composable already holds: the scope it was resolved for and the instant the
- * SDK stops serving it, which is the instant the composable would refetch.
- */
 export function projectBillingCapabilities(
   snapshot: CapabilitiesSnapshot
 ): BillingCapabilitiesRead {

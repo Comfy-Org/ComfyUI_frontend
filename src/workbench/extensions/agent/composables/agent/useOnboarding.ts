@@ -32,13 +32,6 @@ export function scopedOnboardingKey(
   return `${SHARED_ONBOARDING_KEY}.${userId}.${workspaceId}`
 }
 
-/**
- * The coach marks recorded one flag for the whole device, while consent is
- * recorded per account and workspace. A user who had seen the marks anywhere
- * therefore joined a new workspace, accepted consent again, and got no
- * guidance. Carry the old flag onto the scope in front of the user, then drop
- * the shared one so later scopes start clean.
- */
 export function adoptSharedOnboardingFlag(scopedKey: string): void {
   if (safeLocalStorage.getItem(SHARED_ONBOARDING_KEY) !== 'true') return
   if (
@@ -50,7 +43,6 @@ export function adoptSharedOnboardingFlag(scopedKey: string): void {
 }
 
 const reportedMissingTargets = new Set<string>()
-/** Once per target per session: every panel mount would otherwise repeat it. */
 export function reportMissingCoachTarget(target: string, step: number): void {
   const key = `${target}:${step}`
   if (reportedMissingTargets.has(key)) return
@@ -148,10 +140,6 @@ export function hasSeenCoach(scopedKey: string): boolean {
   return localStorageRecordsSeen(scopedKey) || settingsRecordSeen(scopedKey)
 }
 
-/**
- * Clear the persisted flag with no live tour to notify; a mounted tour must use
- * `restart()` so it reacts without a remount.
- */
 export function resetCoach(scopedKey: string): void {
   persistSeenToSettings(scopedKey, false)
   safeLocalStorage.removeItem(scopedKey)
@@ -159,7 +147,6 @@ export function resetCoach(scopedKey: string): void {
 
 const shownScopes = new Set<string>()
 const reportedDeferrals = new Set<string>()
-/** A coach paused mid-way by App Mode or a tour was already shown, so it stays quiet. */
 export function trackCoachDeferral(
   scope: string,
   reason: Exclude<

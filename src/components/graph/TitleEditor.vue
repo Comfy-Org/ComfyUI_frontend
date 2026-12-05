@@ -58,7 +58,6 @@ const onEdit = (newValue: string) => {
     const trimmedTitle = newValue.trim()
     titleEditorStore.titleEditorTarget.title = trimmedTitle
 
-    // If this is a subgraph node, sync the runtime subgraph name for breadcrumb reactivity
     const target = titleEditorStore.titleEditorTarget
     if (target instanceof LGraphNode && target.isSubgraphNode?.()) {
       target.subgraph.name = trimmedTitle
@@ -120,7 +119,6 @@ const canvasEventHandler = (event: LiteGraphCanvasEvent) => {
 
     const e = event.detail.originalEvent
     const relativeY = e.canvasY - y
-    // Only allow editing if the click is on the title bar
     if (relativeY <= group.titleHeight) {
       titleEditorStore.titleEditorTarget = group
     }
@@ -134,7 +132,6 @@ const canvasEventHandler = (event: LiteGraphCanvasEvent) => {
 
     const e = event.detail.originalEvent
     const relativeY = e.canvasY - y
-    // Only allow editing if the click is on the title bar
     if (relativeY <= 0) {
       titleEditorStore.titleEditorTarget = node
     }

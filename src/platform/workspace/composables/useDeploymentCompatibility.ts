@@ -24,7 +24,6 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
-/** Whether a deployment, or Comfy Cloud, can run the open workflow. */
 export type DeploymentCompatibilityMark =
   | { kind: 'runs' }
   | { kind: 'missing'; nodeTypes: string[] }
@@ -34,7 +33,6 @@ function isSkippedByExecution(mode: LGraphEventMode | undefined): boolean {
   return mode === LGraphEventMode.NEVER || mode === LGraphEventMode.BYPASS
 }
 
-/** The distinct, sorted node types graphToPrompt would send for a graph. */
 export function workflowNodeTypes(graph: LGraph): string[] {
   const types = new Set<string>()
   const executableNodes = new Map<ExecutionId, ExecutableLGraphNode>()
@@ -66,10 +64,6 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
     : { kind: 'missing', nodeTypes: missing }
 }
 
-/**
- * Which of the workspace's deployments, and Comfy Cloud, can run the open
- * workflow. Off, it loads nothing, asks nothing and marks nothing.
- */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
   const pickStore = useDeploymentPickStore()
@@ -92,8 +86,6 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       canAsk.value && useApp().isGraphReady
         ? workflowNodeTypes(useApp().rootGraph)
         : []
-    // graphChanged also fires on moves and resizes; keep the same array then
-    // so the request key is not rebuilt.
     if (isEqual(next, nodeTypes.value)) return
     nodeTypes.value = next
   }

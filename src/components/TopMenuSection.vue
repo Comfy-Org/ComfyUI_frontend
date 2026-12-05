@@ -150,8 +150,6 @@
               </div>
             </div>
             <FreeTierQuota v-if="!isActionbarFloating" />
-            <!-- Complement of ComfyActionbar's `!isDocked` mount (same storage
-                 key), so at most one caption renders in any menu state. -->
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>

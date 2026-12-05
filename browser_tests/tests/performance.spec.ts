@@ -15,8 +15,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.perf.startMeasuring()
 
-    // Let the canvas idle for 2 seconds — no user interaction.
-    // Measures baseline style recalcs from reactive state + render loop.
     for (let i = 0; i < 120; i++) {
       await comfyPage.nextFrame()
     }
@@ -38,7 +36,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const box = await canvas.boundingBox()
     if (!box) throw new Error('Canvas bounding box not available')
 
-    // Sweep mouse across the canvas — crosses nodes, empty space, slots
     for (let i = 0; i < 100; i++) {
       await comfyPage.page.mouse.move(
         box.x + (box.width * i) / 100,
@@ -54,17 +51,14 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
   })
 
   test('DOM widget clipping during node selection', async ({ comfyPage }) => {
-    // Load default workflow which has DOM widgets (text inputs, combos)
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.perf.startMeasuring()
 
-    // Select and deselect nodes rapidly to trigger clipping recalculation
     const canvas = comfyPage.canvas
     const box = await canvas.boundingBox()
     if (!box) throw new Error('Canvas bounding box not available')
 
     for (let i = 0; i < 20; i++) {
-      // Click on canvas area (nodes occupy various positions)
       await comfyPage.page.mouse.click(
         box.x + box.width / 3 + (i % 5) * 30,
         box.y + box.height / 3 + (i % 4) * 30
@@ -120,8 +114,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     await comfyPage.workflow.loadWorkflow('large-graph-workflow')
     await comfyPage.perf.startMeasuring()
 
-    // Let the large graph idle for 2 seconds — measures compositor and
-    // style recalculation cost at scale (245 nodes).
     for (let i = 0; i < 120; i++) {
       await comfyPage.nextFrame()
     }
@@ -142,8 +134,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
 
     await comfyPage.perf.startMeasuring()
 
-    // Simulate panning across a large graph — stresses compositor
-    // layer management and transform recalculation.
     const centerX = box.x + box.width / 2
     const centerY = box.y + box.height / 2
     await comfyPage.page.mouse.move(centerX, centerY)
@@ -164,8 +154,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
   test('large graph legacy node drag', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('large-graph-workflow')
 
-    // Legacy drags write to layoutStore every frame because registration is
-    // renderer-independent.
     const nodePos = await comfyPage.page.evaluate(() => {
       const app = window.app
       if (!app) throw new Error('window.app is not available')
@@ -196,7 +184,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const m = await comfyPage.perf.stopMeasuring('legacy-node-drag')
     recordMeasurement(m)
 
-    // Verify the measured interaction was a node drag, not a canvas pan.
     const movedX = await comfyPage.page.evaluate((id) => {
       const node = window.app?.graph.getNodeById(id)
       if (!node) throw new Error(`Node ${id} not found`)
@@ -216,15 +203,12 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     const box = await canvas.boundingBox()
     if (!box) throw new Error('Canvas bounding box not available')
 
-    // Position mouse at center so wheel events hit the canvas
     const centerX = box.x + box.width / 2
     const centerY = box.y + box.height / 2
     await comfyPage.page.mouse.move(centerX, centerY)
 
     await comfyPage.perf.startMeasuring()
 
-    // Zoom in 30 steps then out 30 steps — each step triggers
-    // ResizeObserver for all ~245 node elements due to CSS scale change.
     for (let i = 0; i < 30; i++) {
       await comfyPage.page.mouse.wheel(0, -100)
       await comfyPage.nextFrame()
@@ -285,7 +269,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.perf.startMeasuring()
 
-    // Zoom in 10 steps, then zoom out 10 steps
     for (let i = 0; i < 10; i++) {
       await comfyPage.canvasOps.zoom(-100)
       await comfyPage.nextFrame()
@@ -303,18 +286,15 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
   })
 
   test('minimap idle', async ({ comfyPage }) => {
-    // Enable minimap via setting, load workflow, then measure idle cost
     await comfyPage.settings.setSetting('Comfy.Minimap.Visible', true)
     await comfyPage.workflow.loadWorkflow('large-graph-workflow')
 
-    // Wait for minimap to render
     await comfyPage.page
       .locator('.litegraph-minimap')
       .waitFor({ state: 'visible', timeout: 5000 })
 
     await comfyPage.perf.startMeasuring()
 
-    // Idle for 2 seconds with minimap open and 245 nodes
     for (let i = 0; i < 120; i++) {
       await comfyPage.nextFrame()
     }
@@ -468,24 +448,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     })
 
     test('zoom out idle', async ({ comfyPage }) => {
-      // This test previously claimed to measure size-based culling
-      // (isNodeTooSmall / isNodeInViewport) and asserted scale < 0.02.
-      // No such culling exists in production source: GraphCanvas.vue mounts
-      // every Vue node from allNodes at any zoom, and the only
-      // isNodeTooSmall / isNodeInViewport matches in the repo are stale
-      // comments in this file. The helper sent wheel events over an overlay,
-      // leaving the workflow's 0.5 scale unchanged; the old <0.02 assertion
-      // was also below the then ds.min_scale clamp (0.1). This kept the perf
-      // job red and the baseline pipeline dead (issue #15545).
-      //
-      // Until renderer-owned LOD lands (PR #15031 replaces Vue widget DOM
-      // below the readable-font threshold, reachable at production zoom),
-      // this measures the honest current behavior: frame cost at maximum
-      // supported zoom-out with all Vue node DOM still mounted.
-      // Zoom out to a 0.1 clamp before measuring so the metric captures only
-      // idle frames at minimum scale, not zoom input/render cost. #24525
-      // lowered the production floor to 0.01; pin 0.1 here so this metric
-      // stays comparable with its baseline history.
       await comfyPage.page.evaluate(() => {
         window.app!.canvas.ds.min_scale = 0.1
       })
@@ -505,7 +467,6 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
 
       await comfyPage.perf.startMeasuring()
 
-      // Idle at maximum zoom-out with everything mounted.
       for (let i = 0; i < 60; i++) {
         await comfyPage.nextFrame()
       }
@@ -522,14 +483,8 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     'subgraph transition (enter and exit)',
     { tag: ['@vue-nodes'] },
     async ({ comfyPage }, testInfo) => {
-      // Heaviest perf test: loads an 80-node subgraph and pays ~30s/repeat.
-      // The signal is dominated by N=80 mount cost, so a single sample per
-      // CI invocation is sufficient — early-return on subsequent repeats.
       if (testInfo.repeatEachIndex > 0) return
 
-      // Load workflow with a subgraph containing 80 interior nodes.
-      // Entering the subgraph unmounts root nodes and mounts all 80 interior
-      // nodes synchronously — this is the bottleneck we're measuring.
       await comfyPage.workflow.loadWorkflow('subgraphs/large-subgraph-80-nodes')
 
       await comfyPage.idleFrames(30)
@@ -538,11 +493,9 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       await expect(comfyPage.vueNodes.nodes).toHaveCount(80)
       await comfyPage.idleFrames(30)
 
-      // Exit back to root graph before measuring a fresh enter/exit cycle
       await comfyPage.subgraph.exitViaBreadcrumb()
       await comfyPage.idleFrames(10)
 
-      // Start measuring the enter transition
       await comfyPage.perf.startMeasuring()
 
       await comfyPage.vueNodes.enterSubgraph()
@@ -558,14 +511,11 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
   )
 
   test('workflow execution', async ({ comfyPage }) => {
-    // Uses lightweight PrimitiveString → PreviewAny workflow (no GPU needed)
     await comfyPage.workflow.loadWorkflow('execution/partial_execution')
     await comfyPage.perf.startMeasuring()
 
-    // Queue the prompt and wait for execution to complete
     await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
-    // Wait for the output widget to populate (execution_success)
     const outputNode = await comfyPage.nodeOps.getNodeRefById(1)
     await expect
       .poll(async () => (await outputNode.getWidget(0)).getValue(), {

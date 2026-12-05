@@ -2,11 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PopupWatchCallbacks } from './popupWatch'
 
-/**
- * Firebase's resolver as the SDK drives it: `_initialize` hands back the
- * event manager every popup result is delivered through, and `_openPopup`
- * opens the window for one operation's provider and event id.
- */
 const sdk = vi.hoisted(() => {
   const state: {
     manager: { onEvent: (event: unknown) => boolean } | Record<string, never>
@@ -62,16 +57,10 @@ async function load() {
     watch.watchedPopupRedirectResolver as unknown as new () => ResolverUnderTest
   const resolver = new Resolver()
   const auth = {}
-  // Firebase initializes the resolver before it opens any popup.
   const manager = await resolver._initialize(auth)
   return { ...watch, resolver, manager, auth }
 }
 
-/**
- * One popup sign-in as `signInWithPopup` drives it: the popup opens for the
- * operation's provider and event id, then the call settles when the test
- * says. `open: false` leaves the popup unopened, for a test to open later.
- */
 async function startSignIn(
   loaded: Awaited<ReturnType<typeof load>>,
   eventId: string,
@@ -188,8 +177,6 @@ describe('runWatchedPopup', () => {
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
 
-    // Acknowledged, so Firebase's handler page stops, but never delivered,
-    // so no token exchange runs and no account is signed in.
     expect(loaded.manager.onEvent(result('e1'))).toBe(true)
     expect(firebaseOnEvent).not.toHaveBeenCalled()
     expect(onResumed).not.toHaveBeenCalled()
@@ -343,8 +330,6 @@ describe('runWatchedPopup', () => {
   })
 
   it('watches each popup for its own sign-in when a second starts before the first opens its window', async () => {
-    // Firebase cancels the first operation when the second starts, yet still
-    // opens the first one's window once its resolver is ready.
     const first = vi.fn()
     const second = vi.fn()
     const loaded = await load()
@@ -472,8 +457,6 @@ describe('runWatchedPopup', () => {
   })
 
   it('falls back to Firebase’s own timing when results cannot be observed', async () => {
-    // A Firebase release that changes its event manager: without a way to see
-    // results, a closed window proves nothing, so nothing is reported.
     sdk.state.manager = {}
     const onAbandoned = vi.fn()
     const popup = await startSignIn(await load(), 'e1', { onAbandoned })
@@ -485,7 +468,6 @@ describe('runWatchedPopup', () => {
   })
 
   it('watches nothing when the provider opens no window it can see', async () => {
-    // An installed iOS web app opens the provider in a tab, not a popup.
     const loaded = await load()
     const onAbandoned = vi.fn()
     const provider = {}

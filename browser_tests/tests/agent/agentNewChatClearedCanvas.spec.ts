@@ -5,14 +5,10 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
-// One turn in which the agent adds three nodes to a seeded graph, so the chat
-// ends bound to a workflow document that holds nodes.
 const CONVERSATION_CASE = 'agent-rec-three-sequential-adds'
 const MARKER_NODE_ID = 424242
 const DELETE_NODE_PREFIX = 'delete_node:'
 
-// A host-side add after the re-subscribe: once it renders, the catch-up that
-// preceded it on the same channel has been applied too.
 const MARKER_ADD: RecordedGraphOperation = {
   op: 'add_node',
   node_id: MARKER_NODE_ID,
@@ -78,9 +74,6 @@ test.describe(
           return ids.toSorted()
         })
 
-      // Every deletion is a human op the bound follower delivers to the
-      // document. Waiting for all of them keeps the chat bound for the whole
-      // delivery window; that window is the follower's own to narrow.
       await test.step('user clears the canvas', async () => {
         const canvas = page.locator('#graph-canvas')
         await canvas.press('Control+a')
@@ -129,8 +122,6 @@ test.describe(
         expect(newChatTurn.body.draft?.content?.nodes).toEqual([])
       })
 
-      // The document holds no nodes, so the catch-up brings nothing back:
-      // the only node on the canvas is the one the host adds afterwards.
       await test.step('follower re-subscribes and the canvas stays empty', async () => {
         await expect
           .poll(() => agentConversation.subscribeCount())

@@ -12,14 +12,12 @@ function threadDraftKey(threadId: string): string {
   return `${THREAD_PREFIX}${threadId}`
 }
 
-/** Stable composer-draft key for either a blank chat or a persisted thread. */
 export function draftKeyForOrigin(origin: PendingSendOrigin): string {
   return origin.kind === 'blank'
     ? origin.blankChatId
     : threadDraftKey(origin.threadId)
 }
 
-/** Keeps the composer draft with the chat it was typed in. */
 export function useAgentChatDrafts(options: {
   threadId: Readonly<Ref<string | null>>
   activeBlankChatId: Readonly<Ref<string>>

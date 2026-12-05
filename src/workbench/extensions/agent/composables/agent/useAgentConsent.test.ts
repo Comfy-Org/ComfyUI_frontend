@@ -426,8 +426,6 @@ describe('useAgentConsent', () => {
     const request = useAgentConsent().withConsent('first_load', vi.fn())
     const dialog = await waitForConsentDialog()
 
-    // No `renderConsentCard`: the async card chunk has not mounted, so there is
-    // no impression for an outcome to resolve.
     ;(dialog.dialogComponentProps.onClose as () => void)()
     await request
 
@@ -627,10 +625,6 @@ describe('useAgentConsent', () => {
   })
 
   it('separates a failed scope probe from a failed consent read', async () => {
-    // Signed in, but the account has not resolved to a user id, so `ensureScope`
-    // raises before any read is attempted. The message it raises is the one
-    // `load` also raises when its auth header is missing, which is why the
-    // reason comes from which call was in flight rather than from the error.
     useCurrentUser().resolvedUserInfo = computed(() => null)
     const onOpen = vi.fn()
 

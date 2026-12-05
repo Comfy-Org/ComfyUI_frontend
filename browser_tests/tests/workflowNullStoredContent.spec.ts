@@ -7,15 +7,6 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
-/**
- * Production crashes CLOUD-FRONTEND-PROD-2Z2, -2Z3, -28Y and -233
- * (`null is not an object (evaluating 'e.initialState.extra')` /
- * `(evaluating 'e.nodes')`, frontend 1.56.3 and 1.57.0): a saved workflow
- * whose stored content is JSON `null` is reused by name, which leaves the
- * active workflow's change tracker with a null initial state. Every later
- * canvas capture, graph load and app-mode refresh then throws.
- */
-
 const WORKFLOW_PATH = 'workflows/default.json'
 
 interface DraftCopy {
@@ -54,11 +45,6 @@ test.afterEach(async ({ comfyPage }) => {
   await comfyPage.workflow.setupWorkflowsDirectory({})
 })
 
-/**
- * Leaves `workflows/default.json` closed, stored as JSON `null`, with a
- * local draft newer than the stored file: the state the crashing sessions
- * were in when they reused the workflow by name.
- */
 async function seedNullStoredWorkflowWithDraft(comfyPage: ComfyPage) {
   const { page } = comfyPage
   await comfyPage.workflow.setupWorkflowsDirectory({})
@@ -76,7 +62,6 @@ async function seedNullStoredWorkflowWithDraft(comfyPage: ComfyPage) {
   const draft = await readDraft(page)
   if (!draft) throw new Error(`No draft persisted for ${WORKFLOW_PATH}`)
 
-  // Closing a tab discards its draft; the draft is restored below.
   await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
   await comfyPage.menu.topbar.closeWorkflowTab('default')
 
@@ -127,14 +112,11 @@ test.describe(
       page.on('pageerror', (error) => pageErrors.push(error.message))
       await comfyPage.workflow.reloadAndWaitForApp()
 
-      // Dropping default.json loads it under the name "default", which
-      // reuses the stored workflows/default.json.
       await comfyPage.dragDrop.dragAndDropFile('default.json', {
         waitForUpload: false
       })
       await comfyPage.expectNodeCount(7)
 
-      // An ordinary canvas gesture: mouseup captures the canvas state.
       const canvas = page.locator('#graph-canvas')
       const box = await canvas.boundingBox()
       if (!box) throw new Error('Canvas is not visible')
@@ -143,15 +125,11 @@ test.describe(
       await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height - 20)
       await page.mouse.up()
 
-      // Loading another graph deactivates the current workflow and fires
-      // the graph's `configured` event.
       await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
       await comfyPage.expectNodeCount(0)
 
       expect(pageErrors).toEqual([])
 
-      // Not a silent wipe: the stored file is not rewritten and the local
-      // draft that holds the user's last edits survives.
       const storedContent = await page.evaluate(async (path) => {
         const response = await window.app!.api.getUserData(path)
         return response.text()

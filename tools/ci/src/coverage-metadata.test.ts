@@ -42,8 +42,6 @@ describe('parseCoverageMetadata', () => {
   })
 })
 
-// The notify workflow gates its baseline on this shim, so it must print a
-// bare `true` only for a metadata file that reads as a whole merge.
 describe('completeness CLI', () => {
   function run(contents: string | null) {
     const dir = mkdtempSync(join(tmpdir(), 'coverage-metadata-'))
@@ -51,9 +49,6 @@ describe('completeness CLI', () => {
     if (contents !== null) writeFileSync(target, contents)
     try {
       const result = spawnSync(TSX, [MODULE, target], { encoding: 'utf8' })
-      // The workflow reads this under `bash -e`, so a nonzero exit fails the
-      // step rather than yielding a value. A case must not pass on stdout the
-      // step would never have used.
       if (result.status !== 0) {
         throw new Error(
           `coverage-metadata.ts exited ${result.status}: ${result.stderr}`

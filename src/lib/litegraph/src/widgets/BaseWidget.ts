@@ -60,11 +60,8 @@ export interface DrawWidgetOptions {
 }
 
 interface DrawTruncatingTextOptions extends DrawWidgetOptions {
-  /** The canvas context to draw the text on. */
   ctx: CanvasRenderingContext2D
-  /** The amount of padding to add to the left of the text. */
   leftPadding?: number
-  /** The amount of padding to add to the right of the text. */
   rightPadding?: number
 }
 
@@ -91,12 +88,6 @@ function isPlainDataWrite(
   )
 }
 
-/**
- * Extensions sometimes assign a widget's own options facade back to itself
- * (e.g. `widget.options = widget.options || {}`). Unwrap any shim proxy to its
- * plain target so `_rawOptions` never aliases a proxy, which would make the
- * hidden-mirror write in the `hidden` setter recurse through the set trap.
- */
 function unwrapOptionsShim<TOptions extends object>(
   options: TOptions | undefined
 ): TOptions | undefined {
@@ -382,10 +373,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   }
   set hidden(value: boolean | undefined) {
     applyLegacyHiddenWrite(this._visibility, value ?? false)
-    // Hidden writes made while the widget type itself forces hiding (e.g.
-    // 'converted-widget') are conversion bookkeeping, not registration
-    // intent; keep them out of rawOptions so restoring the type recovers
-    // the registration-time hidden state.
     if (!isLegacyWidgetHidingType(this._type)) {
       this._rawOptions.hidden = value
     }
@@ -557,20 +544,14 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   constructor(widget: TWidget & { node: LGraphNode })
   constructor(widget: TWidget, node: LGraphNode)
   constructor(widget: TWidget & { node: LGraphNode }, node?: LGraphNode) {
-    // Private fields
     this._node = node ?? widget.node
 
     this._visibility = deriveWidgetVisibility(widget)
 
-    // The set and get functions for DOM widget values are hacked on to the options object;
-    // attempting to set value before options will throw.
-    // https://github.com/Comfy-Org/ComfyUI_frontend/blob/df86da3d672628a452baed3df3347a52c0c8d378/src/scripts/domWidget.ts#L125
     this.name = widget.name
     this.installOptionsShim(widget.options)
     this.setWidgetType(widget.type)
 
-    // `node` has no setter - Object.assign will throw.
-    // TODO: Resolve this workaround. Ref: https://github.com/Comfy-Org/litegraph.js/issues/1022
     const { label, hidden, disabled, value } = widget
     const safeValues = { ...widget } as unknown as Record<string, unknown>
     for (const key of [
@@ -645,7 +626,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     return this.label || this.name
   }
 
-  // TODO: Resolve this workaround. Ref: https://github.com/Comfy-Org/litegraph.js/issues/1022
   get _displayValue(): string {
     return this.computedDisabled ? '' : String(this.value)
   }
@@ -763,7 +743,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const { height, y } = this
     const { margin } = BaseWidget
 
-    // Measure label and value
     const { displayName, _displayValue } = this
     const labelWidth = cachedMeasureText(ctx, displayName)
     const valueWidth = cachedMeasureText(ctx, _displayValue)
@@ -779,20 +758,16 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     ctx.fillStyle = this.secondary_text_color
 
     if (requiredWidth <= totalWidth) {
-      // Draw label & value normally
       drawTextInArea({ ctx, text: displayName, area, align: 'left' })
     } else if (litegraph().truncateWidgetTextEvenly) {
-      // Label + value will not fit - scale evenly to fit
       const scale = (totalWidth - gap) / (requiredWidth - gap)
       area.width = labelWidth * scale
 
       drawTextInArea({ ctx, text: displayName, area, align: 'left' })
 
-      // Move the area to the right to render the value
       area.right = x + totalWidth
       area.setWidthRightAnchored(valueWidth * scale)
     } else if (litegraph().truncateWidgetValuesFirst) {
-      // Label + value will not fit - use legacy scaling of value first
       const cappedLabelWidth = Math.min(labelWidth, totalWidth)
 
       area.width = cappedLabelWidth
@@ -803,7 +778,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
         Math.max(totalWidth - gap - cappedLabelWidth, 0)
       )
     } else {
-      // Label + value will not fit - scale label first
       const cappedValueWidth = Math.min(valueWidth, totalWidth)
 
       area.width = Math.max(totalWidth - gap - cappedValueWidth, 0)

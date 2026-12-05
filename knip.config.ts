@@ -96,18 +96,10 @@ const config: KnipConfig = {
       project: ['src/**/*.ts']
     }
   },
-  ignoreBinaries: [
-    // Optional host tool the recorder probes for and degrades without
-    'xcode-select'
-  ],
+  ignoreBinaries: ['xcode-select'],
   ignore: [
-    // Auto generated API types
     'packages/ingest-types/src/zod.gen.ts',
-    // Auto generated from core's pinned OpenAPI spec. The operation filter
-    // admits one endpoint, and openapi-ts still emits the request/response
-    // wrappers and a barrel for it; src/index.ts re-exports what is consumed.
     'packages/comfyui-api-types/src/generated/**',
-    // Devtools extensions, included dynamically
     'tools/devtools/web/**'
   ],
   vite: {

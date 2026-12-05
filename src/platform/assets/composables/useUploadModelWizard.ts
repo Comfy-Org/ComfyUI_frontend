@@ -88,7 +88,6 @@ export function useUploadModelWizard(
     huggingfaceImportSource
   ]
 
-  // Detected import source based on URL
   const detectedSource = computed(() => {
     const url = wizardData.value.url.trim()
     if (!url) return null
@@ -97,7 +96,6 @@ export function useUploadModelWizard(
     )
   })
 
-  // Clear error when URL changes
   watch(
     () => wizardData.value.url,
     () => {
@@ -118,7 +116,6 @@ export function useUploadModelWizard(
     )
   }
 
-  // Validation - only enable Continue when URL matches a supported source
   const canFetchMetadata = computed(() => {
     return detectedSource.value !== null
   })
@@ -130,16 +127,12 @@ export function useUploadModelWizard(
   async function fetchMetadata() {
     if (!canFetchMetadata.value) return
 
-    // Clean and normalize URL
     let cleanedUrl = wizardData.value.url.trim()
     try {
       cleanedUrl = new URL(encodeURI(cleanedUrl)).toString()
-    } catch {
-      // If URL parsing fails, just use the trimmed input
-    }
+    } catch {}
     wizardData.value.url = cleanedUrl
 
-    // Validate URL belongs to a supported import source
     const source = detectedSource.value
     if (!source) {
       const supportedSources = importSources.map((s) => s.name).join(', ')
@@ -153,36 +146,27 @@ export function useUploadModelWizard(
     try {
       const metadata = await assetService.getAssetMetadata(wizardData.value.url)
 
-      // Decode URL-encoded filenames (e.g., Chinese characters)
       if (metadata.filename) {
         try {
           metadata.filename = decodeURIComponent(metadata.filename)
-        } catch {
-          // Keep original if decoding fails
-        }
+        } catch {}
       }
       if (metadata.name) {
         try {
           metadata.name = decodeURIComponent(metadata.name)
-        } catch {
-          // Keep original if decoding fails
-        }
+        } catch {}
       }
 
       wizardData.value.metadata = metadata
 
-      // Pre-fill name from metadata
       wizardData.value.name = metadata.filename || metadata.name || ''
 
-      // Store preview image if available
       wizardData.value.previewImage = metadata.preview_image
 
-      // Pre-fill model type from metadata tags if available
       if (requiredModelType) {
         selectedModelType.value = requiredModelType
       } else if (metadata.tags && metadata.tags.length > 0) {
         wizardData.value.tags = metadata.tags
-        // Try to detect model type from tags
         const typeTag = metadata.tags.find((tag) =>
           modelTypes.value.some((type) => type.value === tag)
         )
@@ -336,8 +320,6 @@ export function useUploadModelWizard(
           status === 'cancellation_pending' ||
           status === 'cancelled'
         ) {
-          // Keep watching because an authoritative completion can replace
-          // provisional failure and cancellation states.
           const download = assetDownloadStore.downloadList.find(
             (d) => d.taskId === taskId
           )
@@ -506,7 +488,6 @@ export function useUploadModelWizard(
   }
 
   return {
-    // State
     currentStep,
     isFetchingMetadata,
     isUploading,
@@ -516,12 +497,10 @@ export function useUploadModelWizard(
     wizardData,
     selectedModelType,
 
-    // Computed
     canFetchMetadata,
     canUploadModel,
     detectedSource,
 
-    // Actions
     fetchMetadata,
     uploadModel,
     goToPreviousStep,

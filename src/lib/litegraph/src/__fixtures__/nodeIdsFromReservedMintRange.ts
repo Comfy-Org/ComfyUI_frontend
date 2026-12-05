@@ -4,7 +4,6 @@ import {
 } from '@/lib/litegraph/src/constants'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
-// Synthetic reproducer around two observed high-range ID values.
 export const nodeIdsFromReservedMintRange = {
   id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
   version: 1,
@@ -45,7 +44,6 @@ export const nodeIdsFromReservedMintRange = {
       order: 2,
       mode: 0
     },
-    // Reserve the successor so remapping exercises collision recovery.
     {
       id: 4_462_758_126_524_330,
       type: 'dummy',

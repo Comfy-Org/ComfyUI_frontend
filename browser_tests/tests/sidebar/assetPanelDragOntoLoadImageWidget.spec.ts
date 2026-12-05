@@ -13,7 +13,6 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
-// PM-1407: https://linear.app/comfyorg/issue/PM-1407
 test.describe(
   'Asset panel drag onto an existing Load Image widget',
   { tag: ['@vue-nodes', '@cloud'] },

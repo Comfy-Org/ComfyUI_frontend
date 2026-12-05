@@ -1,8 +1,3 @@
-/**
- * Utilities for extracting workflows from different sources
- * Supports both job-based and asset-based workflow extraction
- */
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -14,32 +9,18 @@ import {
 } from '@/platform/queue/services/jobOutputCache'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
-/**
- * Extract workflow from AssetItem using jobs API
- * For output assets: uses jobs API (getJobWorkflow)
- * For input assets: extracts from file metadata
- *
- * @param asset The asset item to extract workflow from
- * @returns WorkflowSource with workflow and generated filename
- *
- * @example
- * const asset = { name: 'output.png', user_metadata: { jobId: '123' } }
- * const { workflow, filename } = await extractWorkflowFromAsset(asset)
- */
 export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
   workflow: ComfyWorkflowJSON | null
   filename: string
 }> {
   const baseFilename = asset.name.replace(/\.[^/.]+$/, '.json')
 
-  // For output assets: use jobs API (with caching and validation)
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   if (metadata?.jobId) {
     const workflow = await getJobWorkflow(metadata.jobId)
     return { workflow: workflow ?? null, filename: baseFilename }
   }
 
-  // For input assets: extract from file metadata (PNG/WEBP/FLAC with embedded workflow)
   try {
     const fileUrl = getAssetUrl(asset)
     const response = await fetch(fileUrl)
@@ -52,7 +33,6 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 
     const workflowData = await getWorkflowDataFromFile(file)
     if (workflowData?.workflow) {
-      // Handle both string and object workflow data
       const workflow =
         typeof workflowData.workflow === 'string'
           ? parseJsonWithNonFinite<ComfyWorkflowJSON>(workflowData.workflow)
@@ -73,16 +53,6 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
   }
 }
 
-/**
- * Extract the API-format graph stored for an output asset's job
- *
- * Only jobs submitted through the API expose one, so this is the fallback for
- * assets whose job embeds no editor workflow. The graph is returned
- * unvalidated — callers gate it with `app.isApiJson` before loading it.
- *
- * @param asset The asset item to extract the API graph from
- * @returns The stored API-format graph, or undefined when there is none
- */
 export async function extractApiPromptFromAsset(
   asset: AssetItem
 ): Promise<unknown> {
@@ -92,17 +62,6 @@ export async function extractApiPromptFromAsset(
   return await getJobApiPrompt(metadata.jobId)
 }
 
-/**
- * Check if a file format supports embedded workflow metadata
- * Useful for UI to show/hide workflow-related options
- *
- * @param filename The filename to check
- * @returns true if the format can contain workflow metadata
- *
- * @example
- * supportsWorkflowMetadata('image.png') // true
- * supportsWorkflowMetadata('image.jpg') // false
- */
 export function supportsWorkflowMetadata(filename: string): boolean {
   const lower = filename.toLowerCase()
   return (

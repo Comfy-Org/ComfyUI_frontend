@@ -18,15 +18,10 @@ import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 type WidgetWithNode = IBaseWidget & { node: LGraphNode }
 
 interface CreateAssetWidgetParams {
-  /** The node to add the widget to */
   node: LGraphNode
-  /** The widget name */
   widgetName: string
-  /** The node type to show in asset browser (may differ from node.comfyClass for PrimitiveNode) */
   nodeTypeForBrowser: string
-  /** Input name for asset browser filtering (defaults to widgetName if not provided) */
   inputNameForBrowser?: string
-  /** Default value for the widget */
   defaultValue?: string
 }
 

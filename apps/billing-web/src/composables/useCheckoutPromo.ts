@@ -17,23 +17,13 @@ import type { PromoMemory, PromoRemoval } from '@/checkout/promoMemory'
 import { codeToRemember } from '@/checkout/promoMemory'
 
 interface CheckoutPromoOptions {
-  /** What the entry URL carried; a code opens the field and waits for Apply. */
   readonly prefill: PromoPrefill | undefined
-  /** Whether the customer may change the code right now. */
   readonly live: () => boolean
-  /** Prices the plan again, with the code or, when omitted, without one. */
   readonly requote: (promotionCode?: string) => Promise<PreviewSubscribeResult>
-  /** Where an applied code outlives a reload or a provider return. */
   readonly memory: PromoMemory
   readonly removal?: PromoRemoval
 }
 
-/**
- * The promo entry's effects: every intent is a re-quote, and every answer goes
- * through `reducePromoEntry`. A refused code never touches the quote, because
- * a failed quote leaves the last one standing. The applied code is kept in
- * `memory` whenever a transition changes it.
- */
 export function useCheckoutPromo({
   prefill,
   live,
@@ -118,7 +108,6 @@ export function useCheckoutPromo({
 
   return {
     entry: shallowReadonly(entry),
-    /** A re-quote for the code is in flight, so the price on screen is not final. */
     busy: computed(
       () => entry.value.kind === 'applying' || entry.value.kind === 'removing'
     ),
@@ -130,11 +119,9 @@ export function useCheckoutPromo({
     edit: (draft: string) => intend({ type: 'edited', draft }),
     dismiss: () => intend({ type: 'dismissed' }),
     apply,
-    /** Applies the code the entry URL carried, while the field still holds it untouched and `claim` grants the attempt; resolves whether it tried. */
     applyCarried,
     remove,
     expire: () => dispatch({ type: 'expired' }),
-    /** The quote takes no code, so whatever the link carried is dropped. */
     withdraw: () => dispatch({ type: 'dismissed' })
   }
 }

@@ -1,17 +1,3 @@
-/**
- * Telemetry Provider Interface
- *
- * CRITICAL: OSS Build Safety
- * This module is excluded from OSS builds via conditional compilation.
- * When DISTRIBUTION is unset (OSS builds), Vite's tree-shaking removes this code entirely,
- * ensuring the open source build contains no telemetry dependencies.
- *
- * To verify OSS builds are clean:
- * 1. `DISTRIBUTION= pnpm build` (OSS build)
- * 2. `grep -RinE --include='*.js' 'trackWorkflow|trackEvent|mixpanel' dist/` (should find nothing)
- * 3. Check dist/assets/*.js files contain no tracking code
- */
-
 import {
   AUTH_TELEMETRY_EVENT,
   SESSION_TELEMETRY_EVENT,
@@ -51,9 +37,6 @@ export type { AuthMethod }
 
 export type PaymentIntentSource = BillingSource
 
-/**
- * Authentication metadata for sign-up tracking
- */
 export interface AuthMetadata {
   method?: AuthMethod
   is_new_user?: boolean
@@ -85,11 +68,6 @@ export interface UnifiedAuthRetryMetadata {
 
 export type UnifiedAuthRefreshOutcome = SessionRefreshOutcome
 
-/**
- * Outcome of one proactive unified Cloud-JWT refresh attempt. This lifecycle
- * drives session-cookie rotation, so a dead refresh chain breaks every
- * cookie-authenticated <img>/media load (FE-1595).
- */
 export interface UnifiedAuthRefreshMetadata {
   outcome: UnifiedAuthRefreshOutcome
   retry_count?: number
@@ -103,39 +81,15 @@ export interface AgentReplyMediaLoadFailureMetadata {
   status?: number
 }
 
-/**
- * One failed image preview. An `<img>` error event reports no status, so
- * everything past `source` is reconstructed by `describeImageLoadFailure()`:
- * `status` comes from re-requesting the URL once, the rest from the URL and the
- * page. Fields are optional because a probe that was capped, blocked or never
- * applicable must still produce a report — a missing field is a real outcome,
- * recorded in `probe_outcome` rather than guessed at.
- */
 export interface ImageLoadFailureMetadata {
-  /**
-   * Which surface failed. `node_image_preview` / `node_video_preview` are the
-   * Vue node renderer; `canvas_node_image` / `canvas_node_video` are the
-   * litegraph canvas previews. `Comfy.VueNodes.Enabled` defaults off, but on
-   * for Cloud and Desktop users whose `Comfy.InstalledVersion` is 1.41.0 or
-   * later, and App Builder turns it on.
-   * Splitting on this is what keeps a rate measured on one renderer from being
-   * read as the rate for everyone.
-   * Under Vue nodes, an upload widget still loads its preview through the
-   * canvas loader, so one broken upload can report under both a `canvas_*`
-   * and a `node_*` source. Count per source rather than summing them.
-   */
   source:
     | 'node_image_preview'
     | 'node_video_preview'
     | 'canvas_node_image'
     | 'canvas_node_video'
-  /** Load attempts made before giving up, including the first. */
   attempts?: number
-  /** True when the load timed out rather than erroring — a stall, not a rejection. */
   timed_out?: boolean
-  /** `MediaError.code` of the failed load. Code 4 alone does not prove a format failure; see `status`. */
   media_error_code?: number
-  /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
   status?: number
   probe_outcome?:
     | 'probed'
@@ -146,20 +100,13 @@ export interface ImageLoadFailureMetadata {
     | 'probe_redirected'
     | 'probe_abandoned'
     | 'invalid_src'
-  /** `/api/view?type=` — separates an expired output from a missing upload. */
   resource_kind?: 'output' | 'input' | 'temp' | 'unspecified' | 'not_api_view'
-  /** Filename shape only; never the filename, which is user-authored. */
   filename_kind?: 'content_hash' | 'template' | 'named' | 'none'
-  /** Time since this page loaded. Auth-expiry failures skew old; 404s do not. */
   page_age_ms?: number
   online?: boolean
   same_origin?: boolean
 }
 
-/**
- * One settled cloud file download. Never carries the URL or filename, which
- * are user-authored; `media_kind` is derived from the extension only.
- */
 export interface AssetDownloadMetadata {
   outcome: 'completed' | 'failed'
   failure_kind?:
@@ -169,10 +116,8 @@ export interface AssetDownloadMetadata {
     | 'abort'
     | 'body_read'
     | 'unknown'
-  /** HTTP status of a non-OK response. Absent when no response arrived. */
   status?: number
   phase: 'headers' | 'body'
-  /** `unreported` when the request failed before attaching a credential. */
   auth_credential:
     | 'session-cookie'
     | 'bearer'
@@ -188,59 +133,20 @@ export interface AssetDownloadMetadata {
   online: boolean
 }
 
-/**
- * One row per session describing how long startup took and where the time
- * went. `total_ms` is measured from navigation start, so it is directly
- * comparable to what a user experiences and can be percentiled across sessions
- * without joining per-phase events.
- *
- * `outcome` keeps the bad sessions in the data:
- * - `completed` — the loading screen came down normally.
- * - `failed` — startup threw; the loading screen came down anyway.
- * - `timed_out` — startup was still running at the watchdog deadline. Emitted
- *   *in addition to* whichever terminal row eventually follows, so a load that
- *   hangs is counted even when it never finishes. `pending` names the phases
- *   still open, which is where the session is stuck.
- *
- * Without the `timed_out` row the sessions users complain about are precisely
- * the ones absent from the data.
- */
 export interface BootstrapCompleteMetadata {
   total_ms: number
   outcome: 'completed' | 'failed' | 'timed_out'
   phase_count: number
-  /** Wall-clock ms not covered by any recorded phase. */
   untraced_ms: number
-  /** Wall-clock ms the tab was hidden during startup. */
   hidden_ms: number
-  /** Wall-clock ms the tab was visible during startup: `total_ms - hidden_ms`. */
   visible_ms: number
-  /**
-   * Per-phase durations, keyed `<namespace>/<phase>` (e.g.
-   * `bootstrap/object-info`). Nested phases intentionally overlap their
-   * aggregate parent, so consumers must not sum entries across the map.
-   */
   phases: Record<string, number>
-  /** Phases still running when this row was emitted. Only set for `timed_out`. */
   pending?: string[]
-  /**
-   * Failed startup's rejecting phase when its error matches (or none is supplied),
-   * else the newest open phase or `untraced`.
-   */
   failure_phase?: string
-  /**
-   * Failed startup's safe error name, or a non-Error rejection's type.
-   * May describe an error outside every phase.
-   */
   failure_error?: string
 }
 
-/**
- * Survey field ids mapped to answers. Fields are backend-overridable, so all
- * are optional.
- */
 export interface SurveyResponses {
-  // Current default schema (see defaultSurveySchema.ts)
   intent?: string | string[]
   intentOther?: string
   experience?: string
@@ -248,8 +154,6 @@ export interface SurveyResponses {
   source?: string
   sourceOther?: string
   source_social?: string
-  // Legacy fields — only emitted by older backend-supplied schemas, never by
-  // the current default. Kept so historical responses still typecheck.
   familiarity?: string
   industry?: string
   useCase?: string
@@ -259,7 +163,6 @@ export interface SurveyResponses {
   usage?: string
 }
 
-/** Stages inside the coachmark sequence, which is what `step_count` counts. */
 export type OnboardingTourStepStage =
   | 'not_started'
   | 'started'
@@ -267,7 +170,6 @@ export type OnboardingTourStepStage =
   | 'completed'
   | 'skipped'
 
-/** The nudge follows the tour, so it has no step to report. */
 export type OnboardingTourNudgeStage =
   | 'nudge_shown'
   | 'explore_templates_clicked'
@@ -289,12 +191,6 @@ export type OnboardingTourNotStartedReason =
   | 'no_steps'
   | 'resolver_failed'
 
-/**
- * `step_number` is 1-based and matches the "Step N of M" indicator the user
- * sees, with `step_count` as M. Both `step_number` and `coach_id` are absent
- * for steps with no numbered spotlight (e.g. the landing). `skip_reason` is
- * present only on the `skipped` stage.
- */
 export interface OnboardingTourStepMetadata {
   tour: string
   step_count: number
@@ -304,15 +200,8 @@ export interface OnboardingTourStepMetadata {
   not_started_reason?: OnboardingTourNotStartedReason
 }
 
-/** The nudge is post-tour, so it reports no step and no count. */
 export interface OnboardingTourNudgeMetadata {
   tour: string
-  /**
-   * Whether the tour was walked to the end. Without it `nudge_shown` and
-   * `explore_templates_clicked` cannot be split by how the tour ended, so a
-   * conversion from a completed tour and one from a tour that never started
-   * land in the same bucket.
-   */
   tour_completed?: boolean
 }
 
@@ -337,11 +226,6 @@ export interface SurveyResponsesNormalized extends SurveyResponses {
 
 type AuthRail = 'web_session' | 'token'
 
-/**
- * The selected workspace and the auth rail its requests ride on. The RUM
- * global context and the Run-gate events carry it, so a blocked run or a
- * failure can be split by the workspace it was scoped to.
- */
 export interface WorkspaceTelemetryContext {
   workspace_id: string
   workspace_type: WorkspaceWithRole['type']
@@ -350,15 +234,11 @@ export interface WorkspaceTelemetryContext {
   auth_rail: AuthRail
 }
 
-/** A billing read for the selected workspace that the server resolved for another. */
 export interface WorkspaceScopeMismatchMetadata extends WorkspaceTelemetryContext {
   resolved_workspace_id: string
   resolved_workspace_type: WorkspaceWithRole['type'] | 'unknown'
 }
 
-/**
- * Run button tracking properties
- */
 export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> {
   subscribe_to_run: boolean
   workflow_type: 'template' | 'custom'
@@ -374,24 +254,18 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
   view_mode: AppMode
   is_app_mode: boolean
   dock_state: ActionbarDockState
-  /** Whether the agent panel was open when the run was submitted. */
   agent_panel_open: boolean
 }
 
-/**
- * Execution context for workflow tracking
- */
 export interface ExecutionContext {
   is_template: boolean
   workflow_name?: string
-  // Template metadata (only present when is_template = true)
   template_source?: string
   template_category?: string
   template_tags?: string[]
   template_models?: string[]
   template_use_case?: string
   template_license?: string
-  // Node composition metrics
   custom_node_count: number
   api_node_count: number
   subgraph_count: number
@@ -404,9 +278,6 @@ export interface ExecutionContext {
   trigger_source?: ExecutionTriggerSource
 }
 
-/**
- * Execution error metadata
- */
 export interface ExecutionErrorMetadata {
   jobId: string
   nodeId?: string
@@ -460,9 +331,6 @@ export type ExecutionOutcomeMetadata = ExecutionOutcomeBaseMetadata &
       }
   )
 
-/**
- * Execution success metadata
- */
 export interface ExecutionSuccessMetadata {
   jobId: string
 }
@@ -476,9 +344,6 @@ export interface SharedWorkflowRunMetadata {
 
 export type ActionbarDockState = 'docked' | 'floating'
 
-/**
- * Template metadata for workflow tracking
- */
 export interface TemplateMetadata {
   workflow_name: string
   template_source?: string
@@ -489,9 +354,6 @@ export interface TemplateMetadata {
   template_license?: string
 }
 
-/**
- * Credit topup metadata
- */
 export interface CreditTopupMetadata {
   credit_amount: number
 }
@@ -600,39 +462,24 @@ export type WorkflowOpenSource = NonNullable<
   WorkflowImportMetadata['open_source']
 >
 
-/**
- * Template library metadata
- */
 export interface TemplateLibraryMetadata {
   source: 'sidebar' | 'menu' | 'command' | 'appbuilder' | 'first_run_nudge'
 }
 
-/**
- * Template library closed metadata
- */
 export interface TemplateLibraryClosedMetadata {
   template_selected: boolean
   time_spent_seconds: number
 }
 
-/**
- * Page visibility metadata
- */
 export interface PageVisibilityMetadata {
   visibility_state: 'visible' | 'hidden'
   agent_panel_open: boolean
 }
 
-/**
- * Tab count metadata
- */
 export interface TabCountMetadata {
   tab_count: number
 }
 
-/**
- * Shell layout snapshot, sent once per session when the app is ready
- */
 export interface ShellLayoutMetadata {
   view_mode: AppMode
   is_app_mode: boolean
@@ -644,26 +491,16 @@ export interface ShellLayoutMetadata {
   open_workflow_tabs: number
 }
 
-/**
- * Settings change metadata
- */
 export interface SettingChangedMetadata {
   setting_id: string
   previous_value?: unknown
   new_value?: unknown
 }
 
-/**
- * Node search metadata
- */
 export interface NodeSearchMetadata {
   query: string
 }
 
-/**
- * Search query metadata. One event per debounced query change across
- * each search surface.
- */
 export type SearchSurface =
   | 'node_modal'
   | 'node_sidebar'
@@ -679,11 +516,6 @@ export interface SearchQueryMetadata {
   has_results: boolean
 }
 
-/**
- * Node added metadata. `source` indicates how the user initiated the add.
- * Bulk additions during workflow load are excluded — workflow_imported
- * already covers that.
- */
 export type NodeAddSource =
   | 'sidebar_drag'
   | 'asset_browser'
@@ -697,17 +529,11 @@ export interface NodeAddedMetadata {
   source: NodeAddSource
 }
 
-/**
- * Node search result selection metadata
- */
 export interface NodeSearchResultMetadata {
   node_type: string
   last_query: string
 }
 
-/**
- * Template filter tracking metadata
- */
 export interface TemplateFilterMetadata {
   search_query?: string
   selected_models: string[]
@@ -726,9 +552,6 @@ export interface TemplateFilterMetadata {
   total_count: number
 }
 
-/**
- * UI button click tracking metadata
- */
 export interface UiButtonClickMetadata {
   button_id: string
   element_group: string
@@ -744,10 +567,6 @@ export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
 export type LocalMcpPathAction = 'copy_config' | 'open_docs'
 
-/**
- * Funnel for the Comfy MCP connect surface on local installs:
- * exposed -> opened -> path_selected -> connected.
- */
 export type LocalMcpTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.LOCAL_MCP_EXPOSED
@@ -767,9 +586,7 @@ export type LocalMcpTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.LOCAL_MCP_CONNECTED
       readonly properties: {
-        /** The `comfy_usage_source` the MCP-submitted job was attributed to. */
         readonly usage_source: string
-        /** Whether the surface had been opened in this session first. */
         readonly panel_opened_this_session: boolean
       }
     }
@@ -870,10 +687,6 @@ export type CustomDeploymentTelemetryEvent =
       }
     }
 
-/**
- * In-App Agent message rating metadata (PM-98). `vote` is null when the user retracts a
- * prior thumb, which the eval pipeline records as a retraction rather than dropping.
- */
 export interface AgentMessageFeedbackMetadata extends Record<string, unknown> {
   message_id: string
   turn_id: string
@@ -908,7 +721,6 @@ export type AgentConsentNotOfferedReason =
   | 'dialog_open'
   | 'boot_undecided'
   | 'storage_unavailable'
-  /** A new local user's first session: the Agent waits for the next launch. */
   | 'first_session_deferred'
 export interface AgentConsentNotOfferedMetadata extends Record<
   string,
@@ -916,91 +728,26 @@ export interface AgentConsentNotOfferedMetadata extends Record<
 > {
   reason: AgentConsentNotOfferedReason
 }
-/**
- * Why an automatic consent offer ended without making the offer or naming a
- * surface that holds it. Query by `exit`; see the Agent README.
- */
 export type AgentConsentOfferExit =
-  /** The stored consent read has not settled, so consent is unknown. */
   | 'consent_unresolved'
-  /** The stored consent read rejected. */
   | 'consent_read_failed'
-  /** Consent is already stored for this scope, so no card is needed. */
   | 'consent_already_accepted'
-  /** Another offer attempt for this page load has not finished. */
   | 'offer_in_flight'
-  /** The card has already been on screen for this scope this page load. */
   | 'card_already_seen'
-  /** This launch is past the panel's automatic-open launches. */
   | 'activation_window_complete'
-  /** The first-run startup probe rejected. */
   | 'startup_probe_failed'
-  /**
-   * The consent scope moved while it was being resolved - a different account,
-   * a workspace transition, or a switch that started - so the read that would
-   * have decided whether to ask was never made. `request` stage only.
-   */
   | 'scope_changed_before_read'
-  /**
-   * Resolving the consent scope raised. The account or the workspace went away
-   * between the offer decision and the request. `request` stage only.
-   */
   | 'scope_probe_failed'
-  /**
-   * The consent scope moved while the stored-consent read was in flight, so the
-   * answer that came back belonged to a scope that is no longer current.
-   * `request` stage only.
-   */
   | 'scope_changed_after_read'
-  /**
-   * The card was asked for and the dialog closed before it rendered, so there
-   * is no `agent_consent_shown` and no outcome to record against one. `request`
-   * stage only.
-   */
   | 'card_closed_before_mount'
-/**
- * Which link in the offer chain exited. The same condition is checked at more
- * than one of these - the pair (`exit`, `stage`) is what identifies a single
- * exit in the code, so neither property is readable on its own.
- */
-export type AgentConsentOfferStage =
-  /** `loadConsentIfEligible` - before the consent read, or on its result. */
-  | 'load'
-  /** Waiting on the first-run startup decision. */
-  | 'startup'
-  /** `offerConsentUnprompted` - the offer attempt itself. */
-  | 'offer'
-  /** The consent request itself, after the chain has decided to ask. */
-  | 'request'
+export type AgentConsentOfferStage = 'load' | 'startup' | 'offer' | 'request'
 export interface AgentConsentOfferExitedMetadata extends Record<
   string,
   unknown
 > {
   exit: AgentConsentOfferExit
   stage: AgentConsentOfferStage
-  /**
-   * Whether a hold was armed at the moment of the exit, i.e. whether this page
-   * load still has a queued retry. False on an owed-and-not-made exit means the
-   * offer is gone for this page load with nothing scheduled to bring it back.
-   *
-   * Two qualifications, both from the `request` stage. It is **structurally
-   * false** there: the offer drops the hold immediately before requesting, and
-   * the only thing that re-arms it is the `canShow` hook, which runs after
-   * every `request` exit. And the hold is not the only wake-up - `withConsent`
-   * settling re-drives the chain when the identity changed - so on the two
-   * `scope_changed_*` exits a retry does happen, by a mechanism this property
-   * does not describe.
-   */
   retry_armed: boolean
-  /**
-   * Which surface asked. Set **only** at the `request` stage, which is the one
-   * stage reachable from the topbar button as well as the automatic offer;
-   * every other stage is inside `offerConsentUnprompted` and automatic by
-   * construction. A query about automatic offers must therefore either restrict
-   * to `stage != 'request'` or filter `trigger = 'first_load'` - counting the
-   * `request` stage unsplit mixes a user-initiated click into the automatic
-   * denominator.
-   */
   trigger?: AgentConsentTrigger
 }
 export type AgentOnboardingNotShownMetadata =
@@ -1013,12 +760,7 @@ export type AgentComposerDropReason =
   | 'no_target'
   | 'empty'
   | 'attachment_uploading'
-/**
- * The session refused a submitted send: `send_busy` while another is in
- * flight, `target_unavailable` when its workflow target changed or has no canvas.
- */
 export type AgentSessionRefusalReason = 'send_busy' | 'target_unavailable'
-/** `not_completed`: the consent flow ended without accept, decline or dismiss. */
 export type AgentConsentDropReason =
   | 'declined'
   | 'dismissed'
@@ -1086,20 +828,14 @@ type AgentSendGateOutcome =
       client_message_id: string
       held_ms: number
     }
-/**
- * A first-send gate outcome, joinable to `app:agent_message_sent` by
- * `client_message_id`.
- */
 export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   thread_id: string | null
-  /** Page load id, also sent on the agent feedback form. */
   client_session_id: string
 }
 export interface AgentPanelClosedMetadata extends Record<string, unknown> {
   source: AgentPanelCloseSource
   open_duration_ms: number | null
 }
-/** How far the open panel got before its content was drawn. */
 export type AgentPanelRenderStage =
   | 'dock_unresolved'
   | 'root_unresolved'
@@ -1123,84 +859,24 @@ export type AgentConsentTrigger =
 export interface AgentConsentShownMetadata extends Record<string, unknown> {
   trigger: AgentConsentTrigger
 }
-/**
- * How a consent card that was on screen ended, plus the moment consent becomes
- * stored. It used to carry only the two deciding values, which left a card that
- * was shown and then went quiet covering three different endings at once - a
- * dismissal, an acceptance whose save did not stick, and a signed-out
- * acceptance whose sign-in was abandoned. Those are now named, and
- * `save_error_shown` separates giving up after a failed save from walking away.
- *
- * **Only `accepted` means consent is stored.** That was this event's whole
- * meaning before the other values existed, so any query that counted it as "a
- * decision that stuck" must now filter `decision = 'accepted'`, and one that
- * wants "the user answered" wants `decision in ('accepted', 'rejected')`.
- *
- * **The pairing with `agent_consent_shown`, exactly.** For a signed-in user -
- * the whole cloud population - every impression ends in exactly one of these,
- * so an impression with no outcome is a defect rather than a dismissal. In the
- * signed-out (local) flow the card is only the first half: it ends at
- * `accepted_pending_sign_in`, and `accepted` follows separately if the sign-in
- * and the real save land. So `accepted` is the one value that is not always the
- * card's own ending, which is how it keeps meaning "consent is stored".
- */
 export type AgentConsentDecision =
-  /** Accepted, and the acceptance is durably stored. */
   | 'accepted'
-  /** Declined on the card. Nothing is stored; the card can be offered again. */
   | 'rejected'
-  /**
-   * Closed without deciding - Escape, the overlay mask, or a programmatic close
-   * such as navigation. Distinguishing this from `accept_not_persisted` is the
-   * difference between the user walking away and the product failing them.
-   */
   | 'dismissed'
-  /**
-   * Accepted, and the write did not stick without raising: the scope moved
-   * mid-save or the workspace auth header was gone. The user believes they
-   * consented and no consent exists.
-   */
   | 'accept_not_persisted'
-  /**
-   * Accepted the card in the signed-out flow, where the card is only the first
-   * half: a sign-in and a real save still have to land before consent exists,
-   * and they report `accepted` themselves when they do. So this value with no
-   * later `accepted` is an abandoned sign-in, which is the third case this
-   * event could not previously name.
-   */
   | 'accepted_pending_sign_in'
 export interface AgentConsentResolvedMetadata extends Record<string, unknown> {
   decision: AgentConsentDecision
-  /**
-   * Whether the card had already shown a save error when it reached this
-   * outcome. A raised save leaves the card open and retryable, so its ending is
-   * one of the values above rather than an outcome of its own - this is what
-   * tells "dismissed after the save failed" from "dismissed without trying",
-   * and marks an `accepted` that only landed on a retry.
-   */
   save_error_shown: boolean
 }
 export type AgentOnboardingAction = 'next' | 'finish' | 'skip'
 export type AgentOnboardingCard = 'intro' | 'workflow' | 'history'
-/**
- * `step` is 1-based and matches the "Step N of M" indicator on the card.
- * `finish` marks completion, so the gap from `agent_onboarding_shown` is the
- * onboarding time. `card` is the stable identity to funnel on, since `step`
- * shifts when cards change. `total` is the tour length at the time of the event.
- */
 export interface AgentOnboardingStepMetadata extends Record<string, unknown> {
   step: number
   card: AgentOnboardingCard
   total: number
   action: AgentOnboardingAction
 }
-/**
- * Where the composer's text came from, by the affordance that put it there:
- * `suggestion` is an empty-state suggestion chip, `edited` is an earlier prompt
- * reopened through the conversation's edit action, and `typed` is everything
- * the user wrote themselves. Each send falls into exactly one — a chip the user
- * then reworded stays `suggestion`, because the chip is still what it came from.
- */
 export type AgentInputMethod =
   | 'typed'
   | 'suggestion'
@@ -1208,13 +884,6 @@ export type AgentInputMethod =
   | 'error_context'
   | 'selection_toolbox'
   | 'selection_toolbox_suggestion'
-/**
- * A starter prompt by the slot it occupies in the empty state, not by the text
- * it shows: the copy is owned elsewhere and changes without the funnel
- * changing. `unregistered` means the rendered set is larger than this union —
- * a prompt was appended to either English distribution list without a matching
- * entry in `starterPrompts.ts`, so that extra chip reads as an unmapped slot.
- */
 export type AgentStarterPromptId =
   | 'slot_1'
   | 'slot_2'
@@ -1223,13 +892,6 @@ export type AgentStarterPromptId =
   | 'slot_5'
   | 'fix_issues'
   | 'unregistered'
-/**
- * Where the free-use notice was placed, for the DES-1221 placement experiment.
- *
- * Deliberately the PostHog variant keys verbatim: the analysis joins this property to
- * `$feature/agent-free-use-message-placement`, and a translation layer between
- * the two is one more place for the arms to drift apart.
- */
 export const AGENT_FREE_USE_PLACEMENTS = [
   'top-banner',
   'near-composer',
@@ -1250,11 +912,6 @@ export interface AgentCreditUsageExposureMetadata extends Record<
   variant: AgentCreditUsageVariant
   '$feature/agent-credit-usage-summary': AgentCreditUsageVariant
 }
-/**
- * Interactions with the notice itself. This event adds what the existing
- * outcome events cannot say: whether the notice was actually on screen in its
- * assigned arm, and what the viewer did with it.
- */
 export interface AgentFreeUseNoticeMetadata extends Record<string, unknown> {
   action: 'shown' | 'dismissed' | 'learn_more_clicked'
   placement: AgentFreeUsePlacement
@@ -1270,84 +927,28 @@ export interface AgentStarterPromptClickedMetadata extends Record<
   unknown
 > {
   prompt_id: AgentStarterPromptId
-  /** Slot position, so a reorder is visible rather than silently re-labelling. */
   prompt_index: number
-  /** Size of the rendered set, so a set that grew or shrank is visible too. */
   prompt_count: number
-  /**
-   * How many of that set the viewer could actually see. A panel narrower than
-   * 460px hides everything past the third chip with a container query, so this
-   * is 3 there and `prompt_count` elsewhere. Deliberately not folded into
-   * `prompt_count`: that field has to keep meaning "set size", and a reader
-   * cannot otherwise tell a shrunken set from a narrow panel.
-   */
   visible_prompt_count: number
-  /**
-   * FNV-1a of the *displayed* text, 8 hex chars. Here so a copy change under a
-   * stable `prompt_id` is detectable — without it, a before/after read cannot
-   * tell a better slot from a rewritten one. Not the text itself (job `Don't`
-   * #3), and not reversible.
-   */
   prompt_text_hash: string
-  /** The i18n locale that produced `prompt_text_hash`; two locales are two hashes of one prompt. */
   locale: string
-  /**
-   * Minted per click. Carried onto every `app:agent_message_sent` attempt
-   * attributable to this click as `starter_prompt_click_id`. Retries mint a
-   * new `client_message_id` but retain this id, so click conversion must count
-   * distinct `starter_prompt_click_id` values rather than send events. A click
-   * with no matching send attempt never converted.
-   */
   click_id: string
-  /**
-   * Whether the composer was empty when the chip was clicked. Inserting
-   * appends, so `false` means the submitted text is a mix of this prompt and
-   * something else — do not read those as a clean per-prompt outcome.
-   */
   draft_was_empty: boolean
 }
 export interface AgentMessageSentMetadata extends Record<string, unknown> {
   attachment_count: number
   node_tag_count: number
   skill_count: 0 | 1
-  /**
-   * The thread the message was posted into, `null` when it starts a new one —
-   * the backend mints that id in its acknowledgement, after this event fires.
-   */
   thread_id: string | null
-  /** The targeted workflow's cloud id, `null` when the tab has none yet. */
   workflow_id: string | null
-  /**
-   * Minted client-side, one per send attempt, so duplicate deliveries of this
-   * event collapse onto one message. A retry after a failed send is a new
-   * attempt and gets a new id.
-   *
-   * Also sent to the backend on the turn POST (`client_message_id`), which
-   * echoes it onto its own `agent_turn_started` event. That is what makes this
-   * the join key for the message → turn step: the backend's `turn_id` is minted
-   * after the POST arrives, so it can never appear on this event, and
-   * `thread_id` is `null` for the first message in a thread — precisely the
-   * sends that matter most to activation. An older server that ignores the field
-   * leaves the correlation unknown for that turn, which is a gap in the read and
-   * never a failed send.
-   */
   client_message_id: string
   input_method: AgentInputMethod
-  /**
-   * Which starter prompt supplied this draft, `null` when none did. The last
-   * chip clicked before the send wins, because inserting appends and the send
-   * is one message. Starter-prompt suggestions always carry a non-null ID and
-   * use `input_method: 'suggestion'`.
-   */
   starter_prompt_id: AgentStarterPromptId | null
-  /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
 }
-/** Where a node reference was added from: the `@` picker or the + menu's Nodes picking mode. */
 export type AgentNodeTagSource = 'mention_picker' | 'plus_menu'
 export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
   source: AgentNodeTagSource
-  /** Nodes this one action referenced: always 1 from the `@` picker, can be more from a box select. */
   node_count: number
 }
 export type AgentSkillSelectionSource = 'slash_picker' | 'add_menu'
@@ -1382,47 +983,13 @@ export type AgentGraphProjectionStage =
   | 'discarded'
   | 'reverted'
 
-/**
- * Projection telemetry for agent and actorless frames and for reverted human
- * batches. `op_id` is the join key; no actor, node, widget, workflow or prompt
- * identifier is sent.
- */
 export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
-  /**
-   * First non-empty op id of the frame, or of the rejected batch on
-   * `reverted`. Not necessarily creator-owned: `reverted` carries the first
-   * rejected HUMAN op id. `null` when the frame carried no op ids.
-   */
   op_id: string | null
-  /** How many non-empty op ids it carried; `op_id` is the first of them. */
   op_count: number
   sequence: number
-  /**
-   * - `received_no_graph` — delivered, nothing applied yet (no graph bound).
-   * - `applied` — this frame applied. If earlier no-graph frames were still
-   *   collected, the counts are the whole batch's, as on `applied_deferred`.
-   * - `applied_deferred` — a batch flush applied this earlier no-graph frame.
-   *   The counts are the WHOLE batch's and are repeated across its frames, so
-   *   they must not be attributed to this `op_id` alone.
-   * - `discarded` — the collected changes were thrown away without applying
-   *   (own-echo discard, `doc_reset`, `schema_error`, scope disposal, follower
-   *   replacement, rebind). All counts are zero: nothing reached the canvas, so
-   *   the size of what was dropped is deliberately not reported under a count a
-   *   dashboard would read as applied work.
-   * - `reverted` — the host rejected a human batch and the document state it
-   *   claimed was put back on the canvas. The counts are that revert's.
-   */
   stage: AgentGraphProjectionStage
   added_count: number
-  /**
-   * Newly reported document deletes. Excludes entries already reported on an
-   * earlier pending frame, and replace-mode `removeAbsent` removals.
-   */
   removed_count: number
-  /**
-   * Apply steps that threw, plus reported degradations that did not throw
-   * (an unresolved link, a subgraph definition that failed to register).
-   */
   apply_failure_count: number
 }
 export type AgentStopMethod = 'button' | 'escape'
@@ -1438,7 +1005,6 @@ export interface AgentWorkflowBoundMetadata extends Record<string, unknown> {
   prev_workflow_id: string | null
   bind_source: AgentWorkflowBindSource
 }
-/** Why the Agent chat showed "The target workflow is no longer available". */
 export type AgentTargetUnavailableCause =
   | 'workflow_deleted'
   | 'restore_not_listed'
@@ -1450,7 +1016,6 @@ export interface AgentTargetUnavailableMetadata extends Record<
 > {
   cause: AgentTargetUnavailableCause
   workflow_id: string | null
-  /** Whether startup tab restore had settled when the chat decided; null on delete. */
   startup_tab_restore_settled: boolean | null
 }
 export interface AgentRunApprovalShownMetadata extends Record<string, unknown> {
@@ -1475,7 +1040,6 @@ export interface AgentRunApprovalAnswerFailedMetadata extends Record<
   ask_id: string
   turn_id: string | null
 }
-/** Why an approval ask needed recovery: a dropped socket frame, or a fresh hydrate racing the row write. */
 export type AgentRunApprovalRecoveryCause = 'reconnect' | 'hydrate'
 export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
   string,
@@ -1498,7 +1062,6 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
 }
-/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
 export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
   string,
   unknown
@@ -1531,7 +1094,6 @@ export type AgentErrorClass =
   | 'workflow_open_failed'
   | 'workflow_sync_failed'
 
-/** Why an agent workflow sync failed; codes outside this set are `other`. */
 export type AgentWorkflowSyncErrorCode =
   | 'schema_version_mismatch'
   | 'catalog_mismatch'
@@ -1564,32 +1126,13 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   failure_stage: 'pre_acceptance' | 'post_acceptance'
   retryable: boolean
   turn_accepted: boolean
-  /** `none` is a failure the user was never shown. */
   ui_treatment: 'inline_notice' | 'error_overlay' | 'toast' | 'none'
-  /**
-   * FE-3200: which request failed, how, and with what status.
-   *
-   * Absent on the failure classes that are not a single REST request — a
-   * malformed stream event has no status, and a stage that pre-dates this
-   * carrier emits nothing rather than a placeholder, so an absent value in
-   * the data means "not instrumented here", never "no status".
-   *
-   * `request_path` is a route template from a closed set and `request_error`
-   * an error identity from a closed set, both defined in
-   * `services/agent/agentRequestFailure.ts`. Neither can carry a thread id,
-   * a workflow id, a message, or a user.
-   */
   request_path?: AgentRequestPath
   request_status?: number
   request_error?: AgentRequestErrorName
-  /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
 }
 
-/**
- * Widget (input/parameter) favorite toggle tracking metadata.
- * Used to measure discoverability of the right side panel favoriting feature.
- */
 export interface WidgetFavoriteToggledMetadata {
   node_type: string
   widget_name: string
@@ -1598,7 +1141,6 @@ export interface WidgetFavoriteToggledMetadata {
   source: 'right_side_panel'
 }
 
-/** PostHog variant keys of `$feature/prompt-editor-surface`. */
 export type PromptEditorSurfaceVariant = 'control' | 'panel'
 interface PromptEditorExperimentMetadata {
   '$feature/prompt-editor-surface': PromptEditorSurfaceVariant
@@ -1607,7 +1149,6 @@ export interface PromptEditorExposureMetadata
   extends Record<string, unknown>, PromptEditorExperimentMetadata {
   variant: PromptEditorSurfaceVariant
 }
-/** An expanded text widget editor; `focus_view` is the full-screen dialog opened from the prompt panel. */
 export interface PromptEditorOpenedMetadata
   extends Record<string, unknown>, Partial<PromptEditorExperimentMetadata> {
   surface: 'dialog' | 'panel'
@@ -1620,29 +1161,12 @@ export interface PromptEditorClosedMetadata extends PromptEditorOpenedMetadata {
   node_switch_count: number
 }
 
-/**
- * Fired once per duplicate link dropped during workflow load, when the loser
- * has a *different origin* from the survivor — i.e. a connection the file
- * recorded is silently discarded, not merely a redundant same-origin copy.
- * Cloud cannot see the accompanying `console.warn`, so this is the only
- * signal that a load lost a link. The survivor follows an authoritative
- * serialized reference: `input.link` for node inputs, `linkIds` priority
- * order for subgraph boundaries, and document order otherwise. `target`
- * names the contested input slot.
- */
 export interface LinkDedupDropMetadata {
   droppedLinkId: number
   survivorLinkId: number
   target: string
 }
 
-/**
- * Fired once per node when its `widgets_values_named` restore path
- * disagrees with what the legacy positional `widgets_values` restore
- * would have produced. Diagnostic only — never reflects an actual
- * mis-restored widget value, since the legacy side is a shadow
- * computation that's never applied when the flag is on.
- */
 export interface NamedValuesShadowDiffMismatchMetadata {
   node_type: string
   pack_id?: string
@@ -1653,10 +1177,6 @@ export interface NamedValuesShadowDiffMismatchMetadata {
   has_on_configure_hook: boolean
 }
 
-/**
- * Fired once per workflow load (sampled), aggregating the shadow-diff
- * results across every node checked during that load.
- */
 export interface NamedValuesShadowDiffSummaryMetadata {
   total_nodes_checked: number
   nodes_with_mismatch: number
@@ -1675,9 +1195,6 @@ export type VersionUpdateSurfaceAction =
   | 'whats_new_seen'
   | 'update_clicked'
 
-/**
- * Version-update surface shown metadata
- */
 export interface VersionUpdateSurfaceShownMetadata {
   surface: VersionUpdateSurface
   release_version: string
@@ -1685,25 +1202,16 @@ export interface VersionUpdateSurfaceShownMetadata {
   attention: 'low' | 'medium' | 'high'
 }
 
-/**
- * Version-update surface resolved metadata
- */
 export interface VersionUpdateSurfaceResolvedMetadata {
   surface: VersionUpdateSurface
   release_version: string
   action: VersionUpdateSurfaceAction
 }
 
-/**
- * Help center opened metadata
- */
 export interface HelpCenterOpenedMetadata {
   source: 'menu' | 'topbar' | 'sidebar'
 }
 
-/**
- * Help resource clicked metadata
- */
 export interface HelpResourceClickedMetadata {
   resource_type:
     | 'docs'
@@ -1723,24 +1231,15 @@ export interface HelpResourceClickedMetadata {
     | 'subscription'
 }
 
-/**
- * Help center closed metadata
- */
 export interface HelpCenterClosedMetadata {
   time_spent_seconds: number
 }
 
-/**
- * Workflow created metadata
- */
 export interface WorkflowCreatedMetadata {
   workflow_type: 'blank' | 'default'
   previous_workflow_had_nodes: boolean
 }
 
-/**
- * Page view metadata for route tracking
- */
 export interface PageViewMetadata {
   path?: string
   referrer?: string
@@ -1767,7 +1266,6 @@ export interface CheckoutAttributionMetadata {
 export interface SubscriptionMetadata extends Partial<WorkspaceTelemetryContext> {
   current_tier?: string
   reason?: PaymentIntentSource
-  /** Server `error.type` when a refused run opened the paywall. */
   refusal_type?: string
 }
 
@@ -1787,20 +1285,6 @@ export type AgentPaywallReason =
   | 'sales_managed'
   | 'unknown'
 
-/**
- * Which moment put the paywall in front of the user. The two are not
- * interchangeable and collapsing them made the funnel unreadable:
- *
- * - `refused_send` is reactive — a turn POST came back 402/`no_funds`, so the
- *   user had to compose and send a message to discover they could not.
- * - `credits_exhausted` is standing — the client already knows the workspace
- *   has no funds and says so beside the composer, without a refusal first.
- *
- * Reported because `app:agent_paywall_shown` alone cannot tell a rise in
- * impressions caused by the standing surface from one caused by more users
- * being refused. Without the split, "the paywall is showing more" is
- * ambiguous between the fix working and the product getting worse.
- */
 export type AgentPaywallSurface = 'refused_send' | 'credits_exhausted'
 
 export interface AgentPaywallShownMetadata {
@@ -1812,28 +1296,19 @@ export type AgentPaywallCta = 'subscribe' | 'add_credits' | 'upgrade'
 
 export interface AgentPaywallCtaMetadata {
   cta: AgentPaywallCta
-  /** The surface whose impression this click follows. */
   surface: AgentPaywallSurface
 }
 
 export interface SubscriptionCancellationMetadata {
   current_tier?: string
   cycle?: BillingCycle
-  /**
-   * `manage_subscription_button` opens the external billing portal, where
-   * cancellation is one of the few possible actions but not the only one —
-   * treat it as probable, not certain, cancel intent.
-   */
   source?: 'cancel_plan_menu' | 'manage_subscription_button'
-  /** ISO date the subscription runs until if the cancel goes through. */
   end_date?: string
-  /** Present only on the `failed` stage. */
   error_message?: string
 }
 
 export interface ResubscribeClickMetadata {
   source: ResubscribeSource
-  /** Why the pricing dialog was opened, when the click came from one. */
   payment_intent_source?: PaymentIntentSource
 }
 
@@ -1871,19 +1346,11 @@ export interface SubscriptionSuccessMetadata extends Record<string, unknown> {
   checkout_type?: SubscriptionCheckoutType
   previous_tier?: TierKey
   payment_intent_source?: PaymentIntentSource
-  /** Present when the success is reported off the workspace billing-op poller. */
   billing_op_id?: string
   value?: number
   currency?: string
   ecommerce?: EcommerceMetadata
-  /**
-   * Set when the underlying checkout attempt was initiated from the resubscribe
-   * flow, so the pending-checkout recovery in `useSubscription.ts` can emit the
-   * canonical `billing.resubscribe.succeeded` terminal instead of leaving the
-   * legacy rail's `started`/`pending` resubscribe event unclosed forever.
-   */
   operation?: 'resubscribe'
-  /** The click-time source, carried through so the terminal event can report it. */
   resubscribe_source?: ResubscribeClickMetadata['source']
   recovery_outcome?: 'late_success'
 }
@@ -1905,7 +1372,6 @@ export interface FetchTimeoutMetadata {
   timeout_ms: number
 }
 
-/** How a request that got a retryable status (429/502/503/504) ended. */
 export type FetchStatusRetryOutcome =
   | 'recovered'
   | 'exhausted'
@@ -1913,28 +1379,19 @@ export type FetchStatusRetryOutcome =
   | 'timeout_budget'
   | 'failed'
 
-/** One request that hit a retryable status in the shared status retry. */
 export interface FetchStatusRetryMetadata {
   transport: 'fetch' | 'axios'
   method: string
   host: string
-  /** Route group only, as in `app:fetch_timeout`, e.g. `/billing/:resource`. */
   route: string
-  /** Requests sent, including the first. */
   attempts: number
-  /** The last status the request got, if any. */
   final_status?: number
   outcome: FetchStatusRetryOutcome
 }
 
-/**
- * Telemetry provider interface for individual providers.
- * All methods are optional - providers only implement what they need.
- */
 export interface TelemetryProvider {
   trackFeatureFlagEvaluation?(key: string, value: unknown): void
 
-  // Authentication flow events
   trackSignupOpened?(): void
   trackAuth?(metadata: AuthMetadata): void
   trackAuthFailed?(metadata: AuthErrorMetadata): void
@@ -1950,7 +1407,6 @@ export interface TelemetryProvider {
   trackUserLoggedIn?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
 
-  // Subscription flow events
   trackSubscription?(
     event: 'modal_opened' | 'subscribe_clicked',
     metadata?: SubscriptionMetadata
@@ -1977,7 +1433,6 @@ export interface TelemetryProvider {
   setWorkspaceContext?(context: WorkspaceTelemetryContext | undefined): void
   trackWorkspaceScopeMismatch?(metadata: WorkspaceScopeMismatchMetadata): void
 
-  /** Emit a checkout-journey lifecycle event to this provider. */
   trackCheckoutJourneyEvent?(event: CheckoutJourneyTelemetryEvent): void
 
   trackAgentPaywallShown?(metadata: AgentPaywallShownMetadata): void
@@ -1986,11 +1441,9 @@ export interface TelemetryProvider {
     metadata: AgentCreditTransitionNoticeMetadata
   ): void
 
-  // Survey flow events
   trackSurvey?(stage: 'opened' | 'submitted', responses?: SurveyResponses): void
   trackInAppSurvey?(stage: InAppSurveyStage, event: InAppSurveyEvent): void
 
-  // Onboarding coachmark tour events
   trackOnboardingTour?(
     stage: OnboardingTourStepStage,
     metadata: OnboardingTourStepMetadata
@@ -2000,15 +1453,12 @@ export interface TelemetryProvider {
     metadata: OnboardingTourNudgeMetadata
   ): void
 
-  // Email verification events
   trackEmailVerification?(stage: 'opened' | 'requested' | 'completed'): void
 
-  // Template workflow events
   trackTemplate?(metadata: TemplateMetadata): void
   trackTemplateLibraryOpened?(metadata: TemplateLibraryMetadata): void
   trackTemplateLibraryClosed?(metadata: TemplateLibraryClosedMetadata): void
 
-  // Workflow management events
   trackWorkflowImported?(metadata: WorkflowImportMetadata): void
   trackWorkflowOpened?(metadata: WorkflowImportMetadata): void
   trackWorkflowLinkOpened?(metadata: WorkflowLinkOpenedMetadata): void
@@ -2018,26 +1468,19 @@ export interface TelemetryProvider {
   trackShareFlow?(metadata: ShareFlowMetadata): void
   trackShareLinkOpened?(metadata: ShareLinkOpenedMetadata): void
 
-  // Page visibility events
   trackPageVisibilityChanged?(metadata: PageVisibilityMetadata): void
 
-  // Tab tracking events
   trackTabCount?(metadata: TabCountMetadata): void
 
-  // Shell layout snapshot events
   trackShellLayout?(metadata: ShellLayoutMetadata): void
 
-  // Node search analytics events
   trackNodeSearch?(metadata: NodeSearchMetadata): void
   trackNodeSearchResultSelected?(metadata: NodeSearchResultMetadata): void
 
-  // Search query analytics
   trackSearchQuery?(metadata: SearchQueryMetadata): void
 
-  // Node-added-to-canvas analytics
   trackNodeAdded?(metadata: NodeAddedMetadata): void
 
-  // Template filter tracking events
   trackTemplateFilterChanged?(metadata: TemplateFilterMetadata): void
 
   trackVersionUpdateSurfaceShown?(
@@ -2047,25 +1490,20 @@ export interface TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata
   ): void
 
-  // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
   trackHelpResourceClicked?(metadata: HelpResourceClickedMetadata): void
   trackHelpCenterClosed?(metadata: HelpCenterClosedMetadata): void
 
-  // Workflow creation events
   trackWorkflowCreated?(metadata: WorkflowCreatedMetadata): void
 
-  // Workflow execution events
   trackWorkflowExecution?(): void
   trackExecutionOutcome?(metadata: ExecutionOutcomeMetadata): void
   trackExecutionError?(metadata: ExecutionErrorMetadata): void
   trackExecutionSuccess?(metadata: ExecutionSuccessMetadata): void
   trackSharedWorkflowRun?(metadata: SharedWorkflowRunMetadata): void
 
-  // Settings events
   trackSettingChanged?(metadata: SettingChangedMetadata): void
 
-  // Generic UI button click events
   trackUiButtonClicked?(metadata: UiButtonClickMetadata): void
 
   trackRunOnCloudEvent?(event: RunOnCloudTelemetryEvent): void
@@ -2074,7 +1512,6 @@ export interface TelemetryProvider {
 
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
 
-  // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
   trackAgentPanelOpened?(metadata: AgentPanelOpenedMetadata): void
   trackAgentPanelClosed?(metadata: AgentPanelClosedMetadata): void
@@ -2129,14 +1566,12 @@ export interface TelemetryProvider {
   trackAgentOnboardingNotShown?(metadata: AgentOnboardingNotShownMetadata): void
   trackAgentSendGated?(metadata: AgentSendGatedMetadata): void
 
-  // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
 
   trackPromptEditorExposure?(metadata: PromptEditorExposureMetadata): void
   trackPromptEditorOpened?(metadata: PromptEditorOpenedMetadata): void
   trackPromptEditorClosed?(metadata: PromptEditorClosedMetadata): void
 
-  // Named values shadow-diff diagnostics
   trackNamedValuesShadowDiffMismatch?(
     metadata: NamedValuesShadowDiffMismatchMetadata
   ): void
@@ -2144,33 +1579,17 @@ export interface TelemetryProvider {
     metadata: NamedValuesShadowDiffSummaryMetadata
   ): void
 
-  // Link deduplication diagnostics
   trackLinkDedupDrop?(metadata: LinkDedupDropMetadata): void
 
-  // Page view tracking
   trackPageView?(pageName: string, properties?: PageViewMetadata): void
 
-  // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
 }
 
-/**
- * Telemetry dispatcher interface returned by useTelemetry().
- * All methods are required - the registry implements all methods and dispatches
- * to registered providers using optional chaining.
- */
 export type TelemetryDispatcher = Required<TelemetryProvider>
 
-/**
- * Telemetry event constants
- *
- * Event naming conventions:
- * - 'app:' prefix: UI/user interaction events
- * - No prefix: Backend/system events (execution lifecycle)
- */
 export const TelemetryEvents = {
-  // Authentication Flow
   USER_SIGN_UP_OPENED: AUTH_TELEMETRY_EVENT.signUpOpened,
   USER_AUTH_COMPLETED: AUTH_TELEMETRY_EVENT.authCompleted,
   USER_AUTH_FAILED: AUTH_TELEMETRY_EVENT.authFailed,
@@ -2191,7 +1610,6 @@ export const TelemetryEvents = {
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
   THEME_LOADED: 'app:theme_loaded',
 
-  // Subscription Flow
   RUN_BUTTON_CLICKED: 'app:run_button_click',
   SUBSCRIPTION_REQUIRED_MODAL_OPENED: 'app:subscription_required_modal_opened',
   SUBSCRIBE_NOW_BUTTON_CLICKED: 'app:subscribe_now_button_clicked',
@@ -2213,19 +1631,15 @@ export const TelemetryEvents = {
   AGENT_PAYWALL_SHOWN: 'app:agent_paywall_shown',
   AGENT_PAYWALL_CTA_CLICKED: 'app:agent_paywall_cta_clicked',
 
-  // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
 
-  // Onboarding Survey
   USER_SURVEY_OPENED: 'app:user_survey_opened',
   USER_SURVEY_SUBMITTED: 'app:user_survey_submitted',
 
-  // PostHog API surveys rendered by the app
   IN_APP_SURVEY_SHOWN: 'survey shown',
   IN_APP_SURVEY_SENT: 'survey sent',
   IN_APP_SURVEY_DISMISSED: 'survey dismissed',
 
-  // Onboarding Coachmarks
   ONBOARDING_TOUR_NOT_STARTED: 'app:onboarding_tour_not_started',
   ONBOARDING_TOUR_STARTED: 'app:onboarding_tour_started',
   ONBOARDING_TOUR_STEP_SHOWN: 'app:onboarding_tour_step_shown',
@@ -2235,17 +1649,14 @@ export const TelemetryEvents = {
   ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED:
     'app:onboarding_tour_explore_templates_clicked',
 
-  // Email Verification
   USER_EMAIL_VERIFY_OPENED: 'app:user_email_verify_opened',
   USER_EMAIL_VERIFY_REQUESTED: 'app:user_email_verify_requested',
   USER_EMAIL_VERIFY_COMPLETED: 'app:user_email_verify_completed',
 
-  // Template Tracking
   TEMPLATE_WORKFLOW_OPENED: 'app:template_workflow_opened',
   TEMPLATE_LIBRARY_OPENED: 'app:template_library_opened',
   TEMPLATE_LIBRARY_CLOSED: 'app:template_library_closed',
 
-  // Workflow Management
   WORKFLOW_IMPORTED: 'app:workflow_imported',
   WORKFLOW_OPENED: 'app:workflow_opened',
   WORKFLOW_LINK_OPENED: 'app:workflow_link_opened',
@@ -2253,46 +1664,35 @@ export const TelemetryEvents = {
   SHARE_FLOW: 'app:share_flow',
   SHARE_LINK_OPENED: 'app:share_link_opened',
 
-  // Page Visibility
   PAGE_VISIBILITY_CHANGED: 'app:page_visibility_changed',
 
-  // Tab Tracking
   TAB_COUNT_TRACKING: 'app:tab_count_tracking',
 
-  // Shell Layout
   SHELL_LAYOUT: 'app:shell_layout',
 
-  // Node Search Analytics
   NODE_SEARCH: 'app:node_search',
   NODE_SEARCH_RESULT_SELECTED: 'app:node_search_result_selected',
   SEARCH_QUERY: 'app:search_query',
   NODE_ADDED: 'app:node_added_to_workflow',
 
-  // Template Filter Analytics
   TEMPLATE_FILTER_CHANGED: 'app:template_filter_changed',
 
-  // Settings
   SETTING_CHANGED: 'app:setting_changed',
 
-  // Help Center Analytics
   HELP_CENTER_OPENED: 'app:help_center_opened',
   HELP_RESOURCE_CLICKED: 'app:help_resource_clicked',
   HELP_CENTER_CLOSED: 'app:help_center_closed',
 
-  // Workflow Creation
   WORKFLOW_CREATED: 'app:workflow_created',
   WORKFLOW_SAVED: 'app:workflow_saved',
   DEFAULT_VIEW_SET: 'app:default_view_set',
 
-  // Execution Lifecycle
   EXECUTION_START: 'execution_start',
   EXECUTION_ERROR: 'execution_error',
   EXECUTION_SUCCESS: 'execution_success',
   SHARED_WORKFLOW_RUN: 'app:shared_workflow_run',
-  // Generic UI Button Click
   UI_BUTTON_CLICKED: 'app:ui_button_clicked',
 
-  // In-App Agent
   AGENT_MESSAGE_FEEDBACK: 'app:agent_message_feedback',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
   AGENT_PANEL_CLOSED: 'app:agent_panel_closed',
@@ -2335,27 +1735,22 @@ export const TelemetryEvents = {
   AGENT_ONBOARDING_NOT_SHOWN: 'app:agent_onboarding_not_shown',
   AGENT_SEND_GATED: 'app:agent_send_gated',
 
-  // Right Side Panel Widget Favorites
   WIDGET_FAVORITE_TOGGLED: 'app:widget_favorite_toggled',
 
   PROMPT_EDITOR_EXPOSURE: 'app:prompt_editor_exposure',
   PROMPT_EDITOR_OPENED: 'app:prompt_editor_opened',
   PROMPT_EDITOR_CLOSED: 'app:prompt_editor_closed',
 
-  // Named Values Shadow Diff (Comfy.Workflow.NamedValuesRestore diagnostics)
   NAMED_VALUES_SHADOW_DIFF_MISMATCH: 'app:named_values_shadow_diff_mismatch',
   NAMED_VALUES_SHADOW_DIFF_SUMMARY: 'app:named_values_shadow_diff_summary',
 
-  // Link deduplication diagnostics
   LINK_DEDUP_DROP: 'app:link_dedup_drop',
 
   VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
   VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
 
-  // Page View
   PAGE_VIEW: 'app:page_view',
 
-  // Network
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
 
@@ -2422,9 +1817,6 @@ export function normalizeExecutionTriggerSource(
   )
 }
 
-/**
- * Union type for all possible telemetry event properties
- */
 export type TelemetryEventProperties =
   | AuthMetadata
   | OnboardingTourMetadata

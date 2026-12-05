@@ -77,7 +77,6 @@ function createFakeVisibility(initial: boolean) {
   }
 }
 
-/** One site's Web Locks + BroadcastChannel: the first requester leads. */
 function createFakeSiteBus() {
   const waiters: { onAcquired: () => void }[] = []
   const subscribers: { tab: object; callback: (message: unknown) => void }[] =

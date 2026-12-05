@@ -101,7 +101,6 @@ vi.mock<unknown>(import('@/platform/billing/billingWeb'), () => ({
   getBillingWebUrl: () => state.billingWebUrl
 }))
 
-// Pins the billing family the hosted route derives; an unmapped one fails closed to the provider.
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org'
 }))
@@ -467,13 +466,6 @@ describe('CurrentUserPopoverWorkspace', () => {
     ).not.toBeInTheDocument()
   })
 
-  /**
-   * Plan selection stays in the app regardless of `hosted_billing_destination`:
-   * billing-web's `/v1/pricing` has no personal/team tabs, cycle toggle, or
-   * credit slider, so the avatar menu always opens the in-app table. Only a
-   * Subscribe click inside that table (`useSubscriptionCheckout`) hands off
-   * to billing-web, covered in its own suite.
-   */
   it.for(['stripe', 'billing_web'] as const)(
     'always opens the in-app pricing table, never a tab, when the destination is %s',
     async (destination) => {
@@ -780,9 +772,6 @@ describe('CurrentUserPopoverWorkspace', () => {
   })
 
   it('hides Plans & pricing on a sales-managed plan but keeps Manage plan', () => {
-    // Server-resolved for Enterprise/unrecognized tiers: no self-serve
-    // catalog, so canOpenPricingSurface resolves false while the plan is
-    // still manageable through settings.
     state.canManageSubscription = true
     state.canOpenPricingSurface = false
     renderComponent('team')
@@ -870,10 +859,6 @@ describe('CurrentUserPopoverWorkspace', () => {
     ).not.toBeInTheDocument()
   })
 
-  // Paired with the negative case above: on its own, "hidden without
-  // permission" can pass vacuously if the item is missing for an unrelated
-  // reason (e.g. a renamed/merged testid), so this asserts the item actually
-  // renders once the only gating permission is granted.
   it('shows local Plan and Credits with subscription management permission', () => {
     state.isCloud = false
     state.canManageSubscription = true
@@ -883,8 +868,6 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.getByTestId('plans-credits-menu-item')).toBeInTheDocument()
   })
 
-  // The pair above only varies the permission, so both cases would still pass
-  // if the Local-only guard were dropped. This varies the distribution instead.
   it('hides local Plan and Credits on Cloud', () => {
     state.canManageSubscription = true
 

@@ -6,11 +6,6 @@ interface PopoverSizeOptions {
   maxWidth?: string
 }
 
-/**
- * Composable for managing popover sizing styles
- * @param options Popover size configuration
- * @returns Computed style object for popover sizing
- */
 export function usePopoverSizing(
   options: PopoverSizeOptions
 ): ComputedRef<CSSProperties> {

@@ -10,9 +10,6 @@ interface FileInputOptions {
   onSelect: (files: File[]) => void
 }
 
-/**
- * Creates a file input for a node.
- */
 export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
   const {
     accept,
@@ -31,7 +28,6 @@ export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
       ? Array.from(fileInput.files)
       : []
     const [files, rejectedFiles] = partition(selectedFiles, fileFilter)
-    // Reset value so re-selecting the same file triggers onchange
     if (fileInput) fileInput.value = ''
     if (rejectedFiles.length) options.onReject?.(rejectedFiles)
     if (files.length) onSelect(files)

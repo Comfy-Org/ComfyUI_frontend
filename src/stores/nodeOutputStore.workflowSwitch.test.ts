@@ -35,11 +35,6 @@ const OTHER_SUBGRAPH = '22222222-2222-4222-8222-222222222222'
 const createMockNode = (id: number): LGraphNode =>
   fromAny<LGraphNode, unknown>({ id: toNodeId(id), type: 'KSampler' })
 
-/**
- * Mirrors `workflowService.beforeLoadNewGraph()` -> `app.clean()` ->
- * `workflowService.afterLoadNewGraph()`, the sequence every workflow load and
- * tab switch runs.
- */
 function switchToWorkflow(path: string) {
   const store = useNodeOutputStore()
   const leaving = useWorkflowStore().activeWorkflow
@@ -49,8 +44,6 @@ function switchToWorkflow(path: string) {
   store.restorePreviewsForWorkflow(path)
 }
 
-// Object URL retain counts live in a module-level map in objectUrlUtil, so
-// every test needs its own URLs or the counts leak between them.
 let urlCounter = 0
 
 describe('nodeOutputStore preview lifecycle across workflow tab switches', () => {
@@ -78,18 +71,14 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     const node = createMockNode(5)
     const previewUrl = createBlobUrl()
 
-    // A run finished on workflow A and left its last preview frame on node 5.
-    // Nothing revokes it at execution end, so the node keeps displaying it.
     store.setNodePreviewsByNodeId(node.id, [previewUrl])
     expect(store.getNodePreviews(node)).toEqual([previewUrl])
 
-    // User switches to workflow B, then back to workflow A.
     switchToWorkflow(WORKFLOW_B)
     switchToWorkflow(WORKFLOW_A)
 
     expect(store.getNodePreviews(node)).toEqual([previewUrl])
     expect(store.nodePreviewImages['5']).toEqual([previewUrl])
-    // The blob must still be alive; a b_preview frame cannot be re-fetched.
     expect(revokeObjectURL).not.toHaveBeenCalledWith(previewUrl)
   })
 
@@ -100,8 +89,6 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     store.setNodePreviewsByNodeId(createMockNode(5).id, [previewUrl])
     switchToWorkflow(WORKFLOW_B)
 
-    // Revoking makes the loss permanent: there is no source to re-derive a
-    // websocket preview frame from once the object URL is gone.
     expect(revokeObjectURL).not.toHaveBeenCalledWith(previewUrl)
   })
 
@@ -149,7 +136,6 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     store.setNodePreviewsByNodeId(node.id, [stashedUrl])
     switchToWorkflow(WORKFLOW_B)
 
-    // Back to A: a frame lands between app.clean() and afterLoadNewGraph().
     store.stashPreviewsForWorkflow(WORKFLOW_B)
     store.resetAllOutputsAndPreviews()
     useWorkflowStore().activeWorkflow = fromPartial({ path: WORKFLOW_A })
@@ -249,7 +235,6 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     const previewUrl = createBlobUrl()
 
     store.setNodePreviewsByNodeId(node.id, [previewUrl])
-    // Undo/redo reloads the active workflow via loadGraphData(clean = false).
     store.stashPreviewsForWorkflow(WORKFLOW_A)
     store.restorePreviewsForWorkflow(WORKFLOW_A)
 
@@ -263,7 +248,6 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     const previewUrl = createBlobUrl()
 
     store.setNodePreviewsByNodeId(node.id, [previewUrl])
-    // "Clear Workflow" calls app.clean() without loading another graph.
     store.resetAllOutputsAndPreviews()
 
     expect(store.getNodePreviews(node)).toBeUndefined()

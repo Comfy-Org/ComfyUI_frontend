@@ -77,7 +77,6 @@ export const useToast = defineStore('toast', () => {
     return add('loading', title, options)
   }
 
-  /** Changes a shown toast's text in place, without showing it again. */
   function update(
     id: ToastId,
     changes: Partial<Pick<Toast, 'title' | 'description'>>

@@ -5,11 +5,6 @@ import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 
-// Ported from the deleted useAssetsQuery.test.ts (fe #16254, 606c2ac30b). Only the
-// transient-failure retry coverage is restored here — the rest of that file's
-// pagination-dedup assertions no longer match current `doLoadMore`/`loadNew`
-// behavior on `main` (no overlap dedup, no updated knownIds mid-walk) and would
-// need separate, unrelated fixes to re-add; out of scope for this row.
 vi.mock(import('@/scripts/api'))
 
 const mockIsCloud = vi.hoisted(() => vi.fn(() => false))

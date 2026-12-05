@@ -3,7 +3,6 @@ import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deployment
 
 type DeploymentStatus = WorkspaceDeployment['status']
 
-/** A status this page learned, with whether the server said Start brings the deployment back. */
 export interface LearnedStatus {
   status: DeploymentStatus
   canStart: boolean
@@ -14,7 +13,6 @@ interface HeldStatus extends LearnedStatus {
   heldUntil: number
 }
 
-/** Statuses this page learned before a cached listing could show them, by deployment id. */
 export type HeldStatuses = ReadonlyMap<string, HeldStatus>
 
 const STARTING_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
@@ -86,7 +84,6 @@ function movedPast(held: DeploymentStatus, listed: DeploymentStatus): boolean {
   return SETTLED_STATUSES.has(listed)
 }
 
-/** Drops each hold that a listing asked for after its window, or after it was learned and showing the deployment moved past it, can speak for. */
 export function releaseHeldStatuses(
   held: HeldStatuses,
   requestedAt: number,

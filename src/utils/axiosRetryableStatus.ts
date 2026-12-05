@@ -284,10 +284,6 @@ function retryingAdapter(
 
 const retrying = new WeakSet<AxiosAdapter>()
 
-/**
- * Retries retryable statuses around each request's adapter, within its
- * `timeout`; a policy may opt in a write the sign-in check refused.
- */
 export function attachRetryableStatusRetry(
   client: AxiosInstance,
   options: AxiosRetryableStatusOptions = {}

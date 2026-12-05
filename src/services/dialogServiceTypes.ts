@@ -16,19 +16,10 @@ import type {
 } from '@/stores/dialogStore'
 
 interface BaseConfirmOptions {
-  /** Dialog heading */
   title: string
-  /** The main message body */
   message: string
-  /** Displayed as an unordered list immediately below the message body */
   itemList?: string[]
   hint?: string
-  /**
-   * Dialog-stack key, defaulting to the shared `global-prompt`. `showDialog`
-   * reuses an existing entry with the same key and discards the new resolver,
-   * leaving the caller's promise pending forever — a flow whose confirmation
-   * must survive an already-open shared prompt passes its own key.
-   */
   key?: string
 }
 

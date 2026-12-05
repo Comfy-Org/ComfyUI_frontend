@@ -330,7 +330,6 @@ describe('draftCacheV2', () => {
       const slot = hashPath('workflows/a.json')
       expect(adopted.entries[slot]).toMatchObject({ path: 'workflows/b.json' })
       expect(getEntryByPath(adopted, 'workflows/a.json')).toBeNull()
-      // So the next write for the old path allocates somewhere else.
       expect(resolveDraftKey(adopted, 'workflows/a.json')).not.toBe(slot)
       expect(adopted.order).toContain(slot)
     })

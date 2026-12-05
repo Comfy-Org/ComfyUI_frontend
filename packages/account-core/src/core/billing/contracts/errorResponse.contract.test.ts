@@ -12,9 +12,6 @@ function errorBody(): ErrorBody {
   }
 }
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// An open string the commands match against their own closed set of codes.
 expectTypeOf<ErrorResponse['code']>().toEqualTypeOf<string>()
 
 describe('billing error body contract', () => {

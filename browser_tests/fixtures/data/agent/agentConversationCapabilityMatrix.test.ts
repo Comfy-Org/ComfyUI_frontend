@@ -59,7 +59,6 @@ const referencedNodeIds = (op: Record<string, unknown>): string[] =>
     op[key] === undefined ? [] : [String(op[key])]
   )
 
-/** A later turn's ops reference a node that an earlier turn added. */
 const laterTurnReferencesEarlierAddedNode = (
   conversation: AgentConversation
 ) => {
@@ -109,9 +108,6 @@ describe('agentConversationCapabilityMatrix', () => {
     }
   })
 
-  // What a recording must contain to count for a capability, read from its
-  // own events and operations, so a row cannot claim a recording that shows
-  // something else.
   const shows: Record<string, (conversation: AgentConversation) => boolean> = {
     add_node: (c) => hasOp(c, 'add_node'),
     connect: (c) => hasOp(c, 'connect'),
@@ -128,20 +124,13 @@ describe('agentConversationCapabilityMatrix', () => {
         (event) =>
           event.type === 'agent_tool_call' && event.data.status === 'error'
       ),
-    // The agent answered the first prompt with text only and edited the graph
-    // on a later turn once the user answered.
     clarifying_question: (c) =>
       !turnHasGraphOps(c.turns[0]) && c.turns.slice(1).some(turnHasGraphOps),
     cancelled_turn: (c) =>
       c.turns.some((turn) => turn.cancel_after !== undefined),
-    // A later turn edits the graph and depends on an earlier turn: either it
-    // targets a node the earlier turn added, or the earlier turn was the
-    // text-only half of a clarifying exchange.
     multi_turn_dependent_edit: (c) =>
       c.turns.slice(1).some(turnHasGraphOps) &&
       (laterTurnReferencesEarlierAddedNode(c) || !turnHasGraphOps(c.turns[0])),
-    // The reply text carries a link to a media asset, identified the way the
-    // reply renderer does: by a media filename in the query or path.
     asset_url_in_reply_text: (c) =>
       events(c).some(
         (event) =>

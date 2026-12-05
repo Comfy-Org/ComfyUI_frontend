@@ -125,8 +125,6 @@ function resolveSourceWidget(
       if (input.name === sourceWidgetName) return true
       return target?.widgetName === sourceWidgetName
     })
-    // Store-backed projection for a promoted input on a nested subgraph node:
-    // getSlotFromWidget locates the backing slot by widgetId.
     if (input?.widgetId) return promotedInputWidget(input) ?? undefined
   }
 
@@ -439,9 +437,6 @@ function repairAlreadyLinked(
   entry: PendingEntry,
   subgraphInputName: string
 ): RepairValueResult {
-  // Resolve by name directly: source-id matching would miss for primitive
-  // bypasses, where the view's `sourceNodeId` is the consumer, not the
-  // primitive.
   const matches = hostNode.inputs.filter(
     (input) => input.name === subgraphInputName
   )
@@ -493,7 +488,7 @@ function repairCreateSubgraphInput(
     return { ok: false, reason: 'missingSubgraphInput' }
   }
 
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- legacy workflow slots may omit type at runtime
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
   const slotType = String(slot.type ?? '*')
   const newSubgraphInput = addUniqueSubgraphInput(
     subgraph,
@@ -613,7 +608,7 @@ function repairPrimitive(
 
   const primitiveOutput = primitiveNode.outputs.at(0)
   if (!primitiveOutput) return failPrimitive('primitive has no output')
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- legacy workflow slots may omit type at runtime
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
   const primitiveOutputType = String(primitiveOutput.type ?? '*')
 
   for (const target of targets) {
@@ -621,7 +616,7 @@ function repairPrimitive(
     if (!targetNode) return failPrimitive('target node missing', target)
     const targetSlot = targetNode.inputs.at(target.targetSlot)
     if (!targetSlot) return failPrimitive('target slot missing', target)
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- legacy workflow slots may omit type at runtime
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     const targetType = String(targetSlot.type ?? '*')
     if (
       targetType !== primitiveOutputType &&

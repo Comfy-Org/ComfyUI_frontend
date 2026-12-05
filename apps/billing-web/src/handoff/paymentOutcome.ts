@@ -1,17 +1,12 @@
 import type { OperationOutcomeRead } from '@comfyorg/account-core/billing'
 import { OPERATION_POLL_BUDGET } from '@comfyorg/account-core/billing'
 
-/** A tab that ended on an unsettled payment and can still read how it ends. */
 export interface CheckingPayment {
   readonly kind: 'ended'
   readonly ending: 'payment_pending'
-  /** The operation still settling when the session ended. */
   readonly reference: string
-  /** The workspace that payment is for. */
   readonly workspace: string
-  /** The ended session's bearer, kept to read that operation's outcome and for nothing else. */
   readonly token: string
-  /** When the tab started checking. The time it keeps reading counts from here, across reloads. */
   readonly since: number
 }
 
@@ -53,7 +48,6 @@ const ENDING_OF: Record<
   reconciliation_needed: unconfirmed
 }
 
-/** Where a checking tab stands after one outcome read: the same state while it should read again. */
 export function afterOutcomeRead(
   checking: CheckingPayment,
   read: OperationOutcomeRead,

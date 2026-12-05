@@ -13,18 +13,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
 
-/**
- * Every case goes through the named (record) branch of `applyWidgets`. A
- * positional fixture cannot reach the missing-widget report, because that
- * branch derives its names from the live node, so it would pass vacuously.
- */
-
-/**
- * `PrimitiveInt`'s only widget input, as `object_info` serves it:
- * `comfy_extras/nodes_primitive.py` passes
- * `control_after_generate=io.ControlAfterGenerate.fixed`, and that `str` Enum
- * serialises as its own value.
- */
 const PRIMITIVE_INT_VALUE: InputSpec = [
   'INT',
   { default: 0, min: 0, max: 2147483647, control_after_generate: 'fixed' }
@@ -53,9 +41,6 @@ const WORKFLOW: WorkflowJSON = {
       pos: [0, 0],
       size: [210, 82],
       outputs: [{ name: 'INT', type: 'INT', links: [] }],
-      // Deliberately not the constructor default `fixed`: keyed by the live
-      // widget's name, a mismatch keeps the default and the assertion would
-      // pass on the parent for the wrong reason.
       widgets_values: [5, 'increment']
     }
   ],
@@ -94,9 +79,6 @@ beforeEach(() => {
 
 describe('PrimitiveInt control_after_generate projection', () => {
   it('applies the catch-up frame to the control widget, not to a default', () => {
-    // `createNode` keys the named record by *live* widget name, so a
-    // disagreement here silently keeps the constructor default and emits no
-    // telemetry at all — a second, quieter face of the same defect.
     const { graph, applyCollected, docWidgets } = setup()
     expect(Object.fromEntries(docWidgets().entries())).toEqual({
       value: 5,

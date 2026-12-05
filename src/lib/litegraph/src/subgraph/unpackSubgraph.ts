@@ -218,21 +218,8 @@ export function materializeSubgraphNodes({
     const node = createNodeForUnpack(nodeInfo, graph)
     const oldNodeId = toNodeId(nodeInfo.id)
 
-    // Strip links before configure so callbacks cannot resolve subgraph link
-    // IDs against unrelated links in the parent graph.
     stripSerializedLinks(nodeInfo)
 
-    // `node.id` starts UNASSIGNED (as freshly constructed), so this `add`
-    // takes `LGraph.add`'s own unassigned-id path — the same graph-aware
-    // disjoint-mode selection a directly-added node gets — instead of this
-    // call preassigning a plain sequential id itself and only observing it
-    // into `graph.add`. Preassigning would both bypass that selection (so
-    // unpacking into a doc-bound root could mint inside the agent's
-    // reserved range) and, for a disjoint mint, spuriously advance
-    // `graph.state.lastNodeId` to the minted value through the
-    // already-assigned-id `observe` path `graph.add` falls back to —
-    // something a fresh disjoint mint must never do (see `LGraph.test.ts`'s
-    // "never advancing lastNodeId" case).
     graph.add(node, true)
     const newNodeId = node.id
     nodeIdMap.set(oldNodeId, newNodeId)

@@ -375,7 +375,6 @@ describe('ErrorGroupList selection emphasis', () => {
       createNodeFixture('99', 'Unrelated', ROOT_GRAPH, [0, 0, 0, 0])
     ])
     await waitFor(() => {
-      // No emphasis: the strip falls back to the workflow summary
       expect(screen.getByTestId('selection-context-strip')).toHaveTextContent(
         '2 nodes — 2 errors'
       )

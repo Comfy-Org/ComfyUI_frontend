@@ -6,11 +6,6 @@ import type { Component } from 'vue'
 import type DowngradeContent from '@/platform/billing/components/dialogs/DowngradeRemoveMembersDialogContent.vue'
 
 import { useDialogStore } from '@/stores/dialogStore'
-/**
- * showDowngradeToPersonalDialog must refresh members before the no-members
- * fast path and stay non-dismissable (ESC derives from `closable` in
- * dialogStore); fast-path failures must toast.
- */
 
 const refreshMembers = vi.hoisted(() => vi.fn())
 const previewDowngrade = vi.hoisted(() => vi.fn())
@@ -257,9 +252,6 @@ describe('showDowngradeToPersonalDialog', () => {
   })
 
   it('updates the open dialog with fresh values and lets a retry succeed after status drift', async () => {
-    // Open-time state: not cancelled, so the dialog was never told to send
-    // confirmReactivation. The subscription gets cancelled before the user
-    // clicks confirm; downgradeToPersonal's own fresh preview catches it.
     hasOtherMembers.value = true
     previewDowngrade.mockResolvedValue({
       preview: {
@@ -306,7 +298,6 @@ describe('showDowngradeToPersonalDialog', () => {
       0
     )
 
-    // Retry: the dialog's onConfirm closure now carries the corrected values.
     await args.props.onConfirm('standard-monthly', true)
 
     expect(downgradeToPersonal).toHaveBeenNthCalledWith(

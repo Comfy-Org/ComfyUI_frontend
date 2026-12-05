@@ -1,14 +1,3 @@
-/**
- * Extended subgraph coverage for `insert_workflow`, complementing
- * `agentSubgraphInsertWorkflow.regression.test.ts` (one promoted-widget
- * blueprint paste). This file drives the same real-graph-blueprint pattern
- * (build with litegraph, `serialize()`, feed to `insert_workflow`) across
- * scenarios that file does not cover: multiple subgraph definitions in one
- * op, a promoted widget surviving a later `set_widget`, multiple widget
- * types promoted together, subgraph-instance id collisions, several
- * instances of one definition in a single op, and coexistence with a
- * pre-existing instance.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
@@ -65,7 +54,6 @@ class ToggleWidgetNode extends LGraphNode {
   }
 }
 
-/** Two promoted widgets on a single interior node, different types. */
 class DualWidgetNode extends LGraphNode {
   constructor() {
     super('dual-widget')
@@ -169,7 +157,6 @@ function serializeBlueprint(graph: LGraph): InsertWorkflowOp['workflow'] {
   ) as InsertWorkflowOp['workflow']
 }
 
-/** The host's live promoted widgets, by name. */
 function promotedWidgetValues(node: SubgraphNode): Record<string, unknown> {
   return Object.fromEntries(
     node.widgets.map((widget) => [widget.name, widget.value])
@@ -181,12 +168,6 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const graph = new LGraph()
     onTestFinished(enableSubgraphNodeCreation(graph))
 
-    // Two SEPARATE, independently-instantiated definitions, built from one
-    // blueprint that declares them together (as a paste of two grouped
-    // selections would). This exercises insert_workflow's handling of a
-    // `workflow.definitions.subgraphs` list with more than one entry in a
-    // single op, each resolved to its own registration and materialized
-    // correctly.
     const blueprintGraph = new LGraph()
     const subgraphA = createTestSubgraph({
       rootGraph: blueprintGraph,
@@ -231,7 +212,6 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     expect(
       new Set(instances.map((i) => promotedWidgetValues(i).value))
     ).toEqual(new Set([11, 22]))
-    // Each instance resolved to its OWN definition, not a shared/confused one.
     expect(instances[0].subgraph).not.toBe(instances[1].subgraph)
   })
 
@@ -499,7 +479,6 @@ describe('insert_workflow materializes subgraphs correctly', () => {
 
     const instances = findSubgraphInstances(graph)
     expect(instances).toHaveLength(2)
-    // The first instance must still carry its original value untouched.
     const stillFirst = instances.find((i) => i.id === firstInstance.id)
     const other = instances.find((i) => i.id !== firstInstance.id)
     expect(stillFirst && promotedWidgetValues(stillFirst)).toEqual({
@@ -547,7 +526,6 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     const promotedWidgetId = instance.inputs[0]?.widgetId
     expect(promotedWidgetId).toBeDefined()
 
-    // A -> B: write 42 over the initial 5.
     vector = Y.encodeStateVector(hostDoc)
     const toB = setWidgetOp(
       'insert-alternating-to-b',
@@ -568,7 +546,6 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       expect(useWidgetValueStore().getWidget(promotedWidgetId)?.value).toBe(42)
     }
 
-    // B -> A: write 5 back, over the 42 that just landed.
     vector = Y.encodeStateVector(hostDoc)
     const backToA = setWidgetOp(
       'insert-alternating-back-to-a',

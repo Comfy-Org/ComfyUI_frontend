@@ -259,9 +259,6 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toBeUndefined()
   })
 
-  // Behaviour deliberately changed: blur used to discard the draft, which threw
-  // typed input away on an ordinary tab or window switch with no recovery. The
-  // sibling inline rename in LayerPanel.vue commits on blur; this now matches.
   it('commits a history-row rename when focus leaves the input', async () => {
     const user = userEvent.setup()
     const { emitted } = renderScreen(groupsWithTitle('Original title'))
@@ -275,9 +272,6 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toEqual([['thread-1', 'Kept on blur']])
   })
 
-  // The close-auto-focus fence is conditional: it must not eat the focus
-  // restore when the menu is dismissed without starting a rename, or keyboard
-  // users lose their place to <body>.
   it('returns focus to the options trigger when the menu closes without a rename', async () => {
     const user = userEvent.setup()
     renderScreen(groupsWithTitle('Original title'))
@@ -355,8 +349,6 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toBeUndefined()
   })
 
-  // Deliberately asserts only that nothing is silently committed. Whether the
-  // editor should survive a regroup is unsettled, so this test does not pin it.
   it('commits nothing when the row changes bucket mid-rename', async () => {
     const user = userEvent.setup()
     const { emitted, rerender } = renderScreen(

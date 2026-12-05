@@ -12,23 +12,14 @@ type ExecutionStatusKey =
   | 'processingVideo'
   | 'training'
 
-/**
- * Specific status messages for nodes that can't be matched by PascalCase
- * identifier patterns (e.g. unconventional naming, spaces).
- */
 const statusMap: Record<string, ExecutionStatusKey> = {
-  // Video utility nodes with non-standard naming
   'Video Slice': 'processingVideo',
   GetVideoComponents: 'processingVideo',
   CreateVideo: 'processingVideo',
 
-  // Training
   TrainLoraNode: 'training'
 }
 
-/**
- * Matches a PascalCase identifier within a node type name.
- */
 function pascalId(...ids: string[]): RegExp {
   return new RegExp('(?:' + ids.join('|') + ')(?![a-z])')
 }

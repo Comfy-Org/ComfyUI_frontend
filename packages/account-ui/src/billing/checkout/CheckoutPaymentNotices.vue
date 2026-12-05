@@ -22,7 +22,6 @@
 </template>
 
 <script setup lang="ts">
-/** What an earlier payment attempt left for the customer to read. */
 import type { BillingAuthenticationState } from '@comfyorg/account-core/billing'
 
 import type { CheckoutCopy } from './checkoutCopy'

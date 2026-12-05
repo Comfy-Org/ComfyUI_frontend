@@ -10,11 +10,6 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
 }))
 vi.mock(import('@/services/litegraphService'))
 
-// Rules out one hypothesis for the tab-switch node loss: that graph.serialize()
-// silently drops a node whose nodeDataStore record is already gone. It does
-// not — this pins the store/telemetry-owned side of that investigation,
-// moved out of src/lib/litegraph (see LGraph.tabSwitchSnapshot.test.ts for
-// the pure library-boundary half).
 describe('LGraph serialize when the node data store has already diverged', () => {
   it('still emits a live node whose store record is gone, and reports the divergence', () => {
     const graph = new LGraph()

@@ -81,35 +81,16 @@ function operation(id: string, version: number, payload: GraphOperation): Op {
 }
 
 interface FixtureOptions {
-  /** Declare a second input `extra` ahead of `value` in the definition. */
   extraInput?: boolean
-  /** Strip the host instance's serialized inputs (cmp claimPromotedInput premise). */
   stripHostInputs?: boolean
-  /**
-   * Serialize the host with `widgets_values: []`. cmp mints such a host with
-   * an empty named `widgets` map and converts it to opaque storage on the
-   * first promoted write (`hostWriteStorage`), deleting `widgets` and setting
-   * `__widgets_opaque` in one transaction.
-   */
   emptyHostWidgets?: boolean
-  /** Add a root-level (non-host) `promoted-widget` node with id 3. */
   rootWidgetNode?: boolean
-  /**
-   * Register a second, unused subgraph definition (same `value` input and a
-   * promoted-widget interior) so a host can be retyped between definitions.
-   */
   secondDefinition?: boolean
-  /** Serialize the root `source` node with the interior node's id (7). */
   rootIdCollidesWithInterior?: boolean
-  /** Strip definition interiors so `value` is declared but not promoted. */
   unpromotedDefinition?: boolean
-  /** Serialize the host with this positional widget array. */
   hostWidgetValues?: WidgetValue[]
-  /** Reverse serialized inputs without changing their cardinality. */
   reverseHostInputs?: boolean
-  /** Promote the extra input through a second interior widget. */
   promoteExtra?: boolean
-  /** Mark the first delivered frame as a document-lineage replacement. */
   replaceOnFirstFrame?: boolean
 }
 
@@ -124,11 +105,7 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
         ]
       : [{ name: 'value', type: 'NUMBER' }]
   })
-  // createTestSubgraph never registers on the root; serialize() only emits
-  // definitions for subgraphs present in graph.subgraphs (LGraph.ts ~2761).
   graph.subgraphs.set(subgraph.id, subgraph)
-  // `new PromotedWidgetNode()` leaves `type` unset; only `createNode` stamps
-  // it, and cmp's mint drops nodes whose serialized `type` is empty.
   const valueSlot = subgraph.inputNode.slots[options.extraInput ? 1 : 0]
   if (options.promoteExtra) {
     const extraInterior = LiteGraph.createNode('promoted-widget')
@@ -152,8 +129,6 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
     secondInterior.id = toNodeId(8)
     second.add(secondInterior)
     second.inputNode.slots[0].connect(secondInterior.inputs[0], secondInterior)
-    // cmp's mint keeps only definitions some node instantiates, so the second
-    // definition needs its own host (id 4) to survive into the doc.
     graph.add(createTestSubgraphNode(second, { id: 4 }))
   }
 
@@ -188,7 +163,6 @@ function reshapeHost(
   if (options.reverseHostInputs) hostNode.inputs?.reverse()
 }
 
-/** Leaves each definition declaring `value` with no interior to promote it. */
 function stripDefinitionInteriors(serialized: SerializedGraph): void {
   for (const definition of serialized.definitions?.subgraphs ?? []) {
     definition.nodes = []
@@ -203,12 +177,8 @@ function reshapeSerialized(
   const hostNode = serialized.nodes.find((n) => n.id === 1)
   if (hostNode) reshapeHost(hostNode, options)
   if (options.unpromotedDefinition) stripDefinitionInteriors(serialized)
-  // litegraph remaps a root id that collides with an interior, so the
-  // collision only exists in the serialized shape a document can carry.
   const sourceNode = serialized.nodes.find((n) => n.id === 2)
   if (options.rootIdCollidesWithInterior && sourceNode) sourceNode.id = 7
-  // Same cast the production path takes: serialized litegraph JSON is the
-  // workflow shape cmp mints from.
   return serialized as unknown as WorkflowJSON
 }
 
@@ -267,11 +237,6 @@ function deliver(
   ).toMatchObject({ applied: true })
 }
 
-/**
- * Forward a raw Y.Doc mutation (no cmp op) to the follower. Models doc shapes
- * cmp's validated op path never produces, so the follower's defensive
- * branches are exercised directly.
- */
 function forwardRaw(
   state: ReturnType<typeof startFollower>,
   mutate: (nodes: ReturnType<typeof nodesMap>) => void,
@@ -322,9 +287,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       1
     )
 
-    // The host owns the promoted value (ADR-SUBGRAPH-PROMOTION-0009):
-    // execution reads it from the widget value store, not from the interior
-    // node's widget, so the interior default is intentionally untouched.
     const widgetId = state.instance.inputs[0]?.widgetId
     expect(widgetId).toBeDefined()
     expect(state.instance.widgets[0]?.value).toBe(42)
@@ -371,10 +333,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1b keeps the promoted widget when cmp retires the empty named map in the same transaction', () => {
-    // cmp `applyPromotedHostWrite` deletes the host's empty `widgets` Y.Map and
-    // sets `__widgets_opaque` in ONE transaction. The follower must treat that
-    // as an opaque promoted write, not as a named-map replacement that
-    // reconciles the host back to definition defaults.
     const state = startFollower({ emptyHostWidgets: true })
     deliver(
       state,
@@ -489,11 +447,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S2e keeps a live host link when the doc host slot list omits that declared slot', () => {
-    // cmp writes host slots only as `grow` claims them, so a doc host's slot
-    // list can be a strict subset of the definition's declared inputs while a
-    // link to an omitted slot is still live. Synthesizing the omitted slot as
-    // `link: null` would sever it on the next node change while the link map
-    // still holds it; the follower must keep the existing live link instead.
     const state = startFollower({ extraInput: true })
     deliver(
       state,
@@ -512,9 +465,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       state.instance.inputs.find((i) => i.name === 'extra')
     expect(extraInput()?.link).toBe(8)
 
-    // Replace the whole host map (an `update` action the follower processes)
-    // rather than splicing the nested inputs array, whose Y.Array event the
-    // node observer ignores and which would leave this phase a no-op.
     forwardRaw(
       state,
       (nodes) => {
@@ -542,11 +492,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S2c skips a promoted connect whose slot name the definition does not declare', () => {
-    // cmp `claimPromotedInput` never validates `grow.name` against the
-    // definition: it appends a `{name: 'bogus'}` slot to the doc host. With the
-    // doc host otherwise slot-less, that slot sits at doc index 0, which is the
-    // live `extra` input. A positional fallback would silently wire the link
-    // onto the wrong input; the follower must refuse instead.
     const state = startFollower({ extraInput: true, stripHostInputs: true })
     deliver(
       state,
@@ -576,8 +521,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(
       state.graph.getNodeById(toNodeId(2))?.outputs[0]?.links ?? []
     ).toEqual([])
-    // The doc keeps link 9 while the live graph dropped it, so the drift must
-    // be surfaced rather than silently ignored.
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -592,9 +535,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S2f reports an undeclared promoted slot once per session across frames', () => {
-    // The undeclared link stays in the doc, so any later frame that re-reads
-    // it (here: the link entry is rewritten) hits the same refusal. Report the
-    // drift once per session rather than once per frame.
     const state = startFollower({ extraInput: true, stripHostInputs: true })
     deliver(
       state,
@@ -629,10 +569,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S2d removes a live promoted link when the same link id is retargeted onto an undeclared slot', () => {
-    // cmp `claimLinkIdentity` deletes and re-mints link 9 under the new slot in
-    // one op, so the doc still holds id 9 but the follower can no longer read
-    // it (undeclared name). A changed link that is present in the doc yet
-    // unreadable must be retired live, not left connected to its old slot.
     const state = startFollower()
     const connect = {
       op: 'connect' as const,
@@ -683,11 +619,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1c keeps promoted values and reports drift when the opaque array is longer', () => {
-    // The definition declares one promoted name. cmp writes the whole
-    // positional array against that same promoted list, so a longer array
-    // means writer and reader disagree on the host surface. Mapping the first
-    // value positionally could land it on the wrong widget; the host keeps
-    // its current value and the mismatch is reported.
     const state = startFollower()
     deliver(state, hostSetWidget(44), 1)
     forwardRaw(
@@ -716,9 +647,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1d falls back to reconcileNode for an opaque write on a non-host node', () => {
-    // Node 3 is a plain root node (no subgraph definition). Converting its
-    // named `widgets` map to opaque storage must take the generic
-    // `reconcileNode` path, not the promoted-host path.
     const state = startFollower({ rootWidgetNode: true })
     const rootWidget = state.graph.getNodeById(toNodeId(3))!
     expect(rootWidget).not.toBeInstanceOf(SubgraphNode)
@@ -736,20 +664,15 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
 
     const after = state.graph.getNodeById(toNodeId(3))!
     expect(after).toBe(rootWidget)
-    // A positional payload binds to the live node's serialized widgets in
-    // order, so the opaque write lands on the existing `value` widget.
     const stored = useWidgetValueStore()
       .getNodeWidgets(graphScopeOf(state.graph).rootGraphId, toNodeId(3))
       .map((w) => [w.name, w.value])
     expect(stored).toEqual([['value', 9]])
     expect(rootWidget.widgets?.[0]?.value).toBe(9)
-    // The host is untouched: the fallback must not bleed into promoted state.
     expect(state.instance.widgets[0]?.value).toBe(HOST_INITIAL_VALUE)
   })
 
   it('S1e keeps promoted host widgets when the opaque payload is malformed', () => {
-    // A non-array `__widgets_opaque` on a host must be skipped, not routed to
-    // `reconcileNode`, which would replace the host's promoted slot list.
     const state = startFollower()
     const widgetId = state.instance.inputs[0]?.widgetId
     expect(widgetId).toBeDefined()
@@ -774,9 +697,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   }
 
   it('S1f registers the host under promoted names on initial load', () => {
-    // `addNode` reads the host's positional `__widgets_opaque`; a positional
-    // store entry ('0') would later collide with the named `setWidget` path
-    // and leave the host carrying two widgets for one promoted value.
     const state = startFollower()
     expect(storedHostWidgets(state)).toEqual([['value', HOST_INITIAL_VALUE]])
   })
@@ -784,8 +704,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   it('S1g keeps promoted names across a rebind', () => {
     const state = startFollower()
     deliver(state, hostSetWidget(42), 1)
-    // Re-binding replaces the change collector; the next frame must still
-    // land as a widget update on the live node, not a rebuild.
     state.adapter.bind('workflow', state.follower)
     deliver(state, hostSetWidget(43), 2)
 
@@ -795,8 +713,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1h keeps promoted names when the host node map is replaced', () => {
-    // A wholesale node replacement is an `update` nodeAction: delete then
-    // `addNode(readSemanticNode)`, bypassing the opaque host loop entirely.
     const state = startFollower()
     forwardRaw(
       state,
@@ -817,14 +733,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(storedHostWidgets(state)).toEqual([['value', 44]])
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(44)
-    // The replacement is not widget-only: non-widget fields must land too.
     expect(state.instance.title).toBe('Replaced host')
   })
 
   it('S1k resyncs live host fields without rebuilding promoted widgets', () => {
-    // A doc edit to a host's non-widget fields (title, mode, flags, ...) must
-    // reach the live SubgraphNode. The live-host path used to return after
-    // writing promoted values, so these edits were silently dropped.
     const state = startFollower()
     deliver(state, hostSetWidget(47), 1)
     const inputBefore = state.instance.inputs[0]
@@ -844,9 +756,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(state.instance.mode).toBe(2)
     expect(state.instance.flags.collapsed).toBe(true)
     expect(state.instance.properties.note).toBe('kept')
-    // Promoted widget bindings survive: same widget surface, same value, and
-    // the input slot object (which carries the `_subgraphSlot`/`widgetId`
-    // bindings) is not replaced.
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(47)
     expect(storedHostWidgets(state)).toEqual([['value', 47]])
@@ -864,10 +773,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1m applies in-place Y.Array edits to opaque host widgets', () => {
-    // cmp writes `__widgets_opaque` as a plain array, but the reader accepts a
-    // shared Y.Array too. A foreign writer mutating that array in place emits
-    // a Y.YArrayEvent rather than a key replace on the node map; the follower
-    // must still re-read the host's promoted values.
     const state = startFollower()
     forwardRaw(
       state,
@@ -895,9 +800,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1i keeps promoted names when the host flips back to named storage', () => {
-    // Deleting `__widgets_opaque` and writing a named `widgets` map lands in
-    // the replaced-widget-storage loop, which used to run `reconcileNode` on
-    // the host and reset its live inputs.
     const state = startFollower()
     forwardRaw(
       state,
@@ -915,9 +817,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1j leaves promoted values unchanged when the opaque array shrinks', () => {
-    // A shorter opaque array carries no value for the declared promoted name.
-    // The host keeps its current value rather than dropping the widget or
-    // resetting it: the definition, not the array length, owns the surface.
     const state = startFollower()
     deliver(state, hostSetWidget(46), 1)
     forwardRaw(state, (nodes) => nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, []), 2)
@@ -940,9 +839,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1n reports a persisting opaque length mismatch once per session', () => {
-    // Every frame that rewrites the still-short opaque array re-reads the host
-    // and would re-report the same drift. Sentry should see it once, not once
-    // per frame.
     const state = startFollower()
     deliver(state, hostSetWidget(46), 1)
     forwardRaw(state, (nodes) => nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, []), 2)
@@ -953,9 +849,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1p rebuilds a plain node whose doc entry becomes a subgraph host', () => {
-    // "Already live" must mean the same node *type*, not merely the same id.
-    // When a plain node's map is replaced by a host-typed map, keeping the
-    // incumbent would leave a promoted-widget node standing in for the host.
     const state = startFollower({ rootWidgetNode: true })
     expect(state.graph.getNodeById(toNodeId(3))).not.toBeInstanceOf(
       SubgraphNode
@@ -1112,8 +1005,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1s rebuilds a retyped node through the reconcile path after a rebind', () => {
-    // `bind` re-arms the session so its next frame reconciles everything, so
-    // a retype arriving in that frame must go through the reconcile branch.
     const state = startFollower({ rootWidgetNode: true })
     expect(state.graph.getNodeById(toNodeId(3))).not.toBeInstanceOf(
       SubgraphNode
@@ -1125,8 +1016,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expectNode3RebuiltAsHost(state)
     const rebuilt = state.graph.getNodeById(toNodeId(3))
 
-    // A second rebind reconciles a host whose type already matches: it must
-    // keep the live instance and its promoted widget value, not rebuild.
     state.adapter.bind('workflow', state.follower)
     forwardRaw(state, (nodes) => nodes.get('3')!.set('title', 'Host 3'), 3)
     expect(state.graph.getNodeById(toNodeId(3))).toBe(rebuilt)
@@ -1162,10 +1051,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 
   it('S1t rebuilds a host retyped to a different registered definition', () => {
-    // Both types are registered definitions, so the live-host check must
-    // compare the live node's type against the payload, not just definition
-    // membership; otherwise the stale instance is kept and its widget
-    // reconciled as if the type had not changed.
     const state = startFollower({ secondDefinition: true })
     const secondId = readSubgraphDefinitions(state.follower.doc)
       .definitions.map((d) => d.id)
@@ -1194,11 +1079,6 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   })
 })
 
-/**
- * Replace plain node 3's doc entry with a copy of host 1's map (same type,
- * inputs, outputs) carrying its own opaque widget value. Requires the
- * `rootWidgetNode` fixture so node 3 exists.
- */
 function retypeNode3AsHost(nodes: ReturnType<typeof nodesMap>) {
   const host = nodes.get('1')!.toJSON() as Record<string, unknown>
   const replacement = new Y.Map<unknown>()

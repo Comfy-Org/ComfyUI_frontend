@@ -54,9 +54,6 @@ function ownDisplayNode(node: string, metaEntry: unknown) {
   return metaNode === node ? tryNormalizeNodeExecutionId(displayNode) : null
 }
 
-/**
- * Returns the handler for the `reconnected` api event.
- */
 export function useReconnectQueueRefresh() {
   const queueStore = useQueueStore()
   const executionStore = useExecutionStore()

@@ -7,18 +7,11 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useFeatureUsageTracker } from './useFeatureUsageTracker'
 
 export interface FeatureSurveyConfig {
-  /** Feature identifier. Must remain static after initialization. */
   featureId: string
   typeformId: string
   triggerThreshold?: number
   delayMs?: number
   enabled?: boolean
-  /**
-   * How the survey is presented.
-   * - `floating` (default): auto-popup in the lower-right once eligible.
-   * - `inline-cta`: a feature-site component renders its own CTA and decides
-   *   when to open the survey — the global controller ignores it.
-   */
   presentation?: 'floating' | 'inline-cta'
 }
 
@@ -28,7 +21,7 @@ interface SurveyState {
 }
 
 const STORAGE_KEY = 'Comfy.SurveyState'
-const GLOBAL_COOLDOWN_MS = 4 * 24 * 60 * 60 * 1000 // 4 days
+const GLOBAL_COOLDOWN_MS = 4 * 24 * 60 * 60 * 1000
 const DEFAULT_THRESHOLD = 3
 const DEFAULT_DELAY_MS = 5000
 

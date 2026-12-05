@@ -1,7 +1,3 @@
-/**
- * What only the credits read does. The scope fence, the shared request, and
- * the publish rules it inherits are proved once in `scopedReader.test.ts`.
- */
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BillingTransport } from './billingContracts'
@@ -61,8 +57,6 @@ describe('createCreditsReader', () => {
 
     expect(result.status).toBe('ok')
     if (result.status !== 'ok') return
-    // Rounding to a display unit here would lose precision before the host
-    // ever sees the number, and bake one currency's minor unit into the core.
     expect(result.value.balance.effective_balance_micros).toBe(12_000_000)
     expect(result.value.balance.pending_charges_micros).toBe(500_000)
   })

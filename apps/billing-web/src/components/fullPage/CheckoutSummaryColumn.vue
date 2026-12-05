@@ -16,11 +16,8 @@ const {
   repricing = false
 } = defineProps<{
   ledger?: SummaryLedger
-  /** Money in flight this page did not send, summarized by the plan the server reports for it. */
   operationPlan?: { readonly label?: OperationPlanLabel }
-  /** Money on its way: the back arrow goes with the rest of the page. */
   locked?: boolean
-  /** A promo re-quote is in flight, so the total on screen is not final. */
   repricing?: boolean
 }>()
 

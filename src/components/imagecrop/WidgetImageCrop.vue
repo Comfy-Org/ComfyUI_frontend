@@ -5,7 +5,6 @@
     @pointermove.stop
     @pointerup.stop
   >
-    <!-- Image preview container -->
     <div
       ref="containerEl"
       class="relative min-h-0 flex-1 overflow-hidden rounded-[5px] bg-node"

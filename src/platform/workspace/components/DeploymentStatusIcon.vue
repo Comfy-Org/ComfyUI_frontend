@@ -30,7 +30,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { DeploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 
 const { tone, iconClass, ringClass } = defineProps<{
-  /** The deployment's status; leave it out for Comfy Cloud. */
   tone?: DeploymentStatusTone
   iconClass?: string
   ringClass?: string

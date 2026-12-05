@@ -32,7 +32,6 @@ export interface ResolvedTabPrimaryStatus {
   labelKey: string
 }
 
-/** Translation keys for each status line shown in the inactive tab hover popover. */
 export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
   TabPopoverStatusKind,
   string
@@ -47,7 +46,6 @@ export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
   unsaved: 'sideToolbar.workflowTab.status.unsavedChanges'
 }
 
-/** Resolves the highest-priority status mark for a workflow tab's left status slot. */
 export function resolvePrimaryTabStatus(
   signals: TabStatusSignals
 ): ResolvedTabPrimaryStatus | undefined {
@@ -79,7 +77,6 @@ export function resolvePrimaryTabStatus(
   return undefined
 }
 
-/** Lists every applicable status in priority order for an inactive tab's hover preview. */
 export function resolveTabPopoverStatuses(
   signals: TabStatusSignals
 ): TabPopoverStatusKind[] {

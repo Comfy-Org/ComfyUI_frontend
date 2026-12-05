@@ -31,13 +31,6 @@ export interface ResizeCallbackPayload {
   position?: Point
 }
 
-/**
- * Composable for node resizing functionality from any corner.
- *
- * Provides resize handle interaction that integrates with the layout system.
- * Handles pointer capture, coordinate calculations, size constraints,
- * and position adjustments for non-SE corners.
- */
 export function useNodeResize(
   resizeCallback: (payload: ResizeCallbackPayload, element: HTMLElement) => void
 ) {

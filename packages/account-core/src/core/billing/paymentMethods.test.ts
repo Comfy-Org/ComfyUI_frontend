@@ -1,8 +1,3 @@
-/**
- * What only the saved payment methods read does — its route, its projection,
- * and the invalidation the host drives. The scope fence, the shared request,
- * and the publish rules it inherits are proved once in `scopedReader.test.ts`.
- */
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
@@ -42,7 +37,6 @@ const METHODS = [CARD]
 
 const REPLACEMENT_CARD = { ...CARD, id: 'pm_2', last4: '1881' }
 
-/** Holds the first answer open so an invalidation can land mid-flight. */
 function transportWithSlowFirstAnswer(
   first: BillingResult<BillingHttpResponse>
 ) {
@@ -121,8 +115,6 @@ describe('createPaymentMethodsReader', () => {
     await reader.read()
     reader.invalidate()
 
-    // A payment-portal round trip changed the list outside this reader, so
-    // the cached one must not be shown while the next read is pending.
     expect(reader.getSnapshot()).toBeUndefined()
 
     const result = await reader.read()
@@ -143,8 +135,6 @@ describe('createPaymentMethodsReader', () => {
     reader.invalidate()
     const fresh = reader.read()
 
-    // The read that follows an invalidation issues its own request rather than
-    // joining the one that resolved the list the host just reported as wrong.
     expect(transport).toHaveBeenCalledTimes(2)
     const result = await fresh
     expect(result.status).toBe('ok')

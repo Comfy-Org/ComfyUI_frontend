@@ -21,7 +21,6 @@ function projectTopupBound(
   return credits === undefined ? {} : { cents, credits }
 }
 
-/** The SDK's decoded balance in the host's shape, dropping a top-up bound a number cannot hold exactly. */
 export function projectBillingBalance({
   max_topup_cents,
   max_topup_credits,

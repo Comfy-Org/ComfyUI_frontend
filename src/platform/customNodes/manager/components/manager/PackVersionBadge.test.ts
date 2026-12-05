@@ -11,7 +11,6 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 
 import PackVersionBadge from './PackVersionBadge.vue'
 
-// Mock config to prevent __COMFYUI_FRONTEND_VERSION__ error
 vi.mock(import('@/config'), () => ({
   default: {
     app_title: 'ComfyUI',

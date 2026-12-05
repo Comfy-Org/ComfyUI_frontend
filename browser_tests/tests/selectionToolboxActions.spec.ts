@@ -279,7 +279,6 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
-    // Select the SaveImage node by panning to it
     const saveImageRef = (
       await comfyPage.nodeOps.getNodeRefsByTitle('Save Image')
     )[0]

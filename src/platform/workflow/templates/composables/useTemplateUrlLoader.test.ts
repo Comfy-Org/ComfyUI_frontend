@@ -7,22 +7,10 @@ import { i18n } from '@/i18n'
 import { useTemplateUrlLoader as createTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
 import type { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
-/**
- * Unit tests for useTemplateUrlLoader composable
- *
- * Tests the behavior of loading templates via URL query parameters:
- * - ?template=flux_simple loads the template
- * - ?template=flux_simple&source=custom loads from custom source
- * - ?template=flux_simple&mode=linear loads template in linear mode
- * - Invalid template shows error toast
- * - Input validation for template, source, and mode parameters
- */
-
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn()
 }))
 
-// Mock vue-router
 let mockQueryParams: Record<string, string | string[] | undefined> = {}
 const mockRouterReplace = vi.fn()
 
@@ -40,7 +28,6 @@ vi.mock(
   () => preservedQueryMocks
 )
 
-// Mock template workflows composable
 const mockLoadTemplates = vi.fn(async () => true)
 const mockLoadWorkflowTemplate = vi.fn<
   ReturnType<typeof useTemplateWorkflows>['loadWorkflowTemplate']
@@ -151,24 +138,20 @@ describe('useTemplateUrlLoader', () => {
   )
 
   it('handles array query params correctly', () => {
-    // Vue Router can return string[] for duplicate params
     mockQueryParams = { template: ['first', 'second'] }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     void loadTemplateFromUrl()
 
-    // Should not load when param is an array
     expect(mockLoadTemplates).not.toHaveBeenCalled()
   })
 
   it('rejects invalid template parameter with special characters', () => {
-    // Test path traversal attempt
     mockQueryParams = { template: '../../../etc/passwd' }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     void loadTemplateFromUrl()
 
-    // Should not load invalid template
     expect(mockLoadTemplates).not.toHaveBeenCalled()
   })
 
@@ -178,7 +161,6 @@ describe('useTemplateUrlLoader', () => {
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     void loadTemplateFromUrl()
 
-    // Should not load invalid template
     expect(mockLoadTemplates).not.toHaveBeenCalled()
   })
 
@@ -188,7 +170,7 @@ describe('useTemplateUrlLoader', () => {
       'flux-kontext-dev',
       'template123',
       'My_Template-2',
-      'templates-1_click_multiple_scene_angles-v1.0' // template with version number containing dot
+      'templates-1_click_multiple_scene_angles-v1.0'
     ]
 
     for (const template of validTemplates) {
@@ -208,7 +190,6 @@ describe('useTemplateUrlLoader', () => {
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     void loadTemplateFromUrl()
 
-    // Should not load with invalid source
     expect(mockLoadTemplates).not.toHaveBeenCalled()
   })
 
@@ -327,7 +308,6 @@ describe('useTemplateUrlLoader', () => {
   })
 
   it('handles array mode params correctly', () => {
-    // Vue Router can return string[] for duplicate params
     mockQueryParams = {
       template: 'flux_simple',
       mode: ['linear', 'graph']
@@ -336,7 +316,6 @@ describe('useTemplateUrlLoader', () => {
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     void loadTemplateFromUrl()
 
-    // Should not load when mode param is an array
     expect(mockLoadTemplates).not.toHaveBeenCalled()
   })
 

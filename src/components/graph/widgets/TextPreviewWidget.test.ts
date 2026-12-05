@@ -124,10 +124,6 @@ describe('TextPreviewWidget', () => {
     })
 
     it('escapes raw <a> tags instead of turning them into live anchors', () => {
-      // Raw modelValue text is never treated as author-supplied HTML, so a
-      // literal `<a href="javascript:...">` is displayed as visible text
-      // rather than parsed into a clickable (and previously exploitable)
-      // anchor element.
       const { container } = renderPreview(
         '<a href="javascript:alert(1)">click</a>'
       )

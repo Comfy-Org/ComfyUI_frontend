@@ -29,7 +29,6 @@
     </div>
   </Teleport>
 
-  <!-- Release Notification Toast positioned within canvas area -->
   <Teleport to="#graph-canvas-container">
     <ReleaseNotificationToast
       :is-visible="!canvasStore.isPickingNodes"
@@ -37,7 +36,6 @@
     />
   </Teleport>
 
-  <!-- WhatsNew Popup positioned within canvas area -->
   <Teleport to="#graph-canvas-container">
     <WhatsNewPopup
       :is-visible="!canvasStore.isPickingNodes"

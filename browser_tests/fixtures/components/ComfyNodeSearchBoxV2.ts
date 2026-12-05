@@ -48,17 +48,14 @@ export class ComfyNodeSearchBoxV2 {
     )
   }
 
-  /** Sidebar category tree button (e.g. `sampling`, `sampling/custom_sampling`). */
   categoryButton(categoryId: string): Locator {
     return this.dialog.getByTestId(searchBoxV2.category(categoryId))
   }
 
-  /** Top filter-bar root category chip (e.g. `comfy`, `essentials`). */
   rootCategoryButton(id: RootCategoryId): Locator {
     return this.dialog.getByTestId(searchBoxV2.rootCategory(id))
   }
 
-  /** Top filter-bar input/output type popover trigger. */
   typeFilterButton(key: 'input' | 'output'): Locator {
     return this.dialog.getByTestId(searchBoxV2.typeFilter(key))
   }
@@ -72,7 +69,6 @@ export class ComfyNodeSearchBoxV2 {
     await this.filterOptions.first().waitFor({ state: 'visible' })
     await this.filterSearch.fill(typeName)
     await this.filterOptions.filter({ hasText: typeName }).first().click()
-    // The popover does not auto-close on selection — toggle the trigger.
     await trigger.click()
     await this.filterOptions.first().waitFor({ state: 'hidden' })
   }
@@ -96,9 +92,6 @@ export class ComfyNodeSearchBoxV2 {
 
   async openByDoubleClickCanvas(position?: Position) {
     const { x, y } = position ?? { x: 200, y: 200 }
-    // Use page.mouse.dblclick (not canvas.dblclick) so the z-999 Vue overlay
-    // does not intercept; coords target a viewport spot that is on the canvas
-    // and clear of both the side toolbar and any default-graph nodes.
     await this.comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
   }
 
@@ -115,7 +108,6 @@ export class ComfyNodeSearchBoxV2 {
     await this.comfyPage.page.mouse.click(position.x, position.y)
   }
 
-  /** {@link addNode}, returning the id the graph gave the added node. */
   async addNodeAndGetId(
     query: string,
     options: { position?: Position } = {}

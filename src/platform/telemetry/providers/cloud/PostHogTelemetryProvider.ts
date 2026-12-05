@@ -217,15 +217,6 @@ function readDesktopEntryAttribution(
   return { props, source: isDesktopEntry ? 'url' : 'persisted' }
 }
 
-/**
- * PostHog Telemetry Provider - Cloud Build Implementation
- *
- * Sends all telemetry events to PostHog so they can be correlated
- * with session recordings. Follows the same pattern as MixpanelTelemetryProvider.
- *
- * CRITICAL: OSS Build Safety
- * Entire file is tree-shaken away in OSS builds (DISTRIBUTION unset).
- */
 export class PostHogTelemetryProvider implements TelemetryProvider {
   private isEnabled = true
   private posthog: PostHog | null = null
@@ -264,10 +255,6 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
               ...COMFY_POSTHOG_OPTIONS,
               debug: import.meta.env.VITE_POSTHOG_DEBUG === 'true',
               ...serverConfig,
-              // cookie_domain omitted: posthog-js sets a first-party cross-subdomain cookie
-              // automatically when persistence includes 'cookie' (the default).
-              // Explicit override interacts badly with posthog-js#3578 where reset() fails
-              // to clear localStorage on other subdomains, causing identity bleed on logout.
               before_send: [
                 stampPlatformAxes,
                 stripRetiredStarterPromptFlag,
@@ -290,15 +277,6 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
                 this.setSubscriptionProperties()
               }
             })
-            // Anchored to session state rather than the logout button so it
-            // also covers token revocation, account deletion, and cross-tab
-            // sign-out (browserLocalPersistence). A logout that lands during
-            // the posthog-js dynamic-import window will not be observed here:
-            // events buffered pre-init are intentionally NOT queue-cleared on
-            // logout, which leaves a narrow race where a logout + different
-            // login both inside the import window would flush pre-init events
-            // under the new identity. Accepted as a known edge — re-adding
-            // pre-init logout handling would defeat the simplification.
             currentUser.onUserLogout(() => {
               this.posthog?.reset(true)
               this.registerDesktopEntryProps()
@@ -453,8 +431,6 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     }
   }
 
-  // Persisted onto the person so backend-fired billing events inherit
-  // desktop_device_id via person-on-events at ingest.
   private setDesktopEntryPersonProperties(): void {
     if (!this.posthog || this.desktopEntryAttribution?.source !== 'url') return
     const now = new Date().toISOString()
@@ -818,11 +794,6 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.captureRaw(TelemetryEvents.EXECUTION_START, {
       ...getExecutionContext(),
       trigger_source: this.lastTriggerSource ?? 'unknown',
-      // Sampled here rather than carried from the click: no successful run
-      // path puts an asynchronous boundary between the two calls, so a carried
-      // value could only differ from this read on a click that never executed
-      // — and there it would linger and attach a stale panel state to an
-      // unrelated later run.
       agent_panel_open: getAgentPanelOpen(),
       event_source: EXECUTION_EVENT_SOURCE
     })
@@ -881,13 +852,6 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_PANEL_CLOSED, metadata)
   }
 
-  /**
-   * A normal `capture()` batches for its next flush, which a pagehide-time
-   * event may never see - the tab can be gone before that timer runs. Forces
-   * an immediate `sendBeacon` send instead, the one transport browsers keep
-   * alive past teardown. Does not queue for later: if PostHog has not loaded
-   * yet, the page may already be gone before it does.
-   */
   private captureOnTeardown(
     eventName: TelemetryEventName,
     properties: TelemetryEventProperties

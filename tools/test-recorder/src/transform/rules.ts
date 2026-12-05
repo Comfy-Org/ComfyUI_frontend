@@ -6,8 +6,6 @@ interface TransformRule {
   category: 'import' | 'fixture' | 'locator' | 'wait' | 'structure' | 'cleanup'
 }
 
-// Applied top to bottom. The specific page.* rules must precede
-// replace-bare-page, which would otherwise claim their matches first.
 export const transformRules: TransformRule[] = [
   {
     name: 'replace-test-import',
@@ -62,8 +60,6 @@ export const transformRules: TransformRule[] = [
   {
     name: 'replace-bare-page',
     description: 'Replace bare page references with comfyPage.page',
-    // Usage positions only: `page.x`, `expect(page)`, `f(page, ...)`. Anything
-    // else — a property key, a word inside a string — is left alone.
     pattern: /(?<!['"`\w.])page(?=\s*[.),])/g,
     replacement: 'comfyPage.page',
     category: 'locator'
@@ -102,7 +98,6 @@ export const structuralTransforms: StructuralTransform[] = [
       if (!workflow) return code
       if (code.includes('loadWorkflow(')) return code
 
-      // Codegen starts at the Record button, so the starting workflow is lost.
       return code.replace(
         /(test\s*\([^)]*async\s*\(\s*\{\s*comfyPage[^}]*\}\s*\)\s*=>\s*\{\n)/,
         `$1  await comfyPage.workflow.loadWorkflow(${JSON.stringify(workflow)})\n  await comfyPage.nextFrame()\n`
@@ -113,7 +108,6 @@ export const structuralTransforms: StructuralTransform[] = [
     name: 'name-the-test',
     description: 'Give the test a descriptive title',
     apply: (code: string, testName: string) => {
-      // playwright/valid-title rejects codegen's default test('test', ...).
       const readable = testName
         .replace(/[-_]/g, ' ')
         .replace(/\.spec\.ts$/, '')

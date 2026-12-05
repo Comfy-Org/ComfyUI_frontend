@@ -24,10 +24,6 @@ const { status, rowName } = defineProps<{
 const emit = defineEmits<{ download: [] }>()
 const { t } = useI18n()
 
-/**
- * The control unmounts on request, dropping focus to the body. Hand it to what
- * replaces it, but only when the user acted here.
- */
 const statusRegion = ref<HTMLElement | null>(null)
 const restoreFocus = ref(false)
 
@@ -84,8 +80,6 @@ function getProgressText(state: DownloadingState): string {
     ? t(
         'templateWorkflows.detail.downloadPausedProgress',
         { progress: knownProgress },
-        // Byte counts composed with a separator; escaping turns the slash
-        // into an entity in both the label and aria-valuetext.
         { escapeParameter: false }
       )
     : t('templateWorkflows.detail.downloadPaused')

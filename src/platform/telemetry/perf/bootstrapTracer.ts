@@ -1,62 +1,3 @@
-/**
- * Structured performance tracing for the app startup/bootstrap sequence.
- *
- * Each phase maps to one of the known bottlenecks from profiling:
- *
- *   Phase                          | Typical range (cloud, Lighthouse)
- *   ───────────────────────────────┼──────────────────────────────────
- *   startup/entry-modules          | variable  (time origin → bootstrap(): HTML + static imports)
- *   startup/remote-config          | ~0–0.5 s  (pre-Firebase, blocking)
- *   startup/telemetry-init         | ~0–0.3 s
- *   startup/local-auth             | non-cloud (local web or desktop host session)
- *   startup/firebase-init          | ~0–0.1 s
- *   startup/router                 | ~0 s      (route table; cloud routes import)
- *   startup/sentry-init            | ~0–0.1 s
- *   auth-gate/initialized          | variable  (Firebase session restore + timeout/retry)
- *   auth-gate/user-store           | ~0–2.5 s  (GET /api/user/*)
- *   auth-gate/needs-login          | ~0 s      (computed resolution)
- *   bootstrap/settings             | ~0.2 s    (parallel, non-blocking)
- *   bootstrap/workflows            | ~0.3 s    (parallel, non-blocking)
- *   bootstrap/i18n                 | parallel  (custom node translations)
- *   bootstrap/graph-view-chunk     | variable  (lazy GraphView route import)
- *   bootstrap/new-user             | ~0 s      (new-user defaults)
- *   bootstrap/extensions-load      | ~0.5 s    (fetch + import /extensions JS)
- *     ├ extensions-load-core       | subset    (core entry-point import)
- *     └ extensions-load-custom     | subset    (backend-provided extension imports)
- *   bootstrap/deployment-pick      | cloud     (deployment lookup)
- *   bootstrap/sync-workflows       | ~0 s      (workflow store sync)
- *   bootstrap/extensions-init      | ~0.3 s    (extension.init() hooks)
- *   bootstrap/object-info          | ~0.7 s    (GET /api/object_info)
- *   bootstrap/extensions           | ~0.5 s    (addCustomNodeDefs + registerCustomNodes)
- *   bootstrap/vue-node-defs        | ~0.1 s    (node def store update)
- *   bootstrap/extensions-setup     | ~0.5 s    (extension.setup() hooks)
- *   bootstrap/workflow-restore     | ~0.3 s    (initial workflow, tabs, URL template)
- *
- * The two `extensions-load-*` rows are nested inside `extensions-load` rather
- * than replacing it: the aggregate stays intact for the existing monitors, and
- * the residual (aggregate minus both children) is `api.getExtensions()` plus
- * bookkeeping. So read the children and the residual against the aggregate —
- * never sum rows across the flattened phase map, which would double-count
- * extension load time.
- *
- * These children add two to `phase_count` when both run, so thresholds based
- * on the old count must shift. Each duration is rounded independently, so the
- * residual can be off by a millisecond or two in either direction and can read
- * negative on a fast load. The phase map carries only the rounded values.
- *
- * Startup ends when the loading screen comes down, not when any one subsystem
- * finishes. `complete()` is therefore called from the single place that owns
- * that transition (`GraphCanvas`'s onMounted `finally`), so the trace covers
- * the extension and object-info phases that run inside `ComfyApp.setup()` and
- * so a startup that threw still reports. A startup that never gets there is
- * reported by `armWatchdog()`, armed from `main.ts` before blocking startup
- * work begins.
- *
- * Usage:
- *   import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
- *
- *   await bootstrapTracer.settle('bootstrap/object-info', () => this.getNodeDefs())
- */
 import { useTelemetry } from '@comfyorg/telemetry'
 import { getDatadogRum } from '@comfyorg/telemetry/rumContext'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
@@ -66,11 +7,6 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { perfMark, perfMeasureSinceOrigin, perfPoint } from './perfMark'
 import type { PerfSpan } from './perfMark'
 
-/**
- * Startup past this is abnormal by any reading — the slowest healthy cloud
- * load profiled is ~5 s, and the reports that prompted this instrumentation
- * were minutes.
- */
 const BOOTSTRAP_WATCHDOG_MS = 30_000
 
 const SAFE_ERROR_NAMES = new Set([
@@ -218,14 +154,8 @@ export class BootstrapTracer {
   private _hidden = new HiddenTimeMeter()
   private _failurePhases = new Map<unknown, BootstrapPhase>()
 
-  /**
-   * Start timing a phase. Returns a handle; call `.stop()` when complete.
-   * Calling startPhase for the same phase twice is safe (second call is a no-op
-   * and returns the existing span's handle).
-   */
   startPhase(phase: BootstrapPhase): { stop: () => number } {
     if (this._spans.has(phase)) {
-      // Already running — return a no-op handle so callers don't have to guard
       return { stop: () => 0 }
     }
     this._spans.set(phase, perfMark(phase))
@@ -246,7 +176,6 @@ export class BootstrapTracer {
     return durationMs
   }
 
-  /** Time `work`, record its phase, and preserve its settlement. */
   async settle<T>(phase: BootstrapPhase, work: () => Promise<T>): Promise<T> {
     const span = this.startPhase(phase)
     try {
@@ -267,10 +196,6 @@ export class BootstrapTracer {
     }
   }
 
-  /**
-   * Record a phase that began at the navigation time origin, such as the
-   * static module graph evaluated before any startup code can run.
-   */
   recordSinceTimeOrigin(phase: BootstrapPhase): void {
     const durationMs = perfMeasureSinceOrigin(phase)
     this._publishRumTiming(phase)
@@ -281,9 +206,6 @@ export class BootstrapTracer {
     })
   }
 
-  /**
-   * Record a named milestone with no duration (e.g. "app shell mounted").
-   */
   milestone(name: string): void {
     const milestoneName = `bootstrap/milestone/${name}`
     perfPoint(milestoneName)
@@ -294,21 +216,10 @@ export class BootstrapTracer {
     getDatadogRum()?.addTiming(toRumTimingName(name))
   }
 
-  /**
-   * Completed phases, in the order they started.
-   *
-   * Built from what this tracer measured rather than re-scanned out of
-   * `performance.getEntriesByType('measure')`: that buffer is shared with
-   * every other measure in the app and can be cleared by anyone.
-   */
   summary(): BootstrapPhaseTiming[] {
     return [...this._timings].sort((a, b) => a.startMs - b.startMs)
   }
 
-  /**
-   * `timed_out` is not terminal: startup can still finish after the watchdog
-   * fires, and the outcome then becomes `completed` or `failed`.
-   */
   get outcome(): 'completed' | 'failed' | 'timed_out' | 'pending' {
     return this._outcome ?? (this._timeoutReported ? 'timed_out' : 'pending')
   }
@@ -351,14 +262,6 @@ export class BootstrapTracer {
     return { failure_phase: newestOpen ?? 'untraced' }
   }
 
-  /**
-   * Report startup as still running if it has not completed by `deadlineMs`.
-   *
-   * A session that hangs never reaches `complete()`, so without this the loads
-   * users actually report — the ones that spin for minutes — are the only ones
-   * that produce no data at all. The watchdog row does not end the trace: the
-   * terminal row still follows if startup eventually finishes.
-   */
   armWatchdog(deadlineMs = BOOTSTRAP_WATCHDOG_MS): void {
     clearTimeout(this._watchdog)
     if (this._completed || this._timeoutReported) return
@@ -407,10 +310,6 @@ export class BootstrapTracer {
     }
   }
 
-  /**
-   * Log the startup summary to the console in a compact table.
-   * Only emits in dev or when DEBUG_PERF is set.
-   */
   private _logSummary(rows: BootstrapPhaseTiming[], totalMs: number): void {
     if (
       !import.meta.env.DEV &&
@@ -429,5 +328,4 @@ export class BootstrapTracer {
   }
 }
 
-/** Singleton tracer — import and use directly. */
 export const bootstrapTracer = new BootstrapTracer()

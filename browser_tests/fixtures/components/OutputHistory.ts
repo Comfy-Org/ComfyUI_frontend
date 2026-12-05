@@ -51,7 +51,6 @@ export class OutputHistoryComponent {
     return this.page.getByTestId(ids.videoOutput)
   }
 
-  /** The currently selected (checked) in-progress item. */
   get selectedInProgressItem(): Locator {
     return this.page.locator(
       `[data-testid="${ids.inProgressItem}"][data-state="checked"]`
@@ -66,39 +65,32 @@ export class OutputHistoryComponent {
     await this.inProgressItems.nth(index).click()
   }
 
-  /** The currently selected (checked) history item. */
   get selectedHistoryItem(): Locator {
     return this.page.locator(
       `[data-testid="${ids.historyItem}"][data-state="checked"]`
     )
   }
 
-  /** The header-level progress bar. */
   get headerProgressBar(): Locator {
     return this.page.getByTestId(ids.headerProgressBar)
   }
 
-  /** The in-progress item's progress bar (inside the thumbnail). */
   get itemProgressBar(): Locator {
     return this.inProgressItems.first().getByTestId(ids.itemProgressBar)
   }
 
-  /** Overall progress in the header bar. */
   get headerOverallProgress(): Locator {
     return this.headerProgressBar.getByTestId(ids.progressOverall)
   }
 
-  /** Node progress in the header bar. */
   get headerNodeProgress(): Locator {
     return this.headerProgressBar.getByTestId(ids.progressNode)
   }
 
-  /** Overall progress in the in-progress item bar. */
   get itemOverallProgress(): Locator {
     return this.itemProgressBar.getByTestId(ids.progressOverall)
   }
 
-  /** Node progress in the in-progress item bar. */
   get itemNodeProgress(): Locator {
     return this.itemProgressBar.getByTestId(ids.progressNode)
   }

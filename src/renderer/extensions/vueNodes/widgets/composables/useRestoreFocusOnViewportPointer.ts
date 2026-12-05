@@ -6,12 +6,6 @@ interface PreventableEvent {
   preventDefault(): void
 }
 
-/**
- * Keeps a search input focused when pressing a dropdown viewport.
- * Reka treats native scrollbar presses as focus-outside interactions, so this
- * short-lived guard preserves list scrolling without blocking normal outside
- * clicks after the pointer gesture completes.
- */
 export function useRestoreFocusOnViewportPointer(
   focusInput: MaybeRef<() => boolean>
 ) {
@@ -29,8 +23,6 @@ export function useRestoreFocusOnViewportPointer(
   function handleViewportPointerDown() {
     clearPointerDown()
     isViewportPointerDownInFlight.value = true
-    // Clear through timer and terminal pointer events so a canceled or missing
-    // pointerup cannot leave future outside interactions blocked.
     clearPointerDownTimer = window.setTimeout(clearPointerDown, 0)
     window.addEventListener('pointerup', clearPointerDown, { once: true })
     window.addEventListener('pointercancel', clearPointerDown, { once: true })

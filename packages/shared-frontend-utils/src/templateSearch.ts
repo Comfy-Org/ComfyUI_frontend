@@ -16,9 +16,6 @@ export interface SearchableTemplate {
   usage?: number
 }
 
-// MiniSearch serializes the index but not the search options, so the tokenizer
-// and field list live here and are used at both index and query time.
-
 const SEARCH_FIELDS = [
   'title',
   'description',
@@ -27,19 +24,13 @@ const SEARCH_FIELDS = [
   'name'
 ] as const
 
-// Usage only reorders hits within this fraction of the top score, so popularity
-// never overrides a clearly-better text match. 5% tuned empirically.
 const USAGE_TIEBREAK_BAND = 0.05
 
-// ~6 tiebreak bands of headroom: enough to lift a near-equal match, never
-// enough to surface a weak one.
 const SEARCH_RANK_RELEVANCE_WEIGHT = 0.3
 
-// Script-matched so spaced neighbors like Korean fall to the word tokenizer.
 const CJK = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}]/u
 const CJK_RUN = new RegExp(`${CJK.source}+`, 'gu')
 
-// Unigrams + bigrams so any substring of an unspaced run lands on a token.
 function cjkGrams(word: string): string[] {
   const grams: string[] = []
   for (const run of word.match(CJK_RUN) ?? []) {
@@ -52,15 +43,10 @@ function cjkGrams(word: string): string[] {
   return grams
 }
 
-/**
- * Emits sub-parts so a term matches however it's typed: `-`/`_` splits, a
- * trailing version (`wan2.7` → `wan`, `2.7`), and CJK character grams.
- */
 export function tokenize(text: string): string[] {
   const tokens = new Set<string>()
   for (const word of text.toLowerCase().split(/\s+/).filter(Boolean)) {
     for (const gram of cjkGrams(word)) tokens.add(gram)
-    // A pure-CJK run has no whole-word token — its grams already cover it.
     if (CJK.test(word) && !/[a-z0-9]/.test(word)) continue
     tokens.add(word)
     for (const part of word.split(/[-_]/)) {
@@ -75,15 +61,11 @@ export function tokenize(text: string): string[] {
   return [...tokens]
 }
 
-// Exact for ≤3-char and digit-bearing terms; otherwise 20% of length, so a typo
-// is forgiven but `upscale` can't fuzzy-match the shorter `scale`.
 export function termFuzziness(term: string): number | false {
   return term.length <= 3 || /\d/.test(term) ? false : 0.2
 }
 
 function searchOptions(combineWith: 'AND' | 'OR' = 'AND') {
-  // Description demoted below default so an incidental prose mention never
-  // outranks a real title/model match.
   return {
     boost: { title: 3, models: 2, tags: 2, description: 0.5 },
     prefix: true,
@@ -93,8 +75,6 @@ function searchOptions(combineWith: 'AND' | 'OR' = 'AND') {
   }
 }
 
-// `{X}2{Y}` shorthand expanded by structure (t2i, txt2img, …) rather than one
-// entry per spelling.
 const MODALITY_STEMS: Record<string, string> = {
   t: 'text',
   txt: 'text',
@@ -133,7 +113,6 @@ export function expandAbbreviation(token: string): string | null {
   return `${left} ${right}`
 }
 
-/** Expands shorthand tokens (`wan i2v` → `wan image video`); null if none expand. */
 export function expandQuery(query: string): string | null {
   const expandedTokens = query
     .split(/\s+/)
@@ -152,11 +131,7 @@ export function createTemplateSearchIndex(
   const index = new MiniSearch<SearchableTemplate>({
     idField: 'name',
     fields: [...SEARCH_FIELDS],
-    // Returned on each hit so ranking can read usage and curation without a
-    // second lookup.
     storeFields: ['usage', 'searchRank'],
-    // Index the localized strings the card actually shows, so a match explains
-    // a visible result.
     extractField: (template, field) => {
       if (field === 'title') return template.localizedTitle ?? template.title
       if (field === 'description') {
@@ -168,8 +143,6 @@ export function createTemplateSearchIndex(
     tokenize,
     searchOptions: searchOptions('AND')
   })
-  // Custom-node templates are named by filename, so two packs can share a name;
-  // a duplicate ID makes MiniSearch throw and leaves search showing everything.
   index.addAll(uniqBy(templates, (template) => template.name))
   return index
 }
@@ -178,9 +151,6 @@ function searchRankMultiplier(searchRank: number | undefined): number {
   return 1 + searchRankBoost(searchRank) * SEARCH_RANK_RELEVANCE_WEIGHT
 }
 
-// Rank by curated relevance, with usage breaking ties inside a score band.
-// Scores are bucketed so the ordering is a stable total order (a pairwise
-// relative-band compare is intransitive). log1p dampens heavy-tailed usage.
 export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
   const ranked = hits.map((hit) => ({
     hit,
@@ -202,7 +172,6 @@ export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
     .map((entry) => entry.hit)
 }
 
-/** Ordered template names for a query: literal matches first, then dedup'd expansion matches. */
 export function searchTemplates(
   index: MiniSearch<SearchableTemplate>,
   query: string

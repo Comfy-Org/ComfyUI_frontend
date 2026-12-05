@@ -7,12 +7,10 @@ const zPendingSignIn = z.object({
   state: z.string().min(1)
 })
 
-/** What this tab sent to the authorize endpoint, kept across the redirect. */
 export type PendingSignIn = z.infer<typeof zPendingSignIn>
 
 type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-/** False when storage refuses the write, so no redirect starts. */
 export function savePendingSignIn(
   storage: SessionStore,
   pending: PendingSignIn
@@ -25,7 +23,6 @@ export function savePendingSignIn(
   }
 }
 
-/** Reads and forgets the pending sign-in: a verifier is good for one try. */
 export function takePendingSignIn(
   storage: SessionStore
 ): PendingSignIn | undefined {

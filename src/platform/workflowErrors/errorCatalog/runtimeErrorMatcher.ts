@@ -31,8 +31,6 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
 import type { CatalogParams } from './catalogI18n'
 
-// Runtime errors can share generic exception labels, so targeted cataloging
-// relies on narrow stable messages. Keep these matches exact or prefix-based.
 const INSUFFICIENT_CREDITS_MESSAGES = new Set([
   'Payment Required: Please add credits to your account to use this node.'
 ])
@@ -41,12 +39,7 @@ const PERSONAL_WALLET_SESSION_PREFIX =
 const PERSONAL_WALLET_API_KEY_PREFIX =
   'Payment Required: This API key bills your personal account,'
 const WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES = new Set([
-  // Execution-time (pre-GPU) WebSocket failure for a queued team job.
   'Payment Required: Please add credits to your workspace to continue.',
-  // Submit-time 429 rejection for a team workspace out of credits
-  // (checkTeamWorkspaceSubscription). It shares the PAYMENT_REQUIRED error type
-  // with the subscription-required rejection, so it can only be told apart by
-  // message.
   'Insufficient credits to queue workflows'
 ])
 const SUBSCRIPTION_REQUIRED_MESSAGES = new Set([
@@ -235,8 +228,6 @@ function startsWithAny(message: string, prefixes: string[]): boolean {
 }
 
 function hasEmbeddedApiErrorPayload(message: string): boolean {
-  // Embedded validation responses are parsed by a more specific path, so do not
-  // catalog them as a generic request failure here.
   return /request returned error status \d{3}:\s*\{/.test(message)
 }
 
@@ -261,8 +252,6 @@ function isSubscriptionUpgradeMessage(message: string): boolean {
   )
 }
 
-// Order matters: the first matching rule wins. Keep narrow user-actionable
-// signatures before broader fallbacks.
 const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
   {
     matches: isImageNotLoadedError,
@@ -312,9 +301,6 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
     resolve: () => personalWalletMatch('api_key')
   },
   {
-    // 'insufficient_credits' is the error.type BE-2866 will emit on the
-    // personal submit-time 402; the team submit path is a 429 matched by
-    // message in WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES above.
     matches: (info, message) =>
       info.exceptionType === 'InsufficientFundsError' ||
       info.exceptionType === 'insufficient_credits' ||

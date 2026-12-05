@@ -39,17 +39,13 @@ type HostLinkTuple = [
   type: string
 ]
 
-// The shape the fake host puts on the wire; production's parseServerDocFrame
-// validates each one at send time.
 export interface HostFrame {
   type: ServerDocFrame['type']
   data: Record<string, unknown>
 }
 
-/** What the host answers to one client `doc_ops` batch. */
 export interface WireApplyResult {
   result: HostFrame
-  /** The doc delta the applied ops produced; null when nothing landed. */
   update: HostFrame | null
   outcomes: ApplyOutcome[]
 }
@@ -60,9 +56,6 @@ function isRejected(outcome: ApplyOutcome): outcome is RejectedOutcome {
   return outcome.outcome === 'rejected'
 }
 
-// `WireOpEnvelope` only claims `op`/`op_id`; a real wire op also carries
-// `actor` (enforced by `applyOps`'s own `validateEnvelope`), read here
-// advisorily for the broadcast `doc_update`'s `actor` field only.
 function advisoryActor(op: WireOpEnvelope | undefined): string {
   return op !== undefined && 'actor' in op && typeof op.actor === 'string'
     ? op.actor
@@ -77,7 +70,6 @@ function fromBase64(value: string): Uint8Array {
   return new Uint8Array(Buffer.from(value, 'base64'))
 }
 
-// The doc host stand-in: the real library in-process, only the transport is local.
 export class HostDoc {
   private readonly doc: Y.Doc
   private seq = 1
@@ -95,16 +87,10 @@ export class HostDoc {
     return readGraph(this.doc)
   }
 
-  // The canonical workflow the library projects from the document: the
-  // nodes, titles, inputs and link tuples the canvas is expected to show.
   projection(): WorkflowJSON {
     return project(this.doc, this.catalog)
   }
 
-  // Test-only: removes meta.schema_version after mint() wrote it, so the next
-  // frame this host produces carries the exact "unreadable schema" shape
-  // KA-11's read gate (schemaGuard.ts) refuses — an absent version, not a
-  // merely different one.
   corruptSchemaVersion(): void {
     this.doc.getMap('meta').delete('schema_version')
   }
@@ -113,11 +99,6 @@ export class HostDoc {
     this.doc.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
   }
 
-  // Test-only: restores meta.schema_version and returns the frame carrying
-  // just that repair, mirroring apply()'s before/after delta shape so the
-  // caller can transmit the repair as its own frame -- separately from, and
-  // before, whatever mutation comes next -- instead of folding it silently
-  // into a later apply()'s delta.
   repairSchemaVersion(): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     this.doc.getMap('meta').set('schema_version', SCHEMA_VERSION)
@@ -149,13 +130,6 @@ export class HostDoc {
     return [this.subscribed(), this.catchUp(stateVector)]
   }
 
-  /**
-   * The server's REFUSAL of a subscribe: `docService` nil (`unsupported`), an
-   * overloaded host, or the per-session document cap
-   * (`services/agent/server/events_doc_frames.go`). The turn itself can still
-   * report success, so this is the shape that leaves a CRDT-flagged workflow
-   * with no canvas frame at all — crdtdeliv-1 case (1).
-   */
   subscribeRefused(reason: string): HostFrame {
     return {
       type: 'doc_subscribed',
@@ -173,8 +147,6 @@ export class HostDoc {
     return this.updateFrame(update, HOST_ACTOR, [])
   }
 
-  // The applier below is the only judge of a recorded op; the cast hands it
-  // the structural record and nothing reads the ops as typed before it runs.
   apply(operations: RecordedGraphOperation[]): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const ops = mintWireOps(operations as GraphOperation[], {
@@ -233,7 +205,6 @@ export class HostDoc {
     return link instanceof Y.Array ? link.toJSON() : link
   }
 
-  /** Test-only frame for widget keys `set_widget` rejects, such as `_extra_N`. */
   setDocumentWidget(nodeId: number, name: string, value: unknown): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const widgets = nodesMap(this.doc).get(String(nodeId))?.get('widgets')
@@ -249,7 +220,6 @@ export class HostDoc {
     )
   }
 
-  /** Test-only replacement preserving the caller's named-widget key order. */
   replaceDocumentWidgets(
     nodeId: number,
     entries: readonly (readonly [string, unknown])[]

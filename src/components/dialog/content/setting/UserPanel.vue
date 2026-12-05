@@ -4,7 +4,6 @@
       <h2 class="mb-2 text-2xl font-bold">{{ $t('userSettings.title') }}</h2>
       <div class="mt-4 mb-3 border-t" />
 
-      <!-- Normal User Panel -->
       <div v-if="isLoggedIn" class="flex flex-col gap-2">
         <UserAvatar
           v-if="userPhotoUrl"
@@ -75,7 +74,6 @@
         </div>
       </div>
 
-      <!-- Login Section -->
       <div v-else class="flex flex-col gap-4">
         <p class="text-muted-foreground">
           {{ $t('auth.login.title') }}

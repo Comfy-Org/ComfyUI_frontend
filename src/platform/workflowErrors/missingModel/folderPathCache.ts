@@ -12,10 +12,6 @@ function invalidate(): void {
   pending = undefined
 }
 
-/**
- * Shares one `/folder_paths` request per backend connection. Resolves
- * `undefined` when the lookup fails; the failure is reported and not cached.
- */
 export function loadFolderPathsOnce(): Promise<FolderPaths | undefined> {
   if (!listening) {
     listening = true
@@ -41,7 +37,6 @@ export function loadFolderPathsOnce(): Promise<FolderPaths | undefined> {
   return request
 }
 
-/** Test seam. Production invalidation happens on reconnect. */
 export function resetFolderPathCache(): void {
   invalidate()
 }

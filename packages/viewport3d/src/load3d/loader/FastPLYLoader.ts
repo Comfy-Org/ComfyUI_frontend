@@ -2,11 +2,6 @@ import * as THREE from 'three'
 
 import { parseASCIIPLY } from './ply'
 
-/**
- * Fast ASCII PLY Loader
- * Optimized for simple ASCII PLY files with position and color data
- * 4-5x faster than Three.js PLYLoader for ASCII files
- */
 export class FastPLYLoader {
   parse(arrayBuffer: ArrayBuffer): THREE.BufferGeometry {
     const plyData = parseASCIIPLY(arrayBuffer)

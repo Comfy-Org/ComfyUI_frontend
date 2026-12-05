@@ -7,13 +7,11 @@ import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSche
 export interface BaseDOMWidget<
   V extends object | string = object | string
 > extends IBaseWidget<V, string, DOMWidgetOptions<V>> {
-  // ICustomWidget properties
   type: string
   options: DOMWidgetOptions<V>
   value: V
   callback?: (value: V) => void
 
-  // BaseDOMWidget properties
   /** The unique ID of the widget. */
   readonly id: string
   /** The node that the widget belongs to. */
@@ -40,18 +38,8 @@ export interface DOMWidget<
   inputEl?: T
 }
 
-/**
- * Additional props that can be passed to component widgets.
- * These are in addition to the standard props that are always provided:
- * - modelValue: The widget's value (handled by v-model)
- * - widget: Reference to the widget instance
- * - onUpdate:modelValue: The update handler for v-model
- */
 export type ComponentWidgetCustomProps = Record<string, unknown>
 
-/**
- * A DOM widget that wraps a Vue component as a litegraph widget.
- */
 export interface ComponentWidget<
   V extends object | string,
   P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps

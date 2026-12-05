@@ -1,10 +1,3 @@
-/**
- * FE-1425: dropping an image on a Load Image node must survive a browser
- * reload without an explicit save. `Comfy.Workflow.Persist` defaults to true
- * and writes a localStorage draft on every `graphChanged`, but the upload
- * commit never nudged the change tracker — and HTML5 drag-and-drop emits no
- * mouseup for its global hook to catch — so the draft kept the previous image.
- */
 import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
 
@@ -59,8 +52,6 @@ test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
 
     await expect.poll(readImageWidgetValue).toBe(uploaded.name)
 
-    // The draft carrying the new value is what survives the reload, so waiting
-    // on it also covers the 512ms persist debounce.
     await expect
       .poll(
         () =>

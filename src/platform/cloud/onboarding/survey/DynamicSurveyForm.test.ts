@@ -98,7 +98,6 @@ describe('DynamicSurveyForm', () => {
     const user = userEvent.setup()
     renderForm(twoStepSurvey)
 
-    // No Next click — choosing the card advances the wizard.
     await clickOption(user, 'Images')
 
     expect(
@@ -117,7 +116,6 @@ describe('DynamicSurveyForm', () => {
     expect(submit).toBeDisabled()
 
     await clickOption(user, 'Making A')
-    // Still on the multi step (no auto-advance), now submittable.
     expect(screen.getByText('Pick everything that applies')).toBeVisible()
     await waitFor(() => expect(submit).toBeEnabled())
   })
@@ -172,7 +170,6 @@ describe('DynamicSurveyForm', () => {
     const user = userEvent.setup()
     const { emitted } = renderForm(branchedSurvey)
 
-    // 'images' is the last visible step (focus hidden) → Submit, no branch.
     await clickOption(user, 'Images')
     const submit = await screen.findByRole('button', { name: 'Submit' })
     expect(screen.queryByText('What are you building?')).not.toBeInTheDocument()
@@ -207,7 +204,6 @@ describe('DynamicSurveyForm', () => {
     }
     const { emitted } = renderForm(otherSurvey)
 
-    // Selecting 'other' must NOT auto-advance — the text box is required.
     await clickOption(user, 'Somewhere else')
     const submit = await screen.findByRole('button', { name: 'Submit' })
     expect(submit).toBeDisabled()
@@ -247,8 +243,6 @@ describe('DynamicSurveyForm', () => {
 
     await clickOption(user, 'Somewhere else')
     const input = await screen.findByPlaceholderText('Where did you find us?')
-    // Type then clear → the free-text field is touched but empty, so its
-    // required error surfaces.
     await user.type(input, 'x')
     await user.clear(input)
     expect(
@@ -271,12 +265,10 @@ describe('DynamicSurveyForm', () => {
       ]
     })
 
-    // No error on first render (field untouched).
     expect(
       screen.queryByText('Please select at least one option.')
     ).not.toBeInTheDocument()
 
-    // Select then clear → field is touched but empty → error surfaces.
     await user.click(screen.getByText('Making A'))
     await user.click(screen.getByText('Making A'))
     expect(
@@ -297,7 +289,6 @@ describe('DynamicSurveyForm', () => {
             { value: 'a', label: 'A' },
             { value: 'b', label: 'B' }
           ]
-          // no required: true — should be skippable
         },
         {
           id: 'q2',
@@ -337,7 +328,6 @@ describe('DynamicSurveyForm', () => {
     ).toBeVisible()
 
     await rerender({ survey: branchedSurvey })
-    // Back on step 0 of the new survey (no Back button on the first step).
     expect(await screen.findByText('What do you want to make?')).toBeVisible()
     expect(
       screen.queryByRole('button', { name: 'Back' })
@@ -366,7 +356,6 @@ describe('DynamicSurveyForm', () => {
               label: { en: 'What will you make?', ko: '무엇을 만들 건가요?' },
               required: true,
               options: [
-                // ko provided → localized; ko missing → English fallback
                 { value: 'images', label: { en: 'Images', ko: '이미지' } },
                 { value: 'video', label: { en: 'Video' } }
               ]

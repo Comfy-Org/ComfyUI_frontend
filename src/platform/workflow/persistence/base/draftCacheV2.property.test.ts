@@ -156,19 +156,16 @@ describe('draftCacheV2 properties', () => {
               limit
             )
 
-            // Current key must never be evicted
             const currentKey = newIndex.order[newIndex.order.length - 1]
             for (const key of evicted) {
               expect(key).not.toBe(currentKey)
             }
 
-            // Evicted keys must come from the old order
             if (evicted.length > 0) {
               const evictedSet = new Set(evicted)
               for (const key of evicted) {
                 expect(orderBefore).toContain(key)
               }
-              // Non-evicted keys preserve their relative order
               const remaining = orderBefore.filter((k) => !evictedSet.has(k))
               const newOrderWithoutCurrent = newIndex.order.filter(
                 (k) => k !== currentKey

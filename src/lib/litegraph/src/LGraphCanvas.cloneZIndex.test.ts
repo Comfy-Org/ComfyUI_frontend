@@ -135,7 +135,6 @@ describe('cloned node z-index in Vue renderer', () => {
 
     layoutStore.resetForTests()
 
-    // Simulate Vue runtime: create layout entries when nodes are added
     graph.onNodeAdded = (node: LGraphNode) => {
       createLayoutEntry(graph.rootGraph.id, node, 0)
     }
@@ -161,7 +160,6 @@ describe('cloned node z-index in Vue renderer', () => {
     ).value
     expect(originalLayout?.zIndex).toBe(5)
 
-    // Clone the node via cloneNodes (same path as right-click > clone)
     const result = LGraphCanvas.cloneNodes([originalNode])
     expect(result).toBeDefined()
     expect(result!.created.length).toBe(1)
@@ -169,7 +167,6 @@ describe('cloned node z-index in Vue renderer', () => {
     const clonedNode = result!.created[0] as LGraphNode
     const clonedNodeId = clonedNode.id
 
-    // The cloned node should have a z-index higher than the original
     const clonedLayout = layoutStore.getNodeLayoutRef(
       graph.rootGraph.id,
       clonedNodeId
@@ -200,11 +197,9 @@ describe('cloned node z-index in Vue renderer', () => {
     const layoutA = getNodeLayout(graph.rootGraph.id, clonedA.id)
     const layoutB = getNodeLayout(graph.rootGraph.id, clonedB.id)
 
-    // Both cloned nodes should be above the highest original (z-index 7)
     expect(layoutA.zIndex).toBeGreaterThan(7)
     expect(layoutB.zIndex).toBeGreaterThan(7)
 
-    // Each cloned node should have a distinct z-index
     expect(layoutA.zIndex).not.toBe(layoutB.zIndex)
   })
 })

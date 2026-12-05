@@ -1,8 +1,4 @@
 <template>
-  <!--
-    Root @click.stop keeps clicks outside the explicit selection regions from
-    reaching the panel's empty-space deselection handler.
-  -->
   <div
     :class="
       cn(
@@ -20,7 +16,6 @@
     @contextmenu.prevent.stop="handleContextMenu"
     @dragstart="dragStart"
   >
-    <!-- Top Area: Media Preview -->
     <div
       class="relative aspect-square overflow-hidden"
       @click.stop="handlePreviewClick"
@@ -29,10 +24,8 @@
         handleZoomClick()
       "
     >
-      <!-- Loading State -->
       <div v-if="loading" class="size-full animate-pulse rounded-lg bg-muted" />
 
-      <!-- Content based on asset type -->
       <component
         :is="getTopComponent(previewKind)"
         v-else-if="asset && adaptedAsset"
@@ -78,7 +71,6 @@
         />
       </Button>
 
-      <!-- Action buttons overlay (top-right) -->
       <div
         v-if="asset && !loading && !isDeleting"
         :class="
@@ -112,9 +104,7 @@
       </div>
     </div>
 
-    <!-- Bottom Area: Media Info -->
     <div class="flex-1">
-      <!-- Loading State -->
       <div v-if="loading" class="flex items-start justify-between">
         <div class="flex flex-col gap-1">
           <div class="h-4 w-24 animate-pulse rounded-sm bg-secondary" />
@@ -123,7 +113,6 @@
         <div class="h-6 w-12 animate-pulse rounded-sm bg-secondary" />
       </div>
 
-      <!-- Content -->
       <div
         v-else-if="asset && adaptedAsset"
         class="flex items-end justify-between gap-1.5"
@@ -223,32 +212,26 @@ const {
 
 const assetsStore = useAssetsStore()
 
-// Get deletion state from store
 const isDeleting = computed(() =>
   asset ? assetsStore.isAssetDeleting(asset.id) : false
 )
 
 const emit = defineEmits<{
-  // Image and info clicks use the standard selection rules.
   select: []
-  // The selection control toggles only this asset in the current selection.
   'toggle-selection': []
   zoom: [asset: AssetItem]
   'output-count-click': []
   'context-menu': [event: MouseEvent, asset: AssetItem]
 }>()
 
-// Store actual image dimensions
 const imageDimensions = ref<Size2D | undefined>()
 
 const actions = useMediaAssetActions()
 
-// Get asset type from tags
 const assetType = computed(() => {
   return getAssetType(asset?.tags)
 })
 
-// Determine file type from extension
 const fileKind = computed((): MediaKind => {
   return getMediaTypeFromFilename(asset?.name || '')
 })
@@ -264,12 +247,10 @@ const canInspect = computed(
   () => isPreviewableMediaType(fileKind.value) || isHdr.value
 )
 
-// Get filename without extension
 const fileName = computed(() => {
   return getFilenameDetails(asset ? getAssetDisplayName(asset) : '').filename
 })
 
-// Adapt AssetItem to legacy AssetMeta format for existing components
 const adaptedAsset = computed(() => {
   if (!asset) return undefined
   return {
@@ -303,13 +284,11 @@ provide(MediaAssetKey, {
 })
 
 const formattedDuration = computed(() => {
-  // Check for execution time first (from history API)
   const executionTime = asset?.user_metadata?.executionTimeInSeconds
   if (executionTime !== undefined && executionTime !== null) {
     return `${Number(executionTime).toFixed(2)}s`
   }
 
-  // Fall back to duration for media files
   const duration = asset?.user_metadata?.duration
   if (!duration) return ''
   return formatDuration(Number(duration))

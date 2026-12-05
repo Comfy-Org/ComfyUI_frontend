@@ -1,16 +1,3 @@
-/**
- * The subscription commands on the shared operation lifecycle: subscribe,
- * resubscribe, cancel, and the payment portal. Each one encodes its request
- * against the generated contract, issues it through `lifecycle.begin`, and
- * waits for the settled operation; polling, routing, recovery, and telemetry
- * stay in the lifecycle. `previewSubscribe` sits beside them without a
- * lifecycle: it only quotes a change.
- *
- * No command decides for the server whether a transition is allowed
- * (`../../../docs/billing-command-eligibility.md`). Server codes are matched
- * against the closed set named here; a code outside it reaches the caller only
- * as the transport's coded failure.
- */
 import {
   zCancelBillingOpResponse,
   zCancelSubscriptionResponse2,
@@ -55,7 +42,6 @@ export function cancelOperationRoute(operationId: string): string {
   return `${operationRoute(operationId)}/cancel`
 }
 
-/** The closed set of `serverCode` values these commands act on. */
 const NO_ACTIVE_SUBSCRIPTION_SERVER_CODE = 'NO_ACTIVE_SUBSCRIPTION'
 const REACTIVATION_CONFIRMATION_REQUIRED_SERVER_CODE =
   'REACTIVATION_CONFIRMATION_REQUIRED'
@@ -77,41 +63,23 @@ export type TerminalBillingOperation = Exclude<
   PendingBillingOperation
 >
 
-/** Outcomes a subscription command adds to the shared `BillingErrorCode` set. */
 export type SubscriptionCommandCode =
-  /** The input fails the generated request contract; nothing was sent. */
   | 'INVALID_REQUEST'
-  /** `confirmation_token` and `saved_payment_method_id` were both given. */
   | 'CONFLICTING_PAYMENT_METHOD'
-  /** The server wants the host to re-preview and resend with `confirm_reactivation`. */
   | 'REACTIVATION_CONFIRMATION_REQUIRED'
   | 'NO_ACTIVE_SUBSCRIPTION'
-  /** The server asked for a hosted payment step but offered no page for it. */
   | 'MISSING_PAYMENT_METHOD_URL'
-  /** The quote no longer matches what the server would charge; re-preview. */
   | 'QUOTE_STALE'
 
 export type SubscriptionCommandFailure =
   | BillingFailure
   | { readonly status: 'error'; readonly code: SubscriptionCommandCode }
 
-/** What the subscribe route answered before the lifecycle drove the operation on. */
 type SubscribeIssuedStatus = z.infer<typeof zSubscribeResponse>['status']
 
 export interface SubscriptionCommandOutcome {
   readonly phase: TerminalBillingOperation['phase']
-  /** Absent when the requested state already held and nothing was issued. */
   readonly operation?: TerminalBillingOperation
-  /**
-   * The `status` the subscribe response carried, before the lifecycle settled
-   * the operation: `subscribed` is a plan the server activated on the spot,
-   * the other two are payment steps it could not complete without the
-   * customer. Absent for every other command, and whenever this call read no
-   * subscribe response at all: `begin` adopted an operation the server was
-   * already settling, or joined one another `subscription` command had in
-   * flight. Both land on `requiredPayment: true`, the side an operation the
-   * server is mid-payment on belongs to.
-   */
   readonly issuedStatus?: SubscribeIssuedStatus
 }
 
@@ -119,18 +87,8 @@ export type SubscriptionCommandResult =
   | { readonly status: 'ok'; readonly value: SubscriptionCommandOutcome }
   | SubscriptionCommandFailure
 
-/**
- * Why the server kept a payment it was asked to cancel. `PAYMENT_IN_FLIGHT`:
- * the payment won the race and the operation will settle on its own.
- * `NOT_CANCELABLE`: the operation is not one waiting on authentication.
- */
 export type CancelRefusalCode = (typeof CANCEL_REFUSAL_SERVER_CODES)[number]
 
-/**
- * The server's answer to cancelling a pending operation. `canceled`: dropped,
- * nothing charged, also for one already discarded. `cancel_requested`: the
- * cancel was delivered but has not settled; asking again is safe.
- */
 export type CancelOperationResult =
   | { readonly status: 'canceled' | 'cancel_requested' }
   | { readonly status: 'not_canceled'; readonly code: CancelRefusalCode }
@@ -170,14 +128,6 @@ const PreviewSchema = zPreviewSubscribeResponse.extend({
   discounts: z.array(SubscriptionDiscountSchema).optional()
 })
 
-/**
- * The quote the server returns for a plan change, in the generated field names.
- *
- * Its strings are product copy, not `serverCode`'s kind of machine identifier:
- * a `discounts[]` entry describes a discount the server applied, and a
- * `promotion` one carries back the very `promotionCode` the caller sent, so a
- * host renders `code` and `name` rather than matching them.
- */
 export type SubscriptionPreview = z.infer<typeof PreviewSchema>
 
 export interface PreviewSubscribeInput {
@@ -202,31 +152,18 @@ export interface BillingCommandsOptions {
   readonly statusReader: BillingStatusReader
   readonly capabilities: CapabilitiesReader
   readonly credits: CreditsReader
-  /** One key per attempt; the backend's dedupe key and the transport's replay gate. */
   readonly idempotencyKey?: () => string
 }
 
 export interface BillingCommands {
   subscribe: (input: SubscribeInput) => Promise<SubscriptionCommandResult>
-  /**
-   * Quotes a plan change without issuing an operation or touching the
-   * capability cache: a read the backend happens to shape as a POST. It sends
-   * no idempotency key, so a stale token surfaces as the transient
-   * `REQUEST_FAILED` that callers already retry rather than as a denial.
-   */
   previewSubscribe: (
     input: PreviewSubscribeInput,
     options?: PreviewSubscribeOptions
   ) => Promise<PreviewSubscribeResult>
   resubscribe: () => Promise<SubscriptionCommandResult>
   cancelSubscription: () => Promise<SubscriptionCommandResult>
-  /**
-   * Asks the server to drop an operation still waiting on the customer's
-   * authentication. Any answer that names the operation's fate wakes the
-   * lifecycle, so the operation it follows catches up with the server.
-   */
   cancelOperation: (operationId: string) => Promise<CancelOperationResult>
-  /** Returns the portal URL; the host decides how to open it. */
   openPaymentPortal: (input: {
     readonly returnUrl?: string
   }) => Promise<PaymentPortalResult>
@@ -240,7 +177,6 @@ interface IssuedOutcome {
 
 type IssueOutcome =
   | IssuedOutcome
-  /** The server refused because the requested state already holds. */
   | { readonly status: 'already_held' }
   | SubscriptionCommandFailure
 
@@ -253,11 +189,6 @@ function coded(code: SubscriptionCommandCode): SubscriptionCommandFailure {
   return { status: 'error', code }
 }
 
-/**
- * A server code is trusted as state only from a 4xx: a 5xx echoing the code
- * is an upstream failure that happens to carry it, and the state it names
- * cannot be assumed to hold.
- */
 function refusedWith(failure: BillingFailure, serverCode: string): boolean {
   return (
     matchesServerCode(failure, serverCode) &&
@@ -267,10 +198,6 @@ function refusedWith(failure: BillingFailure, serverCode: string): boolean {
   )
 }
 
-/**
- * The server's refusal because another subscription operation is still open
- * is the same answer the lifecycle gives when it sees that operation first.
- */
 function refusedWhilePending(failure: BillingFailure): BillingFailure {
   return refusedWith(failure, SUBSCRIPTION_CHANGE_IN_PROGRESS_SERVER_CODE)
     ? { ...failure, code: 'OPERATION_ALREADY_PENDING' }
@@ -281,7 +208,6 @@ function mapServerCode(
   failure: BillingFailure,
   alreadyHeldCode: string
 ): IssueOutcome {
-  // A server code the caller's request already satisfies is a success.
   if (refusedWith(failure, alreadyHeldCode)) {
     return { status: 'already_held' }
   }
@@ -347,11 +273,6 @@ export function createBillingCommands(
     kind: BillingOperationKind,
     issue: () => Promise<IssueOutcome>
   ): Promise<SubscriptionCommandResult> {
-    // The lifecycle carries only the shared codes; the command's own verdict
-    // and what it read off the issuing response wait here for `begin` to
-    // return. Both stay unset whenever `begin` never ran this caller's issue:
-    // it adopted an operation the server was already settling, or joined one
-    // another command of the same kind had in flight.
     const verdict: { value?: Exclude<IssueOutcome, { status: 'ok' }> } = {}
     const issued: { value?: IssuedOutcome } = {}
     const began = await lifecycle.begin(kind, async () => {
@@ -470,8 +391,6 @@ export function createBillingCommands(
     if (confirmationToken !== undefined && savedPaymentMethodId !== undefined) {
       return coded('CONFLICTING_PAYMENT_METHOD')
     }
-    // JSON drops `undefined` but keeps `''`, so an empty credential would
-    // reach the server as a present-but-meaningless value.
     const request: SubscribeInput = {
       ...input,
       confirmation_token: confirmationToken,

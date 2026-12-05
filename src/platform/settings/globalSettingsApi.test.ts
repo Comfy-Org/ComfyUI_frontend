@@ -183,9 +183,6 @@ describe('Global Settings transport', () => {
     ).rejects.toMatchObject({ status: 500 })
   })
 
-  // The agent's credential off cloud is a non-expiring `X-API-KEY`. A custom
-  // header survives a cross-origin redirect where `Authorization` would be
-  // dropped, so following one would hand that key to the redirect target.
   describe('carrying a credential through a redirect', () => {
     it('refuses redirects on a read', async () => {
       respondWith(stored)

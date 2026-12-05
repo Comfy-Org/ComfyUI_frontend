@@ -2,7 +2,6 @@
   <div class="flex w-138 flex-col">
     <ContentDivider :width="1" />
     <div class="flex size-full flex-col gap-2 px-4 py-6">
-      <!-- Description -->
       <div v-if="showAfterWhatsNew">
         <p class="m-0 mb-4 text-sm/4">
           {{ $t('manager.conflicts.description') }}
@@ -11,7 +10,6 @@
         </p>
       </div>
 
-      <!-- Import Failed List Wrapper -->
       <div
         v-if="importFailedConflicts.length > 0"
         class="flex min-h-8 w-full flex-col rounded-lg bg-background"
@@ -39,7 +37,6 @@
             </Button>
           </div>
         </div>
-        <!-- Import failed list -->
         <div
           v-if="importFailedExpanded"
           data-testid="conflict-dialog-panel-expanded"
@@ -58,7 +55,6 @@
           </div>
         </div>
       </div>
-      <!-- Conflict List Wrapper -->
       <div
         v-if="allConflictDetails.length > 0"
         class="flex min-h-8 w-full flex-col rounded-lg bg-background"
@@ -86,7 +82,6 @@
             </Button>
           </div>
         </div>
-        <!-- Conflicts list -->
         <div
           v-if="conflictsExpanded"
           data-testid="conflict-dialog-panel-expanded"
@@ -105,7 +100,6 @@
           </div>
         </div>
       </div>
-      <!-- Extension List Wrapper -->
       <div
         v-if="conflictData.length > 0"
         class="flex min-h-8 w-full flex-col rounded-lg bg-background"
@@ -131,7 +125,6 @@
             </Button>
           </div>
         </div>
-        <!-- Extension list -->
         <div
           v-if="extensionsExpanded"
           data-testid="conflict-dialog-panel-expanded"

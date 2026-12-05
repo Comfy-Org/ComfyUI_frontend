@@ -5,15 +5,6 @@ import type {
 } from './stages'
 import type { BillingSurface, PaymentIntentSource } from './vocabulary'
 
-/**
- * Checkout-journey lifecycle events for the embedded-checkout rollout.
- *
- * These intermediate stages are kept deliberately separate from the terminal
- * billing taxonomy above (`billing.<operation>.<stage>`): entry, preview, and
- * Payment Element observations are client observations of progress, never
- * business success/failure/timeout. They share one frozen journey context so
- * the two rollout arms can be compared on the same denominator.
- */
 export const CHECKOUT_JOURNEY_SCHEMA_VERSION = 1
 
 export type CheckoutJourneyArm = 'control' | 'treatment'
@@ -34,27 +25,15 @@ export type CheckoutEntrySource =
   | 'unknown'
   | 'agent_paywall'
 type CheckoutElementPhase = 'init' | 'mount' | 'update'
-/** Which Stripe element in the shared group the observation came from. */
 type CheckoutElementKind = 'payment' | 'address'
 type CheckoutSubmitPhase = 'validation' | 'token_creation'
 
-/**
- * The frozen arm assignment. A resolved assignment always carries an arm; an
- * unavailable one never does, so an unknown assignment cannot masquerade as a
- * resolved `control`. Encoded as a discriminated union so the invariant is a
- * compile-time guarantee rather than a convention.
- */
 type CheckoutJourneyAssignment =
   | { assignment_status: 'resolved'; assigned_arm: CheckoutJourneyArm }
   | { assignment_status: 'unavailable'; assigned_arm?: never }
 
-/**
- * Non-sensitive entry context frozen at journey creation and replayed on every
- * journey event.
- */
 export type CheckoutJourneyContext = {
   checkout_journey_id: string
-  /** UTC ISO-8601 timestamp captured at common intent, preserved across reload. */
   checkout_entered_at: string
   ui_mode?: CheckoutUiMode
   entry_flow: CheckoutEntryFlow
@@ -64,20 +43,17 @@ export type CheckoutJourneyContext = {
 
 type CheckoutJourneyEntered = {
   phase: 'entered'
-  /** The click-time entry the link carried, at the shared source grain. */
   payment_intent_source?: PaymentIntentSource
 }
 type CheckoutJourneyPreviewReady = {
   phase: 'preview_ready'
   preview_revision?: string
 }
-/** Refusals the checkout names itself, beside the codes the billing events share. */
 type CheckoutPreviewErrorCode = 'quote_not_allowed' | 'plan_unavailable'
 type CheckoutJourneyPreviewFailed = {
   phase: 'preview_failed'
   failure_category: BillingTelemetryFailureCategory
   error_code?: BillingTelemetryErrorCode | CheckoutPreviewErrorCode
-  /** Why the capabilities read refused this checkout. */
   denial_reason?: CapabilityDenialReason
   preview_revision?: string
 }
@@ -112,7 +88,6 @@ type CheckoutJourneyMethodSelected = {
 type CheckoutJourneyPromo = {
   phase: 'promo'
   result: CheckoutPromoResult
-  /** Whether the entry link carried the code; the code itself is never reported. */
   prefilled: boolean
   auto_applied?: boolean
 }
@@ -140,14 +115,12 @@ type CheckoutJourneyProgressEvent =
   | CheckoutJourneySubmitted
   | CheckoutJourneyOperationLinked
 
-/** How the customer left: the page went away, a control of this page led out, or the cloud app's checkout dialog closed. */
 export type CheckoutExit =
   | 'page_exit'
   | 'back'
   | 'close'
   | 'host_link'
   | 'dialog_close'
-/** The ending screens of the full-page checkout. */
 export type CheckoutEndingKind =
   | 'success'
   | 'completed'
@@ -159,14 +132,12 @@ export type CheckoutEndingKind =
   | 'plan_unavailable'
   | 'link_invalid'
   | 'load_failed'
-/** Whose payment an ending shows: this page's Pay, a return, one it followed, or one already settled. */
 export type CheckoutEndingAttribution =
   | 'started'
   | 'returned'
   | 'followed'
   | 'settled'
 
-/** The customer left before the checkout reached an ending. */
 type CheckoutJourneyAbandoned = {
   phase: 'abandoned'
   last_phase: CheckoutJourneyProgressEvent['phase']
@@ -191,11 +162,6 @@ export type CheckoutJourneyTelemetryEvent = CheckoutJourneyContext &
 export type CheckoutJourneyTelemetryEventName =
   `billing.checkout.${CheckoutJourneyPhase}`
 
-/**
- * The wire name for every phase. Typed as a total `Record` over the phase
- * union, so a phase added to the union without a name here fails to compile —
- * and so the runtime list below can never drift from the emitted names.
- */
 export const CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE: Record<
   CheckoutJourneyPhase,
   CheckoutJourneyTelemetryEventName
@@ -318,7 +284,6 @@ export type CheckoutJourneyTelemetryEventPayload = ReturnType<
   typeof getCheckoutJourneyTelemetryEventPayload
 >
 
-/** Only the cloud build registers the sinks that call this. */
 export function getCloudAppCheckoutJourneyTelemetryEventPayload(
   event: CheckoutJourneyTelemetryEvent
 ): CheckoutJourneyTelemetryEventPayload & { billing_surface: BillingSurface } {

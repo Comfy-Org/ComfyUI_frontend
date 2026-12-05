@@ -1,4 +1,3 @@
-<!-- A image with placeholder fallback on error -->
 <template>
   <span v-if="!error" :class="cn('contents', contain && 'relative')">
     <img

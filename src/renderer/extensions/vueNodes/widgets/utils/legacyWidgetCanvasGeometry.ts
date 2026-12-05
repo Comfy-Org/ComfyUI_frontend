@@ -51,7 +51,6 @@ export function rememberGeometryBeforeVueNodes(
     canvasHeightBeforeVueNodes.set(node, canvasHeight)
 }
 
-/** Restores the canvas geometry a node and its legacy widgets had before Vue nodes drew them. */
 export function restoreGeometryBeforeVueNodes(node: LGraphNode) {
   if (canvasHeightBeforeVueNodes.has(node)) {
     node.canvasHeight = canvasHeightBeforeVueNodes.get(node)

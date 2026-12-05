@@ -7,7 +7,6 @@ export interface WorkflowReferenceMetadata {
 }
 
 export interface WorkflowReference extends WorkflowReferenceMetadata {
-  /** UTF-16 offset in the prompt text, excluding reference tokens. */
   textOffset: number
 }
 

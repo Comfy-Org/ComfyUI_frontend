@@ -113,17 +113,11 @@ interface WorkflowDraft {
   updatedAt: number
 }
 
-/**
- * Runtime services a workflow needs while loading and saving. Registered by
- * the workflow store so this module does not depend on the change tracker,
- * draft persistence, or settings.
- */
 export interface WorkflowRuntime {
   createChangeTracker(
     workflow: ComfyWorkflow,
     initialState: ComfyWorkflowJSON
   ): WorkflowChangeTracker
-  /** `ChangeTracker.graphEqual`: the comparison that decides unsaved changes. */
   graphEqual(a: ComfyWorkflowJSON, b: ComfyWorkflowJSON): boolean
   getDraftScope(): string
   getDraft(path: string): WorkflowDraft | null
@@ -149,15 +143,6 @@ function workflowRuntime(): WorkflowRuntime {
   return registeredRuntime
 }
 
-/**
- * Coarse shape of a workflow file's stored text. Never includes the content.
- * - `unavailable`: the text was never loaded (`null` / `undefined`)
- * - `empty`: only whitespace
- * - `null`: parses to JSON `null`
- * - `object`: parses to a plain JSON object (the healthy case)
- * - `other`: parses to an array, string, number or boolean
- * - `unparseable`: not valid JSON
- */
 export type OriginalContentKind =
   | 'unavailable'
   | 'empty'
@@ -182,7 +167,6 @@ export function classifyWorkflowContent(
   return 'other'
 }
 
-/** The slice of a `ComfyWorkflow` that is safe to describe in telemetry. */
 interface WorkflowStateProbe {
   path: string
   isLoaded: boolean
@@ -196,26 +180,10 @@ interface WorkflowStateProbe {
 
 const reportedAnomalies = new Set<string>()
 
-/** @internal Test-only: forgets which anomalies were already reported. */
 export function resetReportedWorkflowStateAnomaliesForTests(): void {
   reportedAnomalies.clear()
 }
 
-/**
- * Reports a workflow whose in-memory state was not what the caller assumed
- * (for example an active workflow with no change tracker). Each call site
- * recovers locally; this only makes the occurrence visible so the real trigger
- * can be found.
- *
- * `message` must be a static description: reporters forward it to telemetry
- * and group on it. Diagnostic values go in the context, which carries only
- * booleans and enum-like strings and never workflow names, paths or content.
- * Reports are deduplicated per call site and workflow.
- *
- * @param method Stable name of the call site, e.g. `ComfyWorkflow.save`.
- * @param workflow The workflow involved, when there is one.
- * @param extra Further booleans/enums, e.g. `{ isActive: true }`.
- */
 export function reportWorkflowStateAnomaly(
   message: string,
   method: string,
@@ -241,10 +209,6 @@ export function reportWorkflowStateAnomaly(
   })
 }
 
-/**
- * The saved draft to overlay on a freshly loaded workflow, if there is a usable
- * one. A stale or unparseable draft is removed.
- */
 function readUsableDraft(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow
@@ -290,10 +254,6 @@ function draftMatchesSavedFile(
   )
 }
 
-/**
- * Stored workflow content is empty, not valid JSON, or not a JSON object, so it
- * can never open. The message is static; the path is on `workflowPath`.
- */
 export class UnreadableWorkflowError extends Error {
   override readonly name = 'UnreadableWorkflowError'
 
@@ -357,10 +317,6 @@ export interface SaveNamePrompt {
   message: string
 }
 
-/**
- * The serialized state to persist. An unloaded workflow has no state, and
- * `JSON.stringify(null)` would overwrite the stored file with `null`.
- */
 function requireActiveStateForSave(
   workflow: ComfyWorkflow,
   method: string

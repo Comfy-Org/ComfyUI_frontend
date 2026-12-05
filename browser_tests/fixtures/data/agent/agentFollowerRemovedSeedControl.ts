@@ -9,12 +9,6 @@ export const packSeedNodeId = 821
 export const seedWidget = 'seed'
 export const controlWidget = 'control_after_generate'
 export const labelWidget = 'label'
-/**
- * Declared `forceInput`, so `addInputWidget` returns before the factory and no
- * widget is ever built. That keeps it a declared-but-unbuilt gap rather than a
- * name this definition does not carry, which is what the follower must still
- * report once undeclared names stop being reported (#24052).
- */
 export const absentWidget = 'cfg'
 
 const markerType = 'TestRemovedSeedControlMarker'
@@ -112,11 +106,6 @@ export const removedSeedControlSeed: WorkflowJSON = {
   version: 0.4
 }
 
-/**
- * The shape rgthree's `Seed (rgthree)` and the efficiency-nodes KSamplers
- * ship: the pack drops the frontend-built value control in `onNodeCreated`
- * and runs its own seed logic.
- */
 export function removeControlInOnNodeCreated({
   nodeTypeName,
   controlName

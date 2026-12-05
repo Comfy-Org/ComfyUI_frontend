@@ -4,7 +4,6 @@ import AssetCard from '@/platform/assets/components/AssetCard.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 import { mockAssets } from '@/platform/assets/fixtures/ui-mock-assets'
 
-// Use the first mock asset as base and transform it to display format
 const baseAsset = mockAssets[0]
 const createAssetData = (
   overrides: Partial<AssetDisplayItem> = {}
@@ -127,12 +126,10 @@ export const EdgeCases: Story = {
     components: { AssetCard },
     setup() {
       const edgeCases = [
-        // Default case for comparison
         createAssetData({
           name: 'Complete Data',
           secondaryText: 'Asset with all data present for comparison'
         }),
-        // No badges
         createAssetData({
           id: 'no-badges',
           name: 'No Badges',
@@ -140,7 +137,6 @@ export const EdgeCases: Story = {
             'Testing graceful handling when badges are not provided',
           badges: []
         }),
-        // No stars
         createAssetData({
           id: 'no-stars',
           name: 'No Stars',
@@ -149,7 +145,6 @@ export const EdgeCases: Story = {
             downloadCount: '1.8k'
           }
         }),
-        // No downloads
         createAssetData({
           id: 'no-downloads',
           name: 'No Downloads',
@@ -158,7 +153,6 @@ export const EdgeCases: Story = {
             stars: '4.2k'
           }
         }),
-        // No date
         createAssetData({
           id: 'no-date',
           name: 'No Date',
@@ -168,21 +162,18 @@ export const EdgeCases: Story = {
             downloadCount: '1.8k'
           }
         }),
-        // No stats at all
         createAssetData({
           id: 'no-stats',
           name: 'No Stats',
           secondaryText: 'Testing when all stats are missing',
           stats: {}
         }),
-        // Long secondaryText
         createAssetData({
           id: 'long-desc',
           name: 'Long Description',
           secondaryText:
             'This is a very long description that should demonstrate how the component handles text overflow and truncation with ellipsis. The description continues with even more content to ensure we test the 2-line clamp behavior properly and see how it renders when there is significantly more text than can fit in the allocated space.'
         }),
-        // Minimal data
         createAssetData({
           id: 'minimal',
           name: 'Minimal',

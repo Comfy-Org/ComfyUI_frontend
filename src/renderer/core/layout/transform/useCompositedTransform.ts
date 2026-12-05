@@ -2,10 +2,6 @@ import { tryOnScopeDispose } from '@vueuse/core'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-/**
- * Mirrors an element's transform in a paused animation, so the browser updates
- * the compositor directly instead of recompositing the page on each change.
- */
 export function useCompositedTransform(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>
 ) {

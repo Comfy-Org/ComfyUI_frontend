@@ -1,7 +1,3 @@
-/**
- * Shared types for i18n-related scripts
- */
-
 export type LocaleValue = string | string[] | null | LocaleData
 export type LocaleData = { [key: string]: LocaleValue }
 

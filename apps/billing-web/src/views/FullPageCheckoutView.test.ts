@@ -53,7 +53,6 @@ import {
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 import FullPageCheckoutView from '@/views/FullPageCheckoutView.vue'
 
-/** Money the bank is capturing: the phase that can no longer be called back. */
 const processingOperation = (id = 'op_1'): PendingBillingOperation => ({
   ...pendingOperation(id),
   authenticationState: 'processing'
@@ -70,7 +69,6 @@ vi.mock<unknown>(import('@/config/env'), () => ({
   PLATFORM_BASE_URL: 'https://testplatform.comfy.org'
 }))
 
-/** The Stripe key this origin resolves; a test clears it to play a deployment without one. */
 const stripeKey = vi.hoisted(() => ({
   value: 'pk_test_example' as string | undefined
 }))
@@ -80,7 +78,6 @@ vi.mock(import('@/config/stripeKey'), () => ({
   useBillingWebStripeKey: () => ref(stripeKey.value)
 }))
 
-/** Where Stripe says the intent's next step runs; a test flips it to play a redirect method. */
 const nextStep = vi.hoisted(() => ({
   leavesPage: false as boolean | Promise<boolean>,
   asked: 0
@@ -108,7 +105,6 @@ vi.mock(import('@/entry/workspaceBinding'), () => ({
   bindEntryWorkspace: () => false
 }))
 
-/** The cross-tab channel, held so a test can play a sibling tab. */
 const siblings = vi.hoisted(() => ({
   scope: undefined as { uid: string; workspaceId: string } | undefined,
   listeners: new Set<(notice: OperationNotice) => void>(),
@@ -164,7 +160,6 @@ vi.mock(import('@/session/billingWebSession'), async () => {
   }
 })
 
-/** The provider form is covered in its package; here it reports phases and hands back a token. */
 const form = vi.hoisted(() => ({
   mounts: 0,
   emit: (() => {}) as (event: string, ...payload: unknown[]) => void,
@@ -238,7 +233,6 @@ const payButton = () =>
 const confirmButton = (name: 'Confirm upgrade' | 'Confirm change') =>
   screen.getByRole('button', { name })
 
-/** A 400 the server coded, the way the preview route refuses a link. */
 const refusedQuote = (
   serverCode: string,
   message: string,
@@ -1701,7 +1695,6 @@ const settlingOperation = (id: string): PendingBillingOperation => ({
   serverPhase: 'in_progress'
 })
 
-/** Every read the capture needs has answered by the next macrotask. */
 const capturePromisesFlushed = () =>
   new Promise((resolve) => setTimeout(resolve))
 
@@ -1774,7 +1767,6 @@ describe('FullPageCheckoutView mount reconciliation', () => {
 
   type ServerPlan = NonNullable<BillingOperationReceipt['plan']>
 
-  /** Money in flight that this page did not send, on the plan the server reports for it. */
   function recoveredOn(plan: ServerPlan, id: string) {
     const recovered = { ...processingOperation(id), plan }
     return recovered
@@ -2421,7 +2413,6 @@ const ALIPAY =
 
 const footnote = () => screen.getByTestId('checkout-phase-footnote')
 
-/** A Pay whose subscribe never answers, so the page follows only what the lifecycle publishes. */
 async function payHeld(methodType?: string) {
   const fake = await payReady()
   fake.subscribe.mockImplementation(() => new Promise(() => {}))
@@ -2949,7 +2940,6 @@ function refusedWith(serverCode: string): PreviewSubscribeResult {
   }
 }
 
-/** Answers a quote by the code it was asked for: none, LAUNCH20, or anything else. */
 function quotesByCode(
   fake: FakeBillingClient,
   launch20: PreviewSubscribeResult = { status: 'ok', value: LAUNCH20_QUOTE }
@@ -3843,7 +3833,6 @@ describe('FullPageCheckoutView restoring a code this page applied', () => {
   })
 })
 
-/** What the facade sent to the RUM sink for one billing operation, in order. */
 function reportedBillingEvents(operation: string) {
   return vi
     .mocked(datadogRum.addAction)

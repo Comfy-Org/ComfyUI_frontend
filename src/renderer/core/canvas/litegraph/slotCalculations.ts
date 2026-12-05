@@ -1,11 +1,4 @@
 import type { LGraphNode, LGraph } from '@comfyorg/graph-model/entityRegistry'
-/**
- * Slot Position Calculations
- *
- * Centralized utility for calculating input/output slot positions on nodes.
- * This allows both litegraph nodes and the layout system to use the same
- * calculation logic while providing their own position data.
- */
 
 import type {
   PointTuple as Point,
@@ -27,34 +20,18 @@ import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import { pointInBounds } from '@/renderer/core/layout/utils/layoutMath'
 
 export interface SlotPositionContext {
-  /** Node's X position in graph coordinates */
   nodeX: number
-  /** Node's Y position in graph coordinates */
   nodeY: number
-  /** Node's width */
   nodeWidth: number
-  /** Node's height */
   nodeHeight: number
-  /** Whether the node is collapsed */
   collapsed: boolean
-  /** Collapsed width (if applicable) */
   collapsedWidth?: number
-  /** Node constructor's slot_start_y offset */
   slotStartY?: number
-  /** Node's input slots */
   inputs: INodeInputSlot[]
-  /** Node's output slots */
   outputs: INodeOutputSlot[]
-  /** Node's widgets (for widget slot detection) */
   widgets?: Array<{ name?: string }>
 }
 
-/**
- * Calculate the position of an input slot in graph coordinates
- * @param context Node context containing position and slot data
- * @param slot The input slot index
- * @returns Position of the input slot center in graph coordinates
- */
 function calculateInputSlotPos(
   context: SlotPositionContext,
   slot: number
@@ -65,29 +42,20 @@ function calculateInputSlotPos(
   return calculateInputSlotPosFromSlot(context, input)
 }
 
-/**
- * Calculate the position of an input slot in graph coordinates
- * @param context Node context containing position and slot data
- * @param input The input slot object
- * @returns Position of the input slot center in graph coordinates
- */
 export function calculateInputSlotPosFromSlot(
   context: SlotPositionContext,
   input: INodeInputSlot
 ): Point {
   const { nodeX, nodeY, collapsed } = context
 
-  // Handle collapsed nodes
   if (collapsed) {
     const halfTitle = litegraph().NODE_TITLE_HEIGHT * 0.5
     return [nodeX, nodeY - halfTitle]
   }
 
-  // Handle hard-coded positions
   const { pos } = input
   if (pos) return [nodeX + pos[0], nodeY + pos[1]]
 
-  // Default vertical slots
   const offsetX = litegraph().NODE_SLOT_HEIGHT * 0.5
   const nodeOffsetY = context.slotStartY || 0
   const inputIndex = context.inputs.indexOf(input)
@@ -117,12 +85,6 @@ function countDefaultVerticalInputsBefore(
     .filter((slot) => slot && isDefaultVerticalInput(context, slot)).length
 }
 
-/**
- * Calculate the position of an output slot in graph coordinates
- * @param context Node context containing position and slot data
- * @param slot The output slot index
- * @returns Position of the output slot center in graph coordinates
- */
 function calculateOutputSlotPos(
   context: SlotPositionContext,
   slot: number
@@ -130,7 +92,6 @@ function calculateOutputSlotPos(
   const { nodeX, nodeY, nodeWidth, collapsed, collapsedWidth, outputs } =
     context
 
-  // Handle collapsed nodes
   if (collapsed) {
     const width = collapsedWidth || litegraph().NODE_COLLAPSED_WIDTH
     const halfTitle = litegraph().NODE_TITLE_HEIGHT * 0.5
@@ -140,28 +101,18 @@ function calculateOutputSlotPos(
   const outputSlot = outputs.at(slot)
   if (!outputSlot) return [nodeX + nodeWidth, nodeY]
 
-  // Handle hard-coded positions
   const outputPos = outputSlot.pos
   if (outputPos) return [nodeX + outputPos[0], nodeY + outputPos[1]]
 
-  // Default vertical slots
   const offsetX = litegraph().NODE_SLOT_HEIGHT * 0.5
   const nodeOffsetY = context.slotStartY || 0
   const defaultVerticalOutputs = getDefaultVerticalOutputs(context)
   const slotIndex = defaultVerticalOutputs.indexOf(outputSlot)
   const slotY = (slotIndex + 0.7) * litegraph().NODE_SLOT_HEIGHT
 
-  // TODO: Why +1?
   return [nodeX + nodeWidth + 1 - offsetX, nodeY + slotY + nodeOffsetY]
 }
 
-/**
- * Get a slot center from current node and slot geometry.
- * @param node The LGraphNode
- * @param slotIndex The slot index
- * @param isInput Whether this is an input slot
- * @returns Position of the slot center in graph coordinates
- */
 export function getSlotPosition(
   node: LGraphNode,
   slotIndex: number,
@@ -397,9 +348,6 @@ function getNodeSlotLayoutAtPoint(
   return null
 }
 
-/**
- * Get the outputs that are not positioned with absolute coordinates
- */
 function getDefaultVerticalOutputs(
   context: SlotPositionContext
 ): INodeOutputSlot[] {

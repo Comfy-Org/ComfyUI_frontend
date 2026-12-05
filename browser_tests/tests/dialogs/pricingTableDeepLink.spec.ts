@@ -36,11 +36,6 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * The `?pricing=` deep link opens the pricing table on app load, gated to the
- * billing-management capability. Drives a raw `page` so the
- * cloud app boots against fully mocked endpoints, like the survey-gate spec.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const SELF_EMAIL = 'e2e@test.comfy.org'
@@ -429,19 +424,11 @@ const TRANSIENT_STATUS_ERROR = {
   message: 'Billing status is temporarily unavailable'
 } satisfies ErrorResponse
 
-// The deep-link loader runs at the tail of GraphCanvas onMounted, so the boot
-// chain must not throw before it: a missing settings subpath, prompt exec_info,
-// queue status, or an unmocked asset endpoint each abort that chain.
 async function mockGraphBootExtras(page: Page) {
-  // Boot only reads these; fall back on any write so an unexpected POST/PUT
-  // surfaces instead of being masked by a blanket 200.
   await page.route('**/api/settings/**', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill(jsonRoute({}))
   })
-  // Cloud always has assets enabled, so the unmocked asset endpoints would 403
-  // and workflow restore would throw uncaught. One glob covers every shape boot
-  // asks for: `/api/assets`, `?query`, `/seed`, `/<id>`.
   await page.route('**/api/assets**', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill(jsonRoute({ assets: [], total: 0, has_more: false }))
@@ -906,10 +893,6 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
       confirmationDialog.getByText('$630', { exact: true }).last()
     ).toBeVisible()
     await expect(
-      // `.last()`: the yearly figure now also renders in the embedded
-      // PricingTableWorkspace behind the dialog (previously it showed the
-      // monthly amount), so scope to the confirm summary like the `$630`
-      // assertion above.
       confirmationDialog.getByText('1,772,400', { exact: true }).last()
     ).toBeVisible()
     expect(subscribeRequests).toHaveLength(0)

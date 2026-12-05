@@ -4,7 +4,6 @@ import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parse
 
 import NodePreview from './NodePreview.vue'
 
-// Mock node definition data for a typical ComfyUI node
 const mockNodeDef: ComfyNodeDefV2 = {
   name: 'KSampler',
   display_name: 'KSampler',
@@ -112,7 +111,6 @@ const mockNodeDef: ComfyNodeDefV2 = {
   ]
 }
 
-// Simpler text node for comparison
 const mockTextNodeDef: ComfyNodeDefV2 = {
   name: 'CLIPTextEncode',
   display_name: 'CLIP Text Encode',
@@ -145,7 +143,6 @@ const mockTextNodeDef: ComfyNodeDefV2 = {
   ]
 }
 
-// Image processing node with multiple outputs
 const mockImageNodeDef: ComfyNodeDefV2 = {
   name: 'VAEDecode',
   display_name: 'VAE Decode',

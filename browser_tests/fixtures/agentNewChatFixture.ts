@@ -77,14 +77,6 @@ function threadIdOf(url: string): string {
   return match[1]
 }
 
-/**
- * The server's half of a second chat started on the conversation harness.
- * Records every turn the panel posts; the first falls through to the
- * harness, which acks it against the recording's workflow, and the ones
- * after are acked the way the server does: the workflow the client named,
- * or a freshly minted one when it named none. Every acked thread is listed,
- * titled by its first prompt, so the history screen has a row to delete.
- */
 class AgentNewChatServer {
   private readonly posted: PostedTurn[] = []
   private readonly accepted: AcceptedThread[] = []
@@ -182,8 +174,6 @@ class AgentNewChatServer {
   }
 }
 
-// Depends on `agentConversation` so these routes register after the
-// harness's and answer first.
 export const agentNewChatTest = agentConversationTest.extend<{
   newChat: Pick<AgentNewChatServer, 'postedTurns'>
 }>({

@@ -20,10 +20,6 @@ export function isCurveData(value: unknown): value is CurveData {
   )
 }
 
-/**
- * Piecewise linear interpolation through sorted control points.
- * Returns a function that evaluates y for any x in [0, 1].
- */
 export function createLinearInterpolator(
   points: CurvePoint[]
 ): (x: number) => number {
@@ -54,9 +50,6 @@ export function createLinearInterpolator(
   }
 }
 
-/**
- * Factory that dispatches to the correct interpolator based on type.
- */
 export function createInterpolator(
   points: CurvePoint[],
   interpolation: CurveInterpolation
@@ -66,13 +59,6 @@ export function createInterpolator(
     : createMonotoneInterpolator(points)
 }
 
-/**
- * Monotone cubic Hermite interpolation.
- * Produces a smooth curve that passes through all control points
- * without overshooting (monotone property).
- *
- * Returns a function that evaluates y for any x in [0, 1].
- */
 export function createMonotoneInterpolator(
   points: CurvePoint[]
 ): (x: number) => number {

@@ -32,19 +32,16 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
     comfyPage
   }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
-    // Test renaming with Enter
     await vueNode.setTitle('My Custom Sampler')
     await expect(vueNode.title).toHaveText('My Custom Sampler')
     await expect(vueNode.header).toContainText('My Custom Sampler')
 
-    // Test cancel with Escape
     await vueNode.title.dblclick()
     await comfyPage.nextFrame()
     await vueNode.titleEditor.input.fill('This Should Be Cancelled')
     await vueNode.titleEditor.cancel()
     await comfyPage.nextFrame()
 
-    // Title should remain as the previously saved value
     await expect(vueNode.title).toHaveText('My Custom Sampler')
   })
 

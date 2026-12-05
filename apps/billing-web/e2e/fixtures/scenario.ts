@@ -11,7 +11,6 @@ import type {
 
 import { E2E_USER } from './env'
 
-/** What the mocked Cloud answers; a spec mutates it before or during a run. */
 export interface CloudScenario {
   status: BillingStatusResponse
   balance: BillingBalanceResponse
@@ -21,11 +20,8 @@ export interface CloudScenario {
   preview: PreviewSubscribeResponse
   topupQuote: TopupQuoteResponse
   operations: Record<string, BillingOpStatusResponse>
-  /** `billing_web_checkout_ui`, answered only to an authenticated `/features` read, as the real Cloud does. */
   checkoutUi?: string
-  /** `billing_web_plan_change_card_choice`, answered alongside `checkoutUi`. */
   planChangeCardChoice?: boolean
-  /** `unified_billing_settings`, answered alongside `checkoutUi`. */
   unifiedBillingSettings?: boolean
 }
 
@@ -85,7 +81,6 @@ export function capabilitiesWith(
   }
 }
 
-/** The plan the server reports on an operation for the Pro Monthly link, as it does in every status. */
 export const PRO_MONTHLY_OP_PLAN = {
   slug: 'pro_monthly',
   duration: 'MONTHLY',
@@ -99,12 +94,10 @@ export function succeededOperation(id: string): BillingOpStatusResponse {
   return { id, status: 'succeeded', started_at: now, completed_at: now }
 }
 
-/** Genuinely still pending: no next action, no verdict yet. */
 export function pendingOperation(id: string): BillingOpStatusResponse {
   return { id, status: 'pending', started_at: new Date().toISOString() }
 }
 
-/** In flight past the bank's challenge: the charge can no longer be called back. */
 export function processingOperation(id: string): BillingOpStatusResponse {
   return { ...pendingOperation(id), authentication_state: 'processing' }
 }
@@ -121,7 +114,6 @@ export function declinedOperation(id: string): BillingOpStatusResponse {
   }
 }
 
-/** The live failure a misconfigured charge settles as: no retry, support only. */
 export function contactSupportOperation(id: string): BillingOpStatusResponse {
   const now = new Date().toISOString()
   return {
@@ -135,7 +127,6 @@ export function contactSupportOperation(id: string): BillingOpStatusResponse {
   }
 }
 
-/** A poll response asking the tab to drive an embedded 3DS challenge. */
 export function challengeRequiredOperation(
   id: string,
   clientSecret: string
@@ -149,7 +140,6 @@ export function challengeRequiredOperation(
   }
 }
 
-/** A Creator subscriber looking at an upgrade to Pro. */
 export function defaultScenario(): CloudScenario {
   return {
     status: {
@@ -270,12 +260,6 @@ const CREATOR_YEARLY = {
   }
 } as const
 
-/**
- * The default Creator Monthly subscriber switching to Creator Yearly, quoted
- * as the real Cloud quotes it: the reset to yearly charges in full today,
- * carries no proration instant, and reports the yearly renewal date, the
- * plan's list price, its monthly figures and the pre-discount subtotal.
- */
 export function switchToYearly(scenario: CloudScenario): void {
   const monthly = scenario.plans.plans[0]
   scenario.plans = {

@@ -32,13 +32,11 @@ export class ButtonWidget
     ctx: CanvasRenderingContext2D,
     { width, showText = true }: DrawWidgetOptions
   ) {
-    // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
 
     const { height, y } = this
     const { margin } = BaseWidget
 
-    // Draw button background
     ctx.fillStyle = this.background_color
     if (this.clicked) {
       ctx.fillStyle = '#AAA'
@@ -46,16 +44,13 @@ export class ButtonWidget
     }
     ctx.fillRect(margin, y, width - margin * 2, height)
 
-    // Draw button outline if not disabled
     if (showText && !this.computedDisabled) {
       ctx.strokeStyle = this.getOutlineColor()
       ctx.strokeRect(margin, y, width - margin * 2, height)
     }
 
-    // Draw button text
     if (showText) this.drawLabel(ctx, width * 0.5)
 
-    // Restore original context attributes
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 
@@ -68,11 +63,9 @@ export class ButtonWidget
   override onClick({ e, node, canvas }: WidgetEventOptions) {
     const pos = canvas.graph_mouse
 
-    // Set clicked state and mark canvas as dirty
     this.clicked = true
     canvas.setDirty(true)
 
-    // Call the callback with widget value
     this.callback?.(this.value, canvas, node, pos, e)
   }
 }

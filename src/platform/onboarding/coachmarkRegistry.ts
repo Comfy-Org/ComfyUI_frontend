@@ -2,7 +2,6 @@ import { shallowReactive, watch } from 'vue'
 
 import type { CoachId } from './onboardingTours'
 
-/** Reports its own rect: a canvas node moves without firing any DOM event. */
 export interface RectTarget {
   getRect: () => DOMRect | null
   onMove: (notify: () => void) => () => void
@@ -17,7 +16,6 @@ export function isRectTarget(target: CoachTarget): target is RectTarget {
 
 const EMPTY: readonly CoachTarget[] = []
 
-/** A target's rect, once it is rendered with a size. */
 export function laidOutRect(target: CoachTarget): DOMRect | null {
   const rect = isRectTarget(target)
     ? target.getRect()
@@ -26,8 +24,6 @@ export function laidOutRect(target: CoachTarget): DOMRect | null {
   return rect
 }
 
-// An id can map to several elements (e.g. responsive variants); consumers pick
-// the first laid-out one.
 const registry = shallowReactive(new Map<CoachId, readonly CoachTarget[]>())
 
 export function registerCoachmark(id: CoachId, target: CoachTarget) {
@@ -48,17 +44,14 @@ export function targetMounted(id: CoachId): boolean {
   return coachmarkElements(id).some((target) => !!laidOutRect(target))
 }
 
-// Frequent enough to feel immediate, cheap enough not to measure every frame.
 export const PLACEMENT_POLL_MS = 100
 
-/** Resolves once a laid-out target for the id exists; false on timeout or abort. */
 export function waitForTarget(
   id: CoachId,
   signal: AbortSignal,
   timeoutMs: number
 ): Promise<boolean> {
   if (targetMounted(id)) return Promise.resolve(true)
-  // An already-aborted signal never fires 'abort', so resolve up front.
   if (signal.aborted) return Promise.resolve(false)
   return new Promise((resolve) => {
     let done = false
@@ -75,8 +68,6 @@ export function waitForTarget(
     function onAbort() {
       finish(false)
     }
-    // Placement is a measurement nothing reports, so it is sampled — but only
-    // while a candidate is registered, which is reactive.
     function samplePlacement() {
       if (targetMounted(id)) finish(true)
       else if (coachmarkElements(id).length)
@@ -96,7 +87,6 @@ export function waitForTarget(
   })
 }
 
-/** Resets shared state between tests. */
 export function clearCoachmarks() {
   registry.clear()
 }

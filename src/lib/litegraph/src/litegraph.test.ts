@@ -70,7 +70,6 @@ describe('Litegraph module', () => {
 
 describe('Import order dependency', () => {
   test('Imports reference the same types', ({ expect }) => {
-    // Both imports should reference the same LGraph class
     expect(LiteGraph.LGraph).toBe(DirectLGraph)
     expect(LiteGraph.LGraph).toBe(LGraph)
   })

@@ -30,18 +30,10 @@ export type ExecutableLGraphNode = Omit<
   'graph' | 'node' | 'subgraphNode'
 >
 
-/**
- * The end result of resolving a DTO input.
- * When a widget value is returned, {@link widgetInfo} is present and {@link origin_slot} is `-1`.
- */
 type ResolvedInput = {
-  /** DTO for the node that the link originates from. */
   node: ExecutableLGraphNode
-  /** Full unique execution ID of the node that the link originates from. In the case of a widget value, this is the ID of the subgraph node. */
   origin_id: ExecutionId
-  /** The slot index of the output on the node that the link originates from. `-1` when widget value is set. */
   origin_slot: number
-  /** Boxed widget value (e.g. for widgets). If this box is `undefined`, then an input link is connected, and widget values from the subgraph node are ignored. */
   widgetInfo?: { value: unknown }
 }
 
@@ -65,7 +57,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     ownerSlot?: number
   }[]
 
-  /** Backing field for {@link id}. */
   private _id: ExecutionId
 
   /**
@@ -125,7 +116,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   ) {
     if (!node.graph) throw new NullGraphError()
 
-    // Set the internal ID of the DTO
     this._id = [...this.subgraphNodePath, this.node.id].join(':')
     this.graph = node.graph
     this.inputs = this.node.inputs.map((x, index) => ({
@@ -135,7 +125,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }))
     this.inputs.push(...this._ownedInputs())
 
-    // Only create a wrapper if the node has an applyToGraph method
     if (this.node.applyToGraph) {
       this.applyToGraph = (...args) => this.node.applyToGraph?.(...args)
     }
@@ -306,15 +295,11 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }
     visited.add(uniqueId)
 
-    // Muted nodes produce no output
     if (this.mode === LGraphEventMode.NEVER) return
 
-    // Upstreamed: Bypass nodes are bypassed using the first input with matching type
     if (this.mode === LGraphEventMode.BYPASS) {
-      // Bypass nodes by finding first input with matching type
       const matchingIndex = this._getBypassSlotIndex(slot, type)
 
-      // No input types match - bypass not possible
       if (matchingIndex === -1) {
         console.warn(
           `[ExecutableNodeDTO.resolveOutput] No input types match type [${type}] for id [${this.id}] slot [${slot}]`,
@@ -331,7 +316,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return this._resolveSubgraphOutput(slot, type, visited)
 
     if (node.isVirtualNode) {
-      // Cross-graph virtual nodes (e.g. Set/Get) resolve their source directly.
       const virtualSource = this.node.resolveVirtualOutput?.(slot)
       if (virtualSource) {
         const inputNodeDto = [...this.nodesByExecutionId.values()].find(
@@ -364,7 +348,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         return inputNodeDto.resolveInput(virtualLink.target_slot, visited, type)
       }
 
-      // Virtual nodes without a matching input should be discarded.
       return
     }
 
@@ -375,24 +358,15 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }
   }
 
-  /**
-   * Finds the index of the input slot on this node that matches the given output {@link slot} index.
-   * Used when bypassing nodes.
-   * @param slot The output slot index on this node
-   * @param type The type of the final target input (so type list matches are accurate)
-   * @returns The index of the input slot on this node, otherwise `-1`.
-   */
   private _getBypassSlotIndex(slot: number, type: ISlotType) {
     const { inputs } = this
     const oppositeInput = inputs.at(slot)
     const outputType = this.node.outputs[slot].type
 
-    // Any type short circuit - match slot ID, fallback to first slot
     if (type === '*' || type === '') {
       return inputs.length > slot ? slot : 0
     }
 
-    // Prefer input with the same slot ID
     if (
       oppositeInput &&
       litegraph().isValidConnection(oppositeInput.type, outputType) &&
@@ -401,11 +375,9 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return slot
     }
 
-    // Preserve legacy behaviour; use exact match first.
     const exactMatch = inputs.findIndex((input) => input.type === type)
     if (exactMatch !== -1) return exactMatch
 
-    // Find first matching slot - prefer exact type
     return inputs.findIndex(
       (input) =>
         litegraph().isValidConnection(input.type, outputType) &&
@@ -413,12 +385,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     )
   }
 
-  /**
-   * Resolves the link inside a subgraph node, from the subgraph IO node to the node inside the subgraph.
-   * @param slot The slot index of the output on the subgraph node.
-   * @param visited A set of unique IDs to guard against infinite recursion. See {@link resolveInput}.
-   * @returns A DTO for the node, and the origin ID / slot index of the output.
-   */
   private _resolveSubgraphOutput(
     slot: number,
     type: ISlotType,

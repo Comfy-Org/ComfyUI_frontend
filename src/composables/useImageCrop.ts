@@ -37,14 +37,9 @@ const HANDLE_SIZE = 8
 const CORNER_HIT_SIZE = 16
 const CORNER_DOT_CLASS =
   "after:pointer-events-none after:absolute after:left-1/2 after:top-1/2 after:size-[9px] after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-white/80 after:content-['']"
-/** Minimum crop width/height in source image pixel space. */
 const MIN_CROP_SIZE = 16
 const CROP_BOX_BORDER = 1
 
-/**
- * Next `isLoading` when `imageUrl` transitions. `null` means do not change
- * `isLoading` (e.g. same URL).
- */
 export function imageCropLoadingAfterUrlChange(
   url: string | null,
   previous: string | null | undefined

@@ -707,8 +707,6 @@ describe('MembersPanelContent', () => {
       mockIsSalesManagedPlan.value = true
       renderComponent()
 
-      // The action lands on the enterprise page, never the team-plan
-      // request form the footer's Contact us uses.
       await userEvent.click(
         footerButton(/workspacePanel\.members\.contactSales/)
       )
@@ -721,9 +719,6 @@ describe('MembersPanelContent', () => {
     })
 
     it('keeps the regular footer while a cancellation is merely scheduled', () => {
-      // Cancel-scheduled maps to isPlanEnded false; the mapping itself is
-      // pinned in useMembersPanel.test.ts ('keeps a cancel-scheduled plan
-      // with live access un-ended') — this asserts the render consequence.
       mockIsPlanEnded.value = false
       renderComponent()
       expect(

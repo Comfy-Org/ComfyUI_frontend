@@ -1,15 +1,3 @@
-/**
- * PM-2037 / PM-1826 / PM-1668: an agent-built graph's run output must land on
- * the canvas node that produced it.
- *
- * The node ids here are not hand-typed: a real `insert_workflow` op goes
- * through comfy-multi-player's applier and the follower projection, so the
- * canvas carries whatever id format the pinned comfy-multi-player mints. The
- * `executed` frame then names each node the way the backend does: the prompt
- * key for a root node, `<host id>:<interior id>` for a subgraph interior
- * (ExecutableNodeDTO). Output delivery and lookup run through the real
- * nodeOutputStore, graph traversal and workflow store.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
@@ -86,7 +74,6 @@ function subgraphBlueprint(): InsertWorkflowOp['workflow'] {
   ) as InsertWorkflowOp['workflow']
 }
 
-/** Insert each workflow as its own `insert_workflow` op onto a live canvas. */
 function canvasFromInserts(
   ...workflows: InsertWorkflowOp['workflow'][]
 ): LGraph {

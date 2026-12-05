@@ -6,11 +6,6 @@ import type { BillingOperationTelemetryEvent } from '#/core/billing/operationLif
 import type { BillingTelemetryEvent } from './billingTelemetryEvent'
 import type { PaymentIntentSource } from './vocabulary'
 
-/**
- * The lifecycle's event onto the poller's `billing.operation.*` stages, so
- * both rails count in one funnel; only this rail sets `presentation` and
- * `resumed`. Friction inside the operation maps onto `billing.checkout.*`.
- */
 export function toBillingTelemetryEvent(
   event: BillingOperationTelemetryEvent,
   paymentIntentSource?: PaymentIntentSource

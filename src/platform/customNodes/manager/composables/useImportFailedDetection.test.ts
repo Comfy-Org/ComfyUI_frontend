@@ -118,7 +118,6 @@ describe('useImportFailedDetection', () => {
 
     expect(importFailed.value).toBe(true)
 
-    // Change packageId
     packageId.value = 'another-package'
     mockGetConflictsForPackageByID.mockReturnValue(undefined)
 

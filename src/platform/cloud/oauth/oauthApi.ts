@@ -10,22 +10,8 @@ import {
 
 import { isLoopbackHost } from '@/utils/hostWhitelist'
 
-// All OAuth calls are relative-URL (same-origin) on purpose. useSessionCookie
-// POSTs /api/auth/session through the Vite dev-server proxy (or the production
-// same-host ingress), so the Set-Cookie response lands on the FE origin. A
-// cross-origin fetch to a different cloud host wouldn't include that cookie,
-// so the consent challenge would 302 to login (and trip browser cross-origin
-// redirect rules to boot — the symptom looks like "CORS error" on a fetch
-// initiated from /oauth/authorize). The Vite proxy / production ingress is
-// the single point of routing.
-
 export type OAuthWorkspace = OAuthConsentChallengeWorkspace
 
-/**
- * The spec marks these required, but backends predating them omit them, so the
- * consent screen degrades instead of rejecting the challenge. Presence is all
- * that deviates — the field types still come from the generated contract.
- */
 type SurfacedOnlyByNewerBackends =
   | 'resource_display_name'
   | 'redirect_uri'
@@ -36,12 +22,6 @@ export type OAuthConsentChallenge = Omit<
   SurfacedOnlyByNewerBackends
 > &
   Partial<Pick<GeneratedOAuthConsentChallenge, SurfacedOnlyByNewerBackends>> & {
-    /**
-     * RFC 7591 application_type — "native" (CLI/desktop, loopback redirect)
-     * or "web" (HTTPS-hosted). Absent for legacy seeded clients. Used to render
-     * a Native / Web badge so users know what kind of app they're authorizing.
-     * Not in the spec yet.
-     */
     client_application_type?: 'native' | 'web'
     user_email?: string
     user_display_name?: string
@@ -99,21 +79,9 @@ export type OAuthConsentDecisionParams = {
   csrfToken: string
   decision: 'allow' | 'deny'
   workspaceId: string
-  /**
-   * The challenge's registered `redirect_uri`. When present, the
-   * post-consent navigation must match it (scheme, authority, path) —
-   * the server only appends `code`/`state` query params to the
-   * registered URI, so any other destination is rejected. When absent
-   * (challenges from backends that don't surface it yet), only http(s)
-   * redirects are navigable.
-   */
   expectedRedirectUri?: string
 }
 
-// Schemes that execute in our origin if navigated. Never navigable,
-// regardless of what the backend returns. Everything else is governed
-// by binding to the challenge's registered redirect_uri — no per-client
-// scheme knowledge lives in the frontend.
 const EXECUTABLE_SCHEMES: ReadonlySet<string> = new Set([
   'javascript:',
   'data:',
@@ -232,15 +200,6 @@ export async function submitOAuthConsentDecision({
     throw new Error('OAuth consent response did not include redirect_url')
   }
 
-  // Defense in depth at this sink. Two risks: schemes that execute in our
-  // origin (always rejected, below), and the OS routing the authorization
-  // code + state to whichever installed app claims an arbitrary custom
-  // scheme. For the latter we hold the navigation to the redirect the
-  // backend registered for THIS auth request (the challenge's
-  // redirect_uri): the server only ever appends code/state query params
-  // to the registered URI, so scheme, authority, and path must match
-  // exactly. No per-client scheme list lives in the frontend — new native
-  // clients need only their backend registration.
   const parseTarget = () => {
     try {
       return new URL(redirectUrl, globalThis.location.origin)
@@ -276,12 +235,8 @@ export async function submitOAuthConsentDecision({
       )
     }
   } else if (target.protocol !== 'http:' && target.protocol !== 'https:') {
-    // Challenges that don't surface redirect_uri can't be bound; hold the
-    // pre-existing http(s)-only line for them.
     throw new Error('OAuth consent redirect_url has an unsafe scheme')
   }
 
-  // Navigate the parsed URL, not the raw string, so the value validated
-  // above is byte-for-byte the value the browser receives.
   globalThis.location.href = target.href
 }

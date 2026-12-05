@@ -253,9 +253,6 @@ describe('DockedAgentPanel', () => {
   })
 
   it('resizes via pointer drag on the handle, clamped to the width bounds', async () => {
-    // Wide enough that the upper bound is the panel max, not the viewport.
-    // Restored below: leaving it set makes every later test in this file
-    // depend on execution order.
     const realInnerWidth = window.innerWidth
     onTestFinished(() => {
       window.innerWidth = realInnerWidth

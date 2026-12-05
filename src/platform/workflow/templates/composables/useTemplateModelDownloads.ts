@@ -35,7 +35,6 @@ export function toTemplateModelDownloadState(
   }
 }
 
-/** Template model downloads, shared with the Errors tab wherever the host reports progress. */
 export function useTemplateModelDownloads(
   options: Parameters<typeof useTemplateModelRowDownloads>[0],
   missingModels: readonly ModelFile[] = []

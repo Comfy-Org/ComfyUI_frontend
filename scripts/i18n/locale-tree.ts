@@ -191,8 +191,6 @@ export function rebuildLocale(
   omitted: ReadonlySet<string> = new Set()
 ): LocaleObject {
   function rebuildObject(node: LocaleObject, parent: string[]): LocaleObject {
-    // Object.fromEntries defines own data properties, so keys like __proto__
-    // survive instead of invoking the prototype setter
     return Object.fromEntries(
       Object.keys(node)
         .sort()

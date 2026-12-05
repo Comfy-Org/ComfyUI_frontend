@@ -9,10 +9,6 @@ import { useDialogStore } from '@/stores/dialogStore'
 import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
 import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-/**
- * showTopUpCreditsDialog routes the paired server capabilities to purchase,
- * subscription, or read-only contact-admin UI.
- */
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -97,8 +93,6 @@ describe('showTopUpCreditsDialog', () => {
 
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.key).toBe('insufficient-credits-member')
-    // The member notice draws its own header + close button, so it must open
-    // headless or Reka wraps it in duplicate chrome.
     expect(args.dialogComponentProps?.headless).toBe(true)
 
     const props = args.props

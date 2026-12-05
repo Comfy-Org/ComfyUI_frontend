@@ -30,13 +30,11 @@ function getBareClassName(node: LGraphNode): string {
   return ctor.name ?? 'unknown'
 }
 
-/** Call at the start of a top-level `LGraph.configure()`. Reentrant-safe for nested subgraph configures. */
 export function beginNamedValuesShadowDiffLoad(): void {
   if (loadDepth === 0) aggregation = createAggregation()
   loadDepth++
 }
 
-/** Call in the matching `finally` of `LGraph.configure()`. Emits the sampled summary once the outermost call returns. */
 export function endNamedValuesShadowDiffLoad(): void {
   loadDepth--
   if (loadDepth > 0) return

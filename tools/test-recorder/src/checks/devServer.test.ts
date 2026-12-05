@@ -44,8 +44,6 @@ describe('checkDevServer', () => {
     expect((await checkDevServer()).ok).toBe(true)
   })
 
-  // Vite answers 403 for /@fs paths outside its own root, which is how a
-  // server started from another worktree is caught.
   it('fails when the server belongs to a different checkout', async () => {
     stubFetch((url) =>
       url.includes('/@fs')

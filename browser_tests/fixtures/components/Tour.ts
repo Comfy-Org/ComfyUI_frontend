@@ -4,17 +4,14 @@ import { TOUR_SEEN_SETTING } from '@/platform/onboarding/onboardingTours'
 
 export type CoachTour = 'appMode'
 
-/** Accessible name of each tour's in-app replay (help) button. */
 const TOUR_REPLAY_BUTTONS: Record<CoachTour, string> = {
   appMode: 'Take a tour of App Mode'
 }
 
-/** Coach-mark overlay (src/platform/onboarding/TourOverlay.vue). */
 export class OnboardingCoachmarks {
   public readonly landing: Locator
   public readonly landingStartButton: Locator
   public readonly landingSkipButton: Locator
-  /** The current spotlight step card (the dialog carrying a "Step N of M" label). */
   public readonly spotlight: Locator
   public readonly card: Locator
   public readonly cardNextButton: Locator
@@ -35,20 +32,14 @@ export class OnboardingCoachmarks {
     this.cardDoneButton = this.card.getByRole('button', { name: 'Done' })
   }
 
-  /** The tour's in-app help button, which replays it past the seen-flag. */
   replayButton(tour: CoachTour): Locator {
     return this.page.getByRole('button', { name: TOUR_REPLAY_BUTTONS[tour] })
   }
 
-  /** The spotlight card while it is showing the given step number. */
   cardForStep(step: number): Locator {
     return this.card.filter({ hasText: new RegExp(`Step ${step} of `) })
   }
 
-  /**
-   * Clears the pre-seeded seen-flag (so dismissal assertions observe it being
-   * set again) and clicks the tour's replay button, which must be mounted.
-   */
   async startTour(tour: CoachTour) {
     await this.clearSeen()
     await this.replayButton(tour).click()
@@ -61,7 +52,6 @@ export class OnboardingCoachmarks {
     )
   }
 
-  /** An element a tour points at, by its `data-coach-id` anchor. */
   coachAnchor(id: string): Locator {
     return this.page.locator(`[data-coach-id="${id}"]`)
   }

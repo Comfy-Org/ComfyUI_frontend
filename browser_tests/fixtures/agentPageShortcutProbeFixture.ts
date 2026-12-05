@@ -11,11 +11,9 @@ interface ProbeWindow {
   pageShortcutProbe: ProbeState
 }
 
-/** Records Enter chords that reach window-level keydown listeners, and run requests. */
 export class PageShortcutProbe {
   constructor(private readonly page: Page) {}
 
-  /** Call once the app has loaded: the run-request count reads `window.app`. */
   async install(): Promise<void> {
     await this.page.evaluate(() => {
       const state: ProbeState = { entersAtPage: [], runRequests: 0 }
@@ -41,7 +39,6 @@ export class PageShortcutProbe {
     })
   }
 
-  /** Enter chords that reached the page shortcuts since the last `clear()`. */
   entersAtPage(): Promise<string[]> {
     return this.page.evaluate(
       () => (window as unknown as ProbeWindow).pageShortcutProbe.entersAtPage

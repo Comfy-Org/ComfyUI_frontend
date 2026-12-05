@@ -14,9 +14,6 @@ import type { PromptError } from '@comfyorg/api-client/types'
 import type { RuntimeErrorInfo } from './runtimeErrorMatcher'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 
-// Account preconditions are gating states (sign-in, subscription, credits) that
-// must open their own modal instead of surfacing as a workflow error. They are
-// excluded from the error panel and the error count.
 export type AccountPrecondition =
   | 'sign_in'
   | 'subscription'
@@ -46,8 +43,6 @@ export function isAccountPreconditionCatalogId(
   return preconditionForCatalogId(catalogId) !== undefined
 }
 
-// Classifies a single runtime error payload into the account precondition it
-// represents, or `undefined` when it is an ordinary workflow error.
 export function resolveAccountPrecondition(
   info: RuntimeErrorInfo
 ): AccountPrecondition | undefined {
@@ -60,7 +55,6 @@ export function resolveAccountPrecondition(
   return preconditionForCatalogId(match?.catalogId)
 }
 
-/** Cloud's run refusal says the account holds credits a plan would unlock. */
 export function promptErrorHasLockedCredits(error: unknown): boolean {
   return (
     error !== null &&
@@ -70,7 +64,6 @@ export function promptErrorHasLockedCredits(error: unknown): boolean {
   )
 }
 
-/** Cloud's run refusal says free runs were withheld because the session did not sign in with Google. */
 export function promptErrorNeedsGoogleSignIn(error: unknown): boolean {
   return (
     error !== null &&
@@ -119,7 +112,6 @@ function servedRefusal(error: unknown): PromptRefusal | undefined {
   return reason === undefined ? undefined : REFUSAL_BY_REASON.get(reason)
 }
 
-/** The account precondition named by the `reason` Cloud serves on a run refusal. */
 export function promptRefusalPrecondition(
   error: unknown
 ): AccountPrecondition | undefined {
@@ -127,7 +119,6 @@ export function promptRefusalPrecondition(
   return refusal && 'precondition' in refusal ? refusal.precondition : undefined
 }
 
-/** The i18n key of the sentence for the `reason` Cloud serves on a run it blocks. */
 export function promptRefusalMessageKey(error: unknown): string | undefined {
   const refusal = servedRefusal(error)
   return refusal && 'messageKey' in refusal ? refusal.messageKey : undefined
@@ -168,7 +159,6 @@ function budgetResetsAt(response: Record<string, unknown>): string | undefined {
     : undefined
 }
 
-/** The run refusal Cloud served; a hard cap names its cap in `denied_reason` once budget caps are read. */
 export function servedRunRefusal(
   response: unknown,
   { readsBudgetCaps }: { readsBudgetCaps: boolean }
@@ -212,7 +202,6 @@ function budgetAmounts(budget: unknown): BudgetAmounts | undefined {
     : undefined
 }
 
-/** A hard-cap refusal as Cloud serves it to a workspace Owner: only when the budget carries its credit amounts. */
 export function ownerBudgetRefusal(
   response: unknown
 ): OwnerBudgetRefusal | undefined {
@@ -236,7 +225,6 @@ export function ownerBudgetRefusal(
   }
 }
 
-/** The `denied_reason` of a hard-cap refusal Cloud served, and whether its budget names a reset date. */
 export function servedBudgetCapRefusal(
   response: unknown
 ): { reason: BudgetCapDeniedReason; hasResetDate: boolean } | undefined {
@@ -250,7 +238,6 @@ export function servedBudgetCapRefusal(
   )
 }
 
-/** Cloud refused the run because it could not check a hard budget, not because one is used up. */
 export function isBudgetCheckUnavailable(response: unknown): boolean {
   return (
     isPlainObject(response) &&
@@ -258,7 +245,6 @@ export function isBudgetCheckUnavailable(response: unknown): boolean {
   )
 }
 
-/** Seconds to wait before trying again, from a `Retry-After` header given in seconds or as an HTTP date. */
 export function retryAfterSeconds(
   retryAfter: string | undefined,
   now: number = Date.now()
@@ -281,7 +267,6 @@ function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
     : { budget_cap: scope }
 }
 
-/** The sentence for a hard-cap refusal read from `denied_reason`, and the reset date it names. */
 export function budgetCapRefusalMessage(
   error: unknown
 ): { key: string; resetsAt?: string } | undefined {
@@ -294,7 +279,6 @@ export function budgetCapRefusalMessage(
     : { key: base, resetsAt: refusal.budget_resets_at }
 }
 
-/** Carries the `reason` and hard-cap facts Cloud serves on a run refusal onto the prompt error. */
 export function withRefusalReason(
   promptError: PromptError,
   served: unknown

@@ -281,7 +281,6 @@ describe('ComboWidget', () => {
         node
       )
 
-      // Function values are legacy - should be permissive (return false)
       expect(widget.canIncrement()).toBe(false)
       expect(widget.canDecrement()).toBe(false)
     })
@@ -436,7 +435,7 @@ describe('ComboWidget', () => {
         node,
         canvas: mockCanvas
       })
-      expect(mockCanvas.last_mouseclick).toBe(0) // Avoid double click event
+      expect(mockCanvas.last_mouseclick).toBe(0)
     })
 
     it('should decrement value to previous in list', () => {
@@ -477,7 +476,6 @@ describe('ComboWidget', () => {
       const setValueSpy = vi.spyOn(widget, 'setValue')
       widget.incrementValue({ e: mockEvent, node, canvas: mockCanvas })
 
-      // Should stay at 'slow' (last value)
       expect(setValueSpy).toHaveBeenCalledWith('slow', {
         e: mockEvent,
         node,
@@ -500,7 +498,6 @@ describe('ComboWidget', () => {
       const setValueSpy = vi.spyOn(widget, 'setValue')
       widget.decrementValue({ e: mockEvent, node, canvas: mockCanvas })
 
-      // Should stay at 'fast' (first value)
       expect(setValueSpy).toHaveBeenCalledWith('fast', {
         e: mockEvent,
         node,
@@ -528,7 +525,6 @@ describe('ComboWidget', () => {
       const setValueSpy = vi.spyOn(widget, 'setValue')
       widget.incrementValue({ e: mockEvent, node, canvas: mockCanvas })
 
-      // For object values, setValue receives the index
       expect(setValueSpy).toHaveBeenCalledWith(1, {
         e: mockEvent,
         node,
@@ -586,7 +582,7 @@ describe('ComboWidget', () => {
         ds: { scale: 1 },
         last_mouseclick: 0
       } as LGraphCanvasType
-      const mockEvent = { canvasX: 60 } as CanvasPointerEvent // 60 - 50 = 10 < 40 (left arrow)
+      const mockEvent = { canvasX: 60 } as CanvasPointerEvent
       node.pos = [50, 50]
 
       const decrementSpy = vi.spyOn(widget, 'decrementValue')
@@ -687,7 +683,6 @@ describe('ComboWidget', () => {
 
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-      // Should show the display values (values), not keys
       expect(mockContextMenu).toHaveBeenCalledWith(
         ['High Quality', 'Medium Quality', 'Low Quality'],
         expect.objectContaining({
@@ -726,7 +721,6 @@ describe('ComboWidget', () => {
       const setValueSpy = vi.spyOn(widget, 'setValue')
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-      // Simulate selecting 'slow' from dropdown
       capturedCallback?.('slow')
 
       expect(setValueSpy).toHaveBeenCalledWith('slow', {
@@ -807,7 +801,6 @@ describe('ComboWidget', () => {
       const setValueSpy = vi.spyOn(widget, 'setValue')
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-      // Simulate selecting 'Medium Quality' (index 1) from dropdown
       capturedCallback?.('Medium Quality')
 
       expect(setValueSpy).toHaveBeenCalledWith(1, {
@@ -842,7 +835,7 @@ describe('ComboWidget', () => {
       expect(mockContextMenu).toHaveBeenCalledWith(
         expect.any(Array),
         expect.objectContaining({
-          scale: 1 // Math.max(1, 0.5) = 1
+          scale: 1
         })
       )
     })
@@ -1014,7 +1007,6 @@ describe('ComboWidget', () => {
           node
         )
 
-        // getOptionLabel should take precedence over object value mapping
         expect(widget._displayValue).toBe('Label: hq')
         expect(mockGetOptionLabel).toHaveBeenCalledWith('hq')
       })
@@ -1093,7 +1085,6 @@ describe('ComboWidget', () => {
         > as typeof LiteGraph.ContextMenu
         widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-        // Should show formatted labels in dropdown
         expect(mockContextMenu).toHaveBeenCalledWith(
           [],
           expect.objectContaining({
@@ -1159,10 +1150,8 @@ describe('ComboWidget', () => {
         const setValueSpy = vi.spyOn(widget, 'setValue')
         widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-        // Simulate selecting second item (Mountain Vista.jpg -> HASH_FILENAME_2)
         capturedCallback?.(HASH_FILENAME_2)
 
-        // Should set the actual hash value, not the formatted label
         expect(setValueSpy).toHaveBeenCalledWith(HASH_FILENAME_2, {
           e: mockEvent,
           node,
@@ -1225,7 +1214,7 @@ describe('ComboWidget', () => {
         const mockGetOptionLabel = vi
           .fn()
           .mockReturnValueOnce('sunset.png')
-          .mockReturnValueOnce('sunset.png') // Same label, different values
+          .mockReturnValueOnce('sunset.png')
           .mockReturnValueOnce('mountain.png')
 
         const hash1 = HASH_FILENAME
@@ -1264,7 +1253,6 @@ describe('ComboWidget', () => {
 
         widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-        // Should use addItem API with separate name/value
         expect(mockAddItem).toHaveBeenCalledWith(
           'sunset.png',
           hash1,
@@ -1292,10 +1280,8 @@ describe('ComboWidget', () => {
 
         const setValueSpy = vi.spyOn(widget, 'setValue')
 
-        // Simulate selecting the SECOND "sunset.png" (should pass hash2 directly)
         capturedCallback?.(hash2)
 
-        // Should set hash2, not hash1 (fixes duplicate name bug)
         expect(setValueSpy).toHaveBeenCalledWith(hash2, {
           e: mockEvent,
           node,
@@ -1340,7 +1326,6 @@ describe('ComboWidget', () => {
 
         widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-        // Should show formatted label for first, fallback to hash for second
         expect(mockAddItem).toHaveBeenCalledWith(
           'Beautiful Sunset.png',
           HASH_FILENAME,
@@ -1387,7 +1372,6 @@ describe('ComboWidget', () => {
 
         widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-        // Should show hash filenames directly (no formatting)
         expect(mockContextMenu).toHaveBeenCalledWith(
           [HASH_FILENAME, HASH_FILENAME_2],
           expect.objectContaining({
@@ -1421,7 +1405,7 @@ describe('ComboWidget', () => {
         createMockWidgetConfig({
           name: 'mode',
           value: 'test',
-          // @ts-expect-error - Testing with intentionally invalid null value
+          // @ts-expect-error
           options: { values: null }
         }),
         node
@@ -1455,7 +1439,6 @@ describe('ComboWidget', () => {
       const setValueSpy = vi.spyOn(widget, 'setValue')
       widget.incrementValue({ e: mockEvent, node, canvas: mockCanvas })
 
-      // When value not found (indexOf returns -1), -1 + 1 = 0, clamped to 0
       expect(setValueSpy).toHaveBeenCalledWith('fast', {
         e: mockEvent,
         node,

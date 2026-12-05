@@ -51,7 +51,6 @@ const meta: Meta<typeof MediaAssetCard> = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// Public sample media URLs
 const SAMPLE_MEDIA = {
   image1: 'https://i.imgur.com/OB0y6MR.jpg',
   image2: 'https://i.imgur.com/CzXTtJV.jpg',

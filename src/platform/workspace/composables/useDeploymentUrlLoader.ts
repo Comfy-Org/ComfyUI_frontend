@@ -24,18 +24,12 @@ const SWITCH_KEY = WORKSPACE_STORAGE_KEYS.DEPLOYMENT_LINK_SWITCH
 
 const COMFY_CLOUD_LINK_VALUE = 'standard'
 
-/**
- * One usable value: a non-empty string. Null for absent, empty, a bare
- * `?deployment` (null), and a repeated value (an array, or the stash's `,`
- * join of one), so a link that names two deployments picks neither.
- */
 function readLinkValue(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const value = raw.trim()
   return value && !value.includes(',') ? value : null
 }
 
-/** The link's query: the URL's, plus what the sign-in redirect stashed. */
 function linkQuery(routeQuery: LocationQueryRaw): LocationQueryRaw {
   hydratePreservedQuery(WORKSPACE_NAMESPACE)
   hydratePreservedQuery(DEPLOYMENT_NAMESPACE)
@@ -47,11 +41,6 @@ function linkQuery(routeQuery: LocationQueryRaw): LocationQueryRaw {
   )
 }
 
-/**
- * The workspace this page switched to for a deployment link, taken once: the
- * next boot reads and drops it, so a switch that did not land is never tried
- * again.
- */
 function takeSwitchTarget(): string | null {
   const id = safeSessionStorage.getItem(SWITCH_KEY)
   if (!safeSessionStorage.remove(SWITCH_KEY).ok) return null
@@ -69,10 +58,6 @@ function setSwitchTarget(workspaceId: string | null): boolean {
   )
 }
 
-/**
- * Opens the deployment, or Comfy Cloud for `standard`, that a
- * `?workspace=<id>&deployment=<id>` link names.
- */
 export function useDeploymentUrlLoader() {
   const route = useRoute()
   const router = useRouter()
@@ -85,9 +70,6 @@ export function useDeploymentUrlLoader() {
   )
   const pickStore = useDeploymentPickStore()
 
-  /** Strips the given params, keeping the rest, and clears their stashes.
-   * Must complete before a pick reloads the page, or the reload would run
-   * the link again. */
   async function stripParams(
     query: LocationQueryRaw,
     keys: ('workspace' | 'deployment')[]
@@ -117,16 +99,11 @@ export function useDeploymentUrlLoader() {
     )
   }
 
-  /**
-   * In another workspace: switch there, keeping the link for the boot after
-   * the switch's reload. Returns `true` when that reload is in flight.
-   */
   async function openWorkspace(
     query: LocationQueryRaw,
     workspaceId: string,
     switchedTo: string | null
   ): Promise<boolean> {
-    // A switch this link already made did not land: never reload again.
     if (switchedTo !== workspaceId && setSwitchTarget(workspaceId)) {
       if (await switchWorkspace(workspaceId)) return true
       setSwitchTarget(null)
@@ -156,10 +133,6 @@ export function useDeploymentUrlLoader() {
     return outcome.kind === 'picked'
   }
 
-  /**
-   * Reads the link and acts on it. Returns `true` when a reload is in flight
-   * (a workspace switch or a pick), so the caller stops running loaders.
-   */
   async function loadDeploymentFromUrl(): Promise<boolean> {
     const query = linkQuery(route.query)
     const switchedTo = takeSwitchTarget()
@@ -167,7 +140,6 @@ export function useDeploymentUrlLoader() {
 
     const workspaceId = readLinkValue(query.workspace)
     const deploymentId = readLinkValue(query.deployment)
-    // `workspace` stays for its own loader, which opens the workspace alone.
     if (!workspaceId || !deploymentId || isApiKeyLogin.value) {
       await stripParams(query, ['deployment'])
       return false

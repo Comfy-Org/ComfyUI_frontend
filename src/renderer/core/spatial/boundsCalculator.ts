@@ -6,9 +6,6 @@ import { calculatePositionExtents } from '@/utils/positionBounds'
 
 export type { PositionedRect as PositionedNode } from '@comfyorg/shared-frontend-utils/geometry'
 
-/**
- * Calculate the spatial bounding box of positioned nodes
- */
 export function calculateNodeBounds(
   nodes: PositionedNode[]
 ): SpatialBounds | null {
@@ -26,9 +23,6 @@ export function calculateNodeBounds(
   }
 }
 
-/**
- * Enforce minimum viewport dimensions for better visualization
- */
 export function enforceMinimumBounds(
   bounds: SpatialBounds,
   minWidth: number = 2500,
@@ -53,9 +47,6 @@ export function enforceMinimumBounds(
   return { minX, minY, maxX, maxY, width, height }
 }
 
-/**
- * Calculate the scale factor to fit bounds within a viewport
- */
 export function calculateMinimapScale(
   bounds: SpatialBounds,
   viewportWidth: number,

@@ -70,10 +70,6 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   clearLegacyAgentStorage()
 
-  // The server owns thread titles but has no rename endpoint yet (BE-3130),
-  // so renames live in a local overlay applied over the server titles. Deletes
-  // go to the server; the local tombstone set only hides chats the server
-  // could not delete for this browser (no endpoint yet, or already gone).
   const customTitles = useSafeLocalStorage<Partial<Record<string, string>>>(
     StorageKeys.agentChatTitles(workspaceId),
     {}

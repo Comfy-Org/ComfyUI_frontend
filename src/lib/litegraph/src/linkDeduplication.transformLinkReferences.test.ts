@@ -8,26 +8,6 @@ import type {
   SerialisableGraph
 } from '@comfyorg/graph-model/serialisation'
 
-/**
- * Parametrized coverage for the id-rewrite that `normalizeConfiguredTopology`
- * performs (via `remapLinkReferences`) across every serialized
- * reference-location kind: node `input.link`, node `output.links`, subgraph
- * boundary `linkIds`, reroute `linkIds`, and `linkExtensions`. Each location
- * is exercised under both drop modes:
- *
- * - "replace": the two links at the contested target share an origin, so the
- *   duplicate is a redundant same-origin copy. Its id is remapped to the
- *   survivor's id everywhere it is referenced.
- * - "remove": the two links at the contested target have different origins,
- *   so the loser names a connection the file recorded that must not survive.
- *   Its id is still remapped away (to the winner's id) rather than left
- *   dangling, so every other reference collapses onto the surviving link.
- *
- * A location handled in only one call site inside `remapLinkReferences` (or
- * omitted) leaves a stale id behind after either mode and fails the
- * corresponding case here.
- */
-
 type Graph = SerialisableGraph & Partial<ExportedSubgraph>
 type Mode = 'replace' | 'remove'
 
@@ -36,7 +16,6 @@ const TARGET_ID = 3
 const SURVIVOR_LINK_ID = 1
 const DUPLICATE_LINK_ID = 2
 
-/** Origin node id for the duplicate link: same node in "replace", a different node in "remove". */
 function duplicateOriginId(mode: Mode): number {
   return mode === 'replace' ? SURVIVOR_ORIGIN_ID : 2
 }
@@ -65,20 +44,12 @@ function targetNode() {
     flags: {},
     order: 2,
     mode: 0,
-    // The input references the survivor link, so a different-origin
-    // duplicate at the same slot is the one dropped, not the survivor.
     inputs: [{ name: 'in', type: 'number', link: SURVIVOR_LINK_ID }],
     outputs: [],
     properties: {}
   }
 }
 
-/**
- * Builds a graph with two links contending for the same target slot: the
- * survivor (from `SURVIVOR_ORIGIN_ID`) and a duplicate whose origin depends
- * on `mode`. `attachExtraLocation` additionally references the duplicate's
- * id through the reference-location kind under test.
- */
 function buildGraph(
   mode: Mode,
   attachExtraLocation: (graph: Graph, originId: number) => void
@@ -135,13 +106,6 @@ const locations: LocationCase[] = [
   {
     name: 'node input.link',
     attach: (graph, originId) => {
-      // Only override in "replace" mode (survivor and duplicate share an
-      // origin): there, links[] order — not which id input.link names —
-      // decides the survivor, so pointing the input at the duplicate still
-      // exercises a genuine remap. In "remove" mode, referencing the
-      // duplicate instead of the survivor would flip which link wins under
-      // remapLinkReferences' referencedInputLinks swap, changing what the
-      // fixture is testing.
       if (originId === SURVIVOR_ORIGIN_ID) {
         graph.nodes!.find((n) => n.id === TARGET_ID)!.inputs![0].link =
           DUPLICATE_LINK_ID

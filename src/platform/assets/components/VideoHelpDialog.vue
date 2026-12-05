@@ -54,10 +54,6 @@ const { videoUrl, ariaLabel = 'Help video' } = defineProps<{
   ariaLabel?: string
 }>()
 
-// The dialog mounts inside other dialogs (e.g. UploadModelFooter inside an
-// asset modal). Reka's Escape handling bubbles to the parent dialog and would
-// close it as well. Stop propagation so only this dialog closes, and prevent
-// Reka's default auto-dismiss so the close path stays solely under the model.
 function onEscapeKeyDown(event: KeyboardEvent) {
   event.preventDefault()
   event.stopPropagation()

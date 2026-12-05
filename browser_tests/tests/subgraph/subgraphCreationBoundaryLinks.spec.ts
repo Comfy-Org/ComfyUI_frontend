@@ -26,9 +26,6 @@ test(
     await test.step('Select both nodes in the default workflow', async () => {
       await comfyPage.workflow.loadWorkflow('default')
 
-      // VAE Decode sits past the right edge of the 1280px canvas at the default
-      // view, so clicking its title silently misses and the selection is left
-      // holding KSampler alone.
       await comfyPage.command.executeCommand('Comfy.Canvas.FitView')
       const vaeDecode = await comfyPage.vueNodes.getFixtureByTitle('VAE Decode')
       await expect(vaeDecode.header).toBeInViewport({ ratio: 1 })

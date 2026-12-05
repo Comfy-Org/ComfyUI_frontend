@@ -18,9 +18,6 @@ interface ToggleSwitchOptions {
   }) => void
 }
 
-/**
- * Creates a toggle switch element
- */
 export function toggleSwitch(
   name: string,
   items: (string | ToggleSwitchItem)[],

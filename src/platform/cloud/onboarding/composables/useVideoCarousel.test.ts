@@ -9,10 +9,6 @@ const FALLBACK_MS = 6000
 
 type Carousel = ReturnType<typeof useVideoCarousel>
 
-/**
- * happy-dom implements play/pause/currentTime but leaves `duration` a read-only
- * NaN, so only that one property is patched onto a real media element.
- */
 function createVideo(duration = 10) {
   const el = document.createElement('video')
   Object.defineProperty(el, 'duration', { value: duration, configurable: true })

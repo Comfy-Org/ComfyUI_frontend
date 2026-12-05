@@ -12,9 +12,6 @@ const STORAGE_KEY = 'Comfy.Manager.UI.State'
 let writeFailureReported = false
 
 export const useManagerStatePersistence = () => {
-  /**
-   * Load the UI state from localStorage.
-   */
   const loadStoredState = (): ManagerState => {
     try {
       const stored = safeLocalStorage.getItem(STORAGE_KEY)
@@ -32,9 +29,6 @@ export const useManagerStatePersistence = () => {
     }
   }
 
-  /**
-   * Persist the UI state to localStorage.
-   */
   const persistState = (state: ManagerState) => {
     const outcome = safeLocalStorage.write(STORAGE_KEY, JSON.stringify(state))
     if (outcome.result !== 'failed' || writeFailureReported) return
@@ -51,9 +45,6 @@ export const useManagerStatePersistence = () => {
     })
   }
 
-  /**
-   * Reset the UI state to the default values.
-   */
   const reset = () => {
     persistState({
       selectedTabId: ManagerTab.All,

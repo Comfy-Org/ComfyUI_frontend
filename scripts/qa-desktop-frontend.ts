@@ -1,17 +1,3 @@
-/**
- * Points a Comfy Desktop local install at a frontend PR's CI build, so QA can
- * test a fix as soon as its PR builds. Needs the GitHub CLI (`gh auth login`).
- *
- *   pnpm qa:desktop-frontend use <pr-number|branch> [--env staging|testcloud] [--install <id|name>] [--dev]
- *   pnpm qa:desktop-frontend reset [--install <id|name>] [--dev]
- *   pnpm qa:desktop-frontend list [--dev]
- *   pnpm qa:desktop-frontend id [--dev]   (installation id for the ops-flag allowlist)
- *
- * Quit the install in Desktop before `use`/`reset`; launch it again afterwards.
- * Without `--env`, `use` loads the commit's CI build. With `--env`, it builds the
- * commit locally against that one backend and points the install's API there.
- * `--dev` targets a Desktop dev build (`comfyui-desktop-2`) instead of the app.
- */
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
@@ -40,8 +26,6 @@ import {
 
 const REPO = 'Comfy-Org/ComfyUI_frontend'
 const WORKFLOW = 'ci-tests-e2e.yaml'
-// Desktop 2.0 local installs run the localhost build; `frontend-dist-desktop`
-// is the legacy Desktop v1 distribution.
 const ARTIFACT = 'frontend-dist'
 
 function gh(args: string[]): string {
@@ -137,7 +121,6 @@ function run(cmd: string, args: string[], cwd: string, env?: object): void {
   })
 }
 
-/** Builds `sha` in a throwaway worktree, configured for `env`. */
 function buildForEnv(sha: string, label: string, env: QaEnv): string {
   const dir = frontendDir(`${label}-${sha.slice(0, 7)}-${env.name}`)
   if (existsSync(join(dir, 'index.html'))) return dir
@@ -172,7 +155,6 @@ function readInstallations(file: string): Installation[] {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-/** Backs the file up, then replaces it atomically so Desktop never reads half of it. */
 function save(file: string, installs: Installation[]): void {
   writeFileSync(`${file}.qa-backup`, readFileSync(file))
   const tmp = `${file}.qa-tmp`

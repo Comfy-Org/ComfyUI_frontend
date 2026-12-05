@@ -76,10 +76,6 @@ async function collectPages(
   return { ok: true, ...completed() }
 }
 
-/**
- * Resumes the given held jobs, or with no ids every held job the caller may
- * resume, following `next_cursor` while `more_held`.
- */
 export function resumeHeldJobs(
   fetchApi: FetchApi,
   jobIds?: string[]

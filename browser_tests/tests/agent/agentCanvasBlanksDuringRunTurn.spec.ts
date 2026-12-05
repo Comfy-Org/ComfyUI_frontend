@@ -29,38 +29,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 
-/**
- * Regression coverage for the Jo Zhang / PM-1406-shaped report (nightly,
- * 2026-09-20): asking the in-app agent to run the workflow on the canvas made
- * the canvas go fully blank the moment the agent started working, for the
- * whole run, with every node reappearing at once once the run finished.
- *
- * Two mechanisms combined to produce exactly that timeline:
- *
- * 1. A `doc_reset` (or `follower_replaced`) frame used to sweep every live
- *    node off the canvas synchronously, before any replacement content
- *    existed. Which backend path emits a reset for a plain, edit-free "run
- *    the workflow" turn was never confirmed; this suite injects one
- *    explicitly. A reset now only arms the next frame to replace the graph
- *    (`AgentCrdtProjection.replaceOnNextFrame`), so the nodes the user is
- *    looking at stay put until the new lineage's first frame lands.
- * 2. The resubscribe that follows a reset can be acknowledged
- *    (`doc_subscribed: {ok: true}`) WITHOUT its catch-up `doc_update` frame.
- *    The bug report's own debug log shows this anomaly for real. Recovery
- *    used to wait for the passive 30-second stale probe (`STALE_AFTER_MS`);
- *    a confirmed subscribe without content now also arms the active
- *    `SUBSCRIBE_CATCHUP_GRACE_MS` probe.
- *
- * Three tests share the drive-to-doc-reset arrange step below. The host
- * doc gains a third node right after the reset, so a canvas that shows it
- * proves the new lineage's catch-up was applied rather than the old nodes
- * merely surviving. The first test holds a PERMANENTLY dropped catch-up
- * through a whole run and checks the two nodes never leave the canvas; the
- * second lets the passive stale probe deliver the new lineage; the third
- * proves the PM-1406 fix: a TRANSIENT (one-off) dropped catch-up recovers via
- * the active probe well inside the run's own duration.
- */
-
 const WORKFLOW_ID = 'b7e2f1a4-9c3d-4e5f-8a6b-1d2c3e4f5a6b'
 const THREAD_ID = 'd4c5b6a7-8e9f-4a1b-9c2d-3e4f5a6b7c8d'
 const MESSAGE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5e'
@@ -103,27 +71,12 @@ const SEED: WorkflowJSON = {
 
 const SEND_LABEL = enMessages.agent.send
 
-/**
- * The node carries a stamp written before the reset, on an attribute Vue does
- * not manage, so only a fresh element loses it. Both checks below read it;
- * they differ in WHEN, which is the whole point.
- *
- * Right after the reset: proves the reset alone did not tear the node down.
- */
 async function expectNodeSurvivedReset(page: Page): Promise<void> {
   await expect(
     page.locator('[data-node-id="1"][data-identity-probe="before-reset"]')
   ).toBeVisible()
 }
 
-/**
- * After the replacement content has actually landed: this is the one that
- * exercises `GraphCanvas`'s own `:key="nodeData.id"`. Re-keying the list by
- * anything unstable remounts every node when the new lineage is applied,
- * which restarts media playback (PM-1790) while every visibility assertion in
- * this repo still passes. Only reachable on the recovery paths -- the
- * no-catch-up case never replaces the graph, so it has nothing to re-render.
- */
 async function expectNodeSurvivedReplacement(page: Page): Promise<void> {
   await expect(
     page.locator('[data-node-id="1"][data-identity-probe="before-reset"]')
@@ -316,23 +269,10 @@ async function driveThroughDocReset(
   return { vueNodes, send }
 }
 
-/**
- * Drives a plain "run the workflow" turn through a mid-turn `doc_reset` whose
- * resubscribe's catch-up is silently dropped (the bug report's own debug-log
- * anomaly) FOR EVERY resubscribe that follows, up through the agent
- * reporting the turn done -- the point where only the passive 30s stale-probe
- * can force a real resubscribe. Installs and advances `page.clock` by the
- * run's own duration (15386ms, from the bug report's tool-call trace) so both
- * callers can pick up the clock exactly where the run left it.
- */
 async function driveRunTurnThroughRun(page: Page): Promise<{
   vueNodes: VueNodeHelpers
   setDropCatchUp: (value: boolean) => void
 }> {
-  // Toggled to simulate the exact anomaly in the bug report's own debug log:
-  // a `doc_subscribed:ok` that is not followed by its catch-up `doc_update`.
-  // Callers flip this back to false to let the passive stale-probe's
-  // resubscribe actually deliver content.
   let dropCatchUp = true
   const { vueNodes, send } = await driveThroughDocReset(page, () => dropCatchUp)
 
@@ -348,9 +288,6 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
     }
   })
 
-  // The run itself is healthy throughout -- wait_for_job takes the 15386ms
-  // the bug report's own tool-call trace recorded -- while the resubscribe's
-  // ack carried no content.
   await page.clock.install()
   await page.clock.fastForward(15_386)
   send({
@@ -395,18 +332,6 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
   }
 }
 
-/**
- * PM-1406 flip proof: drives the same run turn through the same mid-turn
- * `doc_reset`, but the anomaly this time is TRANSIENT -- only the very first
- * resubscribe that follows the reset has its catch-up withheld, exactly as a
- * real backend that would satisfy the next retry attempt. Under the old
- * passive-only recovery this would still cost the full `STALE_AFTER_MS`
- * heartbeat, because nothing but that heartbeat ever issues a second
- * resubscribe. Under the fix, `onSubscribeConfirmed` arms the
- * `SUBSCRIBE_CATCHUP_GRACE_MS` probe right after the first (catch-up-less)
- * confirm, fires a second resubscribe well inside the run's own duration, and
- * that second attempt is the one this mock actually delivers content for.
- */
 async function driveRunTurnThroughTransientCatchUpDrop(page: Page): Promise<{
   vueNodes: VueNodeHelpers
 }> {
@@ -440,9 +365,6 @@ test.describe(
     }) => {
       const { vueNodes, setDropCatchUp } = await driveRunTurnThroughRun(page)
 
-      // Fast-forwarding the remaining budget up to STALE_AFTER_MS lets the
-      // passive stale-probe fire its own resubscribe, this time with
-      // catch-up content restored: the new lineage replaces the graph.
       setDropCatchUp(false)
       await page.clock.fastForward(STALE_AFTER_MS - 15_386 + 1_000)
       await expect(
@@ -459,14 +381,6 @@ test.describe(
       const { vueNodes } = await driveRunTurnThroughTransientCatchUpDrop(page)
 
       await page.clock.install()
-      // Only SUBSCRIBE_CATCHUP_GRACE_MS (2s) needs to elapse: the confirmed
-      // subscribe from the dropped-catch-up resubscribe arms the active
-      // probe at this short grace delay instead of the full STALE_AFTER_MS
-      // (30s) budget, and this transient anomaly's very next resubscribe is
-      // the one the mock actually delivers content for. Pre-fix,
-      // `onSubscribeConfirmed` armed only the full 30s heartbeat, so this
-      // same one-off drop would still show the old lineage at this point for
-      // another ~28s -- well past the run's own 15,386ms duration.
       await page.clock.fastForward(SUBSCRIBE_CATCHUP_GRACE_MS + 1_000)
 
       await expect(

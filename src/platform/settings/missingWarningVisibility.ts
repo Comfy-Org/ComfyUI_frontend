@@ -12,7 +12,6 @@ type VisibilitySettingId =
   | 'Comfy.RightSidePanel.ShowErrorsTab'
   | (typeof MISSING_WARNING_SETTING_IDS)[MissingWarningKind]
 
-/** A setting that is not registered yet reads as enabled. */
 function enabledByDefault(value: boolean | undefined): boolean {
   return value ?? true
 }

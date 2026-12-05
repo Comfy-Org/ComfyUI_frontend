@@ -9,10 +9,6 @@ export function splitWords(text: string): string[] {
   return text.split(/\s+/).filter(Boolean)
 }
 
-/**
- * Returns each part's start in milliseconds and the next word's start.
- * Starts include per-part pauses and WORD_STAGGER_MS between words.
- */
 export function speechTiming(parts: readonly SpeechPart[]): {
   starts: number[]
   next: number

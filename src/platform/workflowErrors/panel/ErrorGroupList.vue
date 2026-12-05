@@ -1,6 +1,5 @@
 <template>
   <div class="flex min-w-0 flex-col">
-    <!-- Search bar + collapse toggle -->
     <div class="flex min-w-0 shrink-0 items-center border-b px-4 pt-1 pb-4">
       <AsyncSearchInput
         v-model="searchQuery"
@@ -33,7 +32,6 @@
         v-else-if="filteredGroups.length > 0"
         class="overflow-hidden rounded-lg border border-secondary"
       >
-        <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
           <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
@@ -146,7 +144,6 @@
           </div>
         </div>
 
-        <!-- Context strip: workflow summary, or the selection's errors -->
         <div
           data-testid="selection-context-strip"
           role="status"
@@ -169,7 +166,6 @@
           </i18n-t>
         </div>
 
-        <!-- In-block so the chips stay mounted as the release control -->
         <div
           v-if="visibleGroups.length === 0"
           role="status"
@@ -178,7 +174,6 @@
           {{ t('rightSidePanel.noneSearchDesc') }}
         </div>
 
-        <!-- Group by Class Type -->
         <TransitionGroup tag="div" name="list-scale" class="relative">
           <ErrorCardSection
             v-for="group in visibleGroups"
@@ -293,7 +288,6 @@
               <CloudErrorAction :catalog-id="group.catalogId" />
             </div>
 
-            <!-- Missing Node Packs -->
             <MissingNodeCard
               v-if="group.type === 'missing_node'"
               :show-info-button="shouldShowManagerButtons"
@@ -303,7 +297,6 @@
               @open-manager-info="handleOpenManagerInfo"
             />
 
-            <!-- Swap Nodes -->
             <SwapNodesCard
               v-if="group.type === 'swap_nodes'"
               :swap-node-groups="swapNodeGroups"
@@ -312,7 +305,6 @@
               @replace="handleReplaceGroup"
             />
 
-            <!-- Execution Errors -->
             <div v-if="isExecutionItemListGroup(group)" class="px-3">
               <ul class="m-0 list-none space-y-1 p-0">
                 <li
@@ -419,7 +411,6 @@
               />
             </div>
 
-            <!-- Missing Models -->
             <MissingModelCard
               v-if="group.type === 'missing_model'"
               :missing-model-groups="missingModelGroups"
@@ -428,7 +419,6 @@
               @locate-model="handleLocateAssetNode"
             />
 
-            <!-- Missing Media -->
             <MissingMediaCard
               v-if="group.type === 'missing_media'"
               :missing-media-groups="missingMediaGroups"
@@ -528,7 +518,6 @@ const emit = defineEmits<{
   issueCount: [count: number]
 }>()
 
-/** Count-only `none` keys keep node-less errors from reading as "0 nodes". */
 const SUMMARY_KEYPATHS = {
   error: {
     none: 'rightSidePanel.errorsSummary',
@@ -721,8 +710,6 @@ const severityTotals = computed(() => {
 })
 
 const severityFilter = ref<ErrorGroupSeverity | null>(null)
-// Workflow-wide, not search-scoped: a search emptying one severity must not
-// disable an engaged filter.
 const hasMixedSeverityTotals = computed(
   () => severityTotals.value.error > 0 && severityTotals.value.missing > 0
 )
@@ -739,10 +726,6 @@ function toggleSeverityFilter(severity: ErrorGroupSeverity) {
   severityFilter.value = severityFilter.value === severity ? null : severity
 }
 
-/**
- * Dedupes the Set-valued computed (fresh reference per recompute) so the
- * watchers below only fire when the matched membership changes.
- */
 const selectionEmphasisSignature = computed(() =>
   hasSelection.value
     ? [
@@ -755,7 +738,6 @@ const selectionEmphasisSignature = computed(() =>
     : ''
 )
 
-/** Issue identity per severity — membership, so same-count replacements are visible. */
 const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
   () => ({
     error: new Set(
@@ -803,8 +785,6 @@ const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
   })
 )
 
-// Release-only, never auto-select; an unchanged selection does not release,
-// since engaging the filter against it is the user's explicit call.
 watch(severityIssueKeys, (next, prev) => {
   const active = severityFilter.value
   if (!active) return
@@ -896,8 +876,6 @@ const selectionStripNodeLabel = computed(
   () => selectedNodeTitle.value ?? t('g.untitled')
 )
 
-// The strip is a status line, not a view of the current filter — summary
-// numbers are workflow-wide, never search-filtered.
 const workflowErrorCount = computed(
   () => severityTotals.value.error + severityTotals.value.missing
 )
@@ -950,12 +928,6 @@ function isCardInSelection(cardId: string): boolean {
   return selectionMatchedCardIds.value.has(cardId)
 }
 
-/**
- * Selection acts as emphasis, not a filter: expand the groups containing
- * the selected nodes' errors and collapse the rest. When the emphasis ends
- * (selection cleared or moved to a node without errors), re-expand all
- * groups so the tab reads as the workflow overview again.
- */
 watch(
   selectionEmphasisSignature,
   (signature, previousSignature) => {
@@ -996,7 +968,6 @@ const isAllCollapsed = computed({
 })
 
 function isSectionCollapsed(groupKey: string): boolean {
-  // Defaults to expanded when not explicitly set by the user
   return collapseState[groupKey] ?? false
 }
 

@@ -1,11 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
 
-/**
- * Interact with the ComfyUI per-user storage (`/api/userdata/...`) from
- * outside the browser context. Useful for test setup/teardown that needs
- * to reset server-persisted state (node templates, keybinding presets, etc.)
- * without reloading the app.
- */
 export class UserDataHelper {
   constructor(
     private readonly request: APIRequestContext,

@@ -1,17 +1,3 @@
-/**
- * Extended coverage for `insert_workflow`-materialized widget rendering,
- * complementing the PM-1580 regression pins in
- * `agentInsertWorkflowWidgets.regression.test.ts` (which covers exactly the
- * bug that was fixed: a `TestSaveImage`-shaped node with one `text` widget,
- * plus the two-way same-graph id-collision case).
- *
- * This file exercises the same pipeline (comfy-multi-player's
- * `insert_workflow` applier -> `AgentCrdtProjection` -> `LiveGraphApplier`)
- * across the widget TYPES a real node can carry
- * (combo, number, text, toggle, multiline) and a few id-collision shapes the
- * regression file does not: cross-graph collisions and a three-way
- * same-graph collision.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
@@ -82,7 +68,6 @@ class TestMultilineNode extends LGraphNode {
   }
 }
 
-/** Mirrors a real sampler node's widget cluster: mixed types in one node. */
 class TestMultiWidgetNode extends LGraphNode {
   static override title = 'Test Multi Widget'
   constructor() {
@@ -160,7 +145,6 @@ function bindProjection(workflowId: string, graph: LGraph) {
   return deliver
 }
 
-/** What `LGraphNode.vue`'s `widgetIds` computed does, read straight from the store. */
 function renderedWidgets(graphId: string, nodeId: string) {
   const widgetValueStore = useWidgetValueStore()
   const bareNodeId = stripGraphPrefix(nodeId)

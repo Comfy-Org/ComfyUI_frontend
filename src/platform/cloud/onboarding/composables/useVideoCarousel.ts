@@ -13,9 +13,7 @@ import { wrapIndex } from '@/utils/mathUtil'
 const DEFAULT_FALLBACK_MS = 6000
 
 interface VideoCarouselOptions {
-  /** Fixed for the composable's lifetime: the slide list is a module constant. */
   count: number
-  /** Readonly so it accepts `useTemplateRef` without widening the element type. */
   root: Readonly<ShallowRef<HTMLElement | null>>
   fallbackMs?: number
 }
@@ -30,8 +28,6 @@ export function useVideoCarousel({
   const isPlaying = ref(false)
   const videoEls = ref<(HTMLVideoElement | null)[]>([])
 
-  /** Optimistic: the hero is above the fold, and waiting for the observer's
-   *  first callback would cost a frame of playback. */
   const isVisible = ref(true)
   useIntersectionObserver(root, ([entry]) => {
     isVisible.value = entry.isIntersecting
@@ -56,16 +52,10 @@ export function useVideoCarousel({
   }
   const activeVideo = computed(() => videoEls.value[activeIndex.value] ?? null)
 
-  /** The direction the last move was asked to travel. Skipping a failed slide
-   *  can land further than one slot, so the gap between indices does not
-   *  reveal it. */
   const lastStep = ref<1 | -1>(1)
 
-  /** Nearest slide in `delta`'s direction that has not failed. */
   const step = (delta: 1 | -1) => {
     if (count === 0) return
-    // Usually one dropped connection rather than three dead sources, so clear
-    // the marks and retry instead of freezing on a poster for the session.
     if (failedIndices.value.size >= count) failedIndices.value = new Set()
 
     let candidate = activeIndex.value
@@ -80,12 +70,10 @@ export function useVideoCarousel({
   const goToNextSlide = () => step(1)
   const goToPreviousSlide = () => step(-1)
 
-  /** Media events fire per slide; only the active one may act. */
   const forActiveSlide = (handle: () => void) => (index: number) => {
     if (index === activeIndex.value) handle()
   }
 
-  /** Outside reactivity: read once per frame by `progress()`, never in a render. */
   let slideStartedAt = performance.now()
 
   watch(activeIndex, () => {
@@ -110,9 +98,6 @@ export function useVideoCarousel({
         video.pause()
         return
       }
-      // Refused (iOS Low Power Mode) or aborted by a rapid slide change.
-      // Recovery is left to the watchdog, which disposes with the scope;
-      // mutating state here could outlive the component.
       void video.play().catch(() => {})
     },
     { immediate: true }
@@ -124,8 +109,6 @@ export function useVideoCarousel({
     { immediate: false }
   )
 
-  /** Armed during playback too: a mid-decode freeze emits no `waiting`, `pause`
-   *  or `ended`, so silence from `timeupdate` is the only signal it died. */
   const armWatchdog = () => {
     stopWatchdog()
     if (count > 1 && shouldPlay.value) startWatchdog()
@@ -151,19 +134,12 @@ export function useVideoCarousel({
       isPlaying.value = false
     }),
     onEnded: forActiveSlide(goToNextSlide),
-    /** Each report pushes the stall deadline out. */
     onProgress: forActiveSlide(armWatchdog),
-    /** Marks the source dead so `step` skips it. */
     onError: (index: number) => {
       if (failedIndices.value.has(index)) return
       failedIndices.value = new Set(failedIndices.value).add(index)
       if (index === activeIndex.value) goToNextSlide()
     },
-    /**
-     * The next slide arms only once the current one is playing, so two clips
-     * never compete for bandwidth. `none`, not `metadata`, for the rest: that
-     * would still open a connection per slide.
-     */
     preloadFor: (index: number): 'auto' | 'none' =>
       index === activeIndex.value ||
       (isPlaying.value && index === nextIndex.value)

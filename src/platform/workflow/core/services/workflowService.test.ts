@@ -245,8 +245,6 @@ describe('useWorkflowService', () => {
   })
 
   afterEach(() => {
-    // A leak here means a test left a load pending or a close unbalanced -
-    // fail at the origin instead of as a timeout three tests later.
     const drained = resetWorkflowLoadQueueForTests()
     expect(drained).toEqual({
       pendingLoads: 0,
@@ -1998,8 +1996,6 @@ describe('useWorkflowService', () => {
         useWorkflowService().closeWorkflow(closing, { warnIfUnsaved: false })
       ).rejects.toBe(error)
 
-      // The Aug-12 review's baked-in gap, un-baked: a tab that failed to
-      // close must keep its draft.
       expect(storeClose).not.toHaveBeenCalled()
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -2021,9 +2017,6 @@ describe('useWorkflowService', () => {
         replacement
       )
       const storeClose = vi.spyOn(workflowStore, 'closeWorkflow')
-      // The REAL configure-failure shape (christian-byrne's 16075 review):
-      // loadGraphData shows the dialog itself and RESOLVES false - it never
-      // rejects - so the guard must read the outcome, not rely on a throw.
       vi.mocked(app.loadGraphData).mockResolvedValueOnce(false)
 
       await expect(
@@ -2035,8 +2028,6 @@ describe('useWorkflowService', () => {
       expect(workflowStore.openWorkflows.map((open) => open.path)).toContain(
         'workflows/closing.json'
       )
-      // The failed load's intent is released (guarded no-op when the hash
-      // publish already superseded it) - pins the sibling of the catch path.
       expect(
         useSubgraphNavigationStore().endWorkflowNavigation
       ).toHaveBeenCalledWith(1)
@@ -2052,9 +2043,6 @@ describe('useWorkflowService', () => {
       workflowStore.activeWorkflow = closing as LoadedComfyWorkflow
       vi.spyOn(workflowStore, 'getMostRecentWorkflow').mockReturnValue(null)
       const storeClose = vi.spyOn(workflowStore, 'closeWorkflow')
-      // Traverses loadDefaultWorkflow's boolean, not openWorkflow's: the
-      // last-tab close is the branch where a dead guard deletes the only
-      // draft the editor could not repaint.
       vi.mocked(app.loadGraphData).mockResolvedValueOnce(false)
 
       await expect(
@@ -2870,8 +2858,6 @@ describe('useWorkflowService', () => {
         alsoClosing
       )
 
-      // Hold alsoClosing's pending open so its close stays registered as
-      // closing while the active close chooses its replacement.
       let releaseHeldLoad = (): void => {}
       vi.mocked(app.loadGraphData).mockImplementationOnce(
         () =>
@@ -2930,14 +2916,8 @@ describe('useWorkflowService', () => {
       workflowStore.attachWorkflow(closingNeighbor, 1)
       workflowStore.attachWorkflow(survivor, 2)
       workflowStore.activeWorkflow = active as LoadedComfyWorkflow
-      // No most-recent candidate: the decision goes straight to the
-      // index-shift fallback, whose first candidate is the closing neighbor.
       vi.spyOn(workflowStore, 'getMostRecentWorkflow').mockReturnValue(null)
 
-      // Hold the neighbor's close INSIDE the store call: this is the window
-      // where it is still in openWorkflows (the store removal has not run)
-      // while the closing registry already holds it - the exact state the
-      // fallback guard exists for.
       const storeCloseReleases: (() => void)[] = []
       const storeClose = vi
         .spyOn(workflowStore, 'closeWorkflow')
@@ -2964,9 +2944,6 @@ describe('useWorkflowService', () => {
       const closingActive = useWorkflowService().closeWorkflow(active, {
         warnIfUnsaved: false
       })
-      // The replacement decision is a synchronous walk a few microtasks in;
-      // it must run while the neighbor's held store-close keeps the closing
-      // window open, so drain the microtask queue before releasing.
       for (let tick = 0; tick < 8; tick++) await Promise.resolve()
       storeClose.mockImplementation(async () => {})
       while (storeCloseReleases.length) storeCloseReleases.shift()?.()
@@ -3001,8 +2978,6 @@ describe('useWorkflowService', () => {
       })
       workflowStore.attachWorkflow(renamed, 0)
 
-      // Hold the workflow's pending open so its close parks on the await,
-      // giving the rename a real mid-close window.
       let releaseHeldLoad = (): void => {}
       vi.mocked(app.loadGraphData).mockImplementationOnce(
         () =>
@@ -3015,8 +2990,6 @@ describe('useWorkflowService', () => {
         warnIfUnsaved: false
       })
       await Promise.resolve()
-      // A rename mid-close mutates the live path; the closing registry must
-      // not key on it, or the ORIGINAL path stays suppressed forever.
       ;(renamed as { path: string }).path = 'workflows/renamed.json'
       releaseHeldLoad()
       vi.mocked(app.loadGraphData).mockImplementation(async () => true)
@@ -3052,7 +3025,6 @@ describe('useWorkflowService', () => {
       Object.defineProperty(closing, 'unload', { value: vi.fn() })
       workflowStore.attachWorkflow(closing, 0)
 
-      // Hold the closing workflow's own pending open so the close awaits it.
       let releaseHeldLoad = (): void => {}
       vi.mocked(app.loadGraphData).mockImplementationOnce(
         () =>
@@ -3066,8 +3038,6 @@ describe('useWorkflowService', () => {
       })
       await Promise.resolve()
 
-      // Another workflow arrives while the close is awaiting - the stale
-      // "was last open" answer must not fire a default-workflow load.
       workflowStore.attachWorkflow(openedMidClose, 1)
       vi.mocked(app.loadGraphData).mockImplementation(async () => true)
       releaseHeldLoad()
@@ -3765,7 +3735,6 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledTimes(1)
 
       await service.openWorkflow(workflow, { force: true })
-      // Cached warnings are restored on refocus
       expect(
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(2)
@@ -4789,27 +4758,8 @@ describe('useWorkflowService', () => {
       })
     })
 
-    /**
-     * SEN-5 / CLOUD-FRONTEND-PROD-1MB: `LoadedComfyWorkflow` declares
-     * `activeState: ComfyWorkflowJSON`, but it is produced by an unchecked
-     * `this as this & LoadedComfyWorkflow` cast over a getter that still
-     * returns `this.changeTracker?.activeState ?? null`. When the tracker has
-     * no active state the cast is a lie and activation threw
-     * `TypeError: Cannot read properties of null (reading 'id')`.
-     * The tracker itself is present in these cases — a missing tracker would
-     * throw reading `reset`, not `id`.
-     *
-     * Both call sites are covered: the workflow-object branch and the
-     * same-path reuse branch, which make the identical read. A null active
-     * state does NOT route the same-path load away from reuse —
-     * `areWorkflowIdsEquivalent(undefined, ...)` falls through to
-     * `!existingId || !incomingId`, which is true whenever `existingId` is
-     * undefined, so reuse is chosen and the read is reached.
-     */
     describe('when the change tracker has no active state (SEN-5)', () => {
       beforeEach(() => {
-        // Runtime fixture, not a compiler-error assertion: reproduce the state
-        // the LoadedComfyWorkflow cast claims is impossible.
         const tracker = existingWorkflow.changeTracker as unknown as {
           activeState: ComfyWorkflowJSON | null
         }
@@ -4817,8 +4767,6 @@ describe('useWorkflowService', () => {
       })
 
       it('activates a same-path reload instead of throwing on a null active state', async () => {
-        // Drives the reuse branch's read, which the object-branch cases below
-        // do not reach. Both sites must be fixed for this to pass.
         await useWorkflowService().afterLoadNewGraph(
           'repeat',
           makeWorkflowData(),
@@ -4831,8 +4779,6 @@ describe('useWorkflowService', () => {
       })
 
       it('activates a workflow object reload instead of throwing on a null active state', async () => {
-        // A plain await is the assertion: before the fix this rejected with
-        // `TypeError: Cannot read properties of null (reading 'id')`.
         await useWorkflowService().afterLoadNewGraph(
           existingWorkflow,
           makeWorkflowData(),
@@ -4845,8 +4791,6 @@ describe('useWorkflowService', () => {
       })
 
       it('still prefers the incoming workflow id over the missing fallback', async () => {
-        // The object branch reaches the same read without depending on the
-        // reuse heuristics above.
         const incomingId = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
 
         await useWorkflowService().afterLoadNewGraph(
@@ -5047,7 +4991,6 @@ describe('useWorkflowService', () => {
 
     function mockOpenWorkflow() {
       vi.spyOn(workflowStore, 'openWorkflow').mockImplementation(async (wf) => {
-        // Simulate load() setting changeTracker on first open
         if (!wf.changeTracker) {
           wf.changeTracker = createMockChangeTracker()
           wf.content = '{}'
@@ -5124,8 +5067,6 @@ describe('useWorkflowService', () => {
         })
         workflowStore.activeWorkflow = workflow
 
-        // mode.value is 'app' via initialMode fallback, but activeMode
-        // must still be set so the UI transitions to app view
         appMode.setMode('app')
 
         expect(workflow.activeMode).toBe('app')
@@ -5176,7 +5117,6 @@ describe('useWorkflowService', () => {
       it('does not set initialMode on tab switch even if data has linearMode', async () => {
         const workflow = createModeTestWorkflow({ loaded: false })
 
-        // First load — no linearMode in data
         await service.afterLoadNewGraph(
           workflow,
           makeWorkflowData(),
@@ -5184,17 +5124,14 @@ describe('useWorkflowService', () => {
         )
         expect(workflow.initialMode).toBeNull()
 
-        // User switches to app mode at runtime
         workflow.activeMode = 'app'
 
-        // Tab switch / reload — data now has linearMode (leaked from graph)
         await service.afterLoadNewGraph(
           workflow,
           makeWorkflowData({ linearMode: true }),
           app.rootGraph
         )
 
-        // initialMode should NOT have been updated — only builder save sets it
         expect(workflow.initialMode).toBeNull()
       })
 
@@ -5232,7 +5169,6 @@ describe('useWorkflowService', () => {
         const mockTracker = createMockChangeTracker()
         mockTracker.initialState = fileInitialState
 
-        // Persisted, not-loaded workflow in the store
         const persistedWorkflow = new ComfyWorkflowClass({
           path: filePath,
           modified: Date.now(),
@@ -5252,7 +5188,6 @@ describe('useWorkflowService', () => {
           }
         )
 
-        // Draft data has NO linearMode (simulates rootGraph serialization)
         const draftData = makeWorkflowData()
 
         await service.afterLoadNewGraph(
@@ -5261,7 +5196,6 @@ describe('useWorkflowService', () => {
           app.rootGraph
         )
 
-        // initialMode should come from the file, not the draft
         expect(persistedWorkflow.initialMode).toBe('app')
       })
     })
@@ -5736,8 +5670,6 @@ describe('useWorkflowService', () => {
         isApp: true
       })
 
-      // Different extension means different path, so it's not a self-overwrite
-      // — a new copy is created instead of modifying the source in place
       expect(source.initialMode).toBe('graph')
       expect(workflowStore.saveAs).toHaveBeenCalledWith(
         source,
@@ -5764,7 +5696,6 @@ describe('useWorkflowService', () => {
         isApp: true
       })
 
-      // Same path → self-overwrite: saves in place via saveWorkflow, no copy
       expect(workflowStore.saveAs).not.toHaveBeenCalled()
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(source)
     })
@@ -5921,7 +5852,6 @@ describe('useWorkflowService', () => {
         initialMode: 'app'
       })
 
-      // Real saveAs copies initialMode from source; replicate that here
       const copy = createModeTestWorkflow({
         path: 'workflows/copy.app.json',
         initialMode: 'app'
@@ -5931,7 +5861,6 @@ describe('useWorkflowService', () => {
 
       await service.saveWorkflowAs(source, { filename: 'copy' })
 
-      // saveWorkflowAs should not change initialMode when isApp is omitted
       expect(copy.initialMode).toBe('app')
     })
   })

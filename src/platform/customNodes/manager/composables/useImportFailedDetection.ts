@@ -9,9 +9,6 @@ import type {
   ConflictDetectionResult
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
-/**
- * Extracting import failed conflicts from conflict list
- */
 function extractImportFailedConflicts(conflicts?: ConflictDetail[] | null) {
   if (!conflicts) return null
 
@@ -22,9 +19,6 @@ function extractImportFailedConflicts(conflicts?: ConflictDetail[] | null) {
   return importFailedConflicts.length > 0 ? importFailedConflicts : null
 }
 
-/**
- * Creating import failed dialog
- */
 function createImportFailedDialog() {
   const { show } = useImportFailedNodeDialog()
 
@@ -43,11 +37,6 @@ function createImportFailedDialog() {
   }
 }
 
-/**
- * Composable for detecting and handling import failed conflicts
- * @param packageId - Package ID string or computed ref
- * @returns Object with import failed detection and dialog handler
- */
 export function useImportFailedDetection(
   packageId?: string | ComputedRef<string> | null
 ) {

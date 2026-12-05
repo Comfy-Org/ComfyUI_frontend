@@ -3,9 +3,6 @@ import { vi } from 'vitest'
 import type { CanvasPointerEvent, LGraph } from '@/lib/litegraph/src/litegraph'
 import { DragAndScale, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 
-/**
- * Creates a mock LGraphCanvas with minimal required properties for testing
- */
 export function createMockCanvas(
   overrides: Partial<LGraphCanvas> | Record<string, unknown> = {}
 ): LGraphCanvas {
@@ -16,9 +13,6 @@ export function createMockCanvas(
   } as LGraphCanvas
 }
 
-/**
- * Creates a mock CanvasPointerEvent
- */
 export function createMockCanvasPointerEvent(
   canvasX: number,
   canvasY: number,
@@ -31,9 +25,6 @@ export function createMockCanvasPointerEvent(
   } as CanvasPointerEvent
 }
 
-/**
- * Creates a mock CanvasRenderingContext2D
- */
 export function createMockCanvasRenderingContext2D(
   overrides: Partial<CanvasRenderingContext2D> = {}
 ): CanvasRenderingContext2D {
@@ -84,9 +75,6 @@ export function stubCanvasGetContext(context?: CanvasRenderingContext2D): void {
   )
 }
 
-/**
- * Creates a mock MinimapCanvas for minimap testing
- */
 export function createMockMinimapCanvas(
   overrides: Partial<HTMLCanvasElement> = {}
 ): HTMLCanvasElement {
@@ -115,12 +103,9 @@ export function createTestCanvas(
 }
 
 interface TestCanvasElementOptions {
-  /** Backing-store dimensions. */
   width?: number
   height?: number
-  /** Layout dimensions reported by `getBoundingClientRect`. */
   cssSize?: [width: number, height: number]
-  /** Whether layout reports the canvas as rendered; see {@link setCanvasVisible}. */
   visible?: boolean
   ctx?: CanvasRenderingContext2D
 }
@@ -165,7 +150,6 @@ export function setIntrinsicCanvasLayout(element: HTMLCanvasElement): void {
   )
 }
 
-/** happy-dom has no layout, so report the offset geometry a rendered or hidden canvas has. */
 export function setCanvasVisible(element: HTMLElement, visible: boolean): void {
   Object.defineProperties(element, {
     offsetParent: { configurable: true, value: visible ? document.body : null },
@@ -174,7 +158,6 @@ export function setCanvasVisible(element: HTMLElement, visible: boolean): void {
   })
 }
 
-/** A `DragAndScale` with an applied CSS viewport, as `applyViewport` leaves it. */
 export function createTestDragAndScale(
   width = 800,
   height = 600

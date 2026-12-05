@@ -41,13 +41,6 @@ function focus() {
   buttonRef.value?.focus()
 }
 
-/**
- * Open the native file picker without a user click on the input itself.
- * Must be invoked synchronously from a user-initiated event handler so the
- * browser's transient activation requirement is satisfied. Falls back to
- * `click()` on browsers that predate showPicker (Chrome <99, Firefox <101,
- * Safari <16).
- */
 function showPicker() {
   const input = fileInputRef.value!
   if (typeof input.showPicker === 'function') {

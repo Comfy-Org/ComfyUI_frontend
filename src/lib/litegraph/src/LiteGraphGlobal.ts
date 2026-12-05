@@ -75,7 +75,6 @@ type SlotTypeDefault = SlotTypeDefaultNode | SlotTypeDefaultNode[]
  * The Global Scope. It contains all the registered node classes.
  */
 export class LiteGraphGlobal {
-  // Enums
   SlotShape = SlotShape
   SlotDirection = SlotDirection
   SlotType = SlotType
@@ -132,14 +131,12 @@ export class LiteGraphGlobal {
   MAX_NUMBER_OF_NODES = 10_000
   /** default node position */
   DEFAULT_POSITION = [100, 100]
-  /** ,"circle" */
   VALID_SHAPES = ['default', 'box', 'round', 'card'] satisfies (
     | 'default'
     | Lowercase<keyof typeof RenderShape>
   )[]
   ROUND_RADIUS = 8
 
-  // shapes are used for nodes but also for slots
   BOX_SHAPE = RenderShape.BOX
   ROUND_SHAPE = RenderShape.ROUND
   CIRCLE_SHAPE = RenderShape.CIRCLE
@@ -148,14 +145,10 @@ export class LiteGraphGlobal {
   /** intended for slot arrays */
   GRID_SHAPE = RenderShape.GRID
 
-  // enums
   INPUT = NodeSlotType.INPUT
   OUTPUT = NodeSlotType.OUTPUT
 
-  // TODO: -1 can lead to ambiguity in JS; these should be updated to a more explicit constant or Symbol.
-  /** for outputs */
   EVENT = -1 as const
-  /** for inputs */
   ACTION = -1 as const
 
   /** helper, will add "On Request" and more in the future */
@@ -173,7 +166,6 @@ export class LiteGraphGlobal {
   RIGHT = LinkDirection.RIGHT
   CENTER = LinkDirection.CENTER
 
-  /** helper */
   LINK_RENDER_MODES = ['Straight', 'Linear', 'Spline']
   HIDDEN_LINK = LinkRenderType.HIDDEN_LINK
   STRAIGHT_LINK = LinkRenderType.STRAIGHT_LINK
@@ -261,7 +253,6 @@ export class LiteGraphGlobal {
    */
   auto_load_slot_types = false
 
-  // set these values if not using auto_load_slot_types
   private registeredSlotInTypes: Record<string, { nodes: string[] }> = {}
   private registeredSlotOutTypes: Record<string, { nodes: string[] }> = {}
   private slotTypesOut: string[] = []
@@ -362,7 +353,6 @@ export class LiteGraphGlobal {
    */
   ctrl_shift_v_paste_connect_unselected_outputs = true
 
-  // Whether to highlight the bounding box of selected groups
   highlight_selected_group = true
 
   /** Whether to scale context with the graph when zooming in.  Zooming out never makes context menus smaller. */
@@ -453,12 +443,10 @@ export class LiteGraphGlobal {
    */
   vueNodesMode: boolean = false
 
-  // Special Rendering Values pulled out of app.ts patches
   nodeOpacity = 1
   nodeLightness: number | undefined = undefined
   linkStyle: 'solid' | 'chalk' | undefined = undefined
 
-  // TODO: Remove legacy accessors
   LGraph = LGraph
   LLink = LLink
   LGraphNode = LGraphNode
@@ -481,12 +469,10 @@ export class LiteGraphGlobal {
       return SubgraphIONodeBase
     },
 
-    // Rich drawing
     get Rectangle() {
       return Rectangle
     },
 
-    // Debug / helpers
     get InputIndicators() {
       return InputIndicators
     }
@@ -514,7 +500,6 @@ export class LiteGraphGlobal {
 
     base_class.title ||= classname
 
-    // extend class
     const targetPrototype = base_class.prototype as unknown as Record<
       string,
       unknown
@@ -540,13 +525,11 @@ export class LiteGraphGlobal {
     this.onNodeTypeRegistered?.(type, base_class)
     if (prev) this.onNodeTypeReplaced?.(type, base_class, prev)
 
-    // warnings
     if (base_class.prototype.onPropertyChange)
       console.warn(
         `LiteGraph node class ${type} has onPropertyChange method, it must be called onPropertyChanged with d at the end`
       )
 
-    // TODO one would want to know input and output :: this would allow through registerNodeAndSlotType to get all the slots types
     if (this.auto_load_slot_types) new base_class(base_class.title || 'tmpnode')
   }
 
@@ -688,10 +671,8 @@ export class LiteGraphGlobal {
     return result
   }
 
-  // debug purposes: reloads all the js scripts that matches a wildcard
   reloadNodes(folder_wildcard: string): void {
     const tmp = document.getElementsByTagName('script')
-    // weird, this array changes by its own, so we use a copy
     const script_files = []
     for (const element of tmp) {
       script_files.push(element)
@@ -718,7 +699,6 @@ export class LiteGraphGlobal {
     }
   }
 
-  // separated just to improve if it doesn't work
   /** @deprecated Prefer {@link structuredClone} */
   cloneObject<T extends object | undefined | null>(
     obj: T,
@@ -748,7 +728,6 @@ export class LiteGraphGlobal {
   isValidConnection(type_a: ISlotType, type_b: ISlotType): boolean {
     if (type_a == '' || type_a === '*') type_a = 0
     if (type_b == '' || type_b === '*') type_b = 0
-    // If generic in/output, matching types (valid for triggers), or event/action types
     if (
       !type_a ||
       !type_b ||
@@ -758,16 +737,13 @@ export class LiteGraphGlobal {
       return true
     }
 
-    // Enforce string type to handle toLowerCase call (-1 number not ok)
     type_a = String(type_a)
     type_b = String(type_b)
     type_a = type_a.toLowerCase()
     type_b = type_b.toLowerCase()
 
-    // For nodes supporting multiple connection types
     if (!type_a.includes(',') && !type_b.includes(',')) return type_a == type_b
 
-    // Check all permutations to see if one is valid
     const supported_types_a = type_a.split(',')
     const supported_types_b = type_b.split(',')
     for (const a of supported_types_a) {
@@ -779,21 +755,18 @@ export class LiteGraphGlobal {
     return false
   }
 
-  // used to create nodes from wrapping functions
   getParameterNames(func: (...args: unknown[]) => unknown): string[] {
     return String(func)
-      .replaceAll(/\/\/.*$/gm, '') // strip single-line comments
-      .replaceAll(/\s+/g, '') // strip white space
-      .replaceAll(/\/\*[^*/]*\*\//g, '') // strip multi-line comments  /**/
+      .replaceAll(/\/\/.*$/gm, '')
+      .replaceAll(/\s+/g, '')
+      .replaceAll(/\/\*[^*/]*\*\//g, '')
       .split('){', 1)[0]
-      .replace(/^[^(]*\(/, '') // extract the parameters
-      .replaceAll(/=[^,]+/g, '') // strip any ES6 defaults
+      .replace(/^[^(]*\(/, '')
+      .replaceAll(/=[^,]+/g, '')
       .split(',')
-      .filter(Boolean) // split & filter [""]
+      .filter(Boolean)
   }
 
-  /* helper for interaction: pointer, touch, mouse Listeners
-    used by LGraphCanvas DragAndScale ContextMenu */
   pointerListenerAdd(
     oDOM: Node | null,
     sEvIn: string,
@@ -805,8 +778,6 @@ export class LiteGraphGlobal {
     let sMethod = this.pointerevents_method
     let sEvent = sEvIn
 
-    // UNDER CONSTRUCTION
-    // convert pointerevents to touch event when not available
     if (sMethod == 'pointer' && !Reflect.has(window, 'PointerEvent')) {
       console.warn("sMethod=='pointer' && !window.PointerEvent")
       console.warn(
@@ -820,7 +791,6 @@ export class LiteGraphGlobal {
         }
         case 'move': {
           sMethod = 'touch'
-          // sEvent = "move";
           break
         }
         case 'up': {
@@ -830,14 +800,11 @@ export class LiteGraphGlobal {
         }
         case 'cancel': {
           sMethod = 'touch'
-          // sEvent = "cancel";
           break
         }
         case 'enter': {
-          // TODO: Determine if a move event should be sent
           break
         }
-        // case "over": case "out": not used at now
         default: {
           console.warn(
             `PointerEvent not available in this browser ? The event ${sEvent} would not be called`
@@ -847,7 +814,6 @@ export class LiteGraphGlobal {
     }
 
     switch (sEvent) {
-      // both pointer and move events
       case 'down':
       case 'up':
       case 'move':
@@ -856,7 +822,6 @@ export class LiteGraphGlobal {
       case 'enter': {
         return oDOM.addEventListener(sMethod + sEvent, fCall, capture)
       }
-      // only pointerevents
       // falls through
       case 'leave':
       case 'cancel':
@@ -867,7 +832,6 @@ export class LiteGraphGlobal {
         }
         return oDOM.addEventListener(sEvent, fCall, capture)
       }
-      // not "pointer" || "mouse"
       // falls through
       default:
         return oDOM.addEventListener(sEvent, fCall, capture)
@@ -883,7 +847,6 @@ export class LiteGraphGlobal {
     if (!oDOM || !sEvent || typeof fCall !== 'function') return
 
     switch (sEvent) {
-      // both pointer and move events
       case 'down':
       case 'up':
       case 'move':
@@ -903,7 +866,6 @@ export class LiteGraphGlobal {
         }
         return oDOM.removeEventListener(sEvent, fCall, capture)
       }
-      // only pointerevents
       // falls through
       case 'leave':
       case 'cancel':
@@ -918,7 +880,6 @@ export class LiteGraphGlobal {
         }
         return oDOM.removeEventListener(sEvent, fCall, capture)
       }
-      // not "pointer" || "mouse"
       // falls through
       default:
         return oDOM.removeEventListener(sEvent, fCall, capture)
@@ -943,7 +904,6 @@ export class LiteGraphGlobal {
 
   isInsideRectangle = isInsideRectangle
 
-  // [minx,miny,maxx,maxy]
   growBounding(bounding: Rect, x: number, y: number): void {
     if (x < bounding[0]) {
       bounding[0] = x
@@ -960,7 +920,6 @@ export class LiteGraphGlobal {
 
   overlapBounding = overlapBounding
 
-  // point inside bounding box
   isInsideBounding(p: number[], bb: number[][]): boolean {
     if (
       p[0] < bb[0][0] ||
@@ -973,13 +932,9 @@ export class LiteGraphGlobal {
     return true
   }
 
-  // Convert a hex value to its decimal value - the inputted hex must be in the
-  // format of a hex triplet - the kind we use for HTML colours. The function
-  // will return an array with three values.
   hex2num(hex: string): number[] {
     if (hex.charAt(0) == '#') {
       hex = hex.slice(1)
-      // Remove the '#' char - if there is one.
     }
     hex = hex.toUpperCase()
     const hex_alphabets = '0123456789ABCDEF'
@@ -992,8 +947,6 @@ export class LiteGraphGlobal {
     return value
   }
 
-  // Give a array with three values as the argument and the function will return
-  // the corresponding hex triplet.
   num2hex(triplet: number[]): string {
     const hex_alphabets = '0123456789ABCDEF'
     let hex = '#'
@@ -1027,7 +980,6 @@ export class LiteGraphGlobal {
     origin: Record<string, unknown> & { prototype?: object }
   ): void {
     for (const i in origin) {
-      // copy class properties
       // oxlint-disable-next-line no-prototype-builtins
       if (target.hasOwnProperty(i)) continue
       target[i] = origin[i]
@@ -1037,17 +989,13 @@ export class LiteGraphGlobal {
       const originProto = origin.prototype as Record<string, unknown>
       const targetProto = target.prototype as Record<string, unknown>
 
-      // copy prototype properties
       for (const i in originProto) {
-        // only enumerable
         // oxlint-disable-next-line no-prototype-builtins
         if (!originProto.hasOwnProperty(i)) continue
 
-        // avoid overwriting existing ones
         // oxlint-disable-next-line no-prototype-builtins
         if (targetProto.hasOwnProperty(i)) continue
 
-        // Use Object.getOwnPropertyDescriptor to copy getters/setters properly
         const descriptor = Object.getOwnPropertyDescriptor(originProto, i)
         if (descriptor) {
           Object.defineProperty(targetProto, i, descriptor)

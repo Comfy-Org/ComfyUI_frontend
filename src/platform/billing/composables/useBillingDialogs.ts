@@ -224,12 +224,6 @@ export function useBillingDialogs() {
     })
   }
 
-  /**
-   * Downgrade a team plan to a personal plan. Skips the type-"I understand"
-   * confirm dialog only when there's nothing to confirm: no other members to
-   * remove and no reactivation charge to disclose. Failures on that fast
-   * path surface as an error toast.
-   */
   async function showDowngradeToPersonalDialog(options: {
     planName: string
     planSlug: string
@@ -301,12 +295,6 @@ export function useBillingDialogs() {
               )
               resolveResult(result)
             } catch (error) {
-              // A fresh preview inside downgradeToPersonal() found the
-              // dialog's captured state (open-time cancellation/charge) is
-              // stale and refused to bill it. Push the corrected values into
-              // the still-open dialog so a retry sends what these errors'
-              // own preview says is actually true, instead of repeating the
-              // same rejected request forever.
               if (
                 error instanceof ReactivationConfirmationRequiredError ||
                 error instanceof ReactivationAmountChangedError

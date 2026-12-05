@@ -25,7 +25,6 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 
 const THREAD_KEY = StorageKeys.agentThread('personal')
 
-/** PM-1643 / PM-717 item 3: persisted attachment presentation after reload. */
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
 
@@ -48,8 +47,6 @@ test(
     await expect.poll(() => promptHistory.requests.length).toBe(1)
     expect(promptHistory.requests[0].attachments).toEqual([BARE_DIGEST])
     await expect(panel.getByTestId('reply-image-preview')).toHaveCount(1)
-    // The live label proves the drag/drop name is shown before persistence is
-    // involved; the PM-1705 case below covers the rehydrated contract.
     await expect(
       panel.getByRole('img', { name: 'Beach photo.png', exact: true })
     ).toBeVisible()
@@ -59,8 +56,6 @@ test(
     const preview = reopened.getByTestId('reply-image-preview')
     await expect(preview).toHaveCount(1, { timeout: 10_000 })
     await expect(preview).toHaveJSProperty('naturalWidth', 64)
-    // figcaption is the compact grey tile the grid falls back to, and nothing
-    // else in the panel renders one.
     await expect(reopened.locator('figcaption')).toHaveCount(0)
     await testInfo.attach('extensionless-ref-after-reload.png', {
       body: await reopened.screenshot(),
@@ -77,7 +72,6 @@ test(
       `**/view?filename=${PLAIN_FILENAME}&type=input*`,
       (route) => route.fulfill({ path: assetPath('image64x64.webp') })
     )
-    // The persisted row contains a blank attachment name.
     await serveHistory(page, promptHistory.requests, (posted) => ({
       text: posted.content,
       attachments: ['', ...(posted.attachments ?? [])]
@@ -101,7 +95,6 @@ test(
   }
 )
 
-/** PM-1705 / cloud #10854: expected display name beside its storage ref. */
 test(
   'labels a refreshed attachment with the filename the user attached',
   { tag: ['@cloud', '@ui'] },
@@ -138,11 +131,6 @@ test(
   }
 )
 
-/**
- * PM-1149 with PM-1776's settled liveness decision: switching away while a
- * turn is streaming must not duplicate its user row or lose its attachment,
- * and returning must still present the server-owned turn as live.
- */
 test(
   'resumes a thread left mid-turn once, with its attachment',
   { tag: ['@cloud', '@agent', '@ui'] },

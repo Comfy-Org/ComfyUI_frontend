@@ -22,31 +22,10 @@ export function distance(a: Readonly<Point>, b: Readonly<Point>): number {
   )
 }
 
-/**
- * Calculates the distance2 (squared) between two points (2D vector).
- * Much faster when only comparing distances (closest/furthest point).
- * @param x1 Origin point X
- * @param y1 Origin point Y
- * @param x2 Destination point X
- * @param y2 Destination point Y
- * @returns Distance2 (squared) between point [{@link x1}, {@link y1}] & [{@link x2}, {@link y2}]
- */
 export function dist2(x1: number, y1: number, x2: number, y2: number): number {
   return (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
 }
 
-/**
- * Determines whether a point is inside a rectangle.
- *
- * Otherwise identical to {@link isInsideRectangle}, it also returns `true` if `x` equals `left` or `y` equals `top`.
- * @param x Point x
- * @param y Point y
- * @param left Rect x
- * @param top Rect y
- * @param width Rect width
- * @param height Rect height
- * @returns `true` if the point is inside the rect, otherwise `false`
- */
 export function isInRectangle(
   x: number,
   y: number,
@@ -58,12 +37,6 @@ export function isInRectangle(
   return x >= left && x < left + width && y >= top && y < top + height
 }
 
-/**
- * Determines whether a {@link Point} is inside a {@link Rect}.
- * @param point The point to check, as `x, y`
- * @param rect The rectangle, as `x, y, width, height`
- * @returns `true` if the point is inside the rect, otherwise `false`
- */
 export function isPointInRect(
   point: Readonly<Point>,
   rect: ReadOnlyRect
@@ -76,13 +49,6 @@ export function isPointInRect(
   )
 }
 
-/**
- * Determines whether the point represented by {@link x}, {@link y} is inside a {@link Rect}.
- * @param x X co-ordinate of the point to check
- * @param y Y co-ordinate of the point to check
- * @param rect The rectangle, as `x, y, width, height`
- * @returns `true` if the point is inside the rect, otherwise `false`
- */
 export function isInRect(x: number, y: number, rect: ReadOnlyRect): boolean {
   return (
     x >= rect[0] &&
@@ -135,33 +101,16 @@ export function overlapBounding(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
     : true
 }
 
-/**
- * Returns the centre of a rectangle.
- * @param rect The rectangle, as `x, y, width, height`
- * @returns The centre of the rectangle, as `x, y`
- */
 export function getCentre(rect: ReadOnlyRect): Point {
   return [rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5]
 }
 
-/**
- * Determines if rectangle {@link a} contains the centre point of rectangle {@link b}.
- * @param a Container rectangle A as `x, y, width, height`
- * @param b Sub-rectangle B as `x, y, width, height`
- * @returns `true` if {@link a} contains most of {@link b}, otherwise `false`
- */
 export function containsCentre(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
   const centreX = b[0] + b[2] * 0.5
   const centreY = b[1] + b[3] * 0.5
   return isInRect(centreX, centreY, a)
 }
 
-/**
- * Determines if rectangle {@link a} wholly contains rectangle {@link b}.
- * @param a Container rectangle A as `x, y, width, height`
- * @param b Sub-rectangle B as `x, y, width, height`
- * @returns `true` if {@link a} wholly contains {@link b}, otherwise `false`
- */
 export function containsRect(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
   const aRight = a[0] + a[2]
   const aBottom = a[1] + a[3]
@@ -180,12 +129,6 @@ export function containsRect(a: ReadOnlyRect, b: ReadOnlyRect): boolean {
   )
 }
 
-/**
- * Adds an offset in the specified direction to {@link out}
- * @param amount Amount of offset to add
- * @param direction Direction to add the offset to
- * @param out The {@link Point} to add the offset to
- */
 export function addDirectionalOffset(
   amount: number,
   direction: LinkDirection,
@@ -204,19 +147,9 @@ export function addDirectionalOffset(
     case LinkDirection.DOWN:
       out[1] += amount
       return
-    // LinkDirection.CENTER: Nothing to do.
   }
 }
 
-/**
- * Rotates an offset in 90° increments.
- *
- * Swaps/flips axis values of a 2D vector offset - effectively rotating
- * {@link offset} by 90°
- * @param offset The zero-based offset to rotate
- * @param from Direction to rotate from
- * @param to Direction to rotate to
- */
 export function rotateLink(
   offset: Point,
   from: LinkDirection,
@@ -225,13 +158,11 @@ export function rotateLink(
   let x: number
   let y: number
 
-  // Normalise to left
   switch (from) {
     case to:
     case LinkDirection.CENTER:
     case LinkDirection.NONE:
     default:
-      // Nothing to do
       return
 
     case LinkDirection.LEFT:
@@ -252,11 +183,9 @@ export function rotateLink(
       break
   }
 
-  // Apply new direction
   switch (to) {
     case LinkDirection.CENTER:
     case LinkDirection.NONE:
-      // Nothing to do
       return
 
     case LinkDirection.LEFT:
@@ -278,19 +207,6 @@ export function rotateLink(
   }
 }
 
-/**
- * Check if a point is to to the left or right of a line.
- * Project a line from lineStart -> lineEnd.  Determine if point is to the left
- * or right of that projection.
- * {@link https://www.geeksforgeeks.org/orientation-3-ordered-points/}
- * @param lineStart The start point of the line
- * @param lineEnd The end point of the line
- * @param x X co-ordinate of the point to check
- * @param y Y co-ordinate of the point to check
- * @returns 0 if all three points are in a straight line, a negative value if
- * point is to the left of the projected line, or positive if the point is to
- * the right
- */
 export function getOrientation(
   lineStart: Readonly<Point>,
   lineEnd: Readonly<Point>,
@@ -303,14 +219,6 @@ export function getOrientation(
   )
 }
 
-/**
- * @param out The array to store the point in
- * @param a Start point
- * @param b End point
- * @param controlA Start curve control point
- * @param controlB End curve control point
- * @param t Time: factor of distance to travel along the curve (e.g 0.25 is 25% along the curve)
- */
 export function findPointOnCurve(
   out: Point,
   a: Readonly<Point>,
@@ -353,13 +261,6 @@ export function createBounds(
   ]
 }
 
-/**
- * Snaps the provided {@link Point} or {@link Rect} ({@link pos}) to a grid of size {@link snapTo}.
- * @param pos The point that will be snapped
- * @param snapTo The value to round up/down by (multiples thereof)
- * @returns `true` if snapTo is truthy, otherwise `false`
- * @remarks `NaN` propagates through this function and does not affect return value.
- */
 export function snapPoint(
   pos: Point | Rect,
   snapTo: number,
@@ -372,16 +273,6 @@ export function snapPoint(
   return true
 }
 
-/**
- * Expands a {@link Rect} outwards so that all four edges lie on a grid of size
- * {@link snapTo}.
- *
- * Unlike {@link snapPoint}, the rect is only ever grown, never shrunk, so
- * anything it contained before the call is still contained afterwards.
- * @param rect The rect that will be expanded, modified in place
- * @param snapTo The grid size to expand out to (multiples thereof)
- * @returns `true` if snapTo is truthy, otherwise `false`
- */
 export function expandRectToGrid(rect: Rect, snapTo: number): boolean {
   if (!snapTo) return false
 
@@ -397,19 +288,6 @@ export function expandRectToGrid(rect: Rect, snapTo: number): boolean {
   return true
 }
 
-/**
- * Aligns a {@link Rect} relative to the edges or centre of a {@link container} rectangle.
- *
- * With no {@link inset}, the element will be placed on the interior of the {@link container},
- * with their edges lined up on the {@link anchors}.  A positive {@link inset} moves the element towards the centre,
- * negative will push it outside the {@link container}.
- * @param rect The bounding rect of the element to align.
- * If using the element's pos/size backing store, this function will move the element.
- * @param anchors The direction(s) to anchor the element to
- * @param container The rectangle inside which to align the element
- * @param inset Relative offset from each {@link anchors} edge, with positive always leading to the centre, as an `[x, y]` point
- * @returns The original {@link rect}, modified in place.
- */
 export function alignToContainer(
   rect: Rect,
   anchors: Alignment,
@@ -417,42 +295,23 @@ export function alignToContainer(
   [insetX, insetY]: Readonly<Point> = [0, 0]
 ): Rect {
   if (hasFlag(anchors, Alignment.Left)) {
-    // Left
     rect[0] = containerX + insetX
   } else if (hasFlag(anchors, Alignment.Right)) {
-    // Right
     rect[0] = containerX + containerWidth - insetX - rect[2]
   } else if (hasFlag(anchors, Alignment.Centre)) {
-    // Horizontal centre
     rect[0] = containerX + containerWidth * 0.5 - rect[2] * 0.5
   }
 
   if (hasFlag(anchors, Alignment.Top)) {
-    // Top
     rect[1] = containerY + insetY
   } else if (hasFlag(anchors, Alignment.Bottom)) {
-    // Bottom
     rect[1] = containerY + containerHeight - insetY - rect[3]
   } else if (hasFlag(anchors, Alignment.Middle)) {
-    // Vertical middle
     rect[1] = containerY + containerHeight * 0.5 - rect[3] * 0.5
   }
   return rect
 }
 
-/**
- * Aligns a {@link Rect} relative to the edges of {@link other}.
- *
- * With no {@link outset}, the element will be placed on the exterior of the {@link other},
- * with their edges lined up on the {@link anchors}.  A positive {@link outset} moves the element away from the {@link other},
- * negative will push it inside the {@link other}.
- * @param rect The bounding rect of the element to align.
- * If using the element's pos/size backing store, this function will move the element.
- * @param anchors The direction(s) to anchor the element to
- * @param other The rectangle to align {@link rect} to
- * @param outset Relative offset from each {@link anchors} edge, with positive always moving away from the centre of the {@link other}, as an `[x, y]` point
- * @returns The original {@link rect}, modified in place.
- */
 export function alignOutsideContainer(
   rect: Rect,
   anchors: Alignment,
@@ -460,24 +319,18 @@ export function alignOutsideContainer(
   [outsetX, outsetY]: Readonly<Point> = [0, 0]
 ): Rect {
   if (hasFlag(anchors, Alignment.Left)) {
-    // Left
     rect[0] = otherX - outsetX - rect[2]
   } else if (hasFlag(anchors, Alignment.Right)) {
-    // Right
     rect[0] = otherX + otherWidth + outsetX
   } else if (hasFlag(anchors, Alignment.Centre)) {
-    // Horizontal centre
     rect[0] = otherX + otherWidth * 0.5 - rect[2] * 0.5
   }
 
   if (hasFlag(anchors, Alignment.Top)) {
-    // Top
     rect[1] = otherY - outsetY - rect[3]
   } else if (hasFlag(anchors, Alignment.Bottom)) {
-    // Bottom
     rect[1] = otherY + otherHeight + outsetY
   } else if (hasFlag(anchors, Alignment.Middle)) {
-    // Vertical middle
     rect[1] = otherY + otherHeight * 0.5 - rect[3] * 0.5
   }
   return rect

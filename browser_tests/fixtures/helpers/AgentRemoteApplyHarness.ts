@@ -29,21 +29,6 @@ const WORKFLOW_ID = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
 const THREAD_ID = '5c4b3a29-8d7e-4f60-9a1b-2c3d4e5f6a7b'
 const MESSAGE_ID = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a'
 
-/**
- * Drives one agent turn that edits the canvas, with the doc host under the
- * test's control.
- *
- * The two halves of an agent turn travel separate paths and this harness keeps
- * them separate on purpose: the chat frames (`agent_tool_call`,
- * `agent_message_delta`, `agent_message_done`) are what the user reads as "the
- * agent did it", while the graph itself only moves when a `doc_update` carrying
- * the applied ops reaches the follower. `applyOnHost` records an op
- * authoritatively without broadcasting it, and `broadcast` releases it, so a
- * spec can pin what the user sees when only one of the two halves arrives.
- *
- * Canvas outcomes read the rendered nodes and panel, not the projection or
- * store, so they survive the graph-API remote-apply pivot (FE #18700).
- */
 export class AgentRemoteApplyHarness {
   private readonly host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
   readonly hostSocket: AgentFollowerHostSocket
@@ -80,22 +65,10 @@ export class AgentRemoteApplyHarness {
     this.hostSocket.refuseSubscribes(reason, times)
   }
 
-  /**
-   * The activity row for one tool call inside the turn's work summary. The
-   * summary is collapsed by default, so callers open it first with
-   * {@link openWorkSummary}.
-   */
   toolRow(label: string): Locator {
     return this.panel.getByRole('listitem').filter({ hasText: label })
   }
 
-  /**
-   * `agentToolGlyph.ts` gives a tool row exactly three glyphs: a spinner while
-   * the call is streaming, `circle-x` when it failed, and the wrench (or a
-   * per-tool icon) when it succeeded. The spinner's absence is therefore the
-   * row's own readiness boundary -- it has reached a terminal state -- and the
-   * wrench is how that terminal state reads as a plain success.
-   */
   streamingGlyph(row: Locator): Locator {
     return row.locator('[class*="loader-circle"]')
   }
@@ -140,16 +113,10 @@ export class AgentRemoteApplyHarness {
     await mockWorkflowPersistence(page, WORKFLOW_ID)
   }
 
-  /** Opens the panel on the active canvas tab. */
   async openAndTarget(): Promise<void> {
     await this.agentPanel.open()
   }
 
-  /**
-   * Sends one prompt. Resolves once the user's own bubble is rendered, which
-   * is the first point at which `agentConversationStore` holds the ack's
-   * `message_id` -- a frame pushed before that is dropped with no retry.
-   */
   async sendPrompt(text: string): Promise<void> {
     await this.agentPanel.sendMessage(text)
     await expect(this.panel.getByTestId('user-message-bubble')).toHaveText([
@@ -157,7 +124,6 @@ export class AgentRemoteApplyHarness {
     ])
   }
 
-  /** The agent's own report that a canvas tool call succeeded. */
   reportToolCall(toolName: string, callId: string): void {
     this.hostSocket.send({
       type: 'agent_tool_call',
@@ -172,11 +138,6 @@ export class AgentRemoteApplyHarness {
     })
   }
 
-  /**
-   * Records ops on the authoritative document WITHOUT broadcasting them. The
-   * returned frame is the delta a healthy host would have sent; pass it to
-   * {@link broadcast} to release it.
-   */
   applyOnHost(ops: RecordedGraphOperation[]): HostFrame {
     return this.host.apply(ops)
   }
@@ -185,15 +146,10 @@ export class AgentRemoteApplyHarness {
     this.hostSocket.send(update)
   }
 
-  /** Records ops and broadcasts them in the same step, as a healthy host does. */
   applyAndBroadcast(ops: RecordedGraphOperation[]): void {
     this.broadcast(this.applyOnHost(ops))
   }
 
-  /**
-   * Drops the socket and waits for the follower to re-subscribe and be
-   * answered, so the caller can assert what the recovery did to the canvas.
-   */
   async reconnect(missedOps: RecordedGraphOperation[] = []): Promise<void> {
     const before = this.hostSocket.subscribeCount()
     if (missedOps.length > 0) this.applyOnHost(missedOps)
@@ -206,12 +162,10 @@ export class AgentRemoteApplyHarness {
       .toBeGreaterThan(before)
   }
 
-  /** Node ids the authoritative document holds, as strings. */
   hostNodeIds(): string[] {
     return Object.keys(this.host.graph().nodes)
   }
 
-  /** Closes the turn with the agent's written answer. */
   finishTurn(reply: string): void {
     const ids = { thread_id: THREAD_ID, message_id: MESSAGE_ID }
     const delta: AgentWsEvent = {
@@ -225,10 +179,6 @@ export class AgentRemoteApplyHarness {
     })
   }
 
-  /**
-   * The panel's own "this turn is over and it went fine" state: the composer
-   * is free again and the turn collapsed into its elapsed-time summary.
-   */
   async expectTurnReportedFinished(): Promise<void> {
     await expect(this.sendButton).toBeVisible()
     await expect(this.stopButton).toHaveCount(0)
@@ -239,10 +189,6 @@ export class AgentRemoteApplyHarness {
     return this.vueNodes.getNodeLocator(String(nodeId))
   }
 
-  /**
-   * Every node id the canvas is rendering, sorted so a comparison reads as a
-   * set rather than a paint order.
-   */
   async settledCanvasNodeIds(): Promise<string[]> {
     return (await this.vueNodes.getNodeIds()).sort()
   }

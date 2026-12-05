@@ -58,10 +58,6 @@ const DYNAMIC_CLEANUP_SETTLE_MS = 50
 const PAIRS_PER_BATCH = 25
 const BATCH_STALL_MS = 45_000
 const PAIRS_PER_PAGE = 1_000
-// Same discipline for the drag pass, whose edge list grows with every
-// connectivity pack: one drag per edge per renderer. This test carried a flat
-// 120s cap over today's 6 packs (16 drags) until the since-removed cloud
-// surface uncapped it, so 15s per drag is that budget with margin.
 const DRAG_MS_PER_DRAG = 15_000
 const {
   isolatedNodeTypes,
@@ -113,9 +109,6 @@ test.beforeEach(async ({ comfyPage }) => {
   trackSubmittedPrompts(comfyPage.page)
 })
 
-// This spec queues no prompt of its own, so the drain returns without a
-// round-trip; it stays as the guard for pack JS that queues one behind our
-// back, which would otherwise run on into the next test.
 test.afterEach(async ({ comfyPage }) => {
   await runWithCollectedCleanup(async () => {
     expect(
@@ -229,9 +222,6 @@ test('connectivity: representative edges cover every enrolled pairable slot thro
     console.log(`connectivity: isolating ${nodeType} - ${isolation.reason}`)
   }
 
-  // Pack-specific expectations apply only where the pack is installed; on a
-  // backend without it (e.g. a generic CI runner) the core sweep still runs
-  // and the absence is reported, never fake-failed or fake-passed.
   const nodeTypes = new Set(registeredNodes.map((node) => node.type))
   const installedEntries = connectivityEntries.filter((entry) =>
     isEntryInstalled(nodeTypes, entry)
@@ -239,7 +229,6 @@ test('connectivity: representative edges cover every enrolled pairable slot thro
   for (const entry of connectivityEntries)
     if (!installedEntries.includes(entry))
       console.log(`connectivity: ${entry.pack} not installed on this backend`)
-  // Corpus = every node the installed packs register, from the live backend.
   const installedPacks = new Set(installedEntries.map((entry) => entry.pack))
   const eligibleTypesByPack = new Map(
     installedEntries.map((entry) => [
@@ -321,11 +310,6 @@ test('connectivity: representative edges cover every enrolled pairable slot thro
     ).toBe(true)
   }
 
-  // The breadth sweep runs under one renderer by design: it exercises
-  // graph-API link creation, the real isValidConnection veto, and
-  // serialize/configure survival - all renderer-independent paths (widget
-  // values and links flow through the same stores in both renderers). The
-  // curated drag test below covers real pointer wiring under BOTH renderers.
   test.setTimeout(
     PLAN_SETUP_MS +
       sharedPairs.length * SWEEP_MS_PER_PAIR +
@@ -371,19 +355,9 @@ test('connectivity: representative edges cover every enrolled pairable slot thro
   )
   const passed = results.filter((result) => result.outcome === 'PASS').length
   console.log(`connectivity sweep: ${passed}/${results.length} pairs PASS`)
-  // Ahead of the console gate below so the tier's own outcome signal is the
-  // failure message, not console noise a pack emitted alongside it.
   expect(failures, JSON.stringify(failures, null, 1)).toEqual([])
   expect(passed).toBeGreaterThan(0)
 
-  // Routed through the pack console ledger scoped to the packs actually in
-  // the corpus (the escape hatch this assert always documented): a KJNodes
-  // SplineEditor creation crash fired on 2026-07-18 when core's new partner
-  // nodes reshuffled the pair plan, and the ledger row carries its mechanism
-  // and upstream-report status. Every non-ledgered error still fails. The
-  // wiring sweep queues no prompts, so a prompt-execution error here is a
-  // prior tier's async stray, not this test's (isForeignExecutionNoise;
-  // ARCHITECTURE section 9 principle).
   const sweepErrors = [...shared.errors, ...isolated.errors].filter(
     (error) => !isForeignExecutionNoise(error)
   )
@@ -417,19 +391,9 @@ test('connectivity: representative edges cover every enrolled pairable slot thro
     'stale required connectivity console mechanisms'
   ).toEqual([])
 
-  // Two-way guard, same discipline as cannotRunAlone, for these expectations
-  // in the loop below: every key must still be OBSERVED failing in its
-  // recorded way. An entry whose pair now passes (or is no longer even
-  // planned) is stale and would silently hide the fixed bug behind it.
   const outcomeByKey = new Map(
     results.map((result) => [result.key, result.outcome])
   )
-  // The expectations are global; a shard installs one slice of the manifest. Asking
-  // "are all packs installed" answers that for the SLICE, so it went true and
-  // every entry naming a node from another shard read as stale - 13 of them on
-  // run 31861114255. A shard can only speak to keys whose node types it
-  // actually has. Node types contain dots (MathExpression|pysssss.expression),
-  // so the slot name is split from the right.
   const liveNodeTypes = new Set(nodes.map((node) => node.type))
   const keyIsAnswerable = (key: string): boolean | null => {
     const sides = key.split(' -> ')
@@ -469,8 +433,6 @@ test('connectivity: representative edges cover every enrolled pairable slot thro
   await expectNoVisibleErrors(comfyPage.page, 'after breadth sweep')
 })
 
-// First planned pair whose slots both exist on real instances (pack JS can
-// rebuild declared inputs as widget-only controls).
 function firstMaterializedPair(
   page: Page,
   pairs: PlannedPair[]
@@ -506,8 +468,6 @@ function firstMaterializedPair(
   }, pairs)
 }
 
-// The self-check below runs THIS SAME executor on poisoned pairs; if it stops
-// being able to reject, every green sweep above is meaningless.
 async function runPairsInPage(
   page: Page,
   pairs: PlannedPair[]
@@ -665,11 +625,6 @@ function evaluatePairsInPage(
             return removed
           }
         }
-        // Pack nodeCreated hooks commonly defer widget/editor initialization
-        // with setTimeout(0). Let that required mount work finish before this
-        // sweep serializes the pair. Without the yield, a 1,000-pair browser
-        // task snapshots half-initialized nodes and accumulates their deferred
-        // WebGL/editor work until after the batch has already removed them.
         await new Promise((resolve) => setTimeout(resolve, 0))
         const outIndex = producer.outputs.findIndex(
           (slot) => slot.name === pair.producer.slotName
@@ -678,8 +633,6 @@ function evaluatePairsInPage(
           (slot) => slot.name === pair.consumer.slotName
         )
         if (outIndex < 0 || inIndex < 0) {
-          // Pack JS may rebuild a declared input as widget-only (rgthree
-          // Seed.seed) - excluded; missing as slot AND widget stays a fail.
           const widgetOnly =
             outIndex >= 0 &&
             (consumer.widgets ?? []).some(
@@ -801,8 +754,6 @@ for (const vueNodesEnabled of [false, true]) {
       const nodes = normalizeNodeDefs(defs)
       using consoleErrors = collectConsoleErrors(comfyPage.page)
 
-      // Native anchor pair plus one in-pack, link-typed pair per connectivity
-      // pack (derived from the same generator the breadth sweep uses).
       const dragEdges: PlannedPair[] = [
         {
           producer: {
@@ -818,11 +769,6 @@ for (const vueNodesEnabled of [false, true]) {
             slotType: 'LATENT'
           }
         },
-        // Second-slot anchor: ImageBatch has two IMAGE inputs (image1, image2)
-        // and we target the SECOND. A slot hit-test regression that falls back
-        // to the first compatible input would land on image1, leaving image2
-        // (the asserted index) unlinked - so this pair, unlike a first-slot
-        // pair, actually discriminates a broken drop-to-slot resolution.
         {
           producer: {
             nodeType: 'EmptyImage',
@@ -847,9 +793,6 @@ for (const vueNodesEnabled of [false, true]) {
           )
           continue
         }
-        // Restrict the partner pool to the pack itself so the drag proves an
-        // in-pack wiring; widget-backed primitive inputs render real slot dots
-        // in Vue (verified empirically), so no slot type is excluded at plan time.
         const registeredPackNodes = nodes.filter(
           (node) => node.pack === entry.pack
         )
@@ -875,10 +818,6 @@ for (const vueNodesEnabled of [false, true]) {
           )
           continue
         }
-        // The plan comes from object_info, but a pack's own JS can rebuild a
-        // declared input as widget-only on the instance (rgthree's Seed does).
-        // Drag the first pair whose slots actually materialize; a pack whose
-        // every planned pair is customized away has no socket contract to drag.
         const inPack = await firstMaterializedPair(
           comfyPage.page,
           packPlan.pairs
@@ -890,9 +829,6 @@ for (const vueNodesEnabled of [false, true]) {
         dragEdges.push(inPack)
       }
       for (const pack of Object.keys(zeroPairDragExpectedNodeCounts)) {
-        // Existence is a manifest-wide fact; whether this shard owns the pack is
-        // a separate question. Checking both against the slice made every shard
-        // that does not own a listed pack report it as stale.
         expect(
           loadAllManifestPackNames().includes(pack),
           `${pack} has a zero-pair expectation but is not a manifest entry`
@@ -950,8 +886,6 @@ for (const vueNodesEnabled of [false, true]) {
 
         if (vueNodesEnabled) {
           await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
-          // Slot-key-addressed dots so shared-label ambiguity cannot misfire
-          // the drag.
           const outDot = comfyPage.vueNodes.getOutputSlotConnectionDot(
             String(producer.id),
             outIndex

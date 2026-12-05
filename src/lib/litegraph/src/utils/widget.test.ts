@@ -24,15 +24,14 @@ describe('getWidgetStep', () => {
       step: 20
     }
 
-    expect(getWidgetStep(options)).toBe(2) // 20 * 0.1 = 2
+    expect(getWidgetStep(options)).toBe(2)
   })
 
   test('should use default step value of 10 when neither step2 nor step is provided', () => {
     const options: IWidgetOptions = {}
 
-    expect(getWidgetStep(options)).toBe(1) // 10 * 0.1 = 1
+    expect(getWidgetStep(options)).toBe(1)
   })
-  // Zero value is not allowed for step, fallback to 1.
   test('should handle zero values correctly', () => {
     const optionsWithZeroStep2: IWidgetOptions = {
       step2: 0,

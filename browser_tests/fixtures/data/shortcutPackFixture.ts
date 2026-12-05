@@ -2,7 +2,6 @@ export const DISABLED_SHORTCUT_EXTENSION = 'Test.DisabledShortcutPack'
 export const ENABLED_SHORTCUT_EXTENSION = 'Test.EnabledShortcutPack'
 export const SHORTCUT_PACK_SCRIPT = '/extensions/shortcut-pack/main.js'
 
-/** Pack script registering two extensions with Alt+J / Alt+K; a run stamps `body[data-ran-shortcut]`. */
 export const shortcutPackSource = `
 import { app } from '../../scripts/app.js'
 

@@ -75,10 +75,6 @@ export function getExecutionContext(): ExecutionContext {
   )
 
   if (activeWorkflow?.filename) {
-    // Use fullFilename minus .json to reconstruct the template name, which
-    // preserves compound suffixes like ".app" (e.g. "foo.app.json" → "foo.app").
-    // Using just `filename` strips ".app.json" entirely (e.g. "foo"), which
-    // won't match knownTemplateNames entries like "foo.app".
     const templateName = activeWorkflow.fullFilename.replace(/\.json$/i, '')
     const isTemplate = templatesStore.knownTemplateNames.has(templateName)
 

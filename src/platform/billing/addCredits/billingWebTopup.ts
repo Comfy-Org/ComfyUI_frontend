@@ -13,7 +13,6 @@ function entryAutoTopUpOf(activation: AutoTopUpActivation): EntryAutoTopUp {
   }
 }
 
-/** billing-web's top-up page for this purchase, or undefined when this host has no billing-web entry to build. */
 export function billingWebTopupUrl(
   amountCents: number,
   autoTopUp: AutoTopUpActivation | undefined,

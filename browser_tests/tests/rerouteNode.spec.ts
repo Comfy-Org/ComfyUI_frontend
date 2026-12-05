@@ -120,7 +120,6 @@ test.describe(
     test('Can delete link that is connected to two reroutes', async ({
       comfyPage
     }) => {
-      // https://github.com/Comfy-Org/ComfyUI_frontend/issues/4695
       await comfyPage.workflow.loadWorkflow(
         'reroute/single-native-reroute-default-workflow'
       )
@@ -133,8 +132,6 @@ test.describe(
       const positiveClipInput = await positiveClipNode.getInputByName('clip')
       const negativeClipInput = await negativeClipNode.getInputByName('clip')
 
-      // Dynamically read the rendered link marker position from the canvas,
-      // targeting link 5 (CLIP from CheckpointLoaderSimple to negative CLIPTextEncode).
       const middlePoint = await comfyPage.page.waitForFunction(() => {
         const canvas = window['app']?.canvas
         if (!canvas?.renderedPaths) return null
@@ -148,10 +145,8 @@ test.describe(
       const pos = await middlePoint.jsonValue()
       if (!pos) throw new Error('Rendered midpoint for link 5 was not found')
 
-      // Click the middle point of the link to open the context menu.
       await comfyPage.page.mouse.click(pos.x, pos.y)
 
-      // Click the "Delete" context menu option.
       await comfyPage.page
         .locator('.litecontextmenu .litemenu-entry', { hasText: 'Delete' })
         .click()

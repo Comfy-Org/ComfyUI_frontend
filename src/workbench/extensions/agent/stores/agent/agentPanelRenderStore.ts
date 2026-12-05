@@ -8,7 +8,6 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 const AGENT_PANEL_RENDER_STALL_MS = 3_000
 
-/** Tracks how far each opening of the agent panel gets toward drawn content. */
 export const useAgentPanelRenderStore = defineStore('agentPanelRender', () => {
   const agentPanelStore = useAgentPanelStore()
   const progress = ref<AgentPanelRenderStage | 'drawn'>('dock_unresolved')

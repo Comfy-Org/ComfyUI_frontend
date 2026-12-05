@@ -152,7 +152,6 @@ describe('useJobMenu', () => {
       LoadVideo: fromPartial<ComfyNodeDefImpl>({ name: 'LoadVideo' }),
       LoadAudio: fromPartial<ComfyNodeDefImpl>({ name: 'LoadAudio' })
     }
-    // Default: no workflow available via lazy loading
     getJobWorkflowMock.mockResolvedValue(undefined)
   })
 
@@ -163,7 +162,6 @@ describe('useJobMenu', () => {
   it('opens workflow when workflow data exists', async () => {
     const { openJobWorkflow } = mountJobMenu()
     const workflow = { nodes: [] }
-    // Mock lazy loading via fetchJobDetail + extractWorkflow
     getJobWorkflowMock.mockResolvedValue(workflow)
     setCurrentItem(createJobItem({ id: '55' }))
 
@@ -390,7 +388,6 @@ describe('useJobMenu', () => {
     await expect(cancelJob()).rejects.toThrow('Failed to cancel job')
 
     expect(api.cancelJob).toHaveBeenCalledWith('job-1')
-    // Queue refresh is skipped when the cancel request itself fails.
     expect(queueStoreMock.update).not.toHaveBeenCalled()
   })
 
@@ -567,7 +564,6 @@ describe('useJobMenu', () => {
       filename: 'foo.png',
       widget: 'image',
       type: 'temp',
-      // TODO(#14356): Missing-media detection cannot yet verify [temp] paths.
       expectedWidgetValue: 'bar/foo.png [temp]'
     },
     {

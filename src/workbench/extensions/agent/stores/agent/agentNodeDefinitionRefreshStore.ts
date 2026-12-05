@@ -55,23 +55,8 @@ async function reloadWorkflowWithoutRejecting(): Promise<void> {
     .catch(() => undefined)
 }
 
-/**
- * How far apart a successful restart and a ComfyUI `/ws` reconnect may be for
- * the reconnect to count as that restart. The turn can run on after the tool
- * reports success, and the agent then allows ComfyUI five minutes to go down
- * and come back.
- */
 const RESTART_WINDOW_MS = 10 * 60_000
 
-/**
- * Refreshes node definitions and the open workflow when ComfyUI reconnects
- * after the agent restarts it. The agent reports the restart before ComfyUI
- * goes down, but the report and the reconnect arrive on different sockets, so
- * either may come first: every reconnect within the window refreshes,
- * including one that came just before the report. An unrelated reconnect in
- * the window refreshes too, which is harmless, and leaves the restart's own
- * reconnect to refresh again.
- */
 export const useAgentNodeDefinitionRefreshStore = defineStore(
   'agentNodeDefinitionRefresh',
   () => {

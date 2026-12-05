@@ -95,10 +95,8 @@ const pxThemeTokenSchemas = {
   ['node-socket-row-overlap']: pxLength
 }
 
-/** Theme tokens that layout code reads as numbers; each holds a px length. */
 export type PxThemeToken = keyof typeof pxThemeTokenSchemas
 
-/** Design-system theme variables a palette may override: the shadcn/tweakcn contract plus the node layer. */
 export const themeSchema = z
   .object({
     background: z.string(),
@@ -162,7 +160,6 @@ const completedPresetSchema = themePresetSchema.extend({ colors: colorsSchema })
 export type Colors = z.infer<typeof colorsSchema>
 export type ThemeTokens = z.infer<typeof themeSchema>
 
-/** The px value of a resolved theme length token. */
 export function themePx(tokens: ThemeTokens, name: PxThemeToken): number {
   return parseFloat(tokens[name] ?? '0')
 }

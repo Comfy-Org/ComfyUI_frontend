@@ -13,10 +13,6 @@ import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUserStore } from '@/stores/userStore'
 
-/**
- * Backends that vendor no custom-node locale files do not implement
- * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
- */
 async function fetchCustomNodesI18n() {
   try {
     return await api.getCustomNodesI18n()
@@ -26,25 +22,9 @@ async function fetchCustomNodesI18n() {
   }
 }
 
-// Matches the Firebase-auth-wait timeout used elsewhere (router.ts,
-// WorkspaceAuthGate.vue) so a broken/stale session fails this bounded wait
-// on the same schedule those already fail theirs.
 const AUTH_WAIT_TIMEOUT_MS = 16_000
 const AUTH_WAIT_RETRY_DELAY_MS = 3_000
 
-/**
- * Waits for Firebase auth initialization to complete, bounded so a stale
- * token or a broken auth response can never hang bootstrap forever.
- *
- * Only isInitialized is awaited — onAuthStateChanged fires with null for
- * signed-out users, so a signed-out load resolves this wait immediately
- * instead of burning the timeout and firing a false Sentry report. Waiting
- * for an actual user is a separate, unbounded wait in the caller.
- *
- * Retries once after a short delay; if auth is still unresolved, reports it
- * to every observability sink and lets bootstrap continue rather than leaving
- * the caller stuck.
- */
 async function waitForCloudAuth(): Promise<void> {
   const { isInitialized } = storeToRefs(useAuthStore())
   const waitForResolution = () =>

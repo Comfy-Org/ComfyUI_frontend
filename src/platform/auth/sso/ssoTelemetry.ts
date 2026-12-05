@@ -13,17 +13,12 @@ import {
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
-/** The attempt that just signed in, until its first workspace opens. */
 let signedInFlow: SsoFlow | undefined
 
 function flowProperties({ flowId, surface }: SsoFlow) {
   return { surface, flow_id: flowId }
 }
 
-/**
- * Starts a new attempt each time SSO is required. A `redirect` leaves for SSO
- * without a screen, so its attempt is already continued.
- */
 export function trackSsoRequiredShown(
   surface: SsoSurface,
   trigger: SsoRequiredTrigger,
@@ -64,7 +59,6 @@ export function trackSsoSignInFailed(
   })
 }
 
-/** An SSO session after an attempt this tab continued is that attempt's sign-in. */
 export function trackSsoSignInCompleted(): void {
   const flow = ssoFlowStore.finish()
   if (!flow?.continued) return
@@ -75,12 +69,10 @@ export function trackSsoSignInCompleted(): void {
   })
 }
 
-/** The SSO-required screen closed without the person continuing. */
 export function abandonSsoFlow(): void {
   ssoFlowStore.abandon()
 }
 
-/** Another sign-in method completed, so no SSO attempt is in flight. */
 export function endSsoFlow(): void {
   ssoFlowStore.finish()
 }

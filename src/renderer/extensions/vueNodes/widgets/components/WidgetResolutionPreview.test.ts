@@ -99,9 +99,6 @@ function displayedValue(): string {
 }
 
 describe('WidgetResolutionPreview', () => {
-  // Expected values generated from ResolutionSelector.execute in
-  // comfy_extras/nodes_resolution.py (Comfy-Org/ComfyUI#16013) — the
-  // backend contract tests in that repo pin the same formula.
   it.for([
     ['1:1 (Square)', '1024 × 1024'],
     ['2:3 (Portrait Photo)', '840 × 1256'],
@@ -129,8 +126,6 @@ describe('WidgetResolutionPreview', () => {
   })
 
   it('rounds half-ties to even like Python round()', () => {
-    // scale is exactly 1028 here, so width/multiple is an exact 128.5 tie:
-    // Math.round would produce 1032, the backend produces 1024.
     registerDefaultSiblings('1:1 (Square)', 1.0078277587890625, 8)
     renderPreview()
 

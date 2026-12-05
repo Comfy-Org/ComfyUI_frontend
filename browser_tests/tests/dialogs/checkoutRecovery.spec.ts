@@ -23,14 +23,6 @@ import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * A redirect checkout persists its pending billing operation in sessionStorage
- * before leaving the app. On the next boot `resumePendingPricingFlow()`
- * reconciles that operation: a terminal failure reopens checkout for the
- * persisted selection, success stays silent, and an entry for another user or
- * workspace is dropped without reconciliation. Drives a raw `page` against
- * fully mocked endpoints, like the pricing deep-link spec.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const PENDING_CHECKOUT_STORAGE_KEY = 'comfy:pending-subscription-checkout'
@@ -43,8 +35,6 @@ const BOOT_SETTINGS = {
   'Comfy.TutorialCompleted': true
 }
 
-// ownerUid matches the mocked Firebase uid (CloudAuthHelper) and workspaceId
-// the personal workspace the boot mocks resolve as active.
 const PENDING_CREATOR_CHECKOUT = {
   operationId: RECOVERY_OPERATION_ID,
   workspaceId: workspace('personal', 'owner').id,
@@ -116,17 +106,11 @@ const PENDING_RECOVERY_OPERATION = {
   started_at: '2026-07-20T00:00:00Z'
 } satisfies BillingOpStatusResponse
 
-// The recovery loader runs at the tail of GraphCanvas onMounted, so the boot
-// chain must not throw before it: a missing settings subpath, prompt exec_info,
-// queue status, or an unmocked asset endpoint each abort that chain.
 async function mockGraphBootExtras(page: Page) {
   await page.route('**/api/settings/**', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill(jsonRoute({}))
   })
-  // Cloud always has assets enabled, so the unmocked asset endpoints would 403
-  // and workflow restore would throw uncaught. One glob covers every shape boot
-  // asks for: `/api/assets`, `?query`, `/seed`, `/<id>`.
   await page.route('**/api/assets**', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill(jsonRoute({ assets: [], total: 0, has_more: false }))
@@ -206,9 +190,6 @@ function trackBillingOpRequests(page: Page) {
 const confirmPaymentHeading = (page: Page) =>
   page.getByRole('heading', { name: 'Confirm your payment' })
 
-// GraphView posts a tab-count heartbeat on this channel once the graph emits
-// `ready` — the boot milestone `waitForCloudApp` cannot see, since
-// `window.app` is assigned before the URL-action loaders run.
 async function trackGraphReadyHeartbeat(page: Page) {
   await page.addInitScript(() => {
     new BroadcastChannel('comfyui-tab-count').onmessage = () => {

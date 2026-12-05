@@ -6,12 +6,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 const DISMISSED_SETTING = 'Comfy.PartnerNodesEducation.Dismissed'
 
-/**
- * Requests the partner-nodes education card after a paid template loads,
- * keyed to the workflow that triggered it so the card retires when a different
- * workflow becomes active. Shows on every paid-template load until the user
- * closes it, then never again.
- */
 export const usePartnerNodesEducationStore = defineStore(
   'partnerNodesEducation',
   () => {

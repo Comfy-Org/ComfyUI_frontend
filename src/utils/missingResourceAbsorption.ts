@@ -84,8 +84,6 @@ function matchesCandidate(
   promotedSources: readonly PromotedWidgetExecutionSource[] = []
 ): boolean {
   if (isMissing !== true) return false
-  // Checked before the host-identity gate: an unlifted interior error never
-  // carries the host id the candidate is keyed by.
   if (
     promotedSources.some((source) =>
       matchesPromotedSource(source, error, nodeId)
@@ -109,8 +107,6 @@ function matchesCandidate(
   ) {
     return true
   }
-  // Value equality alone is too weak a signal when the error names an input:
-  // a same-valued sibling widget's genuinely blocking error must stay red.
   if (error.extra_info?.input_name != null) return false
   return matchesReceivedValue(error.extra_info?.received_value, candidateName)
 }

@@ -15,8 +15,6 @@ const mockWorkflow: ComfyWorkflowJSON = {
   version: 0.4
 }
 
-// Jobs API detail response structure (matches actual /jobs/{id} response)
-// workflow is nested at: workflow.extra_data.extra_pnginfo.workflow
 const mockJobDetailResponse: JobDetail = {
   id: 'test-job-id',
   status: 'completed',

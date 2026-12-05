@@ -23,9 +23,6 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
   const view = new RendererView(container)
   const renderer = view.renderer
   const eventManager = new EventManager()
-  // Shared mutable handle: LoaderManager writes the active adapter on each
-  // load; SceneModelManager reads it for capability/bounds/dispose lookups
-  // without depending on construction order.
   const adapterRef = createAdapterRef()
 
   const cameraManager = new CameraManager(renderer, eventManager)

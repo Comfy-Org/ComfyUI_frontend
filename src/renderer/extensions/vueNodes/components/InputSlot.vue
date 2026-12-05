@@ -96,7 +96,6 @@ interface InputSlotProps {
   nodeType?: string
   nodeId?: NodeId
   socketless?: boolean
-  /** The slot is the input's only rendered representation, so the dot carries the accessible name. */
   standalone?: boolean
 }
 

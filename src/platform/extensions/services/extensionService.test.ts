@@ -81,7 +81,6 @@ describe('invokeExtensionsAsync', () => {
   const HOOK = 'addCustomNodeDefs'
   const noop = () => {}
 
-  // Hooks here return arbitrary values, which the real hook types disallow
   type TestExtension = { name: string; [key: string]: unknown }
 
   function register(...extensions: TestExtension[]) {
@@ -577,7 +576,6 @@ describe('invokeExtensionsAsync', () => {
 
     const results = await invoke()
 
-    // ext-0, ext-300, ext-600 and ext-900 define the hook; only ext-0 is async
     expect(results).toEqual(['async', 'sync', 'sync', 'sync'])
     const [pending] = promiseAll.mock.calls[0]
     expect([...pending]).toHaveLength(4)

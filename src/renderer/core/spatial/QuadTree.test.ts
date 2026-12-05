@@ -61,7 +61,6 @@ describe('QuadTree', () => {
 
   describe('querying', () => {
     beforeEach(() => {
-      // Insert test nodes in a grid pattern
       for (let x = 0; x < 10; x++) {
         for (let y = 0; y < 10; y++) {
           const id = `node_${x}_${y}`
@@ -81,7 +80,7 @@ describe('QuadTree', () => {
 
     it('should find nodes within query bounds', () => {
       const results = quadTree.query({ x: 0, y: 0, width: 250, height: 250 })
-      expect(results.length).toBe(9) // 3x3 grid
+      expect(results.length).toBe(9)
     })
 
     it('should return empty array for out-of-bounds query', () => {
@@ -96,7 +95,7 @@ describe('QuadTree', () => {
 
     it('should handle partial overlaps', () => {
       const results = quadTree.query({ x: 25, y: 25, width: 100, height: 100 })
-      expect(results.length).toBe(4) // 2x2 grid due to overlap
+      expect(results.length).toBe(4)
     })
 
     it('should handle large query areas efficiently', () => {
@@ -104,8 +103,8 @@ describe('QuadTree', () => {
       const results = quadTree.query({ x: 0, y: 0, width: 1000, height: 1000 })
       const queryTime = performance.now() - startTime
 
-      expect(results.length).toBe(100) // All nodes
-      expect(queryTime).toBeLessThan(5) // Should be fast
+      expect(results.length).toBe(100)
+      expect(queryTime).toBeLessThan(5)
     })
   })
 
@@ -145,7 +144,6 @@ describe('QuadTree', () => {
       })
       expect(success).toBe(true)
 
-      // Should not find at old position
       const oldResults = quadTree.query({
         x: 75,
         y: 75,
@@ -154,7 +152,6 @@ describe('QuadTree', () => {
       })
       expect(oldResults).not.toContain('node1')
 
-      // Should find at new position
       const newResults = quadTree.query({
         x: 175,
         y: 175,
@@ -167,7 +164,6 @@ describe('QuadTree', () => {
 
   describe('subdivision', () => {
     it('should subdivide when exceeding max items', () => {
-      // Insert 5 items (max is 4) to trigger subdivision
       for (let i = 0; i < 5; i++) {
         quadTree.insert(
           `node${i}`,
@@ -183,7 +179,6 @@ describe('QuadTree', () => {
 
       expect(quadTree.size).toBe(5)
 
-      // Verify all items can still be found
       const allResults = quadTree.query(worldBounds)
       expect(allResults.length).toBe(5)
     })
@@ -193,7 +188,6 @@ describe('QuadTree', () => {
     it('should handle 1000 nodes efficiently', () => {
       const insertStart = performance.now()
 
-      // Insert 1000 nodes
       for (let i = 0; i < 1000; i++) {
         const x = Math.random() * 900
         const y = Math.random() * 900
@@ -210,9 +204,8 @@ describe('QuadTree', () => {
       }
 
       const insertTime = performance.now() - insertStart
-      expect(insertTime).toBeLessThan(50) // Should be fast
+      expect(insertTime).toBeLessThan(50)
 
-      // Query performance
       const queryStart = performance.now()
       const results = quadTree.query({
         x: 400,
@@ -222,9 +215,9 @@ describe('QuadTree', () => {
       })
       const queryTime = performance.now() - queryStart
 
-      expect(queryTime).toBeLessThan(2) // Queries should be very fast
+      expect(queryTime).toBeLessThan(2)
       expect(results.length).toBeGreaterThan(0)
-      expect(results.length).toBeLessThan(1000) // Should cull most nodes
+      expect(results.length).toBeLessThan(1000)
     })
   })
 
@@ -254,7 +247,6 @@ describe('QuadTree', () => {
       )
       expect(success).toBe(true)
 
-      // Should be found when querying any overlapping quadrant
       const topLeft = quadTree.query({ x: 0, y: 0, width: 500, height: 500 })
       const bottomRight = quadTree.query({
         x: 500,

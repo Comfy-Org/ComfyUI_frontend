@@ -27,7 +27,6 @@ const MAX_REPORTS_PER_SESSION = 5
 let prunedLinkReports = 0
 let notifyFailureReports = 0
 
-/** Maps each link id to the serialized input names that referenced it. */
 export function captureSerialisedInputLinks(
   nodesData: readonly ISerialisedNode[] | undefined
 ): ReadonlyMap<LinkId, readonly string[]> {
@@ -170,7 +169,6 @@ function notifyEndpoints(
   }
 }
 
-/** Deletes inner links of a configured subgraph that can never resolve. */
 export function pruneDanglingSubgraphLinks(
   subgraph: Subgraph,
   serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>

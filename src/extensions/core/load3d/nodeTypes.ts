@@ -1,8 +1,3 @@
-/**
- * Canonical lists of node types backed by the Load3D viewer infrastructure.
- * Adding a new node type that uses the viewer = one line change here.
- */
-
 const LOAD3D_RESULT_VIEWER_NODES = new Set([
   'Preview3D',
   'PreviewGaussianSplat',

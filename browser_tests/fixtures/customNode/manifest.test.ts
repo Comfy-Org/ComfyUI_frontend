@@ -143,8 +143,6 @@ describe('customNode manifest', () => {
   })
 
   it('expectedExtensions is required; empty explicitly expects no healthy registration', () => {
-    // Omission must fail (a new pack row cannot silently opt out of the
-    // extension-loaded assert); an explicit [] is the deliberate opt-out.
     const { expectedExtensions: _omitted, ...withoutField } = validEntry()
     expect(() => assertCoreEntry(withoutField as CoreManifestEntry, 0)).toThrow(
       /expectedExtensions/
@@ -292,11 +290,6 @@ describe('customNode manifest', () => {
   })
 
   it('a pack keeps its shard when another pack is excluded', () => {
-    // All packs in a shard share one Python environment, so a pack's
-    // neighbours decide which of its optional imports resolve and how many
-    // node classes it registers. Bin-packing the FILTERED list moved 26 of 81
-    // packs when four left the quarantine, and every recorded node count moved
-    // with them - calibration could never converge.
     const packs = Array.from({ length: 40 }, (_, i) => ({
       pack: `p${i}`,
       weight: (i % 7) + 1
@@ -345,12 +338,6 @@ describe('customNode manifest', () => {
   })
 
   it('sharding balances by weight, not by count', () => {
-    // The distribution that matters: expectedNodeCount runs 1..285 with a
-    // median of 6, so equal pack counts are not equal work. Counting packs
-    // per shard would pass on the 4.86x spread this replaced.
-    // Heavy packs on a stride the old round-robin shared a residue with:
-    // striping sent every one of them to the same shard (10.2x spread),
-    // which is the real distribution this replaced.
     const heavy = Array.from({ length: 32 }, (_, i) => ({
       pack: `p${i}`,
       weight: i % 4 === 2 ? 250 : 5
@@ -367,7 +354,6 @@ describe('customNode manifest', () => {
           )
         )
       }
-      // Striping this fixture gives 50x; balanced divides exactly.
       expect(Math.max(...loads) / Math.min(...loads)).toBe(1)
     } finally {
       if (original === undefined) delete process.env.CUSTOM_NODES_SHARD
@@ -385,8 +371,6 @@ describe('customNode manifest', () => {
           process.env.CUSTOM_NODES_SHARD = `${index}/${total}`
           seen.push(...shardOf(packs))
         }
-        // Loss is the failure that matters: a pack dropped from every shard
-        // reads as a smaller green run, not as missing coverage.
         expect(seen.slice().sort()).toEqual(packs.slice().sort())
       }
     } finally {

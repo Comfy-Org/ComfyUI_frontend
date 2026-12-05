@@ -8,7 +8,6 @@ export const LOCAL_MCP_INSTALL_COMMAND =
 
 const DEFAULT_ADDRESS_HOSTS = new Set(['127.0.0.1:8188', 'localhost:8188'])
 
-/** `COMFY_LOCAL_URL` value for a ComfyUI off comfy-cli's default address. */
 export function getLocalMcpAddress(
   location: Pick<Location, 'protocol' | 'host'>
 ): string | undefined {
@@ -25,7 +24,6 @@ interface LocalMcpClientConfig {
   readonly locationKey?: string
 }
 
-/** Per-client setup snippets, pointed at `address` when it is not the default. */
 export function getLocalMcpClients(
   address?: string
 ): readonly LocalMcpClientConfig[] {

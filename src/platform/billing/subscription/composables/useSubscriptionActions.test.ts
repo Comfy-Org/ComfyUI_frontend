@@ -29,12 +29,10 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
-// useTelemetry() returns null in OSS, a dispatcher in cloud — toggle via mockIsCloud.
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
-// Mock window.open
 const mockOpen = vi.fn()
 Object.defineProperty(window, 'open', {
   writable: true,

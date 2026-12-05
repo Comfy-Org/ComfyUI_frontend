@@ -7,7 +7,6 @@ import { useI18n } from 'vue-i18n'
 const { description } = defineProps<{ description: string }>()
 const { t } = useI18n()
 
-/** Clipping depends on rendered width, so it is measured rather than counted. */
 const showFullDescription = ref(false)
 const descriptionElement =
   useTemplateRef<HTMLParagraphElement>('descriptionElement')
@@ -22,7 +21,6 @@ function measureDescriptionOverflow() {
 onMounted(measureDescriptionOverflow)
 useResizeObserver(descriptionElement, measureDescriptionOverflow)
 
-/** A clamped paragraph keeps its height, so the resize observer never fires here. */
 watch(
   () => description,
   () => {
@@ -44,10 +42,6 @@ watch(
   >
     {{ description }}
   </p>
-  <!--
-    Expanding removes the overflow that revealed this control, so the expanded
-    state has to keep it rendered or there is no way back to three lines.
-  -->
   <button
     v-if="descriptionOverflows || showFullDescription"
     type="button"

@@ -7,7 +7,6 @@ import { takeDeploymentSwitchLanding } from '@/platform/workspace/deploymentSwit
 import { takeReleaseKeptForReload } from '@/platform/workspace/loadedRelease'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
-/** Starts the boot listing; toasts a gone pick once, or where a switch landed. */
 export async function useDeploymentPickAtBoot(): Promise<void> {
   const landedFromSwitch = takeDeploymentSwitchLanding()
   takeReleaseKeptForReload()

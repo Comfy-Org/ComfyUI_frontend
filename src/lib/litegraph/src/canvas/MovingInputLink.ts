@@ -131,13 +131,11 @@ export class MovingInputLink extends MovingLinkBase {
     if (!graph) return
     const scope = graphScopeOf(graph)
 
-    // Clean up reroutes
     for (const reroute of originalReroutes) {
       if (reroute.id === this.link.parentId) break
 
       if (reroute.totalLinks === 1) reroute.remove()
     }
-    // Set the parentId of the reroute we dropped on, to the reroute we dragged from
     reroute.parentId = fromReroute?.id
 
     const newLink = outputNode.connectSlots(

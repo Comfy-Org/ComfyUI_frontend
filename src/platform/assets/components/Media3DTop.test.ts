@@ -125,7 +125,6 @@ describe('Media3DTop', () => {
   })
 
   it('picks up a patched preview_url after the IntersectionObserver gate has closed', async () => {
-    // Initial render: observer fires, server has no preview yet — hasAttempted=true
     fireObserverIntersecting()
     mockFindServerPreviewUrl.mockResolvedValue(null)
 
@@ -141,9 +140,6 @@ describe('Media3DTop', () => {
     await flush()
     expect(screen.queryByTestId('media-3d-thumbnail')).not.toBeInTheDocument()
 
-    // Simulate persistThumbnail patching the store: the prop arrives with the
-    // new preview. The watch on [preview_id, preview_url] should apply it
-    // directly even though the observer won't refire.
     await rerender({
       asset: makeAsset({
         preview_id: 'p-new',

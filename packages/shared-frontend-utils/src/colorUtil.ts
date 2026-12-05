@@ -125,7 +125,6 @@ export function textOnColor(hex: string): string {
 }
 
 export function hsbToRgb({ h, s, b }: HSB): RGB {
-  // Normalize
   const hh = ((h % 360) + 360) % 360
   const ss = Math.max(0, Math.min(100, s)) / 100
   const vv = Math.max(0, Math.min(100, b)) / 100
@@ -169,10 +168,6 @@ export function hsbToRgb({ h, s, b }: HSB): RGB {
   }
 }
 
-/**
- * Normalize various color inputs (hex, rgb/rgba, hsl/hsla, hsb string/object)
- * into lowercase #rrggbb. Falls back to #000000 on invalid inputs.
- */
 export function parseToRgb(color: string): RGB {
   const format = identifyColorFormat(color)
   if (!format) return { r: 0, g: 0, b: 0 }
@@ -180,7 +175,6 @@ export function parseToRgb(color: string): RGB {
   const hsla = parseToHSLA(color, format)
   if (!isHSLA(hsla)) return { r: 0, g: 0, b: 0 }
 
-  // Convert HSL to RGB
   const h = hsla.h / 360
   const s = hsla.s / 100
   const l = hsla.l / 100

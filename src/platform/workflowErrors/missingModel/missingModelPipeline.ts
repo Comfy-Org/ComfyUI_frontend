@@ -149,13 +149,6 @@ async function scanAndVerify(
 
   const enrichedAll = enrichWithEmbeddedMetadata(candidates, graphData)
 
-  // Drop candidates whose active scope is muted/bypassed. Normal candidates
-  // use nodeId; promoted host candidates use sourceExecutionId so host-keyed
-  // errors still respect inactive interior subgraph containers.
-  // Asymmetric on purpose: a candidate dropped here is not resurrected if
-  // the user un-bypasses the container mid-verification. The realtime
-  // mode-change path (handleNodeModeChange → scanAndAddNodeErrors) is
-  // responsible for surfacing errors after an un-bypass.
   const enrichedCandidates = enrichedAll.filter((c) =>
     isCandidateScopeActive(graph, c)
   )
@@ -180,8 +173,6 @@ async function scanAndVerify(
     return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
   }
 
-  // Re-check at surface time: the user may have bypassed a container or
-  // changed the selection while verification or folder paths were in flight.
   const isStillSelected = (candidate: MissingModelCandidate) => {
     if (candidate.nodeId == null) return true
     const node = getNodeByExecutionId(graph, String(candidate.nodeId))

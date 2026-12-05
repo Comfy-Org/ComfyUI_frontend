@@ -1,7 +1,3 @@
-/**
- * Utilities for pointer event handling
- */
-
 export function isMiddlePointerInput(event: MouseEvent): boolean {
   return event.button === 1 || event.buttons === 4
 }

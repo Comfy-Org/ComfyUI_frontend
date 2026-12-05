@@ -195,9 +195,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return boundInstances.get(workflowId) === toRaw(tab)
     }
 
-    // The document id is the proof. A saved workflow may still claim a record
-    // that predates ids, and a tab refused as a draft does not become the owner
-    // by being saved in place at the record's path.
     function claimable(
       workflowId: string,
       record: PersistedBinding,
@@ -234,11 +231,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       }
     }
 
-    /**
-     * Drops one workflow's record wherever it sits. Path-keyed `unbind` would
-     * take whichever workflow occupies the path now, which is the wrong one
-     * once the tab has been rebound.
-     */
     function unbindWorkflow(workflowId: string): void {
       if (!Object.hasOwn(tabByWorkflow.value, workflowId)) return
       delete tabByWorkflow.value[workflowId]

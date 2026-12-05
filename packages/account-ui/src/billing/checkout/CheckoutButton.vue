@@ -19,10 +19,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The cloud app's Button, as a native button: same variant classes, same
- * loading treatment (spinner with the label kept for screen readers).
- */
 import type { HTMLAttributes } from 'vue'
 
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'

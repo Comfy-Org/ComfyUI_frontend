@@ -5,8 +5,6 @@ import type {
   Quaternion,
   Size2D
 } from '@comfyorg/shared-frontend-utils/geometry'
-// Use type-only imports to avoid pulling THREE.js into the main bundle
-// These imports are erased at compile time and don't create runtime dependencies
 import type * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import type { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper'
@@ -39,7 +37,6 @@ export interface CameraState {
   frustum?: CameraFrustum
 }
 
-// Coordinate system: right-handed, Y-up, world space
 export interface Model3DTransform {
   position: Vector3
   quaternion: Quaternion
@@ -73,7 +70,6 @@ export interface ModelConfig {
   gizmo?: GizmoConfig
 }
 
-/** `Model Config` as persisted in node properties by older workflows. */
 export type StoredModelConfig = Omit<Partial<ModelConfig>, 'gizmo'> & {
   gizmo?: Partial<GizmoConfig>
 }
@@ -105,19 +101,12 @@ export interface EventCallback<T = unknown> {
 }
 
 export interface Load3DOptions extends Partial<Size2D> {
-  // Dynamic dimension provider (called on every render)
-  // Use this for reactive dimensions that change over time
   getDimensions?: () => Size2D | null
 
-  // Returns the current canvas zoom scale (e.g. ds.scale from LiteGraph).
-  // Used to scale the renderer pixel ratio so the 3D scene renders at the
-  // correct resolution when the graph is zoomed in or out.
   getZoomScale?: () => number
 
-  // Viewer mode flag (affects aspect ratio behavior)
   isViewerMode?: boolean
 
-  // Optional context menu callback
   onContextMenu?: (event: MouseEvent) => void
 }
 
@@ -237,7 +226,6 @@ export interface ModelManagerInterface {
   setupModelMaterials(model: THREE.Object3D): void
 }
 
-/** Services the host application provides to the Load3D engine. */
 export interface Load3dHost {
   fetchApi(route: string, init: { signal?: AbortSignal }): Promise<Response>
   getPLYEngine(): 'threejs' | 'fastply'
@@ -245,12 +233,7 @@ export interface Load3dHost {
 }
 
 export interface LoadModelOptions {
-  /** Cancels network work when the caller abandons the load. */
   signal?: AbortSignal
-  /**
-   * When true, reject instead of returning a failure outcome, without logging
-   * the untrusted URL. Use for offscreen renders such as thumbnail generation.
-   */
   silent?: boolean
 }
 
@@ -262,21 +245,6 @@ export interface SceneOverlay {
   dispose(): void
 }
 
-/**
- * Outcome of a `loadModel` call. Check it before running post-load steps
- * (camera restore, widget commit, capability capture):
- * - `'loaded'`: a model was fetched, parsed, and set up.
- * - `'cancelled'`: a newer `loadModel` or `dispose()` superseded this load;
- *   the manager may already be torn down.
- * - `'empty'`: for a normal call, the URL had no filename, no adapter claimed
- *   the file, or the adapter produced no model.
- * - `'unknown-type'`: the file type could not be determined from the name.
- * - `'not-found'`: the model file responded with HTTP 404.
- * - `'failed'`: fetching, parsing, or model setup threw.
- *
- * With `{ silent: true }`, every outcome except `'loaded'` and `'cancelled'`
- * rejects instead.
- */
 export type LoadModelOutcome =
   | 'loaded'
   | 'cancelled'

@@ -37,8 +37,6 @@ vi.mock(import('firebase/auth'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
-// The axios interceptor gates on shouldRemintCloudRequest(), which is a no-op
-// off-cloud; the unit env is not a cloud build, so force it on.
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
 }))
@@ -586,9 +584,6 @@ describe('fetchWithUnifiedRemint', () => {
 })
 
 describe('attachUnifiedRemintInterceptor', () => {
-  // A custom axios adapter is responsible for its own status handling (axios
-  // only applies validateStatus inside its built-in adapters), so reject
-  // non-2xx with a real AxiosError to mirror a live response.
   function makeAdapter(statuses: number[]) {
     let call = 0
     return vi.fn<AxiosAdapter>(async (config) => {
@@ -771,8 +766,6 @@ describe('attachUnifiedRemintInterceptor', () => {
   })
 
   it('latches per request — a second request still retries once (no shared latch)', async () => {
-    // Per-URL: first call 401, second (the retry) 200. The latch lives on each
-    // request's config, so a second request must retry independently.
     const callsByUrl = new Map<string, number>()
     const adapter = vi.fn<AxiosAdapter>(async (config) => {
       const url = config.url ?? ''
@@ -810,7 +803,6 @@ describe('attachUnifiedRemintInterceptor', () => {
 
     expect(a.status).toBe(200)
     expect(b.status).toBe(200)
-    // Each request: initial 401 + one retry = 4 adapter calls, one re-mint each.
     expect(adapter).toHaveBeenCalledTimes(4)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(2)
   })

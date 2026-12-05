@@ -1,11 +1,3 @@
-/**
- * @fileoverview Jobs API types - Backend job API format
- * @module platform/remote/comfyui/jobs/jobTypes
- *
- * These types represent the jobs API format returned by the backend.
- * Jobs API provides a memory-optimized alternative to history API.
- */
-
 import {
   zJobBudgetHold,
   zJobEntry,
@@ -42,11 +34,6 @@ const zPreviewOutput = z
   })
   .passthrough()
 
-/**
- * Execution error from Jobs API.
- * Similar to ExecutionErrorWsMessage but with optional prompt_id/timestamp/executed
- * since these may not be present in stored errors or infrastructure-generated errors.
- */
 const zExecutionError = z
   .object({
     prompt_id: z.string().optional(),
@@ -65,9 +52,6 @@ const zExecutionError = z
 
 export type ExecutionError = z.infer<typeof zExecutionError>
 
-/**
- * Raw job from API - uses passthrough to allow extra fields
- */
 const zRawJobListItem = z
   .object({
     id: z.string(),
@@ -76,10 +60,6 @@ const zRawJobListItem = z
     execution_start_time: z.number().nullable().optional(),
     execution_end_time: z.number().nullable().optional(),
     preview_output: zPreviewOutput.nullable().optional(),
-    // Sourced from the generated `@comfyorg/ingest-types` JobEntry schema
-    // (outputs_count/previewable_outputs_count), widened to nullable since
-    // local ComfyUI's /api/jobs sends explicit nulls where Cloud omits.
-    // .int() inherited from zJobEntry; intentionally stricter than the previous z.number()
     outputs_count: zJobEntry.shape.outputs_count.nullable(),
     previewable_outputs_count:
       zJobEntry.shape.previewable_outputs_count.nullable(),
@@ -116,13 +96,6 @@ export const zJobsListResponse = z.object({
   pagination: zPaginationInfo
 })
 
-/**
- * A single output asset produced by a job, enriched with per-output node
- * context (`node_id`, `output_key`, `output_index`) correlated from the job's
- * execution outputs by content hash. Node-context fields are null when the
- * asset cannot be matched to an output entry.
- * Returned by GET /api/jobs/{job_id}/assets.
- */
 const zJobOutputAsset = z
   .object({
     id: z.string(),
@@ -138,13 +111,6 @@ const zJobOutputAsset = z
   })
   .passthrough()
 
-/**
- * Paginated list of a single job's output assets. The envelope is lenient
- * where `zJobsListResponse` is strict: the cloud serialiser drops null fields
- * (`exclude_none=True`) and this endpoint's pagination convention is
- * unconfirmed, so a missing bookkeeping field must degrade to "no more pages"
- * rather than reject the payload and silently disable enrichment.
- */
 export const zJobAssetsResponse = z.object({
   job_id: z.string().optional(),
   assets: z.array(zJobOutputAsset),
@@ -158,7 +124,6 @@ export const zJobAssetsResponse = z.object({
     .optional()
 })
 
-/** Schema for workflow container structure in job detail responses */
 export const zWorkflowContainer = z.object({
   prompt: z.unknown().optional(),
   extra_data: z
@@ -192,8 +157,6 @@ export interface JobAssetsResult {
   complete: boolean
 }
 
-/** Task type used in the API (queue vs history endpoints) */
 export type APITaskType = 'queue' | 'history'
 
-/** Internal task type derived from job status for UI display */
 export type TaskType = 'Running' | 'Pending' | 'History'

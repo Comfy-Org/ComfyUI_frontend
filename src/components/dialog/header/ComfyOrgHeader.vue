@@ -1,4 +1,3 @@
-<!-- A dialog header with ComfyOrg logo -->
 <template>
   <div class="px-2 py-4">
     <img

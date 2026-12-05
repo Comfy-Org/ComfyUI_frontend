@@ -53,13 +53,6 @@ export function useComposer(options: UseComposerOptions) {
     )
   }
 
-  /**
-   * Puts an affordance's text in the composer. `starterPrompt` identifies the
-   * empty-state chip it came from; it is what emits
-   * `app:agent_starter_prompt_clicked` and what lets the resulting send be
-   * attributed to that chip. New suggestion affordances need their own origin
-   * contract instead of silently entering the starter-prompt population.
-   */
   function insert(
     text: string,
     starterPrompt?: AgentStarterPromptAttribution

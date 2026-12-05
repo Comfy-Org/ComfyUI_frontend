@@ -1,13 +1,6 @@
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import type { PreservedQueryDefinition } from '@/platform/navigation/preservedQueryTracker'
 
-/**
- * What the router stashes before a navigation drops the query, so a deep link
- * survives the sign-in and onboarding redirects. A namespace that only appears
- * in `PRESERVED_QUERY_NAMESPACES` is never captured: hydrating it later finds
- * an empty stash and the intent is lost, so a loader that hydrates a namespace
- * belongs in this list too.
- */
 export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
   {
     namespace: PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,

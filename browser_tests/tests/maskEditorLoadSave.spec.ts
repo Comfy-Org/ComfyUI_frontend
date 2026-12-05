@@ -120,7 +120,6 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toBeHidden()
 
-    // The saver records the uploaded file as a structured ref on the node.
     const savedRef = await comfyPage.page.evaluate(() => {
       const node = window.app!.graph.nodes.find((n) => n.type === 'LoadImage')!
       const ref = node.images?.[0]
@@ -130,9 +129,6 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
     })
     expect(savedRef).not.toBeNull()
 
-    // Compare the saved file's RGB (channel=rgb strips alpha server-side,
-    // immune to canvas premultiply) against the original image inside the
-    // masked region (taken from the saved file's alpha channel).
     const stats = await comfyPage.page.evaluate(
       async ({ filename, subfolder }) => {
         const loadPixels = async (params: Record<string, string>) => {

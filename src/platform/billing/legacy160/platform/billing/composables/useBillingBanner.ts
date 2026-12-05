@@ -45,13 +45,6 @@ export interface BillingBannerInputs {
   isActive: boolean
 }
 
-// An Enterprise cancel_at is an agreed end date — an operator pilot term or
-// a sales-mediated cancellation. The two are deliberately not distinguished:
-// cancel_at alone cannot tell them apart (cloud's
-// common/repository/billing/repository.go), and the rendering is truthful
-// for both — quiet until the 14-day window, then the ending notice.
-// Decision recorded on FE-2035. Enterprise payment and credit lifecycles
-// are handled by sales, so outOfCredits never applies.
 function deriveEnterpriseBanner(
   inputs: BillingBannerInputs,
   now: number
@@ -63,8 +56,6 @@ function deriveEnterpriseBanner(
   return withinEndingNotice ? 'ending' : null
 }
 
-// The self-serve plans the billing-control notices speak to. Enterprise and
-// unrecognized tiers have no audience, so they fail closed to no notice.
 function billingBannerAudience(
   inputs: Pick<
     BillingBannerInputs,
@@ -76,10 +67,6 @@ function billingBannerAudience(
   return inputs.isKnownPersonalTier ? 'personal' : null
 }
 
-// A self-serve cancellation is user-initiated news, so its ending notice
-// shows at once. A scheduled change is suppressed while cancelled — the
-// ending notice already owns that window — and is owner-only. It has no
-// personal design yet, so it stays team-only.
 function deriveLifecycleNotice(
   inputs: BillingBannerInputs,
   audience: BillingBannerAudience
@@ -125,8 +112,6 @@ function deriveNoticeBanner(
   return deriveLifecycleNotice(inputs, audience)
 }
 
-// usePlanEnded covers team and sales-managed plans only; a terminal personal
-// plan is read here so the Members panel keeps its personal upsell.
 function hasPlanEnded(
   inputs: BillingBannerInputs,
   audience: BillingBannerAudience | null

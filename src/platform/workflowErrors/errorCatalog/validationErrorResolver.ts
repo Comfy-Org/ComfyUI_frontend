@@ -20,9 +20,6 @@ import {
 
 const REQUIRED_INPUT_MISSING_TYPE = 'required_input_missing'
 
-// Resolves node validation errors. Most validation types map 1:1 to their
-// catalog/locale keys; FE-specific recategorization uses a separate catalogId,
-// such as required_input_missing -> missing_connection.
 interface ValidationCatalogRule {
   catalogId: string
   itemLabel: 'node' | 'nodeInput'
@@ -97,9 +94,6 @@ const VALIDATION_ERROR_RULES: Record<string, ValidationCatalogRule> = {
   ...NODE_LEVEL_VALIDATION_ERROR_RULES
 }
 
-// Image-not-loaded shares the custom_validation_failed type, so type-keyed
-// dispatch cannot distinguish it. The override also keeps it on default copy
-// keys instead of custom_validation_failed's raw-details variant.
 const IMAGE_NOT_LOADED_VALIDATION_RULE = {
   catalogId: IMAGE_NOT_LOADED_CATALOG_ID,
   itemLabel: 'node',
@@ -124,8 +118,6 @@ function nodeInputItemLabel(nodeName: string, inputName: string): string {
 }
 
 function formatDependencyCycleDetails(details: string): string {
-  // Dependency cycle paths may be reported as "node -> node"; catalog copy
-  // embeds those paths in prose, where "to" reads more naturally.
   return details.replace(/\s*->\s*/g, ' to ')
 }
 

@@ -1,8 +1,3 @@
-/**
- * Drives useSignInController through the real @comfyorg/account-core
- * resolution chain instead of mocking @/config/firebase, so a regression in
- * account-core's own caching shows up here the way it would in the app.
- */
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
 
 import { useSignInController } from '@/auth/useSignInController'

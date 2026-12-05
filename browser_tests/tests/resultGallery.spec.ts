@@ -10,19 +10,16 @@ test.describe('MediaLightbox', { tag: ['@slow', '@vue-nodes'] }, () => {
     )
     await comfyPage.runButton.click()
 
-    // Wait for SaveImage node to produce output
     const saveImageNode = comfyPage.vueNodes.getNodeByTitle('Save Image')
     await expect(saveImageNode.locator('.image-preview img')).toBeVisible({
       timeout: 30_000
     })
 
-    // Open Assets sidebar tab and wait for it to load
     await comfyPage.menu.assetsTab.open({ waitForAssets: false })
     await comfyPage.page
       .locator('.sidebar-content-container')
       .waitFor({ state: 'visible' })
 
-    // Wait for a generated previewable asset to appear
     const assetCard = comfyPage.menu.assetsTab.assetCards
       .filter({ has: comfyPage.page.locator('img, video') })
       .first()

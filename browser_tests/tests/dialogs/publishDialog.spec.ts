@@ -43,7 +43,6 @@ test.describe('Publish dialog - wizard navigation', () => {
   test('Next button navigates to Examples step', async ({ publishDialog }) => {
     await publishDialog.goNext()
     await expect(publishDialog.describeStep).toBeHidden()
-    // Examples step should show thumbnail toggle and upload area
     await expect(
       publishDialog.root.getByText('Select a thumbnail')
     ).toBeVisible()
@@ -60,8 +59,8 @@ test.describe('Publish dialog - wizard navigation', () => {
   })
 
   test('navigates through all steps to Finish', async ({ publishDialog }) => {
-    await publishDialog.goNext() // → Examples
-    await publishDialog.goNext() // → Finish
+    await publishDialog.goNext()
+    await publishDialog.goNext()
     await expect(publishDialog.finishStep).toBeVisible()
     await expect(publishDialog.publishButton).toBeVisible()
   })
@@ -121,7 +120,7 @@ test.describe('Publish dialog - Examples step', () => {
     await comfyPage.featureFlags.setFlags(PUBLISH_FEATURE_FLAGS)
     await publishApi.setupDefaultMocks()
     await saveAndOpenPublishDialog(comfyPage, publishDialog, 'test-examples-wf')
-    await publishDialog.goNext() // Navigate to Examples step
+    await publishDialog.goNext()
   })
 
   test('shows thumbnail type toggle options', async ({ publishDialog }) => {
@@ -225,14 +224,12 @@ test.describe('Publish dialog - unsaved workflow', () => {
   test.beforeEach(async ({ comfyPage, publishApi }) => {
     await comfyPage.featureFlags.setFlags(PUBLISH_FEATURE_FLAGS)
     await publishApi.setupDefaultMocks()
-    // Don't save workflow — open dialog on the default temporary workflow
   })
 
   test('shows save prompt for temporary workflow', async ({
     comfyPage,
     publishDialog
   }) => {
-    // Create a new workflow to ensure it's temporary
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
     await publishDialog.open()
 
@@ -242,7 +239,6 @@ test.describe('Publish dialog - unsaved workflow', () => {
         'You must save your workflow before publishing'
       )
     ).toBeVisible()
-    // Nav should be hidden when save is required
     await expect(publishDialog.nav).toBeHidden()
   })
 })
@@ -300,7 +296,6 @@ test.describe('Publish dialog - submission', () => {
     publishDialog
   }) => {
     await publishApi.setupDefaultMocks({ hasProfile: true })
-    // Override publish mock with error response
     await publishApi.mockPublishWorkflowError(500, 'Internal error')
 
     await saveAndOpenPublishDialog(
@@ -313,11 +308,9 @@ test.describe('Publish dialog - submission', () => {
 
     await publishDialog.publishButton.click()
 
-    // Error toast should appear
     await expect(comfyPage.toast.visibleToasts.first()).toBeVisible({
       timeout: 10_000
     })
-    // Dialog should remain open
     await expect(publishDialog.root).toBeVisible()
   })
 })

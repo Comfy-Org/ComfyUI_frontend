@@ -5,13 +5,7 @@ import type { ServerConfig } from '@/constants/serverConfig'
 import type { ServerConfigValue } from '@comfyorg/settings-core/types'
 
 type ServerConfigWithValue<T> = ServerConfig<T> & {
-  /**
-   * Current value.
-   */
   value: T
-  /**
-   * Initial value loaded from settings.
-   */
   initialValue: T
 }
 
@@ -70,7 +64,6 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
     > = Object.assign(
       {},
       ...serverConfigs.value.map((config) => {
-        // Filter out configs that have the default value or undefined | null value
         if (
           config.value === config.defaultValue ||
           config.value === null ||
@@ -84,8 +77,6 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
       })
     )
 
-    // Convert true to empty string
-    // Convert number to string
     return Object.fromEntries(
       Object.entries(args).map(([key, value]) => {
         if (value === true) {

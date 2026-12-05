@@ -5,11 +5,6 @@ import { TestIds } from '@e2e/fixtures/selectors'
 
 export class NodeTemplatesManageDialog extends BaseDialog {
   public readonly rows: Locator
-  /**
-   * Hidden `<input type="file">` used by the Import button. Attached to
-   * `document.body` (not inside the dialog) by the legacy extension, so it
-   * cannot be scoped via `this.root`.
-   */
   public readonly importInput: Locator
 
   constructor(page: Page) {

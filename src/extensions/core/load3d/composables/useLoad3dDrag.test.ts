@@ -92,12 +92,10 @@ describe('useLoad3dDrag', () => {
         onModelDrop: mockOnModelDrop
       })
 
-      // First set isDragging to true
       const dragOverEvent = createMockDragEvent('dragover', { hasFiles: true })
       handleDragOver(dragOverEvent)
       expect(isDragging.value).toBe(true)
 
-      // Then test dragleave
       handleDragLeave()
       expect(isDragging.value).toBe(false)
     })
@@ -162,12 +160,10 @@ describe('useLoad3dDrag', () => {
         onModelDrop: mockOnModelDrop
       })
 
-      // Set isDragging to true
       const dragOverEvent = createMockDragEvent('dragover', { hasFiles: true })
       handleDragOver(dragOverEvent)
       expect(isDragging.value).toBe(true)
 
-      // Drop the file
       const modelFile = new File([], 'model.glb', { type: 'model/gltf-binary' })
       const dropEvent = createMockDragEvent('drop', {
         hasFiles: true,
@@ -281,14 +277,11 @@ describe('useLoad3dDrag', () => {
 
       const event = createMockDragEvent('dragover', { hasFiles: true })
 
-      // Should work when disabled is false
       handleDragOver(event)
       expect(isDragging.value).toBe(true)
 
-      // Reset
       isDragging.value = false
 
-      // Should not work when disabled is true
       disabled.value = true
       handleDragOver(event)
       expect(isDragging.value).toBe(false)

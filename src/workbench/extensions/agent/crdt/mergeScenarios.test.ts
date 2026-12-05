@@ -1,9 +1,3 @@
-/**
- * These pin the merge SEMANTICS the panel explains to a tester, against the
- * pinned applier. If the pin moves and a verdict changes, the explanations
- * shown in the merge lab become wrong — which is worse than showing nothing —
- * so the vectors fail here rather than misinform someone in the UI.
- */
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 
@@ -28,8 +22,6 @@ describe('merge scenarios', () => {
       { kind: 'no-op', because: 'delete-wins' },
       { kind: 'applied' }
     ])
-    // The whole point of the scenario: the widget edit made while the node was
-    // deleted is gone, and the re-added node carries the add's own payload.
     expect(simulation.survivingWidgets['A.text']).toBe('a dog')
     expect(simulation.survivingNodeIds).toContain('A')
   })
@@ -80,9 +72,6 @@ describe('merge scenarios', () => {
   it('reports the ops behind a rejection as never attempted, not as failures', () => {
     const [first, failed, tail] = runScenario(scenario('batch-abort')).entries
 
-    // The applier reports the aborted tail as `rejected/batch_aborted`, the
-    // same outcome as a genuine refusal. A tester must be able to tell "your
-    // edit was refused" from "your edit never got a turn".
     expect(first.verdict).toEqual({ kind: 'applied' })
     expect(failed.verdict.kind).toBe('rejected')
     expect(tail.verdict).toEqual({ kind: 'not-reached', code: 'batch_aborted' })
@@ -102,16 +91,12 @@ describe('merge scenarios', () => {
 
     expect(first.register).toBe(second.register)
     expect(first.registerLabel).toContain('widget "seed"')
-    // Same base_version, so the actor breaks the tie: `human:bob:tab2` sorts
-    // above `human:alice:tab1` on every replica, arrival order regardless.
     expect(first.verdict).toEqual({ kind: 'applied' })
     expect(second.verdict.kind).toBe('lww-dropped')
     expect(simulation.survivingWidgets['B.seed']).toBe(222)
   })
 
   it('runs a scenario held in Vue reactive state', () => {
-    // Regression: a deep reactive proxy reaching mint()'s structuredClone
-    // threw DataCloneError and took the whole merge lab down.
     const proxied = reactive({
       ...scenario('delete-then-write-then-add')
     })

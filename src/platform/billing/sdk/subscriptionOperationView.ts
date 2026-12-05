@@ -1,12 +1,3 @@
-/**
- * Projections from the SDK's subscription results onto what the workspace
- * billing adapter already does with the legacy calls: succeed, throw a
- * `WorkspaceApiError`, or hand the action back so the legacy call runs.
- *
- * A 404 is the third case. The backend gate on these routes is independent of
- * the client flag, so a rail that is on before the routes are deployed must
- * leave the customer on the path that still works.
- */
 import type {
   BillingClient,
   BillingTelemetryFailure,
@@ -49,7 +40,6 @@ export interface SettledSubscribeResponse
   readonly requiredPayment?: boolean
 }
 
-/** The lifecycle drove the operation to a failed terminal and reported it; a refused attempt stays a plain `WorkspaceApiError` for the caller to report. */
 export class SettledOperationError extends WorkspaceApiError {
   constructor(
     message: string,
@@ -64,7 +54,6 @@ export class SettledOperationError extends WorkspaceApiError {
 
 import type { BillingOperationRecordView } from './operationRecordView'
 
-/** The client a subscription action issued now runs on: the rail while its routes serve, else the legacy call. */
 export function billingClientOf(rail: SubscriptionRail | null): BillingClient {
   return rail?.subscriptionRouteAvailable ? 'sdk' : 'legacy'
 }
@@ -72,33 +61,13 @@ export function billingClientOf(rail: SubscriptionRail | null): BillingClient {
 export type SubscriptionRailOutcome<T = void> =
   | { readonly status: 'ok'; readonly value: T }
   | { readonly status: 'error'; readonly error: Error }
-  /** The route is not deployed here; the caller runs its legacy path. */
   | { readonly status: 'unavailable' }
 
-/**
- * The subscription actions the host routes through the SDK. Cancel and
- * resubscribe report only whether they settled; the portal hands back the URL
- * the host opens; subscribe and its quote hand back the bodies the checkout
- * already reads.
- */
 export interface SubscriptionRail {
-  /**
-   * The hosted step a subscribe on this rail is parked on, or null. The rail
-   * opens it once itself, so this is what the checkout puts behind a button
-   * when the browser blocked that open.
-   */
   readonly subscriptionActionUrl: string | null
-  /**
-   * The subscribe waiting on the customer, as the poller's record. The checkout
-   * drives its parked-recovery prompt, its authentication state and its busy
-   * state off this, so on this rail it has to come from the lifecycle.
-   */
   readonly subscriptionActionOperation: BillingOperationRecordView | undefined
-  /** False once this tab's backend answered that the routes are not deployed. */
   readonly subscriptionRouteAvailable: boolean
-  /** One operation by id, unscoped: the caller compares the workspace itself. */
   getOperation: (opId: string) => BillingOperationRecordView | undefined
-  /** `callerStarted`: the caller reported `started`, so the rail reports only the terminal. */
   subscribe: (
     input: SubscribeInput,
     options?: { readonly callerStarted?: boolean }
@@ -111,7 +80,6 @@ export interface SubscriptionRail {
   openPaymentPortal: (
     returnUrl: string
   ) => Promise<SubscriptionRailOutcome<string>>
-  /** Asks the server to drop a pending payment it reported `cancelable`. */
   cancelOperation: (opId: string) => Promise<SubscriptionRailOutcome>
 }
 
@@ -127,20 +95,12 @@ const ALREADY_HELD: SubscriptionRailOutcome<SettledCommand> = {
   value: { operationObserved: false }
 }
 
-/**
- * The failure as the adapter's own error. `serverCode` lands where the
- * adapter already keeps `WorkspaceApiError.code`, and the server's own
- * sentence is the message, as on the legacy rail.
- */
 function projectFailure(
   failure: SubscriptionCommandFailure
 ): SubscriptionRailOutcome<never> {
   const httpStatus = 'httpStatus' in failure ? failure.httpStatus : undefined
   if (httpStatus === 404) return UNAVAILABLE
 
-  // Nothing failed and nothing was charged, so the generic subscription
-  // failure would misread. The earlier payment is what the customer has to
-  // finish, and this sentence is the only thing that says so.
   if (failure.code === 'OPERATION_ALREADY_PENDING') {
     return {
       status: 'error',
@@ -195,11 +155,6 @@ function projectUnsuccessfulSettle(
   }
 }
 
-/**
- * A command that settled anywhere but `succeeded` failed for the customer,
- * exactly as a poller operation that ends in any other status does. A success
- * with no operation is the server saying the state already held.
- */
 export function projectSubscriptionResult(
   result: SubscriptionCommandResult
 ): SubscriptionRailOutcome<SettledCommand> {
@@ -209,22 +164,6 @@ export function projectSubscriptionResult(
   return operation === undefined ? ALREADY_HELD : OBSERVED
 }
 
-/**
- * A settled subscribe as the body `handleSubscribeResponse` already handles.
- * The SDK waits for the operation, so by the time this projects there is
- * nothing left to poll: the status is always the settled `subscribed`, never
- * the response's `needs_payment_method` or `pending_payment`, both of which
- * the lifecycle drove to a conclusion first. `issuedStatus` is what the
- * server answered before that, so `requiredPayment` keeps the line the legacy
- * poller drew: it watched — and so counted and announced — exactly the
- * subscribes the server could not activate on the spot. An adopted operation
- * carries no issued status and is one the server was still settling, which is
- * the same side of that line.
- *
- * An outcome carries no operation only when the server answered that the
- * requested state already held, which subscribe never reaches: the route
- * documents no already-held code.
- */
 export function projectSubscribeResult(
   result: SubscriptionCommandResult
 ): SubscriptionRailOutcome<SettledSubscribeResponse> {
@@ -264,11 +203,6 @@ const CANCEL_REFUSAL_COPY = {
   PAYMENT_IN_FLIGHT: 'billingOperation.cancelPaymentInFlight'
 } as const
 
-/**
- * A cancel the server took is done: the lifecycle it woke re-reads the
- * operation and settles it. Anything else reads as our own copy; the
- * server's text stays diagnostic.
- */
 export function projectCancelOperationResult(
   result: CancelOperationResult
 ): SubscriptionRailOutcome {

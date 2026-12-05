@@ -31,19 +31,14 @@ export interface ToolPart {
   callId: string
   name: string
   skill?: string
-  /** The model file a bash `comfy model download` call fetches, named live. */
   download?: string
-  /** Bytes of that download received so far, while the call runs. */
   downloadBytes?: number
-  /** The download's full size, once the server has said it. */
   downloadTotalBytes?: number
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
   durationMs?: number
-  /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
   startedAtMs?: number
-  /** Whether a successful canvas write was observed on the bound canvas. */
   canvasConfirmed?: boolean
 }
 
@@ -58,9 +53,7 @@ export interface ThinkingPart {
   text: string
   state: PartState
   durationMs?: number
-  /** The stored reasoning stops being whole here. */
   truncated?: boolean
-  /** Stored round's first tool-call id; set only on restored thinking. */
   toolCallId?: string
 }
 
@@ -68,13 +61,6 @@ export interface NoticePart {
   type: 'notice'
   level: 'info' | 'warning' | 'error'
   text: string
-  /**
-   * Seconds the server asked the client to wait before retrying (parsed from
-   * a `Retry-After` response header), e.g. on `funds_unavailable` admission
-   * denials. Presentation-only - the caller decides whether/how to honour it
-   * (countdown, disabled input, auto-retry); never implies a scheduled retry
-   * on its own.
-   */
   retryAfterSeconds?: number
 }
 
@@ -99,10 +85,6 @@ export interface ExtensionChangePart {
 }
 
 interface AskDeadline {
-  /**
-   * When the server stops waiting for the answer (epoch ms), from the ask's
-   * `expires_at`. Absent when the server sets no per-ask wait (cloud asks).
-   */
   expiresAtMs?: number
 }
 
@@ -170,7 +152,6 @@ interface DeleteTarget {
   name?: string
 }
 
-/** The agent asking before it deletes nodes the user added. */
 export interface DeleteApprovalPart extends AskDeadline {
   type: 'deleteApproval'
   askId: string
@@ -218,7 +199,6 @@ export function isOpenAskPart(part: MessagePart): boolean {
   return isPendingAskPart(part) || part.type === 'askUnavailable'
 }
 
-/** A part that tells the user, inline in the transcript, that credits ran out. */
 export function isCreditsStopPart(part: MessagePart): boolean {
   return (
     part.type === 'paywall' ||
@@ -237,7 +217,6 @@ const ASK_KIND_BY_PART_TYPE: Record<AskPart['type'], RenderedAskKind> = {
   paused: 'paused'
 }
 
-/** The wire kind of the ask card with this id, if one is among the parts. */
 export function askKindOf(
   parts: readonly MessagePart[],
   askId: string
@@ -440,7 +419,6 @@ export function toAskPart(ask: AskInput): AskPart | undefined {
   return part && expiresAtMs !== undefined ? { ...part, expiresAtMs } : part
 }
 
-/** The server's answer deadline for the ask with this id, if one is among the parts. */
 export function askExpiresAtMsOf(
   parts: readonly MessagePart[],
   askId: string

@@ -20,7 +20,6 @@ const i18n = createI18n({
   messages: { en: enMessages }
 })
 
-/** Mounts a canvas node and returns the target that reports its rect. */
 function canvasNode() {
   mountNode()
   return movingTarget()

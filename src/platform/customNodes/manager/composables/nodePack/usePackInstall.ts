@@ -20,7 +20,6 @@ export function usePackInstall(
   const { checkNodeCompatibility } = useConflictDetection()
   const { t } = useI18n()
 
-  // Check if any of the packs are currently being installed
   const isInstalling = computed(() => {
     const nodePacks = getNodePacks()
     if (!nodePacks.length) return false

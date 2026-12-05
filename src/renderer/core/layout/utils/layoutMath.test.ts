@@ -42,7 +42,7 @@ describe('layoutMath utils', () => {
 
     it('treats touching edges as intersecting', () => {
       const a = { x: 0, y: 0, width: 10, height: 10 }
-      const d = { x: 10, y: 0, width: 5, height: 5 } // touches at right edge
+      const d = { x: 10, y: 0, width: 5, height: 5 }
       expect(boundsIntersect(a, d)).toBe(true)
     })
   })
@@ -83,32 +83,32 @@ describe('layoutMath utils', () => {
 
     it('calculates combined bounds for multiple nodes', () => {
       const nodes = [
-        createTestNode(toNodeId('1'), 0, 0, 50, 50), // Top-left: (0,0) to (50,50)
-        createTestNode(toNodeId('2'), 100, 100, 30, 40), // Bottom-right: (100,100) to (130,140)
-        createTestNode(toNodeId('3'), 25, 75, 20, 10) // Middle: (25,75) to (45,85)
+        createTestNode(toNodeId('1'), 0, 0, 50, 50),
+        createTestNode(toNodeId('2'), 100, 100, 30, 40),
+        createTestNode(toNodeId('3'), 25, 75, 20, 10)
       ]
       const bounds = calculateBounds(nodes)
 
       expect(bounds).toEqual({
-        x: 0, // leftmost
-        y: 0, // topmost
-        width: 130, // rightmost (130) - leftmost (0)
-        height: 140 // bottommost (140) - topmost (0)
+        x: 0,
+        y: 0,
+        width: 130,
+        height: 140
       })
     })
 
     it('handles nodes with negative positions', () => {
       const nodes = [
-        createTestNode(toNodeId('1'), -50, -30, 40, 20), // (-50,-30) to (-10,-10)
-        createTestNode(toNodeId('2'), 10, 15, 25, 35) // (10,15) to (35,50)
+        createTestNode(toNodeId('1'), -50, -30, 40, 20),
+        createTestNode(toNodeId('2'), 10, 15, 25, 35)
       ]
       const bounds = calculateBounds(nodes)
 
       expect(bounds).toEqual({
         x: -50,
         y: -30,
-        width: 85, // 35 - (-50)
-        height: 80 // 50 - (-30)
+        width: 85,
+        height: 80
       })
     })
 

@@ -30,7 +30,6 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
-    /** Moves the host to a new snapshot and notifies subscribers. */
     moveTo(next: SessionSnapshot) {
       snapshot = next
       for (const listener of Array.from(listeners)) listener(snapshot)
@@ -538,8 +537,6 @@ describe('createCapabilitiesReader', () => {
 
     it('falls back to a fixed lifetime when the clock disagrees with the server', async () => {
       const { scopeSource } = fakeSession()
-      // Already expired on arrival: the client and server clocks disagree, so
-      // expires_at cannot pace anything and the fixed interval is used.
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
@@ -769,8 +766,6 @@ describe('createCapabilitiesReader', () => {
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
       await reader.read()
-      // The read echoes its own revision on the response header. Treating that
-      // as an invalidation would mark the read stale and refetch forever.
       reader.invalidate(42)
       await reader.read()
 
@@ -804,9 +799,6 @@ describe('createCapabilitiesReader', () => {
       const reader = createCapabilitiesReader({ transport, scopeSource })
 
       const pending = reader.read()
-      // A mutation committed while the read was in flight. The revision the
-      // read returns cannot prove it saw that mutation, so its answer is
-      // published but must not satisfy the next reader.
       reader.invalidate(99)
       release()
       await pending
@@ -818,12 +810,6 @@ describe('createCapabilitiesReader', () => {
   })
 })
 
-/**
- * The reader is built on the real transport here rather than a fake, because
- * the one guarantee these cases are about — a read re-mints once on a 401 and
- * retries once, never more — lives in the transport. A fake would assert the
- * fake.
- */
 describe('createCapabilitiesReader over the session transport', () => {
   function sessionFor(credentials: AccountCredential[]) {
     const snapshot = authenticated(credentials[0])

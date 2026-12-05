@@ -1,9 +1,3 @@
-/**
- * Admits every human operation to the sender synchronously, then defers only
- * delivery until the end of the tick. Admission pins workflow, actor, version,
- * and operation identity before a reactive retarget can change them, while the
- * deferred flush still lets the sender combine an N-node edit into one batch.
- */
 import type { GraphOperation } from './graphOperations'
 
 interface OpCoalescer {

@@ -2,23 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-/**
- * Path markers: only meaningful as a module path, so they are checked against
- * a sourcemap's `sources` array, never against arbitrary chunk/sourcesContent
- * text. A production module that merely mentions one of these strings in a
- * comment or a string literal must not fail the build.
- */
 const TEST_FIXTURE_PATH_MARKERS = [
   'browser_tests/fixtures/',
   '/__fixtures__/',
   'ui-mock-assets'
 ] as const
 
-/**
- * The sentinel is a value, not a path: it can appear anywhere in bundled
- * source (a mock asset id inlined into a chunk), so it stays a full-text scan
- * across every chunk, including sourcesContent.
- */
 const TEST_FIXTURE_SENTINEL = 'COMFY_PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL'
 
 const DISTRIBUTIONS = ['localhost', 'desktop', 'cloud'] as const
@@ -31,7 +20,6 @@ const TEXT_ASSET_EXTENSIONS = new Set([
   '.css',
   '.map'
 ])
-/** Sourcemaps carry the gate's own source, which would count as a second gate. */
 const EXECUTABLE_ASSET_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.html'])
 
 const GATE_BODIES = {
@@ -47,12 +35,6 @@ function artifactFiles(directory: string): string[] {
   })
 }
 
-/**
- * Walk `chunk` from `start`, tracking brace depth until it returns to 0.
- * Skips braces inside string/template literals so a `{` in a quoted value
- * can't desync the count. Returns the index just past the matching `}`, or
- * -1 if depth never returns to 0.
- */
 function findMatchingBraceEnd(chunk: string, start: number): number {
   let depth = 1
   let quote: '"' | "'" | '`' | null = null
@@ -136,7 +118,6 @@ export function assertBuildProvenance(
   }
 }
 
-/** A parsed sourcemap's relevant fields, tolerant of malformed/missing ones. */
 function sourcemapSources(mapSource: string): string[] {
   try {
     const parsed: unknown = JSON.parse(mapSource)
@@ -149,10 +130,7 @@ function sourcemapSources(mapSource: string): string[] {
         (source): source is string => typeof source === 'string'
       )
     }
-  } catch {
-    // Malformed sourcemap JSON: fall through and treat as no sources, so a
-    // parse failure here doesn't mask the assertions below.
-  }
+  } catch {}
   return []
 }
 
@@ -183,9 +161,6 @@ export function checkAssetsFlagArtifact(directory = 'dist'): void {
     throw new Error('EXPECTED_DISTRIBUTION is required')
   }
 
-  // Check provenance before anything else: a stale `dist/` from a build that
-  // predates the sourcemap requirement (or any other assertion below) should
-  // report "wrong commit", not a confusing downstream failure.
   assertBuildProvenance(
     readFileSync(join(directory, 'build-manifest.json'), 'utf8'),
     expectedCommit,

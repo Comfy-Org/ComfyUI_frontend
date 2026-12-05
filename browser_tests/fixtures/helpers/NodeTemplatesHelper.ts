@@ -17,9 +17,6 @@ export class NodeTemplatesHelper {
     this.manageDialog = new NodeTemplatesManageDialog(comfyPage.page)
   }
 
-  /**
-   * Delete the per-user template store server-side.
-   */
   async reset(): Promise<void> {
     await this.userData.delete(TEMPLATES_FILE)
   }

@@ -152,8 +152,6 @@ test.describe(
         })
       })
 
-      // PM-1500 / PM-1504: a clear that landed while the bound tab's graph id
-      // was unresolvable used to be rejected and left stale nodes on screen.
       test('clears the canvas on the clear frame even when the workflow scope is dropped', async ({
         agentConversation
       }) => {

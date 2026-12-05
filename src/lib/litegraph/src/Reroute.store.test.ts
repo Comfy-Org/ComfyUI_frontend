@@ -294,7 +294,6 @@ describe('Reroute ↔ rerouteStore integration', () => {
 
     expect(reroute.snapToGrid(10)).toBe(true)
 
-    // Y snaps around a NODE_SLOT_HEIGHT * 0.7 offset, so 17 lands on 14.
     expect(
       layoutStore.getRerouteLayout(graph.rootGraph.id, reroute.id)?.position
     ).toEqual({
@@ -430,8 +429,6 @@ describe('Reroute position lives only in layoutStore', () => {
     assert(reroute)
     const pos = reroute.pos
 
-    // Move it in the store only. A mirrored copy on the class could not see
-    // this without a synchronisation step.
     layoutStore.applyOperation({
       type: 'moveReroute',
       graphId: graph.rootGraph.id,
@@ -509,7 +506,6 @@ describe('Reroute position lives only in layoutStore', () => {
       y: 17
     })
 
-    // y snaps about an offset of NODE_SLOT_HEIGHT * 0.7, so it lands on 14.
     reroute.snapToGrid(10)
     expect(
       layoutStore.getRerouteLayout(graph.rootGraph.id, reroute.id)?.position

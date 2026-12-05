@@ -1,9 +1,3 @@
-/**
- * The headless subscription checkout over the shared billing commands. The
- * request shape is the generated one; eligibility, single-flight, and the
- * eight-state outcome are the core's. Cancelling a subscription is not a
- * checkout and stays on `client.commands` for the host to call.
- */
 import { ref, shallowReadonly } from 'vue'
 import type { Ref } from 'vue'
 
@@ -29,9 +23,7 @@ export interface Checkout extends PaymentAttempt {
     input: SubscribeInput
   ) => Promise<SubscriptionCommandResult>
   readonly resubscribe: () => Promise<SubscriptionCommandResult>
-  /** Drops the settled attempt and resends the last subscribe request. */
   readonly retry: () => Promise<SubscriptionCommandResult>
-  /** Resolves the portal URL and hands it to the host's navigation. */
   readonly openPaymentPortal: (input?: {
     readonly returnUrl?: string
   }) => Promise<PaymentPortalResult>

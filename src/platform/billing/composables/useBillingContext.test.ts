@@ -905,7 +905,6 @@ describe('useBillingContext', () => {
 
       const { getMaxSeats } = useBillingContext()
       expect(getMaxSeats('pro')).toBe(50)
-      // Tiers without API plans still fall back to hardcoded values
       expect(getMaxSeats('creator')).toBe(5)
     })
   })
@@ -950,7 +949,6 @@ describe('useBillingContext', () => {
 
     it('is false for a new credit-slider team subscriber', async () => {
       mockIsPersonal.value = false
-      // Real BE shape: underscore slug, populated credit stop, tier 'TEAM'.
       mockBillingStatus.value = {
         is_active: true,
         has_funds: true,
@@ -973,8 +971,6 @@ describe('useBillingContext', () => {
 
     it('is false for a new team sub even before its credit stop is populated', async () => {
       mockIsPersonal.value = false
-      // Provisioning lag: credit stop not yet attached. The underscore slug
-      // (team_per_credit, not team-) must still exclude it from the legacy table.
       mockBillingStatus.value = {
         is_active: true,
         has_funds: true,
@@ -1112,10 +1108,6 @@ describe('useBillingContext', () => {
       expect(isTeamPlan.value).toBe(true)
     })
 
-    // The banner states that need isTeamPlan most — paused and payment_failed —
-    // are exactly the ones the backend reports with is_active=false, because the
-    // spend gate folds billing_status into it. Coupling isTeamPlan to an active
-    // subscription would blank the banner precisely when it is needed.
     it('stays true for a paused team plan, which the backend reports inactive', async () => {
       mockIsPersonal.value = false
       mockBillingStatus.value = {

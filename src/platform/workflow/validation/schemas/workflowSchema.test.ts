@@ -40,10 +40,9 @@ describe('parseComfyWorkflow', () => {
     workflow.version = undefined
     await expect(validateComfyWorkflow(workflow)).resolves.toBeNull()
 
-    workflow.version = '1.0.1' // Invalid format (string)
+    workflow.version = '1.0.1'
     await expect(validateComfyWorkflow(workflow)).resolves.toBeNull()
 
-    // 2018-2024 schema: 0.4
     workflow.version = 0.4
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
   })
@@ -59,7 +58,7 @@ describe('parseComfyWorkflow', () => {
     workflow.extra = {}
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
 
-    workflow.extra = { foo: 'bar' } // Should accept extra fields.
+    workflow.extra = { foo: 'bar' }
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
   })
 
@@ -159,7 +158,6 @@ describe('parseComfyWorkflow', () => {
     workflow.nodes[0].pos = [1, 2]
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
 
-    // Should automatically transform the legacy format object to array.
     workflow.nodes[0].pos = { '0': 3, '1': 4 }
     let validatedWorkflow = await validateComfyWorkflow(workflow)
     expect(validatedWorkflow).not.toBeNull()
@@ -170,8 +168,6 @@ describe('parseComfyWorkflow', () => {
     expect(validatedWorkflow).not.toBeNull()
     expect(validatedWorkflow!.nodes[0].pos).toEqual([3, 4])
 
-    // Should accept the legacy bugged format object.
-    // https://github.com/Comfy-Org/ComfyUI_frontend/issues/710
     workflow.nodes[0].pos = {
       '0': 600,
       '1': 340,
@@ -200,8 +196,6 @@ describe('parseComfyWorkflow', () => {
     workflow.nodes[0].widgets_values = undefined
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
 
-    // The object format of widgets_values is used by VHS nodes to perform
-    // dynamic widgets display.
     workflow.nodes[0].widgets_values = { foo: 'bar' }
     const validatedWorkflow = await validateComfyWorkflow(workflow)
     expect(validatedWorkflow).not.toBeNull()
@@ -209,9 +203,6 @@ describe('parseComfyWorkflow', () => {
   })
 
   it('workflow.nodes.widgets_values preserves null entries', async () => {
-    // LGraphNode.serialize writes `val ?? null`, so null reaches the schema on
-    // ordinary saves. Validation must let it through unchanged, in both the
-    // array and the object form.
     const workflow = JSON.parse(JSON.stringify(defaultGraph))
 
     workflow.nodes[0].widgets_values = ['foo', null]
@@ -228,16 +219,7 @@ describe('parseComfyWorkflow', () => {
   it('workflow.links', async () => {
     const workflow = JSON.parse(JSON.stringify(defaultGraph))
 
-    workflow.links = [
-      [
-        1, // Link id
-        '100:1', // Node id of source node
-        '12', // Output slot# of source node
-        '100:2', // Node id of destination node
-        15, // Input slot# of destination node
-        'INT' // Data type
-      ]
-    ]
+    workflow.links = [[1, '100:1', '12', '100:2', 15, 'INT']]
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
   })
 
@@ -362,16 +344,12 @@ describe('parseComfyWorkflow', () => {
 
   describe('workflow.nodes.properties.ver', () => {
     const validVersionStrings = [
-      // Semver
       '0.1.0',
       '0.1.0-alpha',
       '0.1.0-alpha.1',
       '1.3.321',
-      // Git hash
       '080e6d4af809a46852d1c4b7ed85f06e8a3a72be',
-      // Special case
       'unknown',
-      // Git describe
       'v0.3.9-7-g1419dee',
       'v0.3.9-7-g1419dee-dirty'
     ]
@@ -382,11 +360,9 @@ describe('parseComfyWorkflow', () => {
     })
 
     const invalidVersionStrings = [
-      // Semver
       '0.1-alpha',
       '0. 1.0',
       '0.0.0.0',
-      // Git hash
       '080e6d4af809a46852d1c4b7ed85f06e8a3a72be-invalid'
     ]
     it.for(invalidVersionStrings)('invalid version: %s', async (ver) => {

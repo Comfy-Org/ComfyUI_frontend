@@ -36,7 +36,6 @@ test.describe(
       await appMode.vueNodeSwitchDismissButton.click()
       await expect(appMode.vueNodeSwitchPopup).toBeHidden()
 
-      // "Don't show again" was not checked → preference remains false
       await expect
         .poll(() =>
           comfyPage.settings.getSetting<boolean>(
@@ -45,7 +44,6 @@ test.describe(
         )
         .toBe(false)
 
-      // Disable vue nodes and re-enter builder
       await appMode.footer.exitBuilder()
       await comfyPage.menu.topbar.setVueNodesEnabled(false)
       await appMode.enterBuilder()
@@ -62,7 +60,6 @@ test.describe(
       await enterBuilderExpectVueNodeSwitchPopup(comfyPage)
       await expectVueNodesEnabled(comfyPage)
 
-      // Dismiss with dont show again checked
       await appMode.vueNodeSwitchDontShowAgainCheckbox.check()
       await appMode.vueNodeSwitchDismissButton.click()
       await expect(appMode.vueNodeSwitchPopup).toBeHidden()
@@ -75,7 +72,6 @@ test.describe(
         )
         .toBe(true)
 
-      // Disable vue nodes and re-enter builder
       await appMode.footer.exitBuilder()
       await comfyPage.menu.topbar.setVueNodesEnabled(false)
       await appMode.enterBuilder()

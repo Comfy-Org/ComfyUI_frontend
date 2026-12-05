@@ -76,11 +76,6 @@ function widget(
   return fromPartial<IBaseWidget>({ name: 'widget', ...overrides })
 }
 
-/**
- * Builds a host SubgraphNode whose subgraph contains two source nodes that
- * share a widget name (`text`), then promotes both — forcing the second
- * promotion to be disambiguated to `text_1`.
- */
 function buildDuplicateNamePromotion() {
   const subgraph = createTestSubgraph()
   const host = createTestSubgraphNode(subgraph)
@@ -866,8 +861,6 @@ describe('demoteWidget — axiomatic projection retraction', () => {
 
     demoteWidget(interiorNode, interiorWidget, [host])
 
-    // Demotion is deferred by a microtask so a same-tick reconnect (a
-    // rewire) can cancel it; this genuine demote completes once it runs.
     await Promise.resolve()
 
     expect(host.subgraph.inputs).toHaveLength(1)
@@ -1143,9 +1136,6 @@ describe('seedNestedPromotedInputState — rejected registration (#16013, #16251
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
 
-    // An empty subgraph input name — as produced by nextUniqueName when the
-    // promoted source widget has an empty name (e.g. a spacer/button
-    // widget) — derives an un-keyable WidgetId (`graphId:nodeId:`) below.
     subgraph.addInput('', 'STRING')
     const hostInput = host.inputs.find(
       (input) => input._subgraphSlot?.name === ''

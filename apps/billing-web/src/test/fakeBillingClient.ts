@@ -1,11 +1,3 @@
-/**
- * A `BillingClient` whose readers and commands answer from canned core
- * results. The hosted surfaces only project what the composables expose, so a
- * scripted client is enough here; the composables themselves are covered
- * against a real core in `@comfyorg/account-ui`. Operations a command or a
- * recovery produces are published to lifecycle subscribers the way the real
- * lifecycle would, so a view's projection over them is exercised for real.
- */
 import type { Mock } from 'vitest'
 import { vi } from 'vitest'
 
@@ -35,7 +27,6 @@ import type {
 } from '@comfyorg/account-core/billing'
 import type { BillingClient } from '@comfyorg/account-ui/billing'
 
-/** Nothing on these surfaces touches the rest of the client. */
 function unusedByHostedSurfaces(member: string) {
   return () => {
     throw new Error(`fake billing client: ${member} is never called`)
@@ -52,17 +43,14 @@ const READ_AT = 1_700_000_000_000
 export interface FakeBillingClientOptions {
   readonly plans?: BillingResult<BillingPlansData>
   readonly paymentMethods?: BillingResult<readonly SavedPaymentMethod[]>
-  /** Methods an earlier read left cached, before this page reads its own. */
   readonly cachedPaymentMethods?: readonly SavedPaymentMethod[]
   readonly preview?: PreviewSubscribeResult
   readonly portalUrl?: string
-  /** Overrides `portalUrl` when the portal itself should answer with a failure. */
   readonly portal?: PaymentPortalResult
   readonly subscribe?: SubscriptionCommandResult
   readonly cancel?: SubscriptionCommandResult
   readonly resubscribe?: SubscriptionCommandResult
   readonly recover?: BillingResult<BillingOperationState | undefined>
-  /** Every capability is denied unless named here. */
   readonly capabilities?: Partial<BillingCapabilities>
   readonly denials?: CapabilitiesSnapshot['denials']
   readonly status?: BillingStatusData
@@ -89,7 +77,6 @@ export interface FakeBillingClient {
     BillingClient['lifecycle']['reportChallengeSettled']
   >
   readonly openPaymentPortal: BillingClient['commands']['openPaymentPortal']
-  /** A mock, so a test can script a sequence of answers for one attempt. */
   readonly subscribe: Mock<BillingClient['commands']['subscribe']>
   readonly cancelSubscription: Mock<
     BillingClient['commands']['cancelSubscription']
@@ -107,7 +94,6 @@ export interface FakeBillingClient {
   readonly readCapabilities: Mock<BillingClient['capabilities']['read']>
   readonly invalidateCapabilities: BillingClient['capabilities']['invalidate']
   readonly readStatus: Mock<BillingClient['status']['read']>
-  /** Publishes an operation as the lifecycle would after a poll. */
   readonly publishOperation: (state: BillingOperationState) => void
   readonly invites: {
     readonly listPendingInvites: Mock<
@@ -460,7 +446,6 @@ export function planOf(
   }
 }
 
-/** The identity every operation the fake publishes shares: this scope, embedded. */
 function operationIdentity(id: string) {
   return {
     id,
@@ -476,7 +461,6 @@ export function succeededOperation(id = 'op_1'): TerminalBillingOperation {
   return { ...operationIdentity(id), phase: 'succeeded' }
 }
 
-/** Ended without a verdict: the poll budget ran out, the server parked it, or another replaced it. */
 export function unresolvedOperation(
   phase: 'timed_out' | 'reconciliation_needed' | 'superseded',
   id = 'op_1'
@@ -484,7 +468,6 @@ export function unresolvedOperation(
   return { ...operationIdentity(id), phase }
 }
 
-/** Pending with no continuation on offer: the lifecycle is still polling it. */
 export function pendingOperation(id = 'op_1'): PendingBillingOperation {
   return {
     ...operationIdentity(id),
@@ -493,7 +476,6 @@ export function pendingOperation(id = 'op_1'): PendingBillingOperation {
   }
 }
 
-/** Pending in a phase the server reports while it waits on the customer. */
 export function serverPhasePendingOperation(
   serverPhase: BillingOperationServerPhase,
   id = 'op_1'
@@ -506,7 +488,6 @@ export function serverPhasePendingOperation(
   }
 }
 
-/** Pending with a hosted continuation: the customer has to be sent to it. */
 export function hostedPendingOperation(
   actionUrl: string,
   id = 'op_1'
@@ -525,7 +506,6 @@ export function hostedPendingOperation(
   }
 }
 
-/** Pending with an in-page challenge this tab has to drive. */
 export function challengedPendingOperation(
   clientSecret: string,
   id = 'op_1'

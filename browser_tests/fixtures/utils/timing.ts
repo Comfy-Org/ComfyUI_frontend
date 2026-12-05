@@ -14,7 +14,6 @@ declare global {
   }
 }
 
-/** Queues animation frame callbacks until the returned release runs them. */
 export async function holdAnimationFrames(
   page: Page
 ): Promise<() => Promise<void>> {

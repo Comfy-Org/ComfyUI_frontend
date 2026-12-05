@@ -217,7 +217,6 @@ try {
       break
     }
     default: {
-      // Help is a successful request; a typo is not.
       const askedForHelp =
         !command || command === '--help' || command === 'help'
       if (!askedForHelp) {

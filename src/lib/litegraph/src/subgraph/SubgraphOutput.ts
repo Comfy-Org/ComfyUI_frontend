@@ -46,10 +46,8 @@ export class SubgraphOutput extends SubgraphSlot {
   ): LLink | undefined {
     const { subgraph } = this.parent
 
-    // Validate type compatibility
     if (!LiteGraph.isValidConnection(slot.type, this.type)) return
 
-    // Allow nodes to block connection
     const outputIndex = node.outputs.indexOf(slot)
     if (outputIndex === -1)
       throw new Error('Slot is not an output of the given node')
@@ -60,7 +58,6 @@ export class SubgraphOutput extends SubgraphSlot {
     )
       return
 
-    // Link should not be present, but just in case, disconnect it
     const existingLink = this.getLinks().at(0)
     if (existingLink != null) {
       subgraph.beforeChange()
@@ -88,7 +85,6 @@ export class SubgraphOutput extends SubgraphSlot {
 
     existingLink?.disconnect(subgraph, 'input')
 
-    // Set link ID in each slot
     this.linkIds[0] = link.id
 
     anchorRerouteChain(subgraph, link)
@@ -149,7 +145,6 @@ export class SubgraphOutput extends SubgraphSlot {
   }
   override disconnect() {
     const { subgraph } = this.parent
-    //should never have more than one connection
     for (const linkId of this.linkIds) {
       const link = subgraph.links[linkId]
       subgraph.removeLink(linkId)

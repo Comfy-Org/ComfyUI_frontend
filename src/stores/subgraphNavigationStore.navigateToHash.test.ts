@@ -865,9 +865,6 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       )
     )
     routeHashRef.value = `#${secondId}`
-    // The stale navigation completes SUCCESSFULLY (not rejected) while a
-    // newer route is pending; its locator is gone from the new root - the
-    // recovery redirect must not fire over the newer navigation.
     resolveFirstOpen?.()
 
     await vi.waitFor(() => {
@@ -885,7 +882,6 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const subgraph = makeSubgraph(ids.validSubgraph)
     app.rootGraph.subgraphs.set(subgraph.id, subgraph)
     const store = useSubgraphNavigationStore()
-    // Consume the initial-load swallow so the watcher publish is live.
     await store.updateHash('graph', undefined, app.rootGraph)
 
     useCanvasStore().currentGraph = subgraph
@@ -896,8 +892,6 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     })
     vi.mocked(app.canvas.setGraph).mockClear()
 
-    // The mock canvas never left the root, so reapplying the live graph
-    // intent must drive setGraph at the stale publish.
     await store.updateHash('workflow-load', -1)
 
     expect(app.canvas.setGraph).toHaveBeenCalledWith(subgraph)
@@ -907,13 +901,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const subgraph = makeSubgraph(ids.validSubgraph)
     app.rootGraph.subgraphs.set(subgraph.id, subgraph)
     const store = useSubgraphNavigationStore()
-    // Consume the initial-load swallow so the later publish is live.
     await store.updateHash('graph', undefined, app.rootGraph)
 
-    // A workflow switch arms the suppression while the canvas sits inside a
-    // subgraph; the load then fails so ONLY the finally-publish (stale id by
-    // then) runs. Without the entry-point clear this strands the suppression
-    // and swallows the next root publish.
     app.canvas.graph = subgraph
     store.saveCurrentViewport(true)
     app.canvas.graph = app.rootGraph
@@ -946,8 +935,6 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
   })
 
   it('routeHash watcher does not re-enter navigateToHash during recovery redirect', async () => {
-    // Simulate the real router replace: trigger the routeHash watcher
-    // exactly the way vue-router does when the URL is replaced.
     routerMocks.replace.mockImplementation((target) => {
       applyRouteTarget(target)
       return Promise.resolve(undefined)
@@ -962,9 +949,6 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       )
     })
 
-    // navigateToHash for the deleted id ran once and produced exactly one
-    // redirect. The watcher must NOT have fired again for the rewritten
-    // (root) hash and produced a second redirect.
     await flushHashWatcher()
     expect(routerMocks.replace).toHaveBeenCalledTimes(1)
     expect(app.canvas.setGraph).toHaveBeenCalledWith(app.rootGraph)

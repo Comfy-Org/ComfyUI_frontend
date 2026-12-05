@@ -19,7 +19,6 @@ interface IMockContext {
 let mockStore: ReturnType<typeof useMaskEditorStore>
 let mockCanvasHistory: ReturnType<typeof useMaskEditorStore>['canvasHistory']
 
-// Mock ImageData with improved type safety
 if (typeof globalThis.ImageData === 'undefined') {
   globalThis.ImageData = class ImageData {
     data: Uint8ClampedArray
@@ -32,7 +31,6 @@ if (typeof globalThis.ImageData === 'undefined') {
       height?: number
     ) {
       if (dataOrWidth instanceof Uint8ClampedArray) {
-        // Constructor overload: new ImageData(data, width, height)
         if (widthOrHeight === undefined || height === undefined) {
           throw new Error(
             'ImageData constructor requires width and height when data is provided'
@@ -42,7 +40,6 @@ if (typeof globalThis.ImageData === 'undefined') {
         this.width = widthOrHeight
         this.height = height
       } else {
-        // Constructor overload: new ImageData(width, height)
         if (widthOrHeight === undefined) {
           throw new Error(
             'ImageData constructor requires height when width is provided'
@@ -56,7 +53,6 @@ if (typeof globalThis.ImageData === 'undefined') {
   } as typeof ImageData
 }
 
-// Mock ImageBitmap for test environment using safe type casting
 if (typeof globalThis.ImageBitmap === 'undefined') {
   globalThis.ImageBitmap = class ImageBitmap {
     width: number
@@ -84,10 +80,10 @@ describe('useCanvasTransform', () => {
     const createMockImageData = (width: number, height: number) => {
       const data = new Uint8ClampedArray(width * height * 4)
       for (let i = 0; i < data.length; i += 4) {
-        data[i] = 255 // R
-        data[i + 1] = 0 // G
-        data[i + 2] = 0 // B
-        data[i + 3] = 255 // A
+        data[i] = 255
+        data[i + 1] = 0
+        data[i + 2] = 0
+        data[i + 3] = 255
       }
       return {
         data,
@@ -240,22 +236,18 @@ describe('useCanvasTransform', () => {
 
       const createTestPattern = () => {
         const data = new Uint8ClampedArray(2 * 2 * 4)
-        // TL (0,0): Red
         data[0] = 255
         data[1] = 0
         data[2] = 0
         data[3] = 255
-        // TR (1,0): Green
         data[4] = 0
         data[5] = 255
         data[6] = 0
         data[7] = 255
-        // BL (0,1): Blue
         data[8] = 0
         data[9] = 0
         data[10] = 255
         data[11] = 255
-        // BR (1,1): Yellow
         data[12] = 255
         data[13] = 255
         data[14] = 0
@@ -269,30 +261,25 @@ describe('useCanvasTransform', () => {
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      // After clockwise rotation:
-      // New TL should be old BL (Blue)
-      expect(result.data[0]).toBe(0) // R
-      expect(result.data[1]).toBe(0) // G
-      expect(result.data[2]).toBe(255) // B
-      expect(result.data[3]).toBe(255) // A
+      expect(result.data[0]).toBe(0)
+      expect(result.data[1]).toBe(0)
+      expect(result.data[2]).toBe(255)
+      expect(result.data[3]).toBe(255)
 
-      // New TR should be old TL (Red)
-      expect(result.data[4]).toBe(255) // R
-      expect(result.data[5]).toBe(0) // G
-      expect(result.data[6]).toBe(0) // B
-      expect(result.data[7]).toBe(255) // A
+      expect(result.data[4]).toBe(255)
+      expect(result.data[5]).toBe(0)
+      expect(result.data[6]).toBe(0)
+      expect(result.data[7]).toBe(255)
 
-      // New BL should be old BR (Yellow)
-      expect(result.data[8]).toBe(255) // R
-      expect(result.data[9]).toBe(255) // G
-      expect(result.data[10]).toBe(0) // B
-      expect(result.data[11]).toBe(255) // A
+      expect(result.data[8]).toBe(255)
+      expect(result.data[9]).toBe(255)
+      expect(result.data[10]).toBe(0)
+      expect(result.data[11]).toBe(255)
 
-      // New BR should be old TR (Green)
-      expect(result.data[12]).toBe(0) // R
-      expect(result.data[13]).toBe(255) // G
-      expect(result.data[14]).toBe(0) // B
-      expect(result.data[15]).toBe(255) // A
+      expect(result.data[12]).toBe(0)
+      expect(result.data[13]).toBe(255)
+      expect(result.data[14]).toBe(0)
+      expect(result.data[15]).toBe(255)
     })
   })
 
@@ -318,22 +305,18 @@ describe('useCanvasTransform', () => {
 
       const createTestPattern = () => {
         const data = new Uint8ClampedArray(2 * 2 * 4)
-        // TL (0,0): Red
         data[0] = 255
         data[1] = 0
         data[2] = 0
         data[3] = 255
-        // TR (1,0): Green
         data[4] = 0
         data[5] = 255
         data[6] = 0
         data[7] = 255
-        // BL (0,1): Blue
         data[8] = 0
         data[9] = 0
         data[10] = 255
         data[11] = 255
-        // BR (1,1): Yellow
         data[12] = 255
         data[13] = 255
         data[14] = 0
@@ -347,30 +330,25 @@ describe('useCanvasTransform', () => {
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      // After counterclockwise rotation:
-      // New TL should be old TR (Green)
-      expect(result.data[0]).toBe(0) // R
-      expect(result.data[1]).toBe(255) // G
-      expect(result.data[2]).toBe(0) // B
-      expect(result.data[3]).toBe(255) // A
+      expect(result.data[0]).toBe(0)
+      expect(result.data[1]).toBe(255)
+      expect(result.data[2]).toBe(0)
+      expect(result.data[3]).toBe(255)
 
-      // New TR should be old BR (Yellow)
-      expect(result.data[4]).toBe(255) // R
-      expect(result.data[5]).toBe(255) // G
-      expect(result.data[6]).toBe(0) // B
-      expect(result.data[7]).toBe(255) // A
+      expect(result.data[4]).toBe(255)
+      expect(result.data[5]).toBe(255)
+      expect(result.data[6]).toBe(0)
+      expect(result.data[7]).toBe(255)
 
-      // New BL should be old TL (Red)
-      expect(result.data[8]).toBe(255) // R
-      expect(result.data[9]).toBe(0) // G
-      expect(result.data[10]).toBe(0) // B
-      expect(result.data[11]).toBe(255) // A
+      expect(result.data[8]).toBe(255)
+      expect(result.data[9]).toBe(0)
+      expect(result.data[10]).toBe(0)
+      expect(result.data[11]).toBe(255)
 
-      // New BR should be old BL (Blue)
-      expect(result.data[12]).toBe(0) // R
-      expect(result.data[13]).toBe(0) // G
-      expect(result.data[14]).toBe(255) // B
-      expect(result.data[15]).toBe(255) // A
+      expect(result.data[12]).toBe(0)
+      expect(result.data[13]).toBe(0)
+      expect(result.data[14]).toBe(255)
+      expect(result.data[15]).toBe(255)
     })
 
     it('should produce different result than clockwise rotation', async () => {
@@ -443,22 +421,18 @@ describe('useCanvasTransform', () => {
 
       const createTestPattern = () => {
         const data = new Uint8ClampedArray(2 * 2 * 4)
-        // TL (0,0): Red
         data[0] = 255
         data[1] = 0
         data[2] = 0
         data[3] = 255
-        // TR (1,0): Green
         data[4] = 0
         data[5] = 255
         data[6] = 0
         data[7] = 255
-        // BL (0,1): Blue
         data[8] = 0
         data[9] = 0
         data[10] = 255
         data[11] = 255
-        // BR (1,1): Yellow
         data[12] = 255
         data[13] = 255
         data[14] = 0
@@ -472,11 +446,8 @@ describe('useCanvasTransform', () => {
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      // After horizontal flip:
-      // New TL should be old TR (Green)
       expect(result.data[0]).toBe(0)
       expect(result.data[1]).toBe(255)
-      // New TR should be old TL (Red)
       expect(result.data[4]).toBe(255)
       expect(result.data[5]).toBe(0)
     })
@@ -510,22 +481,18 @@ describe('useCanvasTransform', () => {
 
       const createTestPattern = () => {
         const data = new Uint8ClampedArray(2 * 2 * 4)
-        // TL (0,0): Red
         data[0] = 255
         data[1] = 0
         data[2] = 0
         data[3] = 255
-        // TR (1,0): Green
         data[4] = 0
         data[5] = 255
         data[6] = 0
         data[7] = 255
-        // BL (0,1): Blue
         data[8] = 0
         data[9] = 0
         data[10] = 255
         data[11] = 255
-        // BR (1,1): Yellow
         data[12] = 255
         data[13] = 255
         data[14] = 0
@@ -539,30 +506,25 @@ describe('useCanvasTransform', () => {
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      // After vertical flip:
-      // New TL should be old BL (Blue)
-      expect(result.data[0]).toBe(0) // R
-      expect(result.data[1]).toBe(0) // G
-      expect(result.data[2]).toBe(255) // B
-      expect(result.data[3]).toBe(255) // A
+      expect(result.data[0]).toBe(0)
+      expect(result.data[1]).toBe(0)
+      expect(result.data[2]).toBe(255)
+      expect(result.data[3]).toBe(255)
 
-      // New TR should be old BR (Yellow)
-      expect(result.data[4]).toBe(255) // R
-      expect(result.data[5]).toBe(255) // G
-      expect(result.data[6]).toBe(0) // B
-      expect(result.data[7]).toBe(255) // A
+      expect(result.data[4]).toBe(255)
+      expect(result.data[5]).toBe(255)
+      expect(result.data[6]).toBe(0)
+      expect(result.data[7]).toBe(255)
 
-      // New BL should be old TL (Red)
-      expect(result.data[8]).toBe(255) // R
-      expect(result.data[9]).toBe(0) // G
-      expect(result.data[10]).toBe(0) // B
-      expect(result.data[11]).toBe(255) // A
+      expect(result.data[8]).toBe(255)
+      expect(result.data[9]).toBe(0)
+      expect(result.data[10]).toBe(0)
+      expect(result.data[11]).toBe(255)
 
-      // New BR should be old TR (Green)
-      expect(result.data[12]).toBe(0) // R
-      expect(result.data[13]).toBe(255) // G
-      expect(result.data[14]).toBe(0) // B
-      expect(result.data[15]).toBe(255) // A
+      expect(result.data[12]).toBe(0)
+      expect(result.data[13]).toBe(255)
+      expect(result.data[14]).toBe(0)
+      expect(result.data[15]).toBe(255)
     })
 
     it('should log error when canvas contexts not ready', async () => {
@@ -602,13 +564,12 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 1
       mockMaskCanvas.height = 1
 
-      // Create 1x1 ImageData with semi-transparent pixel
       const createSemiTransparentImageData = () => {
         const data = new Uint8ClampedArray(1 * 1 * 4)
-        data[0] = 200 // R
-        data[1] = 100 // G
-        data[2] = 50 // B
-        data[3] = 128 // A (50% opacity)
+        data[0] = 200
+        data[1] = 100
+        data[2] = 50
+        data[3] = 128
         return { data, width: 1, height: 1 } as ImageData
       }
 
@@ -619,21 +580,14 @@ describe('useCanvasTransform', () => {
       const transform = useCanvasTransform()
       await transform.rotateClockwise()
 
-      // Verify pendingGPUMaskData contains premultiplied values
       expect(mockStore.pendingGPUMaskData).not.toBeNull()
       const maskData = mockStore.pendingGPUMaskData!
 
-      // Expected premultiplied values: RGB * alpha / 255
-      // R: 200 * 128 / 255 ≈ 100
-      // G: 100 * 128 / 255 ≈ 50
-      // B: 50 * 128 / 255 ≈ 25
-      // A: 128 (preserved)
-      expect(maskData[0]).toBeCloseTo(100, 0) // R premultiplied
-      expect(maskData[1]).toBeCloseTo(50, 0) // G premultiplied
-      expect(maskData[2]).toBeCloseTo(25, 0) // B premultiplied
-      expect(maskData[3]).toBe(128) // A preserved
+      expect(maskData[0]).toBeCloseTo(100, 0)
+      expect(maskData[1]).toBeCloseTo(50, 0)
+      expect(maskData[2]).toBeCloseTo(25, 0)
+      expect(maskData[3]).toBe(128)
 
-      // Also verify RGB canvas data
       expect(mockStore.pendingGPURgbData).not.toBeNull()
       const rgbData = mockStore.pendingGPURgbData!
       expect(rgbData[0]).toBeCloseTo(100, 0)

@@ -157,19 +157,10 @@ const { bootDeploymentId } = useDeploymentModelsFrame()
 const { showDeploymentUploadDialog } = useModelUpload()
 const searchBoxRef = ref()
 const searchQuery = ref<string>('')
-/**
- * The committed query the tree derives from. SearchInput debounces its
- * `search` emit, so the full recompute-and-mount cost of a query change runs
- * once per typing pause instead of on every keystroke of `searchQuery`.
- */
 const activeSearchQuery = ref<string>('')
 const expandedKeys = ref<Record<string, boolean>>({})
 const { toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
 
-// Search results render expanded and un-virtualized, and the tree's cost is
-// O(n^2) in mounted rows, so an unbounded result set hangs the tab on large
-// libraries (measured: seconds at 5k models). Cap what renders; refining the
-// query is the path to the tail.
 const SEARCH_RESULT_LIMIT = 500
 
 const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
@@ -211,7 +202,6 @@ const handleSearch = async (query: string) => {
     expandedKeys.value = {}
     return
   }
-  // Load all models to ensure results cover folders not yet opened
   await modelStore.loadModels()
 }
 
@@ -226,13 +216,6 @@ const root = computed<TreeNode<ModelOrFolder>>(() => {
   )
 })
 
-/**
- * Folder keys already auto-expanded for the current query. Expansion runs
- * once per key: the query's initial result set opens on commit, and a
- * background reload (e.g. a scan completing mid-search) opens only folders
- * newly appearing in the results. A folder the user collapsed keeps its key
- * here and stays collapsed, and an unchanged tree costs no expand pass.
- */
 const autoExpandedSearchKeys = new Set<string>()
 
 function expandNewSearchFolders(node: TreeNode<ModelOrFolder>) {
@@ -284,8 +267,6 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
         return (model && getModelPreviewUrl(model)) || undefined
       },
       getBadgeText() {
-        // Return undefined to apply default badge text
-        // Return empty string to hide badge
         if (!folder) {
           return
         }
@@ -351,7 +332,6 @@ watch(
       if (isExpanded) {
         const folderPath = key.split('/').slice(1).join('/')
         if (folderPath && !folderPath.includes('/')) {
-          // Trigger (async) load of model data for this folder
           void modelStore.getLoadedModelFolder(folderPath)
         }
       }
@@ -387,9 +367,6 @@ async function refreshLibrary() {
 
 onMounted(async () => {
   searchBoxRef.value?.focus()
-  // In asset mode the whole library resolves from one cached walk, so eager
-  // loading is cheap and keeps search and folder badges complete from the
-  // start; AutoLoadAll remains the opt-in for the request-per-folder legacy path.
   if (
     flags.assetsEnabled ||
     settingStore.get('Comfy.ModelLibrary.AutoLoadAll')

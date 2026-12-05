@@ -74,7 +74,7 @@ describe('useSubgraphStore', () => {
       Object.keys(filenames).map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: 1 // size !== -1 for remote workflows
+        size: 1
       }))
     )
     vi.mocked(api).getUserData = vi.fn((f) =>
@@ -254,7 +254,6 @@ describe('useSubgraphStore', () => {
   it('should allow subgraphs to be edited', async () => {
     await mockFetch({ 'test.json': mockGraph })
     await store.editBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')
-    //check active graph
     expect(comfyApp.loadGraphData).toHaveBeenCalled()
   })
   it('should allow subgraphs to be added to graph', async () => {

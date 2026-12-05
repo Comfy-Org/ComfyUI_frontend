@@ -68,8 +68,6 @@ describe('resolveTemplateInputAssets', () => {
   it('answers nothing when the bridge never answers', async () => {
     vi.useFakeTimers()
     try {
-      // Detail waits on this before it can open, so silence must not be able
-      // to hold the view shut.
       const pending = resolveTemplateInputAssets('t1', () =>
         bridge({
           getTemplateInputAssets: vi.fn(

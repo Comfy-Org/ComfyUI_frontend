@@ -9,7 +9,6 @@ import {
   useManagerState
 } from '@/platform/customNodes/manager/composables/useManagerState'
 
-// Mock dependencies that are not stores
 vi.mock(import('@/i18n'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -21,10 +20,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@/scripts/api'))
 
-/**
- * Helper to build a minimal systemStats argv-only fixture.
- * Feature-flag values are supplied separately via mocked `api`.
- */
 const systemStatsFixture = (argv: string[]) => ({
   system: {
     os: 'Test OS',
@@ -39,11 +34,6 @@ const systemStatsFixture = (argv: string[]) => ({
   devices: []
 })
 
-/**
- * Mocks the two server feature flags queried by useManagerState.
- * `supports_v4`        → `extension.manager.supports_v4`
- * `supports_csrf_post` → `extension.manager.supports_csrf_post`
- */
 const mockServerFeatures = (flags: {
   supports_v4?: boolean
   supports_csrf_post?: boolean
@@ -62,10 +52,8 @@ describe('useManagerState', () => {
   beforeEach(() => {
     systemStatsStore = useSystemStatsStore()
 
-    // Reset all mocks
     __resetIncompatibleToastGuard()
 
-    // Set default mock returns
     vi.mocked(api.getClientFeatureFlags).mockReturnValue({})
     vi.mocked(api.getServerFeature).mockReturnValue(undefined)
   })

@@ -23,18 +23,11 @@ export interface LoaderDropIndicator {
 }
 
 interface LoaderMediaConfig {
-  /** Name of the widget holding the selected filename. */
   widgetName: string
   mediaType: LoaderMediaType
   labelKey: string
 }
 
-/**
- * Native loader node types that upload/select a single media file. App mode
- * only renders widgets, so these types are hard-coded here to get the same
- * inline preview as the normal editor. See FE-1344 for the long-term plan of
- * making the preview part of the selection widget itself.
- */
 const LOADER_MEDIA_CONFIG: Partial<Record<string, LoaderMediaConfig>> = {
   LoadImage: {
     widgetName: 'image',
@@ -71,11 +64,6 @@ function buildMediaUrl(
   return api.apiURL(`/view?${params}${previewParam}`)
 }
 
-/**
- * Builds the App mode drop-zone preview for native loader nodes
- * (`LoadImage`, `LoadVideo`, `LoadAudio`). Returns `undefined` for any other
- * node type.
- */
 export function getLoaderDropIndicator(
   node: LGraphNode,
   id: WidgetId,

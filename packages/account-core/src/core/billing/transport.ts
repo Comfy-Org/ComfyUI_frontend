@@ -1,20 +1,3 @@
-/**
- * The billing transport: one request carrying the workspace session, with the
- * reactive 401 guard the cloud app installs on its billing axios client
- * (`attachUnifiedRemintInterceptor` in
- * src/platform/auth/unified/remintRetry.ts) — re-mint once, retry once, and
- * surface a persistent 401 unchanged. Keep the two in step.
- *
- * Two deliberate differences from that interceptor. It gates the retry on a
- * replayable body; here the gate is an idempotency key, because a billing
- * write that the backend does not deduplicate must never be replayed by the
- * client even when its body is replayable. And scope comes from the minted
- * credential rather than a request header: the workspace a request runs
- * against is the workspace its JWT was minted for, and a response that
- * arrives after the host moved to another workspace (or signed out) is
- * reported as SUPERSEDED instead of being handed to a caller that would
- * attribute it to the wrong account.
- */
 import type { SessionRequestOptions } from '#/core/session'
 import type {
   AccountCredential,
@@ -38,12 +21,7 @@ import {
 
 export interface SessionBillingTransportOptions {
   readonly session: BillingSession
-  /**
-   * Resolves a route to an absolute URL. The cloud app's own resolver
-   * (`workspaceApiUrl`) differs per distribution, so the host owns it.
-   */
   readonly resolveUrl: (route: string) => string
-  /** The workspace to mint for; absent resolves the personal workspace. */
   readonly workspaceId?: () => string | undefined
   readonly fetchImpl?: typeof fetch
   readonly defaultTimeoutMs?: number
@@ -81,11 +59,6 @@ export function createSessionBillingTransport(
     defaultTimeoutMs = DEFAULT_BILLING_TIMEOUT_MS
   } = options
 
-  /**
-   * The identity and workspace a response is allowed to be attributed to.
-   * A snapshot still minting or not yet settled is no evidence of a change,
-   * so only a delivered sign-out or a different uid or workspace supersedes.
-   */
   const superseded = (uid: string, workspace: string): boolean => {
     const snapshot = session.getSnapshot()
     if (snapshot.phase === 'signed-out') return true

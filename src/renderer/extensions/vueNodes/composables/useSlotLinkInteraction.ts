@@ -109,20 +109,6 @@ function createPointerSession(): PointerSession {
   return { begin, register, matches, isActive, clear }
 }
 
-/**
- * Resolves the actual DOM element under the pointer position.
- *
- * On touch/mobile devices, pointer events have "implicit pointer capture" -
- * event.target stays as the element where the touch started, not the element
- * currently under the pointer. This helper uses document.elementFromPoint()
- * to get the actual element under the pointer, falling back to the provided
- * fallback target if elementFromPoint returns null.
- *
- * @param clientX - The client X coordinate of the pointer
- * @param clientY - The client Y coordinate of the pointer
- * @param fallback - Fallback target to use if elementFromPoint returns null
- * @returns The resolved target element
- */
 export function resolvePointerTarget(
   clientX: number,
   clientY: number,

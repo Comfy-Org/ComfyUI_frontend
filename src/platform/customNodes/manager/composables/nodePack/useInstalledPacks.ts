@@ -9,7 +9,6 @@ import type { UseNodePacksOptions } from '@/platform/customNodes/manager/types/c
 export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
   const comfyManagerStore = useComfyManagerStore()
 
-  // Flag to prevent duplicate fetches during initialization
   const isInitializing = ref(false)
   const lastFetchedIds = ref<string>('')
 
@@ -24,7 +23,6 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
     packs.filter((pack) => comfyManagerStore.isPackInstalled(pack.id))
 
   const startFetchInstalled = async () => {
-    // Prevent duplicate calls during initialization
     if (isInitializing.value) {
       return
     }
@@ -40,8 +38,6 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
     }
   }
 
-  // When installedPackIds changes, we need to update the nodePacks
-  // But only if the IDs actually changed (not just array reference)
   whenever(installedPackIds, async (newIds) => {
     const newIdsStr = newIds.sort().join(',')
     if (newIdsStr !== lastFetchedIds.value && !isInitializing.value) {
@@ -54,7 +50,6 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
     cleanup()
   })
 
-  // Create a computed property that provides installed pack info with versions
   const installedPacksWithVersions = computed(() => {
     const result: Array<{ id: string; version: string }> = []
 

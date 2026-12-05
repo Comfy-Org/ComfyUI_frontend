@@ -2,10 +2,6 @@ import { toRaw } from 'vue'
 import type { Component } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-// LegacyWidget is imported from its own module, not the barrel: the barrel
-// exports it after SubgraphNode, so a litegraph-internal importer of this file
-// would hit its TDZ. LGraphNode/LiteGraph must stay barrel-sourced — a direct
-// LGraphNode import re-triggers the LGraph<->Subgraph cycle.
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { wasWidgetRefused } from '@/lib/litegraph/src/node/widgetsView'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -110,7 +106,6 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
     const isVisible = this.isVisible()
 
     if (this.options.hideOnZoom && lowQuality && isVisible) {
-      // Draw a placeholder rectangle
       const originalFillStyle = ctx.fillStyle
       ctx.beginPath()
       ctx.fillStyle = LiteGraph.WIDGET_BGCOLOR
@@ -147,7 +142,6 @@ export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
     this.element = obj.element
   }
 
-  /** Extract DOM widget size info */
   override computeLayoutSize() {
     if (this.type === 'hidden') {
       return {
@@ -264,12 +258,8 @@ LGraphNode.prototype.addDOMWidget = function <
     element,
     options: { hideOnZoom: true, ...options }
   })
-  // Note: Before `LGraphNode.configure` is called, `this.id` is always `-1`.
   addWidget(this, widget as unknown as BaseDOMWidget)
 
-  // Workaround for https://github.com/Comfy-Org/ComfyUI_frontend/issues/2493
-  // Some custom nodes are explicitly expecting getter and setter of `value`
-  // property to be on instance instead of prototype.
   Object.defineProperty(widget, 'value', {
     get(this: DOMWidgetImpl<T, V>): V {
       return readDomWidgetValue(this.options)

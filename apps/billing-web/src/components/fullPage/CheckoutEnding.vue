@@ -28,11 +28,6 @@ import { reportReturnClicked } from '@/telemetry/webReturnTelemetry'
 
 type Tone = 'done' | 'waiting' | 'refused'
 
-/**
- * How each ending reads. The done family closes back to the product; the
- * waiting family ends on support, since closing changes nothing about money
- * still moving; the refused family offers the one action that can help.
- */
 const ENDINGS: Readonly<
   Record<
     EndingKind,
@@ -40,7 +35,6 @@ const ENDINGS: Readonly<
       readonly tone: Tone
       readonly primary?: 'close' | 'retry' | 'view_plans' | 'add_credits'
       readonly support: boolean
-      /** This page's own Pay ended here, so the tab can close itself. */
       readonly closeFooter?: true
     }
   >
@@ -114,7 +108,6 @@ const copyKey = computed(() =>
     ? 'checkout.fullPage.ending.success_credits'
     : `checkout.fullPage.ending.${screen.kind}`
 )
-/** A top-up's Success leads with the credits the server counted, when it has. */
 const title = computed(() => {
   const added =
     screen.kind === 'success' && screen.purchase === 'credits'
@@ -152,7 +145,6 @@ const bodyParams = computed(() => {
     }
   return { workspace }
 })
-/** A refusal the server worded reads in its words. */
 const body = computed(
   () =>
     ('serverMessage' in screen ? screen.serverMessage : undefined) ??
@@ -160,7 +152,6 @@ const body = computed(
 )
 const code = computed(() => ('code' in screen ? screen.code : undefined))
 const receipt = computed(() => endingReceipt(screen))
-/** A plan card stands in for the reference; without the plan's listing the code stays. */
 const planCard = computed(() => (receipt.value.namesPlan ? plan : undefined))
 const showsCode = computed(
   () =>
@@ -179,7 +170,6 @@ const creditsAdded = computed(() =>
   'receipt' in screen ? screen.receipt?.creditsAdded : undefined
 )
 
-/** Each row the receipt shows, as label and value; a plan row needs the plan's name. */
 const receiptRows = computed(() =>
   receipt.value.rows.flatMap((row) => {
     const value = rowValue(row)

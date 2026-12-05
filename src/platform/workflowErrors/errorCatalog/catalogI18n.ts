@@ -1,8 +1,5 @@
 import { t, te } from '@/i18n'
 
-// Shared i18n helpers for error catalog resolvers. These preserve the raw API
-// message/details as fallbacks when a catalog key is not available. Keep this
-// module folder-internal so UI code only consumes resolved display fields.
 export interface ErrorResolveContext {
   isCloud?: boolean
   nodeDisplayName?: string

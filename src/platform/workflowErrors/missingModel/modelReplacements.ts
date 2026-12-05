@@ -48,10 +48,6 @@ function isSameFolderOrUnfoldered(a: ModelPath, b: ModelPath): boolean {
   return !a.folder || !b.folder || a.folder === b.folder
 }
 
-/**
- * Available options likely meant by a missing model value: the same file in
- * another folder first, then the same model at a different quantization.
- */
 export function findModelReplacements(
   missingName: string,
   options: readonly (string | number)[]
