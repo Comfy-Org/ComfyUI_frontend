@@ -4,8 +4,10 @@ import {
   zAgentSkillListResponse
 } from '@comfyorg/ingest-types/zod'
 
+import { withAgentAuth } from '@/platform/auth/agentAuth'
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
+import { AuthStoreError } from '@/stores/authStore'
 
 import type {
   BuiltinSkill,
@@ -61,8 +63,47 @@ export function isLoopbackOnlyRefusal(
   )
 }
 
+type AgentRequestInit = Parameters<typeof withAgentAuth>[0]
+
+/**
+ * Publish and delete need the caller's credential. A sign-in that cannot
+ * produce one is the same refusal as a 401 from the backend, so it gets the
+ * same handling instead of surfacing as an unknown error.
+ */
+async function withRequiredAgentAuth(
+  init: AgentRequestInit
+): Promise<AgentRequestInit> {
+  try {
+    return await withAgentAuth(init)
+  } catch (error) {
+    if (error instanceof AuthStoreError) {
+      throw new SkillPacksApiError(error.message, 401)
+    }
+    throw error
+  }
+}
+
+/**
+ * The local agent lists skill packs for the session alone, so a credential
+ * that cannot be produced is left off the request. No other credential is
+ * sent in its place.
+ */
+async function withOptionalAgentAuth(
+  init: AgentRequestInit
+): Promise<AgentRequestInit> {
+  try {
+    return await withAgentAuth(init)
+  } catch (error) {
+    if (error instanceof AuthStoreError) return init
+    throw error
+  }
+}
+
 export async function listSkillPacks(): Promise<SkillPack[]> {
-  const response = await api.fetchApi('/agent/skills')
+  const response = await api.fetchApi(
+    '/agent/skills',
+    await withOptionalAgentAuth({})
+  )
   if (!response.ok) throw await toApiError(response)
   return zAgentSkillListResponse.parse(await response.json()).skills
 }
@@ -92,11 +133,14 @@ export async function listBuiltinSkills(): Promise<BuiltinSkillsListResult> {
 export async function publishSkillPack(
   payload: SkillPackPublishRequest
 ): Promise<SkillPack> {
-  const response = await api.fetchApi('/agent/skills', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  })
+  const response = await api.fetchApi(
+    '/agent/skills',
+    await withRequiredAgentAuth({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+  )
   if (!response.ok) throw await toApiError(response)
   return zAgentSkill.parse(await response.json())
 }
@@ -107,7 +151,7 @@ export async function deleteSkillPack(name: string): Promise<void> {
   }
   const response = await api.fetchApi(
     `/agent/skills/${encodeURIComponent(name)}`,
-    { method: 'DELETE' }
+    await withRequiredAgentAuth({ method: 'DELETE' })
   )
   if (!response.ok) throw await toApiError(response)
 }

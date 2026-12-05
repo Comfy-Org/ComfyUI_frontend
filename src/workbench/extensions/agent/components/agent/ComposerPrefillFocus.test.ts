@@ -13,7 +13,7 @@ import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSet
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 setupInlinePromptEditorDom()
 

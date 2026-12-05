@@ -30,7 +30,7 @@ import {
   hasAgentCredential,
   peekLastAgentCredential,
   withAgentAuth
-} from './agentAuth'
+} from '@/platform/auth/agentAuth'
 
 beforeEach(() => {
   distribution.isCloud = false

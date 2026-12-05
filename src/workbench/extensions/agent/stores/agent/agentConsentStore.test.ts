@@ -1,5 +1,5 @@
 vi.mock(import('firebase/auth'))
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import type { GlobalSetting } from '@comfyorg/ingest-types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -27,13 +27,10 @@ vi.mock(import('@/platform/settings/globalSettingsApi'), () => ({
   getGlobalSetting: accountApi.get,
   setGlobalSetting: accountApi.set
 }))
-vi.mock(
-  import('@/workbench/extensions/agent/services/agent/agentAuth'),
-  () => ({
-    agentSettingsAuthHeader: accountApi.header,
-    agentSettingsCredentialRail: accountApi.rail
-  })
-)
+vi.mock(import('@/platform/auth/agentAuth'), () => ({
+  agentSettingsAuthHeader: accountApi.header,
+  agentSettingsCredentialRail: accountApi.rail
+}))
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 const stored: GlobalSetting = {

@@ -1,4 +1,4 @@
-import { peekLastAgentCredential } from './agentAuth'
+import { peekLastAgentCredential } from '@/platform/auth/agentAuth'
 
 /**
  * Mailbox for the credential an account switch is leaving behind.
