@@ -26,6 +26,8 @@ import {
   useAgentConsentStore
 } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import { useAgentConsentMiniStore } from '@/workbench/extensions/agent/stores/agent/agentConsentMiniStore'
+import { registerConsentMiniPreview } from '@/workbench/extensions/agent/services/agent/consentMiniPreview'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -110,6 +112,8 @@ export function registerAgentPanelExtension(): void {
       } = useFirstRunEntry()
       const onboardingTourStore = useOnboardingTourStore()
       const dialogStore = useDialogStore()
+      const consentMiniStore = useAgentConsentMiniStore()
+      if (import.meta.env.DEV) registerConsentMiniPreview()
       const firstSessionDeferralScope = localFirstSessionDeferralScope(
         resolvedUserInfo.value?.id
       )
@@ -213,7 +217,9 @@ export function registerAgentPanelExtension(): void {
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
       whenever(
-        () => dialogStore.isDialogOpen(CONSENT_DIALOG_KEY),
+        () =>
+          dialogStore.isDialogOpen(CONSENT_DIALOG_KEY) ||
+          consentMiniStore.isOpen,
         () => {
           const { scope } = introductionStore
           if (scope) consentCardSeenIn.add(scope)
@@ -295,6 +301,7 @@ export function registerAgentPanelExtension(): void {
             agentPanelStore.open('automatic_consent')
           },
           {
+            presentation: 'mini',
             canShow: () => {
               const held = screenHolder()
               if (held) holdOffer(held)
@@ -364,8 +371,9 @@ export function registerAgentPanelExtension(): void {
             if (decided && agentPanelStore.enabled) {
               activationOffered = true
               if (deferringFirstSession()) return
-              if (claimAutomaticActivationVisit() && !agentPanelStore.isOpen)
-                agentPanelStore.open('activation')
+              // Prototype: the panel no longer opens on its own. The corner
+              // consent card offers it, and only accepting opens the panel.
+              claimAutomaticActivationVisit()
             }
           })
           .catch((error: unknown) => {

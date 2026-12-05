@@ -7092,7 +7092,13 @@
       "signInErrorTitle": "Couldn't open sign-in",
       "errorContact": "Please check your connection and try again. If you continue having issues, please use the {contactForm}.",
       "contactForm": "contact form",
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "mini": {
+        "line": "Build and fix workflows by asking.",
+        "expand": "Learn about Comfy Agent",
+        "dismiss": "Dismiss",
+        "collapse": "Collapse"
+      }
     },
     "paused": {
       "title": "The agent is paused",

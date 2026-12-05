@@ -116,6 +116,7 @@
         class="pointer-events-auto"
       />
       <NodeSelectionModeBanner />
+      <AgentConsentMini v-if="comfyAppReady && !linearMode" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
 </template>
@@ -159,6 +160,7 @@ import NodeTooltip from '@/components/graph/NodeTooltip.vue'
 import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
+import AgentConsentMini from '@/workbench/extensions/agent/components/agent/AgentConsentMini.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
 import TitleEditor from '@/components/graph/TitleEditor.vue'
 import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
