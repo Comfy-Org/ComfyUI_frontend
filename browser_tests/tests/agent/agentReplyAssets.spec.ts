@@ -170,4 +170,70 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
       ).toBeGreaterThan(1)
     })
   })
+
+  test('opens available reply assets and keeps unavailable previews disabled', async ({
+    agentPanel,
+    page,
+    getWebSocket,
+    getAgentSocket
+  }) => {
+    await page.route('**/api/view?*', (route) => {
+      const filename = new URL(route.request().url()).searchParams.get('filename')
+      if (filename === 'available.png') {
+        return route.fulfill({
+          contentType: 'image/png',
+          body: transparentPng
+        })
+      }
+      return route.abort()
+    })
+
+    const reply = [
+      '- ![available.png](/api/view?filename=available.png&type=output)',
+      '- ![missing.png](/api/view?filename=missing.png&type=output)'
+    ].join('\\n')
+
+    await test.step('send a reply containing available and unavailable images', async () => {
+      await agentPanel.open()
+      await agentPanel.sendMessage('show me these images')
+      await agentPanel.expectUserMessages(['show me these images'])
+      const ws = await getWebSocket()
+      ws.send(JSON.stringify({ type: 'feature_flags', data: { assets: true } }))
+      const agentSocket = await getAgentSocket()
+      pushAgentEvent(agentSocket, agentMessageDeltaEvent(reply))
+      pushAgentEvent(agentSocket, MESSAGE_DONE_EVENT)
+    })
+
+    await test.step('the available image button opens the gallery', async () => {
+      const availableButton = agentPanel.root.getByRole('button', {
+        name: 'available.png',
+        exact: true
+      })
+      await expect(availableButton).toBeVisible()
+      await expect(availableButton).toBeEnabled()
+      await availableButton.click()
+
+      const gallery = page.getByRole('dialog', {
+        name: enMessages.g.gallery,
+        exact: true
+      })
+      await expect(gallery).toBeVisible()
+      await expect(gallery.getByRole('img', { name: 'available.png' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(gallery).toBeHidden()
+    })
+
+    await test.step('the unavailable image keeps its label and cannot be opened', async () => {
+      const unavailableButton = agentPanel.root.getByRole('button', {
+        name: "Couldn't load missing.png",
+        exact: true
+      })
+      await expect(unavailableButton).toBeVisible()
+      await expect(unavailableButton).toBeDisabled()
+      await expect(
+        agentPanel.root.getByText("Couldn't load missing.png")
+      ).toBeVisible()
+    })
+  })
+
 })
