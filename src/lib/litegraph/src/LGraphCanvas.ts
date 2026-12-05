@@ -6,7 +6,9 @@ import type {
   InsertOptions as IPasteFromClipboardOptions,
   InsertResult as ClipboardPasteResult
 } from '@/core/graph/clipboard/graphTransfer'
+import { syncCanvasBackdrop } from '@/lib/litegraph/src/canvas/cssBackdrop'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+import { drawNodeBitmap } from '@/lib/litegraph/src/canvas/nodeBitmaps'
 import type {
   ContextMenu,
   LGraph,
@@ -1221,6 +1223,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
   liveSelection: boolean = false
+
+  /** If true, the clear colour and grid are the canvas element's CSS background instead of being filled every frame. */
+  cssBackdrop: boolean = false
+
+  /** If true, each node is drawn from a picture of it made in idle time while its look is unchanged. */
+  nodeBitmaps: boolean = false
 
   getMenuOptions?(): IContextMenuValue<string>[]
   getExtraMenuOptions?(
@@ -5234,7 +5242,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         ctx.translate(node.pos[0], node.pos[1])
 
-        this.drawNode(node, ctx)
+        const drawnFromBitmap =
+          this.nodeBitmaps &&
+          !LiteGraph.vueNodesMode &&
+          drawNodeBitmap(this, node, ctx)
+        if (!drawnFromBitmap) this.drawNode(node, ctx)
         if (LiteGraph.vueNodesMode) {
           for (const widget of node.widgets ?? []) widget.triggerDraw?.()
         }
@@ -5573,13 +5585,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this.dirty_bgcanvas = false
 
+    const cssBackdrop = syncCanvasBackdrop(this, {
+      enabled: this.cssBackdrop
+    })
     drawGraphBackground(
       this,
       ctx,
       this.dpr,
       this.viewport,
       nodesInFrameOrder,
-      nodesGraph
+      nodesGraph,
+      { cssBackdrop }
     )
 
     if (redrawFrontCanvas) this.dirty_canvas = true
