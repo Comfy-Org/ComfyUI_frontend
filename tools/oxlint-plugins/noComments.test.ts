@@ -1,14 +1,19 @@
 import path from 'node:path'
 
 import { RuleTester } from 'oxlint/plugins-dev'
-import { describe, it } from 'vitest'
+import { beforeAll, describe, it } from 'vitest'
 
 import { noComments } from './noComments'
+import { publishedTypeScope } from './publishedTypes.ts'
 
 const repoFile = (relative: string) =>
   path.resolve(import.meta.dirname, '../..', relative)
 const publishedTypesFile = repoFile('src/lib/litegraph/src/LGraphGroup.ts')
 const ambientTypesFile = repoFile('src/types/axios-augmentation.d.ts')
+
+beforeAll(() => {
+  publishedTypeScope(publishedTypesFile)
+}, 120_000)
 
 RuleTester.describe = describe
 RuleTester.it = it
