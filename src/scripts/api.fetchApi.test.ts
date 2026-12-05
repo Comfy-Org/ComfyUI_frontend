@@ -129,7 +129,7 @@ describe('api.fetchApi', () => {
 
       expect(global.fetch).toHaveBeenCalled()
       const callHeaders = vi.mocked(global.fetch).mock.calls[0][1]?.headers
-      expect(callHeaders).toEqual(headers)
+      expect(new Headers(callHeaders).get('Comfy-User')).toBe('test-user')
     })
 
     it('should add Comfy-User header with array headers', async () => {

@@ -50,14 +50,16 @@ export const useProjectsStore = defineStore('projects', () => {
       projectsInUse.value = false
       quota.value = null
       selectedProjectId.value = undefined
-    }
+    },
+    { flush: 'sync' }
   )
 
   watch(
     () => flags.projectsEnabled,
     (enabled) => {
       if (!enabled) selectedProjectId.value = undefined
-    }
+    },
+    { flush: 'sync' }
   )
 
   const selectedProject = computed(

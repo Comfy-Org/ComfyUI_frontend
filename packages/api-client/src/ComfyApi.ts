@@ -382,6 +382,12 @@ function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   }
 }
 
+function copyHeaders(headers: HeadersInit | undefined): HeadersInit {
+  if (Array.isArray(headers)) return [...headers]
+  if (headers instanceof Headers) return new Headers(headers)
+  return { ...headers }
+}
+
 /** EventTarget typing has no generic capability. */
 export interface ComfyApi extends EventTarget {
   addEventListener<TEvent extends keyof ApiEvents>(
@@ -750,7 +756,7 @@ export class ComfyApi extends EventTarget {
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
-    const headers: HeadersInit = requestOptions.headers ?? {}
+    const headers = copyHeaders(requestOptions.headers)
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 

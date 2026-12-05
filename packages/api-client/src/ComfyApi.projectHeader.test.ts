@@ -42,4 +42,27 @@ describe('ComfyApi project header', () => {
 
     expect(sentHeaders().get('X-Comfy-Project-ID')).toBe(expected)
   })
+
+  it('keeps the project out of a reused options object', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response())
+    let projectId: string | undefined = 'proj-studio'
+    const api = new ComfyApi({
+      isCloud: true,
+      featureFlagOverride: () => undefined,
+      onFreeMemory: () => {},
+      projectId: () => projectId
+    })
+    const options = { headers: {} }
+
+    await api.fetchApi('/jobs', options)
+    projectId = undefined
+    await api.fetchApi('/jobs', options)
+
+    expect(options.headers).toEqual({})
+    expect(
+      new Headers(vi.mocked(fetch).mock.calls[1][1]?.headers).get(
+        'X-Comfy-Project-ID'
+      )
+    ).toBeNull()
+  })
 })

@@ -314,7 +314,6 @@ describe('useProjectsStore selection', () => {
     store.select('proj-studio')
 
     vi.mocked(useFeatureFlags().flags).projectsEnabled = false
-    await nextTick()
 
     expect(currentProjectId()).toBeUndefined()
   })
@@ -332,7 +331,6 @@ describe('useProjectsStore selection', () => {
     store.select('proj-studio')
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
-    await nextTick()
 
     expect(currentProjectId()).toBeUndefined()
   })
