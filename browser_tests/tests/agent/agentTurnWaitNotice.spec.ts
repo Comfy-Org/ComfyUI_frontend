@@ -146,11 +146,21 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       }).toPass({ timeout: 5_000 })
 
       await expect(async () => {
-        tabChats.sendTurnStatus(0, { reason: 'unknown_future_reason' })
-        await expect(tabChats.panel.turnWaitBusyRow).toBeVisible({
+        tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
+        await expect(tabChats.panel.turnWaitNotice).toBeVisible({
           timeout: 1_000
         })
+        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible({
+          timeout: 1_000
+        })
+      }).toPass({ timeout: 5_000 })
+
+      await expect(async () => {
+        tabChats.sendTurnStatus(0, { reason: 'unknown_future_reason' })
         await expect(tabChats.panel.turnWaitNotice).toBeHidden({
+          timeout: 1_000
+        })
+        await expect(tabChats.panel.turnWaitBusyRow).toBeVisible({
           timeout: 1_000
         })
       }).toPass({ timeout: 5_000 })
