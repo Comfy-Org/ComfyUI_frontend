@@ -13,6 +13,17 @@ export class UserDataHelper {
     private readonly baseUrl: string
   ) {}
 
+  async write(file: string, body: string): Promise<void> {
+    const res = await this.request.fetch(
+      `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}?overwrite=true`,
+      { method: 'POST', headers: { 'Comfy-User': this.userId }, data: body }
+    )
+    if (!res.ok())
+      throw new Error(
+        `Failed to write userdata file "${file}": HTTP ${res.status()}`
+      )
+  }
+
   async delete(file: string): Promise<void> {
     const res = await this.request.fetch(
       `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}`,

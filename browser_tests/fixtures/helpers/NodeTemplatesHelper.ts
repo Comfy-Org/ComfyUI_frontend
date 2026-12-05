@@ -24,6 +24,37 @@ export class NodeTemplatesHelper {
     await this.userData.delete(TEMPLATES_FILE)
   }
 
+  async store(templates: { name: string; items: unknown }[]) {
+    await this.userData.write(
+      TEMPLATES_FILE,
+      JSON.stringify(
+        templates.map(({ name, items }) => ({
+          name,
+          data: JSON.stringify(items)
+        }))
+      )
+    )
+  }
+
+  /**
+   * Title of the node linked into each connected input of the node titled `title`.
+   */
+  linkedInputOrigins(title: string): Promise<Record<string, string>> {
+    return this.comfyPage.page.evaluate((title) => {
+      const graph = window.app!.graph
+      const matches = graph.nodes.filter((n) => n.title === title)
+      if (matches.length !== 1) throw new Error(`Need one node "${title}"`)
+      const [node] = matches
+      return Object.fromEntries(
+        node.inputs.flatMap((input) => {
+          const link = input.link == null ? null : graph.links.get(input.link)
+          const origin = link && graph.getNodeById(link.origin_id)
+          return origin ? [[input.name, origin.title]] : []
+        })
+      )
+    }, title)
+  }
+
   private async openCanvasMenu(): Promise<void> {
     await this.comfyPage.canvasOps.mouseClickAt(
       DefaultGraphNewMenuPositions.emptyCanvasClick,
