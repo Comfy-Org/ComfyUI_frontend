@@ -82,7 +82,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     await input.fill('2.1 + 1.23')
     await input.blur()
 
-    await expect(input).toHaveValue('3.3')
+    await expect(input).toHaveValue('3.33')
   })
 
   test('increment and decrement buttons update the value', async ({
@@ -121,7 +121,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
 
     await input.fill('7.5')
     await input.blur()
-    await expect(input).toHaveValue('7.5')
+    await expect(input).toHaveValue('7.50')
 
     const serialized = await comfyPage.workflow.getExportedWorkflow()
     await comfyPage.workflow.loadGraphData(serialized)
@@ -131,7 +131,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     const cfgWidgetAfterReload = await ksamplerNode.getWidgetByName('cfg')
     await expect.poll(() => cfgWidgetAfterReload.getValue()).toBe(7.5)
 
-    await expect(input).toHaveValue('7.5')
+    await expect(input).toHaveValue('7.50')
   })
 
   test('slider thumb shows the grabbing cursor only while dragged', async ({

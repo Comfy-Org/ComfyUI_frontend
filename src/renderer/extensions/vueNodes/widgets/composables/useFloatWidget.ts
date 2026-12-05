@@ -7,6 +7,10 @@ import { isFloatInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSc
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import {
+  precisionFor,
+  snapToRound
+} from '@/lib/litegraph/src/utils/numericWidget'
 import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 
 function onFloatValueChange(this: INumericWidget, v: number | null) {
@@ -20,9 +24,7 @@ function onFloatValueChange(this: INumericWidget, v: number | null) {
 function roundToOption(v: number, options: INumericWidget['options']) {
   const { round } = options
   if (!round) return v
-  const precision =
-    options.precision ?? Math.max(0, -Math.floor(Math.log10(round)))
-  return Number((Math.round(v / round) * round).toFixed(precision))
+  return snapToRound(v, round, options.precision)
 }
 
 export const _for_testing = {
@@ -54,7 +56,7 @@ export const useFloatWidget = () => {
     const step = inputSpec.step ?? 0.5
     const precision =
       settingStore.get('Comfy.FloatRoundingPrecision') ||
-      Math.max(0, -Math.floor(Math.log10(step)))
+      precisionFor({ round: inputSpec.round, step: inputSpec.step })
     const enableRounding = !settingStore.get('Comfy.DisableFloatRounding')
 
     /** Assertion {@link inputSpec.default} */
