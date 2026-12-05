@@ -387,13 +387,19 @@ describe('ProjectFormDialogContent create refusals', () => {
     expect(screen.getByLabelText('projects.form.description')).toBeDisabled()
     expect(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
-    ).toBeDisabled()
+    ).toHaveAttribute('data-disabled')
+    expect(
+      screen.getByRole('combobox', { name: 'projects.members.inviteRole' })
+    ).toHaveAttribute('data-disabled')
 
     refuseSave(refuse(409, 'name_taken'))
 
     await waitFor(() =>
       expect(screen.getByLabelText('projects.form.name')).toBeEnabled()
     )
+    expect(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    ).not.toHaveAttribute('data-disabled')
   })
 
   it('names the people who left the workspace', async () => {

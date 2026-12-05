@@ -64,6 +64,7 @@
         <span class="font-semibold">{{ $t('projects.form.members') }}</span>
         <ProjectMembersField
           v-model="members"
+          :disabled="saving"
           :candidates
           :owner-name
           :owner-email
@@ -76,7 +77,7 @@
           :model-value="runOn"
           :options="runOnOptions"
           :accessible-label="$t('projects.form.runOn')"
-          :disabled="!capabilities.can_change_run_on"
+          :disabled="saving || !capabilities.can_change_run_on"
           @update:model-value="runOn = $event === OWN ? OWN : SHARED"
         >
           <template #icon>
