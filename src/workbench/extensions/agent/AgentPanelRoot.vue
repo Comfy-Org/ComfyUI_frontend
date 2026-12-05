@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
+import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
@@ -2299,6 +2300,7 @@ const { submit: onSend } = useAgentDraftSubmission({
   },
   // fallow-ignore-next-line complexity -- Existing PR logic; this lane changes only the composing panel test.
   send: async (text, attachments, nodes, references, meta) => {
+    commitCanvasPlacement()
     const submissionId = composerStore.submission?.id
     if (
       !consentAccepted.value &&
@@ -2664,6 +2666,10 @@ function isAttachableDrag(event: DragEvent): boolean {
   )
 }
 
+function commitCanvasPlacement(): void {
+  commitPendingCanvasPlacement(canvasStore.canvas)
+}
+
 function clearAssetDrag(): void {
   assetDragDepth = 0
   assetDragActive.value = false
@@ -2774,6 +2780,8 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
   <div
     id="agent-panel-root"
     class="relative size-full"
+    @pointerdown.capture="commitCanvasPlacement"
+    @focusin="commitCanvasPlacement"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"
