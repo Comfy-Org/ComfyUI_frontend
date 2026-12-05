@@ -1,138 +1,286 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
-  shareCover,
-  shareExample
+  catalogExample,
+  fetchCatalogShare
 } from '@/platform/cloud/signedOutPreview/shareExample'
 
-const HUB = 'https://comfy-hub-assets.comfy.org'
-const RESIZE = '/cdn-cgi/image/width=640,format=auto,quality=82'
+const SHARE_ID = 'cd0c4f9f61a4'
+const SLUG = `seedance-2-5-reference-to-video-${SHARE_ID}`
+const LOOKUP_URL = `/api/v1/catalog/legacy/hub/${SHARE_ID}`
+const ITEMS_URL = `/api/v1/catalog/items?type=workflow&slug=${SLUG}`
 
-describe('the picture URL of an image cover', () => {
+const EXAMPLE = '/catalog-media/217789fd-5c3b/7dab99a7-686b'
+const EXAMPLE_STILL = '/catalog-media/050c179b-bafd/057d631e-56cb'
+const HERO = '/catalog-media/360fb62b-512f/7602005b-d460'
+const STILL = '/catalog-media/c37fc350-f007/8162e75e-6ad8'
+
+function bytes(path: string): string {
+  return path.replace('/catalog-media/', '/api/v1/catalog/media/')
+}
+
+function record(
+  media: Record<string, [path: string, type: string]>,
+  fields: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return {
+    title: 'Seedance 2.5: Reference to Video',
+    description: 'Generate reference-driven videos with Seedance 2.5.',
+    cloud_share_url: `https://cloud.comfy.org/?share=${SHARE_ID}`,
+    website_media: Object.fromEntries(
+      Object.entries(media).map(([key, [path]]) => [key, path])
+    ),
+    website_media_types: Object.fromEntries(
+      Object.entries(media).map(([key, [, type]]) => [key, type])
+    ),
+    ...fields
+  }
+}
+
+const FULL = record({
+  '$.examples[0].media': [EXAMPLE, 'video/mp4'],
+  '$.examples[0].static_thumb': [EXAMPLE_STILL, 'image/webp'],
+  '$.hero': [HERO, 'image/webp'],
+  '$.static_thumb': [STILL, 'image/webp']
+})
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  })
+}
+
+function catalog(
+  data: Record<string, unknown> | undefined,
+  lookup: Response = json({
+    path: `/hub/workflows/${SLUG}/`,
+    slug: SLUG,
+    type: 'workflow'
+  })
+) {
+  return vi.fn(async (url: string, _init?: RequestInit) => {
+    if (url === LOOKUP_URL) return lookup
+    if (url === ITEMS_URL)
+      return json({
+        generation: 1150,
+        has_more: false,
+        items: data
+          ? [{ slug: `/hub/workflows/${SLUG}`, kind: 'WORKFLOW', data }]
+          : [],
+        page_size: 20,
+        revision_id: 1144
+      })
+    return json({}, 404)
+  })
+}
+
+describe('catalogExample', () => {
   it.for([
     {
-      title: 'a Hub upload goes through the Cloudflare resize path',
-      url: `${HUB}/uploads/cover.png`,
-      want: `${HUB}${RESIZE}/uploads/cover.png`
+      title: 'a video example plays with its own still as the poster',
+      data: FULL,
+      want: {
+        kind: 'video',
+        src: bytes(EXAMPLE),
+        poster: bytes(EXAMPLE_STILL)
+      }
     },
     {
-      title: 'a Hub upload with a query loses the query',
-      url: `${HUB}/uploads/cover.png?v=2`,
-      want: `${HUB}${RESIZE}/uploads/cover.png`
+      title: 'an image example is shown as is, with no poster',
+      data: record({
+        '$.examples[0].media': [EXAMPLE, 'image/png'],
+        '$.examples[0].static_thumb': [EXAMPLE_STILL, 'image/webp'],
+        '$.hero': [HERO, 'image/webp']
+      }),
+      want: { kind: 'image', src: bytes(EXAMPLE) }
     },
     {
-      title: 'an already resized Hub URL is kept',
-      url: `${HUB}${RESIZE}/uploads/cover.png`,
-      want: `${HUB}${RESIZE}/uploads/cover.png`
+      title: 'a video example with no still has no poster',
+      data: record({ '$.examples[0].media': [EXAMPLE, 'video/mp4'] }),
+      want: { kind: 'video', src: bytes(EXAMPLE) }
     },
     {
-      title: 'another host is kept as is',
-      url: 'https://storage.googleapis.com/bucket/cover.png',
-      want: 'https://storage.googleapis.com/bucket/cover.png'
+      title: 'no example falls back to the hero picture',
+      data: record({
+        '$.hero': [HERO, 'image/webp'],
+        '$.static_thumb': [STILL, 'image/webp']
+      }),
+      want: { kind: 'image', src: bytes(HERO) }
     },
     {
-      title: 'a look-alike host is kept as is',
-      url: 'https://comfy-hub-assets.comfy.org.evil.example/uploads/cover.png',
-      want: 'https://comfy-hub-assets.comfy.org.evil.example/uploads/cover.png'
+      title: 'a video hero plays with the record still as the poster',
+      data: record({
+        '$.hero': [HERO, 'video/mp4'],
+        '$.static_thumb': [STILL, 'image/webp']
+      }),
+      want: { kind: 'video', src: bytes(HERO), poster: bytes(STILL) }
     },
     {
-      title: 'a relative path is kept as is',
-      url: '/uploads/cover.png',
-      want: '/uploads/cover.png'
+      title: 'no example and no hero falls back to the still',
+      data: record({ '$.static_thumb': [STILL, 'image/webp'] }),
+      want: { kind: 'image', src: bytes(STILL) }
+    },
+    {
+      title: 'an example of a type the page cannot show falls through',
+      data: record({
+        '$.examples[0].media': [EXAMPLE, 'audio/mpeg'],
+        '$.hero': [HERO, 'image/webp']
+      }),
+      want: { kind: 'image', src: bytes(HERO) }
+    },
+    {
+      title: 'a media path that is not a catalog media path falls through',
+      data: record({
+        '$.examples[0].media': ['https://evil.example/x.mp4', 'video/mp4'],
+        '$.hero': [HERO, 'image/webp']
+      }),
+      want: { kind: 'image', src: bytes(HERO) }
+    },
+    {
+      title: 'a record with no media has no example',
+      data: record({}),
+      want: undefined
     }
-  ])('$title', ({ url, want }) => {
-    expect(
-      shareExample({ thumbnail_type: 'image', thumbnail_url: url })
-    ).toEqual({ kind: 'image', src: want })
+  ])('$title', ({ data, want }) => {
+    expect(catalogExample(data)).toEqual(want)
   })
 })
 
-describe('shareExample', () => {
-  it('shows an image cover resized', () => {
-    expect(
-      shareExample({
-        thumbnail_type: 'image',
-        thumbnail_url: `${HUB}/uploads/cover.png`
-      })
-    ).toEqual({ kind: 'image', src: `${HUB}${RESIZE}/uploads/cover.png` })
+describe('fetchCatalogShare', () => {
+  it('finds the record by share id, then reads its title, description and example', async () => {
+    const fetchImpl = catalog(FULL)
+
+    await expect(fetchCatalogShare(SHARE_ID, fetchImpl)).resolves.toEqual({
+      title: 'Seedance 2.5: Reference to Video',
+      description: 'Generate reference-driven videos with Seedance 2.5.',
+      example: {
+        kind: 'video',
+        src: bytes(EXAMPLE),
+        poster: bytes(EXAMPLE_STILL)
+      }
+    })
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      LOOKUP_URL,
+      ITEMS_URL
+    ])
   })
 
-  it('shows the after picture of a comparison cover, resized', () => {
-    expect(
-      shareExample({
-        thumbnail_type: 'image_comparison',
-        thumbnail_url: `${HUB}/uploads/before.png`,
-        thumbnail_comparison_url: `${HUB}/uploads/after.png`
-      })
-    ).toEqual({ kind: 'image', src: `${HUB}${RESIZE}/uploads/after.png` })
+  it('asks for the record only after the share id lookup answers', async () => {
+    let answerLookup: (response: Response) => void = () => {}
+    const fetchImpl = vi.fn((url: string) =>
+      url === LOOKUP_URL
+        ? new Promise<Response>((resolve) => {
+            answerLookup = resolve
+          })
+        : Promise.resolve(
+            json({ items: [{ data: FULL }], has_more: false, page_size: 20 })
+          )
+    )
+
+    const pending = fetchCatalogShare(SHARE_ID, fetchImpl)
+    await Promise.resolve()
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    answerLookup(json({ slug: SLUG, type: 'workflow', path: '/' }))
+    await expect(pending).resolves.toMatchObject({
+      title: 'Seedance 2.5: Reference to Video'
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 
-  it('falls back to the cover of a comparison with no after picture', () => {
-    expect(
-      shareExample({
-        thumbnail_type: 'image_comparison',
-        thumbnail_url: `${HUB}/uploads/before.png`
-      })
-    ).toEqual({ kind: 'image', src: `${HUB}${RESIZE}/uploads/before.png` })
-  })
+  it('leaves out a blank title and description', async () => {
+    const fetchImpl = catalog(record({}, { title: ' ', description: '' }))
 
-  it('plays a video cover from its own URL, not resized', () => {
-    expect(
-      shareExample({
-        thumbnail_type: 'video',
-        thumbnail_url: `${HUB}/uploads/cover.mp4`
-      })
-    ).toEqual({ kind: 'video', src: `${HUB}/uploads/cover.mp4` })
-  })
-
-  it('treats a cover with no type as a picture', () => {
-    expect(
-      shareExample({ thumbnail_url: 'https://cdn.example.com/cover.webp' })
-    ).toEqual({ kind: 'image', src: 'https://cdn.example.com/cover.webp' })
-  })
-
-  it.for([
-    { title: 'no cover', share: {} },
-    { title: 'an empty cover URL', share: { thumbnail_url: '' } },
-    {
-      title: 'a video type with no URL',
-      share: { thumbnail_type: 'video' }
-    },
-    { title: 'a cover URL that is not text', share: { thumbnail_url: 42 } }
-  ])('has no example for $title', ({ share }) => {
-    expect(shareExample(share)).toBeUndefined()
-  })
-})
-
-describe('shareCover', () => {
-  it('keeps the three cover fields of a share read', () => {
-    expect(
-      shareCover({
-        thumbnail_type: 'image_comparison',
-        thumbnail_url: `${HUB}/uploads/before.png`,
-        thumbnail_comparison_url: `${HUB}/uploads/after.png`
-      })
-    ).toEqual({
-      thumbnail_type: 'image_comparison',
-      thumbnail_url: `${HUB}/uploads/before.png`,
-      thumbnail_comparison_url: `${HUB}/uploads/after.png`
+    await expect(fetchCatalogShare(SHARE_ID, fetchImpl)).resolves.toEqual({
+      title: undefined,
+      description: undefined,
+      example: undefined
     })
   })
 
-  it('leaves out empty fields', () => {
-    expect(
-      shareCover({
-        thumbnail_type: null,
-        thumbnail_url: `${HUB}/uploads/cover.png`,
-        thumbnail_comparison_url: ''
-      })
-    ).toEqual({ thumbnail_url: `${HUB}/uploads/cover.png` })
+  it.for([
+    { title: 'the lookup answers 404', lookup: json({}, 404) },
+    { title: 'the lookup answers 503', lookup: json({}, 503) },
+    {
+      title: 'the lookup points at a model, not a workflow',
+      lookup: json({ slug: SLUG, type: 'model', path: '/' })
+    },
+    {
+      title: 'the lookup has no slug',
+      lookup: json({ type: 'workflow', path: '/' })
+    }
+  ])('has nothing when $title', async ({ lookup }) => {
+    const fetchImpl = catalog(FULL, lookup)
+
+    await expect(fetchCatalogShare(SHARE_ID, fetchImpl)).resolves.toBe(
+      undefined
+    )
   })
 
-  it.for([{}, { thumbnail_type: 'image' }, { thumbnail_url: '' }])(
-    'has no cover without a cover URL: %o',
-    (share) => {
-      expect(shareCover(share)).toBeUndefined()
-    }
-  )
+  it.for([
+    { title: 'answers 404', response: json({}, 404) },
+    { title: 'answers 503', response: json({}, 503) },
+    {
+      title: 'has no record for the slug',
+      response: json({ items: [], has_more: false })
+    },
+    { title: 'answers null items', response: json({ items: null }) }
+  ])('has nothing when the record read $title', async ({ response }) => {
+    const fetchImpl = vi.fn(async (url: string) =>
+      url === LOOKUP_URL
+        ? json({ slug: SLUG, type: 'workflow', path: '/' })
+        : response
+    )
+
+    await expect(fetchCatalogShare(SHARE_ID, fetchImpl)).resolves.toBe(
+      undefined
+    )
+  })
+
+  it('has nothing on a network error', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+
+    await expect(fetchCatalogShare(SHARE_ID, fetchImpl)).resolves.toBe(
+      undefined
+    )
+  })
+
+  it('has nothing when the catalog does not answer in time', async () => {
+    const fetchImpl = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal
+          signal?.addEventListener('abort', () => reject(signal.reason))
+        })
+    )
+
+    await expect(fetchCatalogShare(SHARE_ID, fetchImpl, 10)).resolves.toBe(
+      undefined
+    )
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives both reads the same time limit', async () => {
+    const fetchImpl = catalog(FULL)
+
+    await fetchCatalogShare(SHARE_ID, fetchImpl)
+
+    const [first, second] = fetchImpl.mock.calls.map(([, init]) => init?.signal)
+    expect(first).toBeInstanceOf(AbortSignal)
+    expect(second).toBe(first)
+  })
+
+  it('escapes the share id in the lookup path', async () => {
+    const fetchImpl = catalog(FULL)
+
+    await fetchCatalogShare('a/b?c', fetchImpl)
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/v1/catalog/legacy/hub/a%2Fb%3Fc',
+      expect.anything()
+    )
+  })
 })

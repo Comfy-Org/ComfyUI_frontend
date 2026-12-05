@@ -83,6 +83,12 @@ async function run() {
   >
     <header class="w-full max-w-120 px-4 pt-4 pb-3">
       <h1 class="m-0 truncate text-xl font-semibold" v-text="landing?.title" />
+      <p
+        v-if="landing?.description"
+        class="m-0 mt-1 line-clamp-3 text-sm text-muted-foreground"
+        data-testid="shared-app-landing-description"
+        v-text="landing.description"
+      />
     </header>
     <div class="min-h-0 w-full max-w-120 flex-1 overflow-y-auto pb-28">
       <div
@@ -117,6 +123,7 @@ async function run() {
         <video
           v-else-if="example?.kind === 'video'"
           :src="example.src"
+          :poster="example.poster"
           autoplay
           muted
           loop

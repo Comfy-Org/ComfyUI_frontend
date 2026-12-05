@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { CatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
+import { fetchCatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
 import {
   guestReturnPending,
   isSignedOutPreview
@@ -39,6 +41,10 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 }))
 
 vi.mock(import('@/scripts/api'))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/shareExample'), () => ({
+  fetchCatalogShare: vi.fn(async () => undefined)
+}))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
   isSignedOutPreview: vi.fn(() => true),
@@ -75,18 +81,9 @@ function idOf(nodeId: number, name: string): WidgetId {
   return `${GRAPH_ID}:${nodeId}:${name}` as WidgetId
 }
 
-const IMAGE_COVER = 'https://comfy-hub-assets.comfy.org/uploads/cover.png'
-const RESIZED_IMAGE_COVER =
-  'https://comfy-hub-assets.comfy.org/cdn-cgi/image/width=640,format=auto,quality=82/uploads/cover.png'
-const VIDEO_COVER = 'https://comfy-hub-assets.comfy.org/uploads/cover.mp4'
-
-function payload(
-  shareId = 'share1',
-  cover?: SharedWorkflowPayload['cover']
-): SharedWorkflowPayload {
+function payload(shareId = 'share1'): SharedWorkflowPayload {
   return {
     assets: [],
-    cover,
     listed: true,
     name: 'Mouse to video',
     publishedAt: null,
@@ -122,6 +119,8 @@ beforeEach(() => {
   useAppModeStore().selectedInputs = []
   vi.mocked(isSignedOutPreview).mockReturnValue(true)
   vi.mocked(guestReturnPending).mockReturnValue(false)
+  vi.mocked(fetchCatalogShare).mockReset()
+  vi.mocked(fetchCatalogShare).mockResolvedValue(undefined)
   useSharedAppLanding().value = null
   releaseSplash()
   document.getElementById('splash-loader')?.remove()
@@ -194,34 +193,6 @@ describe('openSharedAppLanding', () => {
   })
 
   it.for([
-    {
-      cover: { thumbnail_type: 'image', thumbnail_url: IMAGE_COVER },
-      example: { kind: 'image', src: RESIZED_IMAGE_COVER }
-    },
-    {
-      cover: { thumbnail_type: 'video', thumbnail_url: VIDEO_COVER },
-      example: { kind: 'video', src: VIDEO_COVER }
-    }
-  ])(
-    "shows the share's $cover.thumbnail_type Hub cover as the example",
-    ({ cover, example }) => {
-      graph.nodes = [generator]
-
-      openSharedAppLanding(payload('share1', cover))
-
-      expect(useSharedAppLanding().value?.example).toEqual(example)
-    }
-  )
-
-  it('has no example when the share has no Hub cover', () => {
-    graph.nodes = [generator]
-
-    openSharedAppLanding(payload())
-
-    expect(useSharedAppLanding().value?.example).toBeUndefined()
-  })
-
-  it.for([
     { next: 'another workflow', closes: true },
     { next: 'the shared workflow again', closes: false }
   ])('when $next becomes active, closes: $closes', async ({ next, closes }) => {
@@ -251,75 +222,112 @@ describe('openSharedAppLanding', () => {
   })
 })
 
-describe('the Hub cover kept across sign-up', () => {
-  const videoCover = { thumbnail_type: 'video', thumbnail_url: VIDEO_COVER }
-
-  function leaveForSignUp(cover = videoCover) {
-    graph.nodes = [generator]
-    openSharedAppLanding(payload('share1', cover))
-    saveLandingDraft()
-    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+describe('the catalog fill-in', () => {
+  const catalog: CatalogShare = {
+    title: 'MiniMax H3: Image to Video',
+    description: 'Turn one picture into a six second video.',
+    example: {
+      kind: 'video',
+      src: '/api/v1/catalog/media/media-1/version-1',
+      poster: '/api/v1/catalog/media/still-1/version-2'
+    }
   }
 
-  it('saves the cover with the draft', () => {
-    leaveForSignUp()
-
-    expect(
-      JSON.parse(sessionStorage.getItem('Comfy.SharedAppLanding.Draft')!)
-    ).toMatchObject({ shareId: 'share1', cover: videoCover })
-  })
-
-  it('shows the saved cover when the signed-in read has none', () => {
-    leaveForSignUp()
-
-    openSharedAppLanding(payload('share1'), { returningGuest: true })
-
-    expect(useSharedAppLanding().value?.example).toEqual({
-      kind: 'video',
-      src: VIDEO_COVER
-    })
-  })
-
-  it("prefers the read's own cover over the saved one", () => {
-    leaveForSignUp()
-
-    openSharedAppLanding(
-      payload('share1', {
-        thumbnail_type: 'image',
-        thumbnail_url: IMAGE_COVER
-      }),
-      { returningGuest: true }
+  function deferredCatalog() {
+    let answer: (value: CatalogShare | undefined) => void = () => {}
+    vi.mocked(fetchCatalogShare).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      })
     )
+    return (value: CatalogShare | undefined) => {
+      answer(value)
+      return new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  }
 
-    expect(useSharedAppLanding().value?.example).toEqual({
-      kind: 'image',
-      src: RESIZED_IMAGE_COVER
+  it('draws the share title and inputs first, then fills in the catalog title, description and example', async () => {
+    graph.nodes = [generator]
+    const answer = deferredCatalog()
+
+    openSharedAppLanding(payload())
+
+    expect(fetchCatalogShare).toHaveBeenCalledWith('share1')
+    expect(useSharedAppLanding().value).toMatchObject({
+      shareId: 'share1',
+      title: 'Mouse to video',
+      inputs: chooseLandingInputs([generator])
     })
-  })
-
-  it('ignores a cover saved for another share', () => {
-    leaveForSignUp()
-
-    openSharedAppLanding(payload('share2'), { returningGuest: true })
-
     expect(useSharedAppLanding().value?.example).toBeUndefined()
+    expect(useSharedAppLanding().value?.description).toBeUndefined()
+
+    await answer(catalog)
+
+    expect(useSharedAppLanding().value).toMatchObject({
+      shareId: 'share1',
+      title: 'MiniMax H3: Image to Video',
+      description: 'Turn one picture into a six second video.',
+      example: catalog.example
+    })
   })
 
-  it('reads a cover a /lite visit saved with its draft', () => {
-    sessionStorage.setItem(
-      'Comfy.SharedAppLanding.Draft',
-      JSON.stringify({ shareId: 'share1', values: {}, cover: videoCover })
-    )
+  it('keeps the share name when the catalog record has no title', async () => {
+    graph.nodes = [generator]
+    const answer = deferredCatalog()
+
+    openSharedAppLanding(payload())
+    await answer({ example: catalog.example })
+
+    expect(useSharedAppLanding().value).toMatchObject({
+      title: 'Mouse to video',
+      example: catalog.example
+    })
+    expect(useSharedAppLanding().value?.description).toBeUndefined()
+  })
+
+  it('leaves the page as drawn when the catalog has nothing for the share', async () => {
+    graph.nodes = [generator]
+    const answer = deferredCatalog()
+
+    openSharedAppLanding(payload())
+    const drawn = { ...useSharedAppLanding().value }
+    await answer(undefined)
+
+    expect(useSharedAppLanding().value).toEqual(drawn)
+  })
+
+  it('fills in the landing a guest back from sign-up sees', async () => {
     vi.mocked(isSignedOutPreview).mockReturnValue(false)
     graph.nodes = [generator]
+    const answer = deferredCatalog()
 
     openSharedAppLanding(payload('share1'), { returningGuest: true })
+    await answer(catalog)
 
-    expect(useSharedAppLanding().value?.example).toEqual({
-      kind: 'video',
-      src: VIDEO_COVER
-    })
+    expect(fetchCatalogShare).toHaveBeenCalledWith('share1')
+    expect(useSharedAppLanding().value?.example).toEqual(catalog.example)
   })
+
+  it.for([
+    { title: 'closed', next: () => (useSharedAppLanding().value = null) },
+    {
+      title: 'moved to another share',
+      next: () => openSharedAppLanding(payload('share2'))
+    }
+  ])(
+    'ignores a late catalog answer once the landing is $title',
+    async ({ next }) => {
+      graph.nodes = [generator]
+      const answer = deferredCatalog()
+      openSharedAppLanding(payload('share1'))
+      vi.mocked(fetchCatalogShare).mockResolvedValue(undefined)
+
+      next()
+      await answer(catalog)
+
+      expect(useSharedAppLanding().value?.example).toBeUndefined()
+    }
+  )
 })
 
 describe('the draft kept across sign-up', () => {
