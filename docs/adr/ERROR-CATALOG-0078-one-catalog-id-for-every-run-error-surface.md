@@ -33,7 +33,8 @@ your workflow was running on" died, and nothing recorded why.
 public source of run-error identity.** `catalogIds.ts`,
 `runtimeErrorMatcher.ts`, `runtimeErrorCopy.ts` and `catalogI18n.ts` define it,
 together with ids declared in the other resolvers there (for example the missing
-node and validation ids). Any export collects all of them.
+node ids) and the validation id sets those resolvers import from
+`src/utils/executionErrorUtil.ts`. Any export collects all of them.
 Every consumer uses its ids: the error dialog, the cloud agent, MCP tools and
 analytics.
 
