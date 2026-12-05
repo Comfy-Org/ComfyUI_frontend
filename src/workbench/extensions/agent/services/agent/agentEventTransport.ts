@@ -353,6 +353,7 @@ export function createAgentEventTransport(
     part.name = data.tool_name
     updateSkill(part, data.skill)
     updateDownload(part, data)
+    if (data.compare_pairs) part.comparePairs = data.compare_pairs
     if (data.status !== 'running') {
       resolveToolCallState(part, data.status, data.duration_ms, data)
     }

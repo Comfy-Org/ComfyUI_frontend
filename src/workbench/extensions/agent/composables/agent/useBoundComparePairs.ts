@@ -19,10 +19,6 @@ export interface BoundCompare {
 /**
  * The compare pairs of the assistant turn a reply belongs to. Provided by the
  * turn's renderer, read by `ReplyAssetGroup`.
- *
- * TODO(compare-pairs wiring): `AgentMessage` provides the `compare_pairs` of
- * the turn's `wait_for_job` / `get_output` ToolParts here once the generated
- * ingest types carry them. Nothing provides it yet, so no slider renders.
  */
 export const AGENT_TURN_COMPARE_PAIRS: InjectionKey<
   MaybeRefOrGetter<readonly ComparePair[]>
