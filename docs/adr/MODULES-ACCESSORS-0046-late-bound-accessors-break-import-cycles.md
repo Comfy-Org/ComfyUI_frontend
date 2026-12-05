@@ -114,26 +114,6 @@ outside this inventory but follow the same rules.
    remint still surfaces its original 401 in production; the read asserts
    first, so the missing registration is reported instead of silent.
 
-### Litegraph app-layer seams (2026-12-05)
-
-These rules were recovered from code comments in the comment purge. Litegraph
-must not import the app layer (Vue, Pinia stores, pricing, DOM widgets) and
-must avoid re-entering its own barrel during initialisation.
-
-- **Late-bound singleton (`litegraphInstance.ts`).** The module imports
-  `LiteGraphGlobal` as a type only. Modules in the widget initialisation chain
-  (such as `draw.ts`, reached from `BaseWidget`) read constants through
-  `litegraph()` instead of the barrel, which would re-enter it and evaluate
-  `LegacyWidget extends BaseWidget` before `BaseWidget` exists. The barrel
-  constructs the singleton and registers it. Widget-chain modules must not
-  import the barrel.
-- **Registered providers (`registerBadgeRowsProvider`,
-  `registerNodeEmphasisQuery`, `SubgraphNode.createPromotedHostWidget`).**
-  Badge rows, node emphasis and promoted DOM host widgets are supplied by the
-  app through registration or overridable hooks. Litegraph keeps a default
-  that works without the app, so it never imports the store, pricing or DOM
-  code. New app-dependent behaviour in litegraph needs a registered seam.
-
 ## Alternatives and consequences
 
 - **Replacing store accessors with the store itself.** Importing the store

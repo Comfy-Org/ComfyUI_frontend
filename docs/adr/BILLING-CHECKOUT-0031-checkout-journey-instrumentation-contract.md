@@ -134,22 +134,6 @@ payloads, action URLs, or unbounded error messages. Only reviewed error-code
 allowlists and categorical metadata cross the wire. Error reporting reuses
 `reportError()`; no raw Sentry/Datadog sinks and no user identifiers in URLs.
 
-### 5. Implementation rules (added 2026-12-05)
-
-Recovered from code comments in the journey owner and billing-web during the
-comment purge.
-
-- One journey record holds the frozen entry context and the server-assigned
-  arm, shared by both rails (legacy client and SDK) and preserved across
-  reload.
-- When storage fails, an in-memory mirror is the source of truth for the rest
-  of the session.
-- billing-web reports the same phases as the cloud app, so the funnel can be
-  compared per surface. It continues the `correlation_id` the entry link
-  carries and mints an id only when the link has none.
-- Promo telemetry reports the result and whether the link carried the code,
-  never the code itself.
-
 ## Consequences
 
 ### Positive

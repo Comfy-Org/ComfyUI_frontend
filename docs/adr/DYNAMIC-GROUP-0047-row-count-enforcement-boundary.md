@@ -96,19 +96,6 @@ controller records the template field count when it is registered. Custom
 widget constructors are trusted local code and can allocate more than the
 built-in estimate, but the 256-row ceiling still bounds remote amplification.
 
-### Dynamic input resolution (2026-12-05)
-
-Autogrow groups and DynamicCombo options create inputs at runtime. These rules
-were recovered from code comments in the comment purge.
-
-- `liveAutogrowGroupOf` uses the node's own `comfyDynamic.autogrow`
-  registration, confirmed with `resolveAutogrowOrdinal`, not the input name's
-  shape, which has false positives and negatives.
-- `revealDynamicInputSlot` verifies the socket exists after selecting options,
-  because search reports types reachable only through nested combos, and rolls
-  back any selection on failure. Link-release and search can therefore offer
-  dynamic sockets without leaving nodes half-changed.
-
 ## Alternatives considered
 
 **Clamp the remote count to `max` instead of refusing it.** Rejected for the

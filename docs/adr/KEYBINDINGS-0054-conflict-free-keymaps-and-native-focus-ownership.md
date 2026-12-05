@@ -138,23 +138,6 @@ Use one assignment validation boundary for editor changes, presets, resets, work
 
 Focused instance commands replace selected-node keyboard broadcasts; composite graph commands still operate on the complete selection. Use declared modal ownership instead of repeatedly inferring legacy modal visibility once those surfaces migrate. Do not delete legacy detection while unmigrated dialogs still depend on it. The simplification removes duplicate command interpretation, not focus management, ownership observation, or held-action lifetimes.
 
-### Current dispatch constraints
-
-These rules describe current behavior, recovered from code comments in the
-comment purge. The Escape override ordering is among the mechanisms this
-decision removes as its consumers migrate; until then it holds.
-
-- `keybindHandler` consults registered Escape overrides before dispatching the
-  default bare-Escape binding. The `escapeOverride` registry lives in
-  `platform/` so a workbench feature, such as the agent composer, can win over
-  the default binding without `keybindingService` importing from
-  `workbench/`, which the layer rules forbid. A handler that claims the event
-  calls `preventDefault` itself.
-- After a preset is applied, `presetService` rebuilds `savedPresetData` from
-  the store's actual state, not from the raw preset, because
-  `addUserKeybinding` may unset conflicting defaults beyond what the preset
-  lists. A freshly applied preset never reads as modified.
-
 ## Alternatives considered
 
 - Scope depth, source priority, and registration-order tiebreaks make conflicts deterministic but require users to understand hidden precedence.

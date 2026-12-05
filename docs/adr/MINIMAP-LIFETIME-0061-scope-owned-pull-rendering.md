@@ -40,21 +40,6 @@ for drawing and deciding whether animation continues.
 Camera tracking keeps its separate frame loop. Scheduled work pauses when the
 host or bitmap canvas is absent, or the document is hidden.
 
-### Decoration layers
-
-Recovered from code comments in the comment purge.
-
-Producers own which nodes are decorated and when their layer is disposed. The
-minimap alone owns projection, palette, paint order and animation scheduling.
-
-Registering a decoration id that is already held is reported as a producer
-bug, but the newest registrant takes the id over, so a leaked registration
-cannot block a newer producer. Handing the newcomer a no-op layer instead left
-the surviving producer unable to paint for the rest of the session. The
-outgoing layer is marked disposed, so its own `dispose()` returns early
-instead of deleting the replacement, and its `replace()` calls stop mutating
-anything.
-
 ## Alternatives and consequences
 
 Retaining a hook registry and an installed-target pointer preserves cleanup but

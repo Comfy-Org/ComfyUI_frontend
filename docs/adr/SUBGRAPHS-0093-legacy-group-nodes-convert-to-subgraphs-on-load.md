@@ -1,0 +1,22 @@
+# ADR-SUBGRAPHS-0093: Legacy group nodes convert to subgraphs on load
+
+Date: 2026-12-05
+
+## Status
+
+Accepted
+
+## Decision
+
+Group nodes predate subgraphs and are deprecated. Workflows that still contain them are converted to subgraphs on load: the group-node migration (`extensions/core/groupNode.ts`) synthesizes temporary group-node types, unpacks them, and repackages the contents as subgraphs. Group-node support exists only for this conversion, and no new group-node features are built.
+
+Some loss in the conversion is accepted. The one thing it may never do is shift values between widgets: every widget value must stay paired with its originating inner node. Bugs that corrupt values are fixed; lossy but value-preserving differences are accepted.
+
+## Considered Options
+
+- Keep group nodes as a maintained runtime feature next to subgraphs. Rejected: two overlapping grouping models for one concept.
+- Refuse to load workflows with group nodes. Rejected: breaks existing user workflows.
+
+## Consequences
+
+Extension code must not depend on group-node types surviving load.

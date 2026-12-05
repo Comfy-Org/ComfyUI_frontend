@@ -86,37 +86,6 @@ Registration and removal must update the legacy collection, component stores,
 indexes, and adapter registry as one operation. On failure, none of those views
 may retain a partial registration or removal.
 
-### Visibility facades and widget identity (2026-12-05)
-
-These rules were recovered from code comments in the comment purge. Widget
-visibility is a data component behind the legacy `hidden`, `hideInPanel` and
-`advanced` fields. Legacy field reads and writes go through these facades to
-keep the precedence rules.
-
-- **Advanced gating per surface.** Registration `options.advanced` gates only
-  the Vue node and panel surfaces: the legacy canvas has no advanced section
-  and renders those widgets as plain rows. The runtime `widget.advanced`
-  property, written by extensions, always gates the canvas surface and reaches
-  the Vue node and panel surfaces only when `options.advanced` is absent,
-  matching the legacy read precedence `options.advanced ?? widget.advanced`. A
-  write only toggles a surface between `shown` and `advanced`
-  (`setWidgetAdvanced`); a surface at `never` stays `never`.
-- **Canvas rows.** A connection-suppressed widget renders no control but keeps
-  its legacy-canvas row, which anchors the input slot dot and the widget name
-  (`occupiesCanvasRow`).
-- **Legacy hide writes.** All legacy hiding (registration metadata, legacy
-  hidden type markers, runtime extension writes) is extension suppression, so
-  un-hiding restores the widget's static surface tiers
-  (`applyLegacyHiddenWrite`). Un-hiding in the panel restores the panel to the
-  Vue node tier (`setWidgetHiddenInPanel`).
-- **Panel visibility (`hideInPanel`).** Widgets holding non-syncable state,
-  such as a Three.js viewport, render on the node but not in the right side
-  panel, because a second instance there would diverge.
-- **Identity duplicates are one widget (`ownedWidgetNameKey`).** The same
-  widget object can transiently occupy several array slots during an
-  index-assignment reorder. Identity duplicates are one widget, never a name
-  collision, and are never renamed.
-
 ## Migration
 
 1. Record the current API's supported operations and extension object shapes

@@ -1,0 +1,36 @@
+# Graph canvas notes
+
+Constraints that code in the `graph-canvas` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
+
+## Text selection
+
+- `collapseTextSelectionOutside` (`eventHelpers.ts`) collapses a text selection on canvas mousedown, unless every range is inside the container, because the canvas calls `preventDefault()` on mousedown, which stops the browser from collapsing it; without this a copy or paste after a graph click would not reach the graph.
+
+## Badges and emphasis
+
+- `nodeBadges` instantiates its source stores before creating the computed, because a store's first instantiation mutates `pinia.state` and would invalidate the computed; new badge sources are instantiated outside the badge computed.
+- Badge draw rows (`badgeDrawObjects`) are rebuilt when the store's badge array identity changes.
+- Badge rows (`registerBadgeRowsProvider`) and node emphasis (`registerNodeEmphasisQuery`) reach litegraph through registered providers with a default that works without the app, so litegraph never imports the badge store, pricing or DOM code.
+
+## Input devices
+
+- `CanvasPointer` detects trackpads from browser wheel behaviour: two-finger panning sends both `deltaX` and `deltaY`, and pinch-to-zoom arrives as a wheel event with `ctrlKey` and a small `deltaY`.
+- `CanvasPointer.trackpadMaxGap` blocks device-mode switches shortly after a flick, whose trailing wheel events are sparse but large.
+- `LGraphCanvas.bindEvents` prevents middle-click `auxclick` so Linux PRIMARY-selection paste does not fire (issue #4464).
+- `LGraphCanvas.bindEvents` binds `keyup` on the document, not on the canvas.
+- `resolvePointerTarget` uses `document.elementFromPoint` and falls back to `event.target` when it returns null, because touch pointers have implicit pointer capture and `event.target` stays on the element where the touch began.
+
+## Drag and live selection
+
+- `LGraphCanvas._lastDragModifiers` stores the latest drag modifiers so auto-pan resolves the same item set as pointer movement (Ctrl/Cmd-drag moves a group without its contents).
+- `handleLiveSelect` updates the drag rectangle itself, because `pointer.onDrag` can run before `processMouseMove`.
+
+## Viewport
+
+- `DragAndScale.state` is a plain object so it can be proxied without side effects.
+- Any camera change cancels `DragAndScale.animateToBounds`; the canvas advances the animation once per frame before drawing.
+- `updateLowQualityThreshold` divides the low-quality zoom threshold by `sqrt(dpr)`, because a higher device pixel ratio improves readability less than linearly (about 40% at 2, 70% at 3).
+
+## Context menu compatibility
+
+- `contextMenuFilter` wraps `LiteGraph.ContextMenu` in a Proxy that stays callable, because custom nodes call `orig.call(this, ...)` on the original constructor.

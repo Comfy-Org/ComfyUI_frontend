@@ -48,17 +48,6 @@ The existing `LGraphCanvas.resize()` method and `resizeCanvas()` in app.ts both 
 
 The new `CanvasScheduler` and viewport system have separate responsibilities: the scheduler handles **when** by queuing work while the canvas is hidden and flushing it from `resizeCanvas()` once the canvas ResizeObserver applies a visible viewport, while the viewport handles **what** by applying correct DPR-scaled dimensions atomically to both canvases.
 
-### Repaint and DPR consumers
-
-Recovered from code comments in the comment purge:
-
-- Setting a canvas's size discards its bitmap. `applyLogicalCanvasStyle`
-  reports whether it resized, and a caller that skips work when nothing
-  resized must still repaint when it did.
-- `updateLowQualityThreshold` divides the low-quality zoom threshold by
-  `sqrt(dpr)`, because a higher device pixel ratio improves readability less
-  than linearly (about 40% at 2, 70% at 3).
-
 ### Design Principles
 
 Following the principles established in [ADR-ECS-0008](ECS-0008-entity-component-system.md):

@@ -110,39 +110,6 @@ does not live in the package.
    backend does not yet expose — is not promoted. It is either replaced by a
    server-provided value or left where it is.
 
-### Payment view constraints (added 2026-12-05)
-
-Recovered from code comments in `@comfyorg/account-ui/billing` during the
-comment purge.
-
-- **Client lifetime.** The host owns the billing client's lifetime and must
-  call `disposeBillingClient` when the session scope ends (sign-out, workspace
-  switch). Composables never dispose what they are handed, because a shared
-  client cannot be torn down by whichever component unmounts first. A retained
-  reader keeps serving the previous account's data.
-- A resumed operation's continuation is not re-entered on mount, because
-  nothing the customer did asked for it.
-- Interpolated copy is typed functions, so the package carries no i18n runtime
-  and a host cannot leave a placeholder unfilled.
-- **Stripe Elements.** Elements are created on mount from amount and currency,
-  and `elements.update` follows later changes to either. A failed creation
-  latches the "payment options are unavailable" error; that covers a missing
-  publishable key or payment-method configuration id and mounting before the
-  quote arrives, so the confirm waits for the quote. A change that mounts
-  Elements earlier must also handle re-initialization.
-- The Address Element is the single billing-address source; the card's own
-  address fields are disabled so the issuer never receives an address that
-  contradicts the one collected for AVS.
-- Stripe's card mandate text is disabled because the host's terms note carries
-  the recurring-charge authorization.
-- No confirmation token is emitted after unmount, because the customer may have
-  left the checkout while the token was minting and a confirm would charge
-  them.
-- Stripe takes appearance as concrete values, so theme tokens are resolved
-  against the form's own theme root.
-- Reactivation consent applies to one exact preview; a replacement preview
-  resets it even when the displayed charge is unchanged.
-
 ## Consequences
 
 ### Positive

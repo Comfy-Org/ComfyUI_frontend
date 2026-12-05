@@ -1,0 +1,30 @@
+# Remote configuration notes
+
+Constraints that code in the `remote-config` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
+
+## Flag resolution policies (`useFeatureFlags`)
+
+- Every flag uses exactly one resolution policy (strict Boolean, per-user Cloud-only, or allowlist), chosen explicitly when the flag is added.
+- Strict Boolean flags (`resolveStrictBooleanFlag`), such as payment flow flags, count only a literal `true`; malformed values or failed lookups resolve false. They need no auth gate because the server returns a concrete `false` to anonymous callers.
+- `v1PaymentRecovery` is not a strict Boolean flag: it selects backend behaviour and follows the per-user Cloud-only policy.
+- Per-user Cloud-only backend flags are false off Cloud and fall back to the cached session value during the auth window, so anonymous bootstrap config cannot route a user to the wrong backend.
+
+## Overrides
+
+- `ff:` keys in localStorage override flags in dev builds only (`devFeatureFlagOverride.ts`).
+- `?ff=` session overrides are honoured only for Comfy employees (see ADR-REMOTE-CONFIG-0092).
+- `getSessionOverride` captures the `?ff=` request into sessionStorage on first read, so it survives reloads and in-app navigation but dies with the tab.
+- `getDevOverride` and `getSessionOverride` return `undefined` for "no override", because `null` is a valid JSON override value.
+
+## Remote config reads
+
+- The bootstrap `/features` fetch has a timeout so a wedged endpoint cannot block `app.mount`; on timeout the last known config or build defaults apply.
+- `loadRemoteConfigUntilReady` blocks until the server names the Firebase project; a loopback harness, which never sends one, stops after one more read.
+- The standalone agent harness ignores ComfyUI's `agent` feature because it runs its own agent.
+- The onboarding survey and its translations are served by the backend so they change without a frontend release.
+- Wire values such as `hosted_billing_destination`, `signup_turnstile`, `stripe_publishable_key` and `billing_web_url` are raw and unvalidated and are read only through their normalising reader; a new non-boolean field needs one.
+
+## Allowlist flag grants
+
+- Allowlist flags in `useFeatureFlags` are off until the first authenticated `/features` answer and are never read from storage or given a storage fallback, because a grant persisted in localStorage made browsers disagree for one account and let a revoked grant linger. The cost is a flag-off period on each fresh load until the first authenticated answer arrives.
+- On a refresh failure, allowlist flags fall back to the in-memory answer for a bounded window; that answer expires after the window and is dropped at once by an authenticated 401 or 403, an anonymous config load or an invalidation.

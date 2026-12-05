@@ -1,0 +1,20 @@
+# Onboarding coachmark tours notes
+
+Constraints that code in the `onboarding-tours` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
+
+## Tour engine
+
+- Each tour activation gets a branded `RunId`; events answering an `await` carry it, and `reduceTour` refuses events from another run, because a tour name cannot tell a late reply from a previous run apart. `entering` is a separate phase because `onEnter` runs between it and `showing`.
+- A step that cannot be presented, or a tour postponed by something outside it, ends without marking the tour seen, so the user is offered it again. Losing the context a tour points at ends that tour.
+- `resolveSteps` fixes the steps at start: it drops steps whose target is not mounted and keeps targetless and deferred steps, so the step count is stable.
+- `registerTour` exists because higher layers build some tours and layer rules forbid this module from importing them.
+- `FIRST_RUN_COACH_IDS` stays outside `COACH_IDS`, because the e2e drift guard asserts every `COACH_IDS` entry resolves in App mode, where canvas anchors do not exist.
+- `CoachmarkLanding` emits skip on Escape itself, because the global keybinding handler `preventDefault`s Escape before Reka sees it.
+- `onboardingOverlayStore.registerSource` wraps each registration so identical getters stay distinct, and drops it with the caller's scope.
+
+## Coachmark targeting
+
+- Canvas nodes report their own rect (`RectTarget`) since they move without DOM events; placement is polled only while a candidate is registered.
+- Targets animating via CSS transform report no scroll or resize, so the rect is polled each frame until it holds still (`MOTION_SETTLE_MS`).
+- `shift` uses `crossAxis` so centred placements stay on screen. The top inset is read on resize only, because Floating UI re-runs middleware every frame.
+- The card transitions to a new target and then tracks it; the first card does not animate.

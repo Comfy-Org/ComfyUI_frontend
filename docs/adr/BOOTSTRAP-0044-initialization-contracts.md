@@ -34,17 +34,6 @@ Compose the dialog service directly onto the workspace store before assigning
 `app.extensionManager`. Keep the store's identity and reactive properties so
 extensions retain the existing manager contract. Remove the dialog registry.
 
-### Non-fatal bootstrap reads (added 2026-12-05)
-
-Recovered from code comments in the comment purge. Unlike an unregistered
-`useApp`, these failures do not stop startup:
-
-- In `bootstrapStore`, a 404 from `/api/i18n` means "no custom-node
-  translations".
-- The Firebase auth wait matches the timeout used by the router and
-  `WorkspaceAuthGate`, awaits only `isInitialized` (signed-out users resolve
-  immediately), retries once, then reports and lets bootstrap continue.
-
 ## Alternatives
 
 - Optional `useApp` results would require refusal branches throughout canvas,

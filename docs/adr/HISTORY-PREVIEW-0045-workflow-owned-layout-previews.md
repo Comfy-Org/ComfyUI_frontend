@@ -25,21 +25,6 @@ raw positions of the original node instances, even when their drawn bounds
 changed. Saving and workflow deactivation settle live keyboard nudges and
 slider edits by committing them instead.
 
-### Change comparison and deactivation (2026-12-05)
-
-These `ChangeTracker` rules were recovered from code comments in the comment
-purge.
-
-- Node `flags` (including `skip_repeated_outputs`) affect only the editor and
-  are excluded from the auto-queue comparison (`getExecutionGraphState`). The
-  modified-state comparison (`graphEqual`) still compares them, so a
-  flags-only change marks the workflow modified.
-- `deactivate` must run while the workflow is still active; afterwards it is a
-  no-op. Callers switching workflows deactivate before moving the active
-  pointer. It always stores outputs, and stores the viewport unless the graph
-  has a pending camera, but captures canvas state only outside undo/redo to
-  avoid corrupting history.
-
 ## Alternatives
 
 Reusing the ordinary before-change and after-change counter would suppress

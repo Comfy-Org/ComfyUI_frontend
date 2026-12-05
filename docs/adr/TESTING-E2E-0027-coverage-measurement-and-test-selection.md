@@ -98,42 +98,6 @@ The supporting analysis, per-area tables, and reproduction steps are in
 4. `legacyDoNotReplicate` grows only when a custom-node breakage proves a
    compatibility contract matters.
 
-### Delta baselines and publication (added 2026-12-05)
-
-Per-merge unit and E2E coverage deltas are posted to Slack and PRs. These
-rules keep a delta from blaming the wrong commit or comparing incomplete runs.
-They are the publication-side guard behind the package job's rejection of
-incomplete artifact sets above. They were recovered from code comments in the
-comment purge.
-
-- **Completeness (`coverage-slack-notify.ts`, `readE2eSnapshot`).** A lost
-  shard drops hits and files, so an incomplete merge is not comparable with a
-  whole one. Missing or unreadable metadata counts as incomplete. Baselines
-  must prove completeness too; legacy baselines without metadata are withheld
-  for one run, after which the new artifact replaces them. Only whole merges
-  become baselines, so a baseline may be several merges back, and the report
-  names the span.
-- **E2E ordering (`orderE2eCoverage`).** E2E coverage is whichever run last
-  finished on main, so it may come from a commit this one does not contain; it
-  is then not published under this PR. Runs finish out of order, so the
-  baseline is also withheld rather than moved backwards. A failed ancestry
-  comparison is reported as unavailable, not as an ancestry result. An
-  identified baseline is never replaced by a measurement without a sha; a
-  sha-less legacy baseline stays replaceable.
-- **Unit baseline (`resolveUnitBaseline`).** The walk follows first parents to
-  the nearest measured ancestor, because merge-queue batches run only the
-  batch head, a parent's run may be in flight, and failed shards upload
-  nothing. Only runs that reached a verdict are trusted, since a cancelled
-  run's `always()` upload may hold a half-merged report.
-  `liveArtifactNamesOf` skips expired artifacts, which the listing endpoint
-  still returns.
-- **Artifact retention.** Unit shard artifacts outlive one day so that
-  "re-run failed jobs" later still finds them; one-day retention broke
-  `test-report` on PRs 22645 and 22507.
-
-As a result some merges produce no E2E or unit delta in Slack, and reported
-deltas may span several merges and say so.
-
 ## Consequences
 
 Positive:

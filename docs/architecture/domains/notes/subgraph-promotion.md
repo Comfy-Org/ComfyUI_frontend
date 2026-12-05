@@ -1,0 +1,37 @@
+# Subgraph widget promotion notes
+
+Constraints that code in the `subgraph-promotion` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
+
+## Rewire and reconfigure
+
+- When the interior widget behind a promotion disconnects and another interior link remains, the input re-resolves to the remaining widget, emits a repromotion event, and keeps the store-backed value (`widgetValueStore.registerWidget`) so the user's edit is not overwritten.
+- `linkIds` resolve in connection order, so the first connected interior widget seeds the store.
+- Nested promotion resolves the deepest interior widget, so an input fed by another promoted input still receives widget state and a `widgetId`.
+- A nested definition's `configure` recreates `SubgraphInput` objects and dispatches `input-added` with new references; the `SubgraphNode` listener matches existing inputs by id and adds no duplicates.
+
+## Promoted rows
+
+- A promoted textarea's host widget is a `DOMWidgetImpl` in `useDomWidgetStore`, created by `createPromotedHostWidget`; every other promoted widget is a store projection.
+- `_projectPromotedWidget` returns the existing `input._widget` when one is attached, so an input never gets both a DOM host and a projected row; the app adds a `SubgraphNode` to its graph before the subgraph's construction-time links resolve.
+- `promotedInputWidget` projects a store-backed descriptor that reads type, value and options by `widgetId`, so the row list does not rebuild and re-key on every edit.
+- A promoted descriptor's `name` is the fixed slot name, from which the `widgetId` derives; `label` is mutable.
+- Canvas interaction wraps a projected widget in a transient concrete widget (`toConcreteWidget`), so an edit reaches the store only through the descriptor's `callback`, never through the projected widget's value setter.
+
+## Value ownership
+
+- The host input owns the user-facing value and never writes it through to the interior widget; new code reads promoted values through the host input.
+- `adoptPromotedWidgetValue` must copy the host value onto the interior widget when unpacking, or the edit is lost.
+- `promotedInputSource` is resolved by walking the live link; it is derived data and is never stored on the projected widget.
+- `applyPromotedWidgetControl` runs `control_after_generate` on the host, because the interior widget is link-fed and its value is dead; a host input with an incoming link is fed externally and is skipped, and `before` mode must not carry stale state across reloads.
+
+## Errors and migration
+
+- `createPromotionErrorReconciler` counts hosts once, because `onNodeAdded` is replayed for existing nodes; the demote event fires before the widget leaves the host input, so the host-keyed candidate is removed explicitly.
+- `resolveLiftChain` walks one host per level and falls back to the shallowest resolvable surface (fail-open); lifted entries display the host title because `SubgraphNode.type` is a UUID.
+- Promotion migration resolves a host input by name, because source-id matching misses primitive bypasses; when several links feed a subgraph input, the first connected source is the representative, matching `SubgraphNode`.
+
+## Demotion timing
+
+- Disconnecting the interior link behind a promoted widget makes `SubgraphNode` schedule the demotion in a microtask, and a reconnect in the same tick (a rewire) cancels it, so the host widget, its `widgetId` and its store-backed value survive. A genuine disconnect fully demotes once the microtask runs; a dynamic input that another remaining link binds (`_bindsRemainingLink`) demotes at once.
+- Rewiring a promoted input must never drop or duplicate sibling promoted widgets or lose the user's value, extending the host-owned value model of ADR-SUBGRAPH-PROMOTION-0009. Demoting synchronously and deferring only the `widgetValueStore` cleanup let `hostNode.widgets` and the store disagree for one tick, which `useProcessedWidgets` read as a missing or duplicated widget, and demoting and rebuilding on every rewire tears down and recreates the widget and its value.
+- Code that reads promotion state must allow one microtask of delay after a disconnect.

@@ -162,18 +162,6 @@ practice a `timed_out` row from a session that stalled inside
 record of startup outcomes; PostHog is complete only for sessions that got
 past telemetry init.
 
-### Tracer phase rules
-
-Added 2026-12-05 from rules recovered from code comments in the comment purge.
-
-- `extensions-load-*` phases nest inside the aggregate extension-load phase
-  and must not be summed with it; they raise `phase_count` by two. Nested
-  phases overlap their parent, so queries must never sum `phases`.
-- Startup ends when the loading screen comes down (the `GraphCanvas`
-  `finally`).
-- The summary uses the tracer's own timings, not the Performance API's
-  measures, because the shared measure buffer can be cleared.
-
 ## Consequences
 
 ### Positive

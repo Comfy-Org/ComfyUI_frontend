@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Purges code comments from a part of the codebase under the no-comments policy, classifying each as tautology, excuse, stale, or decision record, filing issues for excuses and moving decisions into ADRs. Use for /delete-comment, when shrinking the comfy/no-comments suppression baseline, or when asked to delete the comments in an area.
+description: Purges code comments from a part of the codebase under the no-comments policy, classifying each as tautology, excuse, stale, or decision record, filing issues for excuses and moving decisions into ADRs or domain notes. Use for /delete-comment, when shrinking the comfy/no-comments suppression baseline, or when asked to delete the comments in an area.
 ---
 
 # Delete comments
@@ -60,14 +60,14 @@ Generated files are skipped.
 Read each comment with the code around it. For a scope above a few hundred
 comments, split it by directory and give each part to a subagent with this
 section and the list as its brief; tell it to read only, and to return one
-row per comment plus its issue and ADR drafts.
+row per comment plus its issue, ADR and notes drafts.
 
 | Category        | Meaning                                                                                                                                                          | Action                                              |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | Tautology       | Repeats what the code, a name, a type, a test title or an assertion already says; step narration; section dividers; JSDoc paraphrasing a signature               | Delete                                              |
 | Excuse          | Lets a hacky, temporary or fragile implementation get by: workarounds, TODO/FIXME, "for now", suppression reasons, casts, sleeps, swallowed errors, legacy shims | Delete, and file an issue to fix the implementation |
 | Stale           | Refers to code, behaviour, files or plans that no longer exist; commented-out code                                                                               | Delete                                              |
-| Decision record | An important, non-obvious decision a maintainer cannot read off the code: an invariant, an external constraint, why one approach beat a plausible alternative    | Delete, and move it into an ADR                     |
+| Decision record | An important, non-obvious decision a maintainer cannot read off the code: an invariant, an external constraint, why one approach beat a plausible alternative    | Delete, and move it into an ADR or domain notes     |
 
 Prefer excuse over decision when the code it defends is a shortcut someone
 should fix. Prefer decision over tautology only when the reason cannot be
@@ -77,9 +77,12 @@ recovered from the code.
   FRONT as sub-issues of FRONT-4624, state Backlog, labels `tech-debt` and
   `Comfy-Org/ComfyUI_frontend`. Quote the comment that admitted the hack,
   since it will no longer exist, and name files and symbols, not line numbers.
-- **ADRs.** First look in `docs/adr/` for an ADR that already owns the
-  subsystem and extend it. Otherwise follow the ADR rules in the root
-  `AGENTS.md` and run `pnpm adr:check`.
+- **ADRs or notes.** Write an ADR only for a decision that passes the
+  three-part test in the root `AGENTS.md`, one short ADR per decision, and
+  run `pnpm adr:check`. Never edit an accepted ADR to add to it. Every other
+  decision record is a constraint: add it as a bullet to
+  `docs/architecture/domains/notes/<domain-id>.md` for the domain whose
+  catalog record claims the code (`pnpm architecture:catalog`).
 - **Attribution.** A comment that credits copied third-party code moves to
   `THIRD_PARTY_NOTICES.md`. A licence text that must ship with the code
   stays as a `/*!` comment.
@@ -110,6 +113,6 @@ Two lint rules read comments and fail once they are gone:
 
 ## 4. Report
 
-Give the count per category, the issues filed, the ADRs written or extended,
+Give the count per category, the issues filed, the ADRs and notes written,
 the lines removed (`git diff --shortstat`), and how many comments remain in
 `oxlint-suppressions.json` under `comfy/no-comments`.

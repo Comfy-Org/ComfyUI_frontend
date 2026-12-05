@@ -62,24 +62,6 @@ deployment has no meaningful `comfyui_version` and its popup must still appear. 
 practice. On a git install reporting a commit hash it would mean a permanent update dot, and a
 popup showing release notes the user never received.
 
-### Version comparison
-
-Added 2026-12-05 from rules recovered from code comments in the comment purge.
-
-- **`releaseStore.compareVersions`**: a non-semver current version (a git
-  hash) is treated as older than any different release version. This applies
-  only to surfaces that do not require comparable versions, which today are
-  the legacy-desktop release toast and the update button
-  (`shouldShowUpdateButton`). The red dot and the What's New popup still
-  require comparable semver as stated above, so a git-hash install gets
-  neither.
-- **`versionCompatibilityStore`**: the backend reports PEP 440 versions;
-  `coerce` strips suffixes before semver comparison, so a post-release alone
-  (`0.4.0.post1` vs `0.4.0`) is not reported as outdated.
-  `comfyui-frontend-package` is skipped because the dedicated frontend
-  warning already covers it using the running bundle's version, not the
-  installed pip version.
-
 ## Consequences
 
 Local and Comfy Desktop installs now get a red dot when they are behind, and

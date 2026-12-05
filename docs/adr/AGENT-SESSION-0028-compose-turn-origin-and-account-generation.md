@@ -178,19 +178,3 @@ the components.
 - PR #16949, related agent-session carrier
 - PR #17324, `useAgentSession.ts` composite storage scope (supersedes the
   closed PR #16393)
-
-## Amendment (2026-12-05): What the turn origin pins
-
-Recovered from code comments in the comment purge.
-
-- The workflow, the draft, and the selection owner are all resolved for the
-  originating tab. Tab switches during `prepare()` must not move the turn.
-- `origin` is read after `prepare()`, and the selection owner is resolved after
-  it too, because the tab's cloud id may only resolve then (QAF-19). Neither is
-  ever resolved from the tab active after the hold; turn attribution never
-  reads "the active tab" after an await.
-- Selection ownership follows the node's workflow, not the tab on screen at
-  send time. A selection posts `workflow_id` with `node_ids`, because the
-  backend would otherwise guess the owner.
-- `open_tabs` is context, not attribution, so it still travels when there is
-  no origin tab.

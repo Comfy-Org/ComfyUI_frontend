@@ -80,29 +80,6 @@ said whose spelling wins.
    a type error rather than a review comment. `buildReturnUrl` in
    `@comfyorg/billing-contract` is the first such builder.
 
-### Cloud app receiver: URL action loaders (added 2026-12-05)
-
-Recovered from code comments in `useUrlActionLoaders` and the workspace link
-loaders during the comment purge. Deep-link query params are consumed by
-loaders run on mount, some of which reload the page.
-
-- A loader strips its params before any switch or pick reloads the page, or
-  the reload would replay the link. A loader that triggers a reload returns
-  `true` and the caller stops running loaders, because `location.reload()`
-  does not halt the script and later URL cleanup would land on the live page.
-  One loader's failure never blocks the rest.
-- The deployment link is read before the workspace link and owns `?workspace`
-  too; it keeps both params across its own switch reload so the next boot can
-  pick. Nothing, including the sweep, may strip them first. Its workspace
-  switch is recorded once; if it did not land, it is never tried again.
-- A repeated or bare `?workspace` value is invalid.
-- Pending checkout recovery runs from `onMounted` after overlays settle, is not
-  awaited (it can take hours), and is skipped when a switch reload is in
-  flight, because the active workspace context is already stale.
-- New loaders must report reloads and never strip another loader's params.
-- The browser-wide fallback described under Consequences is narrowed by the
-  cloud app's per-tab boot workspace; see ADR-AUTHENTICATION-0082.
-
 ## Consequences
 
 ### Positive
