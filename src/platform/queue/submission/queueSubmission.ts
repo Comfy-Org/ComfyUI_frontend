@@ -69,7 +69,11 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
+import {
+  collectAllNodes,
+  forEachNode,
+  isExecutionPathActive
+} from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 function ordinaryRunWithoutChat(
@@ -208,6 +212,20 @@ function refusedBeforeQueueing(
   )
 }
 
+function heldBeforeQueueing(
+  { intent, queueNodeIds, submission }: QueuePromptOptions,
+  graph: LGraph
+): boolean {
+  if (submission) return false
+  let chatMayPrune: boolean | undefined
+  return heldForCustomBuild(intent, queueNodeIds, (nodeId) => {
+    chatMayPrune ??=
+      collectAllNodes(graph, (node) => isEmbeddedChatNode(node.type)).length > 0
+    if (chatMayPrune) return false
+    return nodeId === undefined || isExecutionPathActive(graph, nodeId)
+  })
+}
+
 function refusedAfterChatPruning(
   ordinaryRun: ReturnType<typeof ordinaryRunWithoutChat>,
   output: ComfyApiWorkflow,
@@ -218,7 +236,11 @@ function refusedAfterChatPruning(
     useToast().warning(t('chat.useSend'))
     return true
   }
-  return heldForCustomBuild(intent, queueNodeIds, Object.keys(output))
+  return heldForCustomBuild(
+    intent,
+    queueNodeIds,
+    (nodeId) => nodeId === undefined || nodeId in output
+  )
 }
 
 export class QueueSubmission {
@@ -245,10 +267,14 @@ export class QueueSubmission {
       : optionsOrQueueNodeIds
     const { queueNodeIds, intent } = options
     if (refusedBeforeQueueing(batchCount, options)) return false
-    const requestId = this.nextQueueRequestId++
     const queueingWorkflow = useWorkspaceStore().workflow.activeWorkflow as
       | ComfyWorkflow
       | undefined
+    if (
+      heldBeforeQueueing(options, queueingWorkflow?.graph ?? this.app.rootGraph)
+    )
+      return false
+    const requestId = this.nextQueueRequestId++
     this.queueItems.push({
       number,
       batchCount,

@@ -6,6 +6,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import {
@@ -26,7 +27,9 @@ function hold(
   queueNodeIds?: NodeExecutionId[],
   submittedNodeIds: string[] = ['1', MISSING_NODE_ID]
 ) {
-  return heldForCustomBuild(intent, queueNodeIds, submittedNodeIds)
+  return heldForCustomBuild(intent, queueNodeIds, (nodeId) =>
+    nodeId === undefined ? true : submittedNodeIds.includes(nodeId)
+  )
 }
 
 beforeEach(() => {
@@ -71,7 +74,7 @@ describe('heldForCustomBuild', () => {
         heldForCustomBuild(
           triggerSource ? { trigger_source: triggerSource } : undefined,
           undefined,
-          [MISSING_NODE_ID]
+          () => true
         )
       ).toBe(false)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
@@ -108,6 +111,13 @@ describe('heldForCustomBuild', () => {
     await loading
     hold({ trigger_source: 'button' })
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops an armed Instant run when it holds the press', () => {
+    useQueueSettingsStore().mode = 'instant-running'
+
+    expect(hold()).toBe(true)
+    expect(useQueueSettingsStore().mode).toBe('instant-idle')
   })
 
   it('keeps an open Custom Build dialog as it is on a repeated Run', () => {

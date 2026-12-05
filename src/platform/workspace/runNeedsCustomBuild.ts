@@ -5,6 +5,10 @@ import type {
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import {
+  isInstantRunningMode,
+  useQueueSettingsStore
+} from '@/platform/queue/stores/queueSettingsStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
@@ -22,15 +26,18 @@ const USER_RUNS: ReadonlySet<ExecutionTriggerSource> = new Set([
 
 let offerOpening = false
 
-function sendsANodeCloudLacks(submittedNodeIds: readonly string[]): boolean {
-  const submitted = new Set(submittedNodeIds)
+/** Answers whether the Run sends the node with this execution id; `undefined` when the missing node has no id. */
+export type SendsNode = (nodeId: string | undefined) => boolean
+
+function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
   return nodesNeedingDeployment(
     useMissingNodesErrorStore().missingNodesError?.nodeTypes ?? []
-  ).some(
-    (nodeType) =>
-      typeof nodeType === 'string' ||
-      nodeType.nodeId == null ||
-      submitted.has(String(nodeType.nodeId))
+  ).some((nodeType) =>
+    sendsNode(
+      typeof nodeType === 'string' || nodeType.nodeId == null
+        ? undefined
+        : String(nodeType.nodeId)
+    )
   )
 }
 
@@ -38,13 +45,16 @@ function sendsANodeCloudLacks(submittedNodeIds: readonly string[]): boolean {
 export function heldForCustomBuild(
   intent: WorkflowQueueIntent | undefined,
   queueNodeIds: readonly NodeExecutionId[] | undefined,
-  submittedNodeIds: readonly string[]
+  sendsNode: SendsNode
 ): boolean {
   const triggerSource = intent?.trigger_source
   if (!triggerSource || !USER_RUNS.has(triggerSource)) return false
   if (queueNodeIds?.length) return false
   if (!useWorkflowNeedsDeployment().value) return false
-  if (!sendsANodeCloudLacks(submittedNodeIds)) return false
+  if (!sendsANodeCloudLacks(sendsNode)) return false
+  const queueSettings = useQueueSettingsStore()
+  if (isInstantRunningMode(queueSettings.mode))
+    queueSettings.mode = 'instant-idle'
   if (!offerOpening && !isWorkflowNeedsDeploymentDialogOpen()) {
     void offerCustomBuild()
   }

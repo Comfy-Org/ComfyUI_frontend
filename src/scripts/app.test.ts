@@ -45,6 +45,7 @@ import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphCanvas,
+  LGraphEventMode,
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
@@ -3410,9 +3411,9 @@ describe('ComfyApp', () => {
         }),
         expect.objectContaining({ partialExecutionTargets: undefined })
       )
-      expect(heldForCustomBuild).toHaveBeenCalledWith(undefined, undefined, [
-        '5'
-      ])
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.lastCall![2]
+      expect(sendsNode('5')).toBe(true)
+      expect(sendsNode('2')).toBe(false)
 
       await expect(
         app.queuePrompt(0, 1, {
@@ -3430,12 +3431,65 @@ describe('ComfyApp', () => {
       await expect(
         app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
       ).resolves.toBe(false)
-      expect(heldForCustomBuild).toHaveBeenCalledWith(
+      expect(heldForCustomBuild).toHaveBeenCalledExactlyOnceWith(
         { trigger_source: 'button' },
         undefined,
-        []
+        expect.any(Function)
+      )
+      expect(app.graphToPrompt).not.toHaveBeenCalled()
+      expect(api.dispatchCustomEvent).not.toHaveBeenCalledWith(
+        'promptQueueing',
+        expect.anything()
       )
       expect(post).not.toHaveBeenCalled()
+    })
+
+    it('decides the Custom Build hold before queueing from the active nodes', async () => {
+      const graph = new LGraph()
+      const active = new LGraphNode('active')
+      const muted = new LGraphNode('muted')
+      graph.add(active)
+      graph.add(muted)
+      muted.mode = LGraphEventMode.NEVER
+      prepareEmptyPromptQueue(app, graph)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.calls[0][2]
+      expect(sendsNode(String(active.id))).toBe(true)
+      expect(sendsNode(String(muted.id))).toBe(false)
+      expect(sendsNode('99')).toBe(false)
+      expect(sendsNode(undefined)).toBe(true)
+    })
+
+    it('leaves the Custom Build hold until after Chat pruning when the workflow has Chat', async () => {
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const graph = new LGraph()
+      const chat = new LGraphNode('Chat')
+      chat.type = 'Chat'
+      const other = new LGraphNode('other')
+      graph.add(chat)
+      graph.add(other)
+      prepareEmptyPromptQueue(app, graph)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.calls[0][2]
+      expect(sendsNode(String(other.id))).toBe(false)
+      expect(sendsNode(undefined)).toBe(false)
     })
 
     it('keeps an unrelated custom Chat output in an ordinary run', async () => {
