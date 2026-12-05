@@ -2564,6 +2564,25 @@ describe('following a build after every editor tab closed', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it('does not tell a sibling deployment on the same release as ready', async () => {
+    startWithoutDeployment()
+    const { store, pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...CREATED, deployment_id: 'dep-8', status: 'ready' },
+        CREATED
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', deploymentId: '' })
+    expect(useToast().toasts).toEqual([])
+    expect(localStorage.getItem('Comfy.Deployment.BrowserBuilds')).toContain(
+      'r-9'
+    )
+  })
+
   it('tells a parked build failed once its deployment shows up failed after reopening', async () => {
     startWithoutDeployment()
     const kept = JSON.parse(

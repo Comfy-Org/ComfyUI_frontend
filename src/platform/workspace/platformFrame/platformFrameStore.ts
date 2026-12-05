@@ -432,7 +432,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         deploymentStatusTone(deployment.status) === tone &&
         (current.deploymentId
           ? deployment.deployment_id === current.deploymentId
-          : current.kind === 'new')
+          : current.kind === 'new' && !current.adopted)
     )
   }
 
