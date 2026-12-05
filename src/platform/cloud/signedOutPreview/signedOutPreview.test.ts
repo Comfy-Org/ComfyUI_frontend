@@ -1,7 +1,6 @@
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import { zJobsListResponse } from '@comfyorg/api-client/jobs/jobTypes'
 import { assetResponseSchema } from '@comfyorg/assets-core/schema'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetInfo } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -386,75 +385,6 @@ describe('leaveForSignedInShare', () => {
     expect(preview.leaveForSignedInShare()).toBe(false)
     expect(assign).not.toHaveBeenCalled()
   })
-})
-
-describe('opensAsAppForGuest', () => {
-  const app = fromPartial<ComfyWorkflowJSON>({
-    nodes: [],
-    extra: { linearData: { inputs: [], outputs: [9] } }
-  })
-  const graphOnly = fromPartial<ComfyWorkflowJSON>({ nodes: [] })
-
-  it.for([
-    {
-      case: 'a guest on a phone, app outputs',
-      guest: true,
-      narrow: true,
-      workflow: app,
-      want: true
-    },
-    {
-      case: 'a guest on a wide screen',
-      guest: true,
-      narrow: false,
-      workflow: app,
-      want: false
-    },
-    {
-      case: 'a guest on a phone, no app outputs',
-      guest: true,
-      narrow: true,
-      workflow: graphOnly,
-      want: false
-    },
-    {
-      case: 'a signed-in visitor on a phone',
-      guest: false,
-      narrow: true,
-      workflow: app,
-      want: false
-    },
-    {
-      case: 'a guest back signed in on a phone',
-      guest: false,
-      returning: true,
-      narrow: true,
-      workflow: app,
-      want: true
-    },
-    {
-      case: 'a guest back signed in on a wide screen',
-      guest: false,
-      returning: true,
-      narrow: false,
-      workflow: app,
-      want: false
-    }
-  ])(
-    'is $want for $case',
-    async ({ guest, returning = false, narrow, workflow, want }) => {
-      const preview = await load()
-      if (guest)
-        await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
-
-      expect(
-        preview.opensAsAppForGuest(workflow, {
-          narrowScreen: narrow,
-          returningGuest: returning
-        })
-      ).toBe(want)
-    }
-  )
 })
 
 describe('takeGuestReturn', () => {

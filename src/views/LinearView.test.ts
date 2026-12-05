@@ -119,12 +119,9 @@ describe('LinearView', () => {
     useSharedAppLanding().value = null
   })
 
-  it.for([
-    { width: MOBILE_WIDTH, shown: 'shared-app-landing' },
-    { width: DESKTOP_WIDTH, shown: 'workflow-tabs' }
-  ])(
-    'shows $shown for an open shared-app landing at $width px',
-    ({ width, shown }) => {
+  it.for([MOBILE_WIDTH, DESKTOP_WIDTH])(
+    'shows only the shared-app landing while it is open at %i px',
+    (width) => {
       setViewport(width)
       useSharedAppLanding().value = {
         shareId: 'share1',
@@ -133,8 +130,9 @@ describe('LinearView', () => {
       }
       renderView()
 
-      expect(screen.getByTestId(shown)).toBeInTheDocument()
+      expect(screen.getByTestId('shared-app-landing')).toBeInTheDocument()
       expect(screen.queryByTestId('mobile-display')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('workflow-tabs')).not.toBeInTheDocument()
     }
   )
 
