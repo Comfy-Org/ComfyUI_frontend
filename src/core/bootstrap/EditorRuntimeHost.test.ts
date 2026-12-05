@@ -6,6 +6,7 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 import EditorRuntimeHost from './EditorRuntimeHost.vue'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/composables/useAgentExtensionNotices'), () => ({
   useAgentExtensionNotices: vi.fn()
 }))
