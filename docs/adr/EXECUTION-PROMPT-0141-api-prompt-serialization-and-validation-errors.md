@@ -27,9 +27,9 @@ The prompt format reserves arrays for node connections. Array widget values
 are wrapped as `{ __value__: [...] }`, and curve values as
 `{ __type__: 'CURVE', __value__ }`; the backend unwraps them during execution.
 `unwrapExportedWidgetValue` reverses this when `loadApiJson` imports an API
-prompt. It unwraps any object whose `__value__` is an array or whose
-`__type__` is `CURVE`, even when the object has other keys; objects whose
-`__value__` is not an array pass through unchanged.
+prompt. It unwraps any object that has a `__value__` key when that value is
+an array or the object's `__type__` is `CURVE`, even when the object has other
+keys; any other object passes through unchanged.
 
 ### `_meta` carries pack identity
 

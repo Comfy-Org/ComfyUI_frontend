@@ -47,7 +47,7 @@ Accepted
 - Settled transports still holding tool parts for canvas catch-up are kept in a set so `notifyCanvasCaughtUp` can reach them; a single slot let a later turn strand an earlier one. Messages are replaced by id. Aborts and `reset`/`hydrate` dispose transports instead, so stale timers cannot overwrite replaced content.
 - Approval dedupe is per conversation: kept across remount, dropped on leaving the thread.
 - Resuming a background turn settles an unmatched snapshot it replaces; row ids, persisted ids and `turn_id` differ, so the outcome must not depend on which coincide. Turns are matched by identity, never by user text. A snapshot owned by a stash is demoted and the pairing recorded in `demotedSnapshotByStash`, the only point where ownership is known.
-- An `agent_active_tab` frame without `message_id` on a thread with several live turns is dropped rather than guessed.
+- An `agent_active_tab` frame without `message_id` goes to the active slot when it names the displayed thread or no thread. For a background thread it reaches that thread's turn only when exactly one turn there is unsettled; otherwise it is dropped rather than guessed.
 - A dropped `agent_ask` is reported to telemetry, not shown to the user.
 - `liveTurnMessage` reads the mutable message, not the snapshot copy; `isApprovalShown` catches cards drawn by hydrate.
 - Graph activity counts ignore node materializations whose turn id is no longer the open turn.

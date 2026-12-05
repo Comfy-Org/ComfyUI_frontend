@@ -16,7 +16,7 @@ comments when the repository adopted a no-comments policy.
 ## Decision
 
 - **`mapOutputsToAssetItems`**: an item takes the output's `assetId` when it
-  has one; otherwise its id derives from the composite
+  has one; otherwise its id is the job id followed by the composite
   `[nodeId, subfolder, filename]` key. Records sharing that key are dropped
   after the first either way. Colliding ids make Vue's keyed `v-for` in
   `VirtualGrid` reuse one DOM node and visibly duplicate the asset on scroll.
@@ -57,7 +57,8 @@ comments when the repository adopted a no-comments policy.
 - **`resolveMediaSrc`**: root-relative media URLs go through `api.apiURL`,
   and with a web-session workspace absolute same-origin media URLs, signed
   ones included, get `workspace_id` from `scopeMediaRoute`, so the request
-  names the workspace; other-origin URLs (including externally signed ones),
+  names the workspace, unless the URL already carries a `workspace_id`, which
+  is kept as is; other-origin URLs (including externally signed ones),
   `blob:`, `data:` and protocol-relative URLs pass through untouched.
 - **`getTotalAssetOutputCount`**: an expanded stack can select a job parent
   and its children together. Outputs are grouped by job and each job counts
