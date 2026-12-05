@@ -7,7 +7,11 @@ import { groupBy } from 'es-toolkit'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputHasLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { getOutputName, setStoredOutputName } from '@/stores/outputNameStore'
+import {
+  findOutputHoldingName,
+  getOutputName,
+  setStoredOutputName
+} from '@/stores/outputNameStore'
 
 import { mutateLink } from './linkVisibility'
 import type { LinkMutationHost } from './linkVisibility'
@@ -69,7 +73,36 @@ export function connectWithHiddenLink(
   })
 }
 
-/** Names an output, which its hidden links show, as one undo step; a blank name clears it. */
+function moveNamedLinks(
+  graph: LGraph,
+  from: { node: LGraphNode; slot: number },
+  to: { node: LGraphNode; slot: number }
+): void {
+  const scope = graphScopeOf(graph)
+  const presentations = useLinkPresentationStore()
+  const targets = (from.node.outputs[from.slot].links ?? []).flatMap((id) => {
+    const link = graph.getLink(id)
+    const presentation = link && presentations.getPresentation(scope, id)
+    const input = link && graph.getNodeById(link.target_id)
+    return presentation?.hidden && !presentation.label && input
+      ? [{ input, slot: link.target_slot }]
+      : []
+  })
+  for (const { input, slot } of targets) {
+    const link = to.node.connectSlots(
+      to.node.outputs[to.slot],
+      input,
+      input.inputs[slot],
+      undefined
+    )
+    if (link) presentations.patch(scope, link.id, { hidden: true })
+  }
+}
+
+/**
+ * Names an output, which its hidden links show, as one undo step; a blank name clears it.
+ * Taking a name another output of the same type holds rebinds it: that output's named links move here and it loses the name.
+ */
 export function setOutputName(
   host: LinkMutationHost,
   graph: LGraph,
@@ -79,6 +112,11 @@ export function setOutputName(
   const node = graph.getNodeById(output.nodeId)
   if (!node) return
   mutateLink(host, () => {
+    const holder = findOutputHoldingName(graph, node, output.slot, value.trim())
+    if (holder) {
+      moveNamedLinks(graph, holder, { node, slot: output.slot })
+      setStoredOutputName(graph, holder.node, holder.slot, undefined)
+    }
     setStoredOutputName(graph, node, output.slot, value)
   })
 }

@@ -57,19 +57,39 @@ export function getOutputName(
   return node ? storedName(graph, node, slot)?.label : undefined
 }
 
-function namesTakenFor(
+function sameTypeNamedOutputs(
   graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
   node: LGraphNode,
   slot: number
-): string[] {
+): { node: LGraphNode; slot: number; name: string }[] {
   const type = String(node.outputs.at(slot)?.type)
   return [...new Set([...graph.nodes, node])].flatMap((other) =>
     other.outputs.flatMap((output, otherSlot) => {
       if (other === node && otherSlot === slot) return []
       if (String(output.type) !== type) return []
       const name = storedName(graph, other, otherSlot)?.name
-      return name ? [name] : []
+      return name ? [{ node: other, slot: otherSlot, name }] : []
     })
+  )
+}
+
+function namesTakenFor(
+  graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
+  node: LGraphNode,
+  slot: number
+): string[] {
+  return sameTypeNamedOutputs(graph, node, slot).map(({ name }) => name)
+}
+
+/** The other output of the same type that holds the name, if any. */
+export function findOutputHoldingName(
+  graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
+  node: LGraphNode,
+  slot: number,
+  name: string
+): { node: LGraphNode; slot: number } | undefined {
+  return sameTypeNamedOutputs(graph, node, slot).find(
+    (holder) => holder.name === name
   )
 }
 

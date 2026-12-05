@@ -26,12 +26,15 @@ restore therefore treat it the same way as widget components.
 
 The component separates identity from display, as a widget's `name` and
 `label` do. Its `name` is unique among outputs of the same type within one
-graph; its `label` is the text the user typed. Naming an output, connecting from
-an unnamed output, and attaching a copied node each claim a name, and a name
-another output of the same type already holds takes the first free `name#n`,
-the suffix widget identities use. Labels may repeat: badges and the picker show
-the label, and the picker groups outputs that share a label, one entry per
-node.
+graph; its `label` is the text the user typed. Naming an output with a name
+another output of the same type holds rebinds the name, as renaming a KJNodes
+Set node to an existing name does: the holder's hidden links without a label of
+their own move to the newly named output, the holder loses the name, and both
+happen in one undo step. Naming implicitly, by connecting from an unnamed
+output, and attaching a copied node keep any existing holder; the new name
+takes the first free `name#n`, the suffix widget identities use. Labels may
+therefore repeat after a copy: badges and the picker show the label, and the
+picker groups outputs that share a label, one entry per node.
 
 A hidden link without a label of its own shows its output's label, read from the
 component when the badge is drawn. Renaming or copying an output therefore
@@ -52,6 +55,8 @@ user sets on one link still overrides it.
   widgets avoid by displaying their label.
 - A `_n` suffix (`nextUniqueName`) differed from the `#n` suffix every other
   name-keyed identity uses.
+- Suffixing an explicitly typed duplicate name left the user no way to move a
+  name, and its consumers, to a new source; rebinding matches Set/Get.
 
 ## Consequences
 

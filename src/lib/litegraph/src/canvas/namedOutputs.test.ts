@@ -152,14 +152,17 @@ describe('named outputs', () => {
   it('groups outputs labelled alike under the label, one entry per node, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
-    const second = createTestNode(graph, [], ['MODEL'], 'Loader B')
     const latent = createTestNode(graph, [], ['LATENT'], 'Latent')
     const any = createTestNode(graph, [], ['*'], 'Anything')
     const clip = createTestNode(graph, [], ['CLIP'], 'Clip')
     const target = createTestNode(graph, ['MODEL,LATENT'], [], 'Sampler')
     const host = createHost()
-    for (const node of [first, second, latent])
+    for (const node of [first, latent])
       setOutputName(host, graph, { nodeId: node.id, slot: 0 }, 'model')
+    const second = first.clone()
+    assert.exists(second)
+    second.title = 'Loader B'
+    graph.add(second)
     setOutputName(host, graph, { nodeId: any.id, slot: 0 }, 'wild')
     setOutputName(host, graph, { nodeId: clip.id, slot: 0 }, 'text')
 
@@ -226,26 +229,89 @@ describe('named outputs', () => {
 
   it('copies output names with their node, keeping the label and suffixing the name apart from every same-type name', () => {
     const graph = new LGraph()
-    const source = createTestNode(graph, [], ['MODEL', 'MODEL'])
-    const host = createHost()
-    for (const slot of [0, 1])
-      setOutputName(host, graph, { nodeId: source.id, slot }, 'backbone')
+    const source = createTestNode(graph, [], ['MODEL'])
+    setOutputName(
+      createHost(),
+      graph,
+      { nodeId: source.id, slot: 0 },
+      'backbone'
+    )
     const copy = source.clone()
     assert.exists(copy)
-
     graph.add(copy)
+    const copyOfCopy = copy.clone()
+    assert.exists(copyOfCopy)
+
+    graph.add(copyOfCopy)
 
     expect(
-      [source, copy].map((node) => node.serialize().properties?.outputNames)
+      [source, copy, copyOfCopy].map(
+        (node) => node.serialize().properties?.outputNames
+      )
     ).toEqual([
-      {
-        output_0: { name: 'backbone', label: 'backbone' },
-        output_1: { name: 'backbone#1', label: 'backbone' }
-      },
-      {
-        output_0: { name: 'backbone#2', label: 'backbone' },
-        output_1: { name: 'backbone#1#1', label: 'backbone' }
-      }
+      { output_0: { name: 'backbone', label: 'backbone' } },
+      { output_0: { name: 'backbone#1', label: 'backbone' } },
+      { output_0: { name: 'backbone#1#1', label: 'backbone' } }
     ])
+  })
+
+  it('rebinds a name taken by another same-type output, moving its named links in one undo step', () => {
+    const graph = new LGraph()
+    const [first, second, third] = [1, 2, 3].map((n) =>
+      createTestNode(graph, [], ['CLIP'], `Loader ${n}`)
+    )
+    const encoders = [1, 2, 3, 4].map((n) =>
+      createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
+    )
+    const host = createHost()
+    setOutputName(host, graph, { nodeId: first.id, slot: 0 }, 'clip_one')
+    setOutputName(
+      host,
+      graph,
+      { nodeId: second.id, slot: 0 },
+      'clip_the_second'
+    )
+    encoders.forEach((encoder, index) =>
+      connectWithHiddenLink(
+        host,
+        graph,
+        { nodeId: (index < 2 ? first : second).id, slot: 0 },
+        { nodeId: encoder.id, slot: 0 }
+      )
+    )
+    const events: string[] = []
+
+    setOutputName(
+      createHost(events),
+      graph,
+      { nodeId: third.id, slot: 0 },
+      'clip_one'
+    )
+
+    const scope = graphScopeOf(graph)
+    expect(
+      encoders.map((encoder) => {
+        const link = inputLink(graph, encoder.id, 0)
+        return (
+          link && {
+            origin: link.origin_id,
+            presentation: useLinkPresentationStore().getPresentation(
+              scope,
+              link.id
+            )
+          }
+        )
+      })
+    ).toEqual([
+      { origin: third.id, presentation: { hidden: true } },
+      { origin: third.id, presentation: { hidden: true } },
+      { origin: second.id, presentation: { hidden: true } },
+      { origin: second.id, presentation: { hidden: true } }
+    ])
+    expect(
+      [first, second, third].map((node) => getOutputName(graph, node.id, 0))
+    ).toEqual([undefined, 'clip_the_second', 'clip_one'])
+    expect(first.outputs[0].links ?? []).toEqual([])
+    expect(events).toEqual(['before', 'after'])
   })
 })
