@@ -40,6 +40,7 @@ import type {
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -482,6 +483,12 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
+  }
+
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
   }
 
   trackAgentRunApprovalResolved(

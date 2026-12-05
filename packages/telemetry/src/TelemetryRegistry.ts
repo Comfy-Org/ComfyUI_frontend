@@ -38,6 +38,7 @@ import type {
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -612,6 +613,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.dispatch((provider) => provider.trackAgentRunApprovalShown?.(metadata))
+  }
+
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentRunCostEstimateShown?.(metadata)
+    )
   }
 
   trackAgentRunApprovalResolved(
