@@ -132,6 +132,7 @@ describe('useLoad3d', () => {
         setDirtyCanvas: vi.fn(),
         rootGraph: fromPartial<LGraph>({ id: 'root-graph' })
       }),
+      isSubgraphNode: () => false,
       flags: {},
       onMouseEnter: undefined,
       onMouseLeave: undefined,
