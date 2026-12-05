@@ -17,6 +17,7 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import {
   connectWithHiddenLink,
   getOutputLabel,
+  moveOutputNameTo,
   setOutputName
 } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
@@ -76,8 +77,31 @@ function inputTargetPicker(
     .sort(byLabel)
 }
 
+function sameTypeOutputPicker(
+  graph: LGraph,
+  output: SlotRef,
+  pick: (target: SlotRef) => void
+): SubMenuOption[] {
+  const type = String(output.node.outputs[output.slot].type)
+  return graph.nodes
+    .flatMap((node) =>
+      node.outputs.flatMap((candidate, slot) =>
+        (node !== output.node || slot !== output.slot) &&
+        String(candidate.type) === type
+          ? [
+              {
+                label: `${nodeLabel(node)} · ${slotLabel(candidate)}`,
+                action: () => pick({ node, slot })
+              }
+            ]
+          : []
+      )
+    )
+    .sort(byLabel)
+}
+
 function picker(
-  id: 'connectNamedOutput' | 'connectToInput',
+  id: 'connectNamedOutput' | 'connectToInput' | 'moveOutputName',
   label: string,
   icon: string,
   submenu: SubMenuOption[]
@@ -128,7 +152,19 @@ export function getNamedLinkSlotOptions(
       inputTargetPicker(graph, ref, (input) =>
         connectWithHiddenLink(host, graph, ref, input)
       )
-    )
+    ),
+    ...(getOutputLabel(graph, ref) === undefined
+      ? []
+      : [
+          picker(
+            'moveOutputName',
+            t('contextMenu.Move Name To'),
+            'icon-[lucide--arrow-right-left]',
+            sameTypeOutputPicker(graph, ref, (target) =>
+              moveOutputNameTo(host, graph, ref, target)
+            )
+          )
+        ])
   ]
 }
 

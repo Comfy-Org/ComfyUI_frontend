@@ -311,6 +311,54 @@ describe('named outputs', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
+  it('moves a name with its hidden links to the same-type output picked under Move Name To, in one undo step', () => {
+    const graph = new LGraph()
+    const original = createTestNode(graph, [], ['CLIP'], 'Loader')
+    setOutputName(createHost(), graph, { node: original, slot: 0 }, 'clip_one')
+    const holder = original.clone()
+    assert.exists(holder)
+    graph.add(holder)
+    const target = createTestNode(graph, [], ['MODEL', 'CLIP'], 'Target')
+    const encoders = [1, 2].map((n) =>
+      createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
+    )
+    for (const encoder of encoders)
+      connectWithHiddenLink(
+        createHost(),
+        graph,
+        { node: holder, slot: 0 },
+        { node: encoder, slot: 0 }
+      )
+    const events: string[] = []
+    const move = getNamedLinkSlotOptions(
+      createHost(events),
+      graph,
+      { node: holder, slot: 0, direction: 'output' },
+      () => Promise.resolve(null)
+    ).find(({ id }) => id === 'moveOutputName')
+
+    expect(labels(move?.submenu)).toEqual([
+      `Loader #${original.id} · output_0`,
+      `Target #${target.id} · output_1`
+    ])
+
+    move?.submenu?.[1].action?.()
+
+    expect(
+      encoders.map((encoder) => inputLink(graph, encoder.id, 0)?.origin_id)
+    ).toEqual([target.id, target.id])
+    expect(
+      [original, holder, target].map(
+        (node) => node.serialize().properties?.outputNames
+      )
+    ).toEqual([
+      { output_0: { name: 'clip_one', label: 'clip_one' } },
+      undefined,
+      { output_1: { name: 'clip_one#1', label: 'clip_one' } }
+    ])
+    expect(events).toEqual(['before', 'after'])
+  })
+
   it('rebinds a name to an output without a slot name, leaving links that would connect its node to itself', () => {
     const graph = new LGraph()
     const holder = createTestNode(graph, [], ['CLIP'], 'Holder')

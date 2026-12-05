@@ -183,10 +183,22 @@ export function setOutputName(
     const holder = sameTypeNames(graph, output).find(
       ({ name }) => name === label
     )
-    if (holder) {
-      moveNamedLinks(graph, holder, output)
-      writeName(graph, holder, undefined)
-    }
-    writeName(graph, output, label || undefined)
+    if (holder) rebind(graph, holder, output)
+    else writeName(graph, output, label || undefined)
   })
+}
+
+function rebind(graph: LGraph, holder: SlotRef, output: SlotRef): void {
+  moveNamedLinks(graph, holder, output)
+  moveOutputName(graph, holder, output)
+}
+
+/** Moves an output's name and the hidden links that show it to another output, as one undo step. */
+export function moveOutputNameTo(
+  host: LinkMutationHost,
+  graph: LGraph,
+  holder: SlotRef,
+  output: SlotRef
+): void {
+  mutateLink(host, () => rebind(graph, holder, output))
 }

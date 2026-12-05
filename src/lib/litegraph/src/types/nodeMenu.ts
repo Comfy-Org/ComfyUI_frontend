@@ -1,5 +1,11 @@
 export const NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks', 'nameOutput', 'connectNamedOutput', 'connectToInput'],
+  slot: [
+    'hideSlotLinks',
+    'nameOutput',
+    'connectNamedOutput',
+    'connectToInput',
+    'moveOutputName'
+  ],
   media: [
     'openImage',
     'maskEditor',

@@ -173,9 +173,26 @@ for (const { renderer, tag } of [
         await expectUndoSteps(15)
       })
 
+      await test.step('Move Name To in the output slot menu moves the name and its links to the picked output', async () => {
+        await linkVisibility.openSlotMenu(loaderTwo, 'output', 'CLIP')
+        await linkVisibility.chooseMenuPath(
+          'Move Name To',
+          'Load Checkpoint #3 · CLIP'
+        )
+        await expectClipFrom(encodeOne, loaderThree, hidden)
+        await expectClipFrom(encodeTwo, loaderThree, hidden)
+        await softExpect
+          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .toEqual({ CLIP: { name: 'clip_one', label: 'clip_one' } })
+        await softExpect
+          .poll(() => linkVisibility.getOutputNames(loaderTwo))
+          .toBeUndefined()
+        await expectUndoSteps(16)
+      })
+
       await test.step('Show Links on each badge shows every noodle again', async () => {
         await linkVisibility.showLinksAtOutputBadge(loaderOne, clipSlot)
-        await linkVisibility.showLinksAtOutputBadge(loaderTwo, clipSlot)
+        await linkVisibility.showLinksAtOutputBadge(loaderThree, clipSlot)
         await expect
           .poll(
             async () =>
@@ -183,7 +200,7 @@ for (const { renderer, tag } of [
                 ?.linkPresentation ?? {}
           )
           .toEqual({})
-        await expectUndoSteps(17)
+        await expectUndoSteps(18)
       })
     }
   )
@@ -196,7 +213,7 @@ for (const { renderer, tag } of [
       }
     })
 
-    test('names an unconnected output inline and connects an empty input by name', async ({
+    test('names an output inline, connects an empty input by name, and moves the name', async ({
       comfyPage,
       linkVisibility
     }) => {
@@ -231,6 +248,28 @@ for (const { renderer, tag } of [
             presentation: { hidden: true }
           })
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(2)
+      })
+
+      await test.step('Move Name To retargets the name and its hidden link to another output', async () => {
+        await linkVisibility.clickSlot(loaderThree, 'output', 'CLIP')
+        await toolbox.getByRole('button', { name: 'Move Name To' }).click()
+        await comfyPage.page
+          .getByRole('menuitem', { name: 'Load Checkpoint #1 · CLIP' })
+          .click()
+        await expect
+          .poll(() => linkVisibility.getLinkInto(encodeTwo, 'clip'))
+          .toEqual({
+            originId: String(loaderOne),
+            originSlot: clipSlot,
+            presentation: { hidden: true }
+          })
+        await expect
+          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .toEqual({ CLIP: { name: 'clip_three', label: 'clip_three' } })
+        await expect
+          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .toBeUndefined()
+        await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(3)
       })
     })
   })
