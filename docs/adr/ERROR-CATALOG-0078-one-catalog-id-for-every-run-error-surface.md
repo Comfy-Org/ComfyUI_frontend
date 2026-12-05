@@ -41,6 +41,11 @@ for whether the cause is known (`cause_known`), the next-step keys and the
 charge policy. Locale copy and agent prose render that record. They never
 define or override it.
 
+These values are defaults per id. Facts about one failure (charged, refunded,
+safe to retry) come from the producer. Consumers never infer them from the
+default, and a missing fact stays unknown, consistent with
+`API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md`.
+
 **Ids are never reused.** A renamed id gets a new entry that names the old one
 in `supersedes`. A consumer that receives an id it does not know falls back as
 follows:
