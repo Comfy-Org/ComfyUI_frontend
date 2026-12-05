@@ -612,53 +612,53 @@ describe('AgentPanel extension flag gate', () => {
       )
     })
 
-    it.for([
-      { when: 'before auth restores', beforeAuth: true, otherTab: false },
-      {
-        when: 'while the first workspace loads',
-        beforeAuth: false,
-        otherTab: false
-      },
-      {
-        when: 'in another tab while the first workspace loads',
-        beforeAuth: false,
-        otherTab: true
-      }
-    ])(
-      'does not carry a close made $when to a replacement account',
-      async ({ beforeAuth, otherTab }) => {
-        if (beforeAuth) {
-          currentUser.value = null
-          isAuthInitialized.value = false
-        }
-        Object.assign(workspaceStore, { activeWorkspaceId: null })
-        Object.assign(consentStore, { identity: null })
+    async function loadWithWorkspacePending() {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+      await loadEntryAndSetup()
+      await flush()
+    }
 
-        await loadEntryAndSetup()
-        await flush()
-        if (otherTab) {
-          const detector = vi
-            .spyOn(automaticPanelOpens, 'isAutomaticPanelOpensEndedEvent')
-            .mockReturnValueOnce(true)
-          window.dispatchEvent(new StorageEvent('storage'))
-          detector.mockRestore()
-        } else {
-          agentStore.close('close_button')
-        }
+    async function replaceAccountAndLoadWorkspace() {
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+    }
 
-        if (beforeAuth) {
-          currentUser.value = { id: 'account-a' }
-          isAuthInitialized.value = true
-          await flush()
-        }
-        currentUser.value = { id: 'account-b' }
-        Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
-        Object.assign(consentStore, { identity: 'account-b/workspace-b' })
-        await flush()
+    it('does not carry a close before auth restores to a replacement account', async () => {
+      currentUser.value = null
+      isAuthInitialized.value = false
+      await loadWithWorkspacePending()
+      agentStore.close('close_button')
 
-        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
-      }
-    )
+      currentUser.value = { id: 'account-a' }
+      isAuthInitialized.value = true
+      await flush()
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('does not carry a close while the first workspace loads to a replacement account', async () => {
+      await loadWithWorkspacePending()
+      agentStore.close('close_button')
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('does not carry a cross-tab close while the first workspace loads to a replacement account', async () => {
+      await loadWithWorkspacePending()
+      const detector = vi
+        .spyOn(automaticPanelOpens, 'isAutomaticPanelOpensEndedEvent')
+        .mockReturnValueOnce(true)
+      window.dispatchEvent(new StorageEvent('storage'))
+      detector.mockRestore()
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
 
     it('drops a close made while the workspace resolved once that account signs out', async () => {
       Object.assign(workspaceStore, { activeWorkspaceId: null })

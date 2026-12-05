@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
 
+import type { ErrorResponse } from '@comfyorg/ingest-types'
+
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 import { agentConsentTelemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
-import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
+import { WEB_SESSION, WEB_SESSION_MINT } from '@e2e/fixtures/data/webSession'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const SWITCHED_ACCOUNTS = {
@@ -29,21 +31,13 @@ type SwitchedAccount = keyof typeof SWITCHED_ACCOUNTS
 type Account = 'boot' | SwitchedAccount
 
 interface AccountSwitch {
-  /** The account each workspace-list read was made for while held. */
   readonly heldWorkspaceListReads: Account[]
-  /** The account each session read was answered for. */
   readonly sessionReads: Account[]
   holdWorkspaceList: () => void
   releaseWorkspaceList: () => void
-  /**
-   * Signs `next` in from another tab: the other tab replaces the Firebase user
-   * saved in local storage and the shared session cookie. This tab switches
-   * accounts directly, never signed out in between.
-   */
   signInInAnotherTab: (next: SwitchedAccount) => Promise<void>
 }
 
-/** Opens a same-origin blank page, runs `write` there, and closes it. */
 async function inAnotherTab(
   page: Page,
   write: (otherTab: Page) => Promise<void>
@@ -114,6 +108,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         if (account === 'boot') return route.fallback()
         await route.fulfill(
           jsonRoute({
+            ...WEB_SESSION_MINT,
             token: SWITCHED_ACCOUNTS[account].workspaceToken,
             expires_at: '2100-01-01T00:00:00.000Z',
             user_id: SWITCHED_ACCOUNTS[account].uid,
@@ -135,7 +130,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
             ...jsonRoute({
               code: 'NOT_FOUND',
               message: 'Setting is not set for this user and workspace'
-            }),
+            } satisfies ErrorResponse),
             status: 404
           })
         }
@@ -225,6 +220,9 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
                 })
               )
             }, SWITCHED_ACCOUNTS[next])
+          )
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event('visibilitychange'))
           )
         }
       })
