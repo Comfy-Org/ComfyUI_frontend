@@ -823,6 +823,7 @@ export type CustomDeploymentEntry =
   | 'preinstall'
   | 'errors_panel'
   | 'issues_toast'
+  | 'run_button'
 
 export type CustomDeploymentStep =
   | 'new'

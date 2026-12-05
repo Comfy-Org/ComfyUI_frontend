@@ -57,6 +57,7 @@ import {
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
@@ -194,6 +195,19 @@ function withCloudRefusalReason(promptError: PromptError, error: unknown) {
     : promptError
 }
 
+function refusedBeforeQueueing(
+  batchCount: number,
+  { queueNodeIds, intent, submission }: QueuePromptOptions
+): boolean {
+  if (submission && (batchCount !== 1 || !api.clientId)) {
+    submission.settle('rejected')
+    return true
+  }
+  if (intent?.trigger_source === 'auto_queue')
+    return partnerRunGateBlocksAutoQueue()
+  return !submission && heldForCustomBuild(intent, queueNodeIds)
+}
+
 export class QueueSubmission {
   private queueItems: (QueueingScope & {
     number: number
@@ -217,17 +231,7 @@ export class QueueSubmission {
       ? { queueNodeIds: optionsOrQueueNodeIds }
       : optionsOrQueueNodeIds
     const { queueNodeIds, intent } = options
-    const submission = options.submission
-    if (submission && (batchCount !== 1 || !api.clientId)) {
-      submission.settle('rejected')
-      return false
-    }
-    if (
-      intent?.trigger_source === 'auto_queue' &&
-      partnerRunGateBlocksAutoQueue()
-    ) {
-      return false
-    }
+    if (refusedBeforeQueueing(batchCount, options)) return false
     const requestId = this.nextQueueRequestId++
     const queueingWorkflow = useWorkspaceStore().workflow.activeWorkflow as
       | ComfyWorkflow
