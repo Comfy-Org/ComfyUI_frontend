@@ -357,7 +357,7 @@ describe('the catalog fill-in', () => {
     example: {
       kind: 'video',
       src: '/api/v1/catalog/media/media-1/version-1',
-      poster: '/api/v1/catalog/media/still-1/version-2'
+      still: '/api/v1/catalog/media/still-1/version-2'
     }
   }
 

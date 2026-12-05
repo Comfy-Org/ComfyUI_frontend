@@ -2,10 +2,16 @@ import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 
 export const CATALOG_TIMEOUT_MS = 4_000
 
+export interface MediaSize {
+  width: number
+  height: number
+}
+
 export interface ShareExample {
   kind: 'image' | 'video'
   src: string
-  poster?: string
+  still?: string
+  size?: MediaSize
 }
 
 export interface CatalogShare {
@@ -17,10 +23,11 @@ export interface CatalogShare {
 type FetchImpl = (input: string, init?: RequestInit) => Promise<Response>
 
 const MEDIA_PATH = /^\/catalog-media\/([0-9a-f-]+)\/([0-9a-f-]+)$/
-const EXAMPLE_SOURCES: readonly (readonly [string, string?])[] = [
-  ['$.examples[0].media', '$.examples[0].static_thumb'],
-  ['$.hero', '$.static_thumb'],
-  ['$.static_thumb']
+const RECORD_STILL = '$.static_thumb'
+const EXAMPLE_SOURCES: readonly (readonly [string, readonly string[]])[] = [
+  ['$.examples[0].media', ['$.examples[0].static_thumb', RECORD_STILL]],
+  ['$.hero', [RECORD_STILL]],
+  [RECORD_STILL, []]
 ]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,22 +58,59 @@ function mediaKind(
   return undefined
 }
 
+function mediaSize(
+  sizes: Record<string, unknown>,
+  key: string
+): MediaSize | undefined {
+  const size = sizes[key]
+  if (!Array.isArray(size) || size.length !== 2) return undefined
+  const [width, height] = size
+  if (typeof width !== 'number' || typeof height !== 'number') return undefined
+  return width > 0 && height > 0 ? { width, height } : undefined
+}
+
+interface MediaMaps {
+  paths: Record<string, unknown>
+  types: Record<string, unknown>
+  sizes: Record<string, unknown>
+}
+
+function mediaMaps(record: Record<string, unknown>): MediaMaps {
+  const map = (value: unknown) => (isRecord(value) ? value : {})
+  return {
+    paths: map(record.website_media),
+    types: map(record.website_media_types),
+    sizes: map(record.website_media_sizes)
+  }
+}
+
+function stillKey(
+  { paths, types }: MediaMaps,
+  keys: readonly string[]
+): string | undefined {
+  return keys.find(
+    (key) => mediaKind(types, key) === 'image' && mediaUrl(paths, key)
+  )
+}
+
 export function catalogExample(
   record: Record<string, unknown>
 ): ShareExample | undefined {
-  const paths = isRecord(record.website_media) ? record.website_media : {}
-  const types = isRecord(record.website_media_types)
-    ? record.website_media_types
-    : {}
-  for (const [key, still] of EXAMPLE_SOURCES) {
-    const src = mediaUrl(paths, key)
-    const kind = mediaKind(types, key)
+  const maps = mediaMaps(record)
+  for (const [key, stillKeys] of EXAMPLE_SOURCES) {
+    const src = mediaUrl(maps.paths, key)
+    const kind = mediaKind(maps.types, key)
     if (!src || !kind) continue
-    const poster =
-      kind === 'video' && still && mediaKind(types, still) === 'image'
-        ? mediaUrl(paths, still)
-        : undefined
-    return poster ? { kind, src, poster } : { kind, src }
+    const still = stillKey(maps, stillKeys)
+    const size =
+      mediaSize(maps.sizes, key) ??
+      (still ? mediaSize(maps.sizes, still) : undefined)
+    return {
+      kind,
+      src,
+      ...(still && { still: mediaUrl(maps.paths, still) }),
+      ...(size && { size })
+    }
   }
   return undefined
 }

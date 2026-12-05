@@ -66,10 +66,19 @@
   background: var(--color-black);
 }
 
-.lite-example[data-shape='square'] {
+.lite-example[data-shape='example'] {
   width: 75%;
   aspect-ratio: 1;
   margin: 0 auto;
+}
+
+.lite-example[data-shape='example'] > .lite-fill {
+  position: absolute;
+  inset: 0;
+}
+
+.lite-loading {
+  opacity: 0;
 }
 
 .lite-fill {

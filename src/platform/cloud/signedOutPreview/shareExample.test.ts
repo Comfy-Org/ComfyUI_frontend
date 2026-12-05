@@ -78,46 +78,72 @@ function catalog(
 describe('catalogExample', () => {
   it.for([
     {
-      title: 'a video example plays with its own still as the poster',
+      title: 'a video example plays with its own still in front',
       data: FULL,
       want: {
         kind: 'video',
         src: bytes(EXAMPLE),
-        poster: bytes(EXAMPLE_STILL)
+        still: bytes(EXAMPLE_STILL)
       }
     },
     {
-      title: 'an image example is shown as is, with no poster',
+      title: 'an image example gets its own still in front',
       data: record({
         '$.examples[0].media': [EXAMPLE, 'image/png'],
         '$.examples[0].static_thumb': [EXAMPLE_STILL, 'image/webp'],
         '$.hero': [HERO, 'image/webp']
       }),
-      want: { kind: 'image', src: bytes(EXAMPLE) }
+      want: { kind: 'image', src: bytes(EXAMPLE), still: bytes(EXAMPLE_STILL) }
     },
     {
-      title: 'a video example with no still has no poster',
+      title:
+        'a video example with no still of its own gets the record still in front',
+      data: record({
+        '$.examples[0].media': [EXAMPLE, 'video/mp4'],
+        '$.static_thumb': [STILL, 'image/webp']
+      }),
+      want: { kind: 'video', src: bytes(EXAMPLE), still: bytes(STILL) }
+    },
+    {
+      title:
+        'an image example with no still of its own gets the record still in front',
+      data: record({
+        '$.examples[0].media': [EXAMPLE, 'image/png'],
+        '$.static_thumb': [STILL, 'image/webp']
+      }),
+      want: { kind: 'image', src: bytes(EXAMPLE), still: bytes(STILL) }
+    },
+    {
+      title: 'a still that is not a picture is not used',
+      data: record({
+        '$.examples[0].media': [EXAMPLE, 'video/mp4'],
+        '$.examples[0].static_thumb': [EXAMPLE_STILL, 'video/mp4']
+      }),
+      want: { kind: 'video', src: bytes(EXAMPLE) }
+    },
+    {
+      title: 'a video example with no still at all has none',
       data: record({ '$.examples[0].media': [EXAMPLE, 'video/mp4'] }),
       want: { kind: 'video', src: bytes(EXAMPLE) }
     },
     {
-      title: 'no example falls back to the hero picture',
+      title: 'no example falls back to the hero with the record still',
       data: record({
         '$.hero': [HERO, 'image/webp'],
         '$.static_thumb': [STILL, 'image/webp']
       }),
-      want: { kind: 'image', src: bytes(HERO) }
+      want: { kind: 'image', src: bytes(HERO), still: bytes(STILL) }
     },
     {
-      title: 'a video hero plays with the record still as the poster',
+      title: 'a video hero plays with the record still in front',
       data: record({
         '$.hero': [HERO, 'video/mp4'],
         '$.static_thumb': [STILL, 'image/webp']
       }),
-      want: { kind: 'video', src: bytes(HERO), poster: bytes(STILL) }
+      want: { kind: 'video', src: bytes(HERO), still: bytes(STILL) }
     },
     {
-      title: 'no example and no hero falls back to the still',
+      title: 'no example and no hero falls back to the still alone',
       data: record({ '$.static_thumb': [STILL, 'image/webp'] }),
       want: { kind: 'image', src: bytes(STILL) }
     },
@@ -145,6 +171,44 @@ describe('catalogExample', () => {
   ])('$title', ({ data, want }) => {
     expect(catalogExample(data)).toEqual(want)
   })
+
+  it.for([
+    {
+      title: "the example's own size",
+      sizes: {
+        '$.examples[0].media': [1280, 720],
+        '$.examples[0].static_thumb': [960, 540]
+      },
+      want: { width: 1280, height: 720 }
+    },
+    {
+      title: "the still's size when the example has none",
+      sizes: { '$.examples[0].static_thumb': [960, 540] },
+      want: { width: 960, height: 540 }
+    },
+    {
+      title: 'no size when neither has one',
+      sizes: {},
+      want: undefined
+    },
+    {
+      title: 'no size from a malformed entry',
+      sizes: {
+        '$.examples[0].media': [1280],
+        '$.examples[0].static_thumb': [0, 540]
+      },
+      want: undefined
+    },
+    {
+      title: 'no size from a non-number entry',
+      sizes: { '$.examples[0].media': ['1280', '720'] },
+      want: undefined
+    }
+  ])('sizes the box from $title', ({ sizes, want }) => {
+    const data = { ...FULL, website_media_sizes: sizes }
+
+    expect(catalogExample(data)?.size).toEqual(want)
+  })
 })
 
 describe('fetchCatalogShare', () => {
@@ -157,7 +221,7 @@ describe('fetchCatalogShare', () => {
       example: {
         kind: 'video',
         src: bytes(EXAMPLE),
-        poster: bytes(EXAMPLE_STILL)
+        still: bytes(EXAMPLE_STILL)
       }
     })
     expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([

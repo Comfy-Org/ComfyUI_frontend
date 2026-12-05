@@ -67,7 +67,7 @@ function loopingVideo(doc: Document, example: ShareExample): HTMLVideoElement {
   for (const flag of ['muted', 'autoplay', 'loop', 'playsinline'])
     video.setAttribute(flag, '')
   video.muted = true
-  if (example.poster) video.poster = example.poster
+  if (example.still) video.poster = example.still
   video.src = example.src
   return video
 }
@@ -86,21 +86,56 @@ function exampleMedia(doc: Document, example: ShareExample) {
     : picture(doc, example.src)
 }
 
+function stillPicture(
+  doc: Document,
+  box: HTMLElement,
+  src: string,
+  sized: boolean
+): HTMLImageElement {
+  const still = picture(doc, src)
+  still.className = 'lite-fill'
+  if (!sized)
+    still.addEventListener(
+      'load',
+      () => {
+        if (still.naturalWidth > 0 && still.naturalHeight > 0)
+          box.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`
+      },
+      { once: true }
+    )
+  return still
+}
+
 function showExample(doc: Document, example: ShareExample) {
   const box = doc.querySelector<HTMLElement>('.lite-example')
   if (!box) return
+  box.dataset.shape = 'example'
+  if (example.size)
+    box.style.aspectRatio = `${example.size.width} / ${example.size.height}`
+  const still = example.still
+    ? stillPicture(doc, box, example.still, !!example.size)
+    : undefined
   const media = exampleMedia(doc, example)
-  media.className = 'lite-fill'
+  media.className = still ? 'lite-fill lite-loading' : 'lite-fill'
+  media.addEventListener(
+    media instanceof HTMLVideoElement ? 'loadeddata' : 'load',
+    () => {
+      media.classList.remove('lite-loading')
+      still?.remove()
+    },
+    { once: true }
+  )
   media.addEventListener(
     'error',
     () => {
       media.remove()
+      if (still?.isConnected) return
       delete box.dataset.shape
+      box.style.removeProperty('aspect-ratio')
     },
     { once: true }
   )
-  box.dataset.shape = 'square'
-  box.replaceChildren(media)
+  box.replaceChildren(...(still ? [still, media] : [media]))
 }
 
 function fillFromCatalog(doc: Document, catalog: CatalogShare) {

@@ -16,6 +16,7 @@ const ITEMS_URL =
   '/api/v1/catalog/items?type=workflow&slug=mouse-to-video-share1'
 const EXAMPLE = '/api/v1/catalog/media/aa11/bb22'
 const EXAMPLE_STILL = '/api/v1/catalog/media/cc33/dd44'
+const RECORD_STILL = '/api/v1/catalog/media/ee55/ff66'
 
 const SHARE = {
   share_id: 'share1',
@@ -58,19 +59,47 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status })
 }
 
-function catalogRecord(exampleType = 'video/mp4') {
+function catalogRecord({
+  exampleType = 'video/mp4',
+  stills = ['$.examples[0].static_thumb'],
+  sizes = {}
+}: {
+  exampleType?: string
+  stills?: string[]
+  sizes?: Record<string, number[]>
+} = {}) {
+  const stillPaths: Record<string, string> = {
+    '$.examples[0].static_thumb': '/catalog-media/cc33/dd44',
+    '$.static_thumb': '/catalog-media/ee55/ff66'
+  }
   return {
     title: 'MiniMax H3: Image to Video',
     description: 'Turn one picture into a six second video.',
     website_media: {
       '$.examples[0].media': '/catalog-media/aa11/bb22',
-      '$.examples[0].static_thumb': '/catalog-media/cc33/dd44'
+      ...Object.fromEntries(stills.map((key) => [key, stillPaths[key]]))
     },
     website_media_types: {
       '$.examples[0].media': exampleType,
-      '$.examples[0].static_thumb': 'image/webp'
-    }
+      ...Object.fromEntries(stills.map((key) => [key, 'image/webp']))
+    },
+    website_media_sizes: sizes
   }
+}
+
+function media(src: string): HTMLImageElement | HTMLVideoElement | null {
+  return exampleBox().querySelector<HTMLImageElement | HTMLVideoElement>(
+    `[src="${src}"]`
+  )
+}
+
+async function openWithCatalog(record: unknown) {
+  await openLite(
+    document,
+    '?share=share1',
+    server({ catalog: catalogWith(record) })
+  )
+  await vi.waitFor(() => expect(media(EXAMPLE)).not.toBeNull())
 }
 
 function catalogWith(record: unknown): Catalog {
@@ -223,7 +252,8 @@ describe('openLite', () => {
         (flag) => !video?.hasAttribute(flag)
       )
     ).toEqual([])
-    expect(exampleBox().dataset.shape).toBe('square')
+    expect(exampleBox().dataset.shape).toBe('example')
+    expect(media(EXAMPLE_STILL)?.tagName).toBe('IMG')
     expect(document.querySelector('h1')?.textContent).toBe(
       'MiniMax H3: Image to Video'
     )
@@ -235,19 +265,83 @@ describe('openLite', () => {
     expect(catalogCalls(fetchImpl)).toEqual([LOOKUP_URL, ITEMS_URL])
   })
 
-  it('shows an image example as is', async () => {
-    await openLite(
-      document,
-      '?share=share1',
-      server({ catalog: catalogWith(catalogRecord('image/png')) })
+  it('shows an image example with no still at once', async () => {
+    await openWithCatalog(
+      catalogRecord({ exampleType: 'image/png', stills: [] })
     )
 
-    await vi.waitFor(() =>
-      expect(exampleBox().querySelector('img')?.getAttribute('src')).toBe(
-        EXAMPLE
+    expect(media(EXAMPLE)?.tagName).toBe('IMG')
+    expect(media(EXAMPLE)?.classList.contains('lite-loading')).toBe(false)
+    expect(exampleBox().children).toHaveLength(1)
+  })
+
+  it.for([
+    { kind: 'image/png', loaded: 'load' },
+    { kind: 'video/mp4', loaded: 'loadeddata' }
+  ])(
+    'shows the record still at once for a $kind example with no still of its own, then swaps in the example on $loaded',
+    async ({ kind, loaded }) => {
+      await openWithCatalog(
+        catalogRecord({ exampleType: kind, stills: ['$.static_thumb'] })
       )
+
+      expect(media(RECORD_STILL)?.tagName).toBe('IMG')
+      expect(media(EXAMPLE)?.classList.contains('lite-loading')).toBe(true)
+
+      media(EXAMPLE)?.dispatchEvent(new Event(loaded))
+
+      expect(media(RECORD_STILL)).toBeNull()
+      expect(media(EXAMPLE)?.classList.contains('lite-loading')).toBe(false)
+    }
+  )
+
+  it.for([{ kind: 'image/png' }, { kind: 'video/mp4' }])(
+    'keeps the still and the box size when the full $kind example fails',
+    async ({ kind }) => {
+      await openWithCatalog(
+        catalogRecord({
+          exampleType: kind,
+          sizes: { '$.examples[0].media': [1280, 720] }
+        })
+      )
+
+      media(EXAMPLE)?.dispatchEvent(new Event('error'))
+
+      expect(media(EXAMPLE)).toBeNull()
+      expect(media(EXAMPLE_STILL)?.tagName).toBe('IMG')
+      expect(exampleBox().dataset.shape).toBe('example')
+      expect(exampleBox().style.aspectRatio).toBe('1280 / 720')
+    }
+  )
+
+  it('sizes the box from the catalog size when the catalog answers and keeps it through the swap', async () => {
+    await openWithCatalog(
+      catalogRecord({ sizes: { '$.examples[0].media': [720, 1280] } })
     )
-    expect(exampleBox().querySelector('video')).toBeNull()
+
+    expect(exampleBox().style.aspectRatio).toBe('720 / 1280')
+
+    media(EXAMPLE)?.dispatchEvent(new Event('loadeddata'))
+
+    expect(media(EXAMPLE_STILL)).toBeNull()
+    expect(exampleBox().style.aspectRatio).toBe('720 / 1280')
+  })
+
+  it("sizes the box from the still's own size when the catalog has none and keeps it through the swap", async () => {
+    await openWithCatalog(catalogRecord({ exampleType: 'image/png' }))
+    expect(exampleBox().style.aspectRatio).toBe('')
+
+    const still = media(EXAMPLE_STILL)!
+    Object.defineProperty(still, 'naturalWidth', { value: 960 })
+    Object.defineProperty(still, 'naturalHeight', { value: 540 })
+    still.dispatchEvent(new Event('load'))
+
+    expect(exampleBox().style.aspectRatio).toBe('960 / 540')
+
+    media(EXAMPLE)?.dispatchEvent(new Event('load'))
+
+    expect(media(EXAMPLE_STILL)).toBeNull()
+    expect(exampleBox().style.aspectRatio).toBe('960 / 540')
   })
 
   it.for([
@@ -278,21 +372,22 @@ describe('openLite', () => {
     { kind: 'image/png', tag: 'img' },
     { kind: 'video/mp4', tag: 'video' }
   ])(
-    'hides a $kind example that fails to load and keeps the page',
+    'hides a $kind example with no still that fails to load and keeps the page',
     async ({ kind, tag }) => {
-      await openLite(
-        document,
-        '?share=share1',
-        server({ catalog: catalogWith(catalogRecord(kind)) })
+      await openWithCatalog(
+        catalogRecord({
+          exampleType: kind,
+          stills: [],
+          sizes: { '$.examples[0].media': [1280, 720] }
+        })
       )
-      await vi.waitFor(() =>
-        expect(exampleBox().querySelector(tag)).not.toBeNull()
-      )
+      expect(exampleBox().querySelector(tag)).not.toBeNull()
 
       exampleBox().querySelector(tag)?.dispatchEvent(new Event('error'))
 
       expect(exampleBox().children).toHaveLength(0)
       expect(exampleBox().dataset.shape).toBeUndefined()
+      expect(exampleBox().style.aspectRatio).toBe('')
       expect(litePage().hidden).toBe(false)
       expect(document.querySelector('textarea')?.value).toBe('a mouse')
     }
