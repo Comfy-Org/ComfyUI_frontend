@@ -90,6 +90,17 @@ describe('useIssuesToastBuildOffer', () => {
     expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
   })
 
+  it('offers to create a Custom Build when a build comes back unknown and none runs the workflow', () => {
+    loadDeployments(['Sketch Lab', 'Portrait Studio'])
+    marks.value = {
+      ...marks.value,
+      'Sketch Lab': MISSING,
+      'Portrait Studio': { kind: 'unknown' }
+    }
+
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+  })
+
   it('offers nothing until the check answers for every build', () => {
     loadDeployments(['Sketch Lab'])
 

@@ -30,8 +30,15 @@ import type {
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
-/** How long the dialog waits for the compatibility check before it stays closed. */
-export const COMPATIBILITY_WAIT_MS = 3000
+/** How long the dialog waits for the compatibility check to settle what to offer before it stays closed. */
+export const COMPATIBILITY_WAIT_MS = 8000
+
+function offerSettled(markFor: MarkFor, workflow: CheckedWorkflow): boolean {
+  return (
+    answersForWorkflow(markFor, workflow) &&
+    (markFor(null)?.kind !== 'missing' || knowsWhatToOffer(markFor, workflow))
+  )
+}
 
 async function compatibilityAnswered(
   markFor: MarkFor,
@@ -41,7 +48,7 @@ async function compatibilityAnswered(
     useFeatureFlags().flags.deploymentCompatibilityMarksEnabled &&
     useDeploymentPickStore().deployments.length > 0
   if (!asks) return
-  await until(() => answersForWorkflow(markFor, workflow)).toBe(true, {
+  await until(() => offerSettled(markFor, workflow)).toBe(true, {
     timeout: COMPATIBILITY_WAIT_MS
   })
 }

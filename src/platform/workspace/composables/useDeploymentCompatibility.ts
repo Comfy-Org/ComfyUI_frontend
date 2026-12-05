@@ -158,6 +158,13 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         latestCheck++
         clearTimeout(recheck)
       })
+      const scheduleRecheck = (attempt: number) => {
+        if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
+        recheck = setTimeout(
+          () => void ask(attempt + 1),
+          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+        )
+      }
       const ask = async (attempt: number) => {
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
@@ -166,16 +173,9 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           )
           if (check !== latestCheck) return
           answer.value = { key, compatibility }
-          if (
-            hasUnknownDeployment(compatibility) &&
-            attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          ) {
-            recheck = setTimeout(
-              () => void ask(attempt + 1),
-              UNKNOWN_RECHECK_DELAYS_MS[attempt]
-            )
-          }
+          if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
         } catch (error) {
+          if (check === latestCheck) scheduleRecheck(attempt)
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
