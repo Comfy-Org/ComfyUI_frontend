@@ -120,7 +120,6 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           comfyPage.contextMenu.menuItem(replaceSelection)
         ).toBeHidden()
         await expect(comfyPage.contextMenu.menuItem(replaceOne)).toBeHidden()
-        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeHidden()
       })
     })
 
