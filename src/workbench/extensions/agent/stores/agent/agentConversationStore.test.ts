@@ -517,6 +517,61 @@ describe('useAgentConversationStore', () => {
     expect(activeWaitEpisode()).toBe(3)
   })
 
+  it('clears wait episode progress for active and stashed turns when dropTurnsForThread drops their thread', () => {
+    const store = useAgentConversationStore()
+    const snapshot = (turnId: TurnId, serverTurnId: string) => [
+      historyRow(1, 'user', serverTurnId, 'Dropped thread turn', 'u1'),
+      {
+        ...historyRow(2, 'assistant', serverTurnId, '', turnId),
+        content: {},
+        status: 'streaming' as const
+      }
+    ]
+    const waitFrame = (turnId: TurnId) => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: turnId
+      }
+    })
+    const activeWaitEpisode = () => {
+      const assistant = store.entries.find(
+        (entry) => entry.role === 'assistant'
+      )
+      return assistant?.role === 'assistant'
+        ? assistant.waitHint?.episode
+        : undefined
+    }
+
+    store.setThreadId('th')
+    store.startTurn(T2)
+    store.recordUser(T2, 'Background turn on dropped thread')
+    store.ingest(waitFrame(T2))
+    store.ingest(thinking(T2, 'Background work before hydrate'))
+    store.hydrate(snapshot(T2, 'server-turn-bg'))
+    store.stashActiveTurn()
+
+    store.startTurn(T1)
+    store.recordUser(T1, 'Active turn on dropped thread')
+    store.ingest(waitFrame(T1))
+    store.ingest(thinking(T1, 'Active work before drop'))
+
+    store.dropTurnsForThread('th')
+
+    store.hydrate(snapshot(T1, 'server-turn-active'))
+    store.ingest(waitFrame(T1))
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.hydrate(snapshot(T2, 'server-turn-bg'))
+    store.ingest(waitFrame(T2))
+    expect(activeWaitEpisode()).toBe(1)
+  })
+
   it('places no tab link when two live stashes on the thread could have sent it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
