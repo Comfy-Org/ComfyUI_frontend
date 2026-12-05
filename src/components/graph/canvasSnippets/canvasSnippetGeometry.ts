@@ -91,13 +91,14 @@ export function groupScreenBox(
 
 /**
  * Where a snippet card sits: centred over its nodes, where the toolbar
- * composer was, with its bottom `gap` px above the badge so it grows upward.
+ * composer was, with its bottom on `bottom`, the line the badge and the
+ * toolbar sit on, so it grows upward.
  * It never flips below; `overflow` is how far the canvas pans down to make
  * room above. It grows to at most `cap`, then scrolls.
  */
 export function cardPlacement(
   nodes: ScreenBox,
-  badgeTop: number,
+  bottom: number,
   card: { width: number; height: number },
   room: ScreenBox,
   cap: number,
@@ -108,7 +109,6 @@ export function cardPlacement(
     Math.max(centred, room.x + gap),
     room.x + room.width - card.width - gap
   )
-  const bottom = badgeTop - gap
   const above = bottom - room.y - gap
   const height = Math.min(card.height, cap)
   return { x, y: bottom, overflow: Math.max(0, height - above) }

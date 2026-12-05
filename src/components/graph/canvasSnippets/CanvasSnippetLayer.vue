@@ -228,7 +228,7 @@ const open = computed(() => {
   if (!snippet || !point || !nodes) return undefined
   const placement = cardPlacement(
     nodes,
-    point.point.y,
+    nodes.y - BADGE_LIFT,
     { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
     {
       x: canvasLeft.value,

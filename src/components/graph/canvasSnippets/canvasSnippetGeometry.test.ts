@@ -42,13 +42,13 @@ describe('canvas snippet badges', () => {
 
   it.for([
     {
-      name: 'above its nodes, bottom 8px above the badge, when it fits',
-      badgeTop: 400,
+      name: 'above its nodes, bottom on the badge line, when it fits',
+      badgeTop: 392,
       overflow: 0
     },
     {
       name: 'still above, with the overflow the canvas pans, when it does not',
-      badgeTop: 150,
+      badgeTop: 142,
       overflow: 66
     }
   ])('places the card $name', ({ badgeTop, overflow }) => {
@@ -60,7 +60,7 @@ describe('canvas snippet badges', () => {
         { x: 0, y: 0, width: 2000, height: 1000 },
         400
       )
-    ).toEqual({ x: 250, y: badgeTop - 8, overflow })
+    ).toEqual({ x: 250, y: badgeTop, overflow })
   })
 
   it.for([
