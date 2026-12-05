@@ -260,6 +260,8 @@ declare global {
       getInstallId?: () => string
       /** Desktop flashes the taskbar or bounces the dock while this is `true` and its window is unfocused. Absent on Desktop builds predating it. */
       setAttentionNeeded?: (needed: boolean) => void
+      /** Whether the agent may open by itself on this launch. Absent on Desktop builds predating it, which means no. */
+      shouldAutoOpenAgent?: () => boolean
     }
   }
 }
