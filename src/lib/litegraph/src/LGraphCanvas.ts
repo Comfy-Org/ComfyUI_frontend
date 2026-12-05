@@ -132,6 +132,7 @@ import {
   collapseRenamedLinkBadgeStack,
   drawHiddenLinkBadges,
   queryLinkBadgeHitAtPoint,
+  queryOutputBadgeAtPoint,
   requestLinkBadgeStackToggle
 } from './canvas/linkBadges'
 import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
@@ -2956,6 +2957,23 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           originalEvent: e,
           group
         })
+    }
+
+    const badgeOutput = e.shiftKey
+      ? queryOutputBadgeAtPoint(this, e.canvasX, e.canvasY)
+      : undefined
+    const badgeOutputNode = badgeOutput && graph.getNodeById(badgeOutput.nodeId)
+    const badgeOutputSlot =
+      badgeOutput && badgeOutputNode?.outputs[badgeOutput.slot]
+    if (badgeOutputNode && badgeOutputSlot) {
+      linkConnector.moveOutputLink(
+        graph,
+        badgeOutputNode,
+        badgeOutputSlot,
+        badgeOutput.linkIds
+      )
+      this._linkConnectorDrop()
+      return
     }
 
     const target = resolvePointerTarget(this, graph, e, node)

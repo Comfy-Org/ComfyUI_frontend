@@ -1,13 +1,20 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphNode,
+  LinkConnector
+} from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import { getOutputName } from '@/stores/outputNameStore'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+import {
+  createMockCanvasPointerEvent,
+  createMockCanvasRenderingContext2D
+} from '@/utils/__tests__/canvasTestUtils'
 
 import { layoutGraphLinkBadges } from './linkBadgeRenderer'
 import { drawHiddenLinkBadges } from './linkBadges'
@@ -314,4 +321,76 @@ describe('named outputs', () => {
     expect(first.outputs[0].links ?? []).toEqual([])
     expect(events).toEqual(['before', 'after'])
   })
+
+  it.for([
+    {
+      dragged: 'the output slot',
+      links: 'all' as const,
+      origins: ['to', 'to', 'to'],
+      names: [undefined, 'clip_one']
+    },
+    {
+      dragged: 'the name badge',
+      links: [0, 1],
+      origins: ['to', 'to', 'from'],
+      names: [undefined, 'clip_one']
+    },
+    {
+      dragged: 'a labelled link badge',
+      links: [2],
+      origins: ['from', 'from', 'to'],
+      names: ['clip_one', undefined]
+    }
+  ])(
+    'shift-dragging $dragged to another output moves those links and the name they show',
+    ({ links, origins, names }) => {
+      const graph = new LGraph()
+      const from = createTestNode(graph, [], ['CLIP'], 'From')
+      const to = createTestNode(graph, [], ['CLIP'], 'To')
+      to.pos = [0, 400]
+      to.updateArea()
+      const encoders = [0, 1, 2].map((n) =>
+        createTestNode(graph, ['CLIP'], [], `Encode ${n}`)
+      )
+      const host = createHost()
+      setOutputName(host, graph, { nodeId: from.id, slot: 0 }, 'clip_one')
+      for (const encoder of encoders)
+        connectWithHiddenLink(
+          host,
+          graph,
+          { nodeId: from.id, slot: 0 },
+          { nodeId: encoder.id, slot: 0 }
+        )
+      const linkIds = encoders.map((encoder) => {
+        const link = inputLink(graph, encoder.id, 0)
+        assert.exists(link)
+        return link.id
+      })
+      useLinkPresentationStore().patch(graphScopeOf(graph), linkIds[2], {
+        label: 'mine'
+      })
+      const connector = new LinkConnector(() => {})
+
+      connector.moveOutputLink(
+        graph,
+        from,
+        from.outputs[0],
+        links === 'all' ? undefined : links.map((index) => linkIds[index])
+      )
+      connector.dropLinks(
+        graph,
+        createMockCanvasPointerEvent(to.pos[0] + to.size[0] / 2, to.pos[1] + 16)
+      )
+
+      expect(
+        encoders.map((encoder) => {
+          const origin = inputLink(graph, encoder.id, 0)?.origin_id
+          return origin === to.id ? 'to' : origin === from.id ? 'from' : origin
+        })
+      ).toEqual(origins)
+      expect(
+        [from, to].map((node) => getOutputName(graph, node.id, 0))
+      ).toEqual(names)
+    }
+  )
 })

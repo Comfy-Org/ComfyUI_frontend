@@ -6,6 +6,7 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { moveOutputName } from '@/stores/outputNameStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
@@ -26,6 +27,8 @@ import { MovingLinkBase } from './MovingLinkBase'
 
 export class MovingOutputLink extends MovingLinkBase {
   override readonly toType = 'output'
+  /** Whether connecting this link also moves its output's name to the new output. */
+  carriesOutputName = true
 
   readonly node: LGraphNode
   readonly fromSlot: INodeInputSlot
@@ -89,7 +92,14 @@ export class MovingOutputLink extends MovingLinkBase {
       this.link.parentId
     )
     transferLinkPresentation(scope, this.presentation, link?.id)
-    if (link) events.dispatch('output-moved', this)
+    if (!link) return link
+    if (this.carriesOutputName)
+      moveOutputName(
+        graph,
+        { node: this.outputNode, slot: this.outputIndex },
+        { node: outputNode, slot: outputNode.outputs.indexOf(output) }
+      )
+    events.dispatch('output-moved', this)
     return link
   }
 

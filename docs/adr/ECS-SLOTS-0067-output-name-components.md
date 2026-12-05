@@ -30,7 +30,10 @@ graph; its `label` is the text the user typed. Naming an output with a name
 another output of the same type holds rebinds the name, as renaming a KJNodes
 Set node to an existing name does: the holder's hidden links without a label of
 their own move to the newly named output, the holder loses the name, and both
-happen in one undo step. Naming implicitly, by connecting from an unnamed
+happen in one undo step. Shift-dragging links from a named output to another
+output carries the name with them: from the output slot every link and the name
+move; from a nametag only the links under that tag move, and the name moves only
+when the tag shows the output's name rather than links' own labels. Naming implicitly, by connecting from an unnamed
 output, and attaching a copied node keep any existing holder; the new name
 takes the first free `name#n`, the suffix widget identities use. Labels may
 therefore repeat after a copy: badges and the picker show the label, and the

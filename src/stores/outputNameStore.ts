@@ -137,3 +137,15 @@ export function claimOutputNames(
     })
   }
 }
+
+/** Moves an output's name to another output, which takes the first free `#n` when a same-type output already holds it. */
+export function moveOutputName(
+  graph: Pick<LGraph, 'rootGraph' | 'nodes'>,
+  from: { node: LGraphNode; slot: number },
+  to: { node: LGraphNode; slot: number }
+): void {
+  const stored = storedName(graph, from.node, from.slot)
+  if (!stored) return
+  setStoredOutputName(graph, from.node, from.slot, undefined)
+  setStoredOutputName(graph, to.node, to.slot, stored.label)
+}
