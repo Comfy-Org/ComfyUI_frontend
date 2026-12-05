@@ -44,6 +44,7 @@ const i18n = createI18n({
         valueControls: {
           title: 'Value controls',
           setAllFixed: 'Set all to fixed',
+          setTargetedFixed: 'Set targeted to fixed',
           nodeWithId: '{title} #{id}',
           modeFor: 'Control mode for {item}'
         }
@@ -198,6 +199,38 @@ describe('SectionValueControls', () => {
     expect(
       screen.getByRole('button', { name: 'Set all to fixed' })
     ).toBeDisabled()
+  })
+
+  it('sets only the controls the search targets to fixed', async () => {
+    const graph = new LGraph()
+    const sampler = addSeedNode(graph, 'KSampler', 'randomize')
+    const noise = addSeedNode(graph, 'RandomNoise', 'increment')
+    const user = userEvent.setup()
+    renderSection(graph, 'noise')
+
+    expect(
+      screen.queryByRole('button', { name: 'Set all to fixed' })
+    ).toBeNull()
+    await user.click(
+      screen.getByRole('button', { name: 'Set targeted to fixed' })
+    )
+
+    expect([sampler.control.value, noise.control.value]).toEqual([
+      'randomize',
+      'fixed'
+    ])
+  })
+
+  it('offers to set all when the search hides no control', () => {
+    const graph = new LGraph()
+    addSeedNode(graph, 'KSampler', 'randomize')
+    addSeedNode(graph, 'RandomNoise', 'increment')
+
+    renderSection(graph, 'seed')
+
+    expect(
+      screen.getByRole('button', { name: 'Set all to fixed' })
+    ).toBeEnabled()
   })
 
   it('records the fixed modes for undo after setting every control', async () => {
