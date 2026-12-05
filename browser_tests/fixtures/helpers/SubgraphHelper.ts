@@ -1,11 +1,7 @@
-import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { expect } from '@playwright/test'
 import type { ConsoleMessage, Locator, Page } from '@playwright/test'
 
-import type {
-  CanvasPointerEvent,
-  Subgraph
-} from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -106,180 +102,62 @@ export class SubgraphHelper {
     await input.blur()
   }
 
-  /**
-   * Core helper method for interacting with subgraph I/O slots.
-   * Handles both input/output slots and both right-click/double-click actions.
-   *
-   * @param slotType - 'input' or 'output'
-   * @param action - 'rightClick' or 'doubleClick'
-   * @param slotName - Optional specific slot name to target
-   */
-  private async interactWithSubgraphSlot(
-    slotType: 'input' | 'output',
-    action: 'rightClick' | 'doubleClick',
-    slotName?: string
-  ): Promise<void> {
-    const foundSlot = await this.page.evaluate(
-      async (params) => {
-        const { slotType, action, targetSlotName } = params
-        const app = window.app!
-        const currentGraph = app.canvas.graph!
-
-        // Check if we're in a subgraph
-        if (!('inputNode' in currentGraph)) {
-          throw new Error(
-            'Not in a subgraph - this method only works inside subgraphs'
-          )
-        }
-
-        const subgraph = currentGraph
-
-        // Get the appropriate node and slots
-        const node =
-          slotType === 'input' ? subgraph.inputNode : subgraph.outputNode
-        const slots = slotType === 'input' ? subgraph.inputs : subgraph.outputs
-
-        if (slots.length === 0) {
-          throw new Error(`No ${slotType} slots found in subgraph`)
-        }
-
-        // Filter slots based on target name and action type
-        const slotsToTry = targetSlotName
-          ? slots.filter((slot) => slot.name === targetSlotName)
-          : action === 'rightClick'
-            ? slots
-            : [slots[0]] // Right-click tries all, double-click uses first
-
-        if (slotsToTry.length === 0) {
-          throw new Error(
-            targetSlotName
-              ? `${slotType} slot '${targetSlotName}' not found`
-              : `No ${slotType} slots available to try`
-          )
-        }
-
-        type SlotInteractionResult =
-          | (Point2D & { success: true; slotName: string })
-          | { success: false }
-
-        const createCanvasPointerEvent = (
-          canvasX: number,
-          canvasY: number,
-          button: number
-        ): CanvasPointerEvent =>
-          Object.assign(new PointerEvent('pointerdown', { button }), {
-            canvasX,
-            canvasY,
-            deltaX: 0,
-            deltaY: 0,
-            safeOffsetX: 0,
-            safeOffsetY: 0
-          })
-
-        const tryRightClick = (): SlotInteractionResult => {
-          for (const slot of slotsToTry) {
-            const event = createCanvasPointerEvent(
-              slot.pos[0],
-              slot.pos[1],
-              2 // Right mouse button
+  private async portRow(
+    type: 'input' | 'output',
+    name?: string
+  ): Promise<Locator> {
+    const index = await this.page.evaluate(
+      ([type, name]) => {
+        const graph = window.app!.canvas.graph
+        if (!graph || !('inputNode' in graph)) return -1
+        return name === undefined
+          ? 0
+          : graph[`${type}s`].findIndex(
+              (slot) => slot.name === name || slot.label === name
             )
-
-            node.onPointerDown(
-              event,
-              app.canvas.pointer,
-              app.canvas.linkConnector
-            )
-            return {
-              success: true,
-              slotName: slot.name,
-              x: slot.pos[0],
-              y: slot.pos[1]
-            }
-          }
-          return { success: false }
-        }
-
-        const tryDoubleClick = (): SlotInteractionResult => {
-          const slot = slotsToTry[0]
-          const rect = slot.boundingRect
-          const testX = rect[0] + rect[2] / 2 // x + width/2
-          const testY = rect[1] + rect[3] / 2 // y + height/2
-
-          const event = createCanvasPointerEvent(
-            testX,
-            testY,
-            0 // Left mouse button
-          )
-
-          node.onPointerDown(
-            event,
-            app.canvas.pointer,
-            app.canvas.linkConnector
-          )
-
-          // Trigger double-click
-          if (app.canvas.pointer.onDoubleClick) {
-            app.canvas.pointer.onDoubleClick(event)
-          }
-
-          return { success: true, slotName: slot.name, x: testX, y: testY }
-        }
-
-        return action === 'rightClick' ? tryRightClick() : tryDoubleClick()
       },
-      { slotType, action, targetSlotName: slotName }
+      [type, name] as const
     )
-
-    if (!foundSlot.success) {
-      const actionText =
-        action === 'rightClick' ? 'open context menu for' : 'double-click'
-      throw new Error(
-        slotName
-          ? `Could not ${actionText} ${slotType} slot '${slotName}'`
-          : `Could not find any ${slotType} slot to ${actionText}`
+    if (index < 0) throw new Error(`Expected subgraph ${type} ${name}`)
+    const { subgraphIo } = TestIds
+    return this.page
+      .getByTestId(
+        type === 'input' ? subgraphIo.inputPanel : subgraphIo.outputPanel
       )
-    }
-
-    // Wait for the appropriate UI element to appear
-    if (action === 'rightClick') {
-      await this.page.locator('.litemenu-entry').first().waitFor({
-        state: 'visible',
-        timeout: 5000
-      })
-    } else {
-      await this.comfyPage.nextFrame()
-    }
+      .locator(`[data-subgraph-port="${index}"]`)
   }
 
-  /**
-   * Right-clicks on a subgraph input slot to open the context menu.
-   * Must be called when inside a subgraph.
-   *
-   * This method uses the actual slot positions from the subgraph.inputs array,
-   * which contain the correct coordinates for each input slot. These positions
-   * are different from the visual node positions and are specifically where
-   * the slots are rendered on the input node.
-   *
-   * @param inputName Optional name of the specific input slot to target (e.g., 'text').
-   *                  If not provided, tries all available input slots until one works.
-   * @returns Promise that resolves when the context menu appears
-   */
+  private async rightClickPort(
+    type: 'input' | 'output',
+    name?: string
+  ): Promise<void> {
+    const row = await this.portRow(type, name)
+    await row
+      .getByTestId(TestIds.node.slotConnectionDot)
+      .click({ button: 'right' })
+    await expect(this.page.getByRole('menu')).toBeVisible()
+  }
+
+  private async doubleClickPort(
+    type: 'input' | 'output',
+    name?: string
+  ): Promise<void> {
+    const row = await this.portRow(type, name)
+    await row.getByTestId(TestIds.node.slotConnectionDot).dblclick()
+    await expect(
+      this.comfyPage.nodeOps.promptDialogInput,
+      'double-clicking a port opens the rename prompt'
+    ).toBeVisible()
+  }
+
+  /** Right-clicks a subgraph input port in the IO panel to open its context menu. */
   async rightClickInputSlot(inputName?: string): Promise<void> {
-    return this.interactWithSubgraphSlot('input', 'rightClick', inputName)
+    await this.rightClickPort('input', inputName)
   }
 
-  /**
-   * Right-clicks on a subgraph output slot to open the context menu.
-   * Must be called when inside a subgraph.
-   *
-   * Similar to rightClickInputSlot but for output slots.
-   *
-   * @param outputName Optional name of the specific output slot to target.
-   *                   If not provided, tries all available output slots until one works.
-   * @returns Promise that resolves when the context menu appears
-   */
+  /** Right-clicks a subgraph output port in the IO panel to open its context menu. */
   async rightClickOutputSlot(outputName?: string): Promise<void> {
-    return this.interactWithSubgraphSlot('output', 'rightClick', outputName)
+    await this.rightClickPort('output', outputName)
   }
 
   /**
@@ -291,7 +169,7 @@ export class SubgraphHelper {
    * @returns Promise that resolves when the rename dialog appears
    */
   async doubleClickInputSlot(inputName?: string): Promise<void> {
-    return this.interactWithSubgraphSlot('input', 'doubleClick', inputName)
+    return this.doubleClickPort('input', inputName)
   }
 
   /**
@@ -303,7 +181,7 @@ export class SubgraphHelper {
    * @returns Promise that resolves when the rename dialog appears
    */
   async doubleClickOutputSlot(outputName?: string): Promise<void> {
-    return this.interactWithSubgraphSlot('output', 'doubleClick', outputName)
+    return this.doubleClickPort('output', outputName)
   }
 
   /**
@@ -656,8 +534,7 @@ export class SubgraphHelper {
     } else {
       await this.rightClickOutputSlot(slotName)
     }
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Remove Slot')
-    await this.comfyPage.contextMenu.waitForHidden()
+    await this.comfyPage.contextMenu.clickMenuItemExact('Remove Slot')
   }
 
   /** Promoted-widget name order as the subgraph host node exposes it. */

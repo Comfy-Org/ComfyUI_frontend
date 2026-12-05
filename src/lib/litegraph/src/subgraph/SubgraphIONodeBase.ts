@@ -31,11 +31,6 @@ import type {
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
-import {
-  getSlotLinksToHide,
-  hideLinks
-} from '@/lib/litegraph/src/canvas/linkVisibility'
-import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
   attachIoNodeLayout,
@@ -47,7 +42,6 @@ import {
   setNodeSize
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { snapPoint } from '@/lib/litegraph/src/measure'
 import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import type {
@@ -181,12 +175,7 @@ export abstract class SubgraphIONodeBase<
     linkConnector: LinkConnector
   ): void {
     const slot = this.getSlotInPosition(e.canvasX, e.canvasY)
-    if (!slot) return
-    if (e.button === 2) {
-      this.showSlotContextMenu(slot, e)
-      return
-    }
-    if (e.button !== 0) return
+    if (!slot || e.button !== 0) return
 
     if (isBreakLinkClick(e)) {
       pointer.onClick = () => {
@@ -198,7 +187,6 @@ export abstract class SubgraphIONodeBase<
     }
     pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
     pointer.onDragEnd = (eUp) => linkConnector.dropLinks(this.subgraph, eUp)
-    pointer.onDoubleClick = () => this.handleSlotDoubleClick(slot, e)
     pointer.finally = () => linkConnector.reset(true)
   }
 
@@ -275,143 +263,6 @@ export abstract class SubgraphIONodeBase<
         return slot
       }
     }
-  }
-
-  /**
-   * Handles double-click on an IO slot to rename it.
-   * @param slot The slot that was double-clicked.
-   * @param event The event that triggered the double-click.
-   */
-  protected handleSlotDoubleClick(
-    slot: TSlot,
-    event: CanvasPointerEvent
-  ): void {
-    // Only allow renaming non-empty slots
-    if (slot !== this.emptySlot) {
-      this._promptForSlotRename(slot, event)
-    }
-  }
-
-  /**
-   * Shows the context menu for an IO slot.
-   * @param slot The slot to show the context menu for.
-   * @param event The event that triggered the context menu.
-   */
-  protected showSlotContextMenu(slot: TSlot, event: CanvasPointerEvent): void {
-    const options: (IContextMenuValue | null)[] = this._getSlotMenuOptions(slot)
-    if (!(options.length > 0)) return
-
-    new LiteGraph.ContextMenu(options, {
-      event,
-      title: slot.name || 'Subgraph Output',
-      callback: (item: IContextMenuValue) => {
-        this._onSlotMenuAction(item, slot, event)
-      }
-    })
-  }
-
-  /**
-   * Gets the context menu options for an IO slot.
-   * @param slot The slot to get the context menu options for.
-   * @returns The context menu options.
-   */
-  private _getSlotMenuOptions(slot: TSlot): (IContextMenuValue | null)[] {
-    const options: (IContextMenuValue | null)[] = []
-
-    // Disconnect option if slot has connections
-    if (slot !== this.emptySlot && slot.linkIds.length > 0) {
-      options.push({ content: 'Disconnect Links', value: 'disconnect' })
-    }
-
-    const toHide = this._getSlotLinksToHide(slot)
-    if (toHide) options.push({ content: toHide.label, value: 'hide' })
-
-    // Rename slot option (except for the empty slot)
-    if (slot !== this.emptySlot) {
-      options.push({ content: 'Rename Slot', value: 'rename' })
-    }
-
-    if (slot !== this.emptySlot) {
-      options.push(null) // separator
-      options.push({
-        content: 'Remove Slot',
-        value: 'remove',
-        className: 'danger'
-      })
-    }
-
-    return options
-  }
-
-  private _getSlotLinksToHide(slot: TSlot) {
-    if (slot === this.emptySlot) return
-    return getSlotLinksToHide(
-      graphScopeOf(this.subgraph),
-      this.slotDirection,
-      slot.linkIds
-    )
-  }
-
-  /**
-   * Handles the action for an IO slot context menu.
-   * @param selectedItem The item that was selected from the context menu.
-   * @param slot The slot
-   * @param event The event that triggered the context menu.
-   */
-  private _onSlotMenuAction(
-    selectedItem: IContextMenuValue,
-    slot: TSlot,
-    event: CanvasPointerEvent
-  ): void {
-    switch (selectedItem.value) {
-      // Disconnect all links from this output
-      case 'disconnect':
-        slot.disconnect()
-        break
-
-      case 'hide': {
-        const toHide = this._getSlotLinksToHide(slot)
-        if (toHide) {
-          const scope = graphScopeOf(this.subgraph)
-          this.subgraph.canvasAction((c) => hideLinks(c, scope, toHide.linkIds))
-        }
-        break
-      }
-
-      // Remove the slot
-      case 'remove':
-        if (slot !== this.emptySlot) {
-          this.removeSlot(slot)
-        }
-        break
-
-      // Rename the slot
-      case 'rename':
-        if (slot !== this.emptySlot) {
-          this._promptForSlotRename(slot, event)
-        }
-        break
-    }
-
-    this.subgraph.setDirtyCanvas(true, true)
-  }
-
-  /**
-   * Prompts the user to rename a slot.
-   * @param slot The slot to rename.
-   * @param event The event that triggered the rename.
-   */
-  private _promptForSlotRename(slot: TSlot, event: CanvasPointerEvent): void {
-    this.subgraph.canvasAction((c) =>
-      c.prompt(
-        'Slot name',
-        slot.displayName,
-        (newName: string) => {
-          if (newName) this.renameSlot(slot, newName)
-        },
-        event
-      )
-    )
   }
 
   arrange(): void {

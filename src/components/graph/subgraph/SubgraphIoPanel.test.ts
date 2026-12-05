@@ -15,13 +15,17 @@ import {
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
+import { useDialogService } from '@/services/dialogService'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 
 vi.mock(import('@/scripts/app'))
+vi.mock(import('@/services/dialogService'))
 
 const edits: {
   name: string
@@ -221,6 +225,73 @@ describe('subgraph input node ports', () => {
       ).toEqual(expected)
       expect(hostNames(host)).toEqual(expected)
       expect(firstHandle).toHaveFocus()
+    }
+  )
+
+  it('removes the port whose label is right-clicked', async () => {
+    const { host } = await renderInputNode()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByText('second')
+    })
+    await user.click(screen.getByRole('menuitem', { name: 'Remove Slot' }))
+
+    expect(host.inputs.map(({ name }) => name)).toEqual(['first'])
+  })
+
+  it('hides the links of the port whose widget is right-clicked', async () => {
+    const { graph } = await renderInputNode('inputNode', ['first'], ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('node-widget')
+    })
+    await user.click(screen.getByRole('menuitem', { name: 'Hide Links' }))
+
+    const store = useLinkPresentationStore()
+    expect(
+      graph.inputs[0].linkIds.map(
+        (linkId) => store.getPresentation(graphScopeOf(graph), linkId)?.hidden
+      )
+    ).toEqual([true])
+  })
+
+  it.for([
+    {
+      pressed: 'label',
+      widgetInputs: [],
+      target: () => screen.getByText('first'),
+      prompts: 1,
+      expected: ['renamed']
+    },
+    {
+      pressed: 'widget',
+      widgetInputs: ['first'],
+      target: () => screen.getByTestId('node-widget'),
+      prompts: 0,
+      expected: ['first']
+    }
+  ])(
+    'prompts $prompts time(s) to rename when the port $pressed is double-pressed',
+    async ({ widgetInputs, target, prompts, expected }) => {
+      vi.mocked(useDialogService().prompt).mockResolvedValue('renamed')
+      const { graph } = await renderInputNode(
+        'inputNode',
+        ['first'],
+        widgetInputs
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+      vi.advanceTimersByTime(1)
+      await user.dblClick(target())
+
+      expect(useDialogService().prompt).toHaveBeenCalledTimes(prompts)
+      await vi.waitFor(() =>
+        expect(graph.inputs.map((input) => input.displayName)).toEqual(expected)
+      )
     }
   )
 

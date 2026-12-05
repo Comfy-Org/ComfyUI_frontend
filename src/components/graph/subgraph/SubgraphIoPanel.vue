@@ -5,15 +5,23 @@
 >
 import { computedWithControl, useEventListener } from '@vueuse/core'
 import { partition } from 'es-toolkit'
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
   InputValueSource
 } from '@/core/graph/subgraph/resolveInputValueSource'
+import {
+  getSlotLinksToHide,
+  hideLinks
+} from '@/lib/litegraph/src/canvas/linkVisibility'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -29,8 +37,10 @@ import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDra
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -218,6 +228,102 @@ function captureEdits() {
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
+function editPort(edit: (node: SubgraphIONodeBase<Port>) => void) {
+  edit(ioNode)
+  ioNode.subgraph.setDirtyCanvas(true, true)
+  captureEdits()
+}
+
+function linksToHide(port: Port) {
+  return getSlotLinksToHide(
+    graphScopeOf(ioNode.subgraph),
+    ioNode.slotDirection,
+    port.linkIds
+  )
+}
+
+function hidePortLinks(port: Port) {
+  const toHide = linksToHide(port)
+  const { canvas } = canvasStore
+  if (toHide && canvas)
+    hideLinks(canvas, graphScopeOf(ioNode.subgraph), toHide.linkIds)
+}
+
+async function renamePort(port: Port) {
+  const name = await useDialogService().prompt({
+    title: t('g.rename'),
+    message: t('g.enterNewNamePrompt'),
+    defaultValue: port.displayName
+  })
+  if (name) editPort((node) => node.renameSlot(port, name))
+}
+
+function isEditable(port: Port) {
+  return port !== ioNode.emptySlot && !canvasStore.isReadOnly
+}
+
+function portMenu(port: Port): MenuItem[] {
+  if (!isEditable(port)) return []
+  return [
+    {
+      label: t('contextMenu.Disconnect Links'),
+      visible: () => port.linkIds.length > 0,
+      command: () => editPort(() => port.disconnect())
+    },
+    {
+      label: () => linksToHide(port)?.label ?? '',
+      visible: () => !!linksToHide(port),
+      command: () => hidePortLinks(port)
+    },
+    { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
+    { separator: true },
+    {
+      label: t('contextMenu.Remove Slot'),
+      variant: 'destructive',
+      command: () => editPort((node) => node.removeSlot(port))
+    }
+  ]
+}
+
+const menuPort = shallowRef<Port>()
+const portMenuItems = computed(() =>
+  menuPort.value ? portMenu(menuPort.value) : []
+)
+const { menuProps, show: showMenu } = usePointMenu()
+
+let lastPress: { port: Port; event: PointerEvent } | undefined
+
+function isSecondPress(event: PointerEvent, port: Port) {
+  const previous = lastPress
+  lastPress = { port, event }
+  return (
+    previous?.port === port &&
+    event.timeStamp - previous.event.timeStamp <
+      CanvasPointer.doubleClickTime &&
+    Math.hypot(
+      event.clientX - previous.event.clientX,
+      event.clientY - previous.event.clientY
+    ) <= CanvasPointer.maxClickDrift
+  )
+}
+
+async function renameOnDoublePress(event: PointerEvent, port: Port) {
+  const onControl =
+    event.target instanceof Element &&
+    !!event.target.closest('.lg-node-widgets, button')
+  if (event.button !== 0 || onControl || !isEditable(port)) return
+  if (!isSecondPress(event, port)) return
+  lastPress = undefined
+  event.stopPropagation()
+  await renamePort(port)
+}
+
+function openPortMenu(event: MouseEvent, port: Port) {
+  if (!isEditable(port)) return
+  menuPort.value = port
+  showMenu(event)
+}
+
 const { state: linkDrag } = useSlotLinkDragUIState()
 const linkDragSource = computed(() =>
   linkDrag.active
@@ -299,13 +405,12 @@ function stopUnmodifiedKeys(event: KeyboardEvent) {
   }
 }
 
-function forwardUnlessOnButton(event: PointerEvent) {
-  if (
+function forwardToCanvas(event: PointerEvent) {
+  const opensMenu = event.button === 2
+  const onButton =
     event.target instanceof Element &&
-    event.target.closest('button, [role="button"]')
-  )
-    return
-  forwardEventToCanvas(event)
+    !!event.target.closest('button, [role="button"]')
+  if (!opensMenu && !onButton) forwardEventToCanvas(event)
 }
 </script>
 
@@ -328,9 +433,9 @@ function forwardUnlessOnButton(event: PointerEvent) {
     @pointerdown.capture="handlePointerDown"
     @pointermove.capture="handlePointerMove"
     @pointerup.capture="handlePointerUp"
-    @pointerdown="forwardUnlessOnButton"
-    @pointermove="forwardUnlessOnButton"
-    @pointerup="forwardUnlessOnButton"
+    @pointerdown="forwardToCanvas"
+    @pointermove="forwardToCanvas"
+    @pointerup="forwardToCanvas"
     @keydown="stopUnmodifiedKeys"
   >
     <div
@@ -351,6 +456,8 @@ function forwardUnlessOnButton(event: PointerEvent) {
           )
         "
         :style="rowStyle(index)"
+        @contextmenu="openPortMenu($event, row.port)"
+        @pointerdown="renameOnDoublePress($event, row.port)"
       >
         <button
           v-if="row.upstream"
@@ -439,5 +546,6 @@ function forwardUnlessOnButton(event: PointerEvent) {
       :handle="RESIZE_HANDLES[0]"
       @resize="startResize"
     />
+    <Menu v-bind="menuProps" :items="portMenuItems" />
   </div>
 </template>
