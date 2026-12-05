@@ -98,12 +98,7 @@ export function liteAppFiles(options: LiteAppFilesOptions): Plugin {
       order: 'post',
       handler(_html, ctx) {
         if (!ctx.bundle || normalizePath(ctx.filename) !== page) return
-        const files = appFiles(
-          ctx.bundle,
-          entry,
-          startupModules,
-          lazyModules
-        )
+        const files = appFiles(ctx.bundle, entry, startupModules, lazyModules)
         return [
           {
             tag: 'script',

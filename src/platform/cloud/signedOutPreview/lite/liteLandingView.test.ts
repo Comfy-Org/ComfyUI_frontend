@@ -47,7 +47,7 @@ const SHARE = {
   }
 }
 
-function server({ share = 200, session = 401, body = SHARE as unknown } = {}) {
+function server({ share = 200, session = 401, body = SHARE } = {}) {
   return vi.fn<typeof fetch>(async (input) => {
     if (String(input) === '/api/auth/session')
       return new Response('{}', { status: session })

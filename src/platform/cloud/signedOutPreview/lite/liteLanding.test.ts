@@ -67,7 +67,7 @@ function body({
     [114, 'image'],
     [105, 'prompt']
   ] as unknown[],
-  id = GRAPH_ID as string | undefined
+  id = GRAPH_ID
 } = {}) {
   return {
     share_id: 'share1',

@@ -178,7 +178,10 @@ describe('appFiles', () => {
       startup: [],
       lazy: ['/repo/src/Missing.vue']
     }
-  ])('fails the build when no chunk holds $name', ({ entry, startup, lazy }) => {
-    expect(() => appFiles(BUNDLE, entry, startup, lazy)).toThrow()
-  })
+  ])(
+    'fails the build when no chunk holds $name',
+    ({ entry, startup, lazy }) => {
+      expect(() => appFiles(BUNDLE, entry, startup, lazy)).toThrow()
+    }
+  )
 })
