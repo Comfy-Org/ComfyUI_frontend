@@ -1,0 +1,83 @@
+---
+name: delete-comment
+description: Purges code comments from a part of the codebase under the no-comments policy, classifying each as tautology, excuse, stale, or decision record, filing issues for excuses and moving decisions into ADRs. Use for /delete-comment, when shrinking the comfy/no-comments suppression baseline, or when asked to delete the comments in an area.
+---
+
+# Delete comments
+
+Comments are not allowed in this repository except machine instructions with
+no prose after them (`oxlint-disable-next-line`, `@ts-expect-error`,
+`fallow-ignore-next-line`, `@vitest-environment`, `@deprecated`, `/*!` licence
+notices; the full list is `MACHINE_INSTRUCTIONS` in
+`tools/oxlint-plugins/noComments.ts`). `comfy/no-comments` (oxlint) and
+`template-comments/no-template-comments` (ESLint) enforce it. The comments
+that remain are counted in `oxlint-suppressions.json`; this procedure shrinks
+that baseline.
+
+## 1. List the comments in scope
+
+```sh
+pnpm exec tsx scripts/comment-purge.ts list <path>... > /tmp/comments.tsv
+```
+
+Each row is `file<TAB>line<TAB>"comment text"`. Pass directories or files.
+Generated files are skipped.
+
+## 2. Classify every comment
+
+Read each comment with the code around it. For a scope above a few hundred
+comments, split it by directory and give each part to a subagent with this
+section and the list as its brief; tell it to read only, and to return one
+row per comment plus its issue and ADR drafts.
+
+| Category        | Meaning                                                                                                                                                          | Action                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Tautology       | Repeats what the code, a name, a type, a test title or an assertion already says; step narration; section dividers; JSDoc paraphrasing a signature               | Delete                                              |
+| Excuse          | Lets a hacky, temporary or fragile implementation get by: workarounds, TODO/FIXME, "for now", suppression reasons, casts, sleeps, swallowed errors, legacy shims | Delete, and file an issue to fix the implementation |
+| Stale           | Refers to code, behaviour, files or plans that no longer exist; commented-out code                                                                               | Delete                                              |
+| Decision record | An important, non-obvious decision a maintainer cannot read off the code: an invariant, an external constraint, why one approach beat a plausible alternative    | Delete, and move it into an ADR                     |
+
+Prefer excuse over decision when the code it defends is a shortcut someone
+should fix. Prefer decision over tautology only when the reason cannot be
+recovered from the code.
+
+- **Issues.** Group excuses that one fix resolves. File them in Linear team
+  FRONT as sub-issues of FRONT-4624, state Backlog, labels `tech-debt` and
+  `Comfy-Org/ComfyUI_frontend`. Quote the comment that admitted the hack,
+  since it will no longer exist, and name files and symbols, not line numbers.
+- **ADRs.** First look in `docs/adr/` for an ADR that already owns the
+  subsystem and extend it. Otherwise follow the ADR rules in the root
+  `AGENTS.md` and run `pnpm adr:check`.
+- **Attribution.** A comment that credits copied third-party code moves to
+  `THIRD_PARTY_NOTICES.md`. A licence text that must ship with the code
+  stays as a `/*!` comment.
+
+## 3. Delete
+
+```sh
+pnpm exec tsx scripts/comment-purge.ts delete <path>...
+git diff --name-only | xargs pnpm exec oxfmt --write
+pnpm exec oxlint --prune-suppressions
+```
+
+The script deletes every reported comment and keeps the directive of a
+machine instruction while dropping its prose. It covers script comments only, Vue
+`<script>` blocks included. For template comments, run
+`pnpm exec eslint --rule '{"template-comments/no-template-comments":"error"}' <vue files>`
+and delete each `<!-- -->` and template-binding comment it reports by hand. Then run `pnpm lint:unstaged:fix`,
+the typecheck that covers the paths, and the unit tests for the paths.
+
+Two lint rules read comments and fail once they are gone:
+
+- `no-empty` reports a block that only held a comment. Restructure the code;
+  for an empty `catch`, file an issue (swallowed errors are excuses) and let
+  `oxlint --suppress-all` record it, then check that the suppressions diff only
+  adds `no-empty` entries.
+- `no-fallthrough` reads `// falls through`; that exact text is a machine
+  instruction and is kept.
+
+## 4. Report
+
+Give the count per category, the issues filed, the ADRs written or extended,
+the lines removed (`git diff --shortstat`), and how many comments remain in
+`oxlint-suppressions.json` under `comfy/no-comments`.
