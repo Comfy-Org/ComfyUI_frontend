@@ -6,6 +6,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import Video from '@/components/common/Video.vue'
+import CreditBadge from '@/components/node/CreditBadge.vue'
 import Button from '@/components/ui/button/Button.vue'
 import DialogTitle from '@/components/ui/dialog/DialogTitle.vue'
 import { applyDarkPaletteTheme } from '@/utils/colorPaletteTheme'
@@ -117,6 +118,11 @@ onMounted(() => {
           )
         "
       >
+        <CreditBadge
+          data-testid="agent-consent-paid-badge"
+          class="w-fit text-foreground"
+          :text="$t('agent.consent.paidBadge')"
+        />
         <DialogTitle :class="cn('my-0 text-2xl/7.5', layoutClasses.heading)">
           {{ title }}
         </DialogTitle>
