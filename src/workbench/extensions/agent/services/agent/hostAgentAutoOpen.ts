@@ -2,7 +2,12 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 
-/** Desktop decides when the agent opens by itself; without its yes, it never does. */
+/**
+ * Desktop decides when the agent opens by itself; without its yes, it never
+ * does. Covers the activation-visit panel open and the startup consent card.
+ * Restoring a panel the user left open last session is not an automatic open
+ * and is not gated here.
+ */
 export function hostAllowsAgentAutoOpen(): boolean {
   if (isCloud) return true
   const bridge = window.__comfyDesktop2
