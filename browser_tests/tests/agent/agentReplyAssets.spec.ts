@@ -218,7 +218,9 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
         exact: true
       })
       await expect(gallery).toBeVisible()
-      await expect(gallery.getByRole('img', { name: 'available.png' })).toBeVisible()
+      await expect(
+        gallery.getByRole('img', { name: 'available.png' })
+      ).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(gallery).toBeHidden()
     })
@@ -235,5 +237,4 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
       ).toBeVisible()
     })
   })
-
 })
