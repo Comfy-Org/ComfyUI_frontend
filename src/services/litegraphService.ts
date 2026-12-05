@@ -49,6 +49,7 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import { markFrontendDrawHook } from '@/renderer/extensions/vueNodes/utils/nodeDrawHooks'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
@@ -968,7 +969,10 @@ export const useLitegraphService = () => {
         'node.setSizeForImage is deprecated. Now it has no effect. Please remove the call to it.'
       )
     }
-    node.prototype.onDrawBackground = function () {
+    node.prototype.onDrawBackground = markFrontendDrawHook(function (
+      this: LGraphNode
+    ) {
+      if (LiteGraph.vueNodesMode) return
       updatePreviews(this)
 
       if (this instanceof SubgraphNode) {
@@ -979,7 +983,7 @@ export const useLitegraphService = () => {
           })
         }
       }
-    }
+    })
   }
 
   function addNodeKeyHandler(node: typeof LGraphNode) {
