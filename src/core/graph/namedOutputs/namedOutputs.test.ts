@@ -27,6 +27,7 @@ import {
 import { getSlotLinkOptions } from './namedOutputMenu'
 import {
   connectWithHiddenLink,
+  convertOutputsToNamedLinks,
   getOutputLabels,
   isUnboundGetter,
   removeOutputName,
@@ -400,6 +401,58 @@ describe('named outputs', () => {
     expect(
       getOutputLabels(reloaded, { node: reloaded.nodes[0], slot: 0 })
     ).toEqual([])
+  })
+
+  it('converts the links of the given nodes to getters of their outputs, naming unnamed outputs after the slot, in one undo step', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL', 'CLIP'])
+    const other = createTestNode(graph, [], ['MODEL'])
+    const targets = Array.from({ length: 4 }, () =>
+      createTestNode(graph, ['MODEL', 'CLIP'])
+    )
+    const scope = graphScopeOf(graph)
+    const store = useLinkPresentationStore()
+    source.connect(0, targets[0], 0)
+    setOutputName(createHost(), graph, { node: source, slot: 1 }, 'text')
+    connectWithHiddenLink(
+      createHost(),
+      graph,
+      { node: source, slot: 1 },
+      { node: targets[1], slot: 1 },
+      'text'
+    )
+    source.connect(1, targets[2], 1)
+    other.connect(0, targets[3], 0)
+    const events: string[] = []
+
+    expect(
+      convertOutputsToNamedLinks(createHost(events), graph, [source])
+    ).toBe(true)
+
+    const presentationInto = (index: number, slot: number) => {
+      const link = inputLink(graph, targets[index].id, slot)
+      assert.exists(link)
+      return store.getPresentation(scope, link.id)
+    }
+    expect([
+      presentationInto(0, 0),
+      presentationInto(1, 1),
+      presentationInto(2, 1),
+      presentationInto(3, 0)
+    ]).toEqual([
+      { hidden: true, label: 'output_0' },
+      { hidden: true, label: 'text' },
+      { hidden: true, label: 'text' },
+      undefined
+    ])
+    expect(getOutputLabels(graph, { node: source, slot: 0 })).toEqual([
+      'output_0'
+    ])
+    expect(getOutputLabels(graph, { node: other, slot: 0 })).toEqual([])
+    expect(events).toEqual(['before', 'after'])
+    expect(
+      convertOutputsToNamedLinks(createHost(), graph, [source, targets[0]])
+    ).toBe(false)
   })
 
   it('rebinds a name taken by another same-type output, moving its named links in one undo step', () => {

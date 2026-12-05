@@ -755,6 +755,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     ]
   },
   {
+    id: 'Comfy.Canvas.RevealHiddenLinks',
+    name: 'Show hidden links on canvas',
+    type: 'hidden',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.Node.AutoSnapLinkToSlot',
     category: ['LiteGraph', 'Node', 'AutoSnapLinkToSlot'],
     name: 'Auto snap link to node slot',

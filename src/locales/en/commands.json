@@ -98,6 +98,9 @@
   "Comfy_Canvas_ToggleLock": {
     "label": "Canvas Toggle Lock"
   },
+  "Comfy_Canvas_ToggleHiddenLinksReveal": {
+    "label": "Canvas Toggle Hidden Links Reveal"
+  },
   "Comfy_Canvas_ToggleMinimap": {
     "label": "Canvas Toggle Minimap"
   },
@@ -109,6 +112,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "Collapse/Expand Selected Nodes"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Convert Outputs of Selected Nodes to Named Links"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Links": {
     "label": "Hide/Show Links on Selected Nodes"

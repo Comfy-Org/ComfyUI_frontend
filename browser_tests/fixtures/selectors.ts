@@ -41,6 +41,7 @@ export const TestIds = {
     minimapViewport: 'minimap-viewport',
     minimapInteractionOverlay: 'minimap-interaction-overlay',
     toggleLinkVisibilityButton: 'toggle-link-visibility-button',
+    toggleHiddenLinksRevealButton: 'toggle-hidden-links-reveal-button',
     zoomControlsButton: 'zoom-controls-button',
     zoomInAction: 'zoom-in-action',
     zoomOutAction: 'zoom-out-action',

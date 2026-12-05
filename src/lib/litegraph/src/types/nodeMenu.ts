@@ -34,6 +34,7 @@ export const NODE_MENU_SECTIONS = {
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'frameNodes',
     'align',
     'distribute',

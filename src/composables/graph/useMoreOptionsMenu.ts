@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getSlotLinkOptions } from '@/core/graph/namedOutputs/namedOutputMenu'
+import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useDialogService } from '@/services/dialogService'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
@@ -219,6 +220,24 @@ export function useMoreOptionsMenu() {
         hasMultipleSelection: hasMultipleNodes.value
       })
     )
+    const { canvas } = canvasStore
+    const graph = canvasStore.currentGraph
+    if (
+      !groupContext &&
+      canvas &&
+      graph &&
+      selectedNodes.value.some((selected) =>
+        selected.outputs.some((output) => output.links?.length)
+      )
+    ) {
+      options.push({
+        id: 'convertToNamedLinks',
+        label: t('contextMenu.Convert to Named Links'),
+        icon: 'icon-[lucide--tag]',
+        action: () =>
+          convertOutputsToNamedLinks(canvas, graph, selectedNodes.value)
+      })
+    }
     if (hasMultipleNodes.value) {
       options.push(...getMultipleNodesOptions())
       options.push(...getAlignmentOptions(node))

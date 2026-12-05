@@ -3,6 +3,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/linkVisibilityFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
 
 const [loaderOne, loaderTwo, loaderThree] = [1, 2, 3].map(toNodeId)
 const [encodeOne, encodeTwo, encodeThree, encodeFour] = [4, 5, 6, 7].map(
@@ -341,3 +342,49 @@ for (const { renderer, tag } of [
     })
   })
 }
+
+test(
+  "converts a node's outputs to named links and shows every hidden link from the canvas toolbar",
+  { tag: ['@canvas', '@vue-nodes'] },
+  async ({ comfyPage, linkVisibility }) => {
+    await comfyPage.workflow.loadWorkflow('links/named_outputs')
+    await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
+
+    await test.step("Convert to Named Links hides the node's links as getters of its named outputs", async () => {
+      await comfyPage.contextMenu
+        .openForVueNode(
+          comfyPage.vueNodes
+            .getNodeLocator(String(loaderOne))
+            .getByTestId('node-title')
+        )
+        .then((menu) => menu.clickMenuItemExact('Convert to Named Links'))
+      await expect
+        .poll(() => linkVisibility.getLinkInto(encodeOne, 'clip'))
+        .toEqual({
+          originId: String(loaderOne),
+          originSlot: clipSlot,
+          presentation: { hidden: true, label: 'CLIP' }
+        })
+      await expect
+        .poll(() => linkVisibility.getOutputNames(loaderOne))
+        .toEqual({ CLIP: [{ name: 'CLIP', label: 'CLIP' }] })
+      await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+    })
+
+    await test.step('Show Hidden Links on the canvas toolbar shows them without changing the workflow', async () => {
+      await comfyPage.settings.setSetting('Comfy.Graph.CanvasMenu', true)
+      const reveal = comfyPage.page.getByTestId(
+        TestIds.canvas.toggleHiddenLinksRevealButton
+      )
+      await reveal.click()
+      await expect(reveal).toHaveAttribute('aria-pressed', 'true')
+      await expect(reveal).toHaveAccessibleName('Stop Showing Hidden Links')
+      await expect
+        .poll(() => linkVisibility.getLinkInto(encodeOne, 'clip'))
+        .toMatchObject({ presentation: { hidden: true, label: 'CLIP' } })
+      await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+      await reveal.click()
+      await expect(reveal).toHaveAttribute('aria-pressed', 'false')
+    })
+  }
+)

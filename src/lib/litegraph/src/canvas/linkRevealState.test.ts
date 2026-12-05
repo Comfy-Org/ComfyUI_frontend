@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
@@ -7,6 +7,7 @@ import {
   clearRevealedLinks,
   clearRootLinkReveals,
   isLinkRevealed,
+  setAllHiddenLinksRevealed,
   setRevealedLinks
 } from './linkRevealState'
 
@@ -71,5 +72,16 @@ describe('linkRevealState', () => {
 
     expect(clearRevealedLinks(previousOwner)).toBe(false)
     expect(isLinkRevealed(ROOT_A, toLinkId(4))).toBe(true)
+  })
+
+  it('reveals every link of every workflow while all hidden links are shown', () => {
+    setAllHiddenLinksRevealed(true)
+    onTestFinished(() => setAllHiddenLinksRevealed(false))
+
+    expect(isLinkRevealed(ROOT_A, toLinkId(3))).toBe(true)
+    expect(isLinkRevealed(ROOT_B, toLinkId(9))).toBe(true)
+
+    setAllHiddenLinksRevealed(false)
+    expect(isLinkRevealed(ROOT_A, toLinkId(3))).toBe(false)
   })
 })

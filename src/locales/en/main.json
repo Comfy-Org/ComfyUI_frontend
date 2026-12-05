@@ -809,6 +809,7 @@
     "Unpack Subgraph": "Unpack Subgraph",
     "Edit Subgraph Widgets": "Edit Subgraph Widgets",
     "Convert to Subgraph": "Convert to Subgraph",
+    "Convert to Named Links": "Convert to Named Links",
     "Align Selected To": "Align Selected To",
     "Distribute Nodes": "Distribute Nodes",
     "Remove Bypass": "Remove Bypass",
@@ -1449,7 +1450,9 @@
     "focusMode": "Focus Mode",
     "hideLinks": "Hide Links",
     "showLinks": "Show Links",
-    "toggleLinkVisibility": "Toggle Link Visibility"
+    "toggleLinkVisibility": "Toggle Link Visibility",
+    "showHiddenLinks": "Show Hidden Links",
+    "stopShowingHiddenLinks": "Stop Showing Hidden Links"
   },
   "zoomControls": {
     "label": "Zoom Controls",
@@ -1784,12 +1787,14 @@
     "Select All": "Select All",
     "Show Selected Links": "Show Selected Links",
     "Node Links": "Node Links",
+    "Hidden Links": "Hidden Links",
     "Canvas Toggle Lock": "Canvas Toggle Lock",
     "Minimap": "Minimap",
     "Pin/Unpin Selected Items": "Pin/Unpin Selected Items",
     "Bypass/Unbypass Selected Nodes": "Bypass/Unbypass Selected Nodes",
     "Collapse/Expand Selected Nodes": "Collapse/Expand Selected Nodes",
     "Hide/Show Links on Selected Nodes": "Hide/Show Links on Selected Nodes",
+    "Convert Outputs of Selected Nodes to Named Links": "Convert Outputs of Selected Nodes to Named Links",
     "Mute/Unmute Selected Nodes": "Mute/Unmute Selected Nodes",
     "Pin/Unpin Selected Nodes": "Pin/Unpin Selected Nodes",
     "Unlock Canvas": "Unlock Canvas",

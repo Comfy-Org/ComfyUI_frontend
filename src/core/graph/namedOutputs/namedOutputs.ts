@@ -9,6 +9,7 @@ import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import { uniqueName } from '@comfyorg/graph-model/widgetId'
 
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { startLinkHideTransitions } from '@/lib/litegraph/src/canvas/linkHideTransition'
 import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
@@ -386,4 +387,36 @@ export function renameNamedLinks(
       if (label) addName(graph, output, label)
     }
   })
+}
+
+/** Hides every link from the nodes' outputs as a getter of its output's name, naming unnamed outputs after their slot, as one undo step. */
+export function convertOutputsToNamedLinks(
+  host: LinkMutationHost,
+  graph: LGraph,
+  nodes: readonly LGraphNode[]
+): boolean {
+  const scope = graphScopeOf(graph)
+  const store = useLinkPresentationStore()
+  const outputs = nodes.flatMap((node) =>
+    node.outputs.flatMap((_, slot) => {
+      const links = outputLinks(graph, node.id, slot).filter(
+        (link) => !labelOf(store.getPresentation(scope, link.id))
+      )
+      return links.length ? [{ node, slot, links }] : []
+    })
+  )
+  if (!outputs.length) return false
+  mutateLink(host, () => {
+    const newlyHidden = outputs.flatMap(({ links, ...output }) => {
+      const label = defaultOutputLabel(graph, output)
+      addName(graph, output, label)
+      return links.flatMap((link) => {
+        const wasHidden = store.getPresentation(scope, link.id)?.hidden
+        store.patch(scope, link.id, { hidden: true, label })
+        return wasHidden ? [] : [link.id]
+      })
+    })
+    startLinkHideTransitions(scope.rootGraphId, newlyHidden, performance.now())
+  })
+  return true
 }

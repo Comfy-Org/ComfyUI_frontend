@@ -13,6 +13,7 @@ import {
   DEFAULT_LIGHT_THEME_PRESET
 } from '@comfyorg/theme-core/builtInThemePresets'
 
+import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
@@ -444,6 +445,21 @@ export function useCoreCommands(): ComfyCommand[] {
         useSettingStore().get('Comfy.LinkRenderMode') !== LiteGraph.HIDDEN_LINK
     },
     {
+      id: 'Comfy.Canvas.ToggleHiddenLinksReveal',
+      icon: 'icon-[lucide--scan-eye]',
+      label: 'Canvas Toggle Hidden Links Reveal',
+      menubarLabel: 'Hidden Links',
+      versionAdded: '1.62.0',
+      function: async () => {
+        const settingStore = useSettingStore()
+        await settingStore.set(
+          'Comfy.Canvas.RevealHiddenLinks',
+          !settingStore.get('Comfy.Canvas.RevealHiddenLinks')
+        )
+      },
+      active: () => useSettingStore().get('Comfy.Canvas.RevealHiddenLinks')
+    },
+    {
       id: 'Comfy.Canvas.ToggleMinimap',
       icon: 'icon-[lucide--map]',
       label: 'Canvas Toggle Minimap',
@@ -545,6 +561,22 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         toggleNodeLinks(useApp().canvas, getSelectedNodesShallow())
+      }
+    },
+    {
+      id: 'Comfy.Canvas.SelectedNodes.ConvertOutputsToNamedLinks',
+      icon: 'icon-[lucide--tag]',
+      label: 'Convert Outputs of Selected Nodes to Named Links',
+      versionAdded: '1.62.0',
+      mutatesGraph: true,
+      function: () => {
+        const { canvas } = useApp()
+        if (canvas.graph)
+          convertOutputsToNamedLinks(
+            canvas,
+            canvas.graph,
+            getSelectedNodesShallow()
+          )
       }
     },
     {
