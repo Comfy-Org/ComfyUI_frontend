@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ReplyVisualAsset } from '@/workbench/extensions/agent/utils/replyAssets'
@@ -76,8 +77,10 @@ function clearPreviewingUnlessLooping(event: Event): void {
 </script>
 
 <template>
-  <button
+  <Button
     type="button"
+    variant="textonly"
+    size="unset"
     :aria-label="label"
     :disabled="loadFailed"
     :class="
@@ -164,5 +167,5 @@ function clearPreviewingUnlessLooping(event: Event): void {
         <i aria-hidden="true" class="icon-[lucide--play] fill-current" />
       </span>
     </span>
-  </button>
+  </Button>
 </template>
