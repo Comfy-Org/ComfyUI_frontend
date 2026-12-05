@@ -38,11 +38,6 @@ function convertInOneUndoStep(graph: LGraph, nodes: readonly LGraphNode[]) {
     reportRepair({
       namespace: 'primitiveConversion',
       changed: converted.length,
-      changedMessage: t(
-        'primitiveConversion.converted',
-        { count: converted.length },
-        converted.length
-      ),
       unchanged
     })
   } finally {

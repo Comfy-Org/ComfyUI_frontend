@@ -230,8 +230,8 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
 }
 
 /**
- * Plans one rewrite per chain of the rule's nodes reachable from `nodes`: each chain of two or more
- * becomes a single target node whose expression combines them. Lists the nodes it cannot fold, with the reason.
+ * Plans one rewrite per chain of the rule's nodes reachable from `nodes`: each chain, or node on its own,
+ * becomes a single target node whose expression combines it. Lists the nodes it cannot fold, with the reason.
  */
 export function planExpressionFold(
   graph: LGraph,
@@ -249,9 +249,8 @@ export function planExpressionFold(
   }
   for (const root of roots) {
     const planned = folder.rewriteFrom(root)
-    if (!planned.ok) plan.skipped.push({ node: root, reason: planned.reason })
-    else if (planned.rewrite.remove.length > 1)
-      plan.rewrites.push(planned.rewrite)
+    if (planned.ok) plan.rewrites.push(planned.rewrite)
+    else plan.skipped.push({ node: root, reason: planned.reason })
   }
   return plan
 }
