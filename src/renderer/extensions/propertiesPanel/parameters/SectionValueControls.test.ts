@@ -27,6 +27,7 @@ vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
+  escapeParameter: true,
   messages: {
     en: {
       g: {
@@ -89,6 +90,22 @@ describe('SectionValueControls', () => {
       'Control mode for seed (KSampler)',
       'Control mode for seed (RandomNoise)'
     ])
+  })
+
+  it('names a row by its node title as written', () => {
+    const graph = new LGraph()
+    addSeedNode(graph, 'Up & down', 'randomize')
+
+    renderSection(graph)
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Control mode for seed (Up & down)'
+      })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Locate seed (Up & down)' })
+    ).toBeVisible()
   })
 
   it('renders nothing when the graph has no controls', () => {

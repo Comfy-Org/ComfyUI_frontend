@@ -123,9 +123,11 @@ async function locate(targetId: WidgetId) {
             class="shrink-0 hover:text-foreground"
             :title="t('rightSidePanel.locateNode')"
             :aria-label="
-              t('rightSidePanel.locateNodeFor', {
-                item: `${row.label} (${row.nodeTitle})`
-              })
+              t(
+                'rightSidePanel.locateNodeFor',
+                { item: `${row.label} (${row.nodeTitle})` },
+                { escapeParameter: false }
+              )
             "
             @click="locate(row.targetId)"
           >
@@ -135,9 +137,11 @@ async function locate(targetId: WidgetId) {
             :model-value="row.mode"
             :options="row.modeOptions"
             :label="
-              t('rightSidePanel.valueControls.modeFor', {
-                item: `${row.label} (${row.nodeTitle})`
-              })
+              t(
+                'rightSidePanel.valueControls.modeFor',
+                { item: `${row.label} (${row.nodeTitle})` },
+                { escapeParameter: false }
+              )
             "
             :class="cn(WidgetInputBaseClass, 'col-span-full w-full text-xs')"
             size="md"
