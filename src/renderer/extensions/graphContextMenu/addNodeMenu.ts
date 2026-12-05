@@ -34,7 +34,7 @@ function addNodeAt(
   if (!graph) return
   graph.beforeChange()
   try {
-    const node = LiteGraph.createNode(type)
+    const node = LiteGraph.createNode(type, undefined, { targetGraph: graph })
     if (node) {
       node.pos = [event.canvasX, event.canvasY]
       graph.add(node)

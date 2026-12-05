@@ -6923,7 +6923,146 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('reports a retired recovery outcome only once across repeated polls', async () => {
+  it('records an outcome when recovery redraws a card the socket had delivered', async () => {
+    vi.useFakeTimers()
+    try {
+      let parked = false
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          parked ? parkedRow() : unparkedRow()
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(approvalParts(session)).toHaveLength(0)
+
+      parked = true
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(approvalParts(session)).toHaveLength(1)
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryAttempted
+      ).toHaveBeenCalledOnce()
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored'
+      })
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records the outcome when the panel closes before the delayed recovery report', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = parkedOnApprovalRest()
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session)).toHaveLength(1)
+      session.stop()
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored'
+      })
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // A hydrated turn renders under its user-row turn id but is addressed on
+  // the wire by its assistant row id. If the turn settles during the
+  // late-frame wait, a fresh lookup can only find the wire id, so the
+  // outcome must keep the id its attempt was reported under.
+  it.for(['grace elapses', 'panel closes'] as const)(
+    'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
+    async (ending) => {
+      vi.useFakeTimers()
+      try {
+        const assistantRow = (
+          pendingAsk?: NonNullable<AgentMessages[number]['pending_ask']>
+        ): AgentMessages[number] => ({
+          ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
+          content: {},
+          status: 'streaming',
+          ...(pendingAsk === undefined ? {} : { pending_ask: pendingAsk })
+        })
+        const getMessages = vi
+          .fn<() => Promise<AgentMessages>>()
+          .mockResolvedValueOnce([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow()
+          ])
+          .mockResolvedValue([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow({ ...PARKED_ASK, message_id: 'row-h' })
+          ])
+        const { source, emit, status } = fakeEvents()
+        localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+        const session = useAgentSession({
+          rest: fakeRest({ getMessages }),
+          events: source
+        })
+        session.start()
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session)).toHaveLength(1)
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryAttempted
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate'
+        })
+
+        emit(done('row-h'))
+        if (ending === 'panel closes') session.stop()
+        await vi.advanceTimersByTimeAsync(2_001)
+
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryOutcome
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate',
+          outcome: 'restored'
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('reports a skipped retired ask once, apart from attempts and outcomes', async () => {
     vi.useFakeTimers()
     try {
       const rest = parkedOnApprovalRest()
@@ -6943,13 +7082,19 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoverySkipped
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'retired'
+        reason: 'retired'
       })
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryAttempted
+      ).not.toHaveBeenCalled()
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome
+      ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }
@@ -8298,9 +8443,53 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('hello')
 
     expect(vi.mocked(postMessage).mock.calls[0][1]).not.toHaveProperty('draft')
-    expect(adopted).toHaveBeenCalledWith('wf-1', undefined, null)
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-1',
+      undefined,
+      null,
+      undefined,
+      expect.any(String)
+    )
     expect(session.boundWorkflowId.value).toBe('wf-1')
   })
+
+  it.for(['foreground', 'background'] as const)(
+    'adopts without a result turn when a %s send was stopped before acceptance',
+    async (placement) => {
+      let accept: (ack: AgentTurnAccepted) => void = () => undefined
+      const accepted = new Promise<AgentTurnAccepted>((resolve) => {
+        accept = resolve
+      })
+      const rest = fakeRest({ postMessage: vi.fn(() => accepted) })
+      const { source } = fakeEvents()
+      const adopted = vi.fn()
+      const session = useAgentSession({
+        rest,
+        events: source,
+        workflow: { current: () => undefined, adopted }
+      })
+      session.start()
+
+      const sent = session.sendMessage('hello')
+      await session.stopTurn('button')
+      if (placement === 'background') session.newChat()
+      accept({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+      await sent
+
+      expect(adopted).toHaveBeenCalledExactlyOnceWith(
+        'wf-1',
+        undefined,
+        null,
+        placement === 'background' ? 'th-1' : undefined,
+        undefined
+      )
+      session.stop()
+    }
+  )
 
   it('(h5) a workflow.draft() snapshot is forwarded on the turn (PM-813/ecw-128)', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
@@ -8553,6 +8742,162 @@ describe('useAgentSession (v1 composition root)', () => {
       thread_id: null,
       client_session_id: expect.any(String)
     })
+  })
+
+  it('allows the same open tab instance to transition to a new workflow id discovered during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 't-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-new'
+    }))
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted,
+        prepare: async () => {
+          context = {
+            id: 'wf-new',
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'continue after rename',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-new-id'
+    )
+
+    expect(sent).toBe(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage.mock.calls[0][1]).toMatchObject({ workflowId: 'wf-new' })
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-new',
+      expect.objectContaining({
+        id: 'wf-new',
+        tabPath: 'workflows/renamed.json',
+        tabInstanceId: 'tab-1'
+      }),
+      null,
+      undefined,
+      expect.any(String)
+    )
+  })
+
+  it('still refuses when the same open tab instance loses its workflow id during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted: vi.fn(),
+        prepare: async () => {
+          context = {
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'lost id during prepare',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-lost-id'
+    )
+
+    expect(sent).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'target_unavailable',
+          message: 'This workflow target is no longer available.'
+        }
+      }
+    })
+  })
+
+  it('resolves the accepted background tab workflow id against the tab live path when renamed mid-post', async () => {
+    let livePath = 'workflows/Unsaved Workflow.json'
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const onBackgroundTurnAccepted = vi.fn()
+    const bindingStore = useAgentWorkflowTabBindingStore()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: vi.fn(
+          () =>
+            new Promise<AgentTurnAccepted>((resolve) => {
+              resolvePost = resolve
+            })
+        )
+      }),
+      events: fakeEvents().source,
+      onBackgroundTurnAccepted,
+      workflow: {
+        current: () => ({
+          tabPath: livePath,
+          tabInstanceId: 'tab-rename-mid-post',
+          canMint: true
+        }),
+        adopted: (workflowId) => {
+          bindingStore.bind(workflowId, livePath)
+        },
+        liveTabPath: () => livePath,
+        hasTab: () => true
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage('start on unsaved')
+    await vi.waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+    session.newChat(undefined, 'blank-other')
+    livePath = 'workflows/Renamed Mid Post.json'
+    resolvePost({
+      thread_id: 'th-bg-rename',
+      message_id: 'msg-bg-rename',
+      workflow_id: 'wf-minted-bg'
+    })
+
+    await sending
+    expect(bindingStore.tabPathFor('wf-minted-bg')).toBe(
+      'workflows/Renamed Mid Post.json'
+    )
+    expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        thread_id: 'th-bg-rename',
+        workflow_id: 'wf-minted-bg'
+      }),
+      'start on unsaved',
+      'wf-minted-bg',
+      expect.any(String)
+    )
   })
 
   it('(h10c) once the re-flagged mint is adopted, the next turn names it instead of minting again', async () => {
@@ -8948,7 +9293,9 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'wf-a',
         tabPath: 'tab-a'
       },
-      null
+      null,
+      undefined,
+      expect.any(String)
     )
     expect(vi.mocked(postMessage).mock.calls[0][1]).toMatchObject({
       workflowId: 'wf-a',
@@ -9076,7 +9423,13 @@ describe('useAgentSession (v1 composition root)', () => {
       { workflow_id: 'wf-b', name: 'tab-b' }
     ])
     // The ack echoes wf-b; with no origin tab there is nothing to bind it to.
-    expect(adopted).toHaveBeenCalledWith('wf-b', undefined, null)
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-b',
+      undefined,
+      null,
+      undefined,
+      expect.any(String)
+    )
   })
 
   it('(h10) the selection owner is resolved after prepare() and stays with the staged tab through a switch during the hold', async () => {
@@ -9473,7 +9826,9 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(adopted).toHaveBeenCalledWith(
       'wf-1',
       expect.objectContaining({ boundIdAtSend: 'wf-before' }),
-      null
+      null,
+      undefined,
+      expect.any(String)
     )
   })
 
@@ -17370,4 +17725,76 @@ describe('useAgentSession discardThread', () => {
       session.stop()
     }
   )
+
+  it('passes ack.thread_id on background workflow adoption and attributes reportWorkflowBound without clobbering the foreground thread', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [
+      historyRow(1, 'user', 'turn-fg', 'Foreground prompt', undefined, 'wf-fg')
+    ])
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage, getMessages }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
+        adopted
+      }
+    })
+    session.start()
+
+    const sendPromise = session.sendMessage('Background prompt')
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    await session.loadThread('th-fg', () => true)
+    expect(useAgentConversationStore().threadId).toBe('th-fg')
+
+    const trackWorkflowBound = vi.mocked(
+      telemetryProvider.trackAgentWorkflowBound
+    )
+    trackWorkflowBound.mockClear()
+
+    session.reportWorkflowBound('wf-fg', null, 'restored')
+    expect(trackWorkflowBound).toHaveBeenCalledExactlyOnceWith({
+      thread_id: 'th-fg',
+      workflow_id: 'wf-fg',
+      prev_workflow_id: null,
+      bind_source: 'restored'
+    })
+    trackWorkflowBound.mockClear()
+
+    resolvePost({
+      thread_id: 'th-bg',
+      message_id: 'msg-bg',
+      workflow_id: 'wf-bg'
+    })
+    await sendPromise
+
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-bg',
+      expect.objectContaining({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
+      null,
+      'th-bg',
+      expect.any(String)
+    )
+
+    session.reportWorkflowBound('wf-bg', null, 'active_tab', 'th-bg')
+    expect(trackWorkflowBound).toHaveBeenCalledExactlyOnceWith({
+      thread_id: 'th-bg',
+      workflow_id: 'wf-bg',
+      prev_workflow_id: null,
+      bind_source: 'active_tab'
+    })
+
+    trackWorkflowBound.mockClear()
+    session.reportWorkflowBound('wf-fg', null, 'restored')
+    expect(trackWorkflowBound).not.toHaveBeenCalled()
+
+    session.stop()
+  })
 })
