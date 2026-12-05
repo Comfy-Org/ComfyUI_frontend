@@ -634,6 +634,37 @@ describe('Menu', () => {
     expect(screen.getByText('No Results')).toBeVisible()
   })
 
+  it('keeps a filtered submenu open while the caret moves in its query', async () => {
+    render(Menu, {
+      props: {
+        items: [
+          {
+            label: 'Add Node',
+            items: [{ label: 'loaders', items: [] }],
+            filter: {
+              placeholder: 'Search Nodes',
+              emptyLabel: 'No Results',
+              search: () => []
+            }
+          }
+        ]
+      },
+      slots: { trigger: '<button>Open</button>' }
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await user.hover(await screen.findByRole('menuitem', { name: 'Add Node' }))
+    const filter = await screen.findByRole('searchbox', {
+      name: 'Search Nodes'
+    })
+    await user.type(filter, 'load vae')
+    await user.keyboard('{ArrowLeft}{ArrowLeft}x')
+
+    expect(filter).toBeVisible()
+    expect(filter).toHaveValue('load vxae')
+  })
+
   it('keeps a context menu open when its own submenu is clicked', async () => {
     renderContextMenu({
       model: [{ label: 'More', items: [{ label: 'Child' }] }]
