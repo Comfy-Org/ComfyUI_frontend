@@ -4,7 +4,10 @@ import { expect } from '@playwright/test'
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
-import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import {
+  mockViewFiles,
+  transparentPng
+} from '@e2e/fixtures/utils/viewFileMocks'
 
 declare global {
   interface Window {
@@ -68,8 +71,13 @@ const test = comfyPageFixture.extend<{
           body: JSON.stringify(makeAssetsResponse([IMAGE_ASSET]))
         })
       })
+      const contentPattern = `**${ASSET_CONTENT_PATH}**`
+      await page.route(contentPattern, (route) =>
+        route.fulfill({ contentType: 'image/png', body: transparentPng })
+      )
       await mockViewFiles(page, { [PREVIEW_FILENAME]: {} })
       await use()
+      await page.unroute(contentPattern)
       await page.unroute(pattern)
     },
     { auto: true }
