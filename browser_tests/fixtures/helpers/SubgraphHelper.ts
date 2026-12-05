@@ -337,7 +337,11 @@ export class SubgraphHelper {
     await expect(async () => {
       const panel = await this.inputPanel.boundingBox()
       if (!panel) throw new Error(`Input panel has no box ${when}`)
+      const canvas = await this.comfyPage.canvas.boundingBox()
+      if (!canvas) throw new Error(`Canvas has no box ${when}`)
       const node = await this.getInputBounds()
+      expect(node.x, `input node x ${when}`).toBeCloseTo(panel.x - canvas.x, 0)
+      expect(node.y, `input node y ${when}`).toBeCloseTo(panel.y - canvas.y, 0)
       expect(node.width, `input node width ${when}`).toBeCloseTo(panel.width, 0)
       expect(node.height, `input node height ${when}`).toBeCloseTo(
         panel.height,
