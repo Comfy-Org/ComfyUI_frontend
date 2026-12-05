@@ -18,6 +18,7 @@ import {
 import { default as DOMPurify } from 'dompurify'
 import { useI18n } from 'vue-i18n'
 
+import { isCloud } from '@/platform/distribution/types'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
@@ -164,16 +165,39 @@ function referenceClipboardText(node: Node): string {
     : assetReferenceText(name)
 }
 
-function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
+function findLocalCatalogSkill(
+  name: string
+): SkillReferenceMetadata | undefined {
+  if (builtinSkills.catalogConfirmed) {
+    const builtin = builtinSkills.visibleSkills.find(
+      (item) => item.name === name
+    )
+    if (builtin) return builtin
+  }
+  const builtinSettled =
+    !builtinSkills.routesAvailable ||
+    builtinSkills.catalogConfirmed ||
+    builtinSkills.loadFailed
+  if (!builtinSettled || !skillPacks.catalogConfirmed) return undefined
+  return builtinSkills.visibleUserPacks.find((item) => item.name === name)
+}
+
+function findCloudCatalogSkill(
+  name: string
+): SkillReferenceMetadata | undefined {
   if (!skillPacks.catalogConfirmed) return undefined
-  const pack = skillPacks.packs.find((item) => item.name === name)
+  const pack = builtinSkills.visibleUserPacks.find((item) => item.name === name)
   if (pack) return pack
   if (!builtinSkills.catalogConfirmed) return undefined
-  return builtinSkills.skills.find((item) => item.name === name)
+  return builtinSkills.visibleSkills.find((item) => item.name === name)
+}
+
+function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
+  return isCloud ? findCloudCatalogSkill(name) : findLocalCatalogSkill(name)
 }
 
 function resolvePastedSkillDescription(): void {
-  if (!view || !skillPacks.enabled || !skillPacks.catalogConfirmed) return
+  if (!view || !skillPacks.enabled) return
   const transaction = view.state.tr
   view.state.doc.forEach((node, position) => {
     if (!node.attrs.resolvePastedName || node.attrs.scope !== skillPacks.scope)
@@ -750,6 +774,8 @@ watch(
     () => skillPacks.catalogConfirmed,
     () => skillPacks.packs,
     () => builtinSkills.catalogConfirmed,
+    () => builtinSkills.routesAvailable,
+    () => builtinSkills.loadFailed,
     () => builtinSkills.skills
   ],
   resolvePastedSkillDescription

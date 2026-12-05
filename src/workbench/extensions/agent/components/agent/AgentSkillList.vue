@@ -187,15 +187,16 @@ onMounted(async () => {
         {{ t(catalogStatusLabel) }}
       </p>
       <div
-        v-else-if="status === 'failed'"
+        v-else-if="status === 'failed' || status === 'refused'"
         class="flex flex-col items-center gap-3 px-2 py-8"
       >
         <p role="alert" class="m-0 text-center text-sm text-muted-foreground">
           {{
-            skills.loadFailureReason ?? t(SKILL_CATALOG_STATUS_LABELS.failed)
+            skills.loadFailureReason ?? t(SKILL_CATALOG_STATUS_LABELS[status])
           }}
         </p>
         <Button
+          v-if="status === 'failed'"
           type="button"
           variant="secondary"
           size="sm"

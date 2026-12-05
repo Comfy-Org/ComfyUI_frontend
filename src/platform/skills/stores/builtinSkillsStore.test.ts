@@ -17,8 +17,14 @@ import { useSkillPacksStore } from './skillPacksStore'
 const mocks = vi.hoisted(() => ({
   reportError: vi.fn()
 }))
+const distribution = vi.hoisted(() => ({ isCloud: false }))
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mocks.reportError
@@ -56,6 +62,7 @@ function deferredCatalog() {
 
 describe('builtinSkillsStore', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
     mocks.reportError.mockReset()
   })
@@ -279,7 +286,8 @@ describe('builtinSkillsStore', () => {
     expect(store.skills).toEqual([makeSkill()])
   })
 
-  it('hides built-in skills shadowed by user packs and restores them when deleted', async () => {
+  it('hides built-in skills shadowed by exact-name user packs on cloud and restores them when deleted', async () => {
+    distribution.isCloud = true
     const skillPacks = useSkillPacksStore()
     skillPacks.flagsEnabled = true
     const store = useBuiltinSkillsStore()
@@ -297,9 +305,19 @@ describe('builtinSkillsStore', () => {
       'product-ad'
     ])
 
+    skillPacks.upsertPack(makePack({ name: 'Product-Ad' }))
+    expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
+      'batch-generation',
+      'product-ad'
+    ])
+
     skillPacks.upsertPack(makePack({ name: 'product-ad' }))
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
       'batch-generation'
+    ])
+    expect(store.visibleUserPacks.map((pack) => pack.name)).toEqual([
+      'product-ad',
+      'Product-Ad'
     ])
     expect(store.skills.map((skill) => skill.name)).toEqual([
       'batch-generation',
@@ -312,6 +330,38 @@ describe('builtinSkillsStore', () => {
       'product-ad'
     ])
     expect(listBuiltinSkills).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps built-in skills visible and hides case-insensitively clashing user packs on local', async () => {
+    distribution.isCloud = false
+    const skillPacks = useSkillPacksStore()
+    skillPacks.flagsEnabled = true
+    const store = useBuiltinSkillsStore()
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'ok',
+      skills: [
+        makeSkill({ name: 'batch-generation' }),
+        makeSkill({ name: 'product-ad', description: 'Built-in product ad' })
+      ]
+    })
+
+    await store.ensureSkills()
+    skillPacks.upsertPack(makePack({ id: 'p1', name: 'batch-generation' }))
+    skillPacks.upsertPack(makePack({ id: 'p2', name: 'Product-Ad' }))
+    skillPacks.upsertPack(makePack({ id: 'p3', name: 'portrait' }))
+
+    expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
+      'batch-generation',
+      'product-ad'
+    ])
+    expect(store.visibleUserPacks.map((pack) => pack.name)).toEqual([
+      'portrait'
+    ])
+    expect(skillPacks.packs.map((pack) => pack.name)).toEqual([
+      'batch-generation',
+      'portrait',
+      'Product-Ad'
+    ])
   })
 
   it('clears state and discards stale responses when workspace scope changes', async () => {
