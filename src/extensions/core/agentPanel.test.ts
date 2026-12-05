@@ -590,6 +590,47 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
     })
 
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24911#discussion_r4810452971
+    it('binds a close made before auth initializes to the account that signs in', async () => {
+      currentUser.value = null
+      isAuthInitialized.value = false
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isOpen).toBe(true)
+
+      agentStore.close('close_button')
+      currentUser.value = { id: 'account-a' }
+      Object.assign(consentStore, { identity: 'account-a/workspace-a' })
+      isAuthInitialized.value = true
+      await flush()
+
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(await offerExited()).toHaveBeenCalledWith(
+        expect.objectContaining({ exit: 'activation_window_complete' })
+      )
+    })
+
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24911#discussion_r4810452971
+    it('drops a close made while the workspace resolved once that account signs out', async () => {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      agentStore.close('close_button')
+
+      currentUser.value = null
+      await flush()
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
     // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854751
     it('does not show a startup card that was still loading when the user closed the panel', async () => {
       let release = () => {}
