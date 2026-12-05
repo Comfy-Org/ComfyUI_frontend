@@ -55,7 +55,7 @@ test(
         .toContain('delete_node')
     })
 
-    await test.step('reopen the panel with the bound workflow in the background', async () => {
+    await test.step('reopen the panel and let inactive workflow retries settle', async () => {
       await topbar.newWorkflowButton.click()
       await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
       await expect(agent.node(initialNode)).toHaveCount(0)
@@ -68,8 +68,6 @@ test(
         SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS +
           SUBSCRIBE_CATCHUP_GRACE_MS
       )
-      // Inactive refresh retries can fail locally without sending a subscribe.
-      // Give their callbacks a browser frame to render before checking the UI.
       await nextFrame(page)
       await expect(agent.agentPanel.composer).toBeEditable()
       await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
@@ -78,7 +76,7 @@ test(
       await expect(syncFailure).toHaveCount(0)
     })
 
-    await test.step('return to the bound workflow and see the missed edit', async () => {
+    await test.step('catch up to a later host frame without restoring the deleted node', async () => {
       await topbar.getTab(0).click()
       await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
       await expect(agent.node(initialNode)).toBeVisible()
@@ -87,7 +85,6 @@ test(
       expect(agent.hostSocket.releaseHeldClientOps()).toEqual(
         expect.arrayContaining([expect.objectContaining({ op: 'delete_node' })])
       )
-      // A later host frame proves the browser has caught up past the delete.
       agent.applyAndBroadcast([addLoadImageNode(confirmationNode, 3)])
       await expect(agent.node(confirmationNode)).toBeVisible()
       await expect(agent.node(deletedNode)).toHaveCount(0)
