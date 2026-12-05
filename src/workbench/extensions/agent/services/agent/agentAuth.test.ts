@@ -491,11 +491,11 @@ describe('ensureSignedIn', () => {
       })
 
       // Still waiting just before the bound expires.
-      await vi.advanceTimersByTimeAsync(14_000)
+      await vi.advanceTimersByTimeAsync(14_999)
       expect(settled).toBe(false)
       expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
 
-      await vi.advanceTimersByTimeAsync(2_000)
+      await vi.advanceTimersByTimeAsync(1)
 
       await expect(pending).resolves.toBe(false)
       // It gave up on the key and asked, rather than accepting the raw header.
