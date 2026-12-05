@@ -1,4 +1,5 @@
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import { useEventListener, useWindowSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
@@ -20,6 +21,7 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 
 import type {
   CreditTransitionNoticeEvent,
@@ -128,6 +130,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   })
   const pendingCloudHandoff = ref<string | null>(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
+  const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
   const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
   const workflowStore = useWorkflowStore()
@@ -327,6 +330,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   function close(source: AgentPanelCloseSource): void {
     if (!isOpen.value) return
     isOpen.value = false
+    endAutomaticActivationVisits()
     const openDurationMs = openedAt === null ? null : Date.now() - openedAt
     openedAt = null
     useTelemetry()?.trackAgentPanelClosed({
@@ -629,6 +633,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     targetTracking,
     followsVisibleWorkflow,
     pendingErrorContext,
+    pendingErrorReport,
     pendingNodeAsk,
     pendingCloudHandoff,
     initializeTargetTracking,

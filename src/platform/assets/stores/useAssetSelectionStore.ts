@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
+import { findLastIndex } from '@/utils/arrayUtil'
 
 export type AssetSource = 'output' | 'input'
 
@@ -135,7 +136,7 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
   function setSelectedIds(ids: AssetId[], allAssets: readonly AssetItem[]) {
     setSelection(ids)
     const selected = new Set(ids)
-    const anchorIndex = allAssets.findLastIndex((asset) =>
+    const anchorIndex = findLastIndex(allAssets, (asset) =>
       selected.has(asset.id)
     )
     setAnchor(anchorIndex, anchorIndex >= 0 ? allAssets[anchorIndex].id : null)

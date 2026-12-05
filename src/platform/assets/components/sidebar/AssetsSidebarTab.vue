@@ -213,7 +213,6 @@ import {
   getAssetSubfolder
 } from '@comfyorg/assets-core/metadata'
 import {
-  getAssetFileUrl,
   getAssetInlineMediaUrl,
   getAssetViewUrl
 } from '@/platform/assets/utils/assetUrlUtil'
@@ -661,7 +660,7 @@ const handleZoomClick = (asset: AssetItem) => {
       title: getAssetDisplayName(asset),
       component: Load3dViewerContent,
       props: {
-        modelUrl: getAssetFileUrl(asset)
+        modelUrl: getAssetViewUrl(asset)
       },
       dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
     })

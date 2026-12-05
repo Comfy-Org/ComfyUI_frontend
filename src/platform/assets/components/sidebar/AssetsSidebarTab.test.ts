@@ -14,6 +14,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'
 
@@ -222,6 +223,21 @@ it('gives the lightbox a playable URL for a video without a preview_url', async 
   await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
 
   expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+})
+
+it('opens a 3D asset through a URL that names its file when the assets API is on', async () => {
+  distribution.isCloud = true
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' }
+  ]
+  renderTab()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+  const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  expect(
+    new URL(String(modelUrl), location.href).searchParams.get('filename')
+  ).toBe('mesh.glb')
 })
 
 it.for([
