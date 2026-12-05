@@ -19,6 +19,7 @@ Extensions are the primary way to add functionality to ComfyUI. They can be cust
 - **[Frontend migration guides](https://docs.comfy.org/custom-nodes/js/node-id-migration)** - Node ID, link registration, widget, connection and serialization callback, node geometry, and PrimeVue removal changes, on docs.comfy.org
 - **[Node menu compatibility](./node-menu-compatibility.md)** - Preserve extension mutations and run legacy callbacks in the Vue menu
 - **[Widget Value Recipe Book](./widget-value-recipe-book.md)** - General guidance for choosing between `computed`, `watch`, direct calls, and `effectScope()` when building widget-driven reactive UI
+- **[Bevy-Inspired ECS Extension API Guide (Proposal D)](./ext-api-bevy/README.md)** - Preview guide, 1-page mental model cheat sheet, and recipes for `@comfyorg/ext-ecs`
 
 ## Quick Links
 
