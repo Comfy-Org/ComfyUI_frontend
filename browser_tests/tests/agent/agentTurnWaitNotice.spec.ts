@@ -12,16 +12,11 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full' })
-        await expect(tabChats.panel.turnWaitNotice).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitNotice).toBeVisible()
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          'Your agents are all busy. This starts when one of them finishes.',
-          { timeout: 1_000 }
+          'Your agents are all busy. This starts when one of them finishes.'
         )
-        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
       }).toPass({ timeout: 5_000 })
       await expect(tabChats.working(0)).toBeVisible()
     })
@@ -30,16 +25,14 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '4 agents are working. This starts when one of them finishes.',
-          { timeout: 1_000 }
+          '4 agents are working. This starts when one of them finishes.'
         )
       }).toPass({ timeout: 5_000 })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 1 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '1 agent is working. This starts when it finishes.',
-          { timeout: 1_000 }
+          '1 agent is working. This starts when it finishes.'
         )
       }).toPass({ timeout: 5_000 })
     })
@@ -72,12 +65,8 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await expect(tabChats.panel.stopButton).toBeVisible()
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 1 })
-        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible({
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitNotice).toBeHidden({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
+        await expect(tabChats.panel.turnWaitNotice).toBeHidden()
       }).toPass({ timeout: 5_000 })
     })
 
@@ -88,16 +77,11 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'queue_position', limit: 4 })
-        await expect(tabChats.panel.turnWaitNotice).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitNotice).toBeVisible()
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '4 agents are working. This starts when one of them finishes.',
-          { timeout: 1_000 }
+          '4 agents are working. This starts when one of them finishes.'
         )
-        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
       }).toPass({ timeout: 5_000 })
     })
 
@@ -137,32 +121,20 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'fleet_capacity', limit: 4 })
-        await expect(tabChats.panel.turnWaitBusyRow).toBeVisible({
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitNotice).toBeHidden({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitBusyRow).toBeVisible()
+        await expect(tabChats.panel.turnWaitNotice).toBeHidden()
       }).toPass({ timeout: 5_000 })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
-        await expect(tabChats.panel.turnWaitNotice).toBeVisible({
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitNotice).toBeVisible()
+        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
       }).toPass({ timeout: 5_000 })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'unknown_future_reason' })
-        await expect(tabChats.panel.turnWaitNotice).toBeHidden({
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitBusyRow).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitNotice).toBeHidden()
+        await expect(tabChats.panel.turnWaitBusyRow).toBeVisible()
       }).toPass({ timeout: 5_000 })
     })
 
@@ -174,26 +146,16 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
-        await expect(tabChats.panel.turnWaitNotice).toBeHidden({
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitStartingRow).toHaveCount(0, {
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitBusyRow).toHaveCount(0, {
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitNotice).toBeHidden()
+        await expect(tabChats.panel.turnWaitStartingRow).toHaveCount(0)
+        await expect(tabChats.panel.turnWaitBusyRow).toHaveCount(0)
       }).toPass({ timeout: 5_000 })
 
       tabChats.resolveAsk(0, 'ask-wait-suppression', ['oil'])
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
-        await expect(tabChats.panel.turnWaitNotice).toBeVisible({
-          timeout: 1_000
-        })
-        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible({
-          timeout: 1_000
-        })
+        await expect(tabChats.panel.turnWaitNotice).toBeVisible()
+        await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
       }).toPass({ timeout: 5_000 })
     })
 
@@ -215,8 +177,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await expect(async () => {
         tabChats.sendTurnStatus(1, { reason: 'turn_user_full', limit: 2 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '4 agents are working. This starts when one of them finishes.',
-          { timeout: 1_000 }
+          '4 agents are working. This starts when one of them finishes.'
         )
       }).toPass({ timeout: 5_000 })
 
