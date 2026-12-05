@@ -161,6 +161,13 @@ test.describe(
         await expect(dialog).toHaveCount(0)
         await closeInAnotherTab(page)
         await waitForTeamOfferToSettle(page, teamConsentRead)
+        await expect
+          .poll(() =>
+            hostTelemetry
+              .filter((e) => e.event === 'app:agent_consent_offer_exited')
+              .map((e) => e.properties.exit)
+          )
+          .toContain('activation_window_complete')
         await expect(dialog).toHaveCount(0)
       })
 
