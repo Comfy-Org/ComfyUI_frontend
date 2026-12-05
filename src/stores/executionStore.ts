@@ -1136,8 +1136,8 @@ export const useExecutionStore = defineStore('execution', () => {
       exceptionType: detail.exception_type,
       catalogId:
         resolveRuntimeCatalogMatch({
-          exceptionType: detail.exception_type ?? '',
-          exceptionMessage: detail.exception_message ?? ''
+          exceptionType: detail.exception_type,
+          exceptionMessage: detail.exception_message
         })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID
     })
 
