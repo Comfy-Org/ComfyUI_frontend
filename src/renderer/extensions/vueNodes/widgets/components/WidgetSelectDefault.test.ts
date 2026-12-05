@@ -183,6 +183,19 @@ describe('WidgetSelectDefault', () => {
   const sdxlLock = { directory: ['studio', 'sdxl'] }
   const otherLock = { directory: ['other'] }
 
+  it('keeps Windows separators in the path within a locked folder', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.ShowNestedValuePath'] =
+      'Always'
+    const raw = 'studio\\sdxl\\model.safetensors'
+    const widgetId = createWidget([raw])
+    useWidgetFolderLockStore().set(widgetId, studioLock)
+    renderComponent(widgetId, raw, undefined, true)
+
+    expect(
+      screen.getByTestId('widget-select-default-trigger').textContent.trim()
+    ).toBe('sdxl\\model.safetensors')
+  })
+
   it.for([
     { mode: 'Never', lock: undefined, summary: 'model' },
     { mode: 'Never', lock: studioLock, summary: 'model' },
@@ -211,31 +224,22 @@ describe('WidgetSelectDefault', () => {
 
   it.for([
     {
-      filenameSummary: true,
       caseInsensitive: false,
-      expected: ['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']
+      expected: ['Alpha.pt', 'Delta.pt', 'beta.pt', 'gamma.pt']
     },
     {
-      filenameSummary: true,
       caseInsensitive: true,
       expected: ['Alpha.pt', 'beta.pt', 'Delta.pt', 'gamma.pt']
-    },
-    {
-      filenameSummary: false,
-      caseInsensitive: true,
-      expected: ['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']
     }
   ])(
-    'lists options as $expected with model summary $filenameSummary and case-insensitive sorting $caseInsensitive',
-    async ({ filenameSummary, caseInsensitive, expected }) => {
+    'lists server-sorted files as $expected with case-insensitive sorting $caseInsensitive',
+    async ({ caseInsensitive, expected }) => {
       useSettingStore().settingValues[
         'Comfy.VueNodes.CaseInsensitiveModelSort'
       ] = caseInsensitive
       const { user } = renderComponent(
-        createWidget(['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']),
-        'beta.pt',
-        undefined,
-        filenameSummary
+        createWidget(['Alpha.pt', 'Delta.pt', 'beta.pt', 'gamma.pt']),
+        'beta.pt'
       )
 
       await openDropdown(user)
