@@ -1,7 +1,13 @@
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly contextMenu: ContextMenu
+}
 
 export class KeybindingPanel {
   public readonly editDialog: Locator
@@ -16,7 +22,7 @@ export class KeybindingPanel {
 
   constructor(
     public readonly page: Page,
-    private readonly comfyPage: ComfyPage
+    private readonly comfyPage: ComfyPageHost
   ) {
     this.editDialog = this.page.getByRole('dialog', {
       name: /Modify keybinding/i
@@ -70,10 +76,7 @@ export class KeybindingPanel {
     await this.searchInput.clear()
   }
 
-  async openContextMenu(
-    commandId: string,
-    position?: { x: number; y: number }
-  ) {
+  async openContextMenu(commandId: string, position?: Point2D) {
     await this.commandLabel(commandId).click({ button: 'right', position })
     await expect(
       this.comfyPage.contextMenu.menuItem('Change keybinding')

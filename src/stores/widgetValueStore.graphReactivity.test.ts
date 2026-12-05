@@ -9,8 +9,8 @@ import {
 import { linkedWidgetedInputs } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { widgetId } from '@/types/widgetId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 describe('Node Reactivity', () => {
   function createTestGraph() {
@@ -140,10 +140,7 @@ describe('Widget input link reactivity', () => {
 
     expect(valueState?.name).toBe('value')
     expect(valueState?.value).toBe('hello')
-    expect(renderState).toMatchObject({
-      hasLayoutSize: false,
-      isDOMWidget: false
-    })
+    expect(renderState).toMatchObject({ isDOMWidget: false })
     expect(renderState).not.toHaveProperty('sourceWidgetName')
     expect(subgraphNode.inputs[0].widget?.name).toBe('value')
   })
@@ -190,20 +187,21 @@ describe('Nested promoted widget mapping', () => {
         { name: 'second_seed', type: '*' }
       ]
     })
+    const [firstSeed, secondSeed] = subgraph.inputs
 
     const firstNode = new LGraphNode('FirstNode')
     const firstInput = firstNode.addInput('seed', '*')
     firstNode.addWidget('number', 'seed', 1, () => undefined)
     firstInput.widget = { name: 'seed' }
     subgraph.add(firstNode)
-    subgraph.inputNode.slots[0].connect(firstInput, firstNode)
+    firstSeed.connect(firstInput, firstNode)
 
     const secondNode = new LGraphNode('SecondNode')
     const secondInput = secondNode.addInput('seed', '*')
     secondNode.addWidget('number', 'seed', 2, () => undefined)
     secondInput.widget = { name: 'seed' }
     subgraph.add(secondNode)
-    subgraph.inputNode.slots[1].connect(secondInput, secondNode)
+    secondSeed.connect(secondInput, secondNode)
 
     const subgraphNode = createTestSubgraphNode(subgraph, { id: 100 })
     const graph = subgraphNode.graph as LGraph
@@ -249,10 +247,7 @@ describe('Promoted widget render state', () => {
       widgetId(graph.id, subgraphNode.id, 'ckpt_input')
     )
 
-    expect(renderState).toMatchObject({
-      hasLayoutSize: false,
-      isDOMWidget: false
-    })
+    expect(renderState).toMatchObject({ isDOMWidget: false })
     expect(renderState).not.toHaveProperty('sourceWidgetName')
     expect(renderState).not.toHaveProperty('sourceExecutionId')
   })

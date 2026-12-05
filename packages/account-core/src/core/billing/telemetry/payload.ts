@@ -1,7 +1,5 @@
-import type {
-  BillingSurface,
-  BillingTelemetryEvent
-} from './billingTelemetryEvent'
+import type { BillingTelemetryEvent } from './billingTelemetryEvent'
+import type { BillingSurface } from './vocabulary'
 
 type BillingTelemetryPayload = Record<string, unknown>
 
@@ -20,23 +18,32 @@ export const BILLING_PAYLOAD_FIELD_HANDLING = {
   failure_category: 'required',
   has_plan: 'required',
   intent: 'required',
+  job_count: 'required',
   member_removal_count: 'required',
   member_removal_failures: 'required',
   mode: 'required',
   navigation: 'required',
+  not_resumed_count: 'required',
   operation_type: 'required',
   origin: 'required',
+  phase: 'required',
   product: 'required',
   reason: 'required',
   result: 'required',
+  resumed_count: 'required',
   source: 'required',
+  status: 'required',
   step: 'required',
+  surface: 'required',
   target: 'required',
   to: 'required',
+  view: 'required',
+  action: 'optional',
   amount_cents: 'optional',
   amount_preset: 'optional',
   billing_client: 'optional',
   billing_op_id: 'optional',
+  can_set_budgets: 'optional',
   checkout_attempt_id: 'optional',
   checkout_type: 'optional',
   checkout_ui: 'optional',
@@ -45,8 +52,10 @@ export const BILLING_PAYLOAD_FIELD_HANDLING = {
   decline_reason: 'optional',
   duration_ms: 'optional',
   error_code: 'optional',
+  has_reset_date: 'optional',
   method_kind: 'optional',
   payment_intent_source: 'optional',
+  plan_line: 'optional',
   presentation: 'optional',
   recovery_outcome: 'optional',
   resumed: 'optional',

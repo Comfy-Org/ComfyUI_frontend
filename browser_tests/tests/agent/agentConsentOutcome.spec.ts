@@ -150,17 +150,12 @@ test.describe(
       expect(agentConsentWrites).toEqual([true])
     })
 
-    test('names a failed consent read at the request, not just at the load', async ({
+    test('shows the consent card when a button-click read fails after the automatic load exit', async ({
       comfyPage,
       agentPanel,
       consentTelemetry
     }) => {
       const page = comfyPage.page
-      // Every read fails. The automatic chain exits at the `load` stage without
-      // asking, which `gc-16`'s instrument already names; the user then clicks
-      // the entry button, and that attempt fails inside the request. This is the
-      // shape behind the 23 `agent_consent_setting_load_failure` events in
-      // Sentry that product analytics saw nothing of.
       await page.route(
         `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
         (route) => route.fulfill({ status: 500, body: '{"code":"INTERNAL"}' })
@@ -175,41 +170,126 @@ test.describe(
         )
         .toContainEqual(['load', 'consent_read_failed'])
 
-      // Activation opens the panel before consent. Close that activated panel,
-      // then reopen it to exercise the user-initiated consent request.
       await expect(agentPanel.root).toBeVisible()
       await expect(agentPanel.openButton).toBeEnabled()
       await agentPanel.openButton.click()
       await expect(agentPanel.root).toHaveCount(0)
       await agentPanel.openButton.click()
 
-      await expect
-        .poll(() =>
-          consentTelemetry
-            .filter((e) => e.event === 'app:agent_consent_offer_exited')
-            .map((e) => [e.properties.stage, e.properties.exit])
-        )
-        .toContainEqual(['request', 'consent_read_failed'])
-
-      // The same condition at two links, told apart by the pair rather than by
-      // the reason value - which is what `exit` plus `stage` is for.
-      const requestExits = consentTelemetry.filter(
-        (e) =>
-          e.event === 'app:agent_consent_offer_exited' &&
-          e.properties.stage === 'request'
+      const dialog = page.getByRole('dialog', {
+        name: enMessages.agent.consent.title
+      })
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByRole('alert')).toContainText(
+        enMessages.agent.consent.loadErrorTitle
       )
-      expect(requestExits.map((e) => e.properties)).toEqual([
-        {
-          exit: 'consent_read_failed',
-          stage: 'request',
-          retry_armed: false,
-          trigger: 'button_click'
-        }
-      ])
-      await expect(
-        page.getByRole('dialog', { name: enMessages.agent.consent.title })
-      ).toHaveCount(0)
+      expect(
+        consentTelemetry.filter(
+          (e) =>
+            e.event === 'app:agent_consent_offer_exited' &&
+            e.properties.stage === 'request'
+        )
+      ).toEqual([])
       await expect(agentPanel.root).toHaveCount(0)
     })
+  }
+)
+
+/**
+ * The startup card can arrive after the activation panel: the consent read is
+ * slow, or a tour or dialog holds the offer. Closing the panel before then is
+ * the user's answer for this launch, so the late offer must not show the card.
+ * Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4800333051
+ */
+const heldConsentReadTest = test.extend<{
+  releaseConsentRead: () => void
+}>({
+  releaseConsentRead: [
+    async ({ page }, use) => {
+      let release = () => {}
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.route(
+        `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
+        async (route) => {
+          await released
+          await route.fallback()
+        }
+      )
+      await use(release)
+      release()
+    },
+    { auto: true }
+  ]
+})
+
+heldConsentReadTest.describe(
+  'Late automatic consent offer after a close',
+  { tag: ['@cloud', '@ui'] },
+  () => {
+    heldConsentReadTest.use({ agentConsentAccepted: false })
+
+    heldConsentReadTest(
+      'keeps the card closed when the offer arrives after the user closed the panel',
+      async ({
+        comfyPage,
+        agentPanel,
+        agentConsentReads,
+        consentTelemetry,
+        releaseConsentRead
+      }) => {
+        const dialog = comfyPage.page.getByRole('dialog', {
+          name: enMessages.agent.consent.title
+        })
+
+        await heldConsentReadTest.step(
+          'Activation opens the panel while the consent read is still pending',
+          async () => {
+            await expect(agentPanel.root).toBeVisible()
+            await expect(dialog).toHaveCount(0)
+            expect(agentConsentReads).toEqual([])
+          }
+        )
+
+        await heldConsentReadTest.step(
+          'The user closes the panel before the offer arrives',
+          async () => {
+            await agentPanel.close()
+          }
+        )
+
+        await heldConsentReadTest.step(
+          'The late offer ends without showing the card',
+          async () => {
+            releaseConsentRead()
+            await expect
+              .poll(() =>
+                consentTelemetry
+                  .filter(
+                    (e) =>
+                      e.event === 'app:agent_consent_offer_exited' ||
+                      e.event === 'app:agent_consent_shown'
+                  )
+                  .map((e) => [e.event, e.properties.exit ?? null])
+              )
+              .toEqual([
+                ['app:agent_consent_offer_exited', 'activation_window_complete']
+              ])
+            await expect(dialog).toHaveCount(0)
+            await expect(agentPanel.root).toHaveCount(0)
+          }
+        )
+
+        await heldConsentReadTest.step(
+          'The Agent button still asks for consent',
+          async () => {
+            await agentPanel.openButton.click()
+            await expect(dialog).toBeVisible()
+            await expect(agentPanel.root).toHaveCount(0)
+          }
+        )
+      }
+    )
   }
 )

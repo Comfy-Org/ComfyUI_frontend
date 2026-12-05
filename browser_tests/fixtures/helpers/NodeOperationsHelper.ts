@@ -1,3 +1,4 @@
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Locator } from '@playwright/test'
 
 import type {
@@ -5,19 +6,30 @@ import type {
   LGraph,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId, SerializedNodeId } from '@/types/nodeId'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
+type ComfyPageHost = ComfyPageCore & {
+  readonly canvasOps: CanvasHelper
+  readonly vueNodes: VueNodeHelpers
+  readonly settings: SettingsHelper
+  readonly command: CommandHelper
+} & ConstructorParameters<typeof NodeReference>[1]
+
 export class NodeOperationsHelper {
   public readonly promptDialogInput: Locator
 
-  constructor(private comfyPage: ComfyPage) {
+  constructor(private comfyPage: ComfyPageHost) {
     this.promptDialogInput = this.page.getByRole('dialog').getByRole('textbox')
   }
 
@@ -110,6 +122,14 @@ export class NodeOperationsHelper {
     return this.getNodeRefById(id)
   }
 
+  /** Every node in the graph currently shown on the canvas. */
+  async getAllNodeRefs(): Promise<NodeReference[]> {
+    const ids = await this.page.evaluate(() =>
+      window.app!.canvas.graph!.nodes.map((n: LGraphNode) => n.id)
+    )
+    return ids.map((id) => new NodeReference(id, this.comfyPage))
+  }
+
   async getNodeRefById(id: SerializedNodeId): Promise<NodeReference> {
     return new NodeReference(toNodeId(id), this.comfyPage)
   }
@@ -194,10 +214,9 @@ export class NodeOperationsHelper {
   }
 
   async loadGraph(data: ComfyWorkflowJSON): Promise<void> {
-    await this.page.evaluate(
-      (d) => window.app!.loadGraphData(d, true, true, null),
-      data
-    )
+    await this.page.evaluate(async (d) => {
+      await window.app!.loadGraphData(d, true, true, null)
+    }, data)
   }
 
   async repositionNodes(
@@ -243,7 +262,7 @@ export class NodeOperationsHelper {
    */
   async growNodeByDrag(
     title: string,
-    delta: { x: number; y: number }
+    delta: Point2D
   ): Promise<{ nodeRef: NodeReference; node: VueNodeFixture; size: Size }> {
     const nodeRefs = await this.getNodeRefsByTitle(title)
     if (nodeRefs.length === 0) {

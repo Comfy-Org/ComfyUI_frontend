@@ -50,7 +50,7 @@ jobs:
           path: ${{ env.LINT_CACHE_PATHS }}
 
       - name: Run ESLint with auto-fix
-        run: pnpm lint:fix:ci
+        run: pnpm lint:fix
 
       - name: Run Stylelint with auto-fix
         run: pnpm stylelint:fix
@@ -67,6 +67,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: pnpm lint:server-facts --base "$BASE_SHA"
+
+      - name: Check markdown references
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm markdown-references:check --base "$BASE_SHA"
 
       - name: Check for changes
         id: verify-changed-files
@@ -204,3 +209,7 @@ jobs:
 
       - name: Verify knip, locale integrity and ADR naming
         uses: ./.github/actions/repo-checks
+
+      - name: Prevent untracked expected failures
+        continue-on-error: true
+        run: pnpm test:expected-failure-ratchet

@@ -1,10 +1,9 @@
 <template>
-  <ContextMenu
-    ref="contextMenu"
-    :model="menuItems"
+  <Menu
+    v-bind="menuProps"
+    :items="menuItems"
     :reference="menuReference"
-    @show="onMenuShow"
-    @hide="onMenuHide"
+    update-position-strategy="always"
   >
     <template #item="{ item, hasSubmenu }">
       <div class="flex w-full items-center gap-2">
@@ -13,7 +12,7 @@
           class="size-5 rounded-full border"
           :style="{ backgroundColor: getItemColor(item) }"
         />
-        <i v-else-if="item.icon" :class="cn(item.icon, 'size-4')" />
+        <i v-else-if="item.icon" :class="item.icon" />
         <span class="flex-1">{{ item.label }}</span>
         <span
           v-if="item.shortcut"
@@ -21,59 +20,38 @@
         >
           {{ item.shortcut }}
         </span>
-        <i
-          v-if="hasSubmenu"
-          class="icon-[lucide--chevron-right] size-4 opacity-60"
-        />
+        <i v-if="hasSubmenu" class="icon-[lucide--chevron-right] opacity-60" />
       </div>
     </template>
-  </ContextMenu>
+  </Menu>
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
-import ContextMenu from '@/components/ui/menu/ContextMenu.vue'
-import { getMenuAnchorPosition } from '@/components/ui/menu/menuAnchor'
-import type {
-  MenuItem,
-  MenuItemAction,
-  MenuItemRadioGroup,
-  MenuItemSeparator,
-  MenuItemSubmenu
-} from '@/components/ui/menu/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import {
   registerNodeOptionsInstance,
   useMoreOptionsMenu
 } from '@/composables/graph/useMoreOptionsMenu'
-import type { MenuOption } from '@/composables/graph/menuOption'
+import {
+  projectNodeMenu,
+  toLegacyNodeMenu
+} from '@/composables/graph/nodeMenuBoundary'
 import { useNodeCustomization } from '@/composables/graph/useNodeCustomization'
+import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { isLGraphNode } from '@/utils/litegraphUtil'
 
-const contextMenu = ref<InstanceType<typeof ContextMenu>>()
-const isOpen = ref(false)
-
-const { menuOptions, bump } = useMoreOptionsMenu()
+const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
 const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
-
-interface NodeMenuMetadata {
-  color?: string
-}
-
-type NodeMenuAction = MenuItemAction & NodeMenuMetadata
-
-type NodeMenuSubmenu = Omit<MenuItemSubmenu, 'items'> &
-  NodeMenuMetadata & {
-    items: NodeMenuItem[]
-  }
-
-type NodeMenuItem =
-  | MenuItemSeparator
-  | NodeMenuAction
-  | NodeMenuSubmenu
-  | MenuItemRadioGroup
 
 function getItemColor(item: MenuItem): string | undefined {
   return 'color' in item && typeof item.color === 'string'
@@ -98,56 +76,10 @@ const menuReference = {
   }
 }
 
-function convertToMenuItem(option: MenuOption): NodeMenuItem {
-  if (option.type === 'divider') return { separator: true }
+const menuItems = shallowRef<MenuItem[]>([])
 
-  if (option.isShapePicker && option.submenu) {
-    return {
-      label: option.label,
-      icon: option.icon,
-      radioGroup: {
-        value: getCurrentShape()?.localizedName ?? '',
-        options: option.submenu.map((sub) => ({
-          value: sub.label,
-          label: sub.label,
-          command: sub.action
-        }))
-      }
-    }
-  }
-
-  if (option.hasSubmenu && option.submenu) {
-    return {
-      label: option.label,
-      icon: option.icon,
-      disabled: option.disabled,
-      shortcut: option.shortcut,
-      items: option.submenu.map((sub) => ({
-        label: sub.label,
-        icon: sub.icon,
-        color: sub.color,
-        disabled: sub.disabled,
-        command: sub.action
-      }))
-    }
-  }
-
-  return {
-    label: option.label,
-    icon: option.icon,
-    disabled: option.disabled,
-    shortcut: option.shortcut,
-    command: option.action
-  }
-}
-
-const menuItems = computed<MenuItem[]>(() =>
-  menuOptions.value.map(convertToMenuItem)
-)
-
-function prepareMenu(event: Event) {
-  bump()
-
+function placeAtEvent(event: Event) {
+  if (event.type === 'contextmenu') event.preventDefault()
   const { x, y } = getMenuAnchorPosition(event)
   const { left, top } = lgCanvas.canvas.getBoundingClientRect()
   const { scale, offset } = lgCanvas.ds
@@ -157,28 +89,56 @@ function prepareMenu(event: Event) {
   }
 }
 
-function show(event: MouseEvent) {
-  prepareMenu(event)
-  contextMenu.value?.show(event)
+const {
+  open: isOpen,
+  menuProps,
+  show: showMenu,
+  hide,
+  toggle: toggleMenu
+} = usePointMenu(placeAtEvent)
+
+function collectNodeMenu(node: LGraphNode | null | undefined) {
+  const source = () =>
+    toLegacyNodeMenu(menuOptions.value, getCurrentShape()?.localizedName ?? '')
+  const fallback = source()
+  if (
+    !node ||
+    canvasStore.selectedItems.length !== 1 ||
+    !isLGraphNode(canvasStore.selectedItems[0])
+  ) {
+    return fallback
+  }
+  try {
+    return withNodeMenuSource(lgCanvas, source, () =>
+      lgCanvas.getNodeMenuOptions(node)
+    )
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'error_collecting_node_menu'
+    })
+    return fallback
+  }
 }
 
-function hide() {
-  contextMenu.value?.hide()
+function prepare() {
+  bump()
+  const selected = canvasStore.selectedItems.filter(isLGraphNode)
+  const node = invocationContext.value
+    ? canvasStore.currentGraph?.getNodeById(invocationContext.value.nodeId)
+    : selected[0]
+  if (node) LGraphCanvas.active_node = node
+  menuItems.value = projectNodeMenu(collectNodeMenu(node), node ?? undefined)
+}
+
+function show(event: Event) {
+  prepare()
+  showMenu(event)
 }
 
 function toggle(event: Event) {
-  prepareMenu(event)
-  contextMenu.value?.toggle(event)
-}
-
-defineExpose({ toggle, hide, isOpen, show })
-
-function onMenuShow() {
-  isOpen.value = true
-}
-
-function onMenuHide() {
-  isOpen.value = false
+  if (!isOpen.value) prepare()
+  toggleMenu(event)
 }
 
 onMounted(() => {

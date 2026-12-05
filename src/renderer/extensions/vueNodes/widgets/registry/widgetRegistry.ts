@@ -3,6 +3,9 @@
  */
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
+import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
+
+import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 
 const WidgetButton = defineAsyncComponent(
   () =>
@@ -52,9 +55,8 @@ const WidgetTextPreview = defineAsyncComponent(
   () =>
     import('@/renderer/extensions/vueNodes/widgets/components/WidgetTextPreview.vue')
 )
-const WidgetLegacy = defineAsyncComponent(
-  () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue')
+const ChatWidget = defineAsyncComponent(
+  () => import('@/renderer/extensions/embeddedChat/ChatWidget.vue')
 )
 const WidgetRecordAudio = defineAsyncComponent(
   () =>
@@ -65,19 +67,20 @@ const AudioPreviewPlayer = defineAsyncComponent(
     import('@/renderer/extensions/vueNodes/widgets/components/audio/AudioPreviewPlayer.vue')
 )
 const Load3D = defineAsyncComponent(
-  () => import('@/components/load3d/Load3D.vue')
+  () => import('@/extensions/core/load3d/components/Load3D.vue')
 )
 const Load3DAdvanced = defineAsyncComponent(
-  () => import('@/components/load3d/Load3DAdvanced.vue')
+  () => import('@/extensions/core/load3d/components/Load3DAdvanced.vue')
 )
 const CameraInfo = defineAsyncComponent(
-  () => import('@/components/cameraInfo/CameraInfo.vue')
+  () => import('@/extensions/core/load3d/components/cameraInfo/CameraInfo.vue')
 )
 const CameraAngle = defineAsyncComponent(
-  () => import('@/components/cameraAngle/CameraAngle.vue')
+  () =>
+    import('@/extensions/core/load3d/components/cameraAngle/CameraAngle.vue')
 )
 const LightInfo = defineAsyncComponent(
-  () => import('@/components/lightInfo/LightInfo.vue')
+  () => import('@/extensions/core/load3d/components/lightInfo/LightInfo.vue')
 )
 const WidgetImageCrop = defineAsyncComponent(
   () => import('@/components/imagecrop/WidgetImageCrop.vue')
@@ -89,11 +92,11 @@ const WidgetCurve = defineAsyncComponent(
   () => import('@/components/curve/WidgetCurve.vue')
 )
 const WidgetPainter = defineAsyncComponent(
-  () => import('@/components/painter/WidgetPainter.vue')
+  () => import('@/renderer/extensions/painter/components/WidgetPainter.vue')
 )
 const WidgetCompositor = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/compositor/components/WidgetCompositor.vue')
+    import('@/renderer/extensions/layerEditor/compositor/WidgetCompositor.vue')
 )
 const WidgetRange = defineAsyncComponent(
   () => import('@/components/range/WidgetRange.vue')
@@ -103,6 +106,9 @@ const WidgetBoundingBoxes = defineAsyncComponent(
 )
 const WidgetVideoEdit = defineAsyncComponent(
   () => import('@/components/videoEdit/WidgetVideoEdit.vue')
+)
+const WidgetVideoConcat = defineAsyncComponent(
+  () => import('@/components/videoConcat/WidgetVideoConcat.vue')
 )
 const WidgetColors = defineAsyncComponent(
   () => import('@/components/palette/WidgetColors.vue')
@@ -215,6 +221,7 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
       essential: false
     }
   ],
+  ['chat', { component: ChatWidget, aliases: [], essential: false }],
   ['legacy', { component: WidgetLegacy, aliases: [], essential: true }],
   [
     'audiorecord',
@@ -330,6 +337,14 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
     }
   ],
   [
+    'videoconcat',
+    {
+      component: WidgetVideoConcat,
+      aliases: ['VIDEO_CONCAT'],
+      essential: false
+    }
+  ],
+  [
     'colors',
     {
       component: WidgetColors,
@@ -375,6 +390,7 @@ const EXPANDING_TYPES = [
   'textarea',
   'markdown',
   'textPreview',
+  'chat',
   'load3D',
   'load3DAdvanced',
   'cameraInfo',
@@ -386,10 +402,12 @@ const EXPANDING_TYPES = [
   'imagecompare',
   'range',
   'boundingboxes',
-  'videoedit'
+  'videoedit',
+  'videoconcat'
 ] as const
 
-export function shouldExpand(type: string): boolean {
+export function shouldExpand(type: string, sizing?: WidgetSizing): boolean {
+  if (sizing) return sizing.kind === 'growable'
   const canonicalType = getCanonicalType(type)
   return EXPANDING_TYPES.includes(
     canonicalType as (typeof EXPANDING_TYPES)[number]

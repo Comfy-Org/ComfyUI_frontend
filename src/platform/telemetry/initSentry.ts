@@ -14,11 +14,12 @@ import type {
 } from '@sentry/vue'
 
 import { sentryBeforeSend } from './sentryBeforeSend'
+import { capRepeatedSentryEvent } from './sentryRepeatCap'
 import {
   REDACTION_SENTINEL,
   redactTelemetryUrls,
   redactTelemetryValues
-} from './redactTelemetryUrls'
+} from '@comfyorg/telemetry/redactTelemetryUrls'
 
 /** `@sentry/vue` re-exports neither `TransactionEvent` nor `SpanJSON`. */
 type SentryOptions = NonNullable<Parameters<typeof sentryInit>[0]>
@@ -34,7 +35,7 @@ function redactSentryEvent(event: ErrorEvent, hint: EventHint) {
   for (const exception of filtered.exception?.values ?? []) {
     redactSentryException(exception)
   }
-  return filtered
+  return capRepeatedSentryEvent(filtered) ?? null
 }
 
 /**
@@ -53,6 +54,11 @@ function redactSharedSentryEventFields(event: Event): void {
   }
   if (event.transaction) {
     event.transaction = redactTelemetryUrls(event.transaction)
+  }
+  if (event.fingerprint) {
+    event.fingerprint = event.fingerprint.map((part) =>
+      redactTelemetryUrls(part)
+    )
   }
   if (event.tags) {
     event.tags = Object.fromEntries(
@@ -155,6 +161,30 @@ function redactSentryException(exception: Exception): void {
   }
 }
 
+const SENTRY_ENVIRONMENT_BY_HOSTNAME = new Map<string, string>([
+  ['cloud.comfy.org', 'production'],
+  ['stagingcloud.comfy.org', 'staging'],
+  ['testcloud.comfy.org', 'test']
+])
+
+/**
+ * The Sentry environment for a cloud hostname. Unknown hosts get `undefined`,
+ * which keeps the SDK default (`production`).
+ */
+export function resolveSentryEnvironment(hostname: string): string | undefined {
+  return (
+    SENTRY_ENVIRONMENT_BY_HOSTNAME.get(hostname) ??
+    (hostname.endsWith('.testenvs.comfy.org') ? 'preview' : undefined)
+  )
+}
+
+const RESOURCE_TIMING_BUFFER_SIZE = 1000
+
+function expandResourceTimingBuffer(): void {
+  if (typeof performance.setResourceTimingBufferSize !== 'function') return
+  performance.setResourceTimingBufferSize(RESOURCE_TIMING_BUFFER_SIZE)
+}
+
 export function initSentry({
   app,
   dsn,
@@ -166,11 +196,15 @@ export function initSentry({
   enabled: boolean
   isCloud: boolean
 }) {
+  expandResourceTimingBuffer()
   sentryInit({
     app,
     dsn,
     enabled,
     release: __COMFYUI_FRONTEND_VERSION__,
+    environment: isCloud
+      ? resolveSentryEnvironment(window.location.hostname)
+      : undefined,
     normalizeDepth: 8,
     tracesSampleRate: isCloud ? 1.0 : 0,
     replaysSessionSampleRate: 0,
@@ -180,15 +214,9 @@ export function initSentry({
     beforeBreadcrumb: redactSentryBreadcrumb,
     beforeSendSpan: redactSentrySpan,
     denyUrls: [/^(?:chrome|moz|safari(?:-web)?|ms-browser)-extension:\/\//],
-    // Only set these for non-cloud builds
     ...(isCloud
       ? {
-          integrations: [
-            // Disable event target wrapping to reduce overhead on high-frequency
-            // DOM events (pointermove, mousemove, wheel). Sentry still captures
-            // errors via window.onerror and unhandledrejection.
-            browserApiErrorsIntegration({ eventTarget: false })
-          ]
+          integrations: [browserApiErrorsIntegration({ eventTarget: false })]
         }
       : {
           integrations: [eventFiltersIntegration()],

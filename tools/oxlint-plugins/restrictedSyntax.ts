@@ -13,14 +13,16 @@ const DOM_METHOD_MESSAGES = new Map([
 ])
 const PRIMEVUE_MODULE =
   /^(?:primevue(?:\/|$)|@primevue(?:\/|$)|@primeuix(?:\/|$))/
-const ES2023_ARRAY_COPY_METHODS = new Set([
+const ES2023_ARRAY_METHODS = new Set([
+  'findLast',
+  'findLastIndex',
   'toReversed',
   'toSorted',
   'toSpliced',
   'with'
 ])
-const ES2023_ARRAY_COPY_MESSAGE =
-  'ES2023 array method is not polyfilled for build target es2022; use the matching ES2022-safe non-mutating equivalent.'
+const ES2023_ARRAY_MESSAGE =
+  'ES2023 array method is not polyfilled for build target es2022; use an ES2022-safe equivalent (frontend src can import findLast/findLastIndex from @/utils/arrayUtil; packages need a package-local equivalent).'
 const VITEST_MOCK_METHOD_NAMES = new Set([
   'mockClear',
   'mockReset',
@@ -35,6 +37,14 @@ const MEMBER_DECLARATION_TYPES = [
   'TSMethodSignature',
   'TSPropertySignature'
 ]
+const TRANSFORM_STYLE_PROPERTIES = new Set([
+  'transform',
+  'translate',
+  'scale',
+  'rotate'
+])
+const TRANSFORM_WRITE_MESSAGE =
+  'Do not write a transform straight to element.style on the graph canvas - Chrome recomposites the whole page on every change. Use useCompositedTransform from @/renderer/core/layout/transform/useCompositedTransform.'
 const TEST_APIS = new Set(['describe', 'it', 'suite', 'test'])
 const DISABLING_CONDITION = new Map([
   ['skipIf', true],
@@ -88,6 +98,17 @@ interface CallExpression extends Node {
   readonly type: 'CallExpression'
   readonly callee: Node
   readonly arguments: readonly Node[]
+}
+
+interface ObjectExpression extends Node {
+  readonly type: 'ObjectExpression'
+  readonly properties: readonly Node[]
+}
+
+interface Property extends Node {
+  readonly type: 'Property'
+  readonly computed: boolean
+  readonly key: Node
 }
 
 interface AssignmentExpression extends Node {
@@ -248,6 +269,88 @@ export const noUnsafeErrorAssertion = {
   }
 }
 
+function isStyleObject(node: Node): boolean {
+  return (
+    node.type === 'MemberExpression' &&
+    staticPropertyName(node as MemberExpression) === 'style'
+  )
+}
+
+function setsTransformProperty(
+  callee: MemberExpression,
+  args: readonly Node[]
+): boolean {
+  const name = args.at(0)
+  const property = name && staticString(name)
+  return (
+    staticPropertyName(callee) === 'setProperty' &&
+    isStyleObject(callee.object) &&
+    !!property &&
+    TRANSFORM_STYLE_PROPERTIES.has(property)
+  )
+}
+
+function mayHoldTransformProperty(source: Node): boolean {
+  if (source.type !== 'ObjectExpression') return true
+  return (source as ObjectExpression).properties.some((entry) => {
+    if (entry.type !== 'Property') return true
+    const { computed, key } = entry as Property
+    const name = computed ? staticString(key) : propertyKeyName(key)
+    return !name || TRANSFORM_STYLE_PROPERTIES.has(name)
+  })
+}
+
+function propertyKeyName(key: Node): string | undefined {
+  return identifierName(key) ?? staticString(key)
+}
+
+function assignsTransformToStyle(
+  callee: MemberExpression,
+  args: readonly Node[]
+): boolean {
+  const target = args.at(0)
+  return (
+    staticPropertyName(callee) === 'assign' &&
+    identifierName(callee.object) === 'Object' &&
+    !!target &&
+    isStyleObject(target) &&
+    args.slice(1).some(mayHoldTransformProperty)
+  )
+}
+
+export const noDirectTransformWrite = {
+  create(context: RuleContext) {
+    function report(node: Node) {
+      context.report({ node, message: TRANSFORM_WRITE_MESSAGE })
+    }
+
+    return {
+      AssignmentExpression(node: AssignmentExpression) {
+        if (node.left.type !== 'MemberExpression') return
+        const member = node.left as MemberExpression
+        const property = staticPropertyName(member)
+        if (
+          property &&
+          TRANSFORM_STYLE_PROPERTIES.has(property) &&
+          isStyleObject(member.object)
+        ) {
+          report(node)
+        }
+      },
+      CallExpression(node: CallExpression) {
+        if (node.callee.type !== 'MemberExpression') return
+        const member = node.callee as MemberExpression
+        if (
+          setsTransformProperty(member, node.arguments) ||
+          assignsTransformToStyle(member, node.arguments)
+        ) {
+          report(node)
+        }
+      }
+    }
+  }
+}
+
 export const noDomInComputed = {
   create(context: RuleContext) {
     return {
@@ -371,7 +474,7 @@ export const noVitestMockMethodNames = {
 
 export const noNewZodForRemoteApiTypes = restrictImports(
   (source) => source === 'zod',
-  'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See browser_tests/README.md "Sources of truth for mock types".'
+  'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See docs/guidance/playwright.md "Typed API mocks".'
 )
 
 export const noMisplacedSpecFiles = reportProgram(
@@ -389,7 +492,7 @@ export const noUnitTestFilesInBrowserTests = reportProgram(
 
 export const noDeprecatedApiSchema = restrictModules(
   (source) => source === '@/schemas/apiSchema',
-  'This module was removed. Use a generated or domain-owned contract as documented in browser_tests/README.md.'
+  'This module was removed. Use a generated or domain-owned contract as documented in docs/guidance/playwright.md.'
 )
 
 export const noNewZodServerResponseSchema = restrictModules(
@@ -402,14 +505,14 @@ export const noPrimeVueImports = restrictModules(
   'PrimeVue usage is banned. Use the project design-system components instead.'
 )
 
-export const noEs2023ArrayCopyMethod = {
+export const noEs2023ArrayMethod = {
   create(context: RuleContext) {
     return {
       CallExpression(node: CallExpression) {
         if (node.callee.type !== 'MemberExpression') return
         const method = staticPropertyName(node.callee as MemberExpression)
-        if (method !== undefined && ES2023_ARRAY_COPY_METHODS.has(method)) {
-          context.report({ node, message: ES2023_ARRAY_COPY_MESSAGE })
+        if (method !== undefined && ES2023_ARRAY_METHODS.has(method)) {
+          context.report({ node, message: ES2023_ARRAY_MESSAGE })
         }
       }
     }

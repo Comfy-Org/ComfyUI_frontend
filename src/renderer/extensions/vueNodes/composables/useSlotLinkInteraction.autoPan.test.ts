@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const {
   capturedOnPan,
@@ -64,6 +64,7 @@ vi.mock<unknown>(import('@/renderer/core/canvas/useAutoPan'), () => ({
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     canvas: {
+      allow_interaction: true,
       ds: mockDs,
       graph: {
         rootGraph: { id: 'autopan-graph' },

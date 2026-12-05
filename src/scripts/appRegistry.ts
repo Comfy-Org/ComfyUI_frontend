@@ -1,18 +1,19 @@
-import { assert } from '@/base/assert'
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyApp } from '@/types/comfy'
 
-let instance: ComfyApp | undefined
+interface InternalComfyApp extends ComfyApp {
+  hasPendingCamera(graph: LGraph): boolean
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void
+}
 
-/**
- * Called once by `@/scripts/app` after it constructs the singleton. Modules
- * that the app imports cannot import `@/scripts/app` back without a cycle, so
- * they reach the instance through `useApp` from `@/scripts/appInstance`.
- */
-export function registerApp(app: ComfyApp) {
+let instance: InternalComfyApp | undefined
+
+export function registerApp(app: InternalComfyApp) {
   instance = app
 }
 
-export function useApp(): ComfyApp {
-  assert(instance, 'ComfyApp accessed before registerApp')
+export function useApp(): InternalComfyApp {
+  // oxlint-disable-next-line comfy/no-new-error-throw
+  if (!instance) throw new Error('ComfyApp accessed before registerApp')
   return instance
 }

@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import { test } from '@e2e/tests/agent/agentCreditsExhaustionLifecycleMocks'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.describe(
   'Agent standing credits-exhaustion lifecycle',
@@ -28,7 +29,6 @@ test.describe(
         )
 
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
 
       await test.step('show exhaustion after a successful turn', async () => {
         await creditsLifecycle.completeTurn('Build a red fox workflow', {
@@ -109,10 +109,12 @@ test.describe(
           enMessages.agent.creditTransitionNotice
         )
         await expect(paywall).toHaveCount(0)
-        await expect(notice).toHaveScreenshot(
+        await expectElementScreenshot(
+          notice,
           'agent-credit-transition-notice.png'
         )
-        await expect(agentPanel.composerStack).toHaveScreenshot(
+        await expectElementScreenshot(
+          agentPanel.composerStack,
           'agent-credit-transition-composer-stack.png'
         )
         await expect.poll(noticeEvents).toEqual([
