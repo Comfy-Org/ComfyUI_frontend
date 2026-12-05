@@ -14,6 +14,7 @@ new RuleTester({
       name: 'machine instructions with no prose',
       code: `/// <reference types="vite/client" />
 /* global process */
+/* eslint no-console: "off", complexity: ["error", 5] */
 /** @vitest-environment happy-dom */
 // oxlint-disable-next-line no-console, eslint/no-alert
 console.log(1)
@@ -61,6 +62,12 @@ const args = { spec: null }
  * @returns {{ spec: string | null }}
  */
 function parse(argv) {}
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+function identity(value) {}
 `
     }
   ],
@@ -89,8 +96,10 @@ const a: string = 1
 /* c8 ignore start — requires a live GPU device */
 /** @vitest-environment happy-dom
  * because the canvas needs a DOM */
+/* eslint no-console: "off" -- logging util */
 `,
       errors: [
+        { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
