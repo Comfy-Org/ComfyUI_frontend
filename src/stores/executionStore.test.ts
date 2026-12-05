@@ -2705,7 +2705,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       })
     }
 
-    it('records the first workflow this client completed in a setting', () => {
+    it('asks the settings store to record a workflow this client completed', () => {
       const set = vi
         .spyOn(useSettingStore(), 'set')
         .mockResolvedValue({ status: 'saved' })
@@ -2752,18 +2752,48 @@ describe('useExecutionStore - WebSocket event handlers', () => {
 
         fire(event, detail)
 
-        expect(set).not.toHaveBeenCalled()
+        expect(set).not.toHaveBeenCalledWith(
+          'Comfy.Agent.CompletedWorkflow',
+          expect.anything()
+        )
       }
     )
 
-    it('does not record a success for a job this client has no record of', () => {
-      const set = vi
-        .spyOn(useSettingStore(), 'set')
-        .mockResolvedValue({ status: 'saved' })
+    it('saves the setting once, however many workflows this client completes', async () => {
+      useSettingStore().addSetting({
+        id: 'Comfy.Agent.CompletedWorkflow',
+        name: 'Completed workflow',
+        type: 'hidden',
+        defaultValue: false
+      })
+      queueJob('job-1')
+      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalled())
 
-      fire('execution_success', { prompt_id: 'foreign-job', timestamp: 0 })
+      queueJob('job-2')
+      fire('execution_success', { prompt_id: 'job-2', timestamp: 0 })
+      await new Promise((resolve) => setTimeout(resolve))
 
-      expect(set).not.toHaveBeenCalled()
+      expect(api.storeSetting).toHaveBeenCalledExactlyOnceWith(
+        'Comfy.Agent.CompletedWorkflow',
+        true
+      )
+    })
+
+    it('reports a failed save as a warning', async () => {
+      const error = new Error('offline')
+      vi.spyOn(useSettingStore(), 'set').mockRejectedValue(error)
+      queueJob('job-1')
+
+      fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(
+          error,
+          expect.objectContaining({ level: 'warning' })
+        )
+      )
+      expect(store.queuedJobs['job-1']).toBeUndefined()
     })
 
     it('clears active job and progress state', () => {
@@ -2775,11 +2805,16 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       expect(store.queuedJobs['job-1']).toBeUndefined()
     })
 
-    it('does not track success for jobs this client did not queue', () => {
+    it('does not track or record success for jobs this client did not queue', () => {
+      const set = vi
+        .spyOn(useSettingStore(), 'set')
+        .mockResolvedValue({ status: 'saved' })
+
       fire('execution_success', { prompt_id: 'foreign-job', timestamp: 0 })
 
       expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackSharedWorkflowRun).not.toHaveBeenCalled()
+      expect(set).not.toHaveBeenCalled()
     })
 
     it('tracks shared workflow run when the queued workflow has share attribution', () => {

@@ -325,7 +325,7 @@ export const CORE_SETTINGS: SettingParams[] = [
   },
   {
     id: AGENT_COMPLETED_WORKFLOW_SETTING_ID,
-    name: 'A workflow has completed in this install',
+    name: 'A workflow this user ran has completed',
     type: 'hidden',
     defaultValue: false
   },
