@@ -2580,6 +2580,24 @@ describe('following a build after every editor tab closed', () => {
     ])
   })
 
+  it('saves the deployment id the reopened follow frame sends', () => {
+    startWithoutDeployment()
+    const { store } = openNewTab([])
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      { type: 'deploy-sent', releaseId: 'r-9', deploymentId: 'dep-9' },
+      frame
+    )
+
+    expect(
+      JSON.parse(localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]')
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' })
+    ])
+  })
+
   it('saves the deployment id the first listing resolves', () => {
     startWithoutDeployment()
 
@@ -2670,14 +2688,43 @@ describe('following a build after every editor tab closed', () => {
     ])
   })
 
-  it('lets the build go quietly when its deployment was deleted while no tab was open', async () => {
+  it('lets the build go quietly once two listings miss its deployment, deleted while no tab was open', async () => {
     closeEveryTab(startInFirstTab().store)
-    const { store } = openNewTab([])
+    const { store, pickStore } = openNewTab([])
+    pickStore.state = listing([])
 
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
     expect(store.build).toBeNull()
     expect(useToast().toasts).toEqual([])
+  })
+
+  it('keeps following when only one listing misses the deployment, as a listing fetched before it existed would', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { store } = openNewTab([])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({
+      releaseId: 'r-9',
+      deploymentId: 'dep-9'
+    })
+  })
+
+  it('keeps following an update build while its deployment stays stopped', async () => {
+    const UPDATING: Deployment = { ...CREATED, status: 'stopped' }
+    listedOnLoad([UPDATING])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'update', deploymentId: 'dep-9' }, 'pencil')
+    first.attach(frame)
+    receive({ ...started, kind: 'update' }, frame)
+    closeEveryTab(first)
+    const { store } = openNewTab([UPDATING])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', kind: 'update' })
   })
 
   it('keeps the other builds when one kept entry no longer reads', () => {

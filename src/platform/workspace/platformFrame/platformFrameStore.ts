@@ -15,6 +15,7 @@ import { switchToDeployment } from '@/platform/workspace/composables/useDeployme
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import type { DeploymentPickState } from '@/platform/workspace/deploymentPickState'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import {
   trackDeploymentCreateClicked,
@@ -132,6 +133,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const toldReleases = new Set<string>(readTold())
   const startedHere = new Set<string>(readStartedHere())
   const settledReleases = new Set<string>()
+  const missingFromListing = new Map<string, DeploymentPickState>()
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
@@ -479,6 +481,16 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     )
   }
 
+  function isMissingFromTwoListings(deploymentId: string): boolean {
+    const { state } = useDeploymentPickStore()
+    const firstMissing = missingFromListing.get(deploymentId)
+    if (firstMissing === undefined) {
+      missingFromListing.set(deploymentId, state)
+      return false
+    }
+    return firstMissing !== state
+  }
+
   function isAbandoned(followed: FollowedBuild): boolean {
     if (!followed.adopted || !followed.deploymentId) return false
     const pickStore = useDeploymentPickStore()
@@ -487,13 +499,18 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const listed = pickStore.deployments.find(
       (deployment) => deployment.deployment_id === followed.deploymentId
     )
-    if (!listed || listed.status === 'stopped') return true
-    return followed.kind === 'new' && listed.release_id !== followed.releaseId
+    if (!listed) return isMissingFromTwoListings(followed.deploymentId)
+    missingFromListing.delete(followed.deploymentId)
+    if (followed.kind !== 'new') return false
+    return (
+      listed.status === 'stopped' || listed.release_id !== followed.releaseId
+    )
   }
 
   function isSettledByListing(waiting: ParkedBuild): boolean {
     if (isAbandoned(waiting.build)) {
       markTold(waiting.build)
+      dropBuildModels(waiting.build)
       return true
     }
     const landed = landedDeployment(waiting.build)
@@ -699,7 +716,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function withListedDeployment(started: FollowedBuild): FollowedBuild {
-    if (started.deploymentId) return started
+    if (started.deploymentId || started.kind !== 'new') return started
     const listed = useDeploymentPickStore().deployments.filter(
       (deployment) => deployment.release_id === started.releaseId
     )
@@ -710,15 +727,18 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function startedInThisBrowser(owner: BuildOwner): FollowedBuild[] {
-    if (!('buildsVisible' in useDeploymentPickStore().state)) return []
+    const { state } = useDeploymentPickStore()
+    if (!('buildsVisible' in state) || !state.buildsVisible) return []
     return readBrowserBuilds()
       .filter((started) => isOwnedBy(started, owner) && !isTracked(started))
       .map((started) => ({ ...withListedDeployment(started), adopted: true }))
   }
 
   function listedSince(adopted: FollowedBuild): number {
-    const listed = useDeploymentPickStore().deployments.find(
-      (deployment) => deployment.release_id === adopted.releaseId
+    const listed = useDeploymentPickStore().deployments.find((deployment) =>
+      adopted.deploymentId
+        ? deployment.deployment_id === adopted.deploymentId
+        : deployment.release_id === adopted.releaseId
     )
     return listed ? listedCreatedAt(listed) : adopted.startedAt
   }
@@ -917,7 +937,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     build.value = next
     if (isInFlight(next)) {
       keepBuild(next)
-      if (!next.adopted) keepForBrowser(next)
+      if (next.adopted) keepResolvedForBrowser(next)
+      else keepForBrowser(next)
     } else {
       markTold(next)
       forgetBuild()
