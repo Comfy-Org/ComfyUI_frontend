@@ -109,6 +109,7 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
+import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
@@ -175,17 +176,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true
 })
 
-const distribution = vi.hoisted(() => ({
-  isCloud: undefined as boolean | undefined
-}))
-vi.mock(import('@/platform/distribution/types'), () => ({
-  DISTRIBUTION: __DISTRIBUTION__,
-  isDesktop: __DISTRIBUTION__ === 'desktop',
-  isNightly: __IS_NIGHTLY__,
-  get isCloud() {
-    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
-  }
-}))
+vi.mock(import('@/platform/distribution/types'), { spy: true })
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -3953,10 +3944,7 @@ describe('ComfyApp', () => {
     })
 
     it('uses a workspace initialized while local authentication is pending', async () => {
-      distribution.isCloud = false
-      onTestFinished(() => {
-        distribution.isCloud = undefined
-      })
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
       prepareEmptyPromptQueue()
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: null
@@ -3982,10 +3970,7 @@ describe('ComfyApp', () => {
     })
 
     it('does not submit when a cloud workspace appears during authentication', async () => {
-      distribution.isCloud = true
-      onTestFinished(() => {
-        distribution.isCloud = undefined
-      })
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
       prepareEmptyPromptQueue()
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: null
@@ -4568,10 +4553,7 @@ describe('ComfyApp', () => {
     ])(
       'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
       async ({ cloud, enabled, reason }) => {
-        distribution.isCloud = cloud
-        onTestFinished(() => {
-          distribution.isCloud = undefined
-        })
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(cloud)
         prepareEmptyPromptQueue()
         useRemoteConfigStore().acceptConfig(
           { billing_new_ux_enabled: enabled },
@@ -5168,11 +5150,8 @@ describe('ComfyApp', () => {
         },
         status = 402
       ) {
-        distribution.isCloud = onCloud
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(onCloud)
         vi.mocked(useBillingCapabilities).mockClear()
-        onTestFinished(() => {
-          distribution.isCloud = undefined
-        })
         useRemoteConfigStore().acceptConfig(
           {
             billing_new_ux_enabled: newUxEnabled,
