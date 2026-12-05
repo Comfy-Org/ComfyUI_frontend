@@ -21,6 +21,11 @@ import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+
 import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 
 import ErrorOverlay from './ErrorOverlay.vue'
@@ -34,6 +39,7 @@ const distribution = vi.hoisted(() => ({
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 
 vi.mock(import('@/platform/workspace/composables/useIssuesToastBuildOffer'))
+vi.mock(import('@/platform/workspace/platformFrame/customDeploymentTelemetry'))
 
 type BuildOffer = ReturnType<typeof useIssuesToastBuildOffer>['offer']['value']
 
@@ -631,14 +637,21 @@ describe('ErrorOverlay', () => {
     })
 
     it('offers to create a Custom Build and opens the offer on click', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'editor_missing_list' }
       await showMissingNodesToast()
+      const offer = {
+        surface: 'issues_toast',
+        offer: 'create',
+        basis: 'editor_missing_list'
+      }
+      expect(trackBuildOfferShown).toHaveBeenCalledExactlyOnceWith(offer)
 
       await userEvent
         .setup()
         .click(screen.getByRole('button', { name: 'Create Custom Build' }))
 
       expect(openBuildOffer).toHaveBeenCalledOnce()
+      expect(trackBuildOfferClicked).toHaveBeenCalledExactlyOnceWith(offer)
       expect(
         screen.getByTestId('error-overlay-custom-build')
       ).not.toHaveAttribute('title')
@@ -647,6 +660,8 @@ describe('ErrorOverlay', () => {
     it('holds the Custom Build button disabled and spinning while the check runs', async () => {
       buildOffer.value = { kind: 'checking' }
       await showMissingNodesToast()
+
+      expect(trackBuildOfferShown).not.toHaveBeenCalled()
 
       const button = screen.getByTestId('error-overlay-custom-build')
       expect(button).toBeDisabled()
@@ -660,7 +675,7 @@ describe('ErrorOverlay', () => {
     })
 
     it('lets the Custom Build dialog hand focus back to the offer until the toast goes', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'check' }
       await showMissingNodesToast()
 
       expect(issuesToastBuildOfferButton.value).toBe(
@@ -674,7 +689,7 @@ describe('ErrorOverlay', () => {
     })
 
     it('offers no Custom Build on a toast that shows no missing nodes', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'check' }
       mockAllErrorGroups.value = [
         {
           type: 'missing_model',
@@ -698,7 +713,7 @@ describe('ErrorOverlay', () => {
     })
 
     it('offers no Custom Build in app mode', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'check' }
       await showMissingNodesToast({ appMode: true })
 
       expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()
