@@ -336,6 +336,7 @@ import { useAgentPanelStore } from './stores/agent/agentPanelStore'
 import { useAgentComposerStore } from './stores/agent/agentComposerStore'
 import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
+import { useAgentSendGateStore } from './stores/agent/agentSendGateStore'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import { createAgentEventSource } from './services/agent/agentEventSource'
@@ -13274,6 +13275,291 @@ describe('AgentPanelRoot run approval telemetry', () => {
     )
     expect(fetchRequests({ method: 'POST', url: /\/asks\// })).toHaveLength(1)
     now.mockRestore()
+  })
+})
+
+describe('AgentPanelRoot sending while a run card waits', () => {
+  function showRunCard(): void {
+    workflowStore.activeWorkflow = addTab('workflows/Portrait workflow.json')
+    renderWithSelectedTarget()
+    const store = useAgentConversationStore()
+    store.setThreadId('th-1')
+    const turnId = 'turn-approval' as TurnId
+    store.recordUser(turnId, 'run it')
+    store.startTurn(turnId)
+    store.ingest(
+      zAgentWsEventForTest({
+        type: 'agent_ask',
+        data: {
+          thread_id: 'th-1',
+          message_id: turnId,
+          ask_id: 'turn-approval:call-1',
+          kind: 'run_approval',
+          context: { workflow_id: 'workflow-1' },
+          prompt: 'Run it?',
+          options: [
+            { id: 'run', label: 'Run' },
+            { id: 'cancel', label: 'Cancel' }
+          ],
+          min_selections: 1,
+          max_selections: 1,
+          allow_other: false
+        }
+      })
+    )
+  }
+
+  async function typeInComposer(text: string): Promise<void> {
+    expect(await screen.findByRole('button', { name: 'Run' })).toBeVisible()
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste(text)
+  }
+
+  it('sends over the card and greys it out', async () => {
+    respondToFetch({}, () => json(200, {}))
+    respondToFetch({ method: 'POST', url: /\/messages/ }, () =>
+      json(202, { thread_id: 'th-1', message_id: 'turn-2' })
+    )
+    showRunCard()
+    await typeInComposer('make it red instead')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(
+      await screen.findByText('Dismissed: you sent a new message instead.')
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Run' })
+    ).not.toBeInTheDocument()
+    await vi.waitFor(() =>
+      expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(
+        1
+      )
+    )
+  })
+
+  it('queues behind a message already waiting instead of dismissing the card', async () => {
+    respondToFetch({}, () => json(200, {}))
+    showRunCard()
+    useAgentPromptQueueStore().enqueueFromComposer('earlier follow-up', [], [])
+    await typeInComposer('make it red instead')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await vi.waitFor(() =>
+      expect(useAgentPromptQueueStore().items.map((item) => item.text)).toEqual(
+        ['earlier follow-up', 'make it red instead']
+      )
+    )
+    expect(screen.getByRole('button', { name: 'Run' })).toBeVisible()
+    expect(
+      screen.queryByText('Dismissed: you sent a new message instead.')
+    ).not.toBeInTheDocument()
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(0)
+  })
+
+  it('saves an edited queued message instead of dismissing the card', async () => {
+    respondToFetch({}, () => json(200, {}))
+    showRunCard()
+    const queue = useAgentPromptQueueStore()
+    const item = queue.enqueueFromComposer('earlier follow-up', [], [])
+    expect(queue.startEdit(item.id)).toBe(true)
+    await typeInComposer('make it red instead')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await vi.waitFor(() => expect(queue.editingId).toBeNull())
+    expect(queue.items.map((queued) => queued.text)).toEqual([
+      'make it red instead'
+    ])
+    expect(screen.getByRole('button', { name: 'Run' })).toBeVisible()
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(0)
+  })
+
+  it('queues a message typed over a running turn with no card', async () => {
+    respondToFetch({}, () => json(200, {}))
+    workflowStore.activeWorkflow = addTab('workflows/Portrait workflow.json')
+    renderWithSelectedTarget()
+    const store = useAgentConversationStore()
+    store.setThreadId('th-1')
+    store.recordUser('turn-running' as TurnId, 'make it')
+    store.startTurn('turn-running' as TurnId)
+
+    await userEvent.click(await screen.findByRole('textbox'))
+    await userEvent.paste('make it red instead')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await vi.waitFor(() =>
+      expect(useAgentPromptQueueStore().items.map((item) => item.text)).toEqual(
+        ['make it red instead']
+      )
+    )
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(0)
+  })
+
+  const waitingApprovalHistory = () => [
+    {
+      id: 'row-1',
+      thread_id: 'th-1',
+      seq: 1,
+      role: 'user',
+      status: 'complete',
+      turn_id: 'turn-approval',
+      content: { text: 'run it' }
+    },
+    {
+      id: 'turn-approval',
+      thread_id: 'th-1',
+      seq: 2,
+      role: 'assistant',
+      status: 'streaming',
+      turn_id: 'turn-approval',
+      content: {},
+      pending_ask: {
+        message_id: 'turn-approval',
+        ask_id: 'turn-approval:call-1',
+        kind: 'run_approval',
+        context: { workflow_id: 'workflow-1' },
+        prompt: 'Run it?',
+        options: [
+          { id: 'run', label: 'Run' },
+          { id: 'cancel', label: 'Cancel' }
+        ],
+        min_selections: 1,
+        max_selections: 1,
+        allow_other: false
+      }
+    }
+  ]
+
+  it('reopens the card with a hint when the agent refuses the send, then queues', async () => {
+    respondToFetch({}, () => json(200, {}))
+    respondToFetch({ method: 'POST', url: /\/messages/ }, () =>
+      json(409, {
+        error: 'a turn is already in progress for this thread',
+        type: 'TURN_IN_PROGRESS',
+        active_message_id: 'turn-approval'
+      })
+    )
+    respondToFetch({ method: 'GET', url: /\/messages/ }, () =>
+      json(200, waitingApprovalHistory())
+    )
+    showRunCard()
+    await typeInComposer('make it red instead')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(
+      await screen.findByText('Answer the card or press Stop first.')
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Run' })).toBeVisible()
+    expect(
+      screen.queryByText('Dismissed: you sent a new message instead.')
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('make it red instead')).toBeVisible()
+
+    await typeInComposer('make it blue instead')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() =>
+      expect(useAgentPromptQueueStore().items.map((item) => item.text)).toEqual(
+        ['make it blue instead']
+      )
+    )
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(1)
+  })
+
+  it('queues a message sent while the first send over the card is still preparing', async () => {
+    const releaseListings: (() => void)[] = []
+    respondToFetch({}, () => json(200, {}))
+    respondToFetch({ method: 'POST', url: /\/messages/ }, () =>
+      json(202, { thread_id: 'th-1', message_id: 'turn-2' })
+    )
+    respondToFetch(
+      { method: 'GET', url: /\/workflows/ },
+      () =>
+        new Promise<Response>((resolve) => {
+          releaseListings.push(() =>
+            resolve(
+              json(200, {
+                data: [],
+                pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+              })
+            )
+          )
+        })
+    )
+    showRunCard()
+    await typeInComposer('make it red instead')
+    const listingsBefore = fetchRequests({
+      method: 'GET',
+      url: /\/workflows/
+    }).length
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() =>
+      expect(
+        fetchRequests({ method: 'GET', url: /\/workflows/ }).length
+      ).toBeGreaterThan(listingsBefore)
+    )
+
+    await typeInComposer('make it blue instead')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await vi.waitFor(() =>
+      expect(useAgentPromptQueueStore().items.map((item) => item.text)).toEqual(
+        ['make it blue instead']
+      )
+    )
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(0)
+    for (const release of releaseListings) release()
+  })
+
+  it('queues a message sent while the reload after a refusal is still running', async () => {
+    let answerReload = () => {}
+    respondToFetch({}, () => json(200, {}))
+    respondToFetch({ method: 'POST', url: /\/messages/ }, () =>
+      json(409, {
+        error: 'a turn is already in progress for this thread',
+        type: 'TURN_IN_PROGRESS',
+        active_message_id: 'turn-approval'
+      })
+    )
+    respondToFetch(
+      { method: 'GET', url: /\/messages/ },
+      () =>
+        new Promise<Response>((resolve) => {
+          answerReload = () => resolve(json(200, waitingApprovalHistory()))
+        })
+    )
+    showRunCard()
+    await typeInComposer('make it red instead')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() =>
+      expect(fetchRequests({ method: 'GET', url: /\/messages/ })).toHaveLength(
+        1
+      )
+    )
+
+    await typeInComposer('make it blue instead')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await vi.waitFor(() =>
+      expect(useAgentPromptQueueStore().items.map((item) => item.text)).toEqual(
+        ['make it blue instead']
+      )
+    )
+    answerReload()
+
+    expect(
+      await screen.findByText('Answer the card or press Stop first.')
+    ).toBeVisible()
+    await vi.waitFor(() =>
+      expect(useAgentSendGateStore().isSending).toBe(false)
+    )
+    expect(useAgentPromptQueueStore().items.map((item) => item.text)).toEqual([
+      'make it blue instead'
+    ])
+    expect(useAgentPromptQueueStore().runningId).toBeNull()
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(1)
   })
 })
 
