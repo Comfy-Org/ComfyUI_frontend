@@ -24,6 +24,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 import { i18n } from '@/i18n'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
@@ -1673,5 +1674,74 @@ describe('AgentPanel turn wait notice', () => {
       within(screen.getByTestId('agent-composer-stack')).queryByRole('status')
     ).toBeNull()
     expect(screen.getByText('Waiting to start…')).toBeInTheDocument()
+  })
+
+  it('shows a new wait notice after mid-wait hydrate, real work, and a subsequent wait', async () => {
+    const user = userEvent.setup()
+    const conversationStore = useAgentConversationStore()
+    const turnId = toTurnId('msg-1')
+    const waitFrame = () => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 3,
+        thread_id: 'th-1',
+        message_id: turnId
+      }
+    })
+
+    conversationStore.setThreadId('th-1')
+    conversationStore.startTurn(turnId)
+    conversationStore.recordUser(turnId, 'Build a workflow')
+    conversationStore.ingest(waitFrame())
+
+    const view = renderPanel(conversationStore.entries)
+    const stack = screen.getByTestId('agent-composer-stack')
+    await user.click(within(stack).getByRole('button', { name: 'Dismiss' }))
+    expect(within(stack).queryByRole('status')).toBeNull()
+
+    conversationStore.hydrate([
+      {
+        id: 'u1',
+        thread_id: 'th-1',
+        turn_id: 'server-turn-1',
+        role: 'user',
+        content: { text: 'Build a workflow' },
+        status: 'completed',
+        created_at: '2026-01-01T00:00:00Z'
+      },
+      {
+        id: turnId,
+        thread_id: 'th-1',
+        turn_id: 'server-turn-1',
+        role: 'assistant',
+        content: {},
+        status: 'streaming',
+        created_at: '2026-01-01T00:00:01Z'
+      }
+    ])
+    conversationStore.ingest({
+      type: 'agent_thinking',
+      data: {
+        delta: 'Inspecting graph',
+        message_id: turnId,
+        thread_id: 'th-1'
+      }
+    })
+    conversationStore.ingest(waitFrame())
+
+    await view.rerender({ entries: conversationStore.entries })
+    const assistant = conversationStore.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(
+      assistant?.role === 'assistant' ? assistant.waitHint?.episode : undefined
+    ).toBe(2)
+    expect(within(stack).getByRole('status')).toHaveTextContent(
+      '3 agents are working. This starts when one of them finishes.'
+    )
   })
 })

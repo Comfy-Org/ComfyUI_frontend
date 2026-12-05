@@ -463,6 +463,60 @@ describe('useAgentConversationStore', () => {
     expect(activeWaitEpisode()).toBe(3)
   })
 
+  it('advances waitHint.episode when work then a new wait arrives after mid-wait hydrate without a wait replay', () => {
+    const store = useAgentConversationStore()
+    const snapshot = () => [
+      historyRow(1, 'user', 'server-turn-1', 'Hydrate mid-wait', 'u1'),
+      {
+        ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
+        content: {},
+        status: 'streaming' as const
+      }
+    ]
+    const waitFrame = () => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+    const activeWaitEpisode = () => {
+      const assistant = store.entries.find(
+        (entry) => entry.role === 'assistant'
+      )
+      return assistant?.role === 'assistant'
+        ? assistant.waitHint?.episode
+        : undefined
+    }
+
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'Hydrate mid-wait')
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.hydrate(snapshot())
+    store.ingest(thinking(T1, 'Work starts after mid-wait hydrate'))
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(2)
+
+    store.abortActiveTurn()
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(2)
+
+    store.abortActiveTurn()
+    store.hydrate(snapshot())
+    store.ingest(thinking(T1, 'Work starts after panel close and reopen'))
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(3)
+  })
+
   it('places no tab link when two live stashes on the thread could have sent it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')

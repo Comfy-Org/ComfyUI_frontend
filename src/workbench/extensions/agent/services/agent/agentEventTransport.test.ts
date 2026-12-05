@@ -2984,7 +2984,7 @@ describe('agent_turn_status', () => {
     expect(emit.mock.calls.at(-1)?.[0].streaming).toBe(false)
   })
 
-  it('starts waitHint.episode after initialWaitEpisode when seeded', () => {
+  it('starts waitHint.episode after a completed TurnWaitEpisodeSeed', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
     const transport = createAgentEventTransport(
@@ -2994,11 +2994,77 @@ describe('agent_turn_status', () => {
       undefined,
       undefined,
       undefined,
-      2
+      { episode: 2, active: false }
     )
 
+    expect(transport.waitEpisodeSeed()).toEqual({ episode: 2, active: false })
     transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
 
     expect(emit.mock.calls[0][0].waitHint?.episode).toBe(3)
+    expect(transport.waitEpisodeSeed()).toEqual({ episode: 3, active: true })
+  })
+
+  it('reuses an active seeded episode on immediate wait replay or non-work frames, and advances after real work or pause', () => {
+    const replayMessage = createAssistantMessage(T)
+    const replayEmit = vi.fn<(m: AssistantMessage) => void>()
+    const replayTransport = createAgentEventTransport(
+      replayMessage,
+      replayEmit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 1, active: true }
+    )
+    expect(replayTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: true
+    })
+    replayTransport.ingest(thinkingDraft(''))
+    expect(replayTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: true
+    })
+    replayTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+    expect(replayEmit.mock.calls[0][0].waitHint?.episode).toBe(1)
+
+    const workMessage = createAssistantMessage(T)
+    const workEmit = vi.fn<(m: AssistantMessage) => void>()
+    const workTransport = createAgentEventTransport(
+      workMessage,
+      workEmit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 1, active: true }
+    )
+    workTransport.ingest(thinking('Inspecting graph'))
+    expect(workTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: false
+    })
+    workTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+    expect(workEmit.mock.calls.at(-1)?.[0].waitHint?.episode).toBe(2)
+
+    const pauseMessage = createAssistantMessage(T)
+    const pauseEmit = vi.fn<(m: AssistantMessage) => void>()
+    const pauseTransport = createAgentEventTransport(
+      pauseMessage,
+      pauseEmit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 1, active: true }
+    )
+    pauseTransport.ingest(turnStatus({ phase: 'pause', reason: 'no_funds' }))
+    expect(pauseEmit).not.toHaveBeenCalled()
+    expect(pauseTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: false
+    })
+    pauseTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+    expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)
   })
 })

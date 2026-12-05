@@ -102,12 +102,18 @@ interface CanvasCorrelation {
   opIds: ReadonlySet<string>
 }
 
+export interface TurnWaitEpisodeSeed {
+  episode: number
+  active: boolean
+}
+
 export interface AgentEventTransport {
   ingest: (event: AgentChatEvent) => void
   settle: () => void
   notifyCanvasCaughtUp: (evidence?: CanvasSyncEvidence) => void
   hasPendingCanvasSync: () => boolean
   retireAskPart: (askId: string, resolution: AskUserResolution) => void
+  waitEpisodeSeed: () => TurnWaitEpisodeSeed
   /**
    * Tears the transport down for a reason other than natural completion
    * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
@@ -163,7 +169,7 @@ export function createAgentEventTransport(
     context?: UndeliverableAskContext
   ) => void = createUndeliverableAskReporter().report,
   initialCanvasSyncOutcomeCount?: number,
-  initialWaitEpisode = 0
+  initialWaitEpisode?: TurnWaitEpisodeSeed
 ): AgentEventTransport {
   let openText: TextPart | null = null
   let draft: TextPart | null = null
@@ -642,7 +648,16 @@ export function createAgentEventTransport(
     return part
   }
 
-  let waitEpisode = initialWaitEpisode
+  let waitEpisode = initialWaitEpisode?.episode ?? 0
+  let resumedWaitEpisode =
+    initialWaitEpisode?.active && waitEpisode > 0 ? waitEpisode : null
+
+  function waitEpisodeSeed(): TurnWaitEpisodeSeed {
+    return {
+      episode: waitEpisode,
+      active: message.waitHint !== undefined || resumedWaitEpisode !== null
+    }
+  }
 
   function sameWaitHint(
     current: TurnWaitHint | undefined,
@@ -661,7 +676,8 @@ export function createAgentEventTransport(
     if (data.phase === 'wait') {
       const current = message.waitHint
       if (sameWaitHint(current, data)) return false
-      const episode = current ? current.episode : ++waitEpisode
+      const episode = current?.episode ?? resumedWaitEpisode ?? ++waitEpisode
+      resumedWaitEpisode = null
       message.waitHint = {
         messageId: data.message_id,
         reason: data.reason,
@@ -671,6 +687,7 @@ export function createAgentEventTransport(
       }
       return true
     }
+    resumedWaitEpisode = null
     if (message.waitHint === undefined) return false
     message.waitHint = undefined
     return true
@@ -720,7 +737,10 @@ export function createAgentEventTransport(
     if (event.type === 'agent_turn_status')
       return applyTurnStatusEvent(event.data)
     const outcome = applyWorkEvent(event)
-    if (outcome === 'work') message.waitHint = undefined
+    if (outcome === 'work') {
+      message.waitHint = undefined
+      resumedWaitEpisode = null
+    }
     return outcome !== 'none'
   }
 
@@ -749,6 +769,7 @@ export function createAgentEventTransport(
     settleUnresolvedToolParts()
     message.thinking = false
     message.thinkingText = undefined
+    resumedWaitEpisode = null
     message.waitHint = undefined
     message.streaming = false
     emit(snapshotMessage(message))
@@ -767,6 +788,7 @@ export function createAgentEventTransport(
     notifyCanvasCaughtUp,
     hasPendingCanvasSync,
     dispose,
-    retireAskPart
+    retireAskPart,
+    waitEpisodeSeed
   }
 }
