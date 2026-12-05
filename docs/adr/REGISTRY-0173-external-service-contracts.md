@@ -14,7 +14,7 @@ Several services talk to external APIs with specific conventions. These records 
 
 - The Comfy Registry client disables PHP-style array params in favour of repeated params. `inferPackFromNodeName` relies on the registry's ranking: preemption match, then `search_ranking`, then installs.
 - `nodeHelpService` rejects HTML responses because SPA fallbacks return 200 HTML for missing docs.
-- `userFileStore` normalises timestamps that can be milliseconds or ISO strings from Go's `time.Time`.
+- `userFileStore` normalises the timestamps that save and rename responses return, which can be milliseconds or ISO strings from Go's `time.Time`; `syncFiles` stores a listing's `modified` value as received.
 
 ## Consequences
 

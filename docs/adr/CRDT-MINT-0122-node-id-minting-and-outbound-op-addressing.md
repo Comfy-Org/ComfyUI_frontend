@@ -16,7 +16,7 @@ The frontend and the server-side agent can add nodes to the same shared document
 
 #### `'sequential'` mode keeps a known collision gap
 
-The default `'sequential'` mode mints from local state (`++state.lastNodeId`). `observeNodeId` only raises the counter to ids it has already seen, so two actors with the same baseline that each mint before seeing the other's mint produce the same id. This gap is accepted: plain local graphs keep `'sequential'` unchanged, and the fix is scoped to doc-bound graphs.
+The default `'sequential'` mode mints from local state (`mintSequentialId`): the next id after `state.lastNodeId`, skipping reserved ids and wrapping to an unused safe integer at the boundary, so a plain increment would reuse a reserved id. `observeNodeId` only raises the counter to ids it has already seen, so two actors with the same baseline that each mint before seeing the other's mint produce the same id. This gap is accepted: plain local graphs keep `'sequential'` unchanged, and the fix is scoped to doc-bound graphs.
 
 #### `'crdt-disjoint'` mode for doc-bound graphs
 

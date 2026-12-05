@@ -23,4 +23,4 @@ Accepted
 
 ## Consequences
 
-The snapshot is stale-but-not-wrong under failure and reset on scope change. Any new capability consumer inherits these rules and must not add its own polling.
+Under failure the snapshot can be stale: it may still permit an action the server now denies until a read succeeds. It is reset on scope change. Any new capability consumer inherits these rules and must not add its own polling.

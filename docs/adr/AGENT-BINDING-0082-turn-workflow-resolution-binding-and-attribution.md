@@ -19,7 +19,7 @@ Each agent turn is posted against a cloud workflow. `useAgentWorkflowResolver` a
 - A refused id is removed from the cloud index, because `cloudIdFor` reads the index before the binding store and refresh errors are swallowed.
 - A binding is stale when the index names a different saved workflow than the bound tab and the tab's name resolves to another id; using it would write edits into the wrong graph.
 - Only a 404 proves deletion; a 403 can come from auth middleware.
-- Binding claims require the document id; path alone is not proof. `unbindWorkflow` drops by workflow id because the path may now belong to another workflow.
+- Binding claims require the document id; path alone is not proof. The one exception, from AGENT-BINDING-0035, is a saved tab claiming a record that predates ids or whose own id is unreadable, which it may claim by path. `unbindWorkflow` drops by workflow id because the path may now belong to another workflow.
 
 ### Turn workflow binding and attribution
 

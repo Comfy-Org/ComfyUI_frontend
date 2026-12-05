@@ -18,7 +18,7 @@ MiniSearch serialises the index but not the search options, so the tokenizer and
 
 ### Tokenizing
 
-CJK detection is by script extension so spaced scripts such as Korean use the word tokenizer. Unspaced CJK runs emit unigrams and bigrams so any substring matches, and pure-CJK runs emit no whole-word token. Fuzziness is off for terms of three characters or fewer and for terms with digits, and 20% otherwise, so `upscale` cannot match `scale`. Description is boosted below default so an incidental prose mention never outranks a title or model match.
+CJK detection is by script extension so spaced scripts such as Korean use the word tokenizer. Unspaced CJK runs emit unigrams and bigrams so any substring matches, and pure-CJK runs emit no whole-word token. Fuzziness is off for terms of three characters or fewer and for terms with digits, and 20% otherwise, so `upscale` cannot match `scale`. Description is boosted below default so an incidental prose mention weighs less than a title or model match; term rarity, field length and curated `searchRank` can still put it higher.
 
 ### Ranking
 

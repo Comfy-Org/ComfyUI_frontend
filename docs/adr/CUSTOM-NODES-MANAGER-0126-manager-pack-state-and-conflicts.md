@@ -21,7 +21,8 @@ policy.
 - **`updateDisabledIds`**: a pack is disabled only if it has a disabled entry
   and no enabled entry; an enabled other version makes the pack enabled.
 - **Nightly packs**: a non-semver installed version is a git hash. It cannot be
-  ordered, so a nightly pack is never "outdated" and can always "try update".
+  ordered, so a nightly pack is never "outdated", and an installed, enabled
+  one can always "try update" (`canTryNightlyUpdate`).
 - **`deriveStatusFlags`**: the one mapping from Node/NodeVersion status to
   banned/pending. `NodeStatusBanned` exists only on Node; pending only on
   NodeVersion.
@@ -39,7 +40,9 @@ policy.
 - **`useManagerDisplayPacks.isSortable`**: only fully fetched tabs without an
   active search sort; paged search results keep the API's order.
 - **Incompatible-manager toast**: a module-level flag makes it fire once per
-  session though many components call `useManagerState()`.
+  session though many components call `useManagerState()`. An explicit
+  manager-open action (`openManager`) passes `force: true` to
+  `showIncompatibleManagerToast` and shows it again.
 - **`ManagerSurveyDialog`**: PostHog's embedded survey posts its content
   height through `postMessage`, which drives the iframe size; messages from
   other origins are ignored.

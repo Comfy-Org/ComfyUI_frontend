@@ -51,9 +51,11 @@ because a subgraph node's own type is a UUID.
 
 ### Downloads (`missingModelDownload`, `useMissingModelDownload`)
 
-- The access page always opens through the desktop bridge when one exists:
-  `isRemote()` describes the backend, not the user, and the Electron anchor
-  fallback opens the system browser where the provider cookies are not.
+- The access page is tried through the desktop bridge first whenever one
+  exists: `isRemote()` describes the backend, not the user, and the Electron
+  anchor fallback opens the system browser where the provider cookies are not.
+  `openModelAccessPage` still falls back to that anchor when the bridge
+  returns false or throws.
 - Only the Electron path resolves a `savePath`; Desktop 2 takes the logical
   directory and the browser opens the URL.
 - Metadata HEAD requests are uncredentialed so re-checks cannot clear gating.

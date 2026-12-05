@@ -19,11 +19,12 @@ adopted a no-comments policy.
 An extension's `name` uniquely identifies it. This is inherited from the
 extension ecosystem and is what settings and the disabled list refer to.
 
-### Disabled list is read once
+### Disabled list is read when extensions load
 
 `disabledExtensionNames` is a ref, not a computed over the setting, because
 disabling an extension requires a page reload; changing the list at run time
-would not affect extensions already loaded.
+would not affect extensions already loaded. Each `loadExtensions` run, which
+happens on every `GraphCanvas` mount, replaces the set from the setting.
 
 ### Always-disabled extensions
 

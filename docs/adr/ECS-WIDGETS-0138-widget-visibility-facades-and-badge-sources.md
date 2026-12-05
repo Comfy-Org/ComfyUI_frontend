@@ -22,7 +22,9 @@ the legacy canvas has no advanced section and renders those widgets as plain
 rows. The runtime `widget.advanced` property, written by extensions, always
 gates the canvas surface and reaches the Vue node and panel surfaces only
 when `options.advanced` is absent, matching the legacy read precedence
-`options.advanced ?? widget.advanced`.
+`options.advanced ?? widget.advanced`. A write only toggles a surface between
+`shown` and `advanced` (`setWidgetAdvanced`); a surface at `never` stays
+`never`.
 
 ### Canvas rows
 

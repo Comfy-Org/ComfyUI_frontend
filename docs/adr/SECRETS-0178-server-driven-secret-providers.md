@@ -13,7 +13,7 @@ Users store provider credentials (model downloads and BYOK). These decisions wer
 ## Decision
 
 - `GET /secrets/providers` is the source of truth for which providers a user can configure. Once it resolves, its list is rendered verbatim, so server-side additions appear without a frontend change and omissions disappear.
-- The local provider table is presentation only (label, logo, help text). Unknown ids render as the raw id with no logo.
+- The local provider table is presentation only (label, logo, help text). A label from the server takes precedence over the local one; an id with neither renders as the raw id, and an id missing from the local table has no logo.
 - The default providers are a placeholder while the list loads and seed the disabled selector in edit mode, together with the stored provider. They never include BYOK providers.
 - A selection the resolved list no longer offers is dropped.
 - Switching provider discards entered or uploaded credentials and invalidates in-flight file reads, so a credential cannot be submitted under another provider.

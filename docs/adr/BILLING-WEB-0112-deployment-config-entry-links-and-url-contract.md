@@ -18,8 +18,10 @@ billing-web is one static build served on several hostnames. It must talk to the
   one fact guaranteed to match the deployment. A mismatch is silent and total:
   wrong backend, CORS-blocked, no fallback. Only exact hostnames match, because a
   suffix or substring match would let a lookalike domain claim production. An
-  unrecognised hostname resolves to `test`. `VITE_BILLING_ENV` overrides the
-  hostname only for what it cannot express, such as staging and preview.
+  unrecognised hostname resolves to `test`. `VITE_BILLING_ENV` is meant for
+  what the hostname cannot express, such as staging and preview, but
+  `resolveDeployedBillingWebEnv` checks it first: any recognised value wins
+  over the hostname, including on a production hostname.
 - **Firebase (`firebase.ts`).** The Firebase identity comes only from the Cloud
   origin's `/api/features`, with no build-time fallback. A usable session comes
   only from token exchange at that same origin, so a fallback buys nothing during
@@ -38,7 +40,8 @@ billing-web is one static build served on several hostnames. It must talk to the
   per key, and the comparison and cache write happen with no `await` between
   them, so a newer key always wins. No key reports the challenge unavailable.
 - **Checkout UI flag (`checkoutUi.ts`).** One answer per user per tab, failures
-  included. A remount (such as a workspace switch) settles to the same variant, so a
+  included. The memo holds only the most recent user, so signing in as another
+  user and back fetches the flag again and can get a different answer. A remount (such as a workspace switch) settles to the same variant, so a
   customer never sees the other checkout. The authenticated flag read is pinned
   to the workspace the session already holds, because a target-less
   `ensureFresh` would mint for the personal workspace and remount the view.

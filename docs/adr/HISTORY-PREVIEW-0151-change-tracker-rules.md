@@ -12,8 +12,8 @@ Accepted
 
 ## Decision
 
-- Node `flags` (including `skip_repeated_outputs`) affect only the editor and are excluded from modification comparison.
-- `deactivate` must run while the workflow is still active; afterwards it is a no-op. It always stores viewport and outputs but captures canvas state only outside undo/redo to avoid corrupting history.
+- Node `flags` (including `skip_repeated_outputs`) affect only the editor and are excluded from the auto-queue comparison (`getExecutionGraphState`). The modified-state comparison (`graphEqual`) still compares them, so a flags-only change marks the workflow modified.
+- `deactivate` must run while the workflow is still active; afterwards it is a no-op. It always stores outputs, and stores the viewport unless the graph has a pending camera, but captures canvas state only outside undo/redo to avoid corrupting history.
 
 ## Consequences
 

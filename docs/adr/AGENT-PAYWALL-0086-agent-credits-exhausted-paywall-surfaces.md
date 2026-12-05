@@ -24,7 +24,7 @@ The agent panel has two paywall surfaces that render the same card and copy. One
 
 **The inline card wins.** Two cards with identical copy is a bug. The inline card is tied to the refused turn, so the standing card yields to it.
 
-**One impression per exhaustion episode.** The standing card is always present. Reporting per render would make impressions a function of session length.
+**One impression per exhaustion episode.** The standing card stays present for as long as its visibility conditions hold. Reporting per render would make impressions a function of session length.
 
 ## Consequences
 

@@ -32,9 +32,12 @@ once its loader resolves.
 
 Public per-environment sitekeys are baked into cloud builds so the widget
 renders during a remote-config gap; remote config (`turnstile_sitekey`) still
-overrides them, so keys rotate without a rebuild. OSS and localhost builds
-never render the cloud widget, because the server exempts loopback signup; in
-dev they use Cloudflare's always-pass test key so the flow can be exercised.
+overrides them, so keys rotate without a rebuild. `getTurnstileSiteKey`
+decides by `__DISTRIBUTION__`, not hostname: a cloud build uses the remote or
+baked cloud key even on localhost. Non-cloud builds never get a cloud key,
+because the server exempts loopback signup; in dev they use Cloudflare's
+always-pass test key so the flow can be exercised, and in production they get
+an empty key.
 
 ### Axios request flags
 

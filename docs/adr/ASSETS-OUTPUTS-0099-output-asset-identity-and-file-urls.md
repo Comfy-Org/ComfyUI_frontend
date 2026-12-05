@@ -15,9 +15,10 @@ comments when the repository adopted a no-comments policy.
 
 ## Decision
 
-- **`mapOutputsToAssetItems`**: item ids derive from the composite
-  `[nodeId, subfolder, filename]` key, and records sharing that key are
-  dropped after the first. Colliding ids make Vue's keyed `v-for` in
+- **`mapOutputsToAssetItems`**: an item takes the output's `assetId` when it
+  has one; otherwise its id derives from the composite
+  `[nodeId, subfolder, filename]` key. Records sharing that key are dropped
+  after the first either way. Colliding ids make Vue's keyed `v-for` in
   `VirtualGrid` reuse one DOM node and visibly duplicate the asset on scroll.
   The key deliberately ignores `type`, `mediaType`, `format` and `frame_rate`
   because they are not part of `AssetItem.id`. Callers that reverse the input
@@ -40,8 +41,9 @@ comments when the repository adopted a no-comments policy.
   `text/uri-list`. A view that starts a drag without them silently produces an
   unattachable row. Ctrl/Meta cancel the drag because those modifiers belong
   to panel selection.
-- **`findOutputAsset`**: on cloud, output filenames are content hashes, so
-  lookup is by hash; locally it is by `name_contains`.
+- **`findOutputAsset`**: on every deployment, lookup tries an exact hash
+  match first, because cloud output filenames are content hashes, and falls
+  back to `name_contains` with an exact name match when no hash matches.
 - **`getAssetFileUrl`**: with the assets API the file is served by id, so a
   thumbnail preview is never mistaken for the file; history items use their
   `preview_url`, which already is the file. `disposition: 'inline'` is
@@ -52,8 +54,10 @@ comments when the repository adopted a no-comments policy.
   session's default workspace and 404s for other workspaces, while `/view`
   searches all of the user's workspaces, so hashed assets load via
   `/view?filename=<hash>`.
-- **`resolveMediaSrc`**: root-relative and same-origin media URLs go through
-  `api.apiURL` so the request names the workspace; other-origin, signed,
+- **`resolveMediaSrc`**: root-relative media URLs go through `api.apiURL`,
+  and with a web-session workspace absolute same-origin media URLs, signed
+  ones included, get `workspace_id` from `scopeMediaRoute`, so the request
+  names the workspace; other-origin URLs (including externally signed ones),
   `blob:`, `data:` and protocol-relative URLs pass through untouched.
 - **`getTotalAssetOutputCount`**: an expanded stack can select a job parent
   and its children together. Outputs are grouped by job and each job counts

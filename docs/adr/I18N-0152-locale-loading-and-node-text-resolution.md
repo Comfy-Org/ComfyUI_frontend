@@ -29,7 +29,8 @@ otherwise leave the language dropdown with nothing selected.
 
 Raw `/object_info` text is kept in `backendNodeText`, outside vue-i18n, so
 English source text never reaches the message compiler. It is rebuilt on every
-fetch, so a field the backend stops sending stops resolving.
+fetch, so a field the backend stops sending stops resolving from
+`backendNodeText`; in `en` the bundled snapshot can still resolve it.
 
 ### Resolution order
 
@@ -41,8 +42,9 @@ to the live backend value, not the stale English snapshot.
 ### Slot fields
 
 The locale serializer escapes slot `name` and stores `tooltip` verbatim. Names
-are compiled back with `st`; tooltips are read with `stRaw` so a literal
-`{'@'}` never renders.
+are compiled back with `st`; tooltips are read uncompiled with `stRaw`, so
+stored text renders as written, and a tooltip that contains `{'@'}` shows that
+syntax literally.
 
 ### Generated namespaces
 

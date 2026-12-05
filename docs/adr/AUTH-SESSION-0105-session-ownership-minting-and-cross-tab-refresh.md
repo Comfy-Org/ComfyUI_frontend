@@ -59,8 +59,9 @@ These records were moved out of code comments when the repository adopted a no-c
   workspace is re-established immediately, so nothing meant for the new
   workspace is answered for the old one.
 - **Credential storage.** The credential cache and the operation pointer live in
-  tab-scoped `sessionStorage`, keyed by uid. Script-readable storage is
-  accepted on purpose: an injected script could mint a fresh credential from the
+  tab-scoped `sessionStorage`. The credential cache is keyed by uid;
+  `operationPointerKey` keys the pointer by uid and workspace. Script-readable
+  storage is accepted on purpose: an injected script could mint a fresh credential from the
   identity anyway. What limits the damage is the credential's short, tab-scoped
   lifetime, which matches how the Cloud app caches it.
 - **Refusals.** For `SSO_REQUIRED` while `sso_enabled` is on, the page offers the
@@ -129,8 +130,8 @@ The exchange contract, response schema and error taxonomy match the cloud app's 
 ## Consequences
 
 - Account switches and Desktop-hosted sessions never leak a previous identity's credentials, events or workspace. New credential paths must go through `preferDesktopHost` and respect the identity pinning.
-- Nothing outside `useSignInController` may mint. New mint paths must read the
-  binding live.
+- In billing-web, nothing outside `useSignInController` may mint. New
+  billing-web mint paths must read the binding live.
 - Adding a sign-in path means adding events to the sign-in reducer, not handler
   timing.
 - The package session client and the cloud app's `legacyWorkspaceTokenRail.ts` share an error taxonomy and must change together until the cloud app migrates.

@@ -17,7 +17,7 @@ Accepted
 - Optional inputs with `defaultInput` migrate to `forceInput` (it distinguishes the null state, e.g. `seed_override`).
 - `comfyClass` is set before `beforeRegisterNodeDef` because extensions expect it; `category` and `title` are assigned after `LiteGraph.registerNodeType`, which overwrites them.
 - Late registration (installing an extension mid-session) must not touch existing entities; unknown types load as bare `LGraphNode` carrying the original serialisation so saving never drops them.
-- `skip_list` on all registered types follows the DevMode setting so LiteGraph's context menu hides dev-only nodes.
+- `skip_list` on registered `dev_only` types follows the DevMode setting so LiteGraph's context menu hides dev-only nodes. Subgraph types registered by `litegraphService` always set `skip_list`, independent of DevMode.
 
 ## Consequences
 

@@ -125,7 +125,9 @@ Accepted
   text metadata. File refs collapse to their extension (plus the pixel hash for
   PNG) because filenames carry run counters and video containers embed
   timestamps; sibling keys are kept. A value counts as a file ref only with
-  `type` or `subfolder`. Baselines record the core and run that produced them.
+  `type` or `subfolder`. A baseline file records the core and run that created
+  it; adding or replacing a workflow keeps that `recordedAt`, so it does not
+  identify the run behind each workflow's hashes.
   `recordObservedHashes` reads, merges and writes the file on disk because
   Playwright restarts the worker after each failing record test.
 

@@ -49,5 +49,5 @@ First-party code uses `useApp()` from `@/scripts/appInstance` and
 ## Consequences
 
 - These constraints protect custom-node and legacy-workflow compatibility and must be checked before refactoring these extensions.
-- These surfaces must stay stable until a deprecation plan removes them.
+- These surfaces, except the experimental auth hooks, must stay stable until a deprecation plan removes them.
 - Extension documentation must mark the auth hooks as experimental. First-party code must not read `window.app` or `window.graph`.

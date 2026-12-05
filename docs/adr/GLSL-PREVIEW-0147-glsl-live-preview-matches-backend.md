@@ -14,7 +14,7 @@ The GLSL live preview renders shaders in the browser and must agree with the bac
 
 ### Two tiers (`useGLSLPreview`)
 
-Every node gets the outer tier: two cheap computed refs that detect whether the node is a `GLSLShader` or a subgraph containing one. Only then is the inner tier created in its own `effectScope`, holding the store reads, watchers, debounce, and WebGL renderer. Non-GLSL nodes pay no watcher or renderer cost.
+Every node gets the outer tier: cheap computed refs that detect whether the node is a `GLSLShader` or a subgraph containing one, and one watcher on `isGLSLRelated`. Only then is the inner tier created in its own `effectScope`, holding the store reads, watchers, debounce, and WebGL renderer. Non-GLSL nodes pay only for that one outer watcher, never for the inner watchers or the renderer.
 
 ### Backend parity
 
