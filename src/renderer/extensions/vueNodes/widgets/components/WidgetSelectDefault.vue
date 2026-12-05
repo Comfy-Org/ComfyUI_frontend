@@ -217,7 +217,9 @@
               aria-hidden="true"
               class="invisible flex h-0 gap-3 overflow-hidden px-2"
             >
-              <span class="whitespace-nowrap">{{ longestLabel }}</span>
+              <span ref="sizer" class="whitespace-nowrap">{{
+                widestLabel
+              }}</span>
               <span class="size-3.5 shrink-0" />
             </div>
             <ComboboxVirtualizer
@@ -288,6 +290,7 @@ import {
   ComboboxTrigger,
   ComboboxVirtualizer
 } from 'reka-ui'
+import { maxBy } from 'es-toolkit'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -364,7 +367,7 @@ const {
   hasFolders,
   isFilterable,
   selection,
-  longestLabel,
+  labels,
   isStepDisabled,
   stepOption,
   openingDirectory,
@@ -375,6 +378,13 @@ const {
   filenameSummary: () => filenameSummary,
   lockedDirectory,
   onSelect: selectOption
+})
+const sizer = useTemplateRef('sizer')
+const widestLabel = computed(() => {
+  const context = document.createElement('canvas').getContext('2d')
+  if (!sizer.value || !context) return ''
+  context.font = getComputedStyle(sizer.value).font
+  return maxBy(labels.value, (label) => context.measureText(label).width) ?? ''
 })
 const disabled = computed(() => Boolean(options.value.disabled))
 const placeholder = computed(() => options.value.placeholder ?? '')
