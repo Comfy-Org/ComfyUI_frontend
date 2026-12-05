@@ -1,6 +1,6 @@
 import { default as DOMPurify } from 'dompurify'
 import { Renderer, marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { Tokenizer, Tokens } from 'marked'
 
 const ALLOWED_TAGS = ['video', 'source']
 const ALLOWED_ATTRS = [
@@ -82,12 +82,14 @@ function createMarkdownRenderer(baseUrl?: string): Renderer {
 
 export function renderMarkdownToHtml(
   markdown: string,
-  baseUrl?: string
+  baseUrl?: string,
+  tokenizer?: Tokenizer
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
     renderer: createMarkdownRenderer(baseUrl),
+    ...(tokenizer && { tokenizer }),
     gfm: true // Enable GitHub Flavored Markdown (including autolinks)
   }) as string
 

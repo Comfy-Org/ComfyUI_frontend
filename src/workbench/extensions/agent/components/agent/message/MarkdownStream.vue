@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { marked } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, ref } from 'vue'
 
@@ -10,10 +9,11 @@ import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useCanvasActionShortcutKeys } from '@/platform/keybindings/canvasActionShortcuts'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@/utils/resultItem'
+import { resolveMarkdownUrl } from '@/utils/markdownRendererUtil'
 import {
-  renderMarkdownToHtml,
-  resolveMarkdownUrl
-} from '@/utils/markdownRendererUtil'
+  lexAgentMarkdown,
+  renderAgentMarkdownToHtml
+} from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
@@ -75,13 +75,13 @@ const segments = computed<Segment[]>(() => {
     out.push({
       type: 'prose',
       html: renderShortcutKeycaps(
-        rewriteAgentAssetHtml(renderMarkdownToHtml(prose, apiBaseUrl)),
+        rewriteAgentAssetHtml(renderAgentMarkdownToHtml(prose, apiBaseUrl)),
         resolveShortcutKeys
       )
     })
     prose = ''
   }
-  for (const token of marked.lexer(text)) {
+  for (const token of lexAgentMarkdown(text)) {
     if (isFencedCode(token)) {
       flushProse()
       out.push({
