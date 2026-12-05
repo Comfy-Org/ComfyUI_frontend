@@ -1006,6 +1006,26 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.5.1'
   },
   {
+    id: 'LiteGraph.Canvas.CssBackdrop',
+    category: ['LiteGraph', 'Canvas', 'CssBackdrop'],
+    name: 'Paint the canvas grid with CSS',
+    tooltip:
+      "Paint the background colour and grid as the canvas element's CSS background, which the browser composites, instead of filling the whole canvas with them on every frame.",
+    type: 'boolean',
+    defaultValue: true,
+    versionAdded: '1.62.0'
+  },
+  {
+    id: 'LiteGraph.Canvas.WireTiles',
+    category: ['LiteGraph', 'Canvas', 'WireTiles'],
+    name: 'Draw wires from cached tiles',
+    tooltip:
+      "Draw the graph's wires into tiles in idle time and reuse them while the view moves, so large graphs pan and zoom smoothly. A tile not drawn yet shows the nearest zoom's tiles until it is ready. Wires are drawn live while anything is dragged or connected, while any link is hidden, and when the canvas grid is not painted with CSS.",
+    type: 'boolean',
+    defaultValue: true,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.EnableWorkflowViewRestore',
     category: ['Comfy', 'Workflow', 'EnableWorkflowViewRestore'],
     name: 'Save and restore canvas position and zoom level in workflows',
