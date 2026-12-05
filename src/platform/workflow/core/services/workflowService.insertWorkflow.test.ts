@@ -1,7 +1,15 @@
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -136,6 +144,27 @@ beforeEach(() => {
 describe('insertWorkflow scratch graph isolation', () => {
   beforeEach(() => {
     localStorage.clear()
+  })
+
+  it('returns false without changing the destination when legacy migration is refused', async () => {
+    const destination = new LGraph()
+    useDestination(destination)
+    const retained = new LGraphNode('Retained')
+    destination.add(retained)
+    app.canvas.selectItems([retained])
+    const before = destination.serialize()
+    const workflow = graphJson(createUuidv4(), 7)
+    const legacy = workflow.nodes?.[0]
+    assert(legacy)
+    legacy.type = 'workflow>Unavailable'
+
+    const result = await useWorkflowService().insertWorkflow(
+      stubWorkflow(workflow)
+    )
+
+    expect(result).toBe(false)
+    expect(destination.serialize()).toEqual(before)
+    expect([...app.canvas.selectedItems]).toEqual([retained])
   })
 
   it('does not revert live widget edits when inserting a workflow with the same graph id', async () => {

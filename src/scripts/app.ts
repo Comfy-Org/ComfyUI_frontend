@@ -203,6 +203,7 @@ import {
   noNativeReroutes
 } from '@/utils/migration/migrateReroute'
 import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
 
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { api } from './api'
@@ -1504,14 +1505,6 @@ export class ComfyApp implements IComfyApp {
           }
           graphData = resolved
         }
-        if (!backgroundRestore) {
-          const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
-          replaceCanvas()
-        }
-        if (clean || graph === this.rootGraph)
-          presentRootGraph(this, graph, { clean, skipAssetScans })
-        if (clean) withGraphIntentSource('load', () => this.clean())
-
         if (
           !graphData ||
           typeof graphData !== 'object' ||
@@ -1520,6 +1513,26 @@ export class ComfyApp implements IComfyApp {
           graphData = getDefaultWorkflow()
           reset_invalid_values = true
         }
+        const migration = migrateLegacyGroups(
+          graphData,
+          useNodeDefStore().nodeDefsByName
+        )
+        if (migration.kind === 'refused') {
+          try {
+            await this.reportGraphLoadFailure(new Error(migration.reason))
+          } finally {
+            endGraphLoad(graph)
+          }
+          return { loaded: false }
+        }
+        if (migration.kind === 'converted') graphData = migration.workflow
+        if (!backgroundRestore) {
+          const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
+          replaceCanvas()
+        }
+        if (clean || graph === this.rootGraph)
+          presentRootGraph(this, graph, { clean, skipAssetScans })
+        if (clean) withGraphIntentSource('load', () => this.clean())
 
         graphData = clone(graphData)
 

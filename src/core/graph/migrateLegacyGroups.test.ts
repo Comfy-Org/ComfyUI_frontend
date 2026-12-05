@@ -1,0 +1,952 @@
+import { readFileSync } from 'node:fs'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+import type {
+  ComfyNode,
+  ComfyWorkflowJSON
+} from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+
+import {
+  PrimitiveNode,
+  widgetInputsExtension
+} from '@/extensions/core/widgetInputs'
+import {
+  LGraph,
+  LGraphCanvas,
+  LiteGraph,
+  SubgraphNode
+} from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { app } from '@/scripts/app'
+import { ComfyWidgets } from '@/scripts/widgets'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useSubgraphService } from '@/services/subgraphService'
+import { useWidgetStore } from '@/stores/widgetStore'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+import { workflowToClipboardItems } from './clipboard/workflowToClipboardItems'
+import { migrateLegacyGroups } from './migrateLegacyGroups'
+
+vi.mock(import('@/scripts/app'))
+
+function schema(
+  name: string,
+  input: NonNullable<ComfyNodeDef['input']>['required'] = {},
+  output: NonNullable<ComfyNodeDef['output']> = []
+): ComfyNodeDef {
+  return {
+    name,
+    display_name: name,
+    description: '',
+    category: 'test',
+    python_module: 'nodes',
+    input: { required: input },
+    output,
+    output_name: output.map(() => 'out'),
+    output_is_list: output.map(() => false),
+    output_node: false
+  }
+}
+
+function node(type: string, id = 1): ComfyNode {
+  return {
+    id,
+    type,
+    pos: [10, 20],
+    size: [200, 150],
+    flags: {},
+    order: 0,
+    mode: 0,
+    properties: {},
+    inputs: [],
+    outputs: [],
+    widgets_values: []
+  }
+}
+
+function fixture() {
+  const member = {
+    ...node('Pair'),
+    widgets_values: ['template A', 'template B'],
+    inputs: [{ name: 'in', type: 'IMAGE', link: null }],
+    outputs: [{ name: 'out', type: 'IMAGE', links: [] }],
+    custom: { preserved: true }
+  }
+  const instance = {
+    ...node('workflow>Pair'),
+    widgets_values: ['edited A', 'edited B'],
+    inputs: [{ name: 'renamed in', type: 'IMAGE', link: 11 }],
+    outputs: [{ name: 'renamed out', type: 'IMAGE', links: [12] }]
+  }
+  const group: { nodes: ComfyNode[]; links: unknown[] } = {
+    nodes: [member],
+    links: []
+  }
+  const groupNodes: Record<string, { nodes: ComfyNode[]; links: unknown[] }> = {
+    Pair: group
+  }
+  const workflow = {
+    version: 0.4,
+    last_node_id: 99,
+    last_link_id: 100,
+    nodes: [instance],
+    links: [],
+    extra: { groupNodes, custom: 'keep' },
+    custom: 'root'
+  }
+  const defs = {
+    Pair: schema(
+      'Pair',
+      { first: ['STRING', {}], second: ['STRING', {}], in: ['IMAGE', {}] },
+      ['IMAGE']
+    )
+  }
+  return { workflow, defs, member, instance, group }
+}
+
+function converted(
+  workflow: unknown,
+  defs: Partial<Record<string, ComfyNodeDef>>
+): ComfyWorkflowJSON {
+  const result = migrateLegacyGroups(workflow, defs)
+  assert(result.kind === 'converted', JSON.stringify(result))
+  return result.workflow
+}
+
+function subgraphs(workflow: ComfyWorkflowJSON) {
+  return zComfyWorkflow.shape.definitions.unwrap().parse(workflow.definitions)
+    .subgraphs
+}
+
+function receivingGraph() {
+  const graph = new LGraph()
+  graph.events.addEventListener('subgraph-created', (event) =>
+    useSubgraphService().registerNewSubgraph(
+      event.detail.subgraph,
+      event.detail.data
+    )
+  )
+  return graph
+}
+
+function widgetValues(node: LGraphNode | undefined) {
+  return Object.fromEntries(
+    (node?.widgets ?? []).map((widget) => [widget.name, widget.value])
+  )
+}
+
+function expectMigratedValues(host: LGraphNode | undefined) {
+  assert.instanceOf(host, SubgraphNode)
+  const members = host.subgraph.nodes
+  expect(
+    widgetValues(members.find((member) => member.type === 'migration/Pair'))
+  ).toEqual({ first: 'user A', second: 'user B' })
+  expect(
+    widgetValues(members.find((member) => member.type === 'PrimitiveNode'))
+  ).toMatchObject({ seed: 987654, control_after_generate: 'increment' })
+  expect(
+    widgetValues(members.find((member) => member.type === 'migration/Numeric'))
+  ).toMatchObject({ text: 'tail unique' })
+  expect(
+    widgetValues(members.find((member) => member.type === 'migration/Combo'))
+  ).toEqual({
+    choice: 'b',
+    control_after_generate: 'increment-wrap',
+    control_filter_list: 'b.*',
+    text: 'combo text'
+  })
+}
+
+describe('serialized legacy migration', () => {
+  it('migrates legacy LoadImage upload values without creating an upload socket', () => {
+    const { workflow, member, instance } = fixture()
+    member.type = 'LoadImage'
+    member.inputs = []
+    member.widgets_values = ['template.png', 'image']
+    instance.inputs = []
+    instance.widgets_values = ['edited.png', 'image']
+    const defs = {
+      LoadImage: schema(
+        'LoadImage',
+        {
+          image: [['template.png', 'edited.png'], { image_upload: true }],
+          upload: [
+            'IMAGEUPLOAD',
+            { image_upload: true, imageInputName: 'image' }
+          ]
+        },
+        ['IMAGE']
+      )
+    }
+
+    const definition = subgraphs(converted(workflow, defs))[0]
+    expect(definition).toMatchObject({
+      inputs: [],
+      nodes: [
+        {
+          type: 'LoadImage',
+          widgets_values_named: { image: 'edited.png', upload: 'image' }
+        }
+      ]
+    })
+  })
+
+  it('converts groups when Web Crypto only provides getRandomValues', () => {
+    const { workflow, defs } = fixture()
+    vi.stubGlobal('crypto', {
+      getRandomValues: crypto.getRandomValues.bind(crypto)
+    })
+
+    const result = converted(workflow, defs)
+    expect(subgraphs(result)[0]).toMatchObject({
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      inputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }],
+      outputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }]
+    })
+  })
+
+  it('refuses an unavailable group whose name is inherited from Object', () => {
+    const { workflow, defs, instance } = fixture()
+    instance.type = 'workflow>constructor'
+    const before = structuredClone(workflow)
+
+    expect(migrateLegacyGroups(workflow, defs)).toEqual({
+      kind: 'refused',
+      reason: 'Missing or cyclic group: constructor'
+    })
+    expect(workflow).toEqual(before)
+  })
+
+  it.for([false, true])(
+    'preserves reordered widgets, Primitive and combo controls through real load, paste and reload with named restoration %s',
+    async (named) => {
+      const previous = LiteGraph.namedValuesRestore
+      onTestFinished(() => {
+        LiteGraph.namedValuesRestore = previous
+      })
+      LiteGraph.namedValuesRestore = named
+      useWidgetStore().registerCustomWidgets(ComfyWidgets)
+      const defs = {
+        'migration/Pair': schema('migration/Pair', {
+          first: ['STRING', { default: 'a' }],
+          second: ['STRING', { default: 'b' }]
+        }),
+        'migration/Numeric': schema('migration/Numeric', {
+          seed: ['INT', { default: 0 }],
+          text: ['STRING', { default: 'template' }]
+        }),
+        'migration/Combo': schema('migration/Combo', {
+          choice: [['a', 'b'], { control_after_generate: true }],
+          text: ['STRING', { default: 'template' }]
+        })
+      }
+      vi.mocked(app.registerNodeDef).mockImplementation(async (name, def) =>
+        useLitegraphService().registerNodeDef(name, def)
+      )
+      for (const [name, def] of Object.entries(defs)) {
+        await useLitegraphService().registerNodeDef(name, def)
+        const constructor = LiteGraph.registered_node_types[name]
+        assert(constructor)
+        await widgetInputsExtension.beforeRegisterNodeDef?.(
+          constructor,
+          def,
+          app
+        )
+      }
+      const Pair = LiteGraph.registered_node_types['migration/Pair']
+      assert(Pair)
+      class ReorderedPair extends Pair {
+        constructor(title: string) {
+          super(title)
+          this.widgets?.reverse()
+        }
+      }
+      LiteGraph.registerNodeType('migration/Pair', ReorderedPair)
+      LiteGraph.registerNodeType('PrimitiveNode', PrimitiveNode)
+      const primitive = {
+        ...node('PrimitiveNode', 2),
+        title: 'Number',
+        widgets_values: [123, 'fixed'],
+        outputs: [{ name: 'INT', type: 'INT', links: [] }]
+      }
+      const numeric = {
+        ...node('migration/Numeric', 3),
+        widgets_values: [456, 'randomize', 'template'],
+        inputs: [
+          { name: 'seed', type: 'INT', link: null, widget: { name: 'seed' } }
+        ]
+      }
+      const workflow = {
+        version: 0.4,
+        last_node_id: 10,
+        last_link_id: 0,
+        nodes: [
+          {
+            ...node('workflow>Controls', 10),
+            widgets_values: [
+              'user A',
+              'user B',
+              987654,
+              'increment',
+              'tail unique',
+              'b',
+              'increment-wrap',
+              'b.*',
+              'combo text'
+            ]
+          }
+        ],
+        links: [],
+        extra: {
+          groupNodes: {
+            Controls: {
+              nodes: [
+                {
+                  ...node('migration/Pair'),
+                  widgets_values: ['template A', 'template B']
+                },
+                primitive,
+                numeric,
+                {
+                  ...node('migration/Combo', 4),
+                  widgets_values: ['a', 'fixed', '', 'template']
+                }
+              ],
+              links: [[1, 0, 2, 0, 2, 'INT']]
+            }
+          }
+        }
+      }
+      const original = structuredClone(workflow)
+      const result = converted(workflow, defs)
+      const clipboard = workflowToClipboardItems(result)
+      assert(clipboard)
+      const loaded = receivingGraph()
+      const graphData: SerialisableGraph = {
+        id: crypto.randomUUID(),
+        revision: 0,
+        version: 1,
+        state: {
+          lastNodeId: 10,
+          lastLinkId: 0,
+          lastGroupId: 0,
+          lastRerouteId: 0
+        },
+        nodes: clipboard.nodes ?? [],
+        links: clipboard.links ?? [],
+        groups: [],
+        definitions: { subgraphs: clipboard.subgraphs ?? [] }
+      }
+      loaded.configure(graphData)
+      expectMigratedValues(loaded.nodes[0])
+      const before = structuredClone(clipboard)
+      const receiving = receivingGraph()
+      const element = document.createElement('canvas')
+      element.getContext = vi
+        .fn()
+        .mockReturnValue(createMockCanvasRenderingContext2D())
+      const canvas = new LGraphCanvas(element, receiving, {
+        skip_render: true,
+        skip_events: true
+      })
+      onTestFinished(() => canvas.stopRendering())
+      const pasted = canvas._deserializeItems(clipboard, {
+        position: [700, 500]
+      })
+      assert(pasted)
+      expectMigratedValues([...pasted.nodes.values()][0])
+      const reloaded = receivingGraph()
+      reloaded.configure(receiving.serialize())
+      expectMigratedValues(reloaded.nodes[0])
+      expect(workflow).toEqual(original)
+      expect(clipboard).toEqual(before)
+      expect(LiteGraph.namedValuesRestore).toBe(named)
+      expect(
+        LiteGraph.registered_node_types['workflow>Controls']
+      ).toBeUndefined()
+    }
+  )
+
+  it.for([
+    null,
+    {},
+    { nodes: [{ type: 'Ordinary' }] },
+    { extra: { groupNodes: 'unused' }, nodes: [] }
+  ])('does not validate unrelated ordinary data %j', (workflow) => {
+    expect(migrateLegacyGroups(workflow, {})).toEqual({ kind: 'unchanged' })
+  })
+
+  it('leaves cyclic ordinary definitions alone without recursively validating them', () => {
+    const subgraph: {
+      nodes: ComfyNode[]
+      definitions: { subgraphs: unknown[] }
+    } = { nodes: [], definitions: { subgraphs: [] } }
+    subgraph.definitions.subgraphs.push(subgraph)
+    const workflow = { nodes: [], definitions: { subgraphs: [subgraph] } }
+    expect(migrateLegacyGroups(workflow, {})).toEqual({ kind: 'unchanged' })
+    subgraph.nodes.push(node('workflow>Missing'))
+    expect(migrateLegacyGroups(workflow, {})).toEqual({
+      kind: 'refused',
+      reason: 'Cyclic subgraph definitions'
+    })
+  })
+
+  it('preserves edited sampler and prompt values in the real v1.3.3 workflow', () => {
+    const raw: unknown = JSON.parse(
+      readFileSync(
+        'browser_tests/assets/groupnodes/group_node_v1.3.3.json',
+        'utf8'
+      )
+    )
+    const workflow = zComfyWorkflow.parse(raw)
+    workflow.nodes[0].widgets_values = [
+      640,
+      768,
+      2,
+      'v1-5-pruned-emaonly.ckpt',
+      'edited positive',
+      'edited negative',
+      1234567,
+      'fixed',
+      37,
+      4.5,
+      'dpmpp_2m',
+      'karras',
+      0.42,
+      'edited prefix'
+    ]
+    const defs = {
+      EmptyLatentImage: schema(
+        'EmptyLatentImage',
+        { width: ['INT', {}], height: ['INT', {}], batch_size: ['INT', {}] },
+        ['LATENT']
+      ),
+      CheckpointLoaderSimple: schema(
+        'CheckpointLoaderSimple',
+        { ckpt_name: [['v1-5-pruned-emaonly.ckpt'], {}] },
+        ['MODEL', 'CLIP', 'VAE']
+      ),
+      CLIPTextEncode: schema(
+        'CLIPTextEncode',
+        { text: ['STRING', {}], clip: ['CLIP', {}] },
+        ['CONDITIONING']
+      ),
+      KSampler: schema(
+        'KSampler',
+        {
+          model: ['MODEL', {}],
+          seed: ['INT', {}],
+          steps: ['INT', {}],
+          cfg: ['FLOAT', {}],
+          sampler_name: [['euler', 'dpmpp_2m'], {}],
+          scheduler: [['normal', 'karras'], {}],
+          positive: ['CONDITIONING', {}],
+          negative: ['CONDITIONING', {}],
+          latent_image: ['LATENT', {}],
+          denoise: ['FLOAT', {}]
+        },
+        ['LATENT']
+      ),
+      VAEDecode: schema(
+        'VAEDecode',
+        { samples: ['LATENT', {}], vae: ['VAE', {}] },
+        ['IMAGE']
+      ),
+      SaveImage: schema(
+        'SaveImage',
+        { images: ['IMAGE', {}], filename_prefix: ['STRING', {}] },
+        ['IMAGE']
+      )
+    }
+    const before = structuredClone(workflow)
+    const result = converted(workflow, defs)
+    const members = subgraphs(result)[0].nodes
+    expect(
+      members.find((member) => member.type === 'KSampler')?.widgets_values_named
+    ).toEqual({
+      seed: 1234567,
+      control_after_generate: 'fixed',
+      steps: 37,
+      cfg: 4.5,
+      sampler_name: 'dpmpp_2m',
+      scheduler: 'karras',
+      denoise: 0.42
+    })
+    expect(
+      members
+        .filter((member) => member.type === 'CLIPTextEncode')
+        .map((member) => member.widgets_values_named)
+    ).toEqual([{ text: 'edited positive' }, { text: 'edited negative' }])
+    expect(
+      members.find((member) => member.type === 'SaveImage')
+        ?.widgets_values_named
+    ).toEqual({ filename_prefix: 'edited prefix' })
+    expect(
+      members.find((member) => member.type === 'SaveImage')?.outputs
+    ).toEqual([expect.objectContaining({ name: 'out', type: 'IMAGE' })])
+    expect(workflow).toEqual(before)
+  })
+
+  it('disambiguates repeated outer controls by position in the real slash-prefixed fixture', () => {
+    const raw: unknown = JSON.parse(
+      readFileSync(
+        'browser_tests/assets/groupnodes/legacy_group_node.json',
+        'utf8'
+      )
+    )
+    const workflow = zComfyWorkflow.parse(raw)
+    const instance = workflow.nodes[0]
+    assert(Array.isArray(instance.widgets_values))
+    instance.widgets_values[1] = 123
+    instance.widgets_values[2] = 'increment'
+    instance.widgets_values[10] = 456
+    instance.widgets_values[11] = 'decrement'
+    const shared = {
+      model: ['MODEL', {}],
+      positive: ['CONDITIONING', {}],
+      negative: ['CONDITIONING', {}],
+      latent_image: ['LATENT', {}]
+    } satisfies NonNullable<ComfyNodeDef['input']>['required']
+    const sampler = {
+      steps: ['INT', {}],
+      cfg: ['FLOAT', {}],
+      sampler_name: [['euler'], {}],
+      scheduler: [['normal'], {}]
+    } satisfies NonNullable<ComfyNodeDef['input']>['required']
+    const defs = {
+      KSamplerAdvanced: schema(
+        'KSamplerAdvanced',
+        {
+          ...shared,
+          add_noise: [['enable', 'disable'], {}],
+          noise_seed: ['INT', {}],
+          ...sampler,
+          start_at_step: ['INT', {}],
+          end_at_step: ['INT', {}],
+          return_with_leftover_noise: [['enable', 'disable'], {}]
+        },
+        ['LATENT']
+      ),
+      KSampler: schema(
+        'KSampler',
+        { ...shared, seed: ['INT', {}], ...sampler, denoise: ['FLOAT', {}] },
+        ['LATENT']
+      )
+    }
+    const before = structuredClone(workflow)
+    const result = converted(workflow, defs)
+    const definition = subgraphs(result)[0]
+    expect(definition.name).toBe('hello')
+    expect(definition.nodes[0].widgets_values_named).toMatchObject({
+      noise_seed: 123,
+      control_after_generate: 'increment'
+    })
+    expect(definition.nodes[1].widgets_values_named).toMatchObject({
+      seed: 456,
+      control_after_generate: 'decrement'
+    })
+    expect(workflow).toEqual(before)
+    const ambiguous = structuredClone(defs)
+    assert(ambiguous.KSampler.input?.required)
+    ambiguous.KSampler.input.required.control_after_generate = ['STRING', {}]
+    expect(migrateLegacyGroups(workflow, ambiguous)).toMatchObject({
+      kind: 'refused',
+      reason: 'Duplicate widget names require positional occurrence identity'
+    })
+    expect(workflow).toEqual(before)
+  })
+
+  it('keeps numeric Primitive controls positional for deferred restoration and preserves internal endpoints', () => {
+    const primitive = {
+      ...node('PrimitiveNode'),
+      title: 'Number',
+      widgets_values: [1, 'fixed'],
+      outputs: [{ name: 'INT', type: 'INT', links: [1] }]
+    }
+    const target = {
+      ...node('Numeric', 2),
+      widgets_values: [2, 'randomize'],
+      inputs: [{ name: 'seed', type: 'INT', link: 1, widget: { name: 'seed' } }]
+    }
+    const workflow = {
+      version: 0.4,
+      last_node_id: 3,
+      last_link_id: 1,
+      nodes: [
+        { ...node('workflow>Number', 3), widgets_values: [923, 'increment'] }
+      ],
+      links: [],
+      extra: {
+        groupNodes: {
+          Number: {
+            nodes: [primitive, target],
+            links: [[0, 0, 1, 0, 1, 'INT']]
+          }
+        }
+      }
+    }
+    const defs = { Numeric: schema('Numeric', { seed: ['INT', {}] }) }
+    const result = converted(workflow, defs)
+    const definition = subgraphs(result)[0]
+    expect(definition.nodes[0].widgets_values).toEqual([923, 'increment'])
+    expect(definition.nodes[0]).not.toHaveProperty('widgets_values_named')
+    expect(definition.links).toEqual([
+      expect.objectContaining({
+        origin_id: definition.nodes[0].id,
+        origin_slot: 0,
+        target_id: definition.nodes[1].id,
+        target_slot: 0
+      })
+    ])
+    const disconnected = {
+      ...workflow,
+      extra: { groupNodes: { Number: { nodes: [primitive], links: [] } } }
+    }
+    const before = structuredClone(disconnected)
+    expect(migrateLegacyGroups(disconnected, defs)).toMatchObject({
+      kind: 'refused'
+    })
+    expect(disconnected).toEqual(before)
+  })
+
+  it.for(['workflow>', 'workflow/'])(
+    'preserves instance edits, raw metadata and external endpoints for %s',
+    (prefix) => {
+      const { workflow, defs, instance } = fixture()
+      instance.type = `${prefix}Pair`
+      const before = structuredClone(workflow)
+      const result = converted(workflow, defs)
+      const definition = subgraphs(result)[0]
+      expect(definition.nodes[0]).toMatchObject({
+        type: 'Pair',
+        custom: { preserved: true },
+        widgets_values_named: { first: 'edited A', second: 'edited B' }
+      })
+      expect(definition.nodes[0]).not.toHaveProperty('widgets_values')
+      expect(result.nodes[0]).toMatchObject({
+        id: 1,
+        pos: [10, 20],
+        inputs: [{ name: 'renamed in', link: 11 }],
+        outputs: [{ name: 'renamed out', links: [12] }]
+      })
+      expect(definition.links).toEqual([
+        expect.objectContaining({
+          origin_id: -10,
+          origin_slot: 0,
+          target_id: definition.nodes[0].id,
+          target_slot: 0
+        }),
+        expect.objectContaining({
+          origin_id: definition.nodes[0].id,
+          origin_slot: 0,
+          target_id: -20,
+          target_slot: 0
+        })
+      ])
+      expect(result).toMatchObject({
+        custom: 'root',
+        extra: { custom: 'keep' },
+        last_node_id: 99,
+        last_link_id: 100
+      })
+      expect(result.extra).not.toHaveProperty('groupNodes')
+      expect(workflow).toEqual(before)
+      expect(migrateLegacyGroups(result, defs)).toEqual({ kind: 'unchanged' })
+    }
+  )
+
+  it('supports v1 roots and legacy instances inside existing ordinary subgraphs', () => {
+    const { workflow, defs } = fixture()
+    const first = converted(workflow, defs)
+    const definition = subgraphs(first)[0]
+    assert(definition)
+    const ordinary = { ...definition, nodes: workflow.nodes, links: [] }
+    const v1 = {
+      version: 1,
+      state: {
+        lastNodeId: 200,
+        lastLinkId: 300,
+        lastGroupId: 0,
+        lastRerouteId: 0
+      },
+      nodes: [],
+      definitions: { subgraphs: [ordinary] },
+      extra: workflow.extra
+    }
+    const result = converted(v1, defs)
+    expect(result.definitions?.subgraphs[0].id).toBe(ordinary.id)
+    expect(subgraphs(result)[0].nodes[0].type).not.toMatch(/^workflow/)
+    expect(result.definitions?.subgraphs).toHaveLength(2)
+    expect(result.state).toMatchObject({ lastNodeId: 200, lastLinkId: 300 })
+  })
+
+  it('recursively transfers nested instance edits without constructing legacy nodes', () => {
+    const { workflow, defs, instance } = fixture()
+    const nested = {
+      ...instance,
+      id: 2,
+      widgets_values: ['nested A', 'nested B'],
+      inputs: [{ name: 'in', type: 'IMAGE', link: null }],
+      outputs: [{ name: 'out', type: 'IMAGE', links: [] }]
+    }
+    workflow.extra.groupNodes = {
+      ...workflow.extra.groupNodes,
+      Outer: { nodes: [nested], links: [] }
+    }
+    instance.type = 'workflow>Outer'
+    const result = converted(workflow, defs)
+    expect(result.definitions?.subgraphs).toHaveLength(2)
+    const leaf = subgraphs(result).find(
+      (definition) => definition.name === 'Pair'
+    )
+    expect(leaf?.nodes[0].widgets_values_named).toEqual({
+      first: 'edited A',
+      second: 'edited B'
+    })
+  })
+
+  it.for([
+    { format: 'legacy', spec: [['a', 'b'], { control_after_generate: true }] },
+    {
+      format: 'COMBO',
+      spec: ['COMBO', { options: ['a', 'b'], control_after_generate: true }]
+    }
+  ] satisfies { format: string; spec: InputSpec }[])(
+    'preserves controlled $format combo mode and filter values by name',
+    ({ spec }) => {
+      const { workflow, defs, instance, member } = fixture()
+      defs.Pair = schema('Pair', {
+        choice: spec
+      })
+      member.inputs = []
+      member.outputs = []
+      member.widgets_values = ['a', 'fixed', 'a,b']
+      instance.inputs = []
+      instance.outputs = []
+      instance.widgets_values = ['b', 'randomize', 'b']
+      const result = converted(workflow, defs)
+      expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
+        choice: 'b',
+        control_after_generate: 'randomize',
+        control_filter_list: 'b'
+      })
+    }
+  )
+
+  it('uses input_order for retained internally connected widget values', () => {
+    const { workflow, defs, member, instance, group } = fixture()
+    defs.Pair.input_order = { required: ['second', 'first', 'in'] }
+    member.widgets_values = ['template B', 'template A']
+    const input = {
+      name: 'first',
+      type: 'STRING',
+      link: null,
+      widget: { name: 'first' }
+    }
+    member.inputs.push(input)
+    group.nodes.push({
+      ...node('Source', 2),
+      outputs: [{ name: 'text', type: 'STRING', links: [] }]
+    })
+    group.links.push([1, 0, 0, 1, 2, 'STRING'])
+    instance.widgets_values = ['edited B']
+    const result = converted(workflow, {
+      ...defs,
+      Source: schema('Source', {}, ['STRING'])
+    })
+    expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
+      first: 'template A',
+      second: 'edited B'
+    })
+  })
+
+  it('transfers nested seed controls without treating generated names as backend modes', () => {
+    const { workflow, defs, member, instance } = fixture()
+    defs.Pair = schema('Pair', { seed: ['INT', {}] })
+    member.inputs = []
+    member.outputs = []
+    Object.assign(member, { widgets_values: [17, 'fixed'] })
+    const nested = {
+      ...node('workflow>Pair', 2),
+      widgets_values: [29, 'randomize']
+    }
+    workflow.extra.groupNodes.Outer = { nodes: [nested], links: [] }
+    instance.type = 'workflow>Outer'
+    instance.inputs = []
+    instance.outputs = []
+    Object.assign(instance, { widgets_values: [43, 'increment'] })
+    const result = converted(workflow, defs)
+    expect(
+      subgraphs(result).find(({ name }) => name === 'Pair')?.nodes[0]
+        .widgets_values_named
+    ).toEqual({ seed: 43, control_after_generate: 'increment' })
+  })
+
+  it.for([0.4, 1])(
+    'preserves unrelated model metadata in version %s',
+    (version) => {
+      const { workflow, defs } = fixture()
+      const input = {
+        ...workflow,
+        version,
+        state: {
+          lastNodeId: 99,
+          lastLinkId: 100,
+          lastGroupId: 0,
+          lastRerouteId: 0
+        },
+        models: [{ name: 'local model' }]
+      }
+      expect(converted(input, defs).models).toEqual([{ name: 'local model' }])
+    }
+  )
+
+  it('accepts omitted widget values for a socket-only group', () => {
+    const { workflow, defs, member, instance } = fixture()
+    defs.Pair = schema('Pair', { in: ['IMAGE', {}] }, ['IMAGE'])
+    member.widgets_values = []
+    Reflect.deleteProperty(instance, 'widgets_values')
+    expect(
+      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+    ).toEqual({})
+  })
+
+  it.for([
+    {
+      version: 0.4,
+      links: [[12, '1', 1, 2, 0, 'IMAGE']],
+      reason: 'Unmapped parent output: Pair:1'
+    },
+    {
+      version: 1,
+      links: [
+        {
+          id: 12,
+          origin_id: '1',
+          origin_slot: 1,
+          target_id: 2,
+          target_slot: 0,
+          type: 'IMAGE'
+        }
+      ],
+      reason: 'Unmapped parent output: Pair:1'
+    },
+    {
+      version: 0.4,
+      links: [[11, 2, 0, '1', 1, 'IMAGE']],
+      reason: 'Unmapped parent input: Pair:1'
+    },
+    {
+      version: 1,
+      links: [
+        {
+          id: 11,
+          origin_id: 2,
+          origin_slot: 0,
+          target_id: '1',
+          target_slot: 1,
+          type: 'IMAGE'
+        }
+      ],
+      reason: 'Unmapped parent input: Pair:1'
+    }
+  ])('refuses $reason in version $version', ({ version, links, reason }) => {
+    const { workflow, defs } = fixture()
+    const input = {
+      ...workflow,
+      version,
+      links,
+      state: {
+        lastNodeId: 99,
+        lastLinkId: 100,
+        lastGroupId: 0,
+        lastRerouteId: 0
+      }
+    }
+    const before = structuredClone(input)
+    expect(migrateLegacyGroups(input, defs)).toEqual({
+      kind: 'refused',
+      reason
+    })
+    expect(input).toEqual(before)
+  })
+
+  it.for([
+    { direction: 'output', links: [[12, 1, 0, 2, 0, 'IMAGE']] },
+    { direction: 'input', links: [[11, 2, 0, 1, 0, 'IMAGE']] }
+  ])('preserves a mapped parent $direction link', ({ links }) => {
+    const { workflow, defs } = fixture()
+    const input = { ...workflow, links }
+    expect(converted(input, defs).links).toEqual(links)
+  })
+
+  it('preserves a text Primitive without generating numeric controls', () => {
+    const { workflow, instance } = fixture()
+    instance.inputs = []
+    instance.outputs = []
+    instance.widgets_values = ['edited text']
+    workflow.extra.groupNodes.Pair = {
+      nodes: [
+        {
+          ...node('PrimitiveNode'),
+          widgets_values: ['template'],
+          outputs: [{ name: 'STRING', type: 'STRING', links: [1] }]
+        },
+        {
+          ...node('Text', 2),
+          widgets_values: ['target'],
+          inputs: [
+            { name: 'text', type: 'STRING', link: 1, widget: { name: 'text' } }
+          ]
+        }
+      ],
+      links: [[0, 0, 1, 0, 1, 'STRING']]
+    }
+    const result = converted(workflow, {
+      Text: schema('Text', { text: ['STRING', {}] })
+    })
+    expect(subgraphs(result)[0].nodes[0].widgets_values).toEqual([
+      'edited text'
+    ])
+  })
+
+  it.for([
+    'missing schema',
+    'cycle',
+    'bad link',
+    'duplicate target',
+    'outer widgets',
+    'missing outer widgets',
+    'late instance',
+    'invalid definition'
+  ])('refuses %s without mutating input', (failure) => {
+    const { workflow, defs, group, instance } = fixture()
+    const input: unknown =
+      failure === 'invalid definition'
+        ? { ...workflow, extra: { groupNodes: { Pair: { nodes: 'invalid' } } } }
+        : workflow
+    if (failure === 'missing schema') group.nodes[0].type = 'Missing'
+    if (failure === 'cycle') group.nodes[0].type = 'workflow>Pair'
+    if (failure === 'bad link')
+      Object.assign(group, { links: [[0, 9, 0, 0, 1, 'IMAGE']] })
+    if (failure === 'duplicate target')
+      Object.assign(group, {
+        links: [
+          [0, 0, 0, 0, 1, 'IMAGE'],
+          [0, 0, 0, 0, 1, 'IMAGE']
+        ]
+      })
+    if (failure === 'outer widgets') instance.widgets_values = []
+    if (failure === 'missing outer widgets')
+      Reflect.deleteProperty(instance, 'widgets_values')
+    if (failure === 'late instance')
+      workflow.nodes.push({ ...instance, id: 2, widgets_values: [] })
+    const before = structuredClone(input)
+    expect(migrateLegacyGroups(input, defs)).toMatchObject({
+      kind: 'refused',
+      reason: expect.any(String)
+    })
+    expect(input).toEqual(before)
+  })
+})

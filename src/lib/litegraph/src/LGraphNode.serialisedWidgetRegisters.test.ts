@@ -41,6 +41,50 @@ describe('serialised widget registers', () => {
   })
 
   describe('a numeric string saved for an INT widget', () => {
+    it.for([
+      { positional: undefined, expected: 1024 },
+      { positional: [], expected: 1024 },
+      { positional: [2048], expected: 2048 }
+    ])(
+      'restores $expected with positional values $positional and named restoration disabled',
+      ({ positional, expected }) => {
+        LiteGraph.namedValuesRestore = false
+        const node = nodeInGraph()
+        const widget = addIntWidget(node)
+
+        node.configure({
+          ...node.serialize(),
+          widgets_values: positional,
+          widgets_values_named: { target_resolution: '1536' }
+        })
+
+        expect(widget.value).toBe(expected)
+      }
+    )
+
+    it.for([
+      { legacyGroupWidgetNames: ['target_resolution'], expected: 1536 },
+      { legacyGroupWidgetNames: [], expected: 1536 },
+      { legacyGroupWidgetNames: ['target_resolution', 1], expected: 1024 },
+      { legacyGroupWidgetNames: 'target_resolution', expected: 1024 }
+    ])(
+      'restores $expected with persisted fallback names $legacyGroupWidgetNames and named restoration disabled',
+      ({ legacyGroupWidgetNames, expected }) => {
+        LiteGraph.namedValuesRestore = false
+        const node = nodeInGraph()
+        const widget = addIntWidget(node)
+
+        node.configure({
+          ...node.serialize(),
+          properties: { legacyGroupWidgetNames },
+          widgets_values: undefined,
+          widgets_values_named: { target_resolution: '1536' }
+        })
+
+        expect(widget.value).toBe(expected)
+      }
+    )
+
     it('restores from the positional register as a number', () => {
       const node = nodeInGraph()
       const widget = addIntWidget(node)

@@ -5,6 +5,11 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
+import { t } from '@/i18n'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
   links?: ISerialisedGraph['links']
@@ -14,8 +19,23 @@ type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
   workflow: WorkflowGraph
-): ClipboardItems {
-  const graph = structuredClone(workflow)
+): ClipboardItems | undefined {
+  const migration = migrateLegacyGroups(
+    workflow,
+    useNodeDefStore().nodeDefsByName
+  )
+  if (migration.kind === 'refused') {
+    reportError(new Error('Legacy group migration refused'), {
+      surface: 'graph',
+      errorType: 'failure_pasting_legacy_group'
+    })
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
+    return
+  }
+  const graph =
+    migration.kind === 'converted'
+      ? migration.workflow
+      : structuredClone(workflow)
 
   return zClipboardItems.parse({
     nodes: graph.nodes ?? [],

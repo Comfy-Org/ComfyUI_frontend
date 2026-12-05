@@ -2820,6 +2820,7 @@
     "a1111EmbeddingsUnavailable": "Embeddings could not be loaded from the server. The workflow was imported, but embedding names were left as plain text.",
     "dropFileError": "Unable to process dropped item: {error}",
     "failedToRegisterSubgraph": "Failed to register subgraph",
+    "legacyGroupMigrationRefused": "These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.",
     "assetDropFailed": "Unable to load the dropped asset",
     "altDropHint": "Tip: hold Alt (Option on Mac) while dropping to add the file as a Load node instead of opening its workflow.",
     "missingMediaVerificationFailed": "Failed to verify missing media. Some inputs may not be shown in the Issues tab.",
