@@ -166,12 +166,15 @@ describe('readShare', () => {
   })
 
   it.for([
-    null,
-    [],
-    {},
-    { workflow_json: {} },
-    { workflow_json: { nodes: 1 } }
-  ])('reads nothing from %j', (input) => {
+    { name: 'null', input: null },
+    { name: 'an array', input: [] },
+    { name: 'an empty object', input: {} },
+    { name: 'a body without nodes', input: { workflow_json: {} } },
+    {
+      name: 'a body whose nodes are not a list',
+      input: { workflow_json: { nodes: 1 } }
+    }
+  ])('reads nothing from $name', ({ input }) => {
     expect(readShare(input, 'abc')).toBeNull()
   })
 })
