@@ -87,6 +87,7 @@ interface ImageUploadOptions {
   onUploadStart?: (files: File[]) => void
   onUploadError?: () => void
   onReject?: (files: File[]) => boolean
+  canHandleRejectedFile?: (file: File) => boolean
 }
 
 /**
@@ -154,6 +155,7 @@ export const useNodeImageUpload = (
   useNodeDragAndDrop(node, {
     fileFilter,
     onReject: options.onReject,
+    canHandleRejectedFile: options.canHandleRejectedFile,
     onDrop: handleUploadBatch,
     async onResultItemDrop(item, uploadFromUri) {
       if (isCloud && item.type === 'temp' && item.filename) {
