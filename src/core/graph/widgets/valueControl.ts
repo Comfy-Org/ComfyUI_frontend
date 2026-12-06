@@ -3,42 +3,8 @@ import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
 import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-
-export function nextValueForLinkedTarget(params: {
-  target: IBaseWidget
-  linkedWidgets: IBaseWidget[] | undefined
-  nodeId: unknown
-}): IBaseWidget['value'] | undefined {
-  const linked = params.linkedWidgets
-  if (!linked) return undefined
-
-  const controlWidget = linked.find(isValueControlWidget)
-  if (!controlWidget) return undefined
-
-  const comboFilter = linked.find(
-    (w) => w !== controlWidget && w.type === 'string'
-  )
-  const filterValue =
-    typeof comboFilter?.value === 'string' ? comboFilter.value : undefined
-
-  const mode = controlWidget.value as ValueControlMode
-  return computeNextControlledValue(params.target, mode, {
-    comboFilter: filterValue,
-    nodeId: params.nodeId
-  })
-}
-
 const SAFE_INTEGER_MAX = 1125899906842624
 const SAFE_INTEGER_MIN = -1125899906842624
-
-export function isValueControlWidget(widget: IBaseWidget): boolean {
-  return (
-    (widget as Record<symbol, unknown>)[IS_CONTROL_WIDGET] === true &&
-    typeof widget.beforeQueued === 'function' &&
-    typeof widget.afterQueued === 'function'
-  )
-}
 
 function buildComboFilter(
   filter: string | undefined,
