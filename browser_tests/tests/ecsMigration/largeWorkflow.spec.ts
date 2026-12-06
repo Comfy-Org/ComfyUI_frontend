@@ -8,7 +8,8 @@ test.describe(
   { tag: ['@workflow', '@smoke'] },
   () => {
     test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
+      await comfyPage.canvasOps.setScale(1)
+      await comfyPage.canvasOps.setOffset([0, 0])
     })
 
     test('legacy canvas loads, navigates, and executes its CPU branch', async ({
