@@ -106,17 +106,31 @@ function formatProblemList(
   reportAttached: boolean
 ) {
   const problems: string[] = []
+  const omitted: AgentErrorProblem[] = []
   let remainingLength = MAX_ATTACHED_PROBLEMS_LENGTH
+  let inlineCount = 0
   let hasRef = false
   for (const problem of entries) {
-    if (!reportAttached && problems.length === MAX_LISTED_PROBLEMS) break
+    const coveredByReport =
+      reportAttached && problem.category === 'execution_failure'
     const formatted = formatProblem(problem, problems.length, reportAttached)
-    if (reportAttached && formatted.length + 1 > remainingLength) break
+    if (
+      coveredByReport
+        ? formatted.length + 1 > remainingLength
+        : inlineCount === MAX_LISTED_PROBLEMS
+    ) {
+      omitted.push(problem)
+      continue
+    }
     problems.push(formatted)
-    remainingLength -= formatted.length + 1
+    if (coveredByReport) {
+      remainingLength -= formatted.length + 1
+    } else {
+      inlineCount++
+    }
     hasRef ||= Boolean(problem.catalogId || problem.jobId)
   }
-  return { problems, hasRef }
+  return { problems, omitted, hasRef }
 }
 
 export interface FormatAgentErrorContextOptions {
@@ -138,11 +152,10 @@ export function formatAgentErrorContext(
     ? [`Workflow: ${singleLine(context.workflowName)}`]
     : []
 
-  const { problems, hasRef } = formatProblemList(
+  const { problems, omitted, hasRef } = formatProblemList(
     context.problems,
     reportAttached
   )
-  const omitted = context.problems.slice(problems.length)
   const reportCoversOmitted =
     reportAttached &&
     omitted.every((problem) => problem.category === 'execution_failure')

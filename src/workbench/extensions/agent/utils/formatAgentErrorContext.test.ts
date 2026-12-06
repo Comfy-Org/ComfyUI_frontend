@@ -84,6 +84,23 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     expect(message).toContain('… (truncated)')
   })
 
+  it('keeps validation problems beyond the attached preview budget', () => {
+    const validationProblems = Array.from({ length: 25 }, (_, index) => ({
+      category: 'validation' as const,
+      message: `Invalid input ${index + 1}`,
+      details: 'x'.repeat(1500)
+    }))
+    const ctx = context({
+      count: 26,
+      problems: [...manyProblems(1), ...validationProblems]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('26. [Validation error]\n   Invalid input 25')
+    expect(message).not.toContain('more problems not listed')
+  })
+
   it('bounds summaries and points to the report for omitted problems', () => {
     const ctx = context({
       count: 80,
