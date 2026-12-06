@@ -87,15 +87,15 @@ const containerStyle = computed(() => ({
   transformOrigin: '0 0'
 }))
 
-const draggedDivider = ref<number | null>(null)
+const fixedDivider = ref<number | null>(null)
 const screenPosition = computed(
   () =>
-    draggedDivider.value ??
+    fixedDivider.value ??
     imageToViewportPercent(position.value, natural.value, viewport.value)
 )
 
 function moveDivider(percent: number): void {
-  draggedDivider.value = percent
+  fixedDivider.value = percent
   position.value = viewportToImagePercent(
     percent,
     view.value,
@@ -107,7 +107,7 @@ function moveDivider(percent: number): void {
 watch([view, natural, viewport], () => {
   if (
     !open.value ||
-    draggedDivider.value === null ||
+    fixedDivider.value === null ||
     natural.value.width <= 0 ||
     viewport.value.width <= 0
   )
@@ -123,7 +123,7 @@ watch([view, natural, viewport], () => {
 watch(open, (isOpen) => {
   if (!isOpen) return
   view.value = fittedView(natural.value, viewport.value)
-  draggedDivider.value = null
+  fixedDivider.value = null
 })
 
 const beforeClip = computed(() => {
@@ -152,14 +152,23 @@ function localPoint(event: { clientX: number; clientY: number }) {
   }
 }
 
+function setGestureView(next: CompareView): void {
+  if (
+    natural.value.width > 0 &&
+    viewport.value.width > 0 &&
+    (next.zoom !== view.value.zoom ||
+      next.x !== view.value.x ||
+      next.y !== view.value.y)
+  ) {
+    fixedDivider.value = screenPosition.value
+  }
+  view.value = next
+}
+
 function onWheel(event: WheelEvent): void {
   const zoom = view.value.zoom * Math.exp(-event.deltaY * WHEEL_ZOOM_RATE)
-  view.value = zoomAt(
-    view.value,
-    zoom,
-    localPoint(event),
-    natural.value,
-    viewport.value
+  setGestureView(
+    zoomAt(view.value, zoom, localPoint(event), natural.value, viewport.value)
   )
 }
 
@@ -200,19 +209,23 @@ function onPointerMove(event: PointerEvent): void {
       natural.value,
       viewport.value
     )
-    view.value = panBy(
-      zoomed,
-      { x: after.mid.x - before.mid.x, y: after.mid.y - before.mid.y },
-      natural.value,
-      viewport.value
+    setGestureView(
+      panBy(
+        zoomed,
+        { x: after.mid.x - before.mid.x, y: after.mid.y - before.mid.y },
+        natural.value,
+        viewport.value
+      )
     )
     return
   }
-  view.value = panBy(
-    view.value,
-    { x: next.x - previous.x, y: next.y - previous.y },
-    natural.value,
-    viewport.value
+  setGestureView(
+    panBy(
+      view.value,
+      { x: next.x - previous.x, y: next.y - previous.y },
+      natural.value,
+      viewport.value
+    )
   )
 }
 

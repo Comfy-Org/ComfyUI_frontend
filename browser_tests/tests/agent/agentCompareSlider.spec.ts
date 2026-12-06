@@ -16,6 +16,9 @@ import {
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
+const comparePhotos =
+  './src/workbench/extensions/agent/components/agent/message/__fixtures__/compare'
+
 test.describe(
   'Agent reply before/after compare',
   { tag: ['@cloud', '@ui'] },
@@ -41,9 +44,20 @@ test.describe(
             `**/api/agent/threads/${COMPARE_THREAD_ID}/messages`,
             (route) => route.fulfill(jsonRoute(compareMessages))
           )
-          await page.route(/\/api\/view\?filename=/, (route) =>
-            route.fulfill({ path: assetPath('test_upload_image.png') })
-          )
+          await page.route(/\/api\/view\?filename=/, (route) => {
+            const filename = new URL(route.request().url()).searchParams.get(
+              'filename'
+            )
+            if (filename === 'photo.png')
+              return route.fulfill({
+                path: `${comparePhotos}/alhambra-before-quarter.jpg`
+              })
+            if (filename === 'upscaled.png')
+              return route.fulfill({
+                path: `${comparePhotos}/alhambra-after.jpg`
+              })
+            return route.fulfill({ path: assetPath('test_upload_image.png') })
+          })
           await page.addInitScript(
             ({ key, id }) => localStorage.setItem(key, id),
             {
@@ -71,6 +85,11 @@ test.describe(
         panel.getByRole('img', { name: 'controlled.png' })
       ).toBeVisible()
 
+      await test.info().attach('Paired and ordinary reply tiles', {
+        body: await page.screenshot(),
+        contentType: 'image/png'
+      })
+
       await page.reload()
       await new AgentPanel(page).open()
       await expect(divider).toBeVisible()
@@ -96,12 +115,11 @@ test.describe(
           after.evaluate((image: HTMLImageElement) => image.naturalWidth)
         )
         .toBeGreaterThan(0)
-      await divider.press('ArrowRight')
       const screenSplit = await divider.getAttribute('aria-valuetext')
       const transform = dialog.getByTestId('agent-compare-transform')
       const beforeZoom = await transform.getAttribute('style')
       await dialog.getByTestId('agent-compare-viewport').hover()
-      await page.mouse.wheel(0, -Math.log(2) / 0.002)
+      await page.mouse.wheel(0, -350)
       await expect(transform).not.toHaveAttribute('style', beforeZoom ?? '')
       await expect(divider).toHaveAttribute('aria-valuetext', screenSplit ?? '')
       const visibleSplit = await dialog
@@ -114,10 +132,20 @@ test.describe(
             Number.parseFloat(image.style.width) || image.offsetWidth
           return 100 * (1 - rightInset / width)
         })
+      expect(visibleSplit).toBeLessThan(55)
+      await test.info().attach('Zoomed comparison with the divider fixed', {
+        body: await page.screenshot(),
+        contentType: 'image/png'
+      })
+
       await divider.press('Escape')
       await expect(dialog).toBeHidden()
       const tileSplit = await tileDivider.getAttribute('aria-valuetext')
       expect(Number.parseFloat(tileSplit ?? '')).toBeCloseTo(visibleSplit)
+      await test.info().attach('Tile after closing the inspector', {
+        body: await page.screenshot(),
+        contentType: 'image/png'
+      })
     })
 
     test('opens the result alone from the compare tile', async ({ page }) => {
@@ -135,6 +163,10 @@ test.describe(
       await expect(
         page.getByRole('dialog').getByRole('img', { name: 'upscaled.png' })
       ).toBeVisible()
+      await test.info().attach('Result-only lightbox', {
+        body: await page.screenshot(),
+        contentType: 'image/png'
+      })
     })
   }
 )

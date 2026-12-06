@@ -260,6 +260,27 @@ describe('AgentCompareLightbox', () => {
     expect(onPosition).toHaveBeenLastCalledWith(30)
   })
 
+  it('shares the visible image split after zoom without moving the divider', async () => {
+    const { onPosition } = renderLightbox()
+    await loadAfter()
+
+    await wheel(screen.getByTestId('agent-compare-viewport'), {
+      deltaY: -350,
+      clientX: 0,
+      clientY: 0
+    })
+
+    const rightInset = Number(
+      screen
+        .getByTestId('agent-compare-before')
+        .style.clipPath.match(/^inset\(0 ([\d.]+)px/)?.[1]
+    )
+    const visiblePercent = 100 * (1 - rightInset / 2000)
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
+    expect(visiblePercent).toBeLessThan(30)
+    expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(visiblePercent)
+  })
+
   it('keeps a moved divider fixed while sharing the new image split after zoom', async () => {
     const { onPosition } = renderLightbox()
     await loadAfter()
