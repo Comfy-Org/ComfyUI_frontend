@@ -18,7 +18,13 @@ import {
   observeNodeId,
   observeRerouteId
 } from '@/lib/litegraph/src/idAllocation'
-import { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LLink
+} from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -33,8 +39,35 @@ describe('idAllocation', () => {
     expect(collectReservedLinkIds(emptyGraph, null)).toEqual(new Set())
   })
 
-  it('keeps the ids a graph already holds when serialized floating links are null', () => {
+  it('loads a workflow with subgraph definitions and null reservation arrays', () => {
     const graph = new LGraph()
+    const subgraph = createTestSubgraphData()
+    const workflow = JSON.parse(
+      JSON.stringify({
+        ...graph.serialize(),
+        definitions: { subgraphs: [subgraph] },
+        groups: null,
+        floatingLinks: null
+      })
+    )
+
+    graph.configure(workflow)
+
+    expect(graph.subgraphs.get(subgraph.id)?.name).toBe(subgraph.name)
+  })
+
+  it('keeps ids from the root graph and its subgraphs when serialized arrays are null', () => {
+    const graph = new LGraph()
+    const definition = createTestSubgraphData()
+    graph.configure({
+      ...graph.serialize(),
+      definitions: { subgraphs: [definition] }
+    })
+    const subgraph = graph.subgraphs.get(definition.id)!
+    const node = new LGraphNode('existing node')
+    node.id = toNodeId(5)
+    subgraph.add(node)
+    graph.add(new LGraphGroup('existing group', toGroupId(6)))
     graph.links.set(
       toLinkId(7),
       new LLink(
@@ -47,6 +80,8 @@ describe('idAllocation', () => {
       )
     )
 
+    expect(collectReservedNodeIds(graph, null)).toEqual(new Set([node.id]))
+    expect(collectReservedGroupIds(graph, null)).toEqual(new Set([6]))
     expect(collectReservedLinkIds(graph, null)).toEqual(new Set([7]))
   })
 
