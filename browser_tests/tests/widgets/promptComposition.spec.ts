@@ -262,7 +262,9 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await prompt.press('Enter')
       await expect(prompt).toHaveValue('Restyle <Picture 2>')
       await expect(
-        node.getByText('Image reference', { exact: true })
+        node
+          .getByLabel('References in this prompt')
+          .getByText('<Picture 2>', { exact: true })
       ).toBeVisible()
     })
 

@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { PromptVariableSample } from './promptComposition'
 import { promptTokenColors } from './promptEditorUi'
@@ -28,19 +27,18 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 
-function describe(token: PromptToken) {
+function describeIssue(token: PromptToken) {
+  if (!token.issue) return undefined
   if (token.issue === 'missingVariable')
     return t('promptComposition.missingVariable')
   if (token.issue === 'unclosed') return t('promptComposition.unclosedTag')
-  if (token.issue === 'outOfRange')
-    return token.max === undefined
-      ? t('promptComposition.countsFromOne', { format: formatLabel })
-      : t(
-          'promptComposition.outOfRange',
-          { format: formatLabel, count: token.max },
-          token.max
-        )
-  return t(`promptComposition.tokenKind.${token.kind}`)
+  return token.max === undefined
+    ? t('promptComposition.countsFromOne', { format: formatLabel })
+    : t(
+        'promptComposition.outOfRange',
+        { format: formatLabel, count: token.max },
+        token.max
+      )
 }
 
 function activate(reference: { activatable: boolean; variableId?: string }) {
@@ -59,7 +57,7 @@ const references = computed(() =>
       label:
         variables.find((variable) => variable.id === token.variableId)?.label ??
         token.text,
-      description: describe(token),
+      issue: describeIssue(token),
       color: promptTokenColors[token.kind],
       activatable: !!token.variableId && !token.issue,
       creatable: token.issue === 'missingVariable'
@@ -94,15 +92,9 @@ const references = computed(() =>
             aria-hidden="true"
           />
         </template>
-        <span
-          :class="
-            cn(
-              'truncate text-muted-foreground',
-              reference.issue && 'text-destructive'
-            )
-          "
-          >{{ reference.description }}</span
-        >
+        <span v-if="reference.issue" class="truncate text-destructive">{{
+          reference.issue
+        }}</span>
       </Tag>
       <Button
         v-if="reference.creatable"
