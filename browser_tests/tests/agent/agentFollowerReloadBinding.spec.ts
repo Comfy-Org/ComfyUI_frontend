@@ -81,7 +81,10 @@ test.describe(
           value: 'fresh host edit after reload'
         }
       ])
-      await expect(prompt).toHaveValue('fresh host edit after reload')
+      await expect(
+        prompt,
+        'this value was never saved, so only the post-reload live subscription can deliver it'
+      ).toHaveValue('fresh host edit after reload')
       const afterPath = testInfo.outputPath('after-host-edit.png')
       await page.screenshot({ path: afterPath })
       await testInfo.attach('after-host-edit', {

@@ -14,6 +14,10 @@ type ComfyPageHost = ComfyPageCore & {
 }
 
 const { searchBoxV2 } = TestIds
+const CANVAS_SPOT_CLEAR_OF_TOOLBAR_AND_DEFAULT_NODES: Position = {
+  x: 200,
+  y: 200
+}
 
 export class ComfyNodeSearchBoxV2 {
   readonly dialog: Locator
@@ -91,12 +95,13 @@ export class ComfyNodeSearchBoxV2 {
   }
 
   async openByDoubleClickCanvas(position?: Position) {
-    const { x, y } = position ?? { x: 200, y: 200 }
+    const { x, y } = position ?? CANVAS_SPOT_CLEAR_OF_TOOLBAR_AND_DEFAULT_NODES
     await this.comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
   }
 
   async addNode(query: string, options: { position?: Position } = {}) {
-    const position = options.position ?? { x: 200, y: 200 }
+    const position =
+      options.position ?? CANVAS_SPOT_CLEAR_OF_TOOLBAR_AND_DEFAULT_NODES
     await this.openByDoubleClickCanvas(position)
     await this.input.fill(query)
     await expect(this.results.first()).toContainText(query)

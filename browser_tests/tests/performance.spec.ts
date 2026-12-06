@@ -10,12 +10,14 @@ import {
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
 
+const TWO_SECONDS_OF_FRAMES_AT_60_FPS = 120
+
 test.describe('Performance', { tag: ['@perf'] }, () => {
   test('canvas idle style recalculations', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.perf.startMeasuring()
 
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < TWO_SECONDS_OF_FRAMES_AT_60_FPS; i++) {
       await comfyPage.nextFrame()
     }
 
@@ -75,7 +77,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     await comfyPage.workflow.loadWorkflow('subgraphs/nested-subgraph')
     await comfyPage.perf.startMeasuring()
 
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < TWO_SECONDS_OF_FRAMES_AT_60_FPS; i++) {
       await comfyPage.nextFrame()
     }
 
@@ -114,7 +116,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     await comfyPage.workflow.loadWorkflow('large-graph-workflow')
     await comfyPage.perf.startMeasuring()
 
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < TWO_SECONDS_OF_FRAMES_AT_60_FPS; i++) {
       await comfyPage.nextFrame()
     }
 
@@ -189,7 +191,10 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       if (!node) throw new Error(`Node ${id} not found`)
       return node.pos[0]
     }, nodePos.id)
-    expect(movedX).not.toBeCloseTo(nodePos.graphX, 0)
+    expect(
+      movedX,
+      'the measured interaction must be a node drag, not a canvas pan'
+    ).not.toBeCloseTo(nodePos.graphX, 0)
 
     console.log(
       `Legacy node drag: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.taskDurationMs.toFixed(1)}ms task`
@@ -209,14 +214,16 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
 
     await comfyPage.perf.startMeasuring()
 
-    for (let i = 0; i < 30; i++) {
-      await comfyPage.page.mouse.wheel(0, -100)
-      await comfyPage.nextFrame()
-    }
-    for (let i = 0; i < 30; i++) {
-      await comfyPage.page.mouse.wheel(0, 100)
-      await comfyPage.nextFrame()
-    }
+    await test.step('zoom in then out 30 steps; each CSS scale change fires ResizeObserver on all ~245 nodes', async () => {
+      for (let i = 0; i < 30; i++) {
+        await comfyPage.page.mouse.wheel(0, -100)
+        await comfyPage.nextFrame()
+      }
+      for (let i = 0; i < 30; i++) {
+        await comfyPage.page.mouse.wheel(0, 100)
+        await comfyPage.nextFrame()
+      }
+    })
 
     const m = await comfyPage.perf.stopMeasuring('large-graph-zoom')
     recordMeasurement(m)
@@ -295,7 +302,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
 
     await comfyPage.perf.startMeasuring()
 
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < TWO_SECONDS_OF_FRAMES_AT_60_FPS; i++) {
       await comfyPage.nextFrame()
     }
 
@@ -362,7 +369,7 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
     test('idle', async ({ comfyPage }) => {
       await comfyPage.perf.startMeasuring()
 
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < TWO_SECONDS_OF_FRAMES_AT_60_FPS; i++) {
         await comfyPage.nextFrame()
       }
 
@@ -499,7 +506,10 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       await comfyPage.perf.startMeasuring()
 
       await comfyPage.vueNodes.enterSubgraph()
-      await expect(comfyPage.vueNodes.nodes).toHaveCount(80)
+      await expect(
+        comfyPage.vueNodes.nodes,
+        'entering unmounts the root nodes and mounts all 80 interior nodes synchronously, the cost under measurement'
+      ).toHaveCount(80)
       await comfyPage.idleFrames(30)
 
       const m = await comfyPage.perf.stopMeasuring('subgraph-transition-enter')
@@ -511,7 +521,11 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
   )
 
   test('workflow execution', async ({ comfyPage }) => {
-    await comfyPage.workflow.loadWorkflow('execution/partial_execution')
+    const gpuFreePrimitiveStringToPreviewAnyWorkflow =
+      'execution/partial_execution'
+    await comfyPage.workflow.loadWorkflow(
+      gpuFreePrimitiveStringToPreviewAnyWorkflow
+    )
     await comfyPage.perf.startMeasuring()
 
     await comfyPage.command.executeCommand('Comfy.QueuePrompt')

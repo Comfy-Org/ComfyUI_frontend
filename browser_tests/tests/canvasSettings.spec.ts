@@ -202,7 +202,10 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       await comfyPage.workflow.reloadAndWaitForApp()
 
       expect(modeWrites).toContain('standard')
-      expect(modeWrites).not.toContain('custom')
+      expect(
+        modeWrites,
+        "the preset's own override writes must not read back as the user picking custom"
+      ).not.toContain('custom')
       expect(
         await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
       ).toBe('standard')
@@ -211,10 +214,11 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     test('picking custom leaves the overrides untouched', async ({
       comfyPage
     }) => {
-      await comfyPage.settings.setSetting(
-        'Comfy.Canvas.NavigationMode',
-        'standard'
-      )
+      await test.step('arrive on standard first, so both overrides differ from their defaults', () =>
+        comfyPage.settings.setSetting(
+          'Comfy.Canvas.NavigationMode',
+          'standard'
+        ))
 
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.NavigationMode',

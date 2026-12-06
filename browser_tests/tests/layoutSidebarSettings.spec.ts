@@ -21,7 +21,13 @@ test.describe('Layout & sidebar settings', { tag: ['@settings'] }, () => {
   })
 
   test.describe('Comfy.Sidebar.Style', () => {
-    test.use({ initialSettings: { 'Comfy.Sidebar.Size': 'small' } })
+    const smallItemsSoTheToolbarNeverOverflowsAndForcesConnected = 'small'
+    test.use({
+      initialSettings: {
+        'Comfy.Sidebar.Size':
+          smallItemsSoTheToolbarNeverOverflowsAndForcesConnected
+      }
+    })
 
     test('"connected" applies connected-sidebar class', async ({
       comfyPage

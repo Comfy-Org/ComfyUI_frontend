@@ -43,7 +43,10 @@ test.describe(
         await turnLock.runApprovalButton.click()
 
         await expect
-          .poll(() => turnLock.answeredAsks())
+          .poll(() => turnLock.answeredAsks(), {
+            message:
+              'the server recorded an answer; its route 404s every ask id but the parked one'
+          })
           .toEqual([APPROVAL_RUN_OPTION_ID])
 
         turnLock.resolveApproval(reconnected)
@@ -58,7 +61,10 @@ test.describe(
         await turnLock.sendButton.click()
 
         await expect
-          .poll(() => turnLock.postAttempts())
+          .poll(() => turnLock.postAttempts(), {
+            message:
+              'the second post reached the server, so a missing turn-in-progress alert is meaningful'
+          })
           .toBeGreaterThanOrEqual(2)
         await expect(turnLock.userBubbles).toHaveCount(2)
         await expect(turnLock.userBubbles.last()).toHaveText(nextPrompt)

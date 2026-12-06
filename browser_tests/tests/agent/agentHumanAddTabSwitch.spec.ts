@@ -45,11 +45,13 @@ const BLUEPRINT_PLAIN: AddCase = {
 }
 
 function expectApplied(outcomes: ApplyOutcome[], adds: number): void {
-  expect(outcomes.filter((outcome) => outcome.outcome === 'rejected')).toEqual(
-    []
-  )
   expect(
-    outcomes.filter((outcome) => outcome.outcome === 'applied').length
+    outcomes.filter((outcome) => outcome.outcome === 'rejected'),
+    'the host rejected none of the ops it was handed'
+  ).toEqual([])
+  expect(
+    outcomes.filter((outcome) => outcome.outcome === 'applied').length,
+    'at least one applied op per add; a blueprint paste may mint more, and no-op outcomes are fine'
   ).toBeGreaterThanOrEqual(adds)
 }
 

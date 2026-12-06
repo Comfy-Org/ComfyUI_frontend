@@ -223,12 +223,18 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
 
     let previousDepth = -1
     await expect
-      .poll(async () => {
-        const current = (await comfyPage.workflow.getUndoQueueSize()) ?? 0
-        const stable = current > 1 && current === previousDepth
-        previousDepth = current
-        return stable
-      })
+      .poll(
+        async () => {
+          const current = (await comfyPage.workflow.getUndoQueueSize()) ?? 0
+          const stable = current > 1 && current === previousDepth
+          previousDepth = current
+          return stable
+        },
+        {
+          message:
+            'the undo depth is read once it settles, not assumed to be one entry per operation'
+        }
+      )
       .toBe(true)
     const depth = previousDepth
 
@@ -273,11 +279,13 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await expect(node).not.toBeCollapsed()
     await expect(node).not.toBeBypassed()
 
-    await node.click('title')
-    await node.click('collapse')
-    await comfyPage.keyboard.bypass()
-    await expect(node).toBeCollapsed()
-    await expect(node).toBeBypassed()
+    await test.step('bypass and collapse the node outside a change transaction', async () => {
+      await node.click('title')
+      await node.click('collapse')
+      await comfyPage.keyboard.bypass()
+      await expect(node).toBeCollapsed()
+      await expect(node).toBeBypassed()
+    })
 
     await comfyPage.keyboard.undo()
     await expect(node).not.toBeBypassed()
@@ -291,8 +299,10 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       undoQueueSize: 0
     })
 
-    await comfyPage.canvasOps.clickEmptySpace()
-    await node.click('title')
+    await test.step('click empty space first so the next title click is not read as a double-click', async () => {
+      await comfyPage.canvasOps.clickEmptySpace()
+      await node.click('title')
+    })
 
     await beforeChange(comfyPage)
 
@@ -364,7 +374,10 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await comfyPage.page.evaluate(() => {
       window.app!.graph.extra.foo = 'bar'
     })
-    await comfyPage.canvasOps.clickEmptySpace()
+
+    await test.step('click empty space to trigger change detection', () =>
+      comfyPage.canvasOps.clickEmptySpace())
+
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
   })
 

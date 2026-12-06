@@ -9,6 +9,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 const GRAPH_SIZE_GROWTH: [number, number] = [90, 100]
+const DBLCLICK_DELAY_KEEPING_DOWNS_IN_SEPARATE_FRAMES_MS = 5
 
 export class VueNodeHelpers {
   public readonly nodes: Locator
@@ -169,7 +170,9 @@ export class VueNodeHelpers {
 
   async renameNode(nodeId: string, newTitle: string): Promise<void> {
     const title = this.getNodeLocator(nodeId).getByTestId('node-title')
-    await title.dblclick({ delay: 5 })
+    await title.dblclick({
+      delay: DBLCLICK_DELAY_KEEPING_DOWNS_IN_SEPARATE_FRAMES_MS
+    })
     const input = title.getByTestId('node-title-input')
     await input.fill(newTitle)
     await input.press('Enter')

@@ -54,13 +54,15 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
   }) => {
     const page = comfyPage.page
 
-    await page.goto(
-      new URL(
-        '/?workspace=ws-team&workspace=ws-personal',
-        comfyPage.url
-      ).toString()
-    )
-    await comfyPage.waitForAppReady()
+    await test.step('an invalid link switches nothing, so no second load event comes to wait for', async () => {
+      await page.goto(
+        new URL(
+          '/?workspace=ws-team&workspace=ws-personal',
+          comfyPage.url
+        ).toString()
+      )
+      await comfyPage.waitForAppReady()
+    })
 
     await expect(
       comfyPage.toast.withText(`You're still in ${PERSONAL_WORKSPACE_NAME}`)

@@ -236,34 +236,38 @@ test.describe(
           `template node ${id} should be on the canvas`
         ).toBeDefined()
 
-      await page.evaluate((pos: [number, number]) => {
-        const canvas = window.app!.canvas
-        canvas.ds.scale = 0.5
-        canvas.ds.offset = [
-          200 - pos[0],
-          window.innerHeight / 2 / canvas.ds.scale - pos[1]
-        ]
-        canvas.setDirty(true, true)
-      }, EXISTING_NODE_POS)
-      await nextFrame(page)
-      await testInfo.attach('existing-node-viewport.png', {
-        body: await page.screenshot(),
-        contentType: 'image/png'
+      await test.step('visual proof: the existing node and the template fit left of the Agent panel', async () => {
+        await page.evaluate((pos: [number, number]) => {
+          const canvas = window.app!.canvas
+          canvas.ds.scale = 0.5
+          canvas.ds.offset = [
+            200 - pos[0],
+            window.innerHeight / 2 / canvas.ds.scale - pos[1]
+          ]
+          canvas.setDirty(true, true)
+        }, EXISTING_NODE_POS)
+        await nextFrame(page)
+        await testInfo.attach('existing-node-viewport.png', {
+          body: await page.screenshot(),
+          contentType: 'image/png'
+        })
       })
 
-      await page.evaluate((pos: [number, number]) => {
-        const canvas = window.app!.canvas
-        canvas.ds.scale = 0.5
-        canvas.ds.offset = [
-          window.innerWidth / 2 / canvas.ds.scale - pos[0],
-          window.innerHeight / 2 / canvas.ds.scale - pos[1]
-        ]
-        canvas.setDirty(true, true)
-      }, TEMPLATE_ORIGIN)
-      await nextFrame(page)
-      await testInfo.attach('template-origin-viewport.png', {
-        body: await page.screenshot(),
-        contentType: 'image/png'
+      await test.step("visual proof: the template's raw baked-in origin is left empty", async () => {
+        await page.evaluate((pos: [number, number]) => {
+          const canvas = window.app!.canvas
+          canvas.ds.scale = 0.5
+          canvas.ds.offset = [
+            window.innerWidth / 2 / canvas.ds.scale - pos[0],
+            window.innerHeight / 2 / canvas.ds.scale - pos[1]
+          ]
+          canvas.setDirty(true, true)
+        }, TEMPLATE_ORIGIN)
+        await nextFrame(page)
+        await testInfo.attach('template-origin-viewport.png', {
+          body: await page.screenshot(),
+          contentType: 'image/png'
+        })
       })
 
       for (const id of TEMPLATE_NODE_IDS) {

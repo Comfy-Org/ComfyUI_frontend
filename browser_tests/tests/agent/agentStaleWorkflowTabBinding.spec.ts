@@ -46,19 +46,20 @@ test.describe(
       const staleWorkflowId = workflow.id
       const host = new HostDoc(staleWorkflowId, workflow.seed, workflow.catalog)
 
-      await page.addInitScript(
-        ([bindingKey, threadKey, id, path, threadId]) => {
-          localStorage.setItem(bindingKey, JSON.stringify({ [id]: path }))
-          localStorage.setItem(threadKey, threadId)
-        },
-        [
-          BINDING_KEY,
-          THREAD_KEY,
-          staleWorkflowId,
-          DEFAULT_TAB_PATH,
-          THREAD_ID
-        ] as const
-      )
+      await test.step('persist the binding and thread pointer a tab closed without SPA cleanup leaves behind', () =>
+        page.addInitScript(
+          ([bindingKey, threadKey, id, path, threadId]) => {
+            localStorage.setItem(bindingKey, JSON.stringify({ [id]: path }))
+            localStorage.setItem(threadKey, threadId)
+          },
+          [
+            BINDING_KEY,
+            THREAD_KEY,
+            staleWorkflowId,
+            DEFAULT_TAB_PATH,
+            THREAD_ID
+          ] as const
+        ))
 
       const hostSocket = new AgentFollowerHostSocket(
         page,

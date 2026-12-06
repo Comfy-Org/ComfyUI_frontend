@@ -175,15 +175,17 @@ test.describe(
       await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
       await expect(errorOverlay).toBeHidden()
 
-      await comfyPage.subgraph.exitViaBreadcrumb()
-      await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(false)
-      await expect(
-        comfyPage.vueNodes.getNodeLocator(OUTER_SUBGRAPH_NODE_ID)
-      ).toBeVisible()
+      await test.step('return to the root; with no re-scan on graph switch, the installed model must not resurface as missing', async () => {
+        await comfyPage.subgraph.exitViaBreadcrumb()
+        await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(false)
+        await expect(
+          comfyPage.vueNodes.getNodeLocator(OUTER_SUBGRAPH_NODE_ID)
+        ).toBeVisible()
 
-      await panel.open(comfyPage.actionbar.propertiesButton)
-      await expect(errorOverlay).toBeHidden()
-      await expect(errorsTab).toBeHidden()
+        await panel.open(comfyPage.actionbar.propertiesButton)
+        await expect(errorOverlay).toBeHidden()
+        await expect(errorsTab).toBeHidden()
+      })
     })
 
     test('keeps Errors active through pasted-node verification and falls back when resolved', async ({

@@ -27,7 +27,8 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
       }
     })
 
-    const expectedThreshold = initialState.minFontSize / 14
+    const NODE_TEXT_FONT_SIZE_PX = 14
+    const expectedThreshold = initialState.minFontSize / NODE_TEXT_FONT_SIZE_PX
 
     await comfyPage.canvasOps.zoom(120, 5)
     await comfyPage.nextFrame()
@@ -91,7 +92,13 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
       .toBe(14)
 
     await expect
-      .poll(() => comfyPage.page.evaluate(() => window.app!.canvas.low_quality))
+      .poll(
+        () => comfyPage.page.evaluate(() => window.app!.canvas.low_quality),
+        {
+          message:
+            'LOD turns on only below the threshold scale, and the default scale is exactly 1.0'
+        }
+      )
       .toBe(false)
 
     await comfyPage.canvasOps.zoom(120, 1)

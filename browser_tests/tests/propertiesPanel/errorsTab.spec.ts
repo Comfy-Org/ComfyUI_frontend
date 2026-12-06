@@ -14,7 +14,10 @@ test.describe('Errors tab - common', { tag: '@ui' }, () => {
 
       const panel = new PropertiesPanel(comfyPage.page)
       await expect(panel.errorsTabIcon).toBeVisible()
-      await expect(panel.errorsTabIcon).toHaveAccessibleName('Setup required')
+      await expect(
+        panel.errorsTabIcon,
+        'missing resources alone are setup warnings, not blocking errors'
+      ).toHaveAccessibleName('Setup required')
     })
 
     test('Should not show Errors tab when setting is disabled', async ({

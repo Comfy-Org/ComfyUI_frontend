@@ -108,7 +108,7 @@ const catalog: WidgetCatalog = {
   }
 }
 
-function templateWorkflow(): Extract<
+function clipEncodeSamplerTemplate(): Extract<
   Op,
   { op: 'insert_workflow' }
 >['workflow'] {
@@ -162,7 +162,7 @@ function insertWorkflowOp(
     base_version: 1,
     stamp: [1, 'agent:e2e:turn-1'],
     op: 'insert_workflow',
-    workflow: templateWorkflow()
+    workflow: clipEncodeSamplerTemplate()
   }
 }
 
@@ -178,8 +178,8 @@ interface DuplicateInsertHandles {
   host: HostDoc
   socket: WebSocketRoute
   outboundFrames: string[]
-  copyANodeId: string
-  copyBNodeId: string
+  firstInsertSamplerNodeId: string
+  secondInsertSamplerNodeId: string
 }
 
 async function ksamplerNodeIds(page: Page): Promise<string[]> {
@@ -230,12 +230,12 @@ async function driveThroughDuplicateInsert(
 
   socket.send(JSON.stringify(applyInsertWorkflow(host, 'insert-zturbo-op-a')))
   await expect.poll(() => ksamplerNodeIds(page)).toHaveLength(1)
-  const [copyANodeId] = await ksamplerNodeIds(page)
+  const [firstInsertSamplerNodeId] = await ksamplerNodeIds(page)
 
   socket.send(JSON.stringify(applyInsertWorkflow(host, 'insert-zturbo-op-b')))
   await expect.poll(() => ksamplerNodeIds(page)).toHaveLength(2)
-  const copyBNodeId = (await ksamplerNodeIds(page)).find(
-    (id) => id !== copyANodeId
+  const secondInsertSamplerNodeId = (await ksamplerNodeIds(page)).find(
+    (id) => id !== firstInsertSamplerNodeId
   )!
 
   return {
@@ -243,8 +243,8 @@ async function driveThroughDuplicateInsert(
     host,
     socket,
     outboundFrames,
-    copyANodeId,
-    copyBNodeId
+    firstInsertSamplerNodeId,
+    secondInsertSamplerNodeId
   }
 }
 
@@ -257,11 +257,12 @@ async function driveThroughRejectedWidgetEdit(
   getAgentSocket: () => Promise<WebSocketRoute>
 ): Promise<RejectedWidgetEditHandles> {
   const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
-  const { vueNodes, socket, outboundFrames, copyBNodeId } = handles
+  const { vueNodes, socket, outboundFrames, secondInsertSamplerNodeId } =
+    handles
 
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
   const seedInput = vueNodes
-    .getNodeLocator(copyBNodeId)
+    .getNodeLocator(secondInsertSamplerNodeId)
     .getByRole('spinbutton', { name: 'seed', exact: true })
 
   const framesBeforeEdit = outboundFrames.length
@@ -297,7 +298,7 @@ async function driveThroughRejectedWidgetEdit(
           index: 0,
           op_id: rejectedOpId,
           code: 'opaque_widgets',
-          message: `${copyBNodeId} is absent from the pinned catalog, so its widgets_values is stored opaquely (schema §1.2) and is not name-addressable`
+          message: `${secondInsertSamplerNodeId} is absent from the pinned catalog, so its widgets_values is stored opaquely (schema §1.2) and is not name-addressable`
         }
       }
     })
@@ -322,7 +323,7 @@ test.describe(
       page,
       getAgentSocket
     }) => {
-      const { vueNodes, copyANodeId, copyBNodeId } =
+      const { vueNodes, firstInsertSamplerNodeId, secondInsertSamplerNodeId } =
         await driveThroughDuplicateInsert(page, getAgentSocket)
 
       expect(
@@ -347,7 +348,9 @@ test.describe(
       let previousBoxA: Awaited<ReturnType<Locator['boundingBox']>> = null
       await expect
         .poll(async () => {
-          const box = await vueNodes.getNodeLocator(copyANodeId).boundingBox()
+          const box = await vueNodes
+            .getNodeLocator(firstInsertSamplerNodeId)
+            .boundingBox()
           const settled =
             previousBoxA !== null &&
             box !== null &&
@@ -357,8 +360,12 @@ test.describe(
         })
         .toBe(true)
 
-      const boxA = await vueNodes.getNodeLocator(copyANodeId).boundingBox()
-      const boxB = await vueNodes.getNodeLocator(copyBNodeId).boundingBox()
+      const boxA = await vueNodes
+        .getNodeLocator(firstInsertSamplerNodeId)
+        .boundingBox()
+      const boxB = await vueNodes
+        .getNodeLocator(secondInsertSamplerNodeId)
+        .boundingBox()
       expect(boxA).not.toBeNull()
       expect(boxB).not.toBeNull()
       expect(boxB!.width).toBeCloseTo(boxA!.width, 0)
@@ -371,14 +378,17 @@ test.describe(
       toast,
       getAgentSocket
     }) => {
-      const { host, seedInput, copyBNodeId } =
+      const { host, seedInput, secondInsertSamplerNodeId } =
         await driveThroughRejectedWidgetEdit(page, getAgentSocket)
 
-      await expect(seedInput).toHaveValue(String(SEED_VALUE))
+      await expect(
+        seedInput,
+        'the refused register is restored from the document, so widget and document agree again'
+      ).toHaveValue(String(SEED_VALUE))
 
       const projected = host.projection()
       const sampler = projected.nodes.find(
-        (node) => String(node.id) === copyBNodeId
+        (node) => String(node.id) === secondInsertSamplerNodeId
       )
       expect(sampler?.widgets_values).toEqual(
         expect.arrayContaining([SEED_VALUE])

@@ -62,7 +62,10 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       const tabBarActions = page.getByTestId(
         TestIds.topbar.integratedTabBarActions
       )
-      await expect(tabBarActions).toBeVisible()
+      await expect(
+        tabBarActions,
+        'positive anchor: the entry button container rendered, so a missing button means gated off, not a blank page'
+      ).toBeVisible()
       await expect(tabBarActions).toHaveAttribute(
         'data-agent-gate-settled',
         'true',
@@ -94,8 +97,13 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     await expect(streamingLabel).toBeVisible()
 
     await expect
-      .poll(() =>
-        streamingLabel.evaluate((el) => getComputedStyle(el).animationName)
+      .poll(
+        () =>
+          streamingLabel.evaluate((el) => getComputedStyle(el).animationName),
+        {
+          message:
+            'the text the user reads shimmers; a dropped class or a lost stylesheet rule both read as none'
+        }
       )
       .toBe('agent-shimmer')
   })

@@ -96,7 +96,8 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
       await expect(step1).toBeVisible()
       await expect(coach.cardNextButton).toBeFocused()
 
-      for (let i = 0; i < 4; i++) {
+      const tabPressesExceedingCardControls = 4
+      for (let i = 0; i < tabPressesExceedingCardControls; i++) {
         await comfyPage.page.keyboard.press('Tab')
         await expect(step1.locator(':focus')).toBeVisible()
       }

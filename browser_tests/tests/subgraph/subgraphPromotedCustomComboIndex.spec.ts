@@ -10,7 +10,7 @@ const SUBGRAPH_HOST_NODE_ID = '5'
 const INTERIOR_COMBO_NODE_ID = '1'
 
 test.describe(
-  'Custom Combo widget promotion',
+  'Custom Combo widget promotion (FE-1456)',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('serializes INDEX from the promoted choice widget into the queued prompt', async ({
@@ -46,7 +46,10 @@ test.describe(
           `${SUBGRAPH_HOST_NODE_ID}:${INTERIOR_COMBO_NODE_ID}`
         ].inputs
 
-      expect(promptInputs.index).toBe(3)
+      expect(
+        promptInputs.index,
+        '"four" is index 3 of ["one", "two", "three", "four"]'
+      ).toBe(3)
     })
   }
 )

@@ -59,7 +59,10 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     await expect(openButton).toBeVisible()
     await new AgentPanel(page).open()
 
-    await expect(page.getByTestId('docked-agent-panel')).toBeVisible()
+    await expect(
+      page.getByTestId('docked-agent-panel'),
+      'the docked shell renders before the async root, so a later failure points at the root'
+    ).toBeVisible()
     await expect(page.locator('#agent-panel-root')).toBeVisible({
       timeout: PANEL_MOUNT_TIMEOUT
     })
@@ -67,7 +70,10 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
     await page.getByRole('button', { name: SHOW_HISTORY_LABEL }).click()
 
     const row = page.getByText(SEEDED_TITLE)
-    await expect(row).toBeVisible()
+    await expect(
+      row,
+      'positive anchor: if this fails the threads mock is wrong, and the run says nothing about the focus race'
+    ).toBeVisible()
 
     await page.getByRole('button', { name: CHAT_OPTIONS_LABEL }).click()
     const renameItem = page.getByRole('menuitem', { name: RENAME_LABEL })
@@ -78,13 +84,21 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
 
     const editor = page.getByRole('textbox', { name: RENAME_LABEL })
 
-    await expect(editor).toBeVisible()
+    await expect(
+      editor,
+      'still mounted: cancelRename on blur unmounts it, so stolen focus shows here first'
+    ).toBeVisible()
 
-    await expect(editor).toBeFocused()
+    await expect(
+      editor,
+      'focus is on the editor, not the menu trigger it was restored to'
+    ).toBeFocused()
 
-    await editor.fill('Renamed by fence')
-    await editor.press('Enter')
-    await expect(page.getByText('Renamed by fence')).toBeVisible()
-    await expect(editor).toHaveCount(0)
+    await test.step('the editor is usable, not merely present: typing lands and Enter commits', async () => {
+      await editor.fill('Renamed by fence')
+      await editor.press('Enter')
+      await expect(page.getByText('Renamed by fence')).toBeVisible()
+      await expect(editor).toHaveCount(0)
+    })
   })
 })

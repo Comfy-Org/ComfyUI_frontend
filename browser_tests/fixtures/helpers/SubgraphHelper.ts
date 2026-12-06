@@ -150,6 +150,8 @@ export class SubgraphHelper {
           | (Point2D & { success: true; slotName: string })
           | { success: false }
 
+        const LEFT_MOUSE_BUTTON = 0
+        const RIGHT_MOUSE_BUTTON = 2
         const createCanvasPointerEvent = (
           canvasX: number,
           canvasY: number,
@@ -166,7 +168,11 @@ export class SubgraphHelper {
 
         const tryRightClick = (): SlotInteractionResult => {
           for (const slot of slotsToTry) {
-            const event = createCanvasPointerEvent(slot.pos[0], slot.pos[1], 2)
+            const event = createCanvasPointerEvent(
+              slot.pos[0],
+              slot.pos[1],
+              RIGHT_MOUSE_BUTTON
+            )
 
             node.onPointerDown(
               event,
@@ -185,11 +191,15 @@ export class SubgraphHelper {
 
         const tryDoubleClick = (): SlotInteractionResult => {
           const slot = slotsToTry[0]
-          const rect = slot.boundingRect
-          const testX = rect[0] + rect[2] / 2
-          const testY = rect[1] + rect[3] / 2
+          const [left, top, width, height] = slot.boundingRect
+          const testX = left + width / 2
+          const testY = top + height / 2
 
-          const event = createCanvasPointerEvent(testX, testY, 0)
+          const event = createCanvasPointerEvent(
+            testX,
+            testY,
+            LEFT_MOUSE_BUTTON
+          )
 
           node.onPointerDown(
             event,

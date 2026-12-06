@@ -68,6 +68,8 @@ export const pm1150Job: RawJobListItem = createRouteMockJob({
   workflow_id: 'agent-service-workflow'
 })
 
+const workflowWithoutExtraData = { prompt: PM_1150_API_PROMPT }
+
 export const pm1150JobDetail: JobDetail = {
   ...pm1150Job,
   outputs: {
@@ -77,7 +79,5 @@ export const pm1150JobDetail: JobDetail = {
       ]
     }
   },
-  workflow: {
-    prompt: PM_1150_API_PROMPT
-  }
+  workflow: workflowWithoutExtraData
 }

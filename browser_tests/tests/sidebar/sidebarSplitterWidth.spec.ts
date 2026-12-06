@@ -150,8 +150,9 @@ test.describe('Sidebar splitter width independence', () => {
     comfyMouse,
     comfyPage
   }) => {
+    const leftResizePx = 100
     await openSidebarAt(comfyPage, 'left')
-    await comfyPage.menu.nodeLibraryTab.resize(comfyMouse, 100)
+    await comfyPage.menu.nodeLibraryTab.resize(comfyMouse, leftResizePx)
 
     const leftSidebar = comfyPage.page.locator('.side-bar-panel').first()
     const leftWidth = (await leftSidebar.boundingBox())!.width
@@ -167,7 +168,7 @@ test.describe('Sidebar splitter width independence', () => {
         const b = await rightSidebar.boundingBox()
         return b ? Math.abs(b.width - leftWidth) : -1
       })
-      .toBeGreaterThan(50)
+      .toBeGreaterThan(leftResizePx / 2)
   })
 
   test('localStorage keys include sidebar location', async ({

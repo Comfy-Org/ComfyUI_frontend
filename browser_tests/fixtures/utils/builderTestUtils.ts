@@ -12,9 +12,22 @@ interface BuilderSetupResult {
   widgetNames: string[]
 }
 
+type PrepareBuilderGraph = (
+  ksampler: NodeReference
+) => Promise<BuilderSetupResult>
+
 export async function setupBuilder(
   comfyPage: ComfyPage,
-  prepareGraph?: (ksampler: NodeReference) => Promise<BuilderSetupResult>,
+  prepareGraph?: PrepareBuilderGraph
+): Promise<void>
+export async function setupBuilder(
+  comfyPage: ComfyPage,
+  prepareGraph: undefined,
+  ksamplerWidgetNames: string[]
+): Promise<void>
+export async function setupBuilder(
+  comfyPage: ComfyPage,
+  prepareGraph?: PrepareBuilderGraph,
   widgetNames?: string[]
 ): Promise<void> {
   const { appMode } = comfyPage

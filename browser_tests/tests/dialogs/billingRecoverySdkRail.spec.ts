@@ -549,16 +549,19 @@ test.describe('Billing recovery on the SDK rails', { tag: '@cloud' }, () => {
     }) => {
       test.setTimeout(90_000)
       const routes = await setupSubscription(page)
-      routes.setOperation(VERIFIED_PROCESSING)
-      await page.route('**/api/billing/status', (route) =>
-        route.fulfill(
-          jsonRoute({
-            ...ACTIVE_STANDARD,
-            pending_billing_op_id: OPERATION_ID,
-            pending_billing_op_type: 'subscription'
-          } satisfies BillingStatusResponse)
+
+      await test.step('an earlier subscribe is processing with no hosted action, the state the preview guard cannot see, parked before this tab subscribes', async () => {
+        routes.setOperation(VERIFIED_PROCESSING)
+        await page.route('**/api/billing/status', (route) =>
+          route.fulfill(
+            jsonRoute({
+              ...ACTIVE_STANDARD,
+              pending_billing_op_id: OPERATION_ID,
+              pending_billing_op_type: 'subscription'
+            } satisfies BillingStatusResponse)
+          )
         )
-      )
+      })
 
       await confirmUpgrade(page)
 

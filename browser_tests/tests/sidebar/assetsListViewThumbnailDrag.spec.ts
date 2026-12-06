@@ -129,6 +129,9 @@ test.describe('Assets list view thumbnail drag', { tag: '@cloud' }, () => {
     expect(dragStartPayload).not.toBeNull()
     expect(dragStartPayload?.types).toContain('application/x-comfy-asset-info')
     expect(dragStartPayload?.types).toContain('text/uri-list')
-    expect(dragStartPayload?.uriList).toContain(ASSET_CONTENT_PATH)
+    expect(
+      dragStartPayload?.uriList,
+      "the drag URI names the asset's file, never its preview (ADR-ASSETS-DRAG-DROP-0035)"
+    ).toContain(ASSET_CONTENT_PATH)
   })
 })

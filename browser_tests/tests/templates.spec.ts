@@ -313,7 +313,10 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await comfyPage.page.setViewportSize(mobileSize)
     await comfyPage.templates.expectMinimumCardCount(1)
     await expect(templateGrid).toBeVisible()
-    await expect(nav).not.toBeInViewport()
+    await expect(
+      nav,
+      'nav header is clipped by its overflow-hidden parent at mobile width'
+    ).not.toBeInViewport()
 
     const tabletSize = { width: 1024, height: 800 }
     await comfyPage.page.setViewportSize(tabletSize)

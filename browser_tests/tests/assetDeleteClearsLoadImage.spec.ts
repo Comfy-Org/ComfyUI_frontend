@@ -118,22 +118,38 @@ baseTest.describe(
           waitForUpload: true
         })
         const imageWidget = await loadImageNode.getWidget(0)
-        await expect.poll(() => imageWidget.getValue()).toBe(DROPPED_FILE)
-
-        await comfyPage.page.evaluate(() => {
-          const tracker =
-            window.app?.extensionManager.workflow?.activeWorkflow?.changeTracker
-          tracker?.reset()
-          tracker?.updateModified()
-        })
         await expect
-          .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
-          .toBe(false)
+          .poll(() => imageWidget.getValue(), {
+            message:
+              'the drop set the widget to the asset name the deletion flow matches against'
+          })
+          .toBe(DROPPED_FILE)
+
+        await baseTest.step(
+          're-baseline the change tracker so only the deletion can mark the workflow modified',
+          async () => {
+            await comfyPage.page.evaluate(() => {
+              const tracker =
+                window.app?.extensionManager.workflow?.activeWorkflow
+                  ?.changeTracker
+              tracker?.reset()
+              tracker?.updateModified()
+            })
+            await expect
+              .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+              .toBe(false)
+          }
+        )
 
         const sidebar = comfyPage.menu.assetsTab
-        await sidebar.open({ waitForAssets: false })
-        await sidebar.switchToImported()
-        await sidebar.waitForAssets(1)
+        await baseTest.step(
+          'open the sidebar on the Imported tab, skipping the default wait for Generated assets that are not seeded',
+          async () => {
+            await sidebar.open({ waitForAssets: false })
+            await sidebar.switchToImported()
+            await sidebar.waitForAssets(1)
+          }
+        )
         await sidebar.rightClickAsset(TARGET_CARD_TEXT)
 
         const deleteMenuItem = sidebar.contextMenuItem('Delete')
@@ -149,11 +165,13 @@ baseTest.describe(
         await expect.poll(() => imageWidget.getValue()).toBe('')
 
         await expect
-          .poll(() =>
-            comfyPage.page.evaluate((nodeId) => {
-              const node = window.app!.graph.getNodeById(nodeId)
-              return node?.imgs?.length ?? 0
-            }, loadImageNode.id)
+          .poll(
+            () =>
+              comfyPage.page.evaluate((nodeId) => {
+                const node = window.app!.graph.getNodeById(nodeId)
+                return node?.imgs?.length ?? 0
+              }, loadImageNode.id),
+            { message: 'the preview cache was cleared' }
           )
           .toBe(0)
 

@@ -73,7 +73,7 @@ test.describe('first-run tour role pins', { tag: '@workflow' }, () => {
     }
     expect(
       unserved,
-      'every pinned template must be served, or its card vanishes from the Getting Started grid and its pins go unchecked'
+      'every pinned template must be served, or its card vanishes from the Getting Started grid and its pins go unchecked; fix the pin, do not widen this check'
     ).toEqual([])
   })
 })

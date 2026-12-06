@@ -95,7 +95,10 @@ test.describe(
         await rig.streamProgressText(NODE_ID, 'Status: Done')
 
         await expect
-          .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET))
+          .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET), {
+            message:
+              'the widget really was written, so the test exercises the write path'
+          })
           .toBe('Status: Done')
       })
 

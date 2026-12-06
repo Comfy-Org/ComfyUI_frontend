@@ -35,29 +35,31 @@ test(
 
     const correctPreviewUrl = new URL(correctPreviewPath, page.url()).toString()
 
-    await panel.dispatchEvent('drop', {
-      dataTransfer: await page.evaluateHandle(
-        ({ mime, filename, previewUrl }) => {
-          const dataTransfer = new DataTransfer()
-          dataTransfer.setData(
-            mime,
-            JSON.stringify({
-              filename,
-              subfolder: '',
-              type: 'output',
-              attachment_ref: filename,
-              media_kind: 'image',
-              preview_url: previewUrl
-            })
-          )
-          return dataTransfer
-        },
-        {
-          mime: MIME_ASSET_INFO,
-          filename: droppedFilename,
-          previewUrl: correctPreviewUrl
-        }
-      )
+    await test.step('drop the shape MediaAssetCard puts on the DataTransfer: a hashless attachment_ref with its own preview_url', async () => {
+      await panel.dispatchEvent('drop', {
+        dataTransfer: await page.evaluateHandle(
+          ({ mime, filename, previewUrl }) => {
+            const dataTransfer = new DataTransfer()
+            dataTransfer.setData(
+              mime,
+              JSON.stringify({
+                filename,
+                subfolder: '',
+                type: 'output',
+                attachment_ref: filename,
+                media_kind: 'image',
+                preview_url: previewUrl
+              })
+            )
+            return dataTransfer
+          },
+          {
+            mime: MIME_ASSET_INFO,
+            filename: droppedFilename,
+            previewUrl: correctPreviewUrl
+          }
+        )
+      })
     })
 
     const composer = panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
@@ -73,7 +75,10 @@ test(
     await expect(image).toBeVisible()
     await expect(image).toHaveAttribute('alt', droppedFilename)
 
-    await expect(image).toHaveAttribute('src', correctPreviewUrl)
+    await expect(
+      image,
+      "the dragged asset's own preview URL, not a reconstructed one"
+    ).toHaveAttribute('src', correctPreviewUrl)
 
     await image.evaluate((el: HTMLImageElement) => el.decode())
     const naturalWidth = await image.evaluate(
@@ -82,6 +87,9 @@ test(
     await bubble
       .locator('..')
       .screenshot({ path: 'test-results/batch-output-attachment.png' })
-    expect(naturalWidth).toBe(32)
+    expect(
+      naturalWidth,
+      'the dragged 32px image decoded, not the 64px type=input fixture'
+    ).toBe(32)
   }
 )

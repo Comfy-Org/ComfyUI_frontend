@@ -10,7 +10,10 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
     page
   }) => {
     await page.goto(APP_URL)
-    await expect(page).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
+    await expect(
+      page,
+      '/cloud/login exists only in the cloud distribution; OSS tree-shakes it'
+    ).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
   })
 
   test('preserves share auth attribution before redirecting logged-out users', async ({
@@ -61,6 +64,9 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
       window.history.pushState(null, '', '/woiadawd')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    await expect(page).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
+    await expect(
+      page,
+      'the catch-all route redirects to /, then the auth guard sends the user to /cloud/login'
+    ).toHaveURL(/\/cloud\/login/, { timeout: 10_000 })
   })
 })

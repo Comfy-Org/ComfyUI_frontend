@@ -79,7 +79,10 @@ test.describe(
         await messagePreview.evaluate((image: HTMLImageElement) =>
           image.decode()
         )
-        await expect(messagePreview).toHaveJSProperty('naturalWidth', 32)
+        await expect(
+          messagePreview,
+          'decoded, since a preview whose URL died still renders a sized box'
+        ).toHaveJSProperty('naturalWidth', 32)
       })
 
       await test.step('the retry posts the same attachment in place', async () => {

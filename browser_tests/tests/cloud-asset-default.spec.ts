@@ -25,30 +25,32 @@ test.describe('Asset-supported node default value', { tag: '@cloud' }, () => {
     cloudAssetRequests,
     comfyPage
   }) => {
-    await expect
-      .poll(() =>
-        cloudAssetRequests.some((url) =>
-          assetRequestIncludesTag(url, 'checkpoints')
+    await test.step('the checkpoint asset list is fetched and the existing widget upgrades to asset mode before a fresh node is added', async () => {
+      await expect
+        .poll(() =>
+          cloudAssetRequests.some((url) =>
+            assetRequestIncludesTag(url, 'checkpoints')
+          )
         )
-      )
-      .toBe(true)
+        .toBe(true)
 
-    await expect
-      .poll(
-        () =>
-          comfyPage.page.evaluate((waitingForWidgetType) => {
-            const node = window.app!.graph.nodes.find(
-              (n: { type: string }) => n.type === 'CheckpointLoaderSimple'
-            )
-            return (
-              node?.widgets?.find(
-                (w: { name: string }) => w.name === 'ckpt_name'
-              )?.type ?? waitingForWidgetType
-            )
-          }, WAITING_FOR_WIDGET_TYPE),
-        { timeout: 10_000 }
-      )
-      .toBe('asset')
+      await expect
+        .poll(
+          () =>
+            comfyPage.page.evaluate((waitingForWidgetType) => {
+              const node = window.app!.graph.nodes.find(
+                (n: { type: string }) => n.type === 'CheckpointLoaderSimple'
+              )
+              return (
+                node?.widgets?.find(
+                  (w: { name: string }) => w.name === 'ckpt_name'
+                )?.type ?? waitingForWidgetType
+              )
+            }, WAITING_FOR_WIDGET_TYPE),
+          { timeout: 10_000 }
+        )
+        .toBe('asset')
+    })
 
     const nodeId = await comfyPage.page.evaluate(() => {
       const node = window.LiteGraph!.createNode('CheckpointLoaderSimple')

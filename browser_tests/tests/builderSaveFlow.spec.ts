@@ -124,9 +124,11 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     await builderSaveAs(comfyPage.appMode, `${Date.now()} direct-save`, 'App')
     await dismissSuccessDialog(saveAs)
 
-    await comfyPage.appMode.steps.goToInputs()
-    await comfyPage.appMode.select.deleteInput('seed')
-    await expect(footer.saveButton).toBeEnabled()
+    await test.step('modify the workflow so the save button becomes enabled', async () => {
+      await comfyPage.appMode.steps.goToInputs()
+      await comfyPage.appMode.select.deleteInput('seed')
+      await expect(footer.saveButton).toBeEnabled()
+    })
 
     await footer.saveButton.click()
     await comfyPage.nextFrame()
@@ -171,7 +173,8 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
 
     await expect
       .poll(
-        async () => (await appMode.footer.saveAsButton.boundingBox())?.width
+        async () => (await appMode.footer.saveAsButton.boundingBox())?.width,
+        { message: 'enabled Save as (unsaved, has outputs) keeps the width' }
       )
       .toBe(disabledWidth)
 
@@ -179,7 +182,9 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     await dismissSuccessDialog(appMode.saveAs)
 
     await expect
-      .poll(async () => (await appMode.footer.saveGroup.boundingBox())?.width)
+      .poll(async () => (await appMode.footer.saveGroup.boundingBox())?.width, {
+        message: 'the saved workflow Save + chevron group keeps the width'
+      })
       .toBe(disabledWidth)
   })
 

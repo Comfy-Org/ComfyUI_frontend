@@ -50,7 +50,7 @@ const mockTokenResponse: WorkspaceTokenResponse = {
   permissions: []
 }
 
-const mockBillingStatus: BillingStatusResponse = {
+const cancelledButActivePaidTierStatus: BillingStatusResponse = {
   is_active: true,
   max_seats: 1,
   occupied_seats: 1,
@@ -66,7 +66,7 @@ const mockBillingStatus: BillingStatusResponse = {
   renewal_date: FUTURE_DATE
 }
 
-const mockBalance: CustomerBalanceResponse = {
+const sevenDigitCreditBalance: CustomerBalanceResponse = {
   amount_micros: 3_000_000,
   effective_balance_micros: 3_000_000,
   currency: 'usd'
@@ -111,7 +111,7 @@ const test = comfyPageFixture.extend({
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(mockBillingStatus)
+        body: JSON.stringify(cancelledButActivePaidTierStatus)
       })
     )
 
@@ -119,7 +119,7 @@ const test = comfyPageFixture.extend({
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(mockBalance)
+        body: JSON.stringify(sevenDigitCreditBalance)
       })
     )
 

@@ -486,10 +486,13 @@ test.describe(
         ).toBeDefined()
         const other = comfyPage.vueNodes.getNodeLocator(otherId!)
 
-        await comfyPage.command.executeCommand('Experimental.ToggleVueNodes')
-        await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
-        await comfyPage.command.executeCommand('Experimental.ToggleVueNodes')
-        await expect(onboarding.spotlight).toBeVisible()
+        await test.step('unmount and remount the node component while the tour keeps holding its layout ref', async () => {
+          await comfyPage.command.executeCommand('Experimental.ToggleVueNodes')
+          await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+          await comfyPage.command.executeCommand('Experimental.ToggleVueNodes')
+          await expect(onboarding.spotlight).toBeVisible()
+        })
+
         await settled(node.root)
 
         const before = await framing(node.root, onboarding.spotlight)

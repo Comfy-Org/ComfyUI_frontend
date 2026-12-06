@@ -206,8 +206,10 @@ const MOCK_ALGOLIA_EMPTY: AlgoliaSearchResponse = {
   ]
 }
 
+const MORE_PACKS_THAN_THE_WIDEST_GRID_HAS_COLUMNS = 24
+
 const SIZING_PACKS: RegistryNodePack[] = Array.from(
-  { length: 24 },
+  { length: MORE_PACKS_THAN_THE_WIDEST_GRID_HAS_COLUMNS },
   (_, index) => ({
     id: `sizing-pack-${index}`,
     name: `Sizing Pack ${index}`,
@@ -241,10 +243,15 @@ const SIZING_HITS: Partial<AlgoliaNodePack>[] = SIZING_PACKS.map(
 
 function measureGridOverflow(panelElement: HTMLElement) {
   const panel = panelElement.getBoundingClientRect()
-  const clipEdge =
+  const overflowHiddenPaddingBoxRight =
     panel.left + panelElement.clientLeft + panelElement.clientWidth
   const overflowPx = (element: Element) =>
-    Math.max(0, Math.round(element.getBoundingClientRect().right - clipEdge))
+    Math.max(
+      0,
+      Math.round(
+        element.getBoundingClientRect().right - overflowHiddenPaddingBoxRight
+      )
+    )
   const grid = panelElement.querySelector('#results-grid')
   const cards = Array.from(
     panelElement.querySelectorAll('[data-virtual-grid-item]')
@@ -297,7 +304,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
     })
 
-    const registryListResponse = {
+    const registryFallbackWhenAlgoliaIsUnavailable = {
       total: 3,
       nodes: [MOCK_PACK_A, MOCK_PACK_B, MOCK_PACK_C],
       page: 1,
@@ -306,13 +313,13 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
     }
 
     await page.route('**/api.comfy.org/nodes/search**', async (route) => {
-      await route.fulfill({ json: registryListResponse })
+      await route.fulfill({ json: registryFallbackWhenAlgoliaIsUnavailable })
     })
 
     await page.route(
       (url) => url.hostname === 'api.comfy.org' && url.pathname === '/nodes',
       async (route) => {
-        await route.fulfill({ json: registryListResponse })
+        await route.fulfill({ json: registryFallbackWhenAlgoliaIsUnavailable })
       }
     )
 
@@ -815,7 +822,12 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         has: comfyPage.page.getByRole('heading', { name: 'Nodes Manager' })
       })
 
-    for (const width of [2560, 3440]) {
+    const WIDTH_BELOW_3000PX_BREAKPOINT = 2560
+    const REPORTED_REGRESSION_WIDTH = 3440
+    for (const width of [
+      WIDTH_BELOW_3000PX_BREAKPOINT,
+      REPORTED_REGRESSION_WIDTH
+    ]) {
       test(`Results grid stays inside the dialog panel at ${width}px`, async ({
         comfyPage
       }) => {
@@ -831,10 +843,15 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           .poll(() => panel.locator('[data-virtual-grid-item]').count())
           .toBeGreaterThan(14)
         await expect
-          .poll(() =>
-            panel.evaluate(
-              (element) => element.getAnimations({ subtree: true }).length
-            )
+          .poll(
+            () =>
+              panel.evaluate(
+                (element) => element.getAnimations({ subtree: true }).length
+              ),
+            {
+              message:
+                "the dialog's zoom-in has finished, since it skews getBoundingClientRect()"
+            }
           )
           .toBe(0)
 
@@ -861,7 +878,12 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
 
       await comfyPage.page.setViewportSize({ width: 3000, height: 1440 })
       await comfyPage.page.waitForFunction(() => window.innerWidth === 3000)
-      await expect.poll(panelWidth).toBeGreaterThan(widthBelowBreakpoint)
+      await expect
+        .poll(panelWidth, {
+          message:
+            'relational, not the exact cap: retuning the cap is a design change, not a regression'
+        })
+        .toBeGreaterThan(widthBelowBreakpoint)
     })
   })
 
