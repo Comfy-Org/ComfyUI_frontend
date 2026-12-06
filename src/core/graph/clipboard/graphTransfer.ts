@@ -192,7 +192,8 @@ export function insertItems(
       recordDocumentSlots(context, node, info)
       node.pos = [info.pos[0] + context.dx, info.pos[1] + context.dy]
       try {
-        graph.add(node)
+        // Execution order is updated once, after the pasted links exist
+        graph.add(node, { skipComputeOrder: true })
         result.created.push(node)
       } catch (error) {
         if (graph.nodes.includes(node)) result.created.push(node)
@@ -207,6 +208,7 @@ export function insertItems(
     removeUnusedClipboardReroutes(context)
     positionClipboardItems(context)
     updateClipboardNodeLayout(context)
+    if (result.nodes.size > 0) graph.updateExecutionOrder()
 
     canvas.selectItems(result.created)
     forEachNode(graph, (n) => n.onGraphConfigured?.())
