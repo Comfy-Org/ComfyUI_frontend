@@ -190,8 +190,14 @@ test('createBounds correctly creates bounding box', ({ expect }) => {
 test('isInsideRectangle handles edge cases differently from isInRectangle', ({
   expect
 }) => {
-  expect(isInsideRectangle(0, 5, 0, 0, 10, 10)).toBe(false)
-  expect(isInsideRectangle(5, 0, 0, 0, 10, 10)).toBe(false)
+  expect(
+    isInsideRectangle(0, 5, 0, 0, 10, 10),
+    'a point on the left edge is not inside'
+  ).toBe(false)
+  expect(
+    isInsideRectangle(5, 0, 0, 0, 10, 10),
+    'a point on the top edge is not inside'
+  ).toBe(false)
 
   expect(isInsideRectangle(0.1, 5, 0, 0, 10, 10)).toBe(true)
   expect(isInsideRectangle(5, 0.1, 0, 0, 10, 10)).toBe(true)

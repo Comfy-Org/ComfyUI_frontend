@@ -286,7 +286,10 @@ describe('SubgraphMemory - Performance and Scale', () => {
       parentGraph.remove(nodeA)
       parentGraph.remove(nodeB)
 
-      expect(parentGraph.nodes.length).toBe(1)
+      expect(
+        parentGraph.nodes.length,
+        'only the fixture subgraph node remains'
+      ).toBe(1)
     }
   )
 

@@ -721,9 +721,10 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
     it('should not create timers for regular wheel events', () => {
       const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
       pointer.detectedDevice = 'mouse'
+      const frameIntervalAt60FpsMs = 16
 
       for (let i = 0; i < 100; i++) {
-        vi.spyOn(performance, 'now').mockReturnValue(i * 16)
+        vi.spyOn(performance, 'now').mockReturnValue(i * frameIntervalAt60FpsMs)
         const event = new WheelEvent('wheel', {
           deltaY: 120,
           deltaX: 0

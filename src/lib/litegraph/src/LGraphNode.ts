@@ -373,6 +373,10 @@ const NAMED_SHAPES = {
   card: RenderShape.CARD
 } as const
 
+const COLLAPSED_CONNECTION_POINT_MARGIN = 4
+const SHADOW_EXTENT_RIGHT = 6
+const SHADOW_EXTENT_BOTTOM = 5
+
 const wireExecutionOrders = new WeakMap<LGraphNode, number>()
 
 export class LGraphNode
@@ -2329,10 +2333,10 @@ export class LGraphNode
 
     const renderArea = this._renderArea
     renderArea.set(bounds)
-    renderArea[0] -= 4
-    renderArea[1] -= 4
-    renderArea[2] += 6 + 4
-    renderArea[3] += 5 + 4
+    renderArea[0] -= COLLAPSED_CONNECTION_POINT_MARGIN
+    renderArea[1] -= COLLAPSED_CONNECTION_POINT_MARGIN
+    renderArea[2] += SHADOW_EXTENT_RIGHT + COLLAPSED_CONNECTION_POINT_MARGIN
+    renderArea[3] += SHADOW_EXTENT_BOTTOM + COLLAPSED_CONNECTION_POINT_MARGIN
   }
 
   isPointInside(x: number, y: number): boolean {
@@ -2655,7 +2659,7 @@ export class LGraphNode
     if (type == '' || type == '*') type = 0
     const sourceTypes = String(type).toLowerCase().split(',')
 
-    let occupiedSlot: number | TSlot | null = null
+    let occupiedFallbackSlot: number | TSlot | null = null
     for (let i = 0; i < length; ++i) {
       const slot: TSlot | undefined = slots[i]
       const destTypes =
@@ -2674,7 +2678,7 @@ export class LGraphNode
               preferFreeSlot &&
               (isInput ? this.isInputConnected(i) : this.isOutputConnected(i))
             ) {
-              occupiedSlot ??= returnObj ? slot : i
+              occupiedFallbackSlot ??= returnObj ? slot : i
               continue
             }
             return returnObj ? slot : i
@@ -2683,7 +2687,7 @@ export class LGraphNode
       }
     }
 
-    return doNotUseOccupied ? -1 : (occupiedSlot ?? -1)
+    return doNotUseOccupied ? -1 : (occupiedFallbackSlot ?? -1)
   }
 
   /**

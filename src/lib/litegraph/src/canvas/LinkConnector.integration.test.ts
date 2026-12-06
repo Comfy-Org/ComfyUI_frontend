@@ -305,7 +305,10 @@ describe('LinkConnector Integration', () => {
       expect(graph.reroutes.size).toBe(reroutesBeforeTest.length - 1)
       expect(graph.reroutes.get(toRerouteId(1))).toBeUndefined()
 
-      expect(graph.floatingLinks.size).toBe(2)
+      expect(
+        graph.floatingLinks.size,
+        'both normal links through the removed reroute become floating'
+      ).toBe(2)
 
       graph.getNodeById(toNodeId(2))!.disconnectInput(0, true)
       expect(graph.floatingLinks.size).toBe(1)
@@ -497,13 +500,19 @@ describe('LinkConnector Integration', () => {
         (reroute) => reroute.id !== 1
       )
       for (const reroute of reroutesExceptOne) {
-        expect(reroute.floating).toBeUndefined()
+        expect(
+          reroute.floating,
+          'only the original reroute stays floating'
+        ).toBeUndefined()
       }
 
       graph.getNodeById(toNodeId(3))!.disconnectInput(0, true)
       expect([...graph.reroutes]).toEqual(reroutesBeforeTest)
 
-      expect(graph.floatingLinks.size).toBe(2)
+      expect(
+        graph.floatingLinks.size,
+        'the disconnected normal link becomes floating too'
+      ).toBe(2)
       expect(graph.reroutes.get(toRerouteId(3))!.floating).toEqual({
         slotType: 'output'
       })
@@ -653,7 +662,10 @@ describe('LinkConnector Integration', () => {
         graph,
         graph.links.get(hasOutputNode.outputs[0].links![0])!
       )
-      expect(reroutesAfter2).toEqual([])
+      expect(
+        reroutesAfter2,
+        'the link recreated to avoid a loopback has no reroutes'
+      ).toEqual([])
     })
 
     test('Should prevent node loopback when dropping on output', ({

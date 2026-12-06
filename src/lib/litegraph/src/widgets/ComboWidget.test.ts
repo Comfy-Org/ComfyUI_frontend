@@ -1282,7 +1282,10 @@ describe('ComboWidget', () => {
 
         capturedCallback?.(hash2)
 
-        expect(setValueSpy).toHaveBeenCalledWith(hash2, {
+        expect(
+          setValueSpy,
+          'picking the second sunset.png sets its own hash, not the first'
+        ).toHaveBeenCalledWith(hash2, {
           e: mockEvent,
           node,
           canvas: mockCanvas

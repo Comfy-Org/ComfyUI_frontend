@@ -181,7 +181,10 @@ describe('SubgraphSerialization - Complex Serialization', () => {
 
     expect(childExported).toHaveProperty('name', 'Child')
     expect(parentExported).toHaveProperty('name', 'Parent')
-    expect(parentExported.nodes.length).toBe(2)
+    expect(
+      parentExported.nodes.length,
+      'the parent original node plus the child subgraph instance'
+    ).toBe(2)
 
     const restoredChild = new Subgraph(new LGraph(), childExported)
     const restoredParent = new Subgraph(new LGraph(), parentExported)
