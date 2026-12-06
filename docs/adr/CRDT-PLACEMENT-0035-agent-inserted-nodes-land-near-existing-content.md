@@ -121,18 +121,19 @@ also owns not splitting.
 
 ### Trigger
 
-Nothing moves unless the scope already contains at least one node before the
-batch. An empty canvas keeps the template's own layout, matching the human
-template flow. Otherwise the batch moves in either of two cases.
+Nothing moves unless the scope already contains at least one node or group
+before the batch. An empty canvas keeps the template's own layout, matching the
+human template flow. Otherwise the batch moves in either of two cases.
 
 **Collision.** The frame is a live write by an agent turn (its `actor` is
-`agent:…` and it is not a subscribe catch-up), and any incoming node's rect
-intersects any existing node's rect. A template inserted into a populated tab
-arrives at its baked-in coordinates, which commonly sit on top of the user's
-graph (PM-2232: the Z-Image template's nodes span x −420 to 1350, the same
-region as the default workflow). The agent does not overlap nodes on purpose,
-so the viewport does not veto this case. A batch that sits inside or near the
-existing hull without touching any node is not a collision and is left alone.
+`agent:…` and it is not a subscribe catch-up), and the bounds of any incoming
+node or group intersect the bounds of any existing node or group. A template
+inserted into a populated tab arrives at its baked-in coordinates, which
+commonly sit on top of the user's graph (PM-2232: the Z-Image template's nodes
+span x −420 to 1350, the same region as the default workflow). The agent does
+not overlap nodes on purpose, so the viewport does not veto this case. A batch
+that sits inside or near the existing hull without touching any node or group
+is not a collision and is left alone.
 
 Catch-up frames, changes applied on tab return (`applyCollected`) and human
 writes never move for a collision: a replay can recreate a node a human
@@ -181,8 +182,10 @@ What it measures depends on the batch:
   ([PM-965](https://linear.app/comfyorg/issue/PM-965)), is measured node by
   node. Its nodes may settle among the existing nodes they connect to.
 - Any other colliding batch is measured as its bounding box. An inserted
-  template stays one block beside, above, or below the user's graph and is
-  never interleaved with it.
+  template stays one block: its nodes keep their arrangement and no existing
+  node or group ends up inside its bounding box. The block lands beside, above,
+  or below the user's graph, or in a gap inside it that holds the whole block
+  with the gutter.
 
 Existing node positions and clear connected additions within reach keep their
 positions. Equal distances resolve toward the smaller horizontal move, then
@@ -268,13 +271,16 @@ change, and no protocol change. The doc keeps the server's coordinates.
 - A colliding batch can land above, below, or left of existing content, or
   inside its bounding box when a gap there is large enough. It no longer has
   one predictable side.
-- Collision uses node body rects (`pos`/`size`), not title bars, so two
-  nodes that touch only through a title bar are not a collision.
-- Existing-node bounds are the live nodes' `pos`/`size`, which for a node
-  created earlier in the same frame is its configured size before first
-  render (see the measurement amendment in
+- Collision uses each node's measured bounds, title band included, and each
+  group's bounds, so two nodes that touch only through a title band collide.
+- A node that has not been drawn yet, which includes every node of the batch,
+  is measured from its configured `pos`/`size` the way its first frame will
+  measure it. Under Vue nodes it can render taller than that once it mounts
+  (see the measurement amendment in
   [ADR-CRDT-LAYOUT-0003](CRDT-LAYOUT-0003-crdt-layout-intent-and-local-measurement.md));
-  the error is bounded and the gutter absorbs it.
+  the error is bounded and the gutter absorbs it. Subgraph unpacking, which
+  uses a smaller gutter, corrects for it by solving again once its nodes have
+  mounted.
 
 ## Notes
 
