@@ -23,7 +23,7 @@ import { createAskAgentPort } from '@/workbench/extensions/agent/composables/age
 import config from '@/config'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import SessionReconnecting from '@/platform/auth/session/components/SessionReconnecting.vue'
-import { splashHeldForLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import { splashHeldForLanding } from '@/platform/cloud/signedOutPreview/landingSplash'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import {
   reportPreloadError,

@@ -18,10 +18,8 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import {
-  openSharedAppLanding,
-  releaseSplash
-} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import { releaseSplash } from '@/platform/cloud/signedOutPreview/landingSplash'
+import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -50,6 +48,8 @@ vi.mock(import('@/composables/useAppMode'))
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
   spy: true
 })
+
+vi.mock(import('@/platform/cloud/signedOutPreview/landingSplash'))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/sharedAppLanding'))
 

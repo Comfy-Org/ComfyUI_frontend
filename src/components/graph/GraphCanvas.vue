@@ -195,9 +195,10 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
 import {
-  holdSplashForLanding,
-  releaseSplash
-} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+  releaseSplash,
+  splashHeldForLanding
+} from '@/platform/cloud/signedOutPreview/landingSplash'
+import { whenLandingSettled } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -613,7 +614,6 @@ onMounted(async () => {
   let urlTemplateId: string | undefined
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
-  let heldSplash = false
   try {
     ChangeTracker.init()
 
@@ -695,7 +695,7 @@ onMounted(async () => {
   } finally {
     if (!disposed) {
       workflowStore.markTabsRestored()
-      if (bootstrapOutcome === 'completed') heldSplash = holdSplashForLanding()
+      if (bootstrapOutcome !== 'completed') releaseSplash()
       finishStartup(bootstrapOutcome, startupError)
     }
   }
@@ -706,10 +706,7 @@ onMounted(async () => {
     sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
   } finally {
-    if (heldSplash) {
-      await nextTick()
-      releaseSplash()
-    }
+    if (splashHeldForLanding()) void whenLandingSettled().then(releaseSplash)
   }
 
   await runUrlActionLoaders()

@@ -4,17 +4,14 @@ import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetId, parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WatchStopHandle } from 'vue'
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import { fetchCatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
-import {
-  guestReturnPending,
-  isSignedOutPreview
-} from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
@@ -27,6 +24,8 @@ const TEXT_WIDGET_TYPES = new Set(['customtext', 'textarea'])
 const SETTING_NAMES = ['duration', 'aspect_ratio', 'ratio', 'resolution']
 const MAX_SETTINGS = 2
 const UPLOAD_NODE = /^Load(Image|Video)/
+const LANDING_PICTURES = '[data-testid="shared-app-landing"] img'
+const SETTLE_ROUNDS = 3
 
 const zDraft = z.object({
   shareId: z.string(),
@@ -45,6 +44,7 @@ interface Landing {
 
 const landing = ref<Landing | null>(null)
 let stopClosingOnWorkflowChange: WatchStopHandle | undefined
+let catalogFill: Promise<void> = Promise.resolve()
 
 export function useSharedAppLanding() {
   return landing
@@ -63,23 +63,6 @@ function closeLandingWhenWorkflowChanges() {
     () => workflowStore.activeWorkflow,
     () => closeLanding()
   )
-}
-
-let splashHeld = false
-
-export function holdSplashForLanding(): boolean {
-  splashHeld = isSignedOutPreview() || guestReturnPending()
-  return splashHeld
-}
-
-export function splashHeldForLanding(): boolean {
-  return splashHeld
-}
-
-export function releaseSplash() {
-  if (!splashHeld) return
-  splashHeld = false
-  document.getElementById('splash-loader')?.remove()
 }
 
 function shortName(widget: IBaseWidget): string {
@@ -182,7 +165,7 @@ export function openSharedAppLanding(
       : chooseLandingInputs(useApp().rootGraph.nodes)
   }
   closeLandingWhenWorkflowChanges()
-  void fillFromCatalog(payload.shareId)
+  catalogFill = fillFromCatalog(payload.shareId)
   return true
 }
 
@@ -196,4 +179,39 @@ async function fillFromCatalog(shareId: string) {
     description: catalog.description,
     example: catalog.example
   }
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
+
+function pictureSettled(image: HTMLImageElement): Promise<void> {
+  return new Promise((resolve) => {
+    image.addEventListener('load', () => resolve(), { once: true })
+    image.addEventListener('error', () => resolve(), { once: true })
+  })
+}
+
+function picturesStillLoading(): HTMLImageElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLImageElement>(LANDING_PICTURES)
+  ).filter((image) => !image.complete)
+}
+
+async function landingPicturesDrawn() {
+  for (let round = 0; round < SETTLE_ROUNDS; round++) {
+    await nextTick()
+    await nextFrame()
+    const loading = picturesStillLoading()
+    if (!loading.length) return
+    await Promise.all(loading.map(pictureSettled))
+  }
+}
+
+export async function whenLandingSettled(): Promise<void> {
+  if (landing.value) {
+    await catalogFill
+    await landingPicturesDrawn()
+  }
+  await nextTick()
 }

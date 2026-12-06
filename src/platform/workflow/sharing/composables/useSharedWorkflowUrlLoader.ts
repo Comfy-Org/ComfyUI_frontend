@@ -22,10 +22,8 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import {
-  openSharedAppLanding,
-  releaseSplash
-} from '@/platform/cloud/signedOutPreview/sharedAppLanding'
+import { releaseSplash } from '@/platform/cloud/signedOutPreview/landingSplash'
+import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'

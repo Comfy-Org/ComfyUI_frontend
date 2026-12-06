@@ -8,18 +8,13 @@ import { nextTick } from 'vue'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { CatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
 import { fetchCatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
-import {
-  guestReturnPending,
-  isSignedOutPreview
-} from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
   chooseLandingInputs,
-  holdSplashForLanding,
   openSharedAppLanding,
-  releaseSplash,
   saveLandingDraft,
-  splashHeldForLanding,
-  useSharedAppLanding
+  useSharedAppLanding,
+  whenLandingSettled
 } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -47,8 +42,7 @@ vi.mock(import('@/platform/cloud/signedOutPreview/shareExample'), () => ({
 }))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
-  isSignedOutPreview: vi.fn(() => true),
-  guestReturnPending: vi.fn(() => false)
+  isSignedOutPreview: vi.fn(() => true)
 }))
 
 const GRAPH_ID = '11111111-1111-4111-8111-111111111111'
@@ -118,12 +112,9 @@ beforeEach(() => {
   graph.nodes = []
   useAppModeStore().selectedInputs = []
   vi.mocked(isSignedOutPreview).mockReturnValue(true)
-  vi.mocked(guestReturnPending).mockReturnValue(false)
   vi.mocked(fetchCatalogShare).mockReset()
   vi.mocked(fetchCatalogShare).mockResolvedValue(undefined)
   useSharedAppLanding().value = null
-  releaseSplash()
-  document.getElementById('splash-loader')?.remove()
 })
 
 describe('chooseLandingInputs', () => {
@@ -389,56 +380,107 @@ describe('the draft kept across sign-up', () => {
     editPrompt(guestNode, 'a glowing mouse')
     saveLandingDraft()
     vi.mocked(isSignedOutPreview).mockReturnValue(false)
-    vi.mocked(guestReturnPending).mockReturnValue(true)
     const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
     graph.nodes = [signedInNode]
 
-    expect(holdSplashForLanding()).toBe(true)
     expect(openSharedAppLanding(payload(), { returningGuest: true })).toBe(true)
     expect(useSharedAppLanding().value?.shareId).toBe('share1')
     expect(promptWidget(signedInNode)?.value).toBe('a glowing mouse')
   })
 })
 
-describe('the loading logo held for the landing', () => {
-  it.for([
-    { guest: true, returning: false, held: true },
-    { guest: false, returning: true, held: true },
-    { guest: false, returning: false, held: false }
-  ])(
-    'guest $guest, back from sign-up $returning: held $held',
-    ({ guest, returning, held }) => {
-      vi.mocked(isSignedOutPreview).mockReturnValue(guest)
-      vi.mocked(guestReturnPending).mockReturnValue(returning)
-
-      expect(holdSplashForLanding()).toBe(held)
-      expect(splashHeldForLanding()).toBe(held)
-    }
-  )
-
-  function addSplash() {
-    const splash = document.createElement('div')
-    splash.id = 'splash-loader'
-    document.body.append(splash)
+describe('when the landing has settled', () => {
+  const catalog: CatalogShare = {
+    title: 'MiniMax H3: Image to Video',
+    example: { kind: 'image', src: '/api/v1/catalog/media/media-1/version-1' }
   }
 
-  it('removes the logo and the hold on release after a hold', () => {
-    addSplash()
-    holdSplashForLanding()
+  function deferredCatalog() {
+    let answer: (value: CatalogShare | undefined) => void = () => {}
+    vi.mocked(fetchCatalogShare).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    )
+    return answer
+  }
 
-    releaseSplash()
+  function landingPicture(): HTMLImageElement {
+    const section = document.createElement('section')
+    section.dataset.testid = 'shared-app-landing'
+    const picture = document.createElement('img')
+    Object.defineProperty(picture, 'complete', {
+      configurable: true,
+      value: false
+    })
+    section.append(picture)
+    document.body.append(section)
+    return picture
+  }
 
-    expect(document.getElementById('splash-loader')).toBeNull()
-    expect(splashHeldForLanding()).toBe(false)
+  function finishLoading(picture: HTMLImageElement) {
+    Object.defineProperty(picture, 'complete', {
+      configurable: true,
+      value: true
+    })
+    picture.dispatchEvent(new Event('load'))
+  }
+
+  function watchSettled() {
+    const seen = { settled: false }
+    void whenLandingSettled().then(() => {
+      seen.settled = true
+    })
+    return seen
+  }
+
+  it('settles at once when no landing is open', async () => {
+    await expect(whenLandingSettled()).resolves.toBeUndefined()
   })
 
-  it('leaves the logo in place on release when this boot did not hold it', () => {
-    addSplash()
-    vi.mocked(isSignedOutPreview).mockReturnValue(false)
-    holdSplashForLanding()
+  it('waits for the catalog answer before it settles', async () => {
+    graph.nodes = [generator]
+    const answer = deferredCatalog()
+    openSharedAppLanding(payload())
 
-    releaseSplash()
+    const seen = watchSettled()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(seen.settled).toBe(false)
 
-    expect(document.getElementById('splash-loader')).not.toBeNull()
+    answer(catalog)
+
+    await vi.waitFor(() => expect(seen.settled).toBe(true))
+    expect(useSharedAppLanding().value?.title).toBe(catalog.title)
+  })
+
+  it('waits for the pictures on the landing to load before it settles', async () => {
+    graph.nodes = [generator]
+    vi.mocked(fetchCatalogShare).mockResolvedValue(catalog)
+    openSharedAppLanding(payload())
+    const picture = landingPicture()
+
+    const seen = watchSettled()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(seen.settled).toBe(false)
+
+    finishLoading(picture)
+
+    await vi.waitFor(() => expect(seen.settled).toBe(true))
+  })
+
+  it('settles when a landing picture fails to load', async () => {
+    graph.nodes = [generator]
+    openSharedAppLanding(payload())
+    const picture = landingPicture()
+
+    const seen = watchSettled()
+    await vi.advanceTimersByTimeAsync(100)
+    Object.defineProperty(picture, 'complete', {
+      configurable: true,
+      value: true
+    })
+    picture.dispatchEvent(new Event('error'))
+
+    await vi.waitFor(() => expect(seen.settled).toBe(true))
   })
 })
