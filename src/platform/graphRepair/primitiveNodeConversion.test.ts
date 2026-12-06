@@ -112,4 +112,53 @@ describe('planPrimitiveNodeConversion', () => {
     expect(plan.convertible).toEqual([])
     expect(plan.skipped.map(({ reason }) => reason)).toEqual(['controlMode'])
   })
+
+  it('carries a combo control mode and its filter onto the core Combo primitive bound to the linked input', () => {
+    registerCoreNode('PrimitiveCombo', (node) => {
+      const value = node.addWidget('combo', 'value', '', () => {}, {
+        values: []
+      })
+      addValueControlWidgets(node, value, 'fixed')
+    })
+    const graph = new LGraph()
+    const target = new LGraphNode('Target', 'KSampler')
+    const targetWidget = target.addWidget(
+      'combo',
+      'sampler',
+      'euler',
+      () => {},
+      {
+        values: ['euler', 'dpmpp_2m']
+      }
+    )
+    target.addInput('sampler', 'COMBO', { widget: { name: targetWidget.name } })
+    graph.add(target)
+    const primitive = new LGraphNode('Primitive', 'PrimitiveNode')
+    primitive.addOutput('COMBO', 'COMBO')
+    const source = primitive.addWidget('combo', 'value', 'dpmpp_2m', () => {}, {
+      values: ['euler', 'dpmpp_2m']
+    })
+    const [control, filter] = addValueControlWidgets(
+      primitive,
+      source,
+      'randomize'
+    )
+    filter.value = 'dpm'
+    graph.add(primitive)
+    primitive.connect(0, target, 0)
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+    expect(plan.skipped).toEqual([])
+    expect(plan.convertible[0]?.replacement).toMatchObject({
+      new_node_id: 'PrimitiveCombo',
+      old_widget_ids: ['value', control.name, filter.name],
+      input_mapping: [
+        { old_id: 'value', new_id: 'value' },
+        { old_id: control.name, new_id: control.name },
+        { old_id: filter.name, new_id: filter.name },
+        { new_id: 'source', set_value: 'KSampler.sampler' }
+      ]
+    })
+  })
 })

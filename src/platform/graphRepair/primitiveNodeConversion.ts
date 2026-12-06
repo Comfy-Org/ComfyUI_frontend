@@ -5,6 +5,7 @@ import {
   isValueControlWidget,
   numberControlRange
 } from '@/core/graph/widgets/valueControl'
+import { linkedComboSource } from '@/extensions/core/primitiveCombo'
 import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -88,6 +89,8 @@ function candidateTypes(drivenType: string, source: IBaseWidget): string[] {
       return ['PrimitiveFloat']
     case 'BOOLEAN':
       return ['PrimitiveBoolean']
+    case 'COMBO':
+      return ['PrimitiveCombo']
     case 'STRING':
       return [
         source.type === 'customtext'
@@ -131,36 +134,74 @@ function keepsValue(widget: IBaseWidget, value: IBaseWidget['value']) {
   }
 }
 
+function controlFits(
+  control: IBaseWidget | undefined,
+  valueWidget: IBaseWidget,
+  source: IBaseWidget
+) {
+  if (!control) return false
+  return valueWidget.type !== 'number' || sameControlRange(valueWidget, source)
+}
+
+type InputMapping = NonNullable<NodeReplacement['input_mapping']>
+
+function comboPresets(driven: DrivenWidget[]): InputMapping | undefined {
+  if (driven.some(({ widget }) => widget.type !== 'combo')) return undefined
+  const source = linkedComboSource(driven[0].node, driven[0].widget.name)
+  return source ? [{ new_id: 'source', set_value: source }] : []
+}
+
+function drivenPresets(
+  node: LGraphNode,
+  drivenType: string,
+  driven: DrivenWidget[],
+  value: unknown
+): InputMapping | PrimitiveNodeSkipReason {
+  if (
+    driven.some(
+      ({ inputType }) => !LiteGraph.isValidConnection(drivenType, inputType)
+    )
+  )
+    return 'unsupportedTarget'
+  if (drivenType === 'STRING' && node.properties[textReplacementProperty])
+    return 'textReplacement'
+  if (expandsDynamicPrompts(driven, value)) return 'dynamicPrompts'
+  if (drivenType !== 'COMBO') return []
+  return comboPresets(driven) ?? 'unsupportedTarget'
+}
+
 function planTarget(
   type: string,
-  source: IBaseWidget,
-  sourceControl: IBaseWidget | undefined
+  [source, ...sourceExtras]: readonly IBaseWidget[],
+  presets: InputMapping
 ): Planned {
   const probe = LiteGraph.createNode(type)
   const valueWidget = probe?.widgets?.at(0)
+  const probeExtras = probe?.widgets?.slice(1) ?? []
   if (!valueWidget || valueWidget.type !== source.type)
     return skip('unsupportedTarget')
-  const control = probe?.widgets?.slice(1).find(isValueControlWidget)
-  const mode = sourceControl?.value ?? 'fixed'
-  if (mode !== 'fixed' && (!control || !sameControlRange(valueWidget, source)))
+  const control = probeExtras.find(isValueControlWidget)
+  const mode = sourceExtras.find(isValueControlWidget)?.value ?? 'fixed'
+  if (mode !== 'fixed' && !controlFits(control, valueWidget, source))
     return skip('controlMode')
   if (!keepsValue(valueWidget, source.value)) return skip('valueChanged')
 
-  const inputMapping: NonNullable<NodeReplacement['input_mapping']> = [
-    { old_id: source.name, new_id: valueWidget.name }
+  const carried = sourceExtras.filter((widget) =>
+    probeExtras.some((target) => target.name === widget.name)
+  )
+  const inputMapping: InputMapping = [
+    { old_id: source.name, new_id: valueWidget.name },
+    ...carried.map(({ name }) => ({ old_id: name, new_id: name }))
   ]
-  if (control && sourceControl)
-    inputMapping.push({ old_id: sourceControl.name, new_id: control.name })
-  else if (control) inputMapping.push({ new_id: control.name, set_value: mode })
+  if (control && !carried.some(({ name }) => name === control.name))
+    inputMapping.push({ new_id: control.name, set_value: mode })
+  inputMapping.push(...presets)
   return {
     ok: true,
     replacement: {
       old_node_id: 'PrimitiveNode',
       new_node_id: type,
-      old_widget_ids: [
-        source.name,
-        ...(sourceControl ? [sourceControl.name] : [])
-      ],
+      old_widget_ids: [source.name, ...carried.map(({ name }) => name)],
       input_mapping: inputMapping,
       output_mapping: null,
       editorOnly: true
@@ -175,26 +216,23 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
   const source = node.widgets?.at(0)
   if (!source || !outputLinks(graph, node.id, 0).length) return skip('noOutput')
   const drivenType = node.outputs[0]?.type
-  if (drivenType === 'COMBO') return skip('combo')
   if (typeof drivenType !== 'string') return skip('unsupportedType')
+  if (
+    drivenType === 'COMBO' &&
+    !('PrimitiveCombo' in LiteGraph.registered_node_types)
+  )
+    return skip('combo')
   const candidates = candidateTypes(drivenType, source)
   if (!candidates.length) return skip('unsupportedType')
 
   const driven = drivenWidgets(graph, node)
   if (typeof driven === 'string') return skip(driven)
-  if (
-    driven.some(
-      ({ inputType }) => !LiteGraph.isValidConnection(drivenType, inputType)
-    )
-  )
-    return skip('unsupportedTarget')
-  if (drivenType === 'STRING' && node.properties[textReplacementProperty])
-    return skip('textReplacement')
-  if (expandsDynamicPrompts(driven, source.value)) return skip('dynamicPrompts')
+  const presets = drivenPresets(node, drivenType, driven, source.value)
+  if (typeof presets === 'string') return skip(presets)
 
-  const sourceControl = node.widgets?.slice(1).find(isValueControlWidget)
+  const sourceWidgets = node.widgets ?? []
   const planned = candidates.map((type) =>
-    planTarget(type, source, sourceControl)
+    planTarget(type, sourceWidgets, presets)
   )
   return planned.find((plan) => plan.ok) ?? planned[0]
 }
