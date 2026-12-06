@@ -197,22 +197,18 @@ describe('API Feature Flags', () => {
       )
     })
 
-    it('does not log Agent stream frames mirrored onto the main socket as unknown types', () => {
-      void api.init()
-      const types = ['agent_message_delta', 'agent_tool_call', 'agent_ask']
-
-      for (const type of types) {
+    it.for(['agent_message_delta', 'agent_tool_call', 'agent_ask'])(
+      'does not log mirrored %s frames as unknown types',
+      (type) => {
+        void api.init()
         wsEventHandlers['message']({
           data: JSON.stringify({ type, data: {} })
         })
-      }
-
-      for (const type of types) {
         expect(console.error).not.toHaveBeenCalledWith(
           `Unknown message type ${type}`
         )
       }
-    })
+    )
 
     it('still delivers mirrored Agent stream frames to a registered listener', () => {
       const socketApi = new ComfyApi({
@@ -222,7 +218,7 @@ describe('API Feature Flags', () => {
       })
       void socketApi.init()
       const onDelta = vi.fn()
-      socketApi.addEventListener('agent_message_delta' as never, onDelta)
+      socketApi.addCustomEventListener('agent_message_delta', onDelta)
       const data = { text: 'hi' }
 
       wsEventHandlers['message']({
@@ -234,18 +230,24 @@ describe('API Feature Flags', () => {
       )
     })
 
-    it('still logs a genuinely unknown message type once', () => {
+    it('still logs each genuinely unknown message type once', () => {
       void api.init()
-      const send = () =>
+      const send = (type: string) =>
         wsEventHandlers['message']({
-          data: JSON.stringify({ type: 'not_a_real_type_for_test', data: {} })
+          data: JSON.stringify({ type, data: {} })
         })
 
-      send()
-      send()
+      send('first_unknown_type_for_test')
+      send('second_unknown_type_for_test')
+      send('first_unknown_type_for_test')
+      send('second_unknown_type_for_test')
 
-      expect(console.error).toHaveBeenCalledExactlyOnceWith(
-        'Unknown message type not_a_real_type_for_test'
+      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenCalledWith(
+        'Unknown message type first_unknown_type_for_test'
+      )
+      expect(console.error).toHaveBeenCalledWith(
+        'Unknown message type second_unknown_type_for_test'
       )
     })
 
