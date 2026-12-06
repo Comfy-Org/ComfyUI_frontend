@@ -14,7 +14,8 @@ const {
   blockedReason,
   ariaDisabled,
   cancelEditDisabled,
-  disabled
+  disabled,
+  compact = false
 } = defineProps<{
   editing: boolean
   showStop: boolean
@@ -25,6 +26,7 @@ const {
   ariaDisabled?: boolean
   cancelEditDisabled?: boolean
   disabled: boolean
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -37,7 +39,7 @@ const { t } = useI18n()
 
 <template>
   <div class="flex min-w-0 items-center gap-1">
-    <ComposerModelRunControl />
+    <ComposerModelRunControl v-if="!compact" />
     <Button
       v-show="editing"
       type="button"
