@@ -17,6 +17,15 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 
 const PROMPT_ROUTE_PATTERN = /\/api\/prompt$/
+const PREVIEW_IMAGE_WITH_METADATA = 4
+const RED_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC',
+  'base64'
+)
+export const BLUE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQTX4NAAIkAXSaGkHUAAAAAElFTkSuQmCC',
+  'base64'
+)
 
 type CloudExecutionErrorFrame = {
   type: 'execution_error'
@@ -147,11 +156,8 @@ export class ExecutionHelper {
     )
   }
 
-  /**
-   * Send a binary `b_preview_with_metadata` WS message (type 4).
-   * Encodes the metadata and a tiny 1x1 PNG so the app creates a blob URL.
-   */
-  latentPreview(jobId: string, nodeId: string): void {
+  /** Send a binary `b_preview_with_metadata` WS message carrying `png`, a 1x1 red frame by default. */
+  latentPreview(jobId: string, nodeId: string, png = RED_PIXEL_PNG): void {
     const metadata = JSON.stringify({
       node_id: nodeId,
       display_node_id: nodeId,
@@ -162,16 +168,9 @@ export class ExecutionHelper {
     })
     const metadataBytes = new TextEncoder().encode(metadata)
 
-    // 1x1 red PNG
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg==',
-      'base64'
-    )
-
-    // Binary format: [type:uint32][metadataLength:uint32][metadata][imageData]
     const buf = new ArrayBuffer(8 + metadataBytes.length + png.length)
     const view = new DataView(buf)
-    view.setUint32(0, 4) // type 4 = PREVIEW_IMAGE_WITH_METADATA
+    view.setUint32(0, PREVIEW_IMAGE_WITH_METADATA)
     view.setUint32(4, metadataBytes.length)
     new Uint8Array(buf, 8, metadataBytes.length).set(metadataBytes)
     new Uint8Array(buf, 8 + metadataBytes.length).set(png)
@@ -319,6 +318,18 @@ export class ExecutionHelper {
         }
       })
     )
+  }
+
+  /** Send a binary `progress_text` WS message (type 3) without a job id. */
+  progressText(nodeId: string, text: string): void {
+    const id = Buffer.from(nodeId, 'utf8')
+    const body = Buffer.from(text, 'utf8')
+    const frame = Buffer.alloc(8 + id.length + body.length)
+    frame.writeUInt32BE(3, 0)
+    frame.writeUInt32BE(id.length, 4)
+    id.copy(frame, 8)
+    body.copy(frame, 8 + id.length)
+    this.requireWs().send(frame)
   }
 
   /** Send `progress` WS event. */

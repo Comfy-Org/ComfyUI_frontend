@@ -7,6 +7,9 @@ export const NODE_MENU_SECTIONS = {
     'pasteImage',
     'saveImage',
     'previewResolution',
+    'previewShown',
+    'previewHidden',
+    'previewAuto',
     'downloadImages'
   ],
   selection: ['rename', 'copy', 'duplicate'],
