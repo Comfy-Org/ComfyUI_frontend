@@ -2,12 +2,13 @@ import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
   isMediaPreviewWidgetName,
   ownPreviewName
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
@@ -176,12 +177,63 @@ export function activityInside(
     : []
 }
 
-/** Whether `node` can show a media preview, whether or not the canvas has drawn one yet. */
-export function canHavePreview(node: LGraphNode): boolean {
+const LIVE_PREVIEW_NODE_TYPES = new Set([
+  'KSampler',
+  'KSamplerAdvanced',
+  'GLSLShader'
+])
+const MEDIA_INPUT_TYPES = new Set(['IMAGE', 'VIDEO', 'AUDIO', 'MASK'])
+const NON_MEDIA_OUTPUT_NODE_TYPES = new Set([
+  'SaveImageDataSetToFolder',
+  'SaveImageTextDataSetToFolder',
+  'SaveImageWebsocket'
+])
+
+function typeParts({ type }: { type: string }): string[] {
+  return type.split(',')
+}
+
+function willShowPreview(node: LGraphNode): boolean {
+  const nodeDef = useNodeDefStore().fromLGraphNode(node)
+  return pendingServerFact(
+    'BE-28119',
+    LIVE_PREVIEW_NODE_TYPES.has(node.type) ||
+      (!!nodeDef?.output_node &&
+        Object.values(nodeDef.inputs)
+          .flatMap(typeParts)
+          .some((part) => MEDIA_INPUT_TYPES.has(part)))
+  )
+}
+
+function isKnownWithoutMediaPreview(node: LGraphNode): boolean {
+  const nodeDef = useNodeDefStore().fromLGraphNode(node)
+  return pendingServerFact(
+    'BE-28119',
+    NON_MEDIA_OUTPUT_NODE_TYPES.has(node.type) ||
+      (!!nodeDef &&
+        [...Object.values(nodeDef.inputs), ...nodeDef.outputs]
+          .flatMap(typeParts)
+          .some((part) => part.startsWith('FILE_3D')))
+  )
+}
+
+function hasPreviewNow(node: LGraphNode): boolean {
   return (
-    supportsVirtualCanvasImagePreview(node) ||
     !!node.widgets?.some((widget) => isMediaPreviewWidgetName(widget.name)) ||
     !!useNodeOutputStore().getNodeOutputs(node)?.images?.length
+  )
+}
+
+/** Whether `node` can show a media preview, whether or not it has run yet. */
+export function canHavePreview(node: LGraphNode): boolean {
+  return willShowPreview(node) || hasPreviewNow(node)
+}
+
+/** Whether a subgraph exposes `node`'s preview without being asked: as {@link canHavePreview}, minus 3D and dataset nodes the interim rule wrongly counts. */
+export function exposesPreviewByDefault(node: LGraphNode): boolean {
+  return (
+    hasPreviewNow(node) ||
+    (willShowPreview(node) && !isKnownWithoutMediaPreview(node))
   )
 }
 
