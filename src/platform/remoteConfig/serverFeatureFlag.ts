@@ -45,6 +45,9 @@ export enum ServerFeatureFlag {
   PROJECTS_ENABLED = 'projects_enabled',
   SIGNUP_TURNSTILE = 'signup_turnstile',
   SUPPORTS_MODEL_TYPE_TAGS = 'supports_model_type_tags',
+  ASSET_MANAGEMENT = 'asset_management',
+  ASSET_FOLDERS = 'asset_folders',
+  ASSET_SEARCH = 'asset_search',
   AGENT_IN_APP_EXPERIENCE = 'agent-in-app-experience',
   AGENT_CRDT_DEBUG = 'Comfy.Agent.CrdtDebug',
   AGENT = 'agent'
