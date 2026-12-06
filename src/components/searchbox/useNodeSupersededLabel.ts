@@ -8,7 +8,10 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 function parseSunsetDate(value: string): number | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
   const timestamp = Date.parse(value)
-  return Number.isNaN(timestamp) ? undefined : timestamp
+  if (Number.isNaN(timestamp)) return undefined
+  return new Date(timestamp).toISOString().slice(0, 10) === value
+    ? timestamp
+    : undefined
 }
 
 export function useNodeSupersededLabel(
