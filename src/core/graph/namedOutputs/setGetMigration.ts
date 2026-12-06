@@ -1,11 +1,21 @@
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import { groupBy } from 'es-toolkit'
 
+import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 
 import { addName, canHoldOutputName, connectGetter } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
+
+interface Promotion {
+  subgraph: Subgraph
+  name: string
+  type: string
+  inner: { getter: LGraphNode; target: SlotRef }[]
+  instances: { node: SubgraphNode; pair: SetGetPair }[]
+}
 
 interface SetGetPair {
   name: string
@@ -62,11 +72,20 @@ function isSetGetNode(node: LGraphNode): boolean {
   return node.type === 'SetNode' || node.type === 'GetNode'
 }
 
+function namesOf(graph: LGraph, type: 'SetNode' | 'GetNode'): LGraphNode[] {
+  return graph.nodes.filter((node) => node.type === type && setGetName(node))
+}
+
+function orphanGetters(graph: LGraph): LGraphNode[] {
+  const set = new Set(namesOf(graph, 'SetNode').map(setGetName))
+  return namesOf(graph, 'GetNode').filter(
+    (getter) => !set.has(setGetName(getter))
+  )
+}
+
 function pairsIn(graph: LGraph): SetGetPair[] {
-  const named = (type: string) =>
-    graph.nodes.filter((node) => node.type === type && setGetName(node))
-  const setters = named('SetNode')
-  const getters = named('GetNode')
+  const setters = namesOf(graph, 'SetNode')
+  const getters = namesOf(graph, 'GetNode')
   return setters.flatMap((setter): SetGetPair[] => {
     const name = setGetName(setter)
     const source =
@@ -123,23 +142,108 @@ function relinkPair(graph: LGraph, pair: SetGetPair): boolean {
   )
 }
 
+function planPromotions(
+  graphs: LGraph[],
+  subgraphs: Subgraph[],
+  pairs: Map<LGraph, SetGetPair[]>
+): { promotions: Promotion[]; blocked: Set<string> } {
+  const promotions: Promotion[] = []
+  const blocked = new Set<string>()
+  for (const subgraph of subgraphs) {
+    const byName = groupBy(orphanGetters(subgraph), setGetName)
+    for (const [name, getters] of Object.entries(byName)) {
+      const instances = graphs.flatMap((graph) =>
+        graph.nodes.flatMap((node) => {
+          if (!node.isSubgraphNode() || node.subgraph !== subgraph) return []
+          const pair = pairs.get(graph)?.find((p) => p.name === name)
+          return [{ node, pair }]
+        })
+      )
+      const fed = instances.flatMap(({ node, pair }) =>
+        pair ? [{ node, pair }] : []
+      )
+      const inner = getters.flatMap((getter) =>
+        consumers(subgraph, getter).map((target) => ({ getter, target }))
+      )
+      const type =
+        fed[0]?.pair.source.node.outputs[fed[0].pair.source.slot]?.type
+      const promotable =
+        fed.length > 0 &&
+        fed.length === instances.length &&
+        fed.every(
+          ({ pair }) =>
+            pair.source.node.outputs[pair.source.slot]?.type === type
+        ) &&
+        inner.every(({ target }) => canFeed(fed[0].pair.source, target))
+      if (promotable)
+        promotions.push({
+          subgraph,
+          name,
+          type: String(type),
+          inner,
+          instances: fed
+        })
+      else blocked.add(name)
+    }
+  }
+  return { promotions, blocked }
+}
+
+function promote(promotion: Promotion): boolean {
+  const { subgraph, name, type, inner, instances } = promotion
+  const input = subgraph.addInput(name, type)
+  for (const { target } of inner)
+    input.connect(target.node.inputs[target.slot], target.node)
+  const fedInside = inner.every(
+    ({ target }) =>
+      inputLink(subgraph, target.node.id, target.slot)?.origin_id ===
+      subgraph.inputNode.id
+  )
+  if (!fedInside) {
+    for (const { getter, target } of inner)
+      connectPlain({ node: getter, slot: 0 }, target)
+    subgraph.removeInput(input)
+    return false
+  }
+  for (const getter of new Set(inner.map(({ getter }) => getter)))
+    subgraph.remove(getter)
+  for (const { node, pair } of instances)
+    pair.getters.push({
+      node,
+      slot: node.inputs.findIndex((slot) => slot._subgraphSlot === input)
+    })
+  return true
+}
+
 /**
  * Replaces each KJNodes SetNode/GetNode pair with its source output named after it and hidden links from that output, in every graph, as one undo step.
- * Set nodes without an input, names set twice in one graph, Get nodes with no Set node in their own graph, and pairs with a refused replacement link stay.
+ * A Get node inside a subgraph whose Set node is in the graph of every instance of that subgraph reads it through a new subgraph input fed by a hidden named link.
+ * Set nodes without an input, names set twice in one graph, other Get nodes with no Set node in their own graph and every Set node of their name, and pairs with a refused replacement link stay.
  */
 export function convertSetGetNodesToNamedLinks(
   host: LinkMutationHost,
   root: LGraph
 ): boolean {
-  const work = [root, ...root.subgraphs.values()].map((graph) => ({
+  const subgraphs = [...root.subgraphs.values()]
+  const graphs = [root, ...subgraphs]
+  const planned = new Map(graphs.map((graph) => [graph, pairsIn(graph)]))
+  const { promotions, blocked } = planPromotions(graphs, subgraphs, planned)
+  const work = graphs.map((graph) => ({
     graph,
-    pairs: pairsIn(graph)
+    pairs: (planned.get(graph) ?? []).filter((pair) => !blocked.has(pair.name))
   }))
   if (!work.some(({ pairs }) => pairs.length)) return false
   let converted = 0
   mutateLink(host, () => {
+    const refused = new Set(
+      promotions
+        .filter((promotion) => !promote(promotion))
+        .map(({ name }) => name)
+    )
     for (const { graph, pairs } of work) {
-      const relinked = pairs.filter((pair) => relinkPair(graph, pair))
+      const relinked = pairs.filter(
+        (pair) => !refused.has(pair.name) && relinkPair(graph, pair)
+      )
       for (const pair of relinked)
         for (const node of pair.removed) graph.remove(node)
       converted += relinked.length
