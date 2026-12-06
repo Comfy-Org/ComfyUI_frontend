@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { NodeSearchService } from '@/services/nodeSearchService'
+import {
+  NodeSearchService,
+  placeSupersededBelowReplacements
+} from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
@@ -255,5 +258,103 @@ describe('input filtering for nested dynamic inputs', () => {
     expect(def.inputTypes.length).toBeGreaterThan(0)
     expect(def.inputTypes.filter((t) => /^COMFY_.*_V3$/.test(t))).toEqual([])
     expect(def.outputTypes.filter((t) => /^COMFY_.*_V3$/.test(t))).toEqual([])
+  })
+})
+
+describe('placeSupersededBelowReplacements', () => {
+  const node = (name: string, superseded_by?: string) => ({
+    name,
+    superseded_by
+  })
+  const names = (nodes: { name: string }[]) => nodes.map((n) => n.name)
+
+  it('moves a superseded node directly below its replacement', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('Legacy', 'Current'),
+          node('Other'),
+          node('Current'),
+          node('Last')
+        ])
+      )
+    ).toEqual(['Other', 'Current', 'Legacy', 'Last'])
+  })
+
+  it('keeps order when the replacement already ranks higher', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('Current'),
+          node('Other'),
+          node('Legacy', 'Current')
+        ])
+      )
+    ).toEqual(['Current', 'Other', 'Legacy'])
+  })
+
+  it('keeps order when the replacement is not among the results', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('Legacy', 'Current'),
+          node('Other')
+        ])
+      )
+    ).toEqual(['Legacy', 'Other'])
+  })
+
+  it('follows replacement chains', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('V1', 'V2'),
+          node('V2', 'V3'),
+          node('V3')
+        ])
+      )
+    ).toEqual(['V3', 'V2', 'V1'])
+  })
+
+  it('keeps every node when replacements form a cycle', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('A', 'B'),
+          node('B', 'A'),
+          node('C')
+        ])
+      )
+    ).toEqual(['C', 'A', 'B'])
+  })
+
+  it('ranks the superseded GPT Image node below GPT Image 2.6 in search', () => {
+    const defs = [
+      {
+        name: 'OpenAIGPTImageNodeV2',
+        display_name: 'OpenAI GPT Image',
+        superseded_by: 'OpenAIGPTImageNodeV3',
+        sunset_date: '2027-02-10'
+      },
+      { name: 'OpenAIGPTImageNodeV3', display_name: 'OpenAI GPT Image 2.6' }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'comfy_api_nodes.nodes_openai',
+        category: 'partner/image/OpenAI',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+
+    for (const query of ['openai gpt image', 'gpt image', 'OpenAI GPT']) {
+      expect(names(service.searchNode(query))).toEqual([
+        'OpenAIGPTImageNodeV3',
+        'OpenAIGPTImageNodeV2'
+      ])
+    }
   })
 })

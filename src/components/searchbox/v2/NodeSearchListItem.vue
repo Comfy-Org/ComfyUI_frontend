@@ -16,6 +16,15 @@
           <HighlightedText :text="nodeDef.display_name" :query="currentQuery" />
         </span>
         <Badge
+          v-if="supersededLabel"
+          data-testid="superseded-badge"
+          variant="square"
+          severity="warning"
+          :title="supersededLabel.title"
+        >
+          {{ supersededLabel.text }}
+        </Badge>
+        <Badge
           v-if="showIdName"
           data-testid="node-id-badge"
           variant="square"
@@ -134,6 +143,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
+import { useNodeSupersededLabel } from '@/components/searchbox/useNodeSupersededLabel'
 import { CORE_NODE_MODULES, NodeSourceType } from '@/types/nodeSource'
 import { getProviderIcon, getProviderName } from '@/utils/categoryUtil'
 import { formatNumberWithSuffix } from '@/utils/formatUtil'
@@ -172,6 +182,8 @@ const nodeFrequencyStore = useNodeFrequencyStore()
 const nodeFrequency = computed(() =>
   nodeFrequencyStore.getNodeFrequency(nodeDef)
 )
+
+const supersededLabel = useNodeSupersededLabel(() => nodeDef)
 
 const nodeBookmarkStore = useNodeBookmarkStore()
 const isBookmarked = computed(() => nodeBookmarkStore.isBookmarked(nodeDef))

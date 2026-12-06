@@ -4,6 +4,41 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
 
+export function placeSupersededBelowReplacements<
+  T extends { name: string; superseded_by?: string }
+>(nodes: T[]): T[] {
+  const present = new Set(nodes.map((node) => node.name))
+  const emitted = new Set<string>()
+  const waiting = new Map<string, T[]>()
+  const result: T[] = []
+
+  const emit = (node: T) => {
+    result.push(node)
+    emitted.add(node.name)
+    const dependents = waiting.get(node.name)
+    if (!dependents) return
+    waiting.delete(node.name)
+    dependents.forEach(emit)
+  }
+
+  for (const node of nodes) {
+    const replacement = node.superseded_by
+    if (
+      replacement &&
+      replacement !== node.name &&
+      present.has(replacement) &&
+      !emitted.has(replacement)
+    ) {
+      waiting.set(replacement, [...(waiting.get(replacement) ?? []), node])
+      continue
+    }
+    emit(node)
+  }
+
+  if (result.length === nodes.length) return result
+  return [...result, ...nodes.filter((node) => !emitted.has(node.name))]
+}
+
 export class NodeSearchService {
   public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
   public readonly inputTypeFilter: FuseFilter<ComfyNodeDefImpl>
@@ -73,7 +108,9 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const matchedNodes = placeSupersededBelowReplacements(
+      this.nodeFuseSearch.search(query)
+    )
 
     const results = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {

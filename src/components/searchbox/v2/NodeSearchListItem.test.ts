@@ -6,6 +6,7 @@ import NodeSearchListItem from '@/components/searchbox/v2/NodeSearchListItem.vue
 import { createMockNodeDef } from '@/components/searchbox/v2/__test__/testUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 function renderItem(
@@ -225,6 +226,44 @@ describe('NodeSearchListItem', () => {
       })
       expect(screen.queryByText('DEPR')).not.toBeInTheDocument()
       expect(screen.queryByText('BETA')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('superseded badge', () => {
+    it('shows the sunset date and names the replacement', () => {
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'NewNode',
+          display_name: 'New Node',
+          category: 'test',
+          python_module: 'nodes',
+          description: '',
+          output_node: false
+        }
+      ])
+      renderItem({
+        nodeDef: createMockNodeDef({
+          superseded_by: 'NewNode',
+          sunset_date: '2027-02-10'
+        })
+      })
+      const badge = screen.getByTestId('superseded-badge')
+      expect(badge).toHaveTextContent('Sunsets Feb 10, 2027')
+      expect(badge).toHaveAttribute('title', 'Use New Node instead')
+    })
+
+    it('shows a legacy label without a sunset date', () => {
+      renderItem({
+        nodeDef: createMockNodeDef({ superseded_by: 'MissingNode' })
+      })
+      const badge = screen.getByTestId('superseded-badge')
+      expect(badge).toHaveTextContent('Legacy')
+      expect(badge).toHaveAttribute('title', 'Use MissingNode instead')
+    })
+
+    it('is hidden for nodes that are not superseded', () => {
+      renderItem({ nodeDef: createMockNodeDef() })
+      expect(screen.queryByTestId('superseded-badge')).not.toBeInTheDocument()
     })
   })
 

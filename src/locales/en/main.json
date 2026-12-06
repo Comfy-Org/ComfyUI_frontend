@@ -7406,6 +7406,11 @@
   },
   "nodeSearch": {
     "noMatch": "No nodes match “{query}”",
+    "superseded": {
+      "legacy": "Legacy",
+      "sunsets": "Sunsets {date}",
+      "useInstead": "Use {name} instead"
+    },
     "askAgent": {
       "badge": "Agent",
       "findAndInstall": "Ask agent to find and install it",
