@@ -583,6 +583,34 @@ describe('HostTelemetrySink', () => {
       }
     },
     {
+      name: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunCostEstimateShown({
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }),
+      properties: {
+        ask_id: 'a1',
+        workflow_id: 'w1',
+        min_credits: 19,
+        max_credits: 19,
+        priced_count: 2,
+        per_unit_count: 0,
+        unpriced_count: 1,
+        coverage: 'partial',
+        is_lower_bound: true,
+        approximate: false
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentRunApprovalResolved({

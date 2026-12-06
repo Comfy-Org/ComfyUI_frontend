@@ -1511,6 +1511,22 @@ export interface AgentRunApprovalShownMetadata extends Record<string, unknown> {
   turn_id: string
   workflow_id: string | null
 }
+/** The cost line a run approval card showed, for estimate-vs-charge comparison. */
+export interface AgentRunCostEstimateShownMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  workflow_id: string | null
+  min_credits: number
+  max_credits: number
+  priced_count: number
+  per_unit_count: number
+  unpriced_count: number
+  coverage: 'complete' | 'partial' | 'none'
+  is_lower_bound: boolean
+  approximate: boolean
+}
 export type AgentRunApprovalDecision = 'run' | 'cancel' | 'open_workflow'
 export interface AgentRunApprovalResolvedMetadata extends Record<
   string,
@@ -2160,6 +2176,9 @@ export interface TelemetryProvider {
   trackAgentWorkflowBound?(metadata: AgentWorkflowBoundMetadata): void
   trackAgentTargetUnavailable?(metadata: AgentTargetUnavailableMetadata): void
   trackAgentRunApprovalShown?(metadata: AgentRunApprovalShownMetadata): void
+  trackAgentRunCostEstimateShown?(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void
   trackAgentRunApprovalResolved?(
     metadata: AgentRunApprovalResolvedMetadata
   ): void
@@ -2373,6 +2392,7 @@ export const TelemetryEvents = {
   AGENT_WORKFLOW_BOUND: 'app:agent_workflow_bound',
   AGENT_TARGET_UNAVAILABLE: 'app:agent_target_unavailable',
   AGENT_RUN_APPROVAL_SHOWN: 'app:agent_run_approval_shown',
+  AGENT_RUN_COST_ESTIMATE_SHOWN: 'app:agent_run_cost_estimate_shown',
   AGENT_RUN_APPROVAL_RESOLVED: 'app:agent_run_approval_resolved',
   AGENT_RUN_APPROVAL_ANSWER_FAILED: 'app:agent_run_approval_answer_failed',
   AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED:

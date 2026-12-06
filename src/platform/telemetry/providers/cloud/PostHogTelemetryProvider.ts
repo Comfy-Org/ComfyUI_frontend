@@ -63,6 +63,7 @@ import type {
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -362,7 +363,9 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
     if (this.isInitialized && this.posthog) {
       try {
-        this.posthog.identify(userId, undefined, { first_auth_at: firstAuthAt })
+        this.posthog.identify(userId, undefined, {
+          first_auth_at: firstAuthAt
+        })
       } catch (error) {
         console.error('Failed to set PostHog first auth timestamp:', error)
       }
@@ -1000,6 +1003,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
+  }
+
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
   }
 
   trackAgentRunApprovalResolved(

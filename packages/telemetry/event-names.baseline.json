@@ -166,6 +166,7 @@
     "TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED": "app:agent_run_approval_recovery_attempted",
     "TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME": "app:agent_run_approval_recovery_outcome",
     "TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED": "app:agent_run_approval_recovery_skipped",
+    "TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN": "app:agent_run_cost_estimate_shown",
     "TelemetryEvents.AGENT_RUN_MODE_CHANGED": "app:agent_run_mode_changed",
     "TelemetryEvents.AGENT_THREAD_STARTED": "app:agent_thread_started",
     "TelemetryEvents.AGENT_CONSENT_NOT_OFFERED": "app:agent_consent_not_offered",

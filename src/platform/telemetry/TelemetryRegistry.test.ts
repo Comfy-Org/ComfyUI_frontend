@@ -681,6 +681,34 @@ describe('TelemetryRegistry', () => {
           })
       },
       {
+        method: 'trackAgentRunCostEstimateShown',
+        expected: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
+          })
+      },
+      {
         method: 'trackAgentRunApprovalResolved',
         expected: {
           ask_id: 'a1',
