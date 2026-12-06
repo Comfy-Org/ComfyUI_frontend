@@ -17,6 +17,7 @@ import type {
   LayoutOperation
 } from '@/renderer/core/layout/types'
 import type { NodeLayout } from '@comfyorg/graph-model/layout'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
@@ -672,6 +673,138 @@ describe('layoutStore CRDT operations', () => {
         )
       }
     }
+  })
+
+  async function batchChange(
+    updates: { nodeId: NodeId; bounds: Bounds }[]
+  ): Promise<LayoutChange> {
+    const changes: LayoutChange[] = []
+    const unsubscribe = layoutStore.onChange((change) => changes.push(change))
+    layoutStore.batchUpdateNodeBounds(GRAPH, updates, {
+      source: LayoutSource.Vue
+    })
+    await vi.waitFor(() => expect(changes.length).toBeGreaterThan(0))
+    unsubscribe()
+    return changes[changes.length - 1]
+  }
+
+  it('batchUpdateNodeBounds reports no position change for unchanged coordinates', async () => {
+    const nodeId = toNodeId('batch-position-unchanged')
+    layoutStore.applyOperation({
+      type: 'createNode',
+      graphId: GRAPH,
+      nodeId,
+      layout: createTestNode(nodeId),
+      timestamp: Date.now(),
+      source: LayoutSource.Canvas,
+      actor: 'test'
+    })
+
+    const change = await batchChange([
+      { nodeId, bounds: { x: 100, y: 100, width: 200, height: 100 } }
+    ])
+    expect(change.positionChangedNodeIds).toEqual([])
+  })
+
+  it('batchUpdateNodeBounds reports x-only position changes', async () => {
+    const nodeId = toNodeId('batch-position-x')
+    layoutStore.applyOperation({
+      type: 'createNode',
+      graphId: GRAPH,
+      nodeId,
+      layout: createTestNode(nodeId),
+      timestamp: Date.now(),
+      source: LayoutSource.Canvas,
+      actor: 'test'
+    })
+
+    const change = await batchChange([
+      { nodeId, bounds: { x: 150, y: 100, width: 200, height: 100 } }
+    ])
+    expect(change.positionChangedNodeIds).toContain(nodeId)
+    expect(change.sizeChangedNodeIds).toEqual([])
+  })
+
+  it('batchUpdateNodeBounds reports y-only position changes', async () => {
+    const nodeId = toNodeId('batch-position-y')
+    layoutStore.applyOperation({
+      type: 'createNode',
+      graphId: GRAPH,
+      nodeId,
+      layout: createTestNode(nodeId),
+      timestamp: Date.now(),
+      source: LayoutSource.Canvas,
+      actor: 'test'
+    })
+
+    const change = await batchChange([
+      { nodeId, bounds: { x: 100, y: 160, width: 200, height: 100 } }
+    ])
+    expect(change.positionChangedNodeIds).toContain(nodeId)
+    expect(change.sizeChangedNodeIds).toEqual([])
+  })
+
+  it('batchUpdateNodeBounds excludes position changes for size-only updates', async () => {
+    const nodeId = toNodeId('batch-size-only')
+    layoutStore.applyOperation({
+      type: 'createNode',
+      graphId: GRAPH,
+      nodeId,
+      layout: createTestNode(nodeId),
+      timestamp: Date.now(),
+      source: LayoutSource.Canvas,
+      actor: 'test'
+    })
+
+    const change = await batchChange([
+      { nodeId, bounds: { x: 100, y: 100, width: 260, height: 140 } }
+    ])
+    expect(change.positionChangedNodeIds).toEqual([])
+    expect(change.sizeChangedNodeIds).toContain(nodeId)
+  })
+
+  it('batchUpdateNodeBounds reports position and size changes independently', async () => {
+    const nodeId = toNodeId('batch-position-and-size')
+    layoutStore.applyOperation({
+      type: 'createNode',
+      graphId: GRAPH,
+      nodeId,
+      layout: createTestNode(nodeId),
+      timestamp: Date.now(),
+      source: LayoutSource.Canvas,
+      actor: 'test'
+    })
+
+    const change = await batchChange([
+      { nodeId, bounds: { x: 140, y: 150, width: 260, height: 140 } }
+    ])
+    expect(change.positionChangedNodeIds).toContain(nodeId)
+    expect(change.sizeChangedNodeIds).toContain(nodeId)
+  })
+
+  it('batchUpdateNodeBounds reports only changed positions in mixed updates', async () => {
+    const movedX = toNodeId('batch-mixed-moved-x')
+    const resized = toNodeId('batch-mixed-resized')
+    const movedY = toNodeId('batch-mixed-moved-y')
+    for (const nodeId of [movedX, resized, movedY]) {
+      layoutStore.applyOperation({
+        type: 'createNode',
+        graphId: GRAPH,
+        nodeId,
+        layout: createTestNode(nodeId),
+        timestamp: Date.now(),
+        source: LayoutSource.Canvas,
+        actor: 'test'
+      })
+    }
+
+    const change = await batchChange([
+      { nodeId: movedX, bounds: { x: 110, y: 100, width: 200, height: 100 } },
+      { nodeId: resized, bounds: { x: 100, y: 100, width: 300, height: 100 } },
+      { nodeId: movedY, bounds: { x: 100, y: 130, width: 200, height: 100 } }
+    ])
+    expect(change.positionChangedNodeIds).toEqual([movedX, movedY])
+    expect(change.sizeChangedNodeIds).toEqual([resized])
   })
 })
 
