@@ -5441,6 +5441,15 @@ export const zRateLimitExceededError = z.object({
 })
 
 /**
+ * What a refused request charged. Present on `402` refusals only; treat a missing object as unknown. Facts cover the refused request, not earlier requests of the same turn.
+ */
+export const zRefusalCharge = z.object({
+  credits_charged: z.enum(['yes', 'no', 'unknown']),
+  free_run_consumed: z.enum(['yes', 'no', 'unknown']),
+  gpu_billed: z.enum(['yes', 'no', 'unknown'])
+})
+
+/**
  * One declared pack that failed to import on the Release's build, as comfy-builder names it.
  */
 export const zReleaseUnsupportedPack = z.object({
@@ -5682,6 +5691,7 @@ export const zSpendBudgetDetail = z.object({
 export const zAgentAdmissionError = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  charge: zRefusalCharge.optional(),
   denied_reason: z.string().optional(),
   error: z.object({
     message: z.string(),
@@ -5702,6 +5712,7 @@ export const zAgentAdmissionError = z.object({
 export const zPromptPaymentRequired = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  charge: zRefusalCharge.optional(),
   denied_reason: z.string().optional(),
   error: z.unknown().optional(),
   error_type: z.string().optional()
