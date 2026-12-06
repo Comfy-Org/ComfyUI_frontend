@@ -13,6 +13,7 @@ const HANDOFF_READY = 'comfy-build-handoff:ready'
 const HANDOFF_WORKFLOW = 'comfy-build-handoff:workflow'
 const WIZARD_CLOSED_POLL_MS = 1000
 const LONGEST_NAMED_STRING_KEPT = 1024
+const NOTE_NODE_TYPES = new Set(['Note', 'MarkdownNote'])
 
 interface HandedWorkflow {
   filename: string
@@ -81,11 +82,11 @@ function holdsLongString(value: unknown): boolean {
   return false
 }
 
-function namedCopyRepeatsItsOnlyLongValue(
-  node: Record<string, unknown>
-): boolean {
+function noteRepeatsItsLongText(node: Record<string, unknown>): boolean {
   const named = node.widgets_values_named
   const positional = node.widgets_values
+  if (typeof node.type !== 'string' || !NOTE_NODE_TYPES.has(node.type))
+    return false
   if (!isPlainObject(named) || !Array.isArray(positional)) return false
   const namedValues = Object.values(named)
   return (
@@ -99,7 +100,7 @@ function namedCopyRepeatsItsOnlyLongValue(
 function dropLongNamedCopies(nodes: unknown): void {
   if (!Array.isArray(nodes)) return
   for (const node of nodes)
-    if (isPlainObject(node) && namedCopyRepeatsItsOnlyLongValue(node))
+    if (isPlainObject(node) && noteRepeatsItsLongText(node))
       delete node.widgets_values_named
 }
 

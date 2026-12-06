@@ -254,7 +254,7 @@ describe('openPlatformWithWorkflow', () => {
     return { id, type: 'Note', widgets_values: [note] }
   }
 
-  it('hands over a long widget text once, by position, at every subgraph depth, and keeps the named values of every other node', () => {
+  it('hands over a long note once, by position, at every subgraph depth, and keeps the named values of every other node', () => {
     const loader = {
       id: 2,
       type: 'LoraLoader',
@@ -265,11 +265,11 @@ describe('openPlatformWithWorkflow', () => {
         strength_clip: 1
       }
     }
-    const listPrompt = {
+    const markdownNote = {
       id: 3,
-      type: 'CLIPTextEncode',
-      widgets_values: [[note]],
-      widgets_values_named: { text: [note] }
+      type: 'MarkdownNote',
+      widgets_values: [note],
+      widgets_values_named: { text: note }
     }
 
     const handed = handOver({
@@ -277,7 +277,7 @@ describe('openPlatformWithWorkflow', () => {
       definitions: {
         subgraphs: [
           {
-            nodes: [listPrompt],
+            nodes: [markdownNote],
             definitions: { subgraphs: [{ nodes: [noteNode(4)] }] }
           }
         ]
@@ -289,9 +289,7 @@ describe('openPlatformWithWorkflow', () => {
       definitions: {
         subgraphs: [
           {
-            nodes: [
-              { id: 3, type: 'CLIPTextEncode', widgets_values: [[note]] }
-            ],
+            nodes: [{ id: 3, type: 'MarkdownNote', widgets_values: [note] }],
             definitions: { subgraphs: [{ nodes: [positionalOnly(4)] }] }
           }
         ]
@@ -300,6 +298,15 @@ describe('openPlatformWithWorkflow', () => {
   })
 
   it.for([
+    {
+      when: 'it is not a note, whose widget layout another version may change',
+      node: {
+        id: 1,
+        type: 'CLIPTextEncode',
+        widgets_values: [note],
+        widgets_values_named: { text: note }
+      }
+    },
     {
       when: 'it has more widgets than the long text',
       node: {
