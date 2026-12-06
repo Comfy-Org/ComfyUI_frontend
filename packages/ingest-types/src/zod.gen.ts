@@ -4906,6 +4906,14 @@ export const zPreviousPlan = z.object({
 })
 
 /**
+ * What `PATCH /api/projects/{id}` would let the caller change, by the same checks it makes. Render each as received. Not mutation authorization: the PATCH still checks. Both are false on the default project and on a frozen project.
+ */
+export const zProjectCapabilities = z.object({
+  can_change_run_on: z.boolean(),
+  can_edit: z.boolean()
+})
+
+/**
  * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
  */
 export const zProjectMemberCapabilities = z.object({
@@ -4989,6 +4997,7 @@ export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export const zProject = z.object({
+  capabilities: zProjectCapabilities,
   create_time: z.iso.datetime(),
   created_by_user_id: z.string().optional(),
   description: z.string().optional(),
@@ -7939,7 +7948,7 @@ export const zGetAssetByIdResponse = zAsset
 export const zUpdateAssetBody = z.object({
   mime_type: z.string().optional(),
   name: z.string().optional(),
-  preview_id: z.uuid().optional(),
+  preview_id: z.uuid().nullish(),
   user_metadata: z.record(z.string(), z.unknown()).optional()
 })
 

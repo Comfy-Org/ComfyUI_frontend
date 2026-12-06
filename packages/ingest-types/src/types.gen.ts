@@ -6411,7 +6411,7 @@ export type DeploymentNodeCompatibility = {
    */
   missing_node_types: Array<string>
   /**
-   * True when the node list of the Release this deployment runs could not be read, so it was not checked: the Release is not built yet or is gone, comfy-builder could not be reached or refused the caller, its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when the Release is gone or its archive is corrupt or too large to ever load, see below; for any other fault, an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (the newest deployments' Releases are read first), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
+   * True when the node list of the Release this deployment runs could not be read, so it was not checked: comfy-builder answered its catalog not found within the last 30 seconds (its build has no ready target yet, or the Release is gone; read again after that), comfy-builder could not be reached or refused the caller, its catalog is partial (a declared pack failed to load) and the build's list of unsupported packs could not be read (with the list, a node the partial catalog lacks is answered as a submit to it is: present when Comfy Cloud has it from one of those packs), its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when its archive is corrupt or too large to ever load, see below; for any other fault, the catalog not found or an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (ready deployments' Releases are read first, then the rest, newest first in each), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
    */
   unknown: boolean
 }
@@ -9505,6 +9505,7 @@ export type PreviousPlan = {
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export type Project = {
+  capabilities: ProjectCapabilities
   create_time: string
   /**
    * User who created the project. Absent on the default project, which no one creates.
@@ -9542,6 +9543,20 @@ export type Project = {
    * Whether the project takes writes. False when it is frozen, for example after a plan change; a write is then refused with `project_frozen`. It does not say whether the caller may write; read `permissions` for that.
    */
   writable: boolean
+}
+
+/**
+ * What `PATCH /api/projects/{id}` would let the caller change, by the same checks it makes. Render each as received. Not mutation authorization: the PATCH still checks. Both are false on the default project and on a frozen project.
+ */
+export type ProjectCapabilities = {
+  /**
+   * Whether the caller may change where the project's runs go (`shared_cloud_allowed`). Independent of `can_edit`.
+   */
+  can_change_run_on: boolean
+  /**
+   * Whether the caller may change the project's name and description.
+   */
+  can_edit: boolean
 }
 
 /**
@@ -14762,8 +14777,11 @@ export type UpdateAssetData = {
     name?: string
     /**
      * Updated preview asset ID. Must be your own asset in this workspace.
+     * `null` removes the asset's preview link. An EXR or HDR asset can't
+     * be its own preview.
+     *
      */
-    preview_id?: string
+    preview_id?: string | null
     /**
      * Updated custom metadata
      */
@@ -14784,7 +14802,7 @@ export type UpdateAssetData = {
 export type UpdateAssetErrors = {
   /**
    * Invalid request — no fields provided, or `preview_id` is the zero UUID
-   * (`INVALID_PREVIEW_ID`).
+   * or names an EXR or HDR asset itself (`INVALID_PREVIEW_ID`).
    *
    */
   400: ErrorResponse
