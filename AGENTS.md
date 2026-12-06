@@ -309,6 +309,9 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>]-<NNNN>-descriptive-title.md`: at mos
 - NEVER call `captureException` or `datadogRum.addError` directly
   - Use `reportError()` from `@comfyorg/telemetry/reportError`; see `src/AGENTS.md`
   - Each raw sink reaches one console, so the failure reads as zero in the other
+- NEVER call PostHog's `capture` directly or rename a live event
+  - Add new events to `TelemetryEvents` as `domain:object_verb`, past tense, plus one line in `packages/telemetry/event-names.baseline.json`
+  - Renames and removals need the `posthog-event-change` label; see `docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md`
 - NEVER use the `dark:` tailwind variant
   - Instead use a semantic value from the `style.css` theme
     - e.g. `bg-node-component-surface`

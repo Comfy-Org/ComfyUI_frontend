@@ -1,0 +1,789 @@
+{
+  "$comment": "Frozen telemetry event names. See docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md. Add new \"Source.KEY\": \"name\" pairs to events; removing or renaming a name, adding an exception or changing rules needs the posthog-event-change label.",
+  "rules": {
+    "requirePastTense": true,
+    "domains": null
+  },
+  "events": {
+    "TelemetryEvents.USER_SIGN_UP_OPENED": "app:user_sign_up_opened",
+    "TelemetryEvents.USER_AUTH_COMPLETED": "app:user_auth_completed",
+    "TelemetryEvents.USER_AUTH_FAILED": "app:user_auth_failed",
+    "TelemetryEvents.USER_LOGGED_IN": "app:user_logged_in",
+    "TelemetryEvents.UNIFIED_AUTH_RETRY_SUCCEEDED": "auth.unified.request_retry.succeeded",
+    "TelemetryEvents.UNIFIED_AUTH_RETRY_FAILED": "auth.unified.request_retry.failed",
+    "TelemetryEvents.UNIFIED_AUTH_REFRESH_SUCCEEDED": "auth.unified.refresh.succeeded",
+    "TelemetryEvents.UNIFIED_AUTH_REFRESH_FAILED": "auth.unified.refresh.failed",
+    "TelemetryEvents.SSO_REQUIRED_SHOWN": "app:sso_required_shown",
+    "TelemetryEvents.SSO_CONTINUE_CLICKED": "app:sso_continue_clicked",
+    "TelemetryEvents.SSO_SIGN_IN_FAILED": "app:sso_sign_in_failed",
+    "TelemetryEvents.SSO_SIGN_IN_COMPLETED": "app:sso_sign_in_completed",
+    "TelemetryEvents.SSO_WORKSPACE_LANDED": "app:sso_workspace_landed",
+    "TelemetryEvents.IMAGE_LOAD_FAILED": "app:image_load_failed",
+    "TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED": "agent:reply_media_load_failed",
+    "TelemetryEvents.ASSET_DOWNLOAD_COMPLETED": "app:asset_download_completed",
+    "TelemetryEvents.ASSET_DOWNLOAD_FAILED": "app:asset_download_failed",
+    "TelemetryEvents.BOOTSTRAP_COMPLETE": "app:bootstrap_complete",
+    "TelemetryEvents.THEME_LOADED": "app:theme_loaded",
+    "TelemetryEvents.RUN_BUTTON_CLICKED": "app:run_button_click",
+    "TelemetryEvents.SUBSCRIPTION_REQUIRED_MODAL_OPENED": "app:subscription_required_modal_opened",
+    "TelemetryEvents.SUBSCRIBE_NOW_BUTTON_CLICKED": "app:subscribe_now_button_clicked",
+    "TelemetryEvents.MONTHLY_SUBSCRIPTION_SUCCEEDED": "app:monthly_subscription_succeeded",
+    "TelemetryEvents.MONTHLY_SUBSCRIPTION_CANCELLED": "app:monthly_subscription_cancelled",
+    "TelemetryEvents.SUBSCRIPTION_CANCEL_FLOW_OPENED": "app:subscription_cancel_flow_opened",
+    "TelemetryEvents.SUBSCRIPTION_CANCEL_CONFIRMED": "app:subscription_cancel_confirmed",
+    "TelemetryEvents.SUBSCRIPTION_CANCEL_ABANDONED": "app:subscription_cancel_abandoned",
+    "TelemetryEvents.SUBSCRIPTION_CANCEL_FAILED": "app:subscription_cancel_failed",
+    "TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED": "app:resubscribe_button_clicked",
+    "TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED": "app:add_api_credit_button_clicked",
+    "TelemetryEvents.API_CREDIT_TOPUP_BUTTON_PURCHASE_CLICKED": "app:api_credit_topup_button_purchase_clicked",
+    "TelemetryEvents.API_CREDIT_TOPUP_SUCCEEDED": "app:api_credit_topup_succeeded",
+    "TelemetryEvents.WORKSPACE_INVITE_SENT": "app:workspace_invite_sent",
+    "TelemetryEvents.WORKSPACE_INVITE_FAILED": "app:workspace_invite_failed",
+    "TelemetryEvents.BEGIN_CHECKOUT": "begin_checkout",
+    "TelemetryEvents.AGENT_PAYWALL_SHOWN": "app:agent_paywall_shown",
+    "TelemetryEvents.AGENT_PAYWALL_CTA_CLICKED": "app:agent_paywall_cta_clicked",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_RECEIVED": "billing.subscription_checkout.checkout_received",
+    "TelemetryEvents.BILLING_TOPUP_CHECKOUT_RECEIVED": "billing.topup.checkout_received",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_REQUEST_SENT": "billing.subscription_checkout.request_sent",
+    "TelemetryEvents.BILLING_TOPUP_REQUEST_SENT": "billing.topup.request_sent",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_INTENT": "billing.subscription_checkout.intent",
+    "TelemetryEvents.BILLING_TOPUP_INTENT": "billing.topup.intent",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_STARTED": "billing.subscription_checkout.started",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_SUCCEEDED": "billing.subscription_checkout.succeeded",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_FAILED": "billing.subscription_checkout.failed",
+    "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_TIMEOUT": "billing.subscription_checkout.timeout",
+    "TelemetryEvents.BILLING_OPERATION_STARTED": "billing.operation.started",
+    "TelemetryEvents.BILLING_CAPABILITY_READ_FAILED": "billing.capability_read.failed",
+    "TelemetryEvents.BILLING_OPERATION_SUCCEEDED": "billing.operation.succeeded",
+    "TelemetryEvents.BILLING_OPERATION_FAILED": "billing.operation.failed",
+    "TelemetryEvents.BILLING_OPERATION_TIMEOUT": "billing.operation.timeout",
+    "TelemetryEvents.BILLING_RESUBSCRIBE_STARTED": "billing.resubscribe.started",
+    "TelemetryEvents.BILLING_RESUBSCRIBE_SUCCEEDED": "billing.resubscribe.succeeded",
+    "TelemetryEvents.BILLING_RESUBSCRIBE_FAILED": "billing.resubscribe.failed",
+    "TelemetryEvents.BILLING_TOPUP_STARTED": "billing.topup.started",
+    "TelemetryEvents.BILLING_TOPUP_SUCCEEDED": "billing.topup.succeeded",
+    "TelemetryEvents.BILLING_TOPUP_FAILED": "billing.topup.failed",
+    "TelemetryEvents.BILLING_DOWNGRADE_TO_PERSONAL_STARTED": "billing.downgrade_to_personal.started",
+    "TelemetryEvents.BILLING_DOWNGRADE_TO_PERSONAL_SUCCEEDED": "billing.downgrade_to_personal.succeeded",
+    "TelemetryEvents.BILLING_DOWNGRADE_TO_PERSONAL_FAILED": "billing.downgrade_to_personal.failed",
+    "TelemetryEvents.BILLING_WEB_HANDOFF_OPENED": "billing.web_handoff.opened",
+    "TelemetryEvents.BILLING_ENTRY_PAYWALL_SHOWN": "billing.entry.paywall_shown",
+    "TelemetryEvents.BILLING_ENTRY_ADD_CREDITS_CLICKED": "billing.entry.add_credits_clicked",
+    "TelemetryEvents.BILLING_ENTRY_PRICING_LINK_REFUSED": "billing.entry.pricing_link_refused",
+    "TelemetryEvents.BILLING_CANCEL_INTENT": "billing.cancel.intent",
+    "TelemetryEvents.BILLING_CANCEL_ABANDONED": "billing.cancel.abandoned",
+    "TelemetryEvents.BILLING_CANCEL_FAILED": "billing.cancel.failed",
+    "TelemetryEvents.BILLING_PORTAL_OPENED": "billing.portal.opened",
+    "TelemetryEvents.BILLING_PORTAL_FAILED": "billing.portal.failed",
+    "TelemetryEvents.BILLING_PORTAL_RETURNED": "billing.portal.returned",
+    "TelemetryEvents.BILLING_AUTO_TOP_UP_CARD_VIEWED": "billing.auto_top_up_card.viewed",
+    "TelemetryEvents.BILLING_HELD_JOBS_VIEWED": "billing.held_jobs.viewed",
+    "TelemetryEvents.BILLING_HELD_JOBS_DISMISSED": "billing.held_jobs.dismissed",
+    "TelemetryEvents.BILLING_HELD_JOBS_TAB_OPENED": "billing.held_jobs.tab_opened",
+    "TelemetryEvents.BILLING_HELD_JOBS_RESUMED": "billing.held_jobs.resumed",
+    "TelemetryEvents.BILLING_HELD_JOBS_CANCELLED": "billing.held_jobs.cancelled",
+    "TelemetryEvents.BILLING_AUTO_TOP_UP_OFFER_VIEWED": "billing.auto_top_up_offer.viewed",
+    "TelemetryEvents.BILLING_AUTO_TOP_UP_OFFER_DECLINED": "billing.auto_top_up_offer.declined",
+    "TelemetryEvents.BILLING_PLATFORM_HANDOFF_OPENED": "billing.platform_handoff.opened",
+    "TelemetryEvents.BILLING_LOCAL_HANDOFF_LAUNCHED": "billing.local_handoff.launched",
+    "TelemetryEvents.BILLING_BUDGET_REFUSAL_VIEWED": "billing.budget_refusal.viewed",
+    "TelemetryEvents.BILLING_BUDGET_REFUSAL_OTHER_BUDGETS_EXPANDED": "billing.budget_refusal.other_budgets_expanded",
+    "TelemetryEvents.BILLING_BUDGET_CHECK_UNAVAILABLE_VIEWED": "billing.budget_check_unavailable.viewed",
+    "TelemetryEvents.BILLING_BUDGET_CHECK_UNAVAILABLE_RETRIED": "billing.budget_check_unavailable.retried",
+    "TelemetryEvents.USER_SURVEY_OPENED": "app:user_survey_opened",
+    "TelemetryEvents.USER_SURVEY_SUBMITTED": "app:user_survey_submitted",
+    "TelemetryEvents.IN_APP_SURVEY_SHOWN": "survey shown",
+    "TelemetryEvents.IN_APP_SURVEY_SENT": "survey sent",
+    "TelemetryEvents.IN_APP_SURVEY_DISMISSED": "survey dismissed",
+    "TelemetryEvents.ONBOARDING_TOUR_NOT_STARTED": "app:onboarding_tour_not_started",
+    "TelemetryEvents.ONBOARDING_TOUR_STARTED": "app:onboarding_tour_started",
+    "TelemetryEvents.ONBOARDING_TOUR_STEP_SHOWN": "app:onboarding_tour_step_shown",
+    "TelemetryEvents.ONBOARDING_TOUR_COMPLETED": "app:onboarding_tour_completed",
+    "TelemetryEvents.ONBOARDING_TOUR_SKIPPED": "app:onboarding_tour_skipped",
+    "TelemetryEvents.ONBOARDING_TOUR_NUDGE_SHOWN": "app:onboarding_tour_nudge_shown",
+    "TelemetryEvents.ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED": "app:onboarding_tour_explore_templates_clicked",
+    "TelemetryEvents.USER_EMAIL_VERIFY_OPENED": "app:user_email_verify_opened",
+    "TelemetryEvents.USER_EMAIL_VERIFY_REQUESTED": "app:user_email_verify_requested",
+    "TelemetryEvents.USER_EMAIL_VERIFY_COMPLETED": "app:user_email_verify_completed",
+    "TelemetryEvents.TEMPLATE_WORKFLOW_OPENED": "app:template_workflow_opened",
+    "TelemetryEvents.TEMPLATE_LIBRARY_OPENED": "app:template_library_opened",
+    "TelemetryEvents.TEMPLATE_LIBRARY_CLOSED": "app:template_library_closed",
+    "TelemetryEvents.WORKFLOW_IMPORTED": "app:workflow_imported",
+    "TelemetryEvents.WORKFLOW_OPENED": "app:workflow_opened",
+    "TelemetryEvents.WORKFLOW_LINK_OPENED": "app:workflow_link_opened",
+    "TelemetryEvents.ENTER_LINEAR_MODE": "app:app_mode_opened",
+    "TelemetryEvents.SHARE_FLOW": "app:share_flow",
+    "TelemetryEvents.SHARE_LINK_OPENED": "app:share_link_opened",
+    "TelemetryEvents.PAGE_VISIBILITY_CHANGED": "app:page_visibility_changed",
+    "TelemetryEvents.TAB_COUNT_TRACKING": "app:tab_count_tracking",
+    "TelemetryEvents.SHELL_LAYOUT": "app:shell_layout",
+    "TelemetryEvents.NODE_SEARCH": "app:node_search",
+    "TelemetryEvents.NODE_SEARCH_RESULT_SELECTED": "app:node_search_result_selected",
+    "TelemetryEvents.SEARCH_QUERY": "app:search_query",
+    "TelemetryEvents.NODE_ADDED": "app:node_added_to_workflow",
+    "TelemetryEvents.TEMPLATE_FILTER_CHANGED": "app:template_filter_changed",
+    "TelemetryEvents.SETTING_CHANGED": "app:setting_changed",
+    "TelemetryEvents.HELP_CENTER_OPENED": "app:help_center_opened",
+    "TelemetryEvents.HELP_RESOURCE_CLICKED": "app:help_resource_clicked",
+    "TelemetryEvents.HELP_CENTER_CLOSED": "app:help_center_closed",
+    "TelemetryEvents.WORKFLOW_CREATED": "app:workflow_created",
+    "TelemetryEvents.WORKFLOW_SAVED": "app:workflow_saved",
+    "TelemetryEvents.DEFAULT_VIEW_SET": "app:default_view_set",
+    "TelemetryEvents.EXECUTION_START": "execution_start",
+    "TelemetryEvents.EXECUTION_ERROR": "execution_error",
+    "TelemetryEvents.EXECUTION_SUCCESS": "execution_success",
+    "TelemetryEvents.SHARED_WORKFLOW_RUN": "app:shared_workflow_run",
+    "TelemetryEvents.UI_BUTTON_CLICKED": "app:ui_button_clicked",
+    "TelemetryEvents.AGENT_MESSAGE_FEEDBACK": "app:agent_message_feedback",
+    "TelemetryEvents.AGENT_PANEL_OPENED": "app:agent_panel_opened",
+    "TelemetryEvents.AGENT_PANEL_CLOSED": "app:agent_panel_closed",
+    "TelemetryEvents.AGENT_PANEL_RENDER_STALLED": "app:agent_panel_render_stalled",
+    "TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED": "app:agent_entry_button_clicked",
+    "TelemetryEvents.AGENT_CLOSE_BUTTON_CLICKED": "app:agent_close_button_clicked",
+    "TelemetryEvents.AGENT_CONSENT_SHOWN": "app:agent_consent_shown",
+    "TelemetryEvents.AGENT_CONSENT_RESOLVED": "app:agent_consent_resolved",
+    "TelemetryEvents.AGENT_ONBOARDING_SHOWN": "app:agent_onboarding_shown",
+    "TelemetryEvents.AGENT_ONBOARDING_STEP": "app:agent_onboarding_step",
+    "TelemetryEvents.AGENT_MESSAGE_SENT": "app:agent_message_sent",
+    "TelemetryEvents.AGENT_STARTER_PROMPT_CLICKED": "app:agent_starter_prompt_clicked",
+    "TelemetryEvents.AGENT_FREE_USE_NOTICE": "app:agent_free_use_notice",
+    "TelemetryEvents.AGENT_FREE_USE_EXPOSURE": "app:agent_free_use_exposure",
+    "TelemetryEvents.AGENT_CREDIT_USAGE_EXPOSURE": "app:agent_credit_usage_exposure",
+    "TelemetryEvents.AGENT_CREDIT_TRANSITION_NOTICE": "app:agent_credit_transition_notice",
+    "TelemetryEvents.AGENT_NODE_TAGGED": "app:agent_node_tagged",
+    "TelemetryEvents.AGENT_SKILL_SELECTED": "app:agent_skill_selected",
+    "TelemetryEvents.AGENT_SKILL_SAVED": "app:agent_skill_saved",
+    "TelemetryEvents.AGENT_ATTACH_BUTTON_CLICKED": "app:agent_attach_button_clicked",
+    "TelemetryEvents.AGENT_WORKFLOW_APPLIED": "app:agent_workflow_applied",
+    "TelemetryEvents.AGENT_GRAPH_PROJECTION": "app:agent_graph_projection",
+    "TelemetryEvents.AGENT_ERROR": "app:agent_error",
+    "TelemetryEvents.AGENT_STOP_CLICKED": "app:agent_stop_clicked",
+    "TelemetryEvents.AGENT_WORKFLOW_BOUND": "app:agent_workflow_bound",
+    "TelemetryEvents.AGENT_TARGET_UNAVAILABLE": "app:agent_target_unavailable",
+    "TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN": "app:agent_run_approval_shown",
+    "TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED": "app:agent_run_approval_resolved",
+    "TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED": "app:agent_run_approval_answer_failed",
+    "TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED": "app:agent_run_approval_recovery_attempted",
+    "TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME": "app:agent_run_approval_recovery_outcome",
+    "TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED": "app:agent_run_approval_recovery_skipped",
+    "TelemetryEvents.AGENT_RUN_MODE_CHANGED": "app:agent_run_mode_changed",
+    "TelemetryEvents.AGENT_THREAD_STARTED": "app:agent_thread_started",
+    "TelemetryEvents.AGENT_CONSENT_NOT_OFFERED": "app:agent_consent_not_offered",
+    "TelemetryEvents.AGENT_CONSENT_OFFER_EXITED": "app:agent_consent_offer_exited",
+    "TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN": "app:agent_onboarding_not_shown",
+    "TelemetryEvents.AGENT_SEND_GATED": "app:agent_send_gated",
+    "TelemetryEvents.WIDGET_FAVORITE_TOGGLED": "app:widget_favorite_toggled",
+    "TelemetryEvents.PROMPT_EDITOR_EXPOSURE": "app:prompt_editor_exposure",
+    "TelemetryEvents.PROMPT_EDITOR_OPENED": "app:prompt_editor_opened",
+    "TelemetryEvents.PROMPT_EDITOR_CLOSED": "app:prompt_editor_closed",
+    "TelemetryEvents.NAMED_VALUES_SHADOW_DIFF_MISMATCH": "app:named_values_shadow_diff_mismatch",
+    "TelemetryEvents.NAMED_VALUES_SHADOW_DIFF_SUMMARY": "app:named_values_shadow_diff_summary",
+    "TelemetryEvents.LINK_DEDUP_DROP": "app:link_dedup_drop",
+    "TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN": "app:version_update_surface_shown",
+    "TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED": "app:version_update_surface_resolved",
+    "TelemetryEvents.PAGE_VIEW": "app:page_view",
+    "TelemetryEvents.FETCH_TIMEOUT": "app:fetch_timeout",
+    "TelemetryEvents.FETCH_STATUS_RETRY": "app:fetch_status_retry",
+    "TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN": "app:run_on_cloud_dialog_shown",
+    "TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED": "app:run_on_cloud_check_failed",
+    "TelemetryEvents.RUN_ON_CLOUD_SAVE_FIRST_BLOCKED": "app:run_on_cloud_save_first_blocked",
+    "TelemetryEvents.LOCAL_MCP_EXPOSED": "app:local_mcp_exposed",
+    "TelemetryEvents.LOCAL_MCP_OPENED": "app:local_mcp_opened",
+    "TelemetryEvents.LOCAL_MCP_PATH_SELECTED": "app:local_mcp_path_selected",
+    "TelemetryEvents.LOCAL_MCP_CONNECTED": "app:local_mcp_connected",
+    "TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_OPENED": "platform:editor_deploy_opened",
+    "TelemetryEvents.CUSTOM_DEPLOYMENT_CREATE_CLICKED": "platform:deployment_create_clicked",
+    "TelemetryEvents.CUSTOM_DEPLOYMENT_LINK_CLICKED": "platform:deployment_link_clicked",
+    "TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_SHOWN": "platform:editor_build_offer_shown",
+    "TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_CLICKED": "platform:editor_build_offer_clicked",
+    "TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED": "platform:editor_deployment_switch_clicked",
+    "TelemetryEvents.WORKSPACE_SCOPE_MISMATCH": "workspace_scope_mismatch",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.entered": "billing.checkout.entered",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.preview_ready": "billing.checkout.preview_ready",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.preview_failed": "billing.checkout.preview_failed",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.payment_element_ready": "billing.checkout.payment_element_ready",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.payment_element_failed": "billing.checkout.payment_element_failed",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.payment_submit_attempted": "billing.checkout.payment_submit_attempted",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.payment_submit_failed": "billing.checkout.payment_submit_failed",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.method_selected": "billing.checkout.method_selected",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.promo": "billing.checkout.promo",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.pay_blocked": "billing.checkout.pay_blocked",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.submitted": "billing.checkout.submitted",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.operation_linked": "billing.checkout.operation_linked",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.abandoned": "billing.checkout.abandoned",
+    "CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE.ended": "billing.checkout.ended",
+    "SESSION_TELEMETRY_EVENT.refreshSucceeded": "auth.unified.refresh.succeeded",
+    "SESSION_TELEMETRY_EVENT.refreshFailed": "auth.unified.refresh.failed",
+    "SESSION_TELEMETRY_EVENT.bootstrap": "session_bootstrap",
+    "SESSION_TELEMETRY_EVENT.signedOutRemotely": "session_signed_out_remotely",
+    "BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeRequired": "billing.checkout.challenge_required",
+    "BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeCompleted": "billing.checkout.challenge_completed",
+    "BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeFailed": "billing.checkout.challenge_failed",
+    "BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.redirectStarted": "billing.checkout.redirect_started",
+    "BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.returned": "billing.checkout.returned",
+    "BILLING_WEB_TEMPLATE_EVENTS.webEntryReceived": "billing.web_entry.received",
+    "BILLING_WEB_TEMPLATE_EVENTS.webEntryRejected": "billing.web_entry.rejected",
+    "BILLING_WEB_TEMPLATE_EVENTS.webEntryBounced": "billing.web_entry.bounced",
+    "BILLING_WEB_TEMPLATE_EVENTS.webReturnClicked": "billing.web_return.clicked",
+    "BILLING_WEB_TEMPLATE_EVENTS.webSessionSigninRequired": "billing.web_session.signin_required",
+    "BILLING_WEB_TEMPLATE_EVENTS.webSessionEstablished": "billing.web_session.established",
+    "BILLING_WEB_TEMPLATE_EVENTS.webSessionFailed": "billing.web_session.failed"
+  },
+  "exceptions": {
+    "app:agent_credit_transition_notice": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_credit_usage_exposure": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_error": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_free_use_exposure": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_free_use_notice": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_graph_projection": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_message_feedback": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_onboarding_step": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_run_approval_recovery_outcome": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:agent_target_unavailable": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:bootstrap_complete": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:fetch_status_retry": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:fetch_timeout": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:link_dedup_drop": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:named_values_shadow_diff_mismatch": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:named_values_shadow_diff_summary": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:node_added_to_workflow": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:node_search": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:page_view": {
+      "owner": "@christian-byrne",
+      "reason": "Agent and diagnostics names; live insights and alerts select them",
+      "sunset": "2027-06-05"
+    },
+    "app:prompt_editor_exposure": {
+      "owner": "@shrimbly",
+      "reason": "Experiment exposure event; the running A/B analysis selects it",
+      "sunset": "2027-06-05"
+    },
+    "app:run_button_click": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:search_query": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:share_flow": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:shell_layout": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:tab_count_tracking": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "app:user_logged_in": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "auth.unified.refresh.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "auth.unified.refresh.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "auth.unified.request_retry.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "auth.unified.request_retry.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "begin_checkout": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "billing.auto_top_up_card.viewed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.auto_top_up_offer.declined": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.auto_top_up_offer.viewed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.budget_check_unavailable.retried": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.budget_check_unavailable.viewed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.budget_refusal.other_budgets_expanded": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.budget_refusal.viewed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.cancel.abandoned": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.cancel.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.cancel.intent": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.capability_read.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.abandoned": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.challenge_completed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.challenge_failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.challenge_required": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.ended": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.entered": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.method_selected": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.operation_linked": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.pay_blocked": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.payment_element_failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.payment_element_ready": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.payment_submit_attempted": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.payment_submit_failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.preview_failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.preview_ready": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.promo": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.redirect_started": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.returned": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.checkout.submitted": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.downgrade_to_personal.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.downgrade_to_personal.started": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.downgrade_to_personal.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.entry.add_credits_clicked": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.entry.paywall_shown": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.entry.pricing_link_refused": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.held_jobs.cancelled": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.held_jobs.dismissed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.held_jobs.resumed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.held_jobs.tab_opened": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.held_jobs.viewed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.local_handoff.launched": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.operation.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.operation.started": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.operation.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.operation.timeout": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.platform_handoff.opened": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.portal.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.portal.opened": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.portal.returned": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.resubscribe.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.resubscribe.started": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.resubscribe.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.checkout_received": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.intent": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.request_sent": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.started": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.subscription_checkout.timeout": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.topup.checkout_received": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.topup.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.topup.intent": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.topup.request_sent": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.topup.started": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.topup.succeeded": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_entry.bounced": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_entry.received": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_entry.rejected": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_handoff.opened": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_return.clicked": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_session.established": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_session.failed": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "billing.web_session.signin_required": {
+      "owner": "@dante01yoon",
+      "reason": "Shared billing.<object>.<verb> family from account-core; billing dashboards and the cloud billing pipeline select these names",
+      "sunset": "2027-06-05"
+    },
+    "execution_error": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "execution_start": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "execution_success": {
+      "owner": "@robinjhuang",
+      "reason": "Early core app event; product dashboards select it",
+      "sunset": "2027-06-05"
+    },
+    "session_bootstrap": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "session_signed_out_remotely": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    },
+    "workspace_scope_mismatch": {
+      "owner": "@dante01yoon",
+      "reason": "Account and session reliability names; Datadog and PostHog insights select them",
+      "sunset": "2027-06-05"
+    }
+  }
+}
