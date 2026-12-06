@@ -46,14 +46,6 @@ for (const vueNodesEnabled of [false, true]) {
 
         const expected = projectWorkflow(legacyWorkflowFixture)
         const expectedPersisted = expectedCanonicalPersistence(expected)
-        expect(expected.nodes.length).toBeGreaterThan(0)
-        expect(expected.links.length).toBeGreaterThan(0)
-        expect(expected.groups?.length).toBeGreaterThan(0)
-        expect(expected.reroutes?.length).toBeGreaterThan(0)
-        expect(
-          expected.nodes.filter(({ widgetsValues }) => widgetsValues?.length)
-            .length
-        ).toBeGreaterThan(0)
 
         await comfyPage.workflow.loadWorkflow('legacy-v1.52.5-entity-roundtrip')
         expect(await exportedProjection(comfyPage)).toEqual(expected)

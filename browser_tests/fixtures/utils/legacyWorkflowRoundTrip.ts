@@ -91,8 +91,8 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
       mode: node.mode,
       flags: node.flags,
       properties: node.properties,
-      widgetsValues: node.widgets_values,
-      widgetsValuesNamed: node.widgets_values_named,
+      widgets_values: node.widgets_values,
+      widgets_values_named: node.widgets_values_named,
       inputs: Object.fromEntries(
         (node.inputs ?? []).map(
           ({ name, type, link, widget }, index, inputs) => {
@@ -104,11 +104,11 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
         )
       ),
       outputs: node.outputs?.map(
-        ({ name, type, links, slot_index: slotIndex }) => ({
+        ({ name, type, links, slot_index }) => ({
           name,
           type,
           links,
-          slotIndex
+          slot_index
         })
       )
     })),
