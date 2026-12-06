@@ -28,6 +28,7 @@ import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { ErrorCardData, ErrorGroup, ErrorItem } from './types'
+import { t } from '@/i18n'
 import { shouldRenderExecutionItemList } from './executionItemList'
 import { someNodeTypeInSelection } from './selectionEmphasis'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -122,6 +123,11 @@ function resolveNodeInfo(nodeId: NodeExecutionId) {
     }),
     graphNodeId: graphNode ? String(graphNode.id) : undefined
   }
+}
+
+function resolveNodeType(nodeId: NodeExecutionId): string | undefined {
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph ? getNodeByExecutionId(rootGraph, nodeId)?.type : undefined
 }
 
 function nodeIdsOf(nodeTypes: readonly MissingNodeType[]): string[] {
@@ -356,7 +362,10 @@ export function useErrorGroups(
     const map = new Map<string, LGraphNode>()
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return map
-    for (const execId of executionErrorStore.allErrorExecutionIds) {
+    for (const execId of [
+      ...executionErrorStore.allErrorExecutionIds,
+      ...Object.keys(executionErrorStore.lastNodeWarnings ?? {})
+    ]) {
       const node = getNodeByExecutionId(rootGraph, execId)
       if (node) map.set(execId, node)
     }
@@ -793,6 +802,33 @@ export function useErrorGroups(
     )
   })
 
+  function buildNodeWarningGroups(filterBySelection = false): ErrorGroup[] {
+    const cards = Object.entries(executionErrorStore.lastNodeWarnings ?? {})
+      .flatMap(([rawNodeId, messages]) => {
+        const nodeId = tryNormalizeNodeExecutionId(rawNodeId)
+        if (!nodeId) return []
+        if (filterBySelection && !isErrorInSelection(nodeId)) return []
+        const classType = resolveNodeType(nodeId) ?? rawNodeId
+        const card = createErrorCard(nodeId, classType, 'warning')
+        return [{ ...card, errors: messages.map((message) => ({ message })) }]
+      })
+      .sort(compareNodeId)
+    if (!cards.length) return []
+    return [
+      {
+        type: 'execution' as const,
+        severity: 'warning' as const,
+        groupKey: 'execution:node_warning',
+        displayTitle: t('rightSidePanel.nodeWarningsTitle', cards.length),
+        displayMessage: t('rightSidePanel.warningsFromRun'),
+        count: cards.length,
+        cards,
+        priority: 4,
+        blockedLastRun: false
+      }
+    ]
+  }
+
   function buildMissingModelGroups(blockedLastRun: boolean): ErrorGroup[] {
     if (!missingModelGroups.value.length) return []
     const count = countMissingModels(missingModelGroups.value)
@@ -967,7 +1003,8 @@ export function useErrorGroups(
       ...toSortedGroups(groupsMap),
       ...buildMissingNodeGroups(promptErrorAbsorbed),
       ...buildMissingModelGroups(blockedMissingGroups.has('missing_model')),
-      ...buildMissingMediaGroups(blockedMissingGroups.has('missing_media'))
+      ...buildMissingMediaGroups(blockedMissingGroups.has('missing_media')),
+      ...buildNodeWarningGroups()
     ]
   })
 
@@ -985,16 +1022,14 @@ export function useErrorGroups(
     void processNodeErrors(groupsMap, true)
     processExecutionError(groupsMap, true)
 
-    // Selection groups drive emphasis only; blockedLastRun cannot be computed
-    // selection-accurately here (absorption is a graph-wide fact), so it is
-    // uniformly false rather than a graph-wide flag masquerading as scoped.
     return [
       ...toSortedGroups(groupsMap),
       ...buildMissingNodeGroups(false, (nodeTypes) =>
         someNodeTypeInSelection(nodeTypes, selectionMatchedAssetNodeIds.value)
       ),
       ...buildMissingModelGroupsForSelection(false),
-      ...buildMissingMediaGroupsForSelection(false)
+      ...buildMissingMediaGroupsForSelection(false),
+      ...buildNodeWarningGroups(true)
     ]
   })
 

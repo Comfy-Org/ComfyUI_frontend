@@ -6,6 +6,7 @@ export type AgentErrorCategory =
   | 'missing_node'
   | 'validation'
   | 'execution_failure'
+  | 'execution_warning'
   | 'search_no_results'
   | 'download_failure'
 

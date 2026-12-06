@@ -287,6 +287,55 @@ describe('PropertiesPanel errors tab icon', () => {
       'Blocking errors'
     )
   })
+
+  it('marks a node warning on the selected node as a warning', async () => {
+    const { executionId, executionErrorStore } = renderPanel('parameters')
+
+    executionErrorStore.recordNodeWarning(
+      'job-1',
+      executionId,
+      'Falling back to CPU'
+    )
+    executionErrorStore.showNodeWarningsOfJob(
+      'job-1',
+      executionErrorStore.captureRunErrorKey()
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
+    )
+  })
+
+  it('ignores setup items outside the selection when labelling a warning', async () => {
+    const { executionId, executionErrorStore } = renderPanel('parameters')
+
+    executionErrorStore.recordNodeWarning(
+      'job-1',
+      executionId,
+      'Falling back to CPU'
+    )
+    executionErrorStore.showNodeWarningsOfJob(
+      'job-1',
+      executionErrorStore.captureRunErrorKey()
+    )
+    useMissingModelStore().addMissingModels([
+      {
+        nodeId: '999',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        isAssetSupported: false,
+        name: 'missing.safetensors',
+        directory: 'checkpoints',
+        isMissing: true
+      }
+    ])
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
+    )
+  })
 })
 
 describe('PropertiesPanel prompt panel session', () => {

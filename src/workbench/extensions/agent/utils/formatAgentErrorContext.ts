@@ -12,6 +12,7 @@ const CATEGORY_LABELS: Record<AgentErrorCategory, string> = {
   missing_node: 'Missing node',
   validation: 'Validation error',
   execution_failure: 'Execution failure',
+  execution_warning: 'Execution warning',
   search_no_results: 'No search results',
   download_failure: 'Download failure'
 }
