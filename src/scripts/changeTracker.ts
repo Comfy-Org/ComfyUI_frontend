@@ -971,6 +971,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
     if (a === b) return true
+    // A state without a nodes array (truncated or hand-edited JSON) cannot
+    // equal another state.
+    if (!Array.isArray(a.nodes) || !Array.isArray(b.nodes)) return false
 
     // Compare nodes ignoring array position and execution order
     if (

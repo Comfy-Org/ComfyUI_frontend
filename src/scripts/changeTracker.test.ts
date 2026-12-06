@@ -2424,6 +2424,17 @@ describe('ChangeTracker', () => {
       }
     )
 
+    it('treats a state without a nodes array as not equal instead of throwing', () => {
+      const state = createState(1)
+      // Truncated JSON can arrive without a nodes array at runtime.
+      const withoutNodes = Object.assign(structuredClone(state), {
+        nodes: undefined as never
+      })
+
+      expect(ChangeTracker.graphEqual(state, withoutNodes)).toBe(false)
+      expect(ChangeTracker.graphEqual(withoutNodes, state)).toBe(false)
+    })
+
     it('does not report when both states are present', () => {
       const state = createState(1)
 
