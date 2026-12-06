@@ -207,7 +207,7 @@ import {
 } from './composables/agent/useAgentChatDrafts'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
 import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
-import { ensureSignedIn, hasAgentCredential } from './services/agent/agentAuth'
+import { ensureSignedIn, hasAgentCredential } from '@/platform/auth/agentAuth'
 import type { DraftSnapshot } from './services/agent/agentRestClient'
 import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
 import {
