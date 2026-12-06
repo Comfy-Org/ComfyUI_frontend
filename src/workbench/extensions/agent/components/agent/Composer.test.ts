@@ -877,12 +877,13 @@ describe('Composer', () => {
     expect(emitted().stop).toBeUndefined()
   })
 
-  it('keeps a separate Stop beside Send while running with a draft, so the turn can still be interrupted', async () => {
+  it('keeps the same Stop control as a draft is typed during a turn', async () => {
     const { emitted } = mount({ streaming: true })
+    const stop = screen.getByRole('button', { name: 'Stop' })
     await userEvent.type(screen.getByRole('textbox'), 'stop')
 
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
-    const stop = screen.getByRole('button', { name: 'Stop' })
+    expect(screen.getByRole('button', { name: 'Stop' })).toBe(stop)
     await userEvent.click(stop)
 
     expect(emitted().stop).toEqual([['button']])

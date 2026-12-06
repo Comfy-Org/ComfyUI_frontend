@@ -8,10 +8,9 @@ import ComposerModelRunControl from './ComposerModelRunControl.vue'
 const {
   editing,
   showStop,
-  showSeparateStop = false,
+  hideSend,
+  stopDisabled,
   tooltip,
-  label,
-  shortcut,
   blockedReason,
   ariaDisabled,
   cancelEditDisabled,
@@ -19,10 +18,9 @@ const {
 } = defineProps<{
   editing: boolean
   showStop: boolean
-  showSeparateStop?: boolean
+  hideSend: boolean
+  stopDisabled: boolean
   tooltip: string
-  label: string
-  shortcut?: string
   blockedReason?: string
   ariaDisabled?: boolean
   cancelEditDisabled?: boolean
@@ -53,37 +51,34 @@ const { t } = useI18n()
       {{ t('agent.queue.cancelEdit') }}
     </Button>
     <Button
-      v-if="showSeparateStop"
-      :tooltip="t('agent.stop')"
-      type="button"
-      variant="secondary"
-      size="icon"
-      :aria-label="t('agent.stop')"
-      @click="emit('stop')"
-    >
-      <i-lucide:square class="size-4" />
-      <template #tooltip>
-        {{ t('agent.stop') }}
-        <span class="ml-1 opacity-50">{{ t('agent.stopShortcut') }}</span>
-      </template>
-    </Button>
-    <Button
+      v-if="!hideSend"
       :tooltip
       type="button"
-      :variant="showStop ? 'secondary' : 'inverted'"
+      variant="inverted"
       size="icon"
-      :aria-label="label"
+      :aria-label="t('agent.send')"
       :aria-disabled="ariaDisabled"
       :aria-description="blockedReason"
       :disabled
       class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-foreground"
       @click="emit('primary')"
     >
-      <i-lucide:square v-if="showStop" class="size-4" />
-      <i-lucide:arrow-up v-else class="size-4" />
+      <i-lucide:arrow-up class="size-4" />
+    </Button>
+    <Button
+      v-if="showStop"
+      :tooltip="t('agent.stop')"
+      type="button"
+      variant="secondary"
+      size="icon"
+      :aria-label="t('agent.stop')"
+      :disabled="stopDisabled"
+      @click="emit('stop')"
+    >
+      <i-lucide:square class="size-4" />
       <template #tooltip>
-        {{ tooltip }}
-        <span v-if="shortcut" class="ml-1 opacity-50">{{ shortcut }}</span>
+        {{ t('agent.stop') }}
+        <span class="ml-1 opacity-50">{{ t('agent.stopShortcut') }}</span>
       </template>
     </Button>
   </div>
