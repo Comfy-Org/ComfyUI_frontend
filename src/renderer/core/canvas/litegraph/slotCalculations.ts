@@ -19,6 +19,7 @@ import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
+import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import type { PxThemeToken } from '@comfyorg/theme-core/themePresetSchema'
@@ -228,10 +229,12 @@ function getDerivedSlotAnchor(
   isInput: boolean
 ): LayoutPoint | undefined {
   if (node.flags.collapsed)
-    return {
-      x: isInput ? 0 : node.renderingSize[0],
-      y: headerHeight() / 2 - litegraph().NODE_TITLE_HEIGHT
-    }
+    return titleEdgeSlotAnchor({
+      direction: isInput ? 'input' : 'output',
+      width: node.renderingSize[0],
+      headerHeight: headerHeight(),
+      titleHeight: litegraph().NODE_TITLE_HEIGHT
+    })
   if (!node.graph) return undefined
   return layoutStore.derivedSlotAnchorOf(
     node.graph.rootGraph.id,

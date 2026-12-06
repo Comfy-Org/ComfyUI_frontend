@@ -296,6 +296,10 @@
     "name": "Show experimental nodes in search",
     "tooltip": "Experimental nodes are marked as such in the UI and may be subject to significant changes or removal in future versions. Use with caution in production workflows"
   },
+  "Comfy_Node_SlotCompaction": {
+    "name": "Allow compacting node slots",
+    "tooltip": "Adds a node menu option that bundles a node's slots into its title bar while it stays expanded. While a link is dragged onto a compacted node, its compatible slots open over the node body."
+  },
   "Comfy_Node_SnapHighlightsNode": {
     "name": "Snap highlights node",
     "tooltip": "When dragging a link over a node with viable input slot, highlight the node"

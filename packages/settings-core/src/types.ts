@@ -195,6 +195,7 @@ export type Settings = {
   'Comfy.RightSidePanel.IsOpen': boolean
   'Comfy.RightSidePanel.ShowErrorsTab': boolean
   'Comfy.Node.AlwaysShowAdvancedWidgets': boolean
+  'Comfy.Node.SlotCompaction': boolean
   'LiteGraph.Group.SelectChildrenOnClick': boolean
 }
 
