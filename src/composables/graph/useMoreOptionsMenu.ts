@@ -2,17 +2,19 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import {
-  getSlotLinksToHide,
-  hideLinks
-} from '@/lib/litegraph/src/canvas/linkVisibility'
+  canHoldOutputName,
+  convertOutputsToNamedLinks
+} from '@/core/graph/namedOutputs/namedOutputs'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { useDialogService } from '@/services/dialogService'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
   LGraphGroup,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
-import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -24,7 +26,6 @@ import { getNodeMenuCallbackId } from '@/lib/litegraph/src/types/nodeMenu'
 import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
@@ -147,35 +148,29 @@ export function useMoreOptionsMenu() {
     optionsVersion.value++
   }
 
-  function slotLinksToHide(context: NodeOptionsContext | undefined) {
+  function getSlotLinkSection(
+    context: NodeOptionsContext | undefined
+  ): MenuOption[] {
     const slot = context?.slot
     const graph = canvasStore.currentGraph
-    if (!slot || graph?.id !== slot.graphId) return
+    const canvas = canvasStore.canvas
+    if (!slot || !canvas || graph?.id !== slot.graphId) return []
     const node = graph.getNodeById(context.nodeId)
-    if (!node) return
-    const scope = graphScopeOf(graph)
-    const toHide = getSlotLinksToHide(
-      scope,
-      slot.direction,
-      slotLinkIds(graph, node.id, slot.direction, slot.index)
-    )
-    return toHide && { ...toHide, scope }
-  }
-
-  function getHideSlotLinksOption(
-    context: NodeOptionsContext | undefined
-  ): MenuOption | undefined {
-    const toHide = slotLinksToHide(context)
-    if (!toHide) return
-    return {
-      id: 'hideSlotLinks',
-      label: toHide.label,
-      action: () => {
-        const current = slotLinksToHide(context)
-        const canvas = canvasStore.canvas
-        if (current && canvas) hideLinks(canvas, current.scope, current.linkIds)
+    if (!node) return []
+    return getSlotLinkOptions(
+      canvas,
+      graph,
+      { node, slot: slot.index, direction: slot.direction },
+      {
+        promptName: (current) =>
+          useDialogService().prompt({
+            title: t('contextMenu.Name Output'),
+            message: t('g.enterNewName'),
+            defaultValue: current
+          }),
+        goTo: useLinkDestinationNavigation().goToSocketLinkDestination
       }
-    }
+    )
   }
 
   const menuOptions = computed((): MenuOption[] => {
@@ -228,6 +223,26 @@ export function useMoreOptionsMenu() {
         hasMultipleSelection: hasMultipleNodes.value
       })
     )
+    const { canvas } = canvasStore
+    const graph = canvasStore.currentGraph
+    if (
+      !groupContext &&
+      canvas &&
+      graph &&
+      selectedNodes.value.some(
+        (selected) =>
+          canHoldOutputName(selected) &&
+          selected.outputs.some((output) => output.links?.length)
+      )
+    ) {
+      options.push({
+        id: 'convertToNamedLinks',
+        label: t('contextMenu.Convert to Named Links'),
+        icon: 'icon-[lucide--tag]',
+        action: () =>
+          convertOutputsToNamedLinks(canvas, graph, selectedNodes.value)
+      })
+    }
     if (hasMultipleNodes.value) {
       options.push(...getMultipleNodesOptions())
       options.push(...getAlignmentOptions(node))
@@ -316,8 +331,7 @@ export function useMoreOptionsMenu() {
       options.push(...widgetOptions)
     }
 
-    const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
-    if (hideSlotLinks) options.push(hideSlotLinks)
+    options.push(...getSlotLinkSection(invocationContext.value))
 
     options.push(
       getDeleteOption(

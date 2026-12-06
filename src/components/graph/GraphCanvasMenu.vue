@@ -67,6 +67,21 @@
         >
           <i class="icon-[lucide--route-off]" aria-hidden="true" />
         </Button>
+
+        <Button
+          :tooltip="hiddenLinksRevealLabel"
+          variant="textonly"
+          :class="
+            cn('size-8 p-0', hiddenLinksRevealed && 'not-active:bg-muted')
+          "
+          :aria-label="hiddenLinksRevealLabel"
+          :aria-pressed="hiddenLinksRevealed"
+          :disabled="linkHidden"
+          data-testid="toggle-hidden-links-reveal-button"
+          @click="commandStore.execute('Comfy.Canvas.ToggleHiddenLinksReveal')"
+        >
+          <i class="icon-[lucide--scan-eye]" aria-hidden="true" />
+        </Button>
       </div>
     </div>
     <ZoomControlsModal :visible="isModalVisible" @close="hideModal" />
@@ -129,6 +144,14 @@ const minimapLabel = computed(() => {
   const shortcut = minimapCommandText.value
   return shortcut ? `${label} (${shortcut})` : label
 })
+const hiddenLinksRevealed = computed(() =>
+  settingStore.get('Comfy.Canvas.RevealHiddenLinks')
+)
+const hiddenLinksRevealLabel = computed(() =>
+  hiddenLinksRevealed.value
+    ? t('graphCanvasMenu.stopShowingHiddenLinks')
+    : t('graphCanvasMenu.showHiddenLinks')
+)
 const linkVisibilityLabel = computed(() =>
   linkHidden.value
     ? t('graphCanvasMenu.showLinks')

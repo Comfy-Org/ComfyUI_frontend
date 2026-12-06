@@ -24,6 +24,7 @@ import {
   clearRootLinkHideTransitions,
   startLinkHideTransitions
 } from '@/lib/litegraph/src/canvas/linkHideTransition'
+import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -1235,12 +1236,17 @@ describe('drawConnections hidden links', () => {
         links.push(link)
       }
       const scope = graphScopeOf(graph)
-      links.forEach((link, index) =>
-        useLinkPresentationStore().patch(scope, link.id, {
-          hidden: hidden[index],
-          label: `link ${index}`
-        })
-      )
+      links.forEach((link, index) => {
+        const label = `link ${index}`
+        if (hidden[index]) {
+          useLinkPresentationStore().patch(scope, link.id, { hidden: true })
+          renameNamedLinks(canvas, graph, [link.id], label)
+        } else
+          useLinkPresentationStore().patch(scope, link.id, {
+            hidden: false,
+            label
+          })
+      })
       setRevealedLinks(
         scope.rootGraphId,
         links.map((link) => link.id),

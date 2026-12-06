@@ -381,6 +381,7 @@ const zExtra = z
         zComfyLinkPresentation
       )
       .optional(),
+    outputNamesVersion: z.number().int().optional(),
     reroutes: z.array(zReroute).optional(),
     workflowRendererVersion: zRendererType.optional(),
     BlueprintDescription: z.string().optional(),

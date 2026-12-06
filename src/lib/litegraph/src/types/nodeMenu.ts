@@ -1,5 +1,17 @@
 export const NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks'],
+  slot: [
+    'goToSetter',
+    'goToGetters',
+    'goToLinkedNode',
+    'hideSlotLinks',
+    'showSlotLinks',
+    'disconnectSlotLinks',
+    'nameOutput',
+    'connectNamedOutput',
+    'connectToInput',
+    'makeSetter',
+    'removeOutputName'
+  ],
   media: [
     'openImage',
     'maskEditor',
@@ -22,6 +34,7 @@ export const NODE_MENU_SECTIONS = {
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'frameNodes',
     'align',
     'distribute',

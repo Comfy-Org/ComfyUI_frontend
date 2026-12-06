@@ -115,6 +115,7 @@ export type Settings = {
   'Comfy.Extension.SeenAgentExtensions': Array<string>
   'Comfy.Extension.DisabledPacks': Array<string>
   'Comfy.LinkRenderMode': number
+  'Comfy.Canvas.RevealHiddenLinks': boolean
   'Comfy.Node.AutoSnapLinkToSlot': boolean
   'Comfy.Node.SnapHighlightsNode': boolean
   'Comfy.Server.ServerConfigValues': Record<string, ServerConfigValue>

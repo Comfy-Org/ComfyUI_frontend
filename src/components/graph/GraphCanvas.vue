@@ -197,6 +197,9 @@ import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/w
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -567,6 +570,23 @@ watch(
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
     await useWorkflowService().reloadCurrentWorkflow()
   }
+)
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+watch(
+  () => canvasStore.canvas,
+  (canvas) => {
+    if (!canvas) return
+    setSlotMenuSource(canvas, (graph, target, event) =>
+      getSlotLinkCanvasMenu(
+        canvas,
+        graph,
+        target,
+        event,
+        goToSocketLinkDestination
+      )
+    )
+  },
+  { immediate: true }
 )
 useEventListener(
   () => canvasStore.canvas?.canvas,

@@ -31,7 +31,10 @@ import {
   LiteGraph,
   Reroute
 } from '@/lib/litegraph/src/litegraph'
-import { getSelectedLinkIds } from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSelectedLinkIds,
+  getSelectedSocket
+} from '@/lib/litegraph/src/canvas/linkSelection'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
@@ -890,15 +893,21 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(getSelectedLinkIds(graph)).toEqual([])
     })
 
-    it('clicking a slot without links keeps the canvas selection', () => {
+    it('clicking a slot without links selects that slot in place of the canvas selection', () => {
       a.addOutput('out', '*')
       a.updateArea()
       canvas.selectItems([b])
 
       gesture.click(a.getOutputPos(0))
 
+      expect(getSelectedSocket(graph)).toEqual({
+        nodeId: a.id,
+        node: a,
+        slot: 0,
+        direction: 'output'
+      })
       expect(getSelectedLinkIds(graph)).toEqual([])
-      expect(selectedTitles(canvas)).toEqual(['B'])
+      expect(selectedTitles(canvas)).toEqual([])
     })
   })
 
