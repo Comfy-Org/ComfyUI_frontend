@@ -4332,60 +4332,26 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     })
 
-    it('reopens the card when the server refuses the replacement with an error', async () => {
+    it('keeps the card dismissed and offers no Retry after a gateway error over it', async () => {
       const { session, rest } = await parkedOnApproval({
         postMessage: refusedSend(
-          new AgentApiError('bad gateway', 502, {
-            error: 'failed to inspect attached workflow'
-          })
-        ),
-        getMessages: waitingTurn('turn-1:call-1')
-      })
-
-      expect(await sendOverCard(session, 'actually, do this instead')).toBe(
-        false
-      )
-
-      expect(rest.getMessages).toHaveBeenCalled()
-      expect(runCard()).toBeDefined()
-      expect(runCard()).not.toMatchObject({ dismissed: true })
-      expect(useAgentConversationStore().activeTurnId).toBe('msg-1')
-      expect(rest.cancelMessage).not.toHaveBeenCalled()
-      expect(lastFailure(session)).toMatchObject({
-        message: 'Message failed to send: bad gateway'
-      })
-      expect(lastFailure(session)?.uncertain).toBeFalsy()
-      expect(lastFailure(session)?.retryable).not.toBe(false)
-    })
-
-    it('keeps the card dismissed when the reload after a server error fails', async () => {
-      const { session } = await parkedOnApproval({
-        postMessage: refusedSend(
           new AgentApiError('Bad Gateway', 502, { error: 'Bad Gateway' })
-        ),
-        getMessages: failedReload()
+        )
       })
+      const loadsBefore = vi.mocked(rest.getMessages).mock.calls.length
 
       expect(await sendOverCard(session, 'actually, do this instead')).toBe(
         false
       )
 
+      expect(vi.mocked(rest.getMessages).mock.calls).toHaveLength(loadsBefore)
       expect(runCard()).toMatchObject({ dismissed: true })
-      expect(lastNotice(session)).toBe(
-        'Could not confirm whether the server received your message. Check your chat before sending again.'
-      )
-      expect(lastFailure(session)?.retryable).toBe(false)
-      expect(session.notices.value).toEqual([])
-      expect(reportError).toHaveBeenCalledWith(
-        expect.any(TypeError),
-        expect.objectContaining({ errorType: 'agent_history_load_failed' })
-      )
-      expect(telemetry.trackAgentError).toHaveBeenCalledWith(
-        expect.objectContaining({
-          error_class: 'history_load_failed',
-          ui_treatment: 'inline_notice'
-        })
-      )
+      expect(lastFailure(session)).toMatchObject({
+        message:
+          'Could not confirm whether the server received your message. Check your chat before sending again.',
+        uncertain: true,
+        retryable: false
+      })
     })
 
     it('shows the error overlay when the reload after a turn-in-progress refusal fails', async () => {
@@ -4403,14 +4369,7 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
     })
 
-    it.for([
-      {
-        name: 'a server error',
-        refusal: () =>
-          new AgentApiError('Bad Gateway', 502, { error: 'Bad Gateway' })
-      },
-      { name: 'a turn in progress', refusal: turnInProgress }
-    ])(
+    it.for([{ name: 'a turn in progress', refusal: turnInProgress }])(
       'closes the chat when the reload after $name finds it deleted',
       async ({ refusal }) => {
         const { session } = await parkedOnApproval({
@@ -4427,133 +4386,6 @@ describe('useAgentSession (v1 composition root)', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
       }
     )
-
-    it.for([502, 500])(
-      'settles the send when the reload after a %i shows the agent took it',
-      async (status) => {
-        telemetry.trackAgentError.mockClear()
-        const { session } = await parkedOnApproval({
-          postMessage: refusedSend(
-            new AgentApiError('server error', status, { error: 'server error' })
-          ),
-          getMessages: vi.fn(async (): Promise<AgentMessages> => [
-            historyRow(1, 'user', 'turn-1', 'build it and run it'),
-            historyRow(2, 'assistant', 'turn-1', 'Stopped.', 'msg-1'),
-            historyRow(3, 'user', 'turn-2', 'actually, do this instead'),
-            pendingApprovalRow(4, 'turn-2', 'msg-2')
-          ])
-        })
-
-        expect(await sendOverCard(session, 'actually, do this instead')).toBe(
-          false
-        )
-
-        expect(lastNotice(session)).toBeUndefined()
-        expect(
-          session.entries.value.filter(
-            (entry) =>
-              entry.role === 'user' &&
-              entry.text === 'actually, do this instead'
-          )
-        ).toHaveLength(1)
-        expect(telemetry.trackAgentError).not.toHaveBeenCalledWith(
-          expect.objectContaining({ error_class: 'request_failed' })
-        )
-        expect(reportError).not.toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({ errorType: 'agent_send_message_failed' })
-        )
-      }
-    )
-
-    it('offers no Retry while the reload after a server error runs', async () => {
-      let answerReload = (_history: AgentMessages) => {}
-      const { session, rest } = await parkedOnApproval({
-        postMessage: refusedSend(
-          new AgentApiError('Internal Server Error', 500, {
-            error: 'Internal Server Error'
-          })
-        )
-      })
-      vi.mocked(rest.getMessages).mockImplementationOnce(
-        () =>
-          new Promise<AgentMessages>((resolve) => {
-            answerReload = resolve
-          })
-      )
-      const failure = () => {
-        const failed = session.entries.value.findLast(
-          (entry) => entry.role === 'user' && entry.pending?.status === 'failed'
-        )
-        return failed?.role === 'user' ? failed.pending?.failure : undefined
-      }
-
-      const sent = sendOverCard(session, 'actually, do this instead')
-      await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalled())
-      expect(failure()).toMatchObject({ retryable: false })
-      answerReload([
-        historyRow(1, 'user', 'turn-1', 'build it and run it'),
-        pendingApprovalRow(2, 'turn-1', 'msg-1', 'turn-1:call-1')
-      ])
-
-      expect(await sent).toBe(false)
-      expect(failure()).toMatchObject({
-        message: 'Message failed to send: Internal Server Error'
-      })
-      expect(failure()?.uncertain).toBeFalsy()
-      expect(failure()?.retryable).not.toBe(false)
-    })
-
-    it('keeps another chat reloading when a send it left gets a server error', async () => {
-      let refuseA = (_error: Error) => {}
-      let answerReloadB = (_history: AgentMessages) => {}
-      let reloadBStarted = false
-      const postMessage = firstAccepted()
-        .mockReturnValueOnce(
-          new Promise<AgentTurnAccepted>((_resolve, reject) => {
-            refuseA = reject
-          })
-        )
-        .mockResolvedValueOnce({ thread_id: 'th-2', message_id: 'msg-b' })
-        .mockRejectedValueOnce(
-          new AgentApiError('Bad Gateway', 502, { error: 'Bad Gateway' })
-        )
-      const { session, rest, emit } = await parkedOnApproval({ postMessage })
-      const sentA = sendOverCard(session, 'actually, do this instead')
-      await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
-      session.newChat()
-      await session.sendMessage('make a video')
-      emit(runApproval('msg-b', 'turn-b:call-1', 'th-2'))
-      vi.mocked(rest.getMessages).mockImplementationOnce(
-        () =>
-          new Promise<AgentMessages>((resolve) => {
-            reloadBStarted = true
-            answerReloadB = resolve
-          })
-      )
-
-      const sentB = sendOverCard(session, 'use the other clip')
-      await vi.waitFor(() => expect(reloadBStarted).toBe(true))
-      refuseA(new AgentApiError('Bad Gateway', 502, { error: 'Bad Gateway' }))
-      expect(await sentA).toBe(false)
-      answerReloadB(
-        [
-          historyRow(1, 'user', 'turn-b', 'make a video'),
-          historyRow(2, 'assistant', 'turn-b', 'Stopped.', 'msg-b'),
-          historyRow(3, 'user', 'turn-b2', 'use the other clip'),
-          pendingApprovalRow(4, 'turn-b2', 'msg-b2')
-        ].map((row) => ({ ...row, thread_id: 'th-2' }))
-      )
-
-      expect(await sentB).toBe(false)
-      expect(lastNotice(session)).toBeUndefined()
-      expect(
-        session.entries.value.filter(
-          (entry) =>
-            entry.role === 'user' && entry.text === 'use the other clip'
-        )
-      ).toHaveLength(1)
-    })
 
     it.for([
       {

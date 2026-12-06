@@ -648,18 +648,6 @@ function keepsSendOverCardsOff(
   )
 }
 
-function serverRefusedSendOverCard(
-  error: unknown,
-  dismissedAskIds: string[]
-): error is AgentApiError {
-  return (
-    dismissedAskIds.length > 0 &&
-    error instanceof AgentApiError &&
-    error.status >= 500 &&
-    !refusedBeforeAcceptance(error)
-  )
-}
-
 function parseTurnInProgress(error: unknown) {
   if (!(error instanceof AgentApiError) || error.status !== 409)
     return undefined
@@ -2699,31 +2687,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (rememberedWorkflowId === sent.id) rememberedWorkflowId = null
   }
 
-  async function reloadRefusedThread(
-    threadAtSend: string,
-    generation: number,
-    failureNotice: 'error_overlay' | 'inline_notice' = 'error_overlay'
-  ): Promise<{ current: boolean; loaded: boolean }> {
-    const reloadGeneration = ++refusedTurnReattachGeneration
-    const isCurrentReload = () =>
-      reloadGeneration === refusedTurnReattachGeneration &&
-      generation === loadGeneration &&
-      ownedGeneration === sessionGeneration &&
-      conversationStore.threadId === threadAtSend
-    const loaded = await Promise.race([
-      hydrateFromServer(threadAtSend, isCurrentReload, { failureNotice }),
-      new Promise<false>((resolve) =>
-        setTimeout(() => resolve(false), RECONCILE_TIMEOUT_MS)
-      )
-    ])
-    const current = isCurrentReload()
-    if (reloadGeneration === refusedTurnReattachGeneration) {
-      refusedTurnReattachGeneration++
-      hydrationRevision.value += 1
-    }
-    return { current, loaded: loaded && current }
-  }
-
   async function reattachRefusedTurn(
     error: unknown,
     threadAtSend: string,
@@ -2732,17 +2695,30 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const conflict = parseTurnInProgress(error)
     if (conflict === undefined || threadAtSend === 'new')
       return { reattached: false, loaded: false, current: false }
-    const { current, loaded } = await reloadRefusedThread(
-      threadAtSend,
-      generation
-    )
+    const reattachGeneration = ++refusedTurnReattachGeneration
+    const isCurrentReattachment = () =>
+      reattachGeneration === refusedTurnReattachGeneration &&
+      generation === loadGeneration &&
+      ownedGeneration === sessionGeneration &&
+      conversationStore.threadId === threadAtSend
+    const loaded = await Promise.race([
+      hydrateFromServer(threadAtSend, isCurrentReattachment),
+      new Promise<false>((resolve) =>
+        setTimeout(() => resolve(false), RECONCILE_TIMEOUT_MS)
+      )
+    ])
+    const current = isCurrentReattachment()
     const activeTurnId = conversationStore.activeTurnId
     const reattached =
       current &&
       activeTurnId !== null &&
       (conflict.active_message_id === undefined ||
         activeTurnId === conflict.active_message_id)
-    return { reattached, loaded, current }
+    if (reattachGeneration === refusedTurnReattachGeneration) {
+      refusedTurnReattachGeneration++
+      hydrationRevision.value += 1
+    }
+    return { reattached, loaded: loaded && current, current }
   }
 
   function isServer404DeletedSend(
@@ -2841,47 +2817,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return { reattached }
   }
 
-  async function settleRefusedSend({
-    sendId,
-    origin,
-    error,
-    threadAtSend,
-    generation,
-    dismissedAskIds
-  }: {
-    sendId: string
-    origin: PendingSendOrigin
-    error: unknown
-    threadAtSend: string
-    generation: number
-    dismissedAskIds: string[]
-  }): Promise<boolean> {
-    let failure = classifySendFailure(error)
-    if (
-      serverRefusedSendOverCard(error, dismissedAskIds) &&
-      conversationStore.threadId === threadAtSend
-    ) {
-      recordFailedPendingSend(sendId, origin, {
-        ...failure,
-        uncertain: true,
-        retryable: false
-      })
-      const { loaded } = await reloadRefusedThread(
-        threadAtSend,
-        generation,
-        'inline_notice'
-      )
-      if (conversationStore.getPendingSend(sendId) === undefined) return true
-      if (loaded && failure.uncertain)
-        failure = {
-          kind: 'request',
-          message: `${i18n.global.t('agent.sendFailed')}: ${error.message}`
-        }
-    }
-    recordFailedPendingSend(sendId, origin, failure)
-    return false
-  }
-
   async function recoverFailedSend({
     sendId,
     origin,
@@ -2903,7 +2838,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }): Promise<false> {
     releaseDisownedWorkflow(sentContext, error)
     let conflict: { reattached: boolean } | null = null
-    let settled = false
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
     } else {
@@ -2918,16 +2852,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         dismissedAskIds
       })
       if (conflict === null)
-        settled = await settleRefusedSend({
-          sendId,
-          origin,
-          error,
-          threadAtSend,
-          generation,
-          dismissedAskIds
-        })
+        recordFailedPendingSend(sendId, origin, classifySendFailure(error))
     }
-    if (!settled) reportRejectedSend(error, accepted, conflict?.reattached)
+    reportRejectedSend(error, accepted, conflict?.reattached)
     return false
   }
 
