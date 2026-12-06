@@ -89,12 +89,7 @@ export function useComboOptions(
       summary: summarizeFilename.value ? summarizeModelLabel(label) : label
     }
   })
-  const longestLabel = computed(() =>
-    normalized.value.reduce(
-      (longest, { label }) => (label.length > longest.length ? label : longest),
-      ''
-    )
-  )
+  const labels = computed(() => normalized.value.map(({ label }) => label))
   const scoped = computed(() => {
     const lock = config.lockedDirectory.value
     return lock
@@ -162,7 +157,7 @@ export function useComboOptions(
     hasFolders,
     isFilterable,
     selection,
-    longestLabel,
+    labels,
     isStepDisabled,
     stepOption,
     openingDirectory,
