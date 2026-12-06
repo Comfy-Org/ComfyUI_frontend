@@ -1,19 +1,63 @@
-import { render, screen, within } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
+import { defineComponent } from 'vue'
+
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import { i18n } from '@/i18n'
 
 import PromptCompositionPrototype from './PromptCompositionPrototype.vue'
 
-function renderPrototype(readOnly = false) {
-  render(PromptCompositionPrototype, {
-    props: { initialText: 'a ceramic cup', initialVariables: [], readOnly },
+const PrototypeWithProvider = defineComponent({
+  components: { TooltipProvider, PromptCompositionPrototype },
+  inheritAttrs: false,
+  template:
+    '<TooltipProvider><PromptCompositionPrototype v-bind="$attrs" /></TooltipProvider>'
+})
+
+function renderPrototype(initialText = 'a ceramic cup') {
+  render(PrototypeWithProvider, {
+    attrs: { initialText, initialVariables: [] },
     global: { plugins: [i18n] }
   })
 }
 
 describe('progressive prompt editor', () => {
+  it('clears a selection invalidated by undo', async () => {
+    renderPrototype('cup')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const editor = dialog.getByRole('textbox', { name: 'Prompt' })
+    await user.click(editor)
+    await user.keyboard('x')
+    assert.instanceOf(editor, HTMLTextAreaElement)
+    editor.setSelectionRange(3, 4)
+    await fireEvent.select(editor)
+    expect(dialog.getByRole('button', { name: 'Make variable' })).toBeEnabled()
+    await user.click(dialog.getByRole('button', { name: 'Undo' }))
+    expect(editor).toHaveValue('cup')
+    expect(dialog.getByRole('button', { name: 'Make variable' })).toBeDisabled()
+  })
+
+  it('does not bind an unresolved reference when creating a variable', async () => {
+    renderPrototype('cup [[variable_1]]')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const editor = dialog.getByRole('textbox', { name: 'Prompt' })
+    await user.click(editor)
+    assert.instanceOf(editor, HTMLTextAreaElement)
+    editor.setSelectionRange(0, 3)
+    await fireEvent.select(editor)
+    await user.click(dialog.getByRole('button', { name: 'Make variable' }))
+    expect(editor).toHaveValue('[[variable_2]] [[variable_1]]')
+    expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
+      'cup'
+    )
+  })
+
   it('reveals local controls after selection conversion and undoes it as one edit', async () => {
     renderPrototype()
     const user = userEvent.setup()
@@ -51,8 +95,8 @@ describe('progressive prompt editor', () => {
   })
 
   it('keeps syntax assistance opt-in and read-only text inspectable', async () => {
-    render(PromptCompositionPrototype, {
-      props: {
+    render(PrototypeWithProvider, {
+      attrs: {
         initialText: '<Picture 1> <Video 1> <Audio 1>',
         initialVariables: [],
         readOnly: true
@@ -65,8 +109,9 @@ describe('progressive prompt editor', () => {
     expect(dialog.queryByText('Image syntax')).not.toBeInTheDocument()
     await user.click(dialog.getByText('Syntax options'))
     await user.click(dialog.getByRole('checkbox'))
-    for (const type of ['Image', 'Video', 'Audio'])
-      expect(dialog.getByText(`${type} syntax`)).toBeVisible()
+    expect(dialog.getByText('Image syntax')).toBeVisible()
+    expect(dialog.getByText('Video syntax')).toBeVisible()
+    expect(dialog.getByText('Audio syntax')).toBeVisible()
     expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveAttribute(
       'readonly'
     )

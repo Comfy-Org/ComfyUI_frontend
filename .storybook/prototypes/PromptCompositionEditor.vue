@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+
+import PromptLocalVariables from './PromptLocalVariables.vue'
+import PromptReferences from './PromptReferences.vue'
+import PromptSampleOutput from './PromptSampleOutput.vue'
+import type { PromptVariableSample } from './promptComposition'
+import { previewPromptSamples, promptReferences } from './promptComposition'
+
+const draft = defineModel<{ text: string; variables: PromptVariableSample[] }>({
+  required: true
+})
+const {
+  readOnly = false,
+  canUndo = false,
+  canRedo = false
+} = defineProps<{
+  readOnly?: boolean
+  canUndo?: boolean
+  canRedo?: boolean
+}>()
+const emit = defineEmits<{ undo: []; redo: [] }>()
+const { t } = useI18n()
+const id = useId()
+const editor = useTemplateRef('editor')
+const variableEditor = useTemplateRef('variableEditor')
+const mediaSyntax = ref(false)
+const syntaxCollapsed = ref(true)
+const previewCollapsed = ref(true)
+const selection = ref({ start: 0, end: 0 })
+const preview = computed(() =>
+  previewPromptSamples(draft.value.text, draft.value.variables)
+)
+
+watch(() => draft.value.text, rememberSelection, { flush: 'post' })
+
+function rememberSelection() {
+  const element: unknown = editor.value?.$el
+  if (element instanceof HTMLTextAreaElement)
+    selection.value = {
+      start: element.selectionStart,
+      end: element.selectionEnd
+    }
+}
+
+function updateText(value: string | number | undefined) {
+  if (readOnly) return
+  draft.value = { ...draft.value, text: String(value ?? '') }
+}
+
+async function insert(variableId: string) {
+  if (readOnly) return
+  const element: unknown = editor.value?.$el
+  if (!(element instanceof HTMLTextAreaElement)) return
+  const { start, end } = selection.value
+  const value = `[[${variableId}]]`
+  updateText(
+    draft.value.text.slice(0, start) + value + draft.value.text.slice(end)
+  )
+  await nextTick()
+  element.focus()
+  element.setSelectionRange(start + value.length, start + value.length)
+  rememberSelection()
+}
+
+async function makeVariable() {
+  if (readOnly || selection.value.start === selection.value.end) return
+  const { start, end } = selection.value
+  const usedIds = new Set([
+    ...draft.value.variables.map((variable) => variable.id),
+    ...promptReferences(draft.value.text, false).map(
+      (reference) => reference.variableId
+    )
+  ])
+  let number = 1
+  while (usedIds.has(`variable_${number}`)) number++
+  const variableId = `variable_${number}`
+  const token = `[[${variableId}]]`
+  draft.value = {
+    text:
+      draft.value.text.slice(0, start) + token + draft.value.text.slice(end),
+    variables: [
+      ...draft.value.variables,
+      {
+        id: variableId,
+        label: t('promptComposition.newVariable'),
+        value: draft.value.text.slice(start, end)
+      }
+    ]
+  }
+  selection.value = { start: start + token.length, end: start + token.length }
+  await nextTick()
+  variableEditor.value?.focusVariable(variableId)
+}
+
+function onHistoryKey(event: KeyboardEvent) {
+  if (
+    readOnly ||
+    event.isComposing ||
+    !(event.ctrlKey || event.metaKey) ||
+    event.key.toLowerCase() !== 'z'
+  )
+    return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.shiftKey) emit('redo')
+  else emit('undo')
+}
+</script>
+
+<template>
+  <div
+    class="@container min-w-0 space-y-4 text-foreground"
+    @keydown="onHistoryKey"
+  >
+    <p :id="`${id}-help`" class="text-sm text-muted-foreground">
+      {{ t('promptComposition.insertHelp') }}
+    </p>
+    <Textarea
+      :id="`${id}-prompt`"
+      ref="editor"
+      :model-value="draft.text"
+      :readonly="readOnly"
+      :aria-label="t('promptComposition.template')"
+      :aria-describedby="`${id}-help`"
+      class="min-h-40 w-full resize-y leading-7"
+      @update:model-value="updateText"
+      @select="rememberSelection"
+      @keyup="rememberSelection"
+      @click="rememberSelection"
+    />
+    <div class="flex flex-wrap items-center gap-2">
+      <Button
+        variant="secondary"
+        :disabled="readOnly || selection.start === selection.end"
+        @click="makeVariable"
+        >{{ t('promptComposition.makeVariable') }}</Button
+      >
+      <Button
+        variant="textonly"
+        :disabled="readOnly || !canUndo"
+        @click="emit('undo')"
+        >{{ t('promptComposition.undo') }}</Button
+      >
+      <Button
+        variant="textonly"
+        :disabled="readOnly || !canRedo"
+        @click="emit('redo')"
+        >{{ t('promptComposition.redo') }}</Button
+      >
+    </div>
+    <PromptReferences
+      :text="draft.text"
+      :variables="draft.variables"
+      :media-syntax="mediaSyntax"
+      @activate="variableEditor?.focusVariable($event)"
+    />
+    <PromptLocalVariables
+      ref="variableEditor"
+      :model-value="draft.variables"
+      :read-only="readOnly"
+      @update:model-value="draft = { ...draft, variables: $event }"
+      @insert="insert"
+    />
+    <PropertiesAccordionItem
+      v-model:collapse="syntaxCollapsed"
+      :label="t('promptComposition.syntax')"
+      class="border-t border-border"
+    >
+      <div class="space-y-3 px-4">
+        <label :for="`${id}-syntax`" class="flex items-center gap-2 text-sm"
+          ><Checkbox :id="`${id}-syntax`" v-model="mediaSyntax" />{{
+            t('promptComposition.mediaSyntax')
+          }}</label
+        >
+        <p class="text-sm text-muted-foreground">
+          {{ t('promptComposition.syntaxHelp') }}
+        </p>
+      </div>
+    </PropertiesAccordionItem>
+    <PropertiesAccordionItem
+      v-model:collapse="previewCollapsed"
+      :label="t('promptComposition.preview')"
+      class="border-t border-border"
+    >
+      <PromptSampleOutput :preview class="px-4" />
+    </PropertiesAccordionItem>
+  </div>
+</template>
