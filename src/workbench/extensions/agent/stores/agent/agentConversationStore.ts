@@ -22,6 +22,7 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type {
+  AskMark,
   AskUserResolution,
   AssistantMessage,
   ToolPart
@@ -32,6 +33,8 @@ import {
   askKindOf,
   askMinSelectionsOf,
   createAssistantMessage,
+  markAskParts,
+  isDismissibleAskPart,
   isOpenAskPart,
   isPendingAskPart,
   retireKnownAskParts,
@@ -233,6 +236,28 @@ const ASK_RESOLUTION_GRACE_MS = 15_000
 
 function isLoadSkillPart(part: AssistantMessage['parts'][number]): boolean {
   return part.type === 'tool' && part.name === 'load_skill'
+}
+
+function withAsksMarked<T extends Pick<AssistantMessage, 'parts'>>(
+  message: T,
+  mark: AskMark
+): T {
+  const parts = markAskParts(message.parts, mark)
+  return parts === message.parts ? message : { ...message, parts }
+}
+
+function markTransports(
+  transports: Iterable<AgentEventTransport | undefined>,
+  mark: AskMark
+): void {
+  for (const transport of transports) transport?.markAsks(mark)
+}
+
+function markTurnMessages(
+  turns: readonly { message: AssistantMessage }[],
+  mark: AskMark
+): void {
+  for (const turn of turns) turn.message = withAsksMarked(turn.message, mark)
 }
 
 function pendingAskIdsOf(message: AssistantMessage): string[] {
@@ -932,6 +957,50 @@ export const useAgentConversationStore = defineStore(
         submittedAskAnswers.delete(askId)
       }
       setAskAnswering(askId, false)
+    }
+
+    function markActiveAsks(mark: AskMark): void {
+      const slot = activeSlot.value
+      if (!slot) return
+      const current = messages.value[slot.index]
+      const marked = withAsksMarked(current, mark)
+      if (marked === current) return
+      messages.value = messages.value.map((message, index) =>
+        index === slot.index ? marked : message
+      )
+      slot.transport.markAsks(mark)
+    }
+
+    function dismissActiveAsks(): string[] {
+      const askIds = dismissibleAskIds.value
+      markActiveAsks({ askIds, dismissed: true })
+      return askIds
+    }
+
+    function restoreAsks(askIds: readonly string[], owner: string): void {
+      if (askIds.length === 0) return
+      const mark = { askIds, dismissed: false }
+      if (owner === threadKey()) {
+        messages.value = messages.value.map((message) =>
+          withAsksMarked(message, mark)
+        )
+        markTransports(
+          [activeSlot.value?.transport, ...settledActiveTransports],
+          mark
+        )
+      }
+      markTransports(
+        [...backgroundTurns.values()]
+          .filter((entry) => entry.threadId === owner)
+          .map((entry) => entry.transport),
+        mark
+      )
+      markTurnMessages(knownChats.get(owner)?.localTurns ?? [], mark)
+      const retired = retiredAsks.get(owner)
+      for (const askId of askIds) {
+        const resolution = retired?.get(askId)?.resolution
+        if (resolution) retireAsk(askId, resolution, owner)
+      }
     }
 
     type RetiredAsk = { turnId?: TurnId; resolution: AskUserResolution }
@@ -3159,6 +3228,13 @@ export const useAgentConversationStore = defineStore(
 
     const activeMessageId = computed(() => activeMessage.value?.id ?? null)
     const isStreaming = computed(() => activeMessage.value?.streaming ?? false)
+    const dismissibleAskIds = computed(
+      () =>
+        activeMessage.value?.parts.flatMap((part) =>
+          isDismissibleAskPart(part, answeringAskIds.value) ? [part.askId] : []
+        ) ?? []
+    )
+    const activeAskOpen = computed(() => dismissibleAskIds.value.length > 0)
 
     function awaitsAnswer(pendingAskIds: readonly string[]): boolean {
       return pendingAskIds.some((askId) => !answeringAskIds.value.has(askId))
@@ -3952,6 +4028,7 @@ export const useAgentConversationStore = defineStore(
       updatePendingAttachmentPreview,
       startBackgroundTurn,
       isStreaming,
+      activeAskOpen,
       status,
       latestWorkflowId,
       recordApprovalShown,
@@ -3983,6 +4060,9 @@ export const useAgentConversationStore = defineStore(
       commitAsk,
       hasPendingAskCommit,
       retireAsk,
+      dismissActiveAsks,
+      restoreAsks,
+      activeTurnOwnsAsk,
       isAskRetired,
       isAskPermanentlyRetired,
       confirmAskPending,
