@@ -17,10 +17,12 @@ import type {
   AgentPanelOpenedMetadata,
   AgentTargetUnavailableMetadata
 } from '@comfyorg/telemetry/types'
+import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
+import { isLocalDesktopHost } from '@/utils/envUtil'
 import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 
 import type {
@@ -36,6 +38,11 @@ const FUNDS_RECHECK_TIMEOUT_MS = 10_000
 const ACCEPTANCE_BILLING_REFRESH_WINDOW_MS = 5_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
+const OPEN_SOURCE_STORAGE_KEY = 'Comfy.AgentPanel.openSource'
+const USER_OPEN_SOURCES = new Set<string>([
+  'topbar_button',
+  'cloud_button'
+] satisfies AgentPanelOpenedMetadata['source'][])
 
 type TargetTracking =
   | { mode: 'uninitialized' }
@@ -84,6 +91,16 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const isOpen = useSafeLocalStorage(OPEN_STORAGE_KEY, false, {
     writeDefaults: false
   })
+  const openSource = useSafeLocalStorage(OPEN_SOURCE_STORAGE_KEY, '', {
+    writeDefaults: false
+  })
+  if (
+    isOpen.value &&
+    !isCloud &&
+    isLocalDesktopHost() &&
+    !USER_OPEN_SOURCES.has(openSource.value)
+  )
+    isOpen.value = false
   /** Whether the panel has ever been shown to this user, on any visit. */
   const hasEverOpened = useSafeLocalStorage(DISCOVERED_STORAGE_KEY, false, {
     writeDefaults: false
@@ -323,6 +340,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     restoredOpenHeld.value = false
     if (isOpen.value && !wasHeld) return
     isOpen.value = true
+    openSource.value = source
     startOpenEpoch()
     useTelemetry()?.trackAgentPanelOpened({ source })
   }
