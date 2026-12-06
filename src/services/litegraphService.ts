@@ -19,6 +19,7 @@ import {
   addWidgetPromotionOptions,
   isPreviewPseudoWidget
 } from '@/core/graph/subgraph/promotionUtils'
+import { bindDynamicPromptSerializer } from '@/core/graph/widgets/dynamicPromptSerializer'
 import {
   applyDynamicInputs,
   bindPromotedDynamicInput,
@@ -413,6 +414,17 @@ export const useLitegraphService = () => {
             (!returnedWidget || candidate.name === returnedWidget.name))
       ) ?? (returnedWidget ? toConcreteWidget(returnedWidget, node) : undefined)
     if (!widget) return
+
+    for (const candidate of new Set([
+      widget,
+      ...(node.widgets ?? []).filter(
+        (candidate) => !widgetsBefore.has(candidate)
+      )
+    ])) {
+      if (candidate.dynamicPrompts) {
+        bindDynamicPromptSerializer(candidate)
+      }
+    }
 
     widget.label = resolveLabel(
       widget.label ?? widgetInputSpec.display_name ?? inputName
