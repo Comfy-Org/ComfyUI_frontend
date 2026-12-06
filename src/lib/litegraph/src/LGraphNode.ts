@@ -56,6 +56,7 @@ import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
+import { followOutputMoves } from '@/core/graph/namedOutputs/namedOutputs'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -2139,6 +2140,11 @@ export class LGraphNode
         )
           floatingLink.origin_slot--
       }
+      followOutputMoves(
+        this.graph,
+        this,
+        outputs.map((_, index) => (index < slot ? index : index + 1))
+      )
     }
 
     this.onOutputRemoved?.(slot)

@@ -8,6 +8,8 @@ import {
   updateLinkEndpoints
 } from '@/lib/litegraph/src/node/slotLinks'
 
+import { followOutputMoves } from '@/core/graph/namedOutputs/namedOutputs'
+
 import { hostInputOf } from './hostInput'
 
 function inputsInSubgraphOrder(
@@ -67,6 +69,7 @@ export function followSubgraphOutputOrder(
       }))
     )
     if (!updateLinkEndpoints(graph, updates)) return
+    followOutputMoves(graph, host, sources)
   }
   host.outputs = sources.map((slot) => host.outputs[slot])
 }

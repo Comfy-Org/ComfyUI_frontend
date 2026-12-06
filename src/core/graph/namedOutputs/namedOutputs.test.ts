@@ -9,8 +9,11 @@ import {
 import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
   enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { reorderSubgraphOutputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -159,23 +162,46 @@ describe('named outputs', () => {
     expect(nameOf(graph, reroute, 0)).toBeUndefined()
   })
 
-  it('keeps a separate name for each output of a node that repeats a slot name', () => {
+  it('keeps names with their outputs when an earlier output is removed, dropping the names of the removed one', () => {
     const graph = new LGraph()
-    const node = createTestNode(graph, [], ['IMAGE', 'IMAGE'])
+    const node = createTestNode(graph, [], ['IMAGE', 'IMAGE', 'IMAGE'])
     for (const output of node.outputs) output.name = 'IMAGE'
     const host = createHost()
+    for (const [slot, label] of ['first', 'second', 'third'].entries())
+      setOutputName(host, graph, { node, slot }, label)
 
-    setOutputName(host, graph, { node: node, slot: 0 }, 'first')
-    setOutputName(host, graph, { node: node, slot: 1 }, 'second')
+    node.removeOutput(0)
+    node.addOutput('IMAGE', 'IMAGE')
 
-    expect([0, 1].map((slot) => nameOf(graph, node, slot))).toEqual([
-      'first',
-      'second'
+    expect([0, 1, 2].map((slot) => nameOf(graph, node, slot))).toEqual([
+      'second',
+      'third',
+      undefined
     ])
-    expect(node.serialize().properties?.outputNames).toEqual({
-      IMAGE: [{ name: 'first', label: 'first' }],
-      'IMAGE#1': [{ name: 'second', label: 'second' }]
+  })
+
+  it('keeps names with the subgraph node outputs when the subgraph reorders its outputs', () => {
+    const subgraph = createTestSubgraph({
+      outputs: [
+        { name: 'image', type: 'IMAGE' },
+        { name: 'mask', type: 'MASK' },
+        { name: 'count', type: 'INT' }
+      ]
     })
+    const graph = subgraph.rootGraph
+    const node = createTestSubgraphNode(subgraph)
+    graph.add(node)
+    const host = createHost()
+    for (const [slot, label] of ['pic', 'cutout', 'total'].entries())
+      setOutputName(host, graph, { node, slot }, label)
+
+    reorderSubgraphOutputs(subgraph, [2, 0, 1])
+
+    expect([0, 1, 2].map((slot) => nameOf(graph, node, slot))).toEqual([
+      'total',
+      'pic',
+      'cutout'
+    ])
   })
 
   it('renames an output name with all its getters, and adds a name when only some getters are relabelled', () => {
@@ -314,9 +340,9 @@ describe('named outputs', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { output_0: [{ name: 'backbone', label: 'backbone' }] },
-      { output_0: [{ name: 'backbone#1', label: 'backbone' }] },
-      { output_0: [{ name: 'backbone#2', label: 'backbone' }] }
+      { '#0': [{ name: 'backbone', label: 'backbone' }] },
+      { '#0': [{ name: 'backbone#1', label: 'backbone' }] },
+      { '#0': [{ name: 'backbone#2', label: 'backbone' }] }
     ])
   })
 
@@ -346,8 +372,8 @@ describe('named outputs', () => {
         .filter((node) => node.outputs.length)
         .map((node) => node.serialize().properties?.outputNames)
     ).toEqual([
-      { output_0: [{ name: 'model', label: 'model' }] },
-      { output_0: [{ name: 'model#1', label: 'model' }] }
+      { '#0': [{ name: 'model', label: 'model' }] },
+      { '#0': [{ name: 'model#1', label: 'model' }] }
     ])
     expect(inputLink(graph, target.id, 0)?.origin_id).toBe(source.id)
   })
@@ -563,9 +589,9 @@ describe('named outputs', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { output_0: [{ name: 'clip_one', label: 'clip_one' }] },
+      { '#0': [{ name: 'clip_one', label: 'clip_one' }] },
       undefined,
-      { output_1: [{ name: 'clip_one#1', label: 'clip_one' }] }
+      { '#1': [{ name: 'clip_one#1', label: 'clip_one' }] }
     ])
     expect(events).toEqual(['before', 'after'])
   })
@@ -733,6 +759,40 @@ describe('named outputs', () => {
           { promptName: () => Promise.resolve(null), goTo: vi.fn() }
         ).map(({ id }) => id)
       ).not.toContain('nameOutput')
+    }
+  )
+
+  it.for(['Reroute', 'PrimitiveNode'])(
+    'refuses a shift-drop of a getter onto a %s, leaving it bound to its setter',
+    (type) => {
+      const graph = new LGraph()
+      const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+      const blocked = createTestNode(graph, ['CLIP'], ['CLIP'], 'Blocked')
+      blocked.type = type
+      blocked.pos = [0, 400]
+      blocked.updateArea()
+      const encoder = createTestNode(graph, ['CLIP'], [], 'Encode')
+      const host = createHost()
+      setOutputName(host, graph, { node: loader, slot: 0 }, 'clip')
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: loader, slot: 0 },
+        { node: encoder, slot: 0 }
+      )
+      const connector = new LinkConnector(() => {})
+
+      connector.moveOutputLink(graph, loader, loader.outputs[0])
+      connector.dropLinks(
+        graph,
+        createMockCanvasPointerEvent(
+          blocked.pos[0] + blocked.size[0] - 8,
+          blocked.pos[1] + 16
+        )
+      )
+
+      expect(inputLink(graph, encoder.id, 0)?.origin_id).toBe(loader.id)
+      expect(nameOf(graph, loader)).toBe('clip')
     }
   )
 

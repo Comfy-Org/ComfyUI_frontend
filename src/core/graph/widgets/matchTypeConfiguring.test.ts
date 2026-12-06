@@ -4,6 +4,7 @@ import { effect, stop } from 'vue'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { setOutputName } from '@/core/graph/namedOutputs/namedOutputs'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 
@@ -128,5 +129,26 @@ describe('MatchType during configure', () => {
     expect(switchNode.inputs[0].link).not.toBeNull()
     expect(switchNode.inputs[1].link).not.toBeNull()
     expect(switchNode.outputs[0].type).toBe('IMAGE')
+  })
+
+  test('gives an output name a new identity when the output turns to a type that already holds it', () => {
+    const graph = new LGraph()
+    const switchNode = createMatchTypeNode(graph)
+    const named = createSourceNode(graph, 'IMAGE')
+    const source = createSourceNode(graph, 'IMAGE')
+    const host = { emitBeforeChange() {}, emitAfterChange() {}, setDirty() {} }
+    setOutputName(host, graph, { node: named, slot: 0 }, 'picture')
+    setOutputName(host, graph, { node: switchNode, slot: 0 }, 'picture')
+
+    source.connect(0, switchNode, 0)
+
+    expect(
+      [named, switchNode].map(
+        (node) => node.serialize().properties?.outputNames
+      )
+    ).toEqual([
+      { '#0': [{ name: 'picture', label: 'picture' }] },
+      { '#0': [{ name: 'picture#1', label: 'picture' }] }
+    ])
   })
 })

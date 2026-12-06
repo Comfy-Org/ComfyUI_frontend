@@ -14,7 +14,7 @@ import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { outputKeys, useOutputNameStore } from '@/stores/outputNameStore'
+import { outputKey, useOutputNameStore } from '@/stores/outputNameStore'
 import type { OutputName } from '@/stores/outputNameStore'
 
 /** A slot of a node, by index. */
@@ -34,7 +34,7 @@ function storedNames(
   graph: Pick<LGraph, 'rootGraph'>,
   { node, slot }: SlotRef
 ): readonly OutputName[] {
-  return useOutputNameStore().get(outputKeys(graph, node)[slot]) ?? []
+  return useOutputNameStore().get(outputKey(graph, node, slot)) ?? []
 }
 
 /** The labels of an output's names, which its getters, the hidden links labelled with them, show. */
@@ -76,7 +76,7 @@ function writeNames(
 ): void {
   if (names.length) graph.rootGraph.extra.outputNamesVersion = 1
   useOutputNameStore().set(
-    outputKeys(graph, output.node)[output.slot],
+    outputKey(graph, output.node, output.slot),
     names.length ? names : undefined
   )
 }
@@ -111,6 +111,21 @@ function removeName(graph: NameGraph, output: SlotRef, label: string): void {
     output,
     storedNames(graph, output).filter((stored) => stored.label !== label)
   )
+}
+
+/** Moves a node's output names as its outputs moved, like their links: output `i` takes the names of output `sources[i]`, and names no source points at are dropped. */
+export function followOutputMoves(
+  graph: NameGraph,
+  node: Pick<LGraphNode, 'id'>,
+  sources: readonly (number | undefined)[]
+): void {
+  const store = useOutputNameStore()
+  const moved = sources.map((source) =>
+    source === undefined ? undefined : store.get(outputKey(graph, node, source))
+  )
+  store.clearNode(graph.rootGraph.id, node.id)
+  for (const [slot, names] of moved.entries())
+    store.set(outputKey(graph, node, slot), names && [...names])
 }
 
 /** Gives a node's output names new identities where another output of the same type in the graph holds theirs. */
@@ -219,6 +234,14 @@ export function adoptLegacyGetters(root: LGraph): void {
         )
     }
   }
+}
+
+/** Whether a link may move to an output of `node`: a getter only moves to a node that can hold its name. */
+export function canMoveLinkTo(
+  node: Pick<LGraphNode, 'type'>,
+  presentation: Readonly<LinkPresentation> | undefined
+): boolean {
+  return !labelOf(presentation) || canHoldOutputName(node)
 }
 
 /** After a link moves to another output, moves the name it shows with it once no getter of that name is left behind. */

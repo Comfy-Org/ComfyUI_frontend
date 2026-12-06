@@ -15,6 +15,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { useLinkStore } from '@/stores/linkStore'
+import { outputKey, useOutputNameStore } from '@/stores/outputNameStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
@@ -471,7 +472,7 @@ describe('useNodeReplacement', () => {
       expect(inputLink(graph, newNode.id, 0)).toBe(link)
     })
 
-    it('should transfer output connections using output_mapping', () => {
+    it('should transfer output connections and output names using output_mapping', () => {
       const graph = createReplacementGraph()
       const placeholder = addSlottedNode(
         graph,
@@ -482,6 +483,9 @@ describe('useNodeReplacement', () => {
       const target = addSlottedNode(graph, 'Target', ['image'])
       const link = createTestLink(graph, placeholder, 1, target, 0)
       markPlaceholder(placeholder)
+      useOutputNameStore().set(outputKey(graph, placeholder, 1), [
+        { name: 'picture', label: 'picture' }
+      ])
       const newNode = createSlottedNode(
         'ImageScaleToMaxDimension',
         ['image'],
@@ -508,6 +512,9 @@ describe('useNodeReplacement', () => {
       expect(link.origin_slot).toBe(0)
       expect(graph.getNodeById(placeholder.id)).toBe(newNode)
       expect(outputLinks(graph, newNode.id, 0)).toEqual([link])
+      expect(useOutputNameStore().get(outputKey(graph, newNode, 0))).toEqual([
+        { name: 'picture', label: 'picture' }
+      ])
     })
 
     it('removes unmapped links without removing mapped links', () => {

@@ -6,7 +6,10 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
-import { carryOutputName } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  canMoveLinkTo,
+  carryOutputName
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
@@ -19,7 +22,6 @@ import type {
 } from '@comfyorg/graph-model/slots'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 
-import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
 
@@ -54,10 +56,13 @@ export class MovingOutputLink extends MovingLinkBase {
   }
 
   canConnectToOutput(
-    outputNode: NodeLike,
+    outputNode: LGraphNode,
     output: INodeOutputSlot | SubgraphIO
   ): boolean {
-    return outputNode.canConnectTo(this.node, this.inputSlot, output)
+    return (
+      canMoveLinkTo(outputNode, this.presentation) &&
+      outputNode.canConnectTo(this.node, this.inputSlot, output)
+    )
   }
 
   canConnectToReroute(reroute: Reroute): boolean {

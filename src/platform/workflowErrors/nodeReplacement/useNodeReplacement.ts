@@ -3,6 +3,10 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import {
+  claimOutputNames,
+  followOutputMoves
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -408,6 +412,17 @@ function replaceWithMapping(
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  followOutputMoves(
+    nodeGraph,
+    newNode,
+    newNode.outputs.map((_, slot) =>
+      replacement.output_mapping
+        ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)
+            ?.old_idx
+        : slot
+    )
+  )
+  claimOutputNames(nodeGraph, newNode)
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)

@@ -24,6 +24,7 @@ import {
   zMatchTypeOptions
 } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import { claimOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
 import {
@@ -378,8 +379,8 @@ function changeOutputType(
   if (output.type === combinedType) return
   output.type = combinedType
 
-  //check and potentially remove links
   if (!node.graph) return
+  claimOutputNames(node.graph, node)
   const topologies = useLinkStore().getOutputSlotLinks(
     graphScopeOf(node.graph),
     node.id,

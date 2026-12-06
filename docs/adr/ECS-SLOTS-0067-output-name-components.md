@@ -18,12 +18,10 @@ identifies one Set node.
 
 Store an output's name as a component in a dedicated store built on the shared
 widget-component lifecycle (ADR-WIDGET-COMPONENTS-0058). The component is keyed
-by graph, node, and output slot name, and persists in the node's
-`properties.outputNames`. Two outputs on one node with the same slot name are
-keyed like duplicate widget names (ADR-ECS-0008): the first keeps the slot name
-and a repeat takes the first free `name#n`, without renaming the slot. An output
-without a slot name is keyed by `#` and its slot index. Node attach, configure,
-removal, copy, and snapshot restore treat it the same way as widget components.
+by graph, node, and `#` plus the output's slot index, the same index the
+output's links record as their origin slot, and persists in the node's
+`properties.outputNames`. Node attach, configure, removal, copy, and snapshot
+restore treat it the same way as widget components.
 
 The store holds storage and keying only. The rules for names, rebinding, and
 connecting live in `src/core/graph/namedOutputs`, beside
@@ -70,16 +68,38 @@ parent graph, or the reverse; that is intentionally unsupported.
 
 Reroute and PrimitiveNode nodes never take part: they are not named, offered in
 pickers, given or sent getters, or converted. Both change their output's type
-and slot name in place as their connections change, which would break per-type
-uniqueness and the slot-name key.
+in place as their connections change, which would break per-type uniqueness,
+and getters dropped on them would lose their name.
+
+### Resolution rules
+
+Each rule follows from two principles: a name stays with its output wherever
+that output's links go, and no two outputs of one type hold the same name.
+
+| Change                                                          | Result                                                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Slot label renamed (Rename Slot, subgraph IO rename)            | Nothing moves; names are not keyed by label.                                                                              |
+| Slot `name` changed by load, a node-def update, or an extension | Names stay with the slot index, as its links do.                                                                          |
+| An output is removed                                            | Its names and links are dropped; later outputs keep theirs.                                                               |
+| Subgraph outputs are reordered                                  | Each host output keeps its names.                                                                                         |
+| Missing-node replacement                                        | Names follow `output_mapping` like links; unmapped outputs drop them; the new node then claims its names.                 |
+| An output changes type (matchtype)                              | Links the new type rejects disconnect; a name the new type already holds takes the next `#n` identity, keeping its label. |
+| A node enters by paste, load, or unpacking                      | A name another output of that type holds takes the next `#n` identity; existing links do not change.                      |
+| A getter is shift-dropped onto a Reroute or PrimitiveNode       | The drop is refused and the getter stays on its setter.                                                                   |
+| A name crosses a subgraph boundary                              | Never; names resolve only within one graph.                                                                               |
 
 ## Alternatives considered
 
 - Moving names on Reroute and PrimitiveNode slot renames and re-claiming them on
   a type change made those nodes' code aware of this feature for little gain;
   native reroutes and direct links cover the same layouts.
-- Workflow `extra.outputNames` keyed by slot index did not follow copy and paste
-  and broke when slots were reordered.
+- Workflow `extra.outputNames` keyed by slot index did not follow copy and
+  paste.
+- Keying by slot name, made unique with `name#n` like widgets, lost names
+  whenever a slot's `name` changed, which load does by position when a node
+  definition changes, and moved names between outputs when one of two
+  same-named outputs was removed. Links are keyed by index, so the index keeps
+  names and links together.
 - Storing the name on each consuming input duplicated it per link and could not
   name an output before it had links.
 - Copying the name into each hidden link's label left labels stale after a
@@ -98,7 +118,8 @@ uniqueness and the slot-name key.
 The widget-component lifecycle covers node-level slot components as well as
 widget components. Node attach and configure, not the shared lifecycle, claim unique output
 names, so ADR-WIDGET-COMPONENTS-0058's lifecycle stays free of feature rules.
-Renaming a named output's slot leaves its name under the old key. Workflows
+Code that removes or reorders outputs without `removeOutput` or the subgraph
+reorder leaves names on the old indices, as it would leave links. Workflows
 opened by a frontend without this component show such hidden links with their
 type instead of the name. Names are unique only within one graph and are not offered across subgraph
 inputs or outputs.
