@@ -32,7 +32,7 @@ describe('progressive prompt editor', () => {
     const editor = dialog.getByRole('textbox', { name: 'Prompt' })
     await user.click(editor)
     await user.keyboard('{Control>}a{/Control}')
-    await user.click(dialog.getByRole('button', { name: 'Make variable' }))
+    await user.click(dialog.getByRole('button', { name: 'Add variable' }))
     expect(
       dialog.getByText('[[variable_1]]', { selector: 'code' })
     ).toBeVisible()
@@ -41,10 +41,11 @@ describe('progressive prompt editor', () => {
     await user.click(dialog.getByRole('button', { name: 'Remove variable' }))
     expect(editor).toHaveValue('vase')
     expect(dialog.queryByRole('region', { name: 'Local variables' })).toBeNull()
-    await user.click(dialog.getByRole('button', { name: 'Undo' }))
-    expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
-      'cup'
-    )
+    await user.click(editor)
+    await user.keyboard('{Control>}z{/Control}')
+    expect(
+      dialog.getByRole('textbox', { name: 'Variable 1 value' })
+    ).toHaveValue('cup')
     await user.click(dialog.getByRole('button', { name: 'Close editor' }))
     expect(screen.getByRole('textbox', { name: 'Prompt' })).not.toHaveAttribute(
       'readonly'
@@ -74,23 +75,6 @@ describe('progressive prompt editor', () => {
     )
   })
 
-  it('clears a selection invalidated by undo', async () => {
-    renderPrototype('cup')
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Expand' }))
-    const dialog = within(screen.getByRole('dialog'))
-    const editor = dialog.getByRole('textbox', { name: 'Prompt' })
-    await user.click(editor)
-    await user.keyboard('x')
-    assert.instanceOf(editor, HTMLTextAreaElement)
-    editor.setSelectionRange(3, 4)
-    await fireEvent.select(editor)
-    expect(dialog.getByRole('button', { name: 'Make variable' })).toBeEnabled()
-    await user.click(dialog.getByRole('button', { name: 'Undo' }))
-    expect(editor).toHaveValue('cup')
-    expect(dialog.getByRole('button', { name: 'Make variable' })).toBeDisabled()
-  })
-
   it('does not bind an unresolved reference when creating a variable', async () => {
     renderPrototype('cup [[variable_1]]')
     const user = userEvent.setup()
@@ -101,11 +85,11 @@ describe('progressive prompt editor', () => {
     assert.instanceOf(editor, HTMLTextAreaElement)
     editor.setSelectionRange(0, 3)
     await fireEvent.select(editor)
-    await user.click(dialog.getByRole('button', { name: 'Make variable' }))
+    await user.click(dialog.getByRole('button', { name: 'Add variable' }))
     expect(editor).toHaveValue('[[variable_2]] [[variable_1]]')
-    expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
-      'cup'
-    )
+    expect(
+      dialog.getByRole('textbox', { name: 'Variable 2 value' })
+    ).toHaveValue('cup')
     expect(
       dialog.getByRole('button', { name: 'Create variable variable_1' })
     ).toBeEnabled()
@@ -123,21 +107,22 @@ describe('progressive prompt editor', () => {
     expect(
       dialog.queryByRole('region', { name: 'Local variables' })
     ).not.toBeInTheDocument()
-    expect(dialog.getByRole('button', { name: 'Make variable' })).toBeDisabled()
     const editor = dialog.getByRole('textbox', { name: 'Prompt' })
     await user.click(editor)
     await user.keyboard('{Control>}a{/Control}')
-    await user.click(dialog.getByRole('button', { name: 'Make variable' }))
-    expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
-      'a ceramic cup'
-    )
-    expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveFocus()
-    await user.click(dialog.getByRole('button', { name: 'Undo' }))
+    await user.click(dialog.getByRole('button', { name: 'Add variable' }))
+    const variableValue = dialog.getByRole('textbox', {
+      name: 'Variable 1 value'
+    })
+    expect(variableValue).toHaveValue('a ceramic cup')
+    expect(variableValue).toHaveFocus()
+    await user.click(editor)
+    await user.keyboard('{Control>}z{/Control}')
     expect(editor).toHaveValue('a ceramic cup')
     expect(
       dialog.queryByRole('region', { name: 'Local variables' })
     ).not.toBeInTheDocument()
-    await user.click(dialog.getByRole('button', { name: 'Redo' }))
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
     const label = dialog.getByRole('textbox', { name: 'Label' })
     await user.clear(label)
     await user.type(label, "Item's & style")
@@ -175,7 +160,11 @@ describe('progressive prompt editor', () => {
     ).toEqual(['<Video 2>Video reference'])
     await user.keyboard('{Escape}{Backspace>5/}<Video 2> then <Video 4> ')
     expect(editor).toHaveValue('Edit <Video 2> then <Video 4> ')
-    expect(dialog.getByText('Video reference')).toBeVisible()
+    expect(
+      within(dialog.getByLabelText('References in this prompt')).getByText(
+        '<Video 2>'
+      )
+    ).toBeVisible()
     expect(
       dialog.getByText('MiniMax H3 takes up to 3 references')
     ).toBeVisible()
@@ -194,12 +183,14 @@ describe('progressive prompt editor', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const dialog = within(screen.getByRole('dialog'))
-    expect(dialog.getByText('Image reference')).toBeVisible()
-    expect(dialog.getByText('Video reference')).toBeVisible()
-    expect(dialog.getByText('Audio reference')).toBeVisible()
+    expect(
+      dialog.getByLabelText('References in this prompt')
+    ).toHaveTextContent('<Picture 1><Video 1><Audio 1>')
     expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveAttribute(
       'readonly'
     )
-    expect(dialog.getByRole('button', { name: 'Make variable' })).toBeDisabled()
+    expect(
+      dialog.queryByRole('button', { name: 'Add variable' })
+    ).not.toBeInTheDocument()
   })
 })

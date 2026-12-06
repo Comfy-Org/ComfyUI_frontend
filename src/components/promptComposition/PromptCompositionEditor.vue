@@ -129,7 +129,8 @@ function replaceSelection(token: string) {
   const element = textareaElement()
   if (!element) return
   const { start, end } = selection.value
-  element.setRangeText(token, start, end, 'end')
+  element.setRangeText(token, start, end)
+  element.setSelectionRange(start + token.length, start + token.length)
   rememberSelection()
   return element.value
 }
