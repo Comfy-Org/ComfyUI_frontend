@@ -4,7 +4,7 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import type { AccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { setOutOfCreditsTopUpResume } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import type { PersonalWalletCredential } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'

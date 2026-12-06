@@ -1,5 +1,5 @@
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/scripts/api'))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
@@ -9,11 +9,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {

@@ -85,7 +85,7 @@ import { isValidUuid } from '@/utils/formatUtil'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { t } from '@/i18n'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 

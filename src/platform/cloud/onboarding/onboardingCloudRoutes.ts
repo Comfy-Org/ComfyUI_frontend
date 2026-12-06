@@ -58,7 +58,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
@@ -76,7 +76,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {

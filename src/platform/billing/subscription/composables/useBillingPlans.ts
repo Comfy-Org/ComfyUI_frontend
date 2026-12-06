@@ -13,7 +13,7 @@ import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { t } from '@/i18n'
 
 const plans = ref<Plan[]>([])

@@ -1,7 +1,7 @@
 {
   "id": "cloud",
   "capability": "Cloud distribution",
-  "description": "Cloud-only distribution capability: onboarding and sign-in views, OAuth consent, desktop cloud notification, cloud telemetry providers, cloud session and API auth adapters, and cloud bootstrap extensions. Subcapabilities (onboarding, OAuth, notification, telemetry, session) may be split into separate records later. Shared auth, billing, workspace, telemetry, router, and app bootstrap remain external.",
+  "description": "Cloud-only distribution capability: onboarding and sign-in views, OAuth consent, desktop cloud notification, cloud telemetry providers, and cloud bootstrap extensions. Subcapabilities (onboarding, OAuth, notification, telemetry) may be split into separate records later. Shared auth, billing, workspace, telemetry, router, and app bootstrap remain external.",
   "modules": [
     {
       "path": "src/components/actionbar/ComfyRunButton/CloudRunButtonWrapper.vue"
@@ -17,15 +17,6 @@
     },
     {
       "path": "src/extensions/core/cloudSessionCookie.ts"
-    },
-    {
-      "path": "src/platform/auth/cloudApiAuthProvider.ts"
-    },
-    {
-      "path": "src/platform/auth/session/cloudIdentityBoot.ts"
-    },
-    {
-      "path": "src/platform/auth/session/cloudWebSessionStore.ts"
     },
     {
       "path": "src/platform/cloud/**"
@@ -67,14 +58,6 @@
         "src/platform/cloud/oauth/oauthApi.test.ts",
         "src/platform/cloud/oauth/useOAuthPostLoginRedirect.test.ts",
         "src/platform/cloud/oauth/OAuthConsentView.test.ts"
-      ]
-    },
-    {
-      "name": "Cloud session and API auth adapters keep credential lifecycle behavior",
-      "checks": [
-        "src/platform/auth/webSessionFlagOn.test.ts",
-        "src/platform/auth/nonWebClientsStayOnTokens.test.ts",
-        "src/stores/bootstrapStore.test.ts"
       ]
     },
     {
