@@ -54,6 +54,7 @@ import {
   isSignedOutPreview,
   leaveForSignedInShare
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { holdSplashForLanding } from '@/platform/cloud/signedOutPreview/landingSplash'
 
 /**
  * Determine base path for the router.
@@ -394,6 +395,10 @@ function installCloudAuthGuards(router: Router): void {
     }
 
     return
+  })
+
+  router.afterEach((to, _from, failure) => {
+    if (!failure && to.path === '/') holdSplashForLanding()
   })
 
   installDesktopLoginRedemption(router)
