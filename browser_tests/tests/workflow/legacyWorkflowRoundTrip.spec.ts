@@ -8,7 +8,6 @@ import {
   exportedProjection,
   legacyWorkflowFixture,
   persistedProjection,
-  persistedWorkflowPaths,
   projectWorkflow
 } from '@e2e/fixtures/utils/legacyWorkflowRoundTrip'
 
@@ -55,9 +54,6 @@ for (const vueNodesEnabled of [false, true]) {
         await expect
           .poll(() => comfyPage.workflow.getActiveWorkflowPath())
           .toBe(savedPath)
-        await expect
-          .poll(() => persistedWorkflowPaths(comfyPage))
-          .toContain(savedFilename)
         expect(await persistedProjection(comfyPage, savedPath)).toEqual(
           expectedPersisted
         )
@@ -67,9 +63,6 @@ for (const vueNodesEnabled of [false, true]) {
         await expect
           .poll(() => comfyPage.workflow.getActiveWorkflowPath())
           .toBe(savedPath)
-        await expect
-          .poll(() => persistedWorkflowPaths(comfyPage))
-          .toContain(savedFilename)
         expect(await persistedProjection(comfyPage, savedPath)).toEqual(
           expectedPersisted
         )

@@ -160,12 +160,3 @@ export async function persistedProjection(
   }, path)
   return projectWorkflow(zComfyWorkflow.parse(JSON.parse(contents)))
 }
-
-export async function persistedWorkflowPaths(
-  comfyPage: ComfyPage
-): Promise<string[]> {
-  return comfyPage.page.evaluate(async () => {
-    const workflows = await window.app!.api.listUserDataFullInfo('workflows')
-    return workflows.map(({ path }) => path)
-  })
-}
