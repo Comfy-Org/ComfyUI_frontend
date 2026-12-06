@@ -288,6 +288,7 @@ import { openHdrViewer } from '@/services/hdrViewerService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
+import { useApp } from '@/scripts/appInstance'
 import { resolveNode } from '@/utils/litegraphUtil'
 import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
@@ -412,7 +413,9 @@ const isDownscaled = computed(
   () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
 const canExportOutputs = computed(() => {
-  const node = nodeId ? resolveNode(nodeId) : undefined
+  const node = nodeId
+    ? resolveNode(nodeId, useApp().rootGraphOrUndefined)
+    : undefined
   return !!node && hasMultipleOutputs(node)
 })
 const gridCols = computed(() =>
@@ -531,14 +534,14 @@ async function handleImageError(failedUrl: string) {
 
 function handleEditMask() {
   if (!nodeId) return
-  const node = resolveNode(nodeId)
+  const node = resolveNode(nodeId, useApp().rootGraphOrUndefined)
   if (!node) return
   maskEditor.openMaskEditor(node)
 }
 
 async function handleOpenLayerEditor() {
   if (!nodeId) return
-  const node = resolveNode(nodeId)
+  const node = resolveNode(nodeId, useApp().rootGraphOrUndefined)
   if (!node) return
   const { useLayerEditor } =
     await import('@/renderer/extensions/layerEditor/composables/useLayerEditor')
@@ -561,7 +564,7 @@ function handleDownload() {
 
 function handleExportOutputs() {
   if (!nodeId) return
-  const node = resolveNode(nodeId)
+  const node = resolveNode(nodeId, useApp().rootGraphOrUndefined)
   if (!node) return
   showOutputsExportDialog(node)
 }

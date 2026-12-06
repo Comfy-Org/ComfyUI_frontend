@@ -71,6 +71,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComponentWidget } from '@/types/domWidget'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useApp } from '@/scripts/appInstance'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const {
@@ -89,7 +90,7 @@ const {
 
 const node = useLiveGraphNode(() => {
   if (widget?.node) return widget.node
-  return nodeId ? resolveNode(nodeId) : null
+  return nodeId ? resolveNode(nodeId, useApp().rootGraphOrUndefined) : null
 })
 
 const {
