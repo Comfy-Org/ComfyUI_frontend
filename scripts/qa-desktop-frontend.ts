@@ -155,7 +155,10 @@ function readInstallations(file: string): Installation[] {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-function save(file: string, installs: Installation[]): void {
+function backUpThenReplaceAtomically(
+  file: string,
+  installs: Installation[]
+): void {
   writeFileSync(`${file}.qa-backup`, readFileSync(file))
   const tmp = `${file}.qa-tmp`
   writeFileSync(tmp, `${JSON.stringify(installs, null, 2)}\n`)
@@ -170,7 +173,7 @@ function updateInstall(
   const installs = readInstallations(file)
   const install = pickInstall(installs, wanted)
   install.launchArgs = change(install.launchArgs ?? '')
-  save(file, installs)
+  backUpThenReplaceAtomically(file, installs)
   return install
 }
 

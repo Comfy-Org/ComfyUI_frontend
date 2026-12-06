@@ -360,7 +360,10 @@ describe('completeness gate wiring', () => {
         'e2e-coverage-shard-${{ matrix.shardIndex }}'
     )
 
-    expect(field(upload, 'with', 'if-no-files-found')).toBe('error')
+    expect(
+      field(upload, 'with', 'if-no-files-found'),
+      'the matrix stands in for completeness only while a shard that produced no coverage fails'
+    ).toBe('error')
   })
 
   it('derives shards_succeeded from the sharded matrix verdict', () => {
@@ -464,8 +467,14 @@ describe('per-merge measurement wiring', () => {
     const current = notifyStep(
       (step) => field(step, 'with', 'path') === 'coverage'
     )
-    expect(field(current, 'with', 'if_no_artifact_found')).toBe('warn')
-    expect(field(current, 'continue-on-error')).toBeUndefined()
+    expect(
+      field(current, 'with', 'if_no_artifact_found'),
+      'absent coverage leaves unit out instead of reddening the notifier'
+    ).toBe('warn')
+    expect(
+      field(current, 'continue-on-error'),
+      'an API or extraction failure still reddens the notifier'
+    ).toBeUndefined()
   })
 
   it('stores no unit baseline artifact', () => {
@@ -488,7 +497,10 @@ describe('per-merge measurement wiring', () => {
     expect(
       jobSteps(readWorkflow(NOTIFY)).map((step) => field(step, 'id'))
     ).toContain('e2e-order')
-    expect(field(save, 'if')).toBe(
+    expect(
+      field(save, 'if'),
+      'the whole condition, since a `success() || ...` form contains every piece and would save a baseline after a rejected post'
+    ).toBe(
       "success() && steps.e2e-meta.outputs.complete == 'true' && steps.e2e-order.outputs.usable == 'true' && hashFiles('temp/e2e-coverage/coverage.lcov') != ''\n"
     )
   })
@@ -496,6 +508,9 @@ describe('per-merge measurement wiring', () => {
   it('lets a failed Slack post fail the run', () => {
     const post = notifyStep((step) => field(step, 'id') === 'slack-post')
 
-    expect(field(post, 'continue-on-error')).toBeUndefined()
+    expect(
+      field(post, 'continue-on-error'),
+      'continue-on-error would keep the run green and let success() advance the baseline past an undelivered report'
+    ).toBeUndefined()
   })
 })
