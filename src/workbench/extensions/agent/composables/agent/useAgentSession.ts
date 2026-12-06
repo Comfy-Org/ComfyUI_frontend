@@ -3192,6 +3192,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       })
       return (
         !read.signal.aborted &&
+        Date.now() < deadlineAt &&
         !history.some(
           (row) => row.content?.client_message_id === clientMessageId
         )
