@@ -46,27 +46,37 @@ for (const vueNodesEnabled of [false, true]) {
         const expected = projectWorkflow(legacyWorkflowFixture)
         const expectedPersisted = expectedCanonicalPersistence(expected)
 
-        await comfyPage.workflow.loadWorkflow('legacy-v1.52.5-entity-roundtrip')
-        expect(await exportedProjection(comfyPage)).toEqual(expected)
+        await test.step('Load the legacy workflow', async () => {
+          await comfyPage.workflow.loadWorkflow(
+            'legacy-v1.52.5-entity-roundtrip'
+          )
+          expect(await exportedProjection(comfyPage)).toEqual(expected)
+        })
 
-        await comfyPage.menu.topbar.saveWorkflowAs(savedName)
+        await test.step('Save As preserves entities on disk', async () => {
+          await comfyPage.menu.topbar.saveWorkflowAs(savedName)
 
-        await expect
-          .poll(() => comfyPage.workflow.getActiveWorkflowPath())
-          .toBe(savedPath)
-        expect(await persistedProjection(comfyPage, savedPath)).toEqual(
-          expectedPersisted
-        )
+          await expect
+            .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+            .toBe(savedPath)
+          expect(await persistedProjection(comfyPage, savedPath)).toEqual(
+            expectedPersisted
+          )
+        })
 
-        await comfyPage.workflow.reloadAndWaitForApp()
+        await test.step('Reload the saved workflow', async () => {
+          await comfyPage.workflow.reloadAndWaitForApp()
 
-        await expect
-          .poll(() => comfyPage.workflow.getActiveWorkflowPath())
-          .toBe(savedPath)
-        expect(await persistedProjection(comfyPage, savedPath)).toEqual(
-          expectedPersisted
-        )
-        await expect.poll(() => exportedProjection(comfyPage)).toEqual(expected)
+          await expect
+            .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+            .toBe(savedPath)
+          expect(await persistedProjection(comfyPage, savedPath)).toEqual(
+            expectedPersisted
+          )
+          await expect
+            .poll(() => exportedProjection(comfyPage))
+            .toEqual(expected)
+        })
       })
     }
   )
