@@ -295,11 +295,11 @@ export const paramsToCacheKey = (params: unknown): string => {
   return String(params)
 }
 
-const UUID_PATTERN =
+const ANY_VERSION_OR_VARIANT_UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const isValidUuid = (value: unknown): value is string =>
-  typeof value === 'string' && UUID_PATTERN.test(value)
+  typeof value === 'string' && ANY_VERSION_OR_VARIANT_UUID_PATTERN.test(value)
 
 export const generateUUID = (): string => {
   if (
@@ -507,11 +507,12 @@ export function truncateFilename(
     return filename
   }
 
-  const halfLength = Math.floor((maxLength - 3) / 2)
+  const ellipsis = '...'
+  const halfLength = Math.floor((maxLength - ellipsis.length) / 2)
   const start = nameWithoutExt.substring(0, halfLength)
   const end = nameWithoutExt.substring(nameWithoutExt.length - halfLength)
 
-  return `${start}...${end}${extension}`
+  return `${start}${ellipsis}${end}${extension}`
 }
 
 export function getMediaTypeFromFilename(

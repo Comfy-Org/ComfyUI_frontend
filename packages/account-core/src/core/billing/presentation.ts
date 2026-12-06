@@ -11,9 +11,9 @@ export interface PresentationRoutingInput {
 export function selectBillingPresentation(
   input: PresentationRoutingInput
 ): BillingPresentation {
-  if (input.hostedUrl !== undefined && input.clientSecret === undefined) {
-    return 'hosted'
-  }
+  const backendChoseHostedPage =
+    input.hostedUrl !== undefined && input.clientSecret === undefined
+  if (backendChoseHostedPage) return 'hosted'
   if (!input.embeddedCheckoutAvailable) return 'hosted'
   return input.billingRail === 'stripe' ? 'embedded' : 'hosted'
 }

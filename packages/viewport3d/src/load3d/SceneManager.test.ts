@@ -503,7 +503,10 @@ describe('SceneManager', () => {
 
       manager.updateBackgroundSize(texture, mesh, 200, 100)
 
-      expect(mesh.scale.x).toBeCloseTo(2)
+      expect(
+        mesh.scale.x,
+        'image aspect 4 over target aspect 2 widens the mesh by 2'
+      ).toBeCloseTo(2)
       expect(mesh.scale.y).toBe(1)
     })
 
@@ -515,7 +518,10 @@ describe('SceneManager', () => {
       manager.updateBackgroundSize(texture, mesh, 200, 100)
 
       expect(mesh.scale.x).toBe(1)
-      expect(mesh.scale.y).toBeCloseTo(8)
+      expect(
+        mesh.scale.y,
+        'target aspect 2 over image aspect 0.25 heightens the mesh by 8'
+      ).toBeCloseTo(8)
     })
   })
 
@@ -575,7 +581,10 @@ describe('SceneManager', () => {
       expect(result.mask).toBe('data:image/png;base64,FAKE')
       expect(result.normal).toBe('data:image/png;base64,FAKE')
       expect(renderer.setSize).toHaveBeenCalledWith(400, 300)
-      expect(renderer.setSize).toHaveBeenLastCalledWith(800, 600)
+      expect(
+        renderer.setSize,
+        'the live size is restored after capturing at 400x300'
+      ).toHaveBeenLastCalledWith(800, 600)
     })
 
     it('restores grid visibility after rendering the normal pass', async () => {

@@ -28,7 +28,10 @@ describe('ComfyApi event listener error isolation', () => {
     expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain(
       'reconnected'
     )
-    expect(vi.mocked(console.warn).mock.calls[0][1]).toBeInstanceOf(Error)
+    expect(
+      vi.mocked(console.warn).mock.calls[0][1],
+      'the thrown error itself is logged for debugging'
+    ).toBeInstanceOf(Error)
   })
 
   it('preserves the native `this` binding when invoking listeners', () => {

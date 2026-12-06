@@ -45,7 +45,7 @@ class FakeWorker {
 
   postMessage(message: WorkerRequest, transfer: Transferable[] = []) {
     if (onPostMessage?.(message) === 'drop') return
-    structuredClone(message, { transfer })
+    detachTransferredBuffersOrThrowDataCloneError(message, transfer)
     const response = message.cmd === 'init' ? 'initComplete' : 'executeComplete'
     queueMicrotask(() =>
       this.onmessage?.({
@@ -53,6 +53,19 @@ class FakeWorker {
       })
     )
   }
+}
+
+function detachTransferredBuffersOrThrowDataCloneError(
+  message: WorkerRequest,
+  transfer: Transferable[]
+) {
+  structuredClone(message, { transfer })
+}
+
+function bypassViteOnlyWorkerUrlLookupOfUntransformedWwobjloader2() {
+  vi.spyOn(OBJLoader2Parallel, 'getModuleWorkerDefaultUrl').mockReturnValue(
+    new URL('file:///worker.js')
+  )
 }
 
 function makeContext(): ModelLoadContext {
@@ -68,9 +81,7 @@ describe('MeshModelAdapter OBJ worker loading', () => {
   beforeEach(() => {
     workers = []
     onPostMessage = null
-    vi.spyOn(OBJLoader2Parallel, 'getModuleWorkerDefaultUrl').mockReturnValue(
-      new URL('file:///worker.js')
-    )
+    bypassViteOnlyWorkerUrlLookupOfUntransformedWwobjloader2()
     vi.stubGlobal('Worker', FakeWorker)
   })
 

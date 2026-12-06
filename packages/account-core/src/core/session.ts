@@ -399,7 +399,8 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     const unsubscribe = port.onUserChanged((next) => {
       if (!active) return
       commit({ type: 'identity-changed', user: next })
-      if (next && autoMint && state.user === next) {
+      const publishLeftThisDeliveryCurrent = state.user === next
+      if (next && autoMint && publishLeftThisDeliveryCurrent) {
         void refreshWith(ensureCore, next)
       }
     })

@@ -146,7 +146,7 @@ export interface BootstrapCompleteMetadata {
   failure_error?: string
 }
 
-export interface SurveyResponses {
+interface DefaultSurveySchemaResponses {
   intent?: string | string[]
   intentOther?: string
   experience?: string
@@ -154,6 +154,9 @@ export interface SurveyResponses {
   source?: string
   sourceOther?: string
   source_social?: string
+}
+
+export interface SurveyResponses extends DefaultSurveySchemaResponses {
   familiarity?: string
   industry?: string
   useCase?: string

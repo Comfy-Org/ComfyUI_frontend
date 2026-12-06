@@ -70,7 +70,7 @@ async function fetchJobsRaw(
   }
 }
 
-const QUEUE_PRIORITY_BASE = 1_000_000
+const QUEUE_PRIORITY_ABOVE_ANY_HISTORY = 1_000_000
 
 function assignPriority(
   jobs: RawJobListItem[],
@@ -131,10 +131,13 @@ export async function fetchQueue(
   const pending = jobs.filter((j) => j.status === 'pending')
 
   return {
-    Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
+    Running: assignPriority(
+      running,
+      QUEUE_PRIORITY_ABOVE_ANY_HISTORY + running.length
+    ),
     Pending: assignPriority(
       pending,
-      QUEUE_PRIORITY_BASE + running.length + pending.length
+      QUEUE_PRIORITY_ABOVE_ANY_HISTORY + running.length + pending.length
     )
   }
 }
@@ -145,7 +148,7 @@ export async function fetchHeldJobs(
   const { jobs } = await fetchJobsRaw(fetchApi, ['held_budget'], 200, 0, {
     throwOnError: true
   })
-  return assignPriority(jobs, QUEUE_PRIORITY_BASE)
+  return assignPriority(jobs, QUEUE_PRIORITY_ABOVE_ANY_HISTORY)
 }
 
 export async function fetchJobDetail(

@@ -13,7 +13,7 @@ const TOKEN_PATH = '/oauth/token'
 const REVOKE_PATH = '/oauth/revoke'
 const CLOUD_RESOURCE_PATH = '/api'
 const DEFAULT_TOKEN_TIMEOUT_MS = 15_000
-const RANDOM_BYTES = 32
+const BYTES_FOR_43_CHAR_MINIMUM_VERIFIER = 32
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 function base64Url(bytes: Uint8Array): string {
@@ -22,7 +22,9 @@ function base64Url(bytes: Uint8Array): string {
 }
 
 function randomToken(): string {
-  return base64Url(crypto.getRandomValues(new Uint8Array(RANDOM_BYTES)))
+  return base64Url(
+    crypto.getRandomValues(new Uint8Array(BYTES_FOR_43_CHAR_MINIMUM_VERIFIER))
+  )
 }
 
 export async function codeChallengeS256(verifier: string): Promise<string> {

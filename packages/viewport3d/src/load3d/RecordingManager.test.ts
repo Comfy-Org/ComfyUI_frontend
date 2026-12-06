@@ -69,6 +69,21 @@ function makeSourceCanvas(): HTMLCanvasElement {
   return canvas
 }
 
+function stubHappyDomMissingCanvasCaptureStream() {
+  vi.spyOn(
+    HTMLCanvasElement.prototype as unknown as {
+      captureStream: (fps?: number) => MediaStream
+    },
+    'captureStream'
+  ).mockImplementation(makeStream)
+}
+
+function stubHappyDomNullCanvas2dContext() {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn()
+  } as unknown as ReturnType<HTMLCanvasElement['getContext']>)
+}
+
 describe('RecordingManager', () => {
   let scene: THREE.Scene
   let sourceCanvas: HTMLCanvasElement
@@ -84,15 +99,8 @@ describe('RecordingManager', () => {
       createObjectURL: vi.fn(() => 'blob:mock'),
       revokeObjectURL: vi.fn()
     })
-    vi.spyOn(
-      HTMLCanvasElement.prototype as unknown as {
-        captureStream: (fps?: number) => MediaStream
-      },
-      'captureStream'
-    ).mockImplementation(makeStream)
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: vi.fn()
-    } as unknown as ReturnType<HTMLCanvasElement['getContext']>)
+    stubHappyDomMissingCanvasCaptureStream()
+    stubHappyDomNullCanvas2dContext()
     rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
 

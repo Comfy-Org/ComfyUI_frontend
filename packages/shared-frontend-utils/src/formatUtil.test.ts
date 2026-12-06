@@ -7,6 +7,7 @@ import {
   escapeI18nMessage,
   formatLocalizedMediumDate,
   formatLocalizedNumber,
+  formatMetronomeCurrency,
   generateUUID,
   getFilePathSeparatorVariants,
   getFilenameDetails,
@@ -17,6 +18,7 @@ import {
   isPreviewableMediaType,
   isValidUuid,
   joinFilePath,
+  parseFilePath,
   truncateFilename
 } from './formatUtil'
 
@@ -45,17 +47,21 @@ describe('formatUtil', () => {
 
     it('should truncate long filenames while preserving extension', () => {
       const longName = 'this-is-a-very-long-filename-that-needs-truncation.png'
-      const truncated = truncateFilename(longName, 20)
+      const maxLength = 20
+      const truncated = truncateFilename(longName, maxLength)
       expect(truncated).toContain('...')
       expect(truncated.endsWith('.png')).toBe(true)
-      expect(truncated.length).toBeLessThanOrEqual(25)
+      expect(truncated.length).toBeLessThanOrEqual(
+        maxLength + '...'.length + '.png'.length
+      )
     })
 
     it('should handle filenames without extensions', () => {
       const longName = 'this-is-a-very-long-filename-without-extension'
-      const truncated = truncateFilename(longName, 20)
+      const maxLength = 20
+      const truncated = truncateFilename(longName, maxLength)
       expect(truncated).toContain('...')
-      expect(truncated.length).toBeLessThanOrEqual(23)
+      expect(truncated.length).toBeLessThanOrEqual(maxLength + '...'.length)
     })
 
     it('should handle empty strings', () => {
@@ -412,6 +418,48 @@ describe('formatUtil', () => {
         isCivitaiModelUrl('https://civitai.red/api/download/models/123456')
       ).toBe(true)
     })
+
+    it.for([
+      {
+        url: 'https://civitai.com/api/download/models/1234567890',
+        expected: true
+      },
+      { url: 'https://civitai.com/api/v1/models/1234567890', expected: true },
+      {
+        url: 'https://civitai.com/api/v1/models-versions/15342',
+        expected: true
+      },
+      { url: 'https://civitai.com/models/123', expected: false },
+      { url: 'https://example.com/model.safetensors', expected: false }
+    ])(
+      'matches only model API paths: $url → $expected',
+      ({ url, expected }) => {
+        expect(isCivitaiModelUrl(url)).toBe(expected)
+      }
+    )
+  })
+
+  describe('parseFilePath', () => {
+    it.for([
+      { path: 'folder/file.txt', filename: 'file.txt', subfolder: 'folder' },
+      { path: '/folder/file.txt', filename: 'file.txt', subfolder: 'folder' },
+      { path: 'file.txt', filename: 'file.txt', subfolder: '' },
+      { path: 'folder//file.txt', filename: 'file.txt', subfolder: 'folder' }
+    ])('$path → $subfolder + $filename', ({ path, filename, subfolder }) => {
+      expect(parseFilePath(path)).toEqual({ filename, subfolder })
+    })
+  })
+
+  describe('formatMetronomeCurrency', () => {
+    it.for([
+      { amount: 123, currency: 'usd', expected: '1.23' },
+      { amount: 1000, currency: 'jpy', expected: '1000' }
+    ])(
+      'reads USD as integer cents and other currencies as base units: $amount $currency → $expected',
+      ({ amount, currency, expected }) => {
+        expect(formatMetronomeCurrency(amount, currency)).toBe(expected)
+      }
+    )
   })
 
   describe('formatLocalizedNumber', () => {

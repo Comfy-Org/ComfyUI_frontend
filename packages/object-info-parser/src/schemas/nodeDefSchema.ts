@@ -74,13 +74,16 @@ export const zBooleanInputOptions = zBaseInputOptions.extend({
   default: z.boolean().optional()
 })
 
+const multilineOnlyStringOptionShape = {
+  defaultVal: z.string().optional(),
+  placeholder: z.string().optional()
+}
+
 export const zStringInputOptions = zBaseInputOptions.extend({
   default: z.string().optional(),
   multiline: z.boolean().optional(),
   dynamicPrompts: z.boolean().optional(),
-
-  defaultVal: z.string().optional(),
-  placeholder: z.string().optional()
+  ...multilineOnlyStringOptionShape
 })
 
 export const zComboInputOptions = zBaseInputOptions.extend({
@@ -117,7 +120,7 @@ const zStringInputSpec = zInputSpecTuple(
   z.literal('STRING'),
   zStringInputOptions
 )
-const zComboInputSpec = zInputSpecTuple(
+const zLegacyComboInputSpec = zInputSpecTuple(
   z.array(zComboOption),
   zComboInputOptions
 )
@@ -200,7 +203,7 @@ const zWidgetInputSpec = z.union([
   zFloatInputSpec,
   zBooleanInputSpec,
   zStringInputSpec,
-  zComboInputSpec,
+  zLegacyComboInputSpec,
   zComboInputSpecV2
 ])
 
@@ -388,7 +391,7 @@ export type NumericInputOptions = z.infer<typeof zNumericInputOptions>
 
 export type IntInputSpec = z.infer<typeof zIntInputSpec>
 export type FloatInputSpec = z.infer<typeof zFloatInputSpec>
-export type ComboInputSpec = z.infer<typeof zComboInputSpec>
+export type ComboInputSpec = z.infer<typeof zLegacyComboInputSpec>
 export type ComboInputSpecV2 = z.infer<typeof zComboInputSpecV2>
 export type InputSpec = z.infer<typeof zInputSpec>
 

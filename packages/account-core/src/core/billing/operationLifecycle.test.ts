@@ -308,7 +308,10 @@ describe('createBillingOperationLifecycle', () => {
         status: 'error',
         code: 'OPERATION_ALREADY_PENDING'
       })
-      expect(telemetry).toEqual([])
+      expect(
+        telemetry,
+        'nothing was taken over, so no attempt started under this caller'
+      ).toEqual([])
     })
 
     it('shares one in-flight command per kind', async () => {

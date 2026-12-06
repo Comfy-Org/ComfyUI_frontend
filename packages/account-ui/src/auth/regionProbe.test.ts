@@ -13,7 +13,7 @@ const traceResponse = (body: string, ok = true) =>
 const TRACE_BODY = (loc: string) =>
   `fl=1187f27\nh=cloud.comfy.org\nloc=${loc}\ntls=TLSv1.3\n`
 
-const neverSettles = () => new Promise<Response>(() => {})
+const neverSettlesIgnoringAbort = () => new Promise<Response>(() => {})
 
 const settlementOf = <T>(promise: Promise<T>) =>
   Promise.race([promise, Promise.resolve().then(() => 'PENDING' as const)])
@@ -53,7 +53,7 @@ describe('getClientCountry', () => {
 
   it('gives up rather than hanging when the edge never answers', async () => {
     vi.useFakeTimers()
-    respondToFetch(TRACE_URL, neverSettles)
+    respondToFetch(TRACE_URL, neverSettlesIgnoringAbort)
 
     const country = getClientCountry()
     expect(await settlementOf(country)).toBe('PENDING')
@@ -141,7 +141,7 @@ describe('isInChina', () => {
 
   it('settles even when every probe hangs forever', async () => {
     vi.useFakeTimers()
-    vi.mocked(fetch).mockImplementation(neverSettles)
+    vi.mocked(fetch).mockImplementation(neverSettlesIgnoringAbort)
 
     const verdict = isInChina()
     for (const _ of [0, 1, 2]) await vi.advanceTimersByTimeAsync(2000)

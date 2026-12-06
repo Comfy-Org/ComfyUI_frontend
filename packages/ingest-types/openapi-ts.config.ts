@@ -4,6 +4,9 @@ import type { IR, Plugins } from '@hey-api/openapi-ts'
 type ZodObjectResolver = NonNullable<Plugins.Zod.Resolvers['object']>
 type ObjectResolverContext = Parameters<ZodObjectResolver>[0]
 
+const SERVER_TO_SERVER_WEBHOOK_ROUTES = '/\\/api\\/webhooks\\//'
+const INTERNAL_ANALYTICS_ROUTES = '/\\/api\\/internal\\//'
+
 function definitionQuery(ref: string) {
   return {
     artifact: 'zod',
@@ -82,7 +85,7 @@ export default defineConfig({
   parser: {
     filters: {
       operations: {
-        exclude: ['/\\/api\\/webhooks\\//', '/\\/api\\/internal\\//']
+        exclude: [SERVER_TO_SERVER_WEBHOOK_ROUTES, INTERNAL_ANALYTICS_ROUTES]
       }
     }
   },

@@ -7,7 +7,7 @@ const CORE_DIR = dirname(fileURLToPath(import.meta.url))
 const SRC_DIR = resolve(CORE_DIR, '..')
 
 const FORBIDDEN_IMPORTS = ['firebase', 'vue', 'pinia', 'astro', '@/']
-const FORBIDDEN_GLOBALS =
+const FORBIDDEN_GLOBAL_READS =
   /\b(?:globalThis\.)?(window|document|localStorage|sessionStorage)\s*[.[(]/
 
 const FIREBASE_SPECIFIER = /^@?firebase(?:\/|$)|(?:^|\/)firebase(?:\/|\.|$)/
@@ -111,7 +111,7 @@ describe('core import guard', () => {
   it('keeps the core off browser globals', () => {
     for (const { name, text } of sources) {
       expect(text, `${name} touches a browser global`).not.toMatch(
-        FORBIDDEN_GLOBALS
+        FORBIDDEN_GLOBAL_READS
       )
     }
   })

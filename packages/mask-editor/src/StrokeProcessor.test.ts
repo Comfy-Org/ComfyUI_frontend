@@ -39,7 +39,10 @@ describe('StrokeProcessor', () => {
         console.log(`Point ${i}:`, outputPoints[i])
         console.log(`Point ${i + 1}:`, outputPoints[i + 1])
       }
-      expect(d).toBeCloseTo(spacing, 1)
+      expect(
+        d,
+        'collinear control points make a straight Catmull-Rom curve and resampleSegment never emits a segment end point, so every gap, including across segment joins, is one spacing'
+      ).toBeCloseTo(spacing, 1)
     }
   })
 
