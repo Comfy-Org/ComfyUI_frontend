@@ -1,4 +1,5 @@
 import { expect, mergeTests } from '@playwright/test'
+import type { BudgetHeldJobsResumeResult } from '@comfyorg/ingest-types'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
@@ -48,26 +49,25 @@ test.describe('Held job resume refused by a budget', { tag: '@ui' }, () => {
     comfyPage
   }) => {
     const { page } = comfyPage
-    await page.route('**/api/billing/budgets/held-jobs/resume', (route) =>
-      route.fulfill({
-        json: {
-          resumed: [],
-          more_held: false,
-          not_resumed: [
-            {
-              job_id: HELD_JOB.id,
-              reason: 'budget_exceeded',
-              denied_reason: 'workspace_cap_exceeded',
-              budget: {
-                scope_kind: 'workspace',
-                spent_credits: 5000,
-                limit_credits: 5000,
-                resets_at: '2027-01-01T12:00:00Z'
-              }
-            }
-          ]
+    const refusedForOwner: BudgetHeldJobsResumeResult = {
+      resumed: [],
+      more_held: false,
+      not_resumed: [
+        {
+          job_id: HELD_JOB.id,
+          reason: 'budget_exceeded',
+          denied_reason: 'workspace_cap_exceeded',
+          budget: {
+            scope_kind: 'workspace',
+            spent_credits: 5000,
+            limit_credits: 5000,
+            resets_at: '2027-01-01T12:00:00Z'
+          }
         }
-      })
+      ]
+    }
+    await page.route('**/api/billing/budgets/held-jobs/resume', (route) =>
+      route.fulfill({ json: refusedForOwner })
     )
 
     await page.getByTestId(TestIds.queue.overlayToggle).click()
@@ -79,6 +79,8 @@ test.describe('Held job resume refused by a budget', { tag: '@ui' }, () => {
     await expect(dialog).toContainText(
       'This workspace has used its budget: 5,000 of 5,000 credits this month.'
     )
-    await expect(page.getByText('Jobs are still on hold')).toBeHidden()
+    await expect(
+      comfyPage.toast.withText('Jobs are still on hold')
+    ).toBeHidden()
   })
 })
