@@ -4605,7 +4605,7 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         name: 'answers with a turn in progress',
         refusal: turnInProgress,
-        latched: true
+        latched: false
       }
     ])(
       'reopens the card for when you return, when the agent $name after you left the chat',
@@ -18812,7 +18812,8 @@ describe('useAgentSession send across a local agent restart', () => {
     heldPost: AgentRestClient['postMessage'] = async () => ({
       thread_id: 'th-1',
       message_id: 'msg-2'
-    })
+    }),
+    getMessages: AgentRestClient['getMessages'] = async () => []
   ) {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
@@ -18820,7 +18821,7 @@ describe('useAgentSession send across a local agent restart', () => {
       .mockImplementation(heldPost)
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
-      rest: fakeRest({ postMessage }),
+      rest: fakeRest({ postMessage, getMessages }),
       events: source,
       workspaceId
     })
@@ -18910,7 +18911,7 @@ describe('useAgentSession send across a local agent restart', () => {
     session.stop()
   })
 
-  it('reopens the card and stops offering Send over cards when a held send after New Chat is refused as a turn in progress', async () => {
+  it('reopens the card and keeps offering Send over cards when a held send after New Chat is refused as a turn in progress', async () => {
     const { session, status, sending } = await parkedOnLocalApproval(
       undefined,
       async () => {
@@ -18932,10 +18933,10 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(session.entries.value.at(-1)).toMatchObject({
       pending: {
         status: 'failed',
-        failure: { message: 'Answer the card or press Stop first.' }
+        failure: { message: 'A reply was still running in this chat.' }
       }
     })
-    expect(session.sendDismissesAsk.value).toBe(false)
+    expect(session.sendDismissesAsk.value).toBe(true)
     session.stop()
   })
 
@@ -18957,10 +18958,11 @@ describe('useAgentSession send across a local agent restart', () => {
   })
 
   it('reopens the card when the agent rejects a held send over it', async () => {
+    let cardAtPost: unknown
     const { session, status, sending } = await parkedOnLocalApproval(
       undefined,
       async () => {
-        expect(heldRunCard()).toMatchObject({ dismissed: true })
+        cardAtPost = heldRunCard()
         throw new AgentApiError(
           'a.pdf is not a file type the agent accepts',
           422,
@@ -18976,8 +18978,39 @@ describe('useAgentSession send across a local agent restart', () => {
     status(true)
 
     expect(await sending).toBe(false)
+    expect(cardAtPost).toMatchObject({ dismissed: true })
     expect(heldRunCard()).not.toMatchObject({ dismissed: true })
     expect(session.sendDismissesAsk.value).toBe(true)
+    session.stop()
+  })
+
+  it('stops offering Send over cards when a held send on screen is refused as a turn in progress', async () => {
+    const { session, status, sending } = await parkedOnLocalApproval(
+      undefined,
+      async () => {
+        throw new AgentApiError('a turn is already in progress', 409, {
+          error: 'a turn is already in progress for this thread',
+          type: 'TURN_IN_PROGRESS',
+          active_message_id: 'msg-1'
+        })
+      },
+      async () => [
+        historyRow(1, 'user', 'turn-1', 'build it and run it'),
+        pendingApprovalRow(2, 'turn-1', 'msg-1', 'turn-1:call-1')
+      ]
+    )
+
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(heldRunCard()).not.toMatchObject({ dismissed: true })
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: { message: 'Answer the card or press Stop first.' }
+      }
+    })
+    expect(session.sendDismissesAsk.value).toBe(false)
     session.stop()
   })
 

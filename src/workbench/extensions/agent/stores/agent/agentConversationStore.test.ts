@@ -3875,6 +3875,26 @@ describe('useAgentConversationStore', () => {
       expect(card).not.toMatchObject({ dismissed: true })
     })
 
+    it('dismisses and reopens only the cards of the chat it is given', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('b')
+      store.startTurn(toTurnId('tb'))
+      store.ingest(runApproval('tb', 'b:call-1', { thread_id: 'b' }))
+      store.stashActiveTurn()
+      store.setThreadId('a')
+      store.hydrate([])
+      store.startTurn(toTurnId('ta'))
+      store.ingest(runApproval('ta', 'a:call-1', { thread_id: 'a' }))
+      expect(store.pendingAskIds).toEqual(['a:call-1', 'b:call-1'])
+
+      const askIds = store.dismissAsks('a')
+
+      expect(askIds).toEqual(['a:call-1'])
+      expect(store.pendingAskIds).toEqual(['b:call-1'])
+      store.restoreAsks(askIds, 'a')
+      expect(store.pendingAskIds).toEqual(['a:call-1', 'b:call-1'])
+    })
+
     it('offers no Send over a credits pause card', () => {
       const store = useAgentConversationStore()
       store.setThreadId('th')

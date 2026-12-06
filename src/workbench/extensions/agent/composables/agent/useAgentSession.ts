@@ -2829,14 +2829,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return null
     const refusedBefore = askSendRefused.value
     if (dismissedAskIds.length > 0) askSendRefused.value = true
-    const { reattached, loaded } = canReattachRefusal(origin)
+    const onScreen = canReattachRefusal(origin)
+    const { reattached, loaded } = onScreen
       ? await reattachRefusedTurn(error, threadAtSend, generation)
       : { reattached: false, loaded: false }
-    const refusedOverCard = keepsSendOverCardsOff(
-      dismissedAskIds,
-      loaded,
-      conversationStore.activeTurnOwnsAsk
-    )
+    const refusedOverCard =
+      onScreen &&
+      keepsSendOverCardsOff(
+        dismissedAskIds,
+        loaded,
+        conversationStore.activeTurnOwnsAsk
+      )
     if (!refusedOverCard) askSendRefused.value = refusedBefore
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
