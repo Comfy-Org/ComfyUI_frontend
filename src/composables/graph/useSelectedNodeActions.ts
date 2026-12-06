@@ -1,5 +1,6 @@
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
+import { fitNodeHeight } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -14,16 +15,17 @@ export function useSelectedNodeActions() {
   const commandStore = useCommandStore()
   const workflowStore = useWorkflowStore()
 
-  const adjustNodeSize = () => {
-    const selectedNodes = getSelectedNodes()
-
-    selectedNodes.forEach((node) => {
-      const optimalSize = node.computeSize()
-      node.setSize([optimalSize[0], optimalSize[1]])
-    })
-
+  const fitSelectedNodeHeights = () => {
+    const changeTracker = workflowStore.activeWorkflow?.changeTracker
+    changeTracker?.beforeChange()
+    try {
+      for (const node of getSelectedNodes())
+        if (!fitNodeHeight(node.id))
+          node.setSize([node.size[0], node.computeSize()[1]])
+    } finally {
+      changeTracker?.afterChange()
+    }
     useApp().canvas.setDirty(true, true)
-    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   const toggleNodeCollapse = () => {
@@ -59,7 +61,7 @@ export function useSelectedNodeActions() {
   }
 
   return {
-    adjustNodeSize,
+    fitSelectedNodeHeights,
     toggleNodeCollapse,
     toggleNodePin,
     toggleNodeBypass,

@@ -143,6 +143,10 @@ interface RegionTarget {
   declaredMinHeight?: number
 }
 
+interface FitOptions {
+  widen?: boolean
+}
+
 interface RegionBounds {
   minHeight?: number
   maxHeight?: number
@@ -204,10 +208,10 @@ export function useGrowableRegions({
     )
   }
 
-  function fitNode(event: MouseEvent) {
-    const target = closestNodeElement(event)
-    if (!target) return
-    const { nodeElement } = target
+  function fitNode(
+    nodeElement: HTMLElement,
+    { widen = true }: FitOptions = {}
+  ) {
     const mediaRegions = Array.from(
       nodeElement.querySelectorAll<HTMLElement>('[data-media-region]')
     ).flatMap((region) => {
@@ -215,7 +219,11 @@ export function useGrowableRegions({
       const media = soleMediaFit(region) ?? imageGridFit(region)
       return key && media ? [{ key, region, ...media }] : []
     })
-    if (mediaRegions.length) fitMedia(nodeElement, mediaRegions, NODE_FLOOR)
+    if (mediaRegions.length)
+      fitMedia(nodeElement, mediaRegions, {
+        widen,
+        nodeHeightProperties: NODE_FLOOR
+      })
     else fitNodeHeight(nodeElement)
     onCommit()
   }
@@ -254,7 +262,10 @@ export function useGrowableRegions({
   function fitMedia(
     nodeElement: HTMLElement,
     regions: FitMediaRegion[],
-    nodeHeightProperties: readonly string[] = []
+    {
+      widen = true,
+      nodeHeightProperties = []
+    }: FitOptions & { nodeHeightProperties?: readonly string[] } = {}
   ) {
     const { minNodeHeight, media } = withCollapsedHeights(
       nodeElement,
@@ -271,17 +282,22 @@ export function useGrowableRegions({
         })
       })
     )
-    const widthGrowth = Math.max(
-      0,
-      ...media.map(
-        ({ element, minHeight, aspectRatio }) =>
-          minHeight * aspectRatio - element.offsetWidth
-      )
-    )
-    const width = nodeElement.offsetWidth + widthGrowth
+    const widthGrowth = widen
+      ? Math.max(
+          0,
+          ...media.map(
+            ({ element, minHeight, aspectRatio }) =>
+              minHeight * aspectRatio - element.offsetWidth
+          )
+        )
+      : 0
+    const width = widen ? nodeElement.offsetWidth + widthGrowth : undefined
     const fitted = media.map((item) => ({
       ...item,
-      height: (item.element.offsetWidth + widthGrowth) / item.aspectRatio
+      height: Math.max(
+        item.minHeight,
+        (item.element.offsetWidth + widthGrowth) / item.aspectRatio
+      )
     }))
     const filling = fitted.find(({ region }) =>
       region.hasAttribute('data-media-fills-node')
@@ -334,13 +350,14 @@ export function useGrowableRegions({
     resizeNode(nodeElement.offsetHeight + height - region.offsetHeight)
   }
 
-  function resetRegion(target: RegionTarget) {
+  function resetRegion(target: RegionTarget, options?: FitOptions) {
     const text =
       target.region.querySelector<HTMLElement>('[data-markdown-preview]') ??
       target.region.querySelector('textarea')
     const media = text ? undefined : soleMediaFit(target.region)
     if (text) fitText(target, text)
-    else if (media) fitMedia(target.nodeElement, [{ ...target, ...media }])
+    else if (media)
+      fitMedia(target.nodeElement, [{ ...target, ...media }], options)
     else if (regionId(target.key)) setHeight(target.key, undefined)
     else fitNodeHeight(target.nodeElement)
     onCommit()
@@ -351,18 +368,25 @@ export function useGrowableRegions({
     if (target) resetRegion(target)
   }
 
-  function resetWidget(event: MouseEvent, name: string, minHeight?: number) {
-    const nodeElement = closestNodeElement(event)?.nodeElement
-    const region = nodeElement?.querySelector<HTMLElement>(
+  function resetWidget(
+    nodeElement: HTMLElement,
+    name: string,
+    minHeight?: number,
+    options?: FitOptions
+  ) {
+    const region = nodeElement.querySelector<HTMLElement>(
       `[data-widget-name="${CSS.escape(name)}"]`
     )
-    if (nodeElement && region)
-      resetRegion({
-        nodeElement,
-        region,
-        key: name,
-        declaredMinHeight: minHeight
-      })
+    if (region)
+      resetRegion(
+        {
+          nodeElement,
+          region,
+          key: name,
+          declaredMinHeight: minHeight
+        },
+        options
+      )
   }
 
   return { heightOf, fitNode, resetWidget, handle: { start, reset } }

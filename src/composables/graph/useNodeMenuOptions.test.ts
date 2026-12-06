@@ -22,7 +22,7 @@ vi.mock<unknown>(import('@/composables/graph/useNodeCustomization'), () => ({
 
 vi.mock(import('@/composables/graph/useSelectedNodeActions'), () => ({
   useSelectedNodeActions: () => ({
-    adjustNodeSize: vi.fn(),
+    fitSelectedNodeHeights: vi.fn(),
     toggleNodeCollapse: vi.fn(),
     toggleNodePin: vi.fn(),
     toggleNodeBypass: vi.fn(),
