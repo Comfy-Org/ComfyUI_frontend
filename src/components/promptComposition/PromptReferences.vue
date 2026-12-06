@@ -1,22 +1,23 @@
 <script setup lang="ts">
+import { uniqBy } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
-import { getSlotColor } from '@/constants/slotColors'
 import type { PromptVariableSample } from './promptComposition'
-import { promptReferences } from './promptComposition'
+import { promptTokenColors } from './promptEditorUi'
+import type { PromptToken } from './promptReferenceFormats'
 
 const {
-  text,
+  tokens,
   variables,
-  mediaSyntax,
+  formatLabel,
   readOnly = false
 } = defineProps<{
-  text: string
+  tokens: readonly PromptToken[]
   variables: PromptVariableSample[]
-  mediaSyntax: boolean
+  formatLabel?: string
   readOnly?: boolean
 }>()
 const emit = defineEmits<{
@@ -24,22 +25,33 @@ const emit = defineEmits<{
   create: [variableId: string]
 }>()
 const { t } = useI18n()
+
+function describe(token: PromptToken) {
+  if (token.issue === 'missingVariable')
+    return t('promptComposition.missingVariable')
+  if (token.issue === 'unclosed') return t('promptComposition.unclosedTag')
+  if (token.issue === 'outOfRange')
+    return token.max === undefined
+      ? t('promptComposition.countsFromOne', { format: formatLabel })
+      : t(
+          'promptComposition.outOfRange',
+          { format: formatLabel, count: token.max },
+          token.max
+        )
+  return t(`promptComposition.tokenKind.${token.kind}`)
+}
+
 const references = computed(() =>
-  promptReferences(text, { mediaSyntax }).map((reference) => {
-    const color = getSlotColor(reference.type, 'var(--muted-foreground)')
+  uniqBy(tokens, (token) => token.text).map((token) => {
+    const color = token.issue
+      ? 'var(--destructive)'
+      : promptTokenColors[token.kind]
     return {
-      ...reference,
-      resolved: variables.some(
-        (variable) => variable.id === reference.variableId
-      ),
+      ...token,
       label:
-        variables.find((variable) => variable.id === reference.variableId)
-          ?.label ?? reference.variableId,
-      description: t(
-        reference.type === 'STRING'
-          ? 'promptComposition.missingVariable'
-          : `promptComposition.${reference.type}`
-      ),
+        variables.find((variable) => variable.id === token.variableId)?.label ??
+        token.text,
+      description: describe(token),
       style: {
         borderColor: color,
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`
@@ -55,9 +67,9 @@ const references = computed(() =>
     class="flex flex-wrap gap-2"
     :aria-label="t('promptComposition.references')"
   >
-    <template v-for="reference in references" :key="reference.token">
+    <template v-for="reference in references" :key="reference.text">
       <Button
-        v-if="reference.variableId && reference.resolved"
+        v-if="reference.variableId && !reference.issue"
         variant="secondary"
         class="border-l-4"
         :style="reference.style"
@@ -74,7 +86,7 @@ const references = computed(() =>
         class="inline-flex items-center gap-2 rounded-md border-l-4 px-3 py-2 text-sm"
         :style="reference.style"
       >
-        {{ reference.token }}
+        {{ reference.text }}
         <span class="text-xs text-muted-foreground">{{
           reference.description
         }}</span>

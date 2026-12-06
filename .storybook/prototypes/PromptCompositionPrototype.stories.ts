@@ -24,7 +24,8 @@ export const Default: Story = {}
 export const WithReferences: Story = {
   args: {
     initialText:
-      'Replace the subject in <Video 1> with [[subject]] from <Picture 1>.\nKeep the original camera movement and <Audio 1>.',
+      'Replace the subject in <Video 1> with [[subject]] from <Picture 1>.\nKeep the original camera movement and <Audio 1>.\n<d>[English] Hello there.</d> <Video 4>',
+    initialReferenceFormat: 'minimax-h3',
     initialVariables: [
       {
         id: 'subject',
@@ -36,8 +37,9 @@ export const WithReferences: Story = {
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Expand' }))
     const page = within(canvasElement.ownerDocument.body)
-    await userEvent.click(page.getByText('Syntax options'))
-    await userEvent.click(page.getByRole('checkbox'))
-    await expect(page.getByText('Video syntax')).toBeVisible()
+    await expect(page.getByText('Video reference')).toBeVisible()
+    await expect(
+      page.getByText('MiniMax H3 takes up to 3 references')
+    ).toBeVisible()
   }
 }

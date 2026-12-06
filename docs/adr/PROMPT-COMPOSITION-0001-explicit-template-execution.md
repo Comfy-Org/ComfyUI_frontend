@@ -24,6 +24,8 @@ The experiment uses a dedicated DevTools Python node with local scalar variables
 
 One reusable editor serves the Vue node, its expanded dialog, and standalone hosts. The node adapter uses shared widget history; the editor owns only transient selection and disclosure state. No entity class gains prompt-composition state. The DevTools node is also an output node so the resolver can be tested without loading a model.
 
+An optional manual model reference format, such as MiniMax H3 `<Picture 1>` or partner `@Image1`, highlights, completes and range-checks that model's reference spelling. The document stores the choice so it survives reload and history. It is editor guidance only: Python ignores it, the text is never rewritten between formats, and a recognized token does not prove that the media is connected. Inferring the format from the consuming node needs the capability contract above.
+
 The temporary double-bracket notation and unversioned document are experimental, not a public extension contract. Production design must choose a versioned representation with literal escaping. The current widget requires the Vue node renderer; classic rendering and collaboration are not validated.
 
 ## Consequences

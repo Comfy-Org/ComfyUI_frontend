@@ -1,22 +1,30 @@
 <script setup lang="ts">
+import { omit } from 'es-toolkit'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import Button from '@comfyorg/design-system/button/Button'
-import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import { useTextareaView } from '@/composables/useTextareaView'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 
 import PromptLocalVariables from './PromptLocalVariables.vue'
 import PromptReferences from './PromptReferences.vue'
 import PromptSampleOutput from './PromptSampleOutput.vue'
+import PromptTokenHighlights from './PromptTokenHighlights.vue'
 import type { PromptCompositionDocument } from './promptComposition'
-import { previewPromptSamples, promptReferences } from './promptComposition'
+import { localVariableIds, previewPromptSamples } from './promptComposition'
 import { promptHistoryAction, promptTextareaClass } from './promptEditorUi'
+import {
+  promptReferenceFormats,
+  promptTokens,
+  referenceFormat,
+  referenceSuggestions
+} from './promptReferenceFormats'
 
 const draft = defineModel<PromptCompositionDocument>({
   required: true
@@ -37,19 +45,45 @@ const { t } = useI18n()
 const id = useId()
 const editor = useTemplateRef('editor')
 const variableEditor = useTemplateRef('variableEditor')
-const mediaSyntax = ref(false)
+const scrollTop = ref(0)
 const syntaxCollapsed = ref(true)
 const previewCollapsed = ref(true)
 const selection = ref({ start: 0, end: 0 })
 const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables)
 )
-const referencedIds = computed(() =>
-  promptReferences(draft.value.text).map((reference) => reference.variableId)
+const referencedIds = computed(() => localVariableIds(draft.value.text))
+const format = computed(() => referenceFormat(draft.value.referenceFormat))
+const tokens = computed(() =>
+  promptTokens(
+    draft.value.text,
+    new Set(draft.value.variables.map(({ id }) => id)),
+    format.value?.id
+  )
 )
+const formatOptions = computed(() => [
+  { name: t('promptComposition.noFormat'), value: 'none' },
+  ...promptReferenceFormats.map(({ id, label }) => ({ name: label, value: id }))
+])
 const completions = computed(() => {
   const variables = draft.value.variables
+  const formatId = format.value?.id
+  const modelReferences = formatId
+    ? [
+        {
+          key: 'model-references',
+          trigger: { open: '<', close: '>' },
+          suggest: (query: string) =>
+            referenceSuggestions(formatId, query).map(({ kind, insert }) => ({
+              label: insert,
+              insert,
+              detail: t(`promptComposition.tokenKind.${kind}`)
+            }))
+        }
+      ]
+    : []
   return [
+    ...modelReferences,
     {
       key: 'local-variables',
       trigger: { open: '[[', close: ']]' },
@@ -119,15 +153,14 @@ async function makeVariable() {
   const { start, end } = selection.value
   const usedIds = new Set([
     ...draft.value.variables.map((variable) => variable.id),
-    ...promptReferences(draft.value.text).map(
-      (reference) => reference.variableId
-    )
+    ...referencedIds.value
   ])
   let number = 1
   while (usedIds.has(`variable_${number}`)) number++
   const variableId = `variable_${number}`
   const token = `[[${variableId}]]`
   draft.value = {
+    ...draft.value,
     text:
       draft.value.text.slice(0, start) + token + draft.value.text.slice(end),
     variables: [
@@ -170,6 +203,14 @@ async function createVariable(variableId: string) {
   variableEditor.value?.focusVariable(variableId)
 }
 
+function setReferenceFormat(value: string | number | undefined) {
+  if (readOnly) return
+  const rest = omit(draft.value, ['referenceFormat'])
+  draft.value = referenceFormat(String(value))
+    ? { ...rest, referenceFormat: String(value) }
+    : rest
+}
+
 function onHistoryKey(event: KeyboardEvent) {
   const action = promptHistoryAction(event, { readOnly })
   if (action === 'redo') emit('redo')
@@ -185,21 +226,35 @@ function onHistoryKey(event: KeyboardEvent) {
     <p :id="`${id}-help`" class="text-sm text-muted-foreground">
       {{ t('promptComposition.insertHelp') }}
     </p>
-    <Textarea
-      :id="`${id}-prompt`"
-      ref="editor"
-      :model-value="draft.text"
-      :readonly="readOnly"
-      :aria-label="t('promptComposition.template')"
-      :aria-describedby="`${id}-help`"
-      :class="cn(promptTextareaClass, 'min-h-40')"
-      @compositionstart="isComposing = true"
-      @compositionend="isComposing = false"
-      @update:model-value="updateText"
-      @select="rememberSelection"
-      @keyup="rememberSelection"
-      @click="rememberSelection"
-    />
+    <div class="relative">
+      <PromptTokenHighlights
+        :text="draft.text"
+        :tokens
+        :scroll-top="scrollTop"
+        :class="
+          cn(
+            promptTextareaClass,
+            'absolute inset-0 resize-none scrollbar-gutter-stable border-transparent px-3 py-2'
+          )
+        "
+      />
+      <Textarea
+        :id="`${id}-prompt`"
+        ref="editor"
+        :model-value="draft.text"
+        :readonly="readOnly"
+        :aria-label="t('promptComposition.template')"
+        :aria-describedby="`${id}-help`"
+        :class="cn(promptTextareaClass, 'relative min-h-40 bg-transparent')"
+        @compositionstart="isComposing = true"
+        @compositionend="isComposing = false"
+        @update:model-value="updateText"
+        @select="rememberSelection"
+        @keyup="rememberSelection"
+        @click="rememberSelection"
+        @scroll="scrollTop = ($event.target as HTMLTextAreaElement).scrollTop"
+      />
+    </div>
     <TextareaAutocomplete
       :element="textareaElement"
       :enabled="!readOnly"
@@ -227,9 +282,9 @@ function onHistoryKey(event: KeyboardEvent) {
       >
     </div>
     <PromptReferences
-      :text="draft.text"
+      :tokens
       :variables="draft.variables"
-      :media-syntax="mediaSyntax"
+      :format-label="format?.label"
       :read-only="readOnly"
       @activate="variableEditor?.focusVariable($event)"
       @create="createVariable"
@@ -245,15 +300,22 @@ function onHistoryKey(event: KeyboardEvent) {
     />
     <PropertiesAccordionItem
       v-model:collapse="syntaxCollapsed"
-      :label="t('promptComposition.syntax')"
+      :label="
+        format
+          ? t('promptComposition.syntaxSelected', { format: format.label })
+          : t('promptComposition.syntax')
+      "
       class="border-t border-border"
     >
       <div class="space-y-3 px-4">
-        <label :for="`${id}-syntax`" class="flex items-center gap-2 text-sm"
-          ><Checkbox :id="`${id}-syntax`" v-model="mediaSyntax" />{{
-            t('promptComposition.mediaSyntax')
-          }}</label
-        >
+        <AppSingleSelect
+          :model-value="format?.id ?? 'none'"
+          :options="formatOptions"
+          :disabled="readOnly"
+          :accessible-label="t('promptComposition.referenceFormat')"
+          class="w-full max-w-72"
+          @update:model-value="setReferenceFormat"
+        />
         <p class="text-sm text-muted-foreground">
           {{ t('promptComposition.syntaxHelp') }}
         </p>

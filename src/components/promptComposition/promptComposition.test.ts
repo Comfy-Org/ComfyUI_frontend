@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   parsePromptComposition,
-  previewPromptSamples,
-  promptReferences
+  previewPromptSamples
 } from './promptComposition'
 
 describe('local prompt composition', () => {
@@ -48,16 +47,5 @@ describe('local prompt composition', () => {
       status: 'unresolved',
       variables: ['missing']
     })
-  })
-
-  it('recognizes each media type only when syntax assistance is enabled', () => {
-    const text =
-      '[[image]] <Picture 1> <Video 2> <Audio 1> <Unknown 1> <Picture 1>'
-    expect(promptReferences(text)).toEqual([
-      { token: '[[image]]', variableId: 'image', type: 'STRING' }
-    ])
-    expect(
-      promptReferences(text, { mediaSyntax: true }).map(({ type }) => type)
-    ).toEqual(['STRING', 'IMAGE', 'VIDEO', 'AUDIO'])
   })
 })

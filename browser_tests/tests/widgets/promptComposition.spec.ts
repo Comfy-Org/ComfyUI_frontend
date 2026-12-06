@@ -98,7 +98,11 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         dialog.getByRole('textbox', { name: 'Brand value' })
       ).toBeFocused()
       await dialog.getByRole('textbox', { name: 'Brand value' }).fill('cobalt')
-      await expect(dialog.getByText('[[Brand]]', { exact: true })).toBeVisible()
+      await expect(
+        dialog
+          .getByRole('region', { name: 'Local variables' })
+          .getByText('[[Brand]]', { exact: true })
+      ).toBeVisible()
       await expect(
         dialog.getByRole('button', { name: 'Remove variable' })
       ).toBeDisabled()
@@ -224,6 +228,62 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         node.getByRole('textbox', { name: 'Subject value' })
       ).toHaveValue('A cobalt teapot')
+    })
+  })
+
+  test('completes and checks references in the saved model format', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: {
+        1: {
+          widgets_values: [
+            JSON.stringify({
+              text: 'Restyle ',
+              referenceFormat: 'minimax-h3',
+              variables: []
+            })
+          ]
+        }
+      }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
+
+    await test.step('Complete a MiniMax picture reference on the node', async () => {
+      await prompt.press('End')
+      await prompt.pressSequentially('<pic2')
+      await expect(
+        comfyPage.page.getByRole('option', {
+          name: '<Picture 2> Image reference',
+          exact: true
+        })
+      ).toBeVisible()
+      await prompt.press('Enter')
+      await expect(prompt).toHaveValue('Restyle <Picture 2>')
+      await expect(
+        node.getByText('Image reference', { exact: true })
+      ).toBeVisible()
+    })
+
+    await test.step('Flag a video beyond the model range', async () => {
+      await prompt.pressSequentially(' like <Video 4>')
+      await expect(
+        node.getByText('MiniMax H3 takes up to 3 references', { exact: true })
+      ).toBeVisible()
+    })
+
+    await test.step('Reload the workflow with its format intact', async () => {
+      const workflow = await comfyPage.page.evaluate(() =>
+        window.app!.graph.serialize()
+      )
+      await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
+      await expect(prompt).toHaveValue('Restyle <Picture 2> like <Video 4>')
+      await expect(
+        node.getByRole('button', {
+          name: 'Model reference format: MiniMax H3'
+        })
+      ).toBeVisible()
     })
   })
 })

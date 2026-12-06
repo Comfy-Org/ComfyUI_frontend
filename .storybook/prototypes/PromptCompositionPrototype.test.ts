@@ -150,11 +150,43 @@ describe('progressive prompt editor', () => {
     ).toHaveTextContent('a glass vase')
   })
 
-  it('keeps syntax assistance opt-in and read-only text inspectable', async () => {
+  it('completes and checks references in the chosen model format', async () => {
+    renderPrototype('Edit ')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(
+      dialog.getByRole('button', { name: 'Model reference format' })
+    )
+    await user.click(
+      dialog.getByRole('combobox', { name: 'Model reference format' })
+    )
+    await user.click(screen.getByRole('option', { name: 'MiniMax H3' }))
+    expect(
+      dialog.getByRole('button', {
+        name: 'Model reference format: MiniMax H3'
+      })
+    ).toBeVisible()
+    const editor = dialog.getByRole('textbox', { name: 'Prompt' })
+    await user.click(editor)
+    await user.keyboard('{End}<vid2')
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent.trim())
+    ).toEqual(['<Video 2>Video reference'])
+    await user.keyboard('{Escape}{Backspace>5/}<Video 2> then <Video 4> ')
+    expect(editor).toHaveValue('Edit <Video 2> then <Video 4> ')
+    expect(dialog.getByText('Video reference')).toBeVisible()
+    expect(
+      dialog.getByText('MiniMax H3 takes up to 3 references')
+    ).toBeVisible()
+  })
+
+  it('keeps references inspectable in read-only documents', async () => {
     render(PrototypeWithProvider, {
       attrs: {
         initialText: '<Picture 1> <Video 1> <Audio 1>',
         initialVariables: [],
+        initialReferenceFormat: 'minimax-h3',
         readOnly: true
       },
       global: { plugins: [i18n] }
@@ -162,20 +194,11 @@ describe('progressive prompt editor', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const dialog = within(screen.getByRole('dialog'))
-    expect(dialog.queryByText('Image syntax')).not.toBeInTheDocument()
-    const syntax = dialog.getByRole('button', { name: 'Syntax options' })
-    expect(syntax).toHaveAttribute('aria-expanded', 'false')
-    await user.click(syntax)
-    expect(syntax).toHaveAttribute('aria-expanded', 'true')
-    await user.click(dialog.getByRole('checkbox'))
-    expect(dialog.getByText('Image syntax')).toBeVisible()
-    expect(dialog.getByText('Video syntax')).toBeVisible()
-    expect(dialog.getByText('Audio syntax')).toBeVisible()
+    expect(dialog.getByText('Image reference')).toBeVisible()
+    expect(dialog.getByText('Video reference')).toBeVisible()
+    expect(dialog.getByText('Audio reference')).toBeVisible()
     expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveAttribute(
       'readonly'
-    )
-    expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
-      '<Picture 1> <Video 1> <Audio 1>'
     )
     expect(dialog.getByRole('button', { name: 'Make variable' })).toBeDisabled()
   })

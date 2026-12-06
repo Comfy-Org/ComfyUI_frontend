@@ -16,6 +16,14 @@ class PromptCompositionTest(unittest.TestCase):
         expected = "  [[other]]\n[[other]] {red|blue} <Picture 1> !"
         self.assertEqual(result, {"ui": {"text": [expected]}, "result": (expected,)})
 
+    def test_model_reference_format_is_editor_guidance_only(self):
+        result = PromptComposition().compose(json.dumps({
+            "text": "Edit <Picture 4> with @image1 and <d>[English] hi",
+            "referenceFormat": "minimax-h3",
+            "variables": [],
+        }))
+        self.assertEqual(result["result"], ("Edit <Picture 4> with @image1 and <d>[English] hi",))
+
     def test_reports_missing_references(self):
         with self.assertRaisesRegex(ValueError, "Missing local variables: absent"):
             PromptComposition().compose(json.dumps({"text": "[[absent]] [[absent]]", "variables": []}))

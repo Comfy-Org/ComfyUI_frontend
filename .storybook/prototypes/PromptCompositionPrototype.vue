@@ -8,27 +8,33 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 import PromptCompositionDialog from '../../src/components/promptComposition/PromptCompositionDialog.vue'
 import PromptCompositionEditor from '../../src/components/promptComposition/PromptCompositionEditor.vue'
-import type { PromptVariableSample } from '../../src/components/promptComposition/promptComposition'
+import type {
+  PromptCompositionDocument,
+  PromptVariableSample
+} from '../../src/components/promptComposition/promptComposition'
 import {
-  previewPromptSamples,
-  promptReferences
+  localVariableIds,
+  previewPromptSamples
 } from '../../src/components/promptComposition/promptComposition'
 
 const {
   initialText,
   initialVariables,
+  initialReferenceFormat,
   readOnly = false
 } = defineProps<{
   initialText: string
   initialVariables: PromptVariableSample[]
+  initialReferenceFormat?: string
   readOnly?: boolean
 }>()
 const { t } = useI18n()
 const id = useId()
 const open = ref(false)
-const draft = ref({
+const draft = ref<PromptCompositionDocument>({
   text: initialText,
-  variables: initialVariables.map((variable) => ({ ...variable }))
+  variables: initialVariables.map((variable) => ({ ...variable })),
+  ...(initialReferenceFormat && { referenceFormat: initialReferenceFormat })
 })
 const { undo, redo, canUndo, canRedo } = useRefHistory(draft, {
   deep: true,
@@ -56,7 +62,7 @@ const preview = computed(() =>
     <Textarea
       :id="`${id}-compact`"
       :model-value="preview.status === 'ready' ? preview.text : draft.text"
-      :readonly="readOnly || promptReferences(draft.text).length > 0"
+      :readonly="readOnly || localVariableIds(draft.text).length > 0"
       class="min-h-36 leading-7"
       @update:model-value="draft = { ...draft, text: String($event) }"
     />
