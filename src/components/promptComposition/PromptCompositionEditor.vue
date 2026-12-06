@@ -41,6 +41,9 @@ const selection = ref({ start: 0, end: 0 })
 const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables)
 )
+const referencedIds = computed(() =>
+  promptReferences(draft.value.text).map((reference) => reference.variableId)
+)
 
 const { isComposing } = useTextareaView(textareaElement, () => draft.value.text)
 
@@ -121,6 +124,28 @@ async function makeVariable() {
   variableEditor.value?.focusVariable(variableId)
 }
 
+function removeVariable(variableId: string) {
+  if (readOnly || referencedIds.value.includes(variableId)) return
+  draft.value = {
+    ...draft.value,
+    variables: draft.value.variables.filter(({ id }) => id !== variableId)
+  }
+}
+
+async function createVariable(variableId: string) {
+  if (readOnly || draft.value.variables.some(({ id }) => id === variableId))
+    return
+  draft.value = {
+    ...draft.value,
+    variables: [
+      ...draft.value.variables,
+      { id: variableId, label: variableId, value: '' }
+    ]
+  }
+  await nextTick()
+  variableEditor.value?.focusVariable(variableId)
+}
+
 function onHistoryKey(event: KeyboardEvent) {
   const action = promptHistoryAction(event, { readOnly })
   if (action === 'redo') emit('redo')
@@ -175,14 +200,18 @@ function onHistoryKey(event: KeyboardEvent) {
       :text="draft.text"
       :variables="draft.variables"
       :media-syntax="mediaSyntax"
+      :read-only="readOnly"
       @activate="variableEditor?.focusVariable($event)"
+      @create="createVariable"
     />
     <PromptLocalVariables
       ref="variableEditor"
       :model-value="draft.variables"
       :read-only="readOnly"
+      :referenced-ids="referencedIds"
       @update:model-value="draft = { ...draft, variables: $event }"
       @insert="insert"
+      @remove="removeVariable"
     />
     <PropertiesAccordionItem
       v-model:collapse="syntaxCollapsed"

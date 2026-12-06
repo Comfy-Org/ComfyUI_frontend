@@ -9,7 +9,10 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import PromptCompositionDialog from '../../src/components/promptComposition/PromptCompositionDialog.vue'
 import PromptCompositionEditor from '../../src/components/promptComposition/PromptCompositionEditor.vue'
 import type { PromptVariableSample } from '../../src/components/promptComposition/promptComposition'
-import { previewPromptSamples } from '../../src/components/promptComposition/promptComposition'
+import {
+  previewPromptSamples,
+  promptReferences
+} from '../../src/components/promptComposition/promptComposition'
 
 const {
   initialText,
@@ -53,7 +56,7 @@ const preview = computed(() =>
     <Textarea
       :id="`${id}-compact`"
       :model-value="preview.status === 'ready' ? preview.text : draft.text"
-      :readonly="readOnly || draft.variables.length > 0"
+      :readonly="readOnly || promptReferences(draft.text).length > 0"
       class="min-h-36 leading-7"
       @update:model-value="draft = { ...draft, text: String($event) }"
     />

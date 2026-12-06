@@ -12,8 +12,14 @@ import type { PromptVariableSample } from './promptComposition'
 import { promptTextareaClass } from './promptEditorUi'
 
 const variables = defineModel<PromptVariableSample[]>({ required: true })
-const { readOnly = false } = defineProps<{ readOnly?: boolean }>()
-const emit = defineEmits<{ insert: [variableId: string] }>()
+const { readOnly = false, referencedIds } = defineProps<{
+  readOnly?: boolean
+  referencedIds: string[]
+}>()
+const emit = defineEmits<{
+  insert: [variableId: string]
+  remove: [variableId: string]
+}>()
 const { t } = useI18n()
 const id = useId()
 const color = getSlotColor('STRING', 'var(--muted-foreground)')
@@ -65,12 +71,27 @@ defineExpose({ focusVariable })
           class="rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input focus-visible:ring"
           @update:model-value="updateVariable(variable.id, 'label', $event)"
         />
+        <code class="block text-xs break-all text-muted-foreground">{{
+          `[[${variable.id}]]`
+        }}</code>
         <Button
           variant="textonly"
           :disabled="readOnly"
           @click="emit('insert', variable.id)"
           >{{ t('promptComposition.insertAgain') }}</Button
         >
+        <Button
+          variant="textonly"
+          :disabled="readOnly || referencedIds.includes(variable.id)"
+          @click="emit('remove', variable.id)"
+          >{{ t('promptComposition.removeVariable') }}</Button
+        >
+        <p
+          v-if="referencedIds.includes(variable.id)"
+          class="text-xs text-muted-foreground"
+        >
+          {{ t('promptComposition.removeReferencesFirst') }}
+        </p>
       </div>
       <div class="min-w-0 space-y-2 @md:col-span-2">
         <label :for="`${id}-${variable.id}-value`" class="text-sm">{{

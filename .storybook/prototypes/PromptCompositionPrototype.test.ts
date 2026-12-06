@@ -24,6 +24,56 @@ function renderPrototype(initialText = 'a ceramic cup') {
 }
 
 describe('progressive prompt editor', () => {
+  it('removes unused variables without discarding later edits', async () => {
+    renderPrototype('cup')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const editor = dialog.getByRole('textbox', { name: 'Prompt' })
+    await user.click(editor)
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(dialog.getByRole('button', { name: 'Make variable' }))
+    expect(
+      dialog.getByText('[[variable_1]]', { selector: 'code' })
+    ).toBeVisible()
+    await user.clear(editor)
+    await user.type(editor, 'vase')
+    await user.click(dialog.getByRole('button', { name: 'Remove variable' }))
+    expect(editor).toHaveValue('vase')
+    expect(dialog.queryByRole('region', { name: 'Local variables' })).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Undo' }))
+    expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
+      'cup'
+    )
+    await user.click(dialog.getByRole('button', { name: 'Close editor' }))
+    expect(screen.getByRole('textbox', { name: 'Prompt' })).not.toHaveAttribute(
+      'readonly'
+    )
+  })
+
+  it('repairs repeated missing references with one variable and protects it from deletion', async () => {
+    renderPrototype('[[Brand]] and [[Brand]]')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(
+      dialog.getByRole('button', { name: 'Create variable Brand' })
+    )
+    const value = dialog.getByRole('textbox', { name: 'Brand value' })
+    expect(value).toHaveFocus()
+    await user.type(value, 'blue $&')
+    expect(
+      dialog.getByRole('button', { name: 'Remove variable' })
+    ).toBeDisabled()
+    await user.click(dialog.getByRole('button', { name: 'Resolved text' }))
+    expect(
+      dialog.getByRole('region', { name: 'Resolved text' })
+    ).toHaveTextContent('blue $& and blue $&')
+    expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
+      '[[Brand]] and [[Brand]]'
+    )
+  })
+
   it('clears a selection invalidated by undo', async () => {
     renderPrototype('cup')
     const user = userEvent.setup()
@@ -57,8 +107,8 @@ describe('progressive prompt editor', () => {
       'cup'
     )
     expect(
-      dialog.queryByRole('button', { name: /variable_1/ })
-    ).not.toBeInTheDocument()
+      dialog.getByRole('button', { name: 'Create variable variable_1' })
+    ).toBeEnabled()
     expect(dialog.getByText('Missing local variable')).toBeVisible()
     await user.click(dialog.getByRole('button', { name: 'Insert again' }))
     expect(editor).toHaveValue('[[variable_2]][[variable_2]] [[variable_1]]')

@@ -8,12 +8,21 @@ import { getSlotColor } from '@/constants/slotColors'
 import type { PromptVariableSample } from './promptComposition'
 import { promptReferences } from './promptComposition'
 
-const { text, variables, mediaSyntax } = defineProps<{
+const {
+  text,
+  variables,
+  mediaSyntax,
+  readOnly = false
+} = defineProps<{
   text: string
   variables: PromptVariableSample[]
   mediaSyntax: boolean
+  readOnly?: boolean
 }>()
-const emit = defineEmits<{ activate: [variableId: string] }>()
+const emit = defineEmits<{
+  activate: [variableId: string]
+  create: [variableId: string]
+}>()
 const { t } = useI18n()
 const references = computed(() =>
   promptReferences(text, { mediaSyntax }).map((reference) => {
@@ -26,6 +35,11 @@ const references = computed(() =>
       label:
         variables.find((variable) => variable.id === reference.variableId)
           ?.label ?? reference.variableId,
+      description: t(
+        reference.type === 'STRING'
+          ? 'promptComposition.missingVariable'
+          : `promptComposition.${reference.type}`
+      ),
       style: {
         borderColor: color,
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`
@@ -62,12 +76,20 @@ const references = computed(() =>
       >
         {{ reference.token }}
         <span class="text-xs text-muted-foreground">{{
-          t(
-            reference.type === 'STRING'
-              ? 'promptComposition.missingVariable'
-              : `promptComposition.${reference.type}`
-          )
+          reference.description
         }}</span>
+        <Button
+          v-if="reference.variableId"
+          variant="textonly"
+          :disabled="readOnly"
+          :aria-label="
+            t('promptComposition.createVariable', {
+              name: reference.variableId
+            })
+          "
+          @click="emit('create', reference.variableId)"
+          >{{ t('promptComposition.create') }}</Button
+        >
       </span>
     </template>
   </div>

@@ -5,6 +5,61 @@ import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
+  test('repairs a missing reference and removes its unused variable without losing edits', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: {
+        1: { widgets_values: ['{"text":"[[Brand]] cup","variables":[]}'] }
+      }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const dialog = comfyPage.page.getByRole('dialog')
+
+    await test.step('Create the missing Brand variable in Expand', async () => {
+      await node.getByRole('button', { name: 'Expand', exact: true }).click()
+      await dialog
+        .getByRole('button', { name: 'Create variable Brand' })
+        .click()
+      await expect(
+        dialog.getByRole('textbox', { name: 'Brand value' })
+      ).toBeFocused()
+      await dialog.getByRole('textbox', { name: 'Brand value' }).fill('cobalt')
+      await expect(dialog.getByText('[[Brand]]', { exact: true })).toBeVisible()
+      await expect(
+        dialog.getByRole('button', { name: 'Remove variable' })
+      ).toBeDisabled()
+    })
+
+    await test.step('Remove an unused variable while keeping the new prompt', async () => {
+      await dialog
+        .getByRole('textbox', { name: 'Prompt', exact: true })
+        .fill('A plain vase')
+      await dialog.getByRole('button', { name: 'Insert again' }).hover()
+      await dialog.getByRole('button', { name: 'Remove variable' }).click()
+      await expect(
+        dialog.getByRole('region', { name: 'Local variables' })
+      ).toHaveCount(0)
+      await expect(
+        dialog.getByRole('textbox', { name: 'Prompt', exact: true })
+      ).toHaveValue('A plain vase')
+    })
+
+    await test.step('Undo removal and return to the same node document', async () => {
+      await dialog.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect(
+        dialog.getByRole('textbox', { name: 'Brand value' })
+      ).toHaveValue('cobalt')
+      await expect(
+        dialog.getByRole('textbox', { name: 'Prompt', exact: true })
+      ).toHaveValue('A plain vase')
+      await dialog.getByRole('button', { name: 'Close editor' }).click()
+      await expect(
+        node.getByRole('textbox', { name: 'Brand value' })
+      ).toHaveValue('cobalt')
+    })
+  })
+
   test('recovers an invalid document in Expand and dismisses with Escape', async ({
     comfyPage
   }) => {
