@@ -35,13 +35,16 @@ export const useNodeSearchCurationStore = defineStore(
   () => {
     const curation = ref<NodeSearchCuration>({ nodes: {}, pins: [] })
     const isLoaded = ref(false)
+    let loadRequested = false
 
     function setCuration(raw: unknown) {
       curation.value = zNodeSearchCuration.parse(raw)
+      loadRequested = true
     }
 
     async function loadNodeSearchCuration() {
       if (isLoaded.value) return
+      loadRequested = true
       try {
         const response = await axios.get('assets/node-search-curation.json')
         setCuration(response.data)
@@ -51,13 +54,19 @@ export const useNodeSearchCurationStore = defineStore(
       }
     }
 
+    function requestLoad() {
+      if (!loadRequested) void loadNodeSearchCuration()
+    }
+
     function getTierShift(nodeName: string): number {
+      requestLoad()
       return Object.hasOwn(curation.value.nodes, nodeName)
         ? curation.value.nodes[nodeName].tierShift
         : 0
     }
 
     function getPinnedNodeNames(query: string): string[] {
+      requestLoad()
       const normalized = normalizeQuery(query)
       if (!normalized) return []
       return curation.value.pins

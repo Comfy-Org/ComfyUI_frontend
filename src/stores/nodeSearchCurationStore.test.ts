@@ -20,6 +20,20 @@ describe('useNodeSearchCurationStore', () => {
     expect(store.getTierShift('OpenAIGPTImageNodeV3')).toBe(0)
   })
 
+  it('loads the curation file on first use', async () => {
+    const get = vi.spyOn(axios, 'get').mockResolvedValue({
+      data: { nodes: { A: { tierShift: 1 } } }
+    })
+    const store = useNodeSearchCurationStore()
+
+    expect(store.getTierShift('A')).toBe(0)
+    await vi.waitFor(() => expect(store.isLoaded).toBe(true))
+
+    expect(store.getTierShift('A')).toBe(1)
+    store.getPinnedNodeNames('a')
+    expect(get).toHaveBeenCalledOnce()
+  })
+
   it('returns no tier shift for prototype keys', () => {
     const store = useNodeSearchCurationStore()
     store.setCuration({ nodes: {} })
