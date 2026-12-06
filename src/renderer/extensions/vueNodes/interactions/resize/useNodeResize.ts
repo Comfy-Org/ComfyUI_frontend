@@ -10,7 +10,11 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
+import {
+  hasNorthEdge,
+  hasWestEdge,
+  resizeBox
+} from '@comfyorg/graph-model/arrange/cornerResize'
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
@@ -24,6 +28,8 @@ interface ResizeOrigin {
   position: Point
   rowSlack?: () => number
   snapItem?: Positionable
+  /** Replaces the dragged size, given the size at the start of the drag; the opposite corner stays fixed. */
+  fit?: (size: Size, start: Size) => Size | undefined
 }
 
 export interface ResizeCallbackPayload {
@@ -64,7 +70,8 @@ export function useNodeResize(
       element: nodeElement,
       position,
       rowSlack = () => 0,
-      snapItem
+      snapItem,
+      fit
     }: ResizeOrigin
   ) => {
     event.stopPropagation()
@@ -142,12 +149,7 @@ export function useNodeResize(
         )
         return { ...snapped, height: snapped.height + titleBand }
       }
-      const {
-        x: newX,
-        y: newY,
-        width: newWidth,
-        height: newHeight
-      } = resizeBox(
+      const resized = resizeBox(
         { ...resizeStartPosition.value, ...resizeStartSize.value },
         activeCorner,
         { x: deltaX, y: deltaY },
@@ -161,6 +163,23 @@ export function useNodeResize(
           snap: snapBody
         }
       )
+      const fitted = fit?.(resized, resizeStartSize.value)
+      const {
+        x: newX,
+        y: newY,
+        width: newWidth,
+        height: newHeight
+      } = fitted
+        ? {
+            ...fitted,
+            x: hasWestEdge(activeCorner)
+              ? resized.x + resized.width - fitted.width
+              : resized.x,
+            y: hasNorthEdge(activeCorner)
+              ? resized.y + resized.height - fitted.height
+              : resized.y
+          }
+        : resized
 
       const payload: ResizeCallbackPayload = {
         size: { width: newWidth, height: newHeight }

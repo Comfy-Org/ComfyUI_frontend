@@ -1,5 +1,5 @@
 import { useEventListener } from '@vueuse/core'
-import { clamp } from 'es-toolkit'
+import { clamp, sumBy } from 'es-toolkit'
 import type { ComputedRef, InjectionKey } from 'vue'
 
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -150,6 +150,40 @@ interface RegionBounds {
 
 type FitMediaRegion = Omit<RegionTarget, 'nodeElement'> & MediaFit
 
+interface MediaFitPlan {
+  width: number
+  nodeHeight: number
+  regionHeights: Array<[key: string, height: number | undefined]>
+  heightPerWidth: number
+}
+
+interface NodeSize {
+  width: number
+  height: number
+}
+
+function mediaRegionsIn(nodeElement: HTMLElement): FitMediaRegion[] {
+  return Array.from(
+    nodeElement.querySelectorAll<HTMLElement>('[data-media-region]')
+  ).flatMap((region) => {
+    const key = region.dataset.mediaRegion
+    const media = soleMediaFit(region) ?? imageGridFit(region)
+    return key && media ? [{ key, region, ...media }] : []
+  })
+}
+
+function withNodeWidth<T>(
+  nodeElement: HTMLElement,
+  width: number,
+  read: () => T
+): T {
+  const saved = nodeElement.style.getPropertyValue('--node-width')
+  nodeElement.style.setProperty('--node-width', `${width}px`)
+  const result = read()
+  nodeElement.style.setProperty('--node-width', saved)
+  return result
+}
+
 /** Sizes the growable regions inside the element matching `rootSelector`, each named by its widget or preview and holding the user's height in {@link useWidgetHeightStore}. */
 export function useGrowableRegions({
   regionId,
@@ -208,16 +242,42 @@ export function useGrowableRegions({
     const target = closestNodeElement(event)
     if (!target) return
     const { nodeElement } = target
-    const mediaRegions = Array.from(
-      nodeElement.querySelectorAll<HTMLElement>('[data-media-region]')
-    ).flatMap((region) => {
-      const key = region.dataset.mediaRegion
-      const media = soleMediaFit(region) ?? imageGridFit(region)
-      return key && media ? [{ key, region, ...media }] : []
-    })
+    const mediaRegions = mediaRegionsIn(nodeElement)
     if (mediaRegions.length) fitMedia(nodeElement, mediaRegions, NODE_FLOOR)
     else fitNodeHeight(nodeElement)
     onCommit()
+  }
+
+  /**
+   * The node size nearest `size` at which the regions named `names` show their
+   * media without gaps, following the axis that moved further from `start`;
+   * stores those regions' heights. Undefined when none of them shows media.
+   */
+  function fitMediaSize(
+    nodeElement: HTMLElement,
+    names: readonly string[],
+    size: NodeSize,
+    start: NodeSize = size
+  ): NodeSize | undefined {
+    const regions = mediaRegionsIn(nodeElement).filter(({ key }) =>
+      names.includes(key)
+    )
+    if (!regions.length) return undefined
+    const planAt = (width: number) =>
+      withNodeWidth(nodeElement, width, () =>
+        planMediaFit(nodeElement, regions, NODE_FLOOR, false)
+      )
+    const atWidth = planAt(size.width)
+    const followsHeight =
+      Math.abs(size.height - start.height) > Math.abs(size.width - start.width)
+    const plan = followsHeight
+      ? planAt(
+          atWidth.width +
+            (size.height - atWidth.nodeHeight) / atWidth.heightPerWidth
+        )
+      : atWidth
+    for (const [key, height] of plan.regionHeights) setHeight(key, height)
+    return { width: plan.width, height: plan.nodeHeight }
   }
 
   function start(
@@ -256,6 +316,22 @@ export function useGrowableRegions({
     regions: FitMediaRegion[],
     nodeHeightProperties: readonly string[] = []
   ) {
+    const { width, nodeHeight, regionHeights } = planMediaFit(
+      nodeElement,
+      regions,
+      nodeHeightProperties,
+      true
+    )
+    for (const [key, height] of regionHeights) setHeight(key, height)
+    resizeNode(nodeHeight, width)
+  }
+
+  function planMediaFit(
+    nodeElement: HTMLElement,
+    regions: FitMediaRegion[],
+    nodeHeightProperties: readonly string[],
+    growWidth: boolean
+  ): MediaFitPlan {
     const { minNodeHeight, media } = withCollapsedHeights(
       nodeElement,
       REGION_FLOOR,
@@ -271,26 +347,33 @@ export function useGrowableRegions({
         })
       })
     )
-    const widthGrowth = Math.max(
-      0,
-      ...media.map(
-        ({ element, minHeight, aspectRatio }) =>
-          minHeight * aspectRatio - element.offsetWidth
-      )
-    )
+    const widthGrowth = growWidth
+      ? Math.max(
+          0,
+          ...media.map(
+            ({ element, minHeight, aspectRatio }) =>
+              minHeight * aspectRatio - element.offsetWidth
+          )
+        )
+      : 0
     const width = nodeElement.offsetWidth + widthGrowth
     const fitted = media.map((item) => ({
       ...item,
-      height: (item.element.offsetWidth + widthGrowth) / item.aspectRatio
+      height: Math.max(
+        item.minHeight,
+        (item.element.offsetWidth + widthGrowth) / item.aspectRatio
+      )
     }))
     const filling = fitted.find(({ region }) =>
       region.hasAttribute('data-media-fills-node')
     )
-    if (filling) {
-      setHeight(filling.key, undefined)
-      resizeNode(minNodeHeight - filling.minHeight + filling.height, width)
-      return
-    }
+    if (filling)
+      return {
+        width,
+        nodeHeight: minNodeHeight - filling.minHeight + filling.height,
+        regionHeights: [[filling.key, undefined]],
+        heightPerWidth: 1 / filling.aspectRatio
+      }
     const { nodeHeight, regionHeights } = withCollapsedHeights(
       nodeElement,
       nodeHeightProperties,
@@ -303,12 +386,15 @@ export function useGrowableRegions({
         }))
       })
     )
-    let heightGrowth = 0
-    for (const { key, growth, initial } of regionHeights) {
-      setHeight(key, initial + growth)
-      heightGrowth += growth
+    return {
+      width,
+      nodeHeight: nodeHeight + sumBy(regionHeights, ({ growth }) => growth),
+      regionHeights: regionHeights.map(({ key, growth, initial }) => [
+        key,
+        initial + growth
+      ]),
+      heightPerWidth: sumBy(fitted, ({ aspectRatio }) => 1 / aspectRatio)
     }
-    resizeNode(nodeHeight + heightGrowth, width)
   }
 
   function fitText(
@@ -365,5 +451,11 @@ export function useGrowableRegions({
       })
   }
 
-  return { heightOf, fitNode, resetWidget, handle: { start, reset } }
+  return {
+    heightOf,
+    fitNode,
+    fitMediaSize,
+    resetWidget,
+    handle: { start, reset }
+  }
 }

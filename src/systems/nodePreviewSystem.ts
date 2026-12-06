@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, shallowReactive } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
@@ -11,6 +11,7 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
+import { useWidgetPreviewFitStore } from '@/stores/widgetPreviewFitStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { isVideoOutput } from '@/utils/litegraphUtil'
 import { createLeafNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -267,6 +268,46 @@ export function previewDisplay(
   const chosen = chosenPreviewDisplay(node, name, id)
   if (chosen !== 'auto') return chosen
   return node.hideOutputImages ? 'hidden' : 'auto'
+}
+
+/** Whether the user asked `node`'s preview `name` to size the node to its media, leaving no gaps. */
+export function previewFitsMedia(
+  node: LGraphNode,
+  name = ownPreviewName(node),
+  id = previewDisplayId(node, name)
+): boolean {
+  return !!id && !!useWidgetPreviewFitStore().get(id)?.fit
+}
+
+const pendingMediaFits = shallowReactive(new Set<string>())
+
+/** Asks the rendered node to size itself once to `node`'s preview media. */
+export function requestPreviewMediaFit(
+  node: LGraphNode,
+  name = ownPreviewName(node)
+): void {
+  const id = previewDisplayId(node, name)
+  if (id) pendingMediaFits.add(id)
+}
+
+/** Whether a media fit is waiting for the preview `id`. */
+export function isPreviewMediaFitPending(id: string): boolean {
+  return pendingMediaFits.has(id)
+}
+
+/** Clears the media fit waiting for the preview `id`. */
+export function settlePreviewMediaFit(id: string): void {
+  pendingMediaFits.delete(id)
+}
+
+/** Records whether `node`'s preview `name` sizes the node to its media. */
+export function setPreviewFitsMedia(
+  node: LGraphNode,
+  { fits }: { fits: boolean },
+  name = ownPreviewName(node)
+): void {
+  const id = previewDisplayId(node, name)
+  if (id) useWidgetPreviewFitStore().set(id, fits ? { fit: true } : undefined)
 }
 
 /** Records the user's display choice for `node`'s preview `name`; `auto` clears it. */
