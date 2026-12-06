@@ -18,9 +18,12 @@ identifies one Set node.
 
 Store an output's name as a component in a dedicated store built on the shared
 widget-component lifecycle (ADR-WIDGET-COMPONENTS-0058). The component is keyed
-by graph, node, and `#` plus the output's slot index, the same index the
-output's links record as their origin slot, and persists in the node's
-`properties.outputNames`. Node attach, configure, removal, copy, and snapshot
+by graph, node, and output slot name, and persists in the node's
+`properties.outputNames`. Two outputs on one node with the same slot name are
+keyed like duplicate widget names (ADR-ECS-0008): the first keeps the slot name
+and a repeat takes the first free `name#n`, without renaming the slot. An output
+without a slot name is keyed by `#` and its slot index. When outputs move, their
+names are read under the old keys and written under the new ones. Node attach, configure, removal, copy, and snapshot
 restore treat it the same way as widget components.
 
 The store holds storage and keying only. The rules for names, rebinding, and
@@ -76,17 +79,17 @@ and getters dropped on them would lose their name.
 Each rule follows from two principles: a name stays with its output wherever
 that output's links go, and no two outputs of one type hold the same name.
 
-| Change                                                          | Result                                                                                                                    |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Slot label renamed (Rename Slot, subgraph IO rename)            | Nothing moves; names are not keyed by label.                                                                              |
-| Slot `name` changed by load, a node-def update, or an extension | Names stay with the slot index, as its links do.                                                                          |
-| An output is removed                                            | Its names and links are dropped; later outputs keep theirs.                                                               |
-| Subgraph outputs are reordered                                  | Each host output keeps its names.                                                                                         |
-| Missing-node replacement                                        | Names follow `output_mapping` like links; unmapped outputs drop them; the new node then claims its names.                 |
-| An output changes type (matchtype)                              | Links the new type rejects disconnect; a name the new type already holds takes the next `#n` identity, keeping its label. |
-| A node enters by paste, load, or unpacking                      | A name another output of that type holds takes the next `#n` identity; existing links do not change.                      |
-| A getter is shift-dropped onto a Reroute or PrimitiveNode       | The drop is refused and the getter stays on its setter.                                                                   |
-| A name crosses a subgraph boundary                              | Never; names resolve only within one graph.                                                                               |
+| Change                                                    | Result                                                                                                                    |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Slot label renamed (Rename Slot, subgraph IO rename)      | Nothing moves; names are not keyed by label.                                                                              |
+| Slot `name` changed by a node-def update or an extension  | Names stored under the old slot name no longer resolve, like widget components; their getters keep their links, outlined. |
+| An output is removed                                      | Its names and links are dropped; later outputs keep theirs, re-keyed when a repeated or empty slot name shifts.           |
+| Subgraph outputs are reordered                            | Each host output keeps its names.                                                                                         |
+| Missing-node replacement                                  | Names follow `output_mapping` like links; unmapped outputs drop them; the new node then claims its names.                 |
+| An output changes type (matchtype)                        | Links the new type rejects disconnect; a name the new type already holds takes the next `#n` identity, keeping its label. |
+| A node enters by paste, load, or unpacking                | A name another output of that type holds takes the next `#n` identity; existing links do not change.                      |
+| A getter is shift-dropped onto a Reroute or PrimitiveNode | The drop is refused and the getter stays on its setter.                                                                   |
+| A name crosses a subgraph boundary                        | Never; names resolve only within one graph.                                                                               |
 
 ## Alternatives considered
 
@@ -95,11 +98,9 @@ that output's links go, and no two outputs of one type hold the same name.
   native reroutes and direct links cover the same layouts.
 - Workflow `extra.outputNames` keyed by slot index did not follow copy and
   paste.
-- Keying by slot name, made unique with `name#n` like widgets, lost names
-  whenever a slot's `name` changed, which load does by position when a node
-  definition changes, and moved names between outputs when one of two
-  same-named outputs was removed. Links are keyed by index, so the index keeps
-  names and links together.
+- Keying every output by `#` and slot index kept names through slot `name`
+  changes, but gave intentionally named outputs opaque keys, unlike the
+  name-keyed identity widgets use.
 - Storing the name on each consuming input duplicated it per link and could not
   name an output before it had links.
 - Copying the name into each hidden link's label left labels stale after a

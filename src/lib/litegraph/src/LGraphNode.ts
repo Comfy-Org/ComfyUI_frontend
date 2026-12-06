@@ -56,7 +56,10 @@ import type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
-import { followOutputMoves } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -2121,6 +2124,7 @@ export class LGraphNode
       this.disconnectOutput(slot)
     }
     const { outputs } = this
+    const previousNames = this.graph ? readOutputNames(this.graph, this) : []
     outputs.splice(slot, 1)
 
     // Only update link indices if node is part of a graph. Ascending order:
@@ -2143,6 +2147,7 @@ export class LGraphNode
       followOutputMoves(
         this.graph,
         this,
+        previousNames,
         outputs.map((_, index) => (index < slot ? index : index + 1))
       )
     }

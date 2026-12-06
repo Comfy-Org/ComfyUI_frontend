@@ -80,8 +80,8 @@ for (const { renderer, tag } of [
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderOne))
           .toEqual({
-            '#1': [{ name: 'clip_one', label: 'clip_one' }],
-            '#0': [{ name: 'clip_one', label: 'clip_one' }]
+            CLIP: [{ name: 'clip_one', label: 'clip_one' }],
+            MODEL: [{ name: 'clip_one', label: 'clip_one' }]
           })
         await expectUndoSteps(8)
       })
@@ -134,10 +134,10 @@ for (const { renderer, tag } of [
           .toMatchObject({ originId: String(loaderTwo) })
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderOne))
-          .toEqual({ '#0': [{ name: 'clip_one', label: 'clip_one' }] })
+          .toEqual({ MODEL: [{ name: 'clip_one', label: 'clip_one' }] })
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderThree))
-          .toEqual({ '#1': [{ name: 'clip_one', label: 'clip_one' }] })
+          .toEqual({ CLIP: [{ name: 'clip_one', label: 'clip_one' }] })
         await expectUndoSteps(13)
       })
 
@@ -151,8 +151,8 @@ for (const { renderer, tag } of [
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderOne))
           .toEqual({
-            '#1': [{ name: 'clip_the_second', label: 'clip_the_second' }],
-            '#0': [{ name: 'clip_one', label: 'clip_one' }]
+            CLIP: [{ name: 'clip_the_second', label: 'clip_the_second' }],
+            MODEL: [{ name: 'clip_one', label: 'clip_one' }]
           })
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderTwo))
@@ -169,7 +169,7 @@ for (const { renderer, tag } of [
         await expectClipFrom(encodeTwo, loaderTwo, getter('clip_one'))
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderTwo))
-          .toEqual({ '#1': [{ name: 'clip_one', label: 'clip_one' }] })
+          .toEqual({ CLIP: [{ name: 'clip_one', label: 'clip_one' }] })
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderThree))
           .toBeUndefined()
@@ -186,7 +186,7 @@ for (const { renderer, tag } of [
         await expectClipFrom(encodeTwo, loaderThree, getter('clip_one'))
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderThree))
-          .toEqual({ '#1': [{ name: 'clip_one', label: 'clip_one' }] })
+          .toEqual({ CLIP: [{ name: 'clip_one', label: 'clip_one' }] })
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderTwo))
           .toBeUndefined()
@@ -208,7 +208,7 @@ for (const { renderer, tag } of [
         await softExpect
           .poll(() => linkVisibility.getOutputNames(loaderThree))
           .toEqual({
-            '#1': [
+            CLIP: [
               { name: 'clip_one', label: 'clip_one' },
               { name: 'clip_alt', label: 'clip_alt' }
             ]
@@ -279,7 +279,7 @@ for (const { renderer, tag } of [
         await expect(field).toBeHidden()
         await expect
           .poll(() => linkVisibility.getOutputNames(loaderThree))
-          .toEqual({ '#1': [{ name: 'clip_three', label: 'clip_three' }] })
+          .toEqual({ CLIP: [{ name: 'clip_three', label: 'clip_three' }] })
       })
 
       await test.step('Clicking an empty input connects it to a named output with a hidden link', async () => {
@@ -315,7 +315,7 @@ for (const { renderer, tag } of [
           })
         await expect
           .poll(() => linkVisibility.getOutputNames(loaderOne))
-          .toEqual({ '#1': [{ name: 'clip_three', label: 'clip_three' }] })
+          .toEqual({ CLIP: [{ name: 'clip_three', label: 'clip_three' }] })
         await expect
           .poll(() => linkVisibility.getOutputNames(loaderThree))
           .toBeUndefined()
@@ -367,7 +367,7 @@ test(
         })
       await expect
         .poll(() => linkVisibility.getOutputNames(loaderOne))
-        .toEqual({ '#1': [{ name: 'CLIP', label: 'CLIP' }] })
+        .toEqual({ CLIP: [{ name: 'CLIP', label: 'CLIP' }] })
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     })
 

@@ -5,7 +5,8 @@ import {
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
 import {
   claimOutputNames,
-  followOutputMoves
+  followOutputMoves,
+  readOutputNames
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -415,6 +416,7 @@ function replaceWithMapping(
   followOutputMoves(
     nodeGraph,
     newNode,
+    readOutputNames(nodeGraph, node),
     newNode.outputs.map((_, slot) =>
       replacement.output_mapping
         ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)

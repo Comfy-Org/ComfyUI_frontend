@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { uniqueNames, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import { defineWidgetComponentStore } from './widgetComponentStore'
@@ -12,7 +12,7 @@ const outputName = z.object({ name: outputNameText, label: outputNameText })
 /** One name an output holds: a unique `name` and the `label` users and its getters see. */
 export type OutputName = z.infer<typeof outputName>
 
-/** The names given to output slots, kept in `properties.outputNames` keyed by `#` and slot index, like the output's links. */
+/** The names given to output slots, kept in `properties.outputNames` keyed by output name, or `#` and slot index for an output without one. */
 export const useOutputNameStore = defineWidgetComponentStore({
   id: 'outputName',
   wireKey: 'outputNames',
@@ -20,11 +20,12 @@ export const useOutputNameStore = defineWidgetComponentStore({
   encode: (names) => names.map(({ name, label }) => ({ name, label }))
 })
 
-/** The component key of a node's output. */
-export function outputKey(
+/** The component key of each output, by slot: its slot name made unique, or `#slot` for an output without one. */
+export function outputKeys(
   graph: Pick<LGraph, 'rootGraph'>,
-  node: Pick<LGraphNode, 'id'>,
-  slot: number
-): WidgetId {
-  return widgetId(graph.rootGraph.id, node.id, `#${slot}`)
+  node: Pick<LGraphNode, 'id' | 'outputs'>
+): WidgetId[] {
+  return uniqueNames(
+    node.outputs.map(({ name }, slot) => name || `#${slot}`)
+  ).map((name) => widgetId(graph.rootGraph.id, node.id, name))
 }

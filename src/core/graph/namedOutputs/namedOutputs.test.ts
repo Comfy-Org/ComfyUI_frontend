@@ -178,6 +178,10 @@ describe('named outputs', () => {
       'third',
       undefined
     ])
+    expect(node.serialize().properties?.outputNames).toEqual({
+      IMAGE: [{ name: 'second', label: 'second' }],
+      'IMAGE#1': [{ name: 'third', label: 'third' }]
+    })
   })
 
   it('keeps names with the subgraph node outputs when the subgraph reorders its outputs', () => {
@@ -340,9 +344,9 @@ describe('named outputs', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { '#0': [{ name: 'backbone', label: 'backbone' }] },
-      { '#0': [{ name: 'backbone#1', label: 'backbone' }] },
-      { '#0': [{ name: 'backbone#2', label: 'backbone' }] }
+      { output_0: [{ name: 'backbone', label: 'backbone' }] },
+      { output_0: [{ name: 'backbone#1', label: 'backbone' }] },
+      { output_0: [{ name: 'backbone#2', label: 'backbone' }] }
     ])
   })
 
@@ -372,8 +376,8 @@ describe('named outputs', () => {
         .filter((node) => node.outputs.length)
         .map((node) => node.serialize().properties?.outputNames)
     ).toEqual([
-      { '#0': [{ name: 'model', label: 'model' }] },
-      { '#0': [{ name: 'model#1', label: 'model' }] }
+      { output_0: [{ name: 'model', label: 'model' }] },
+      { output_0: [{ name: 'model#1', label: 'model' }] }
     ])
     expect(inputLink(graph, target.id, 0)?.origin_id).toBe(source.id)
   })
@@ -589,9 +593,9 @@ describe('named outputs', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { '#0': [{ name: 'clip_one', label: 'clip_one' }] },
+      { output_0: [{ name: 'clip_one', label: 'clip_one' }] },
       undefined,
-      { '#1': [{ name: 'clip_one#1', label: 'clip_one' }] }
+      { output_1: [{ name: 'clip_one#1', label: 'clip_one' }] }
     ])
     expect(events).toEqual(['before', 'after'])
   })

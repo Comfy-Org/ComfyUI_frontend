@@ -147,8 +147,8 @@ describe('MatchType during configure', () => {
         (node) => node.serialize().properties?.outputNames
       )
     ).toEqual([
-      { '#0': [{ name: 'picture', label: 'picture' }] },
-      { '#0': [{ name: 'picture#1', label: 'picture' }] }
+      { out: [{ name: 'picture', label: 'picture' }] },
+      { out: [{ name: 'picture#1', label: 'picture' }] }
     ])
   })
 })

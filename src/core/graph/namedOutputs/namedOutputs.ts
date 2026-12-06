@@ -14,7 +14,7 @@ import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { outputKey, useOutputNameStore } from '@/stores/outputNameStore'
+import { outputKeys, useOutputNameStore } from '@/stores/outputNameStore'
 import type { OutputName } from '@/stores/outputNameStore'
 
 /** A slot of a node, by index. */
@@ -34,7 +34,7 @@ function storedNames(
   graph: Pick<LGraph, 'rootGraph'>,
   { node, slot }: SlotRef
 ): readonly OutputName[] {
-  return useOutputNameStore().get(outputKey(graph, node, slot)) ?? []
+  return useOutputNameStore().get(outputKeys(graph, node)[slot]) ?? []
 }
 
 /** The labels of an output's names, which its getters, the hidden links labelled with them, show. */
@@ -76,7 +76,7 @@ function writeNames(
 ): void {
   if (names.length) graph.rootGraph.extra.outputNamesVersion = 1
   useOutputNameStore().set(
-    outputKey(graph, output.node, output.slot),
+    outputKeys(graph, output.node)[output.slot],
     names.length ? names : undefined
   )
 }
@@ -113,19 +113,29 @@ function removeName(graph: NameGraph, output: SlotRef, label: string): void {
   )
 }
 
-/** Moves a node's output names as its outputs moved, like their links: output `i` takes the names of output `sources[i]`, and names no source points at are dropped. */
+/** The names each output of a node holds, by slot. */
+export function readOutputNames(
+  graph: Pick<LGraph, 'rootGraph'>,
+  node: Pick<LGraphNode, 'id' | 'outputs'>
+): (readonly OutputName[] | undefined)[] {
+  const store = useOutputNameStore()
+  return outputKeys(graph, node).map((key) => store.get(key))
+}
+
+/** Moves a node's output names as its outputs moved, like their links: output `i` takes `previous[sources[i]]`, read by `readOutputNames` before the move, and names no source points at are dropped. */
 export function followOutputMoves(
   graph: NameGraph,
-  node: Pick<LGraphNode, 'id'>,
+  node: Pick<LGraphNode, 'id' | 'outputs'>,
+  previous: readonly (readonly OutputName[] | undefined)[],
   sources: readonly (number | undefined)[]
 ): void {
   const store = useOutputNameStore()
-  const moved = sources.map((source) =>
-    source === undefined ? undefined : store.get(outputKey(graph, node, source))
-  )
   store.clearNode(graph.rootGraph.id, node.id)
-  for (const [slot, names] of moved.entries())
-    store.set(outputKey(graph, node, slot), names && [...names])
+  const keys = outputKeys(graph, node)
+  for (const [slot, source] of sources.entries()) {
+    const names = source === undefined ? undefined : previous[source]
+    store.set(keys[slot], names && [...names])
+  }
 }
 
 /** Gives a node's output names new identities where another output of the same type in the graph holds theirs. */
