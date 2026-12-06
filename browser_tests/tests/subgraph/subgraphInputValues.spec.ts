@@ -292,7 +292,7 @@ test.describe(
           await comfyPage.subgraph.fillInput('value', 'edited upstream source')
         })
 
-        await test.step('Right-clicking a boundary widget does not open the selected interior node menu', async () => {
+        await test.step('Right-clicking a boundary widget opens its port menu, not the selected interior node menu', async () => {
           const interior = await comfyPage.nodeOps.getNodeRefByType(
             'CLIPTextEncode',
             true
@@ -310,12 +310,15 @@ test.describe(
             panel.getByRole('spinbutton', { name: 'width', exact: true }),
             { button: 'right' }
           )
-          await comfyPage.nextFrame()
           const { ariaMenu, litegraphMenu, litegraphContextMenu } =
             comfyPage.contextMenu
+          await expect(ariaMenu).toHaveCount(1)
           await expect(
-            ariaMenu.or(litegraphMenu).or(litegraphContextMenu)
-          ).toBeHidden()
+            ariaMenu.getByRole('menuitem', { name: 'Rename Slot', exact: true })
+          ).toBeVisible()
+          await expect(litegraphMenu.or(litegraphContextMenu)).toBeHidden()
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(ariaMenu).toBeHidden()
           expect(
             await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
           ).toEqual(before)
