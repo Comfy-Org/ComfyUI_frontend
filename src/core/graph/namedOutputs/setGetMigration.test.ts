@@ -255,4 +255,90 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(graph.getNodeById(getter.id)).not.toBeNull()
     expect(linkInto(graph, encoder).origin).toBe(getter.id)
   })
+  it('feeds each instance input from its own source after a widgetless promotion moves a widget-backed one', () => {
+    const subgraph = createTestSubgraph()
+    const graph = subgraph.rootGraph
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const instance = graph.add(createTestSubgraphNode(subgraph))
+    assert.exists(instance)
+    const source = createTestNode(graph, [], ['INT', 'CLIP'], 'Source')
+    const seedSetter = addSetGet(graph, 'SetNode', 'seed')
+    const clipSetter = addSetGet(graph, 'SetNode', 'clip')
+    const seedGetter = addSetGet(subgraph, 'GetNode', 'seed')
+    const clipGetter = addSetGet(subgraph, 'GetNode', 'clip')
+    const sampler = createTestNode(subgraph, ['INT'], [], 'Sampler')
+    sampler.addWidget('number', 'input_0', 0, () => {})
+    sampler.inputs[0].widget = { name: 'input_0' }
+    const encoder = createTestNode(subgraph, ['CLIP'], [], 'Encoder')
+    source.connect(0, seedSetter, 0)
+    source.connect(1, clipSetter, 0)
+    seedGetter.connect(0, sampler, 0)
+    clipGetter.connect(0, encoder, 0)
+
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(true)
+
+    expect(
+      instance.inputs.map((input, slot) => ({
+        name: input.name,
+        originSlot: inputLink(graph, instance.id, slot)?.origin_slot
+      }))
+    ).toEqual([
+      { name: 'clip', originSlot: 1 },
+      { name: 'seed', originSlot: 0 }
+    ])
+  })
+
+  it('leaves a promotable subgraph Get untouched when a deeper Get of the same name keeps the parent Set node', () => {
+    const inner = createTestSubgraph()
+    const graph = inner.rootGraph
+    const outer = createTestSubgraph({ rootGraph: graph })
+    const sibling = createTestSubgraph({ rootGraph: graph })
+    for (const subgraph of [inner, outer, sibling])
+      graph.subgraphs.set(subgraph.id, subgraph)
+    outer.add(createTestSubgraphNode(inner, { parentGraph: outer }))
+    graph.add(createTestSubgraphNode(outer))
+    graph.add(createTestSubgraphNode(sibling))
+    const loader = createTestNode(graph, [], ['CLIP', 'MODEL'], 'Loader')
+    const setter = addSetGet(graph, 'SetNode', 'clip')
+    const modelSetter = addSetGet(graph, 'SetNode', 'model')
+    const modelGetter = addSetGet(graph, 'GetNode', 'model')
+    modelGetter.connect(0, createTestNode(graph, ['MODEL'], [], 'Sampler'), 0)
+    loader.connect(1, modelSetter, 0)
+    const deepGetter = addSetGet(inner, 'GetNode', 'clip')
+    const siblingGetter = addSetGet(sibling, 'GetNode', 'clip')
+    const siblingEncoder = createTestNode(sibling, ['CLIP'], [], 'Encoder')
+    loader.connect(0, setter, 0)
+    deepGetter.connect(0, createTestNode(inner, ['CLIP'], [], 'Deep'), 0)
+    siblingGetter.connect(0, siblingEncoder, 0)
+
+    expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(true)
+
+    expect(sibling.inputs).toEqual([])
+    expect(sibling.getNodeById(siblingGetter.id)).toBe(siblingGetter)
+    expect(linkInto(sibling, siblingEncoder).origin).toBe(siblingGetter.id)
+    expect(graph.getNodeById(setter.id)).toBe(setter)
+  })
+
+  it('keeps the subgraph Get, its consumer link, and the parent Set node when the instance refuses the promoted input', () => {
+    const subgraph = createTestSubgraph()
+    const graph = subgraph.rootGraph
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const instance = graph.add(createTestSubgraphNode(subgraph))
+    assert.exists(instance)
+    instance.onConnectInput = () => false
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    const setter = addSetGet(graph, 'SetNode', 'clip')
+    const innerGetter = addSetGet(subgraph, 'GetNode', 'clip')
+    const innerEncoder = createTestNode(subgraph, ['CLIP'], [], 'Encoder')
+    loader.connect(0, setter, 0)
+    innerGetter.connect(0, innerEncoder, 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(subgraph.inputs).toEqual([])
+    expect(instance.inputs).toEqual([])
+    expect(subgraph.getNodeById(innerGetter.id)).toBe(innerGetter)
+    expect(linkInto(subgraph, innerEncoder).origin).toBe(innerGetter.id)
+    expect(graph.getNodeById(setter.id)).toBe(setter)
+  })
 })
