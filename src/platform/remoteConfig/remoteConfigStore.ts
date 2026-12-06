@@ -124,11 +124,13 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
 
   function invalidate(): void {
     const {
+      assets,
       comfy_api_base_url,
       comfy_cloud_base_url,
       comfy_platform_base_url
     } = config.value
     publishConfig({
+      ...(assets !== undefined && { assets }),
       ...(comfy_api_base_url && { comfy_api_base_url }),
       ...(comfy_cloud_base_url && { comfy_cloud_base_url }),
       ...(comfy_platform_base_url && { comfy_platform_base_url })

@@ -5,6 +5,15 @@ import { useRemoteConfigStore } from './remoteConfigStore'
 type RemoteConfigStore = ReturnType<typeof useRemoteConfigStore>
 
 describe('useRemoteConfigStore', () => {
+  it('preserves the disabled assets flag during invalidation', () => {
+    const store = useRemoteConfigStore()
+    store.acceptConfig({ assets: false }, false)
+
+    store.invalidate()
+
+    expect(store.config.assets).toBe(false)
+  })
+
   it.for([
     {
       name: 'unloaded',

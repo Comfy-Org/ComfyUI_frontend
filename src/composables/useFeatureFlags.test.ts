@@ -626,30 +626,33 @@ describe('useFeatureFlags', () => {
   })
 
   describe('assetsEnabled', () => {
-    it.for([
-      ['stable cohort without the flag', false, undefined, false],
-      ['beta cohort with the flag', false, true, true],
-      ['beta cohort after the kill switch', false, false, false],
-      ['Cloud without the flag', true, undefined, true],
-      ['Cloud after the kill switch', true, false, false]
-    ] as const)(
-      'maps the %s response to the expected state',
-      ([, cloud, servedValue, expected]) => {
-        vi.mocked(distributionTypes).isCloud = cloud
-        const socketValue = cloud ? false : servedValue
-        if (cloud) {
-          useRemoteConfigStore().acceptConfig({ assets: servedValue }, false)
-        }
-        vi.mocked(api.getServerFeature).mockImplementation(
-          (path, defaultValue) =>
-            path === 'assets' && socketValue !== undefined
-              ? socketValue
-              : defaultValue
-        )
+    it('defaults to disabled when Core omits the socket flag', () => {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (_path, defaultValue) => defaultValue
+      )
 
-        expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
-      }
-    )
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
+    })
+
+    it.for([
+      { served: true, enabled: true },
+      { served: false, enabled: false }
+    ])('reads the Core socket flag $served', ({ served, enabled }) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(served)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
+
+    it.for([
+      { served: undefined, enabled: true },
+      { served: false, enabled: false }
+    ])('reads the Cloud response flag $served', ({ served, enabled }) => {
+      vi.mocked(distributionTypes).isCloud = true
+      vi.mocked(api.getServerFeature).mockReturnValue(false)
+      useRemoteConfigStore().acceptConfig({ assets: served }, false)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
   })
 
   describe('partnerNodeGovernanceEnabled', () => {
