@@ -629,6 +629,71 @@ describe('WidgetGrid', () => {
     )
   })
 
+  it.for([
+    {
+      part: 'previous',
+      expected: /^Checkpoint$/,
+      hovered: () => screen.getByRole('button', { name: /Previous/ })
+    },
+    {
+      part: 'number input',
+      expected: /^Steps Row tip$/,
+      hovered: () => screen.getByRole('spinbutton')
+    }
+  ])(
+    'shows $expected over the $part of a widget whose label is truncated',
+    async ({ expected, hovered }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(1)
+      const processedWidgets = [
+        {
+          ...registeredRow(
+            {
+              name: 'ckpt_name',
+              type: 'combo',
+              value: 'B',
+              label: 'Checkpoint',
+              options: { values: ['A', 'B', 'C'] }
+            },
+            WidgetSelectDefault
+          ),
+          tooltipText: ''
+        },
+        {
+          ...registeredRow(
+            { name: 'steps', type: 'number', value: 20, label: 'Steps' },
+            WidgetInputNumberInput
+          ),
+          tooltipText: 'Row tip'
+        }
+      ]
+      render(
+        () =>
+          h(TooltipProvider, { delayDuration: 100 }, () => [
+            h(WidgetGrid, {
+              nodeId: toNodeId(1),
+              nodeType: 'TestNode',
+              processedWidgets
+            }),
+            h(SharedNodeTooltip)
+          ]),
+        {
+          global: {
+            plugins: [testI18n],
+            stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub }
+          }
+        }
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+      await user.hover(hovered())
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
+      expect(screen.queryByTitle('Checkpoint')).toBeNull()
+    }
+  )
+
   it('passes execution errors to the widget control API', () => {
     render(WidgetGrid, {
       props: {

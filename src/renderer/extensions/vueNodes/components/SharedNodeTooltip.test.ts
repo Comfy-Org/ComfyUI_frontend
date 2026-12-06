@@ -25,6 +25,15 @@ function renderHost(delayDuration?: number) {
           <div data-node-tooltip="">empty</div>
           <div data-node-tooltip="" data-node-tooltip-title="">empty title</div>
           <div data-node-tooltip="" data-node-tooltip-title="Full title">titled</div>
+          <div data-node-tooltip="Row tip">
+            <span data-node-tooltip-heading>Full label</span>
+            <button>value</button>
+          </div>
+          <div data-node-tooltip="">
+            <span data-node-tooltip-heading>Bare label</span>
+            <button>bare value</button>
+          </div>
+          <span>cover</span>
           <SharedNodeTooltip v-if="mounted" :delay-duration />
         </TooltipProvider>
       </div>
@@ -106,6 +115,82 @@ describe('SharedNodeTooltip', () => {
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Full title')
+  })
+
+  it.for<{
+    hover: string
+    scrollWidth: number
+    topmostAtEnd: string | null
+    expected: RegExp
+  }>([
+    {
+      hover: 'value',
+      scrollWidth: 1,
+      topmostAtEnd: null,
+      expected: /^Full label Row tip$/
+    },
+    {
+      hover: 'value',
+      scrollWidth: 0,
+      topmostAtEnd: null,
+      expected: /^Row tip$/
+    },
+    {
+      hover: 'value',
+      scrollWidth: 0,
+      topmostAtEnd: 'cover',
+      expected: /^Full label Row tip$/
+    },
+    {
+      hover: 'value',
+      scrollWidth: 0,
+      topmostAtEnd: 'Full label',
+      expected: /^Row tip$/
+    },
+    {
+      hover: 'bare value',
+      scrollWidth: 1,
+      topmostAtEnd: null,
+      expected: /^Bare label$/
+    }
+  ])(
+    'shows $expected over $hover when the heading scrolls $scrollWidth under $topmostAtEnd',
+    async ({ hover, scrollWidth, topmostAtEnd, expected }) => {
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(
+        scrollWidth
+      )
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, 80, 20)
+      )
+      vi.spyOn(document, 'elementFromPoint').mockImplementation((x, y) =>
+        topmostAtEnd && x === 89 && y === 10
+          ? screen.getByText(topmostAtEnd)
+          : null
+      )
+      const { user } = renderHost()
+
+      await user.hover(screen.getByText(hover))
+      await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+
+      expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
+    }
+  )
+
+  it('drops the heading once the heading fits again', async () => {
+    const scrollWidth = vi
+      .spyOn(Element.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(1)
+    const { user } = renderHost()
+
+    await user.hover(screen.getByText('value'))
+    await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Full label Row tip')
+    await user.unhover(screen.getByText('value'))
+    scrollWidth.mockReturnValue(0)
+    await user.hover(screen.getByText('value'))
+    await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/^Row tip$/)
   })
 
   it('shows the new text when the hovered element changes it', async () => {
