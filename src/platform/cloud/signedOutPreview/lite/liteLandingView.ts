@@ -164,17 +164,12 @@ function fillFromCatalog(doc: Document, catalog: CatalogShare) {
 }
 
 function pictureReady(picture: Picture): Promise<void> {
-  const ready =
-    picture instanceof HTMLVideoElement
-      ? picture.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-      : picture.complete
-  if (ready) return Promise.resolve()
+  if (picture instanceof HTMLImageElement)
+    return picture.decode().catch(() => undefined)
+  if (picture.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)
+    return Promise.resolve()
   return new Promise((resolve) => {
-    picture.addEventListener(
-      picture instanceof HTMLVideoElement ? 'loadeddata' : 'load',
-      () => resolve(),
-      { once: true }
-    )
+    picture.addEventListener('loadeddata', () => resolve(), { once: true })
     picture.addEventListener('error', () => resolve(), { once: true })
   })
 }
