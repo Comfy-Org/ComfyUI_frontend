@@ -424,6 +424,7 @@ export class PrimitiveNode extends LGraphNode {
 
   recreateWidget() {
     const values = this.widgets?.map((w) => w.value)
+    this.properties.valueLabel = this.widgets?.[0]?.label ?? null
     this._removeWidgets()
     this._onFirstConnection(!!values?.length)
     if (values?.length && this.widgets) {

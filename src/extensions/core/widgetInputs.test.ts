@@ -129,6 +129,39 @@ describe('PrimitiveNode', () => {
     expect(restored.widgets?.[0].label).toBe('Creativity level')
   })
 
+  it.for([
+    { label: 'New label', expected: 'New label' },
+    { label: '', expected: undefined }
+  ])(
+    'keeps the updated label $label through recreation and reload',
+    ({ label, expected }) => {
+      const { primitive, target } = intFixture()
+      primitive.connect(0, target, 0)
+      renameWidget(primitive.widgets![0], primitive, 'Creativity level')
+      const saved = primitive.serialize()
+
+      const { primitive: restored, target: restoredTarget } = intFixture()
+      vi.mocked(app).configuringGraph = true
+      restored.connect(0, restoredTarget, 0)
+      restored.configure(saved)
+      vi.mocked(app).configuringGraph = false
+      restored.onAfterGraphConfigured()
+      renameWidget(restored.widgets![0], restored, label)
+      restored.recreateWidget()
+
+      expect(restored.widgets?.[0].label).toBe(expected)
+      const updated = restored.serialize()
+      const { primitive: reopened, target: reopenedTarget } = intFixture()
+      vi.mocked(app).configuringGraph = true
+      reopened.connect(0, reopenedTarget, 0)
+      reopened.configure(updated)
+      vi.mocked(app).configuringGraph = false
+      reopened.onAfterGraphConfigured()
+
+      expect(reopened.widgets?.[0].label).toBe(expected)
+    }
+  )
+
   it('keeps its serialized value when the target widget has a stale value', () => {
     const { primitive, target } = intFixture()
 
