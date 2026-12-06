@@ -184,6 +184,28 @@ describe('named outputs', () => {
     })
   })
 
+  it('keeps the names of unnamed outputs when an output of another type is inserted before them', () => {
+    const graph = new LGraph()
+    const node = createTestNode(graph, [], ['IMAGE', 'IMAGE'])
+    for (const output of node.outputs) output.name = ''
+    const host = createHost()
+    setOutputName(host, graph, { node, slot: 0 }, 'first')
+    setOutputName(host, graph, { node, slot: 1 }, 'second')
+
+    node.addOutput('', 'MASK')
+    node.outputs.unshift(node.outputs.pop()!)
+
+    expect([0, 1, 2].map((slot) => nameOf(graph, node, slot))).toEqual([
+      undefined,
+      'first',
+      'second'
+    ])
+    expect(node.serialize().properties?.outputNames).toEqual({
+      '#IMAGE': [{ name: 'first', label: 'first' }],
+      '#IMAGE#1': [{ name: 'second', label: 'second' }]
+    })
+  })
+
   it('keeps names with the subgraph node outputs when the subgraph reorders its outputs', () => {
     const subgraph = createTestSubgraph({
       outputs: [

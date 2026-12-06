@@ -24,7 +24,11 @@ import {
   zMatchTypeOptions
 } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
-import { claimOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
 import {
@@ -377,9 +381,11 @@ function changeOutputType(
 ) {
   const output = node.outputs[slot]
   if (output.type === combinedType) return
+  const previousNames = node.graph ? readOutputNames(node.graph, node) : []
   output.type = combinedType
 
   if (!node.graph) return
+  followOutputMoves(node.graph, node, previousNames, [...node.outputs.keys()])
   claimOutputNames(node.graph, node)
   const topologies = useLinkStore().getOutputSlotLinks(
     graphScopeOf(node.graph),

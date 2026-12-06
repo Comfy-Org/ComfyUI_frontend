@@ -151,4 +151,19 @@ describe('MatchType during configure', () => {
       { out: [{ name: 'picture#1', label: 'picture' }] }
     ])
   })
+
+  test('keeps the name of an unnamed output when its type changes', () => {
+    const graph = new LGraph()
+    const switchNode = createMatchTypeNode(graph)
+    switchNode.outputs[0].name = ''
+    const source = createSourceNode(graph, 'IMAGE')
+    const host = { emitBeforeChange() {}, emitAfterChange() {}, setDirty() {} }
+    setOutputName(host, graph, { node: switchNode, slot: 0 }, 'picture')
+
+    source.connect(0, switchNode, 0)
+
+    expect(switchNode.serialize().properties?.outputNames).toEqual({
+      '#IMAGE': [{ name: 'picture', label: 'picture' }]
+    })
+  })
 })
