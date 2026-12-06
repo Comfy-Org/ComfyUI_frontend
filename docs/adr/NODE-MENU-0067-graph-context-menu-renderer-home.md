@@ -43,6 +43,16 @@ Shared menu policy moves out of litegraph:
   menu action applies to. Every native node menu callback uses it.
 - `src/base/dom/menuLabel.ts` detects, sanitizes, and reads the text of markup
   labels for both the native menu and the Vue projection.
+- `@comfyorg/graph-model/nodeColorChoices` builds the node colour list and
+  names an item's colour for every colour picker.
+
+The app shapes native menus through `graphMenuHooks` in litegraph instead of
+patching litegraph's classes. Litegraph calls each hook when it is set: extra
+canvas and node menu items, a handler that may open its own menu for a
+right-click, and a step that prepares items before a native menu renders. The
+app never replaces an `LGraphCanvas` method or the `LiteGraph.ContextMenu`
+constructor. `contextMenuCompat` only warns when an extension replaces a menu
+method.
 
 ## Alternatives
 
@@ -53,6 +63,11 @@ Shared menu policy moves out of litegraph:
   platform import the renderer layer.
 - A separate PR for the litegraph extraction would rebase the same open menu
   PRs twice.
+- Wrapping `LGraphCanvas` methods from the app made `contextMenuCompat` tell the
+  app's wrappers apart from extensions' patches. Extensions load after the app
+  installs its wrappers, so that diff never found an item.
+- Rendering every native menu in Vue would also remove the hooks, but it
+  changes how the canvas, link, and slot menus look and needs its own design.
 
 ## Consequences
 
@@ -60,3 +75,5 @@ Open PRs that edit the moved files or the native menu callbacks must rebase.
 The selection toolbox record no longer claims the menus. A new menu action
 belongs in the home and registers its identity in `nodeMenu.ts`. An unknown
 node mode chosen from the native menu logs one warning instead of one per node.
+Extensions that patch `getCanvasMenuOptions` see untranslated item labels,
+because translation now runs only when a native menu renders.
