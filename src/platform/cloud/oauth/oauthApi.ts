@@ -53,6 +53,20 @@ export function isFirstPartyClient(
   return challenge.client_provenance === 'first_party'
 }
 
+const WORKSPACE_TOKEN_MINT_SCOPE = 'comfy-cloud:workspace-token:mint'
+
+export function grantsEveryWorkspace(
+  challenge: Pick<OAuthConsentChallenge, 'scopes'>
+): boolean {
+  return challenge.scopes.includes(WORKSPACE_TOKEN_MINT_SCOPE)
+}
+
+export function signsInWithoutConsent(
+  challenge: Pick<OAuthConsentChallenge, 'client_provenance' | 'scopes'>
+): boolean {
+  return isFirstPartyClient(challenge) && grantsEveryWorkspace(challenge)
+}
+
 const verifiedClientIcons: Partial<
   Record<OAuthConsentVerifiedClient['platform'], string>
 > = {
