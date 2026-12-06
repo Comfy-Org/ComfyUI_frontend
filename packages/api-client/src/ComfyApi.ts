@@ -104,6 +104,7 @@ const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
   client_id: string
+  prompt_id?: string
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
@@ -172,6 +173,7 @@ interface FetchApiOptions extends RequestInit {
  * Options for queuePrompt method
  */
 interface QueuePromptOptions {
+  promptId?: string
   /**
    * Optional list of node execution IDs to execute (partial execution).
    * Each ID represents a node's position in nested subgraphs.
@@ -1504,6 +1506,7 @@ export class ComfyApi extends EventTarget {
 
     const body: QueuePromptRequestBody = {
       client_id: this.clientId ?? '', // TODO: Unify clientId access
+      ...(options?.promptId && { prompt_id: options.promptId }),
       prompt,
       ...(options?.partialExecutionTargets && {
         partial_execution_targets: options.partialExecutionTargets

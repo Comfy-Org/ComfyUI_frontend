@@ -42,6 +42,7 @@ import {
   insertComposerReference
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
+import { findLast } from '@/utils/arrayUtil'
 import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
@@ -328,12 +329,24 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const nodeScope = ref<string | null>(null)
   let skillScope: string | null = null
   const promptEpoch = ref(0)
+  const errorChipId = computed(
+    () => prompt.value.references.find((item) => item.kind === 'error')?.id
+  )
   const errorContext = computed<AgentErrorContext | null>(() => {
     const reference = prompt.value.references.find(
       (item) => item.kind === 'error'
     )
     return reference?.kind === 'error' ? reference.context : null
   })
+  const chipsMissingReport = shallowReactive(new Set<string>())
+  const errorReportMissing = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      chipsMissingReport.has(errorChipId.value)
+  )
+  function markErrorReportMissing(chipId: string): void {
+    chipsMissingReport.add(chipId)
+  }
   // Set by the affordance that supplied the text; read once at submission and
   // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
@@ -530,7 +543,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = source ?? null
   }
 
-  function setErrorContext(context: AgentErrorContext, ask?: string): void {
+  function setErrorContext(context: AgentErrorContext, ask?: string): string {
     const owned = prefill.value
     const current: ComposerPrompt =
       owned.status === 'prefilled' && isUntouchedPrefill(owned, prompt.value)
@@ -565,6 +578,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     resetPromptHistory()
     pendingCaret.value = end
     updateDraft(next)
+    return chip.id
   }
 
   function clearPendingCaret(): void {
@@ -1590,7 +1604,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (restoredDraftChats.has(chatKey)) return
     restoredDraftChats.add(chatKey)
     if (hasDraft.value) return
-    const saved = readSavedDrafts().findLast((entry) =>
+    const saved = findLast(readSavedDrafts(), (entry) =>
       isSavedDraftFor(entry, owner)
     )
     if (saved === undefined) return
@@ -1637,7 +1651,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     promptEpoch,
     promptOrigin,
     starterPrompt,
+    errorChipId,
     errorContext,
+    errorReportMissing,
+    markErrorReportMissing,
     insertionPoint,
     gateHold,
     draftRevision: computed(() => revision.value),

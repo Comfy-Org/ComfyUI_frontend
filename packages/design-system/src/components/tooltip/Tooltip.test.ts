@@ -319,6 +319,25 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
+  it.for([
+    { press: 'a long press that opened the tooltip', heldMs: 3000, clicks: 0 },
+    { press: 'a short tap', heldMs: 100, clicks: 1 }
+  ])('$press releases with $clicks clicks', async ({ heldMs, clicks }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(TooltipHarness)
+    const trigger = screen.getByRole('button', { name: 'Trigger' })
+    const onClick = vi.fn()
+    document.addEventListener('click', onClick)
+    onTestFinished(() => document.removeEventListener('click', onClick))
+
+    await user.pointer({ keys: '[TouchA>]', target: trigger })
+    await vi.advanceTimersByTimeAsync(heldMs)
+    await user.pointer({ keys: '[/TouchA]', target: trigger })
+
+    expect(onClick).toHaveBeenCalledTimes(clicks)
+  })
+
   it.for(['pointermove', 'pointercancel'] as const)(
     'cancels a touch long press on %s',
     async (event) => {

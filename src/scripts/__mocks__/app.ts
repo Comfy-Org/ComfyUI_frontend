@@ -7,8 +7,7 @@ import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
-  ComfyApp as RealComfyApp,
-  sanitizeNodeName as realSanitizeNodeName
+  ComfyApp as RealComfyApp
 } from '@/scripts/app'
 
 type Canvas = Pick<
@@ -361,10 +360,6 @@ export const ComfyApp = {
     state().clipspace.clipspace_return_node = value
   }
 }
-
-export const sanitizeNodeName = vi.fn<typeof realSanitizeNodeName>(() => {
-  assert.fail('Configure sanitizeNodeName for this test')
-})
 
 export const ANIM_PREVIEW_WIDGET: typeof realAnimationWidget =
   '$$comfy_animation_preview'

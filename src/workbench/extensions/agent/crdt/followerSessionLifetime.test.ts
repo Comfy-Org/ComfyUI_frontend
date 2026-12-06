@@ -220,6 +220,35 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
     reopened.unmount()
   })
 
+  it('does not spend the subscribe retry budget when the panel reopens while its workflow tab is inactive', async () => {
+    const isTargetActive = ref(true)
+    const page = openPage(DOC_A, undefined, { isTargetActive })
+    await nextTick()
+    const bridge = bridgeState.built[0]
+    bridge.resubscribe.mockImplementation(
+      () => bridge.subscribedWorkflowId !== null
+    )
+
+    isTargetActive.value = false
+    await nextTick()
+    expect(bridge.subscribedWorkflowId).toBeNull()
+    page.panel.unmount()
+    await nextTick()
+    const reopened = page.mountPanel()
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(
+      bridge.resubscribe,
+      'reopening the panel retried a subscription the inactive tab never asked for, so the retries ran out and the panel showed "can\'t sync"'
+    ).not.toHaveBeenCalled()
+
+    isTargetActive.value = true
+    await nextTick()
+    expect(bridge.subscribedWorkflowId).toBe(DOC_A)
+    reopened.unmount()
+  })
+
   it('delivers an operation queued through a panel close once the transport recovers', async () => {
     const page = openPage(DOC_A)
     await nextTick()
