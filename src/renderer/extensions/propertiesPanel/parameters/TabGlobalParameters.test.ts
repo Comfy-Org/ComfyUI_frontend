@@ -1,6 +1,7 @@
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, useModel } from 'vue'
 import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -72,11 +73,24 @@ const SectionWidgetsStub = defineComponent({
     widgets: {
       type: Array as PropType<{ widget: IBaseWidget }[]>,
       required: true
-    }
+    },
+    collapse: Boolean
   },
+  emits: ['update:collapse'],
   setup(props, { slots }) {
+    const collapse = useModel(props, 'collapse')
     return () =>
       h('section', { 'aria-label': props.label }, [
+        h(
+          'button',
+          {
+            'aria-expanded': !collapse.value,
+            onClick: () => {
+              collapse.value = !collapse.value
+            }
+          },
+          `Toggle ${props.label}`
+        ),
         h(
           'ul',
           props.widgets.map(({ widget }) => h('li', widget.name))
@@ -110,7 +124,11 @@ async function renderTab(query = '') {
       stubs: { SectionWidgets: SectionWidgetsStub }
     }
   })
-  if (query) await fireEvent.update(screen.getByRole('textbox'), query)
+  await search(query)
+}
+
+async function search(query: string) {
+  await fireEvent.update(screen.getByRole('textbox'), query)
   await vi.advanceTimersByTimeAsync(250)
 }
 
@@ -219,6 +237,23 @@ describe('TabGlobalParameters', () => {
       valueControls: ['Control mode for seed (KSampler)'],
       noMatchMessage: false
     })
+  })
+
+  it('keeps Favorites collapsed through a search that hides it', async () => {
+    const sampler = addNode('KSampler')
+    addControlledSeed(sampler)
+    favorite(sampler, 'steps')
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await renderTab()
+    await user.click(screen.getByRole('button', { name: 'Toggle Favorites' }))
+
+    await search('seed')
+    expect(shownFavorites()).toBeNull()
+    await search('')
+
+    expect(
+      screen.getByRole('button', { name: 'Toggle Favorites' })
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('finds favorites and value controls by a misspelled node title', async () => {
