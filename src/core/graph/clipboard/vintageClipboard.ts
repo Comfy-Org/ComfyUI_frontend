@@ -54,6 +54,12 @@ function createOrdinaryTemplate(
   position: Readonly<Vector2>
 ) {
   const topLeft = topLeftPosition(nodes, position)
+  const savedInputNames = nodes.map(({ inputs }) =>
+    inputs?.map(({ name }) => name)
+  )
+  const savedOutputNames = nodes.map(({ outputs }) =>
+    outputs?.map(({ name }) => name)
+  )
   const created = nodes.map((info) => {
     const node = LiteGraph.createNode(info.type, undefined, {
       targetGraph: graph
@@ -74,15 +80,13 @@ function createOrdinaryTemplate(
       outNode.connect(
         liveSlotByName(
           outNode.outputs,
-          origin != null
-            ? nodes[origin]?.outputs?.[originSlot]?.name
-            : undefined,
+          origin != null ? savedOutputNames[origin]?.[originSlot] : undefined,
           originSlot
         ),
         inNode,
         liveSlotByName(
           inNode.inputs,
-          nodes[target]?.inputs?.[targetSlot]?.name,
+          savedInputNames[target]?.[targetSlot],
           targetSlot
         )
       )
