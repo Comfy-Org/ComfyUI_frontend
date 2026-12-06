@@ -12,22 +12,33 @@ test.describe(
   () => {
     const SUBGRAPH_NODE_TITLE = 'New Subgraph'
 
-    test('places unpacked nodes in view and clear of the nodes beside the subgraph node', async ({
-      comfyPage
-    }) => {
-      await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-between-close-neighbours'
-      )
-      const { nodes } = comfyPage.vueNodes
-      await expect(nodes).toHaveCount(3)
+    for (const { name, workflow, unpackedCount } of [
+      {
+        name: 'the nodes beside the subgraph node',
+        workflow: 'subgraphs/subgraph-between-close-neighbours',
+        unpackedCount: 4
+      },
+      {
+        name: 'a node that only their rendered height reaches',
+        workflow: 'subgraphs/subgraph-above-close-neighbour',
+        unpackedCount: 5
+      }
+    ]) {
+      test(`places unpacked nodes in view and clear of ${name}`, async ({
+        comfyPage
+      }) => {
+        await comfyPage.workflow.loadWorkflow(workflow)
+        const { nodes } = comfyPage.vueNodes
+        await expect(nodes).toHaveCount(3)
 
-      await comfyPage.subgraph.unpackViaContextMenu(SUBGRAPH_NODE_TITLE)
+        await comfyPage.subgraph.unpackViaContextMenu(SUBGRAPH_NODE_TITLE)
 
-      await expect(nodes).toHaveCount(4)
-      await expect.poll(() => overlappingNodePairs(nodes)).toEqual([])
-      await expect
-        .poll(() => nodesOutsideViewport(comfyPage.page, nodes))
-        .toEqual([])
-    })
+        await expect(nodes).toHaveCount(unpackedCount)
+        await expect.poll(() => overlappingNodePairs(nodes)).toEqual([])
+        await expect
+          .poll(() => nodesOutsideViewport(comfyPage.page, nodes))
+          .toEqual([])
+      })
+    }
   }
 )

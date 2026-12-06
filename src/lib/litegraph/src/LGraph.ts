@@ -46,6 +46,7 @@ import {
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import {
+  onceNodeSizesMounted,
   retireMountedGraphSizes,
   retireMountedNodeSize
 } from '@/renderer/core/layout/store/mountedNodeSizes'
@@ -186,8 +187,10 @@ import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
 import {
   captureUnpackedTargetInput,
   findUnavailableSubgraphNodeType,
+  groupsFraming,
   materializeSubgraphNodes,
   resolveUnpackedTargetInput,
+  settleUnpackedContents,
   unpackedContentOffset
 } from './subgraph/unpackSubgraph'
 import type { UnpackedTargetInput } from './subgraph/unpackSubgraph'
@@ -2396,8 +2399,9 @@ export class LGraph
   }
 
   private _unpackSubgraphImpl(subgraphNode: SubgraphNode) {
-    const [offsetX, offsetY] = unpackedContentOffset(this, subgraphNode)
-    const toSelect: Positionable[] = []
+    const [offsetX, offsetY] = unpackedContentOffset(subgraphNode)
+    const frames = groupsFraming(this, subgraphNode)
+    const toSelect: (LGraphNode | LGraphGroup | Reroute)[] = []
     const {
       nodeIdMap,
       inputSlots: configuredInputSlots,
@@ -2678,6 +2682,10 @@ export class LGraph
       node.arrange()
     }
 
+    settleUnpackedContents(
+      { graph: this, items: toSelect, frames },
+      onceNodeSizesMounted
+    )
     this.canvasAction((c) => c.selectItems(toSelect))
   }
 

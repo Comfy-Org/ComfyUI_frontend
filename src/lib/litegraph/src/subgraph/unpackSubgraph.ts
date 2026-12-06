@@ -1,5 +1,10 @@
 import { nearestClearOffset } from '@comfyorg/graph-model/arrange/clearArea'
-import type { LGraph, SubgraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type {
+  LGraph,
+  LGraphGroup,
+  Reroute,
+  SubgraphNode
+} from '@comfyorg/graph-model/entityRegistry'
 import type { UUID } from '@/utils/uuid'
 import { createUuidv4 } from '@/utils/uuid'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -9,6 +14,7 @@ import type {
   Bounds,
   HasBoundingRect,
   PointTuple as Point,
+  ReadOnlyRect,
   SizeTuple as Size
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
@@ -18,6 +24,8 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { createBounds } from '@/lib/litegraph/src/measure'
 import { nodeBox, positionableBox } from '@/lib/litegraph/src/utils/arrange'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+
+import { isSubgraph } from './subgraphTypeGuards'
 
 const UNPACKED_CONTENT_GUTTER = 40
 
@@ -220,24 +228,19 @@ function holdsCentreOf(container: Bounds, box: Bounds): boolean {
   )
 }
 
-function unpackObstacles(graph: LGraph, subgraphNode: SubgraphNode): Bounds[] {
-  const host = nodeBox(subgraphNode)
-  return [
-    ...graph.nodes.filter((node) => node !== subgraphNode).map(nodeBox),
-    ...graph.groups
-      .map(positionableBox)
-      .filter((group) => !holdsCentreOf(group, host))
-  ]
-}
-
-/**
- * The translation that centres the subgraph's contents on its node, then moves
- * them to the nearest area clear of the graph's other nodes and groups.
- */
-export function unpackedContentOffset(
+/** The groups holding the subgraph node's centre; its unpacked contents may stay inside them. */
+export function groupsFraming(
   graph: LGraph,
   subgraphNode: SubgraphNode
-): Point {
+): LGraphGroup[] {
+  const host = nodeBox(subgraphNode)
+  return graph.groups.filter((group) =>
+    holdsCentreOf(positionableBox(group), host)
+  )
+}
+
+/** The translation that centres the subgraph's contents on its node. */
+export function unpackedContentOffset(subgraphNode: SubgraphNode): Point {
   const { nodes, reroutes, groups } = subgraphNode.subgraph
   const hull = createBounds(
     [...nodes, ...reroutes.values(), ...groups].map(
@@ -250,22 +253,78 @@ export function unpackedContentOffset(
   if (!hull) return [0, 0]
 
   const [x, y, width, height] = hull
-  const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-  const centredX = subgraphNode.pos[0] + (subgraphNode.size[0] - width) / 2
-  const centredY = subgraphNode.pos[1] + (subgraphNode.size[1] - height) / 2
+  return [
+    subgraphNode.pos[0] + (subgraphNode.size[0] - width) / 2 - x,
+    subgraphNode.pos[1] + (subgraphNode.size[1] - height) / 2 - y
+  ]
+}
+
+type UnpackedItem = LGraphNode | LGraphGroup | Reroute
+
+interface UnpackedContents {
+  graph: LGraph
+  items: readonly UnpackedItem[]
+  frames: readonly LGraphGroup[]
+}
+
+function toBounds([x, y, width, height]: ReadOnlyRect): Bounds {
+  return { x, y, width, height }
+}
+
+function clearOffsetFrom(
+  { graph, items, frames }: UnpackedContents,
+  [movedX, movedY]: Point
+): Point {
+  const ctx = graph.list_of_graphcanvas?.[0]?.ctx
+  for (const node of graph.nodes) node.updateArea(ctx)
+  const hull = createBounds(items, 0)
+  if (!hull) return [0, 0]
+
+  const kept = new Set<unknown>([...items, ...frames])
+  const surroundings = [
+    ...graph.nodes,
+    ...graph.groups,
+    ...(isSubgraph(graph) ? [graph.inputNode, graph.outputNode] : [])
+  ].filter((item) => !kept.has(item))
+  const [x, y, width, height] = hull
   const clear = nearestClearOffset(
-    [
-      {
-        x: centredX,
-        y: centredY - titleHeight,
-        width,
-        height: height + titleHeight
-      }
-    ],
-    unpackObstacles(graph, subgraphNode),
+    [{ x: x - movedX, y: y - movedY, width, height }],
+    surroundings.map(({ boundingRect }) => toBounds(boundingRect)),
     UNPACKED_CONTENT_GUTTER
   )
-  return [centredX + clear.x - x, centredY + clear.y - y]
+  return [clear.x, clear.y]
+}
+
+function moveClear(contents: UnpackedContents, moved: Point): Point {
+  const clear = clearOffsetFrom(contents, moved)
+  const deltaX = clear[0] - moved[0]
+  const deltaY = clear[1] - moved[1]
+  if (deltaX === 0 && deltaY === 0) return clear
+  for (const item of contents.items) {
+    item.pos = [item.pos[0] + deltaX, item.pos[1] + deltaY]
+  }
+  return clear
+}
+
+/**
+ * Moves unpacked contents, as one block, to the nearest area clear of the rest
+ * of the graph, and again once their nodes mount at the size they render at.
+ */
+export function settleUnpackedContents(
+  contents: UnpackedContents,
+  onceMounted: (
+    graph: LGraph,
+    nodeIds: readonly NodeId[],
+    notify: () => void
+  ) => void
+): void {
+  const moved = moveClear(contents, [0, 0])
+  if (!LiteGraph.vueNodesMode) return
+  const nodeIds = contents.items
+    .filter((item) => item instanceof LGraphNode)
+    .map((node) => node.id)
+  if (nodeIds.length === 0) return
+  onceMounted(contents.graph, nodeIds, () => moveClear(contents, moved))
 }
 
 export function materializeSubgraphNodes({
