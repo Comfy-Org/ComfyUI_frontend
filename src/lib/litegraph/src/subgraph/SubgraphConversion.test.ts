@@ -25,7 +25,10 @@ import {
   createTestNode,
   createTestWidgetNode
 } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
+import {
+  bindMountedNodeSize,
+  onceNodeSizesMounted
+} from '@/renderer/core/layout/store/mountedNodeSizes'
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { useLinkStore } from '@/stores/linkStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
@@ -397,7 +400,7 @@ describe('SubgraphConversion', () => {
       below.pos = [210, 285]
       below.size = [190, 100]
 
-      graph.unpackSubgraph(subgraphNode)
+      graph.unpackSubgraph(subgraphNode, { onceMounted: onceNodeSizesMounted })
       const unpacked = ['left', 'right'].map((title) => {
         const node = graph.nodes.find((candidate) => candidate.title === title)
         assert(node)

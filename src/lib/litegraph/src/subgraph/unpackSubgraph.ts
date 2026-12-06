@@ -312,20 +312,23 @@ function positionsOf(items: readonly UnpackedItem[]): Point[] {
   return items.map(({ pos }) => [pos[0], pos[1]])
 }
 
+/** Runs `correct` once every listed node has mounted at its rendered size. */
+export type OnceUnpackedNodesMounted = (
+  graph: LGraph,
+  nodeIds: readonly NodeId[],
+  correct: () => void
+) => void
+
 /**
- * Moves unpacked contents, as one block, to the nearest area clear of the rest
- * of the graph, and again once their nodes mount, unless they moved in between.
+ * Moves unpacked contents, as one block, clear of the rest of the graph.
+ * Hands `onceMounted` a second pass that is skipped once the contents move.
  */
 export function settleUnpackedContents(
   contents: UnpackedContents,
-  onceMounted: (
-    graph: LGraph,
-    nodeIds: readonly NodeId[],
-    notify: () => void
-  ) => void
+  onceMounted?: OnceUnpackedNodesMounted
 ): void {
   const moved = moveClear(contents, [0, 0])
-  if (!LiteGraph.vueNodesMode) return
+  if (!onceMounted || !LiteGraph.vueNodesMode) return
   const nodeIds = contents.items
     .filter((item) => item instanceof LGraphNode)
     .map((node) => node.id)

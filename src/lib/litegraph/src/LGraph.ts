@@ -46,7 +46,6 @@ import {
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import {
-  onceNodeSizesMounted,
   retireMountedGraphSizes,
   retireMountedNodeSize
 } from '@/renderer/core/layout/store/mountedNodeSizes'
@@ -193,7 +192,10 @@ import {
   settleUnpackedContents,
   unpackedContentOffset
 } from './subgraph/unpackSubgraph'
-import type { UnpackedTargetInput } from './subgraph/unpackSubgraph'
+import type {
+  OnceUnpackedNodesMounted,
+  UnpackedTargetInput
+} from './subgraph/unpackSubgraph'
 import {
   findUnresolvableSubgraphLink,
   findOrphanedSubgraphs,
@@ -2340,7 +2342,11 @@ export class LGraph
 
   unpackSubgraph(
     subgraphNode: SubgraphNode,
-    options?: { skipMissingNodes?: boolean }
+    options?: {
+      skipMissingNodes?: boolean
+      /** Schedules the placement correction for the contents' rendered sizes. */
+      onceMounted?: OnceUnpackedNodesMounted
+    }
   ): boolean {
     if (!(subgraphNode instanceof SubgraphNode))
       throw new Error('Can only unpack Subgraph Nodes')
@@ -2386,19 +2392,20 @@ export class LGraph
       return false
     }
 
-    // Record state before unpacking for proper undo support
     this.beforeChange()
 
     try {
-      this._unpackSubgraphImpl(subgraphNode)
+      this._unpackSubgraphImpl(subgraphNode, options?.onceMounted)
     } finally {
-      // Mark state change complete for proper undo support
       this.afterChange()
     }
     return true
   }
 
-  private _unpackSubgraphImpl(subgraphNode: SubgraphNode) {
+  private _unpackSubgraphImpl(
+    subgraphNode: SubgraphNode,
+    onceMounted?: OnceUnpackedNodesMounted
+  ) {
     const [offsetX, offsetY] = unpackedContentOffset(subgraphNode)
     const frames = groupsFraming(this, subgraphNode)
     const toSelect: (LGraphNode | LGraphGroup | Reroute)[] = []
@@ -2684,7 +2691,7 @@ export class LGraph
 
     settleUnpackedContents(
       { graph: this, items: toSelect, frames },
-      onceNodeSizesMounted
+      onceMounted
     )
     this.canvasAction((c) => c.selectItems(toSelect))
   }
