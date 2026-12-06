@@ -2,10 +2,12 @@
 import {
   computed,
   defineAsyncComponent,
+  inject,
   markRaw,
   nextTick,
   onBeforeUnmount,
   ref,
+  toValue,
   useTemplateRef,
   watch
 } from 'vue'
@@ -24,6 +26,11 @@ import {
 import { useDialogStore } from '@/stores/dialogStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import type { BoundCompare } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import {
+  AGENT_TURN_COMPARE_PAIRS,
+  useBoundComparePairs
+} from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import type {
   ReplyAsset,
   ReplyVisualAsset as ReplyVisualAssetData
@@ -33,7 +40,9 @@ import {
   isReplyVisualAsset,
   replyAssetResultItem
 } from '@/workbench/extensions/agent/utils/replyAssets'
+import AgentCompareLightbox from './AgentCompareLightbox.vue'
 import ReplyAudioAssetGroup from './ReplyAudioAssetGroup.vue'
+import ReplyCompareAsset from './ReplyCompareAsset.vue'
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
 
 const { assets } = defineProps<{ assets: ReplyAsset[] }>()
@@ -77,6 +86,41 @@ const gridColsClass = computed(() => {
 })
 
 const unavailableUrls = ref(new Set<string>())
+
+const injectedComparePairs = inject(AGENT_TURN_COMPARE_PAIRS, () => [])
+const { boundCompareFor } = useBoundComparePairs(
+  () => assets,
+  () => toValue(injectedComparePairs)
+)
+const compareFailedUrls = ref(new Set<string>())
+const inspectedCompareUrl = ref<string | null>(null)
+
+function compareFor(asset: ReplyVisualAssetData): BoundCompare | null {
+  if (compareFailedUrls.value.has(asset.url)) return null
+  return boundCompareFor(asset)
+}
+
+function markCompareFailed(asset: ReplyVisualAssetData): void {
+  compareFailedUrls.value = new Set(compareFailedUrls.value).add(asset.url)
+  if (inspectedCompareUrl.value === asset.url) inspectedCompareUrl.value = null
+}
+
+const visibleTiles = computed(() =>
+  visibleVisual.value.map((asset) => ({ asset, compare: compareFor(asset) }))
+)
+
+const comparePositions = ref<Record<string, number>>({})
+const inspectedCompare = computed(() => {
+  const asset = visual.value.find(
+    (candidate) => candidate.url === inspectedCompareUrl.value
+  )
+  const bound = asset ? compareFor(asset) : null
+  return asset && bound ? { asset, ...bound } : null
+})
+
+function closeCompare(open: boolean): void {
+  if (!open) inspectedCompareUrl.value = null
+}
 
 function markUnavailable(asset: ReplyVisualAssetData): void {
   unavailableUrls.value = new Set(unavailableUrls.value).add(asset.url)
@@ -424,16 +468,28 @@ function inspect(asset: ReplyVisualAssetData): void {
     class="my-4 flex flex-col gap-2 outline-none"
   >
     <div v-if="visibleVisual.length" :class="cn('grid gap-1', gridColsClass)">
-      <ReplyVisualAsset
-        v-for="asset in visibleVisual"
-        :key="asset.url"
-        :asset
-        :multi
-        :model-thumbnail-src="modelThumbnailSrc(asset.url)"
-        :unavailable="unavailableUrls.has(asset.url)"
-        @inspect="inspect(asset)"
-        @unavailable="markUnavailable(asset)"
-      />
+      <template v-for="{ asset, compare } in visibleTiles" :key="asset.url">
+        <ReplyCompareAsset
+          v-if="compare"
+          v-model:position="comparePositions[asset.url]"
+          :asset
+          :before-url="compare.beforeUrl"
+          :align="compare.pair.align"
+          :multi
+          @inspect="inspectedCompareUrl = asset.url"
+          @open="inspect(asset)"
+          @unavailable="markCompareFailed(asset)"
+        />
+        <ReplyVisualAsset
+          v-else
+          :asset
+          :multi
+          :model-thumbnail-src="modelThumbnailSrc(asset.url)"
+          :unavailable="unavailableUrls.has(asset.url)"
+          @inspect="inspect(asset)"
+          @unavailable="markUnavailable(asset)"
+        />
+      </template>
     </div>
 
     <Button
@@ -460,6 +516,18 @@ function inspect(asset: ReplyVisualAssetData): void {
       :collapsible="audioCollapsible"
       :expanded="audioExpanded"
       @toggle="audioExpanded = !audioExpanded"
+    />
+
+    <AgentCompareLightbox
+      v-if="inspectedCompare"
+      v-model:position="comparePositions[inspectedCompare.asset.url]"
+      :open="true"
+      :after-url="inspectedCompare.asset.url"
+      :before-url="inspectedCompare.beforeUrl"
+      :align="inspectedCompare.pair.align"
+      :name="inspectedCompare.asset.label ?? inspectedCompare.asset.filename"
+      @update:open="closeCompare"
+      @unavailable="markCompareFailed(inspectedCompare.asset)"
     />
 
     <MediaLightbox

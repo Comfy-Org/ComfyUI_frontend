@@ -1,0 +1,64 @@
+import type {
+  CompareFileRef,
+  ComparePair
+} from '@/workbench/extensions/agent/types/comparePair'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+
+function fileKey(ref: CompareFileRef): string {
+  return JSON.stringify([ref.filename, ref.subfolder, ref.type])
+}
+
+function pairKey(pair: ComparePair): string {
+  return JSON.stringify([
+    fileKey(pair.before),
+    fileKey(pair.after),
+    pair.align,
+    pair.job_id,
+    pair.job_started_at
+  ])
+}
+
+export function bindComparePair(
+  asset: ReplyAsset,
+  turnPairs: readonly ComparePair[]
+): ComparePair | null {
+  if (asset.kind !== 'image' || asset.type === undefined) return null
+  const target = fileKey({
+    filename: asset.filename,
+    subfolder: asset.subfolder ?? '',
+    type: asset.type
+  })
+  const matches = new Map<string, ComparePair>()
+  for (const pair of turnPairs) {
+    if (fileKey(pair.after) === target) matches.set(pairKey(pair), pair)
+  }
+  if (matches.size !== 1) return null
+  const [pair] = matches.values()
+  return pair
+}
+
+export function isBeforeFresh({
+  isCloud,
+  lastModified,
+  jobStartedAt
+}: {
+  isCloud: boolean
+  lastModified: string | null
+  jobStartedAt: string
+}): boolean {
+  if (isCloud) return true
+  if (!lastModified) return false
+  const modified = Date.parse(lastModified)
+  const started = Date.parse(jobStartedAt)
+  if (Number.isNaN(modified) || Number.isNaN(started)) return false
+  return modified < Math.floor(started / 1000) * 1000
+}
+
+export function compareFileViewQuery(ref: CompareFileRef): string {
+  const params = new URLSearchParams({
+    filename: ref.filename,
+    subfolder: ref.subfolder,
+    type: ref.type
+  })
+  return `/view?${params.toString()}`
+}

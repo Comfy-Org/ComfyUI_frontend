@@ -1,0 +1,304 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
+import AgentCompareLightbox from './AgentCompareLightbox.vue'
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  escapeParameter: true,
+  messages: { en: enMessages }
+})
+
+const VIEWPORT = 1000
+
+class FixedResizeObserver {
+  constructor(private readonly callback: ResizeObserverCallback) {}
+  observe(target: Element) {
+    const size = [{ inlineSize: VIEWPORT, blockSize: VIEWPORT }]
+    this.callback(
+      [
+        {
+          target,
+          contentRect: DOMRect.fromRect({ width: VIEWPORT, height: VIEWPORT }),
+          contentBoxSize: size,
+          borderBoxSize: size,
+          devicePixelContentBoxSize: size
+        }
+      ],
+      this
+    )
+  }
+  unobserve() {}
+  disconnect() {}
+}
+
+function renderLightbox({ position = 50 } = {}) {
+  const onOpen = vi.fn()
+  const onPosition = vi.fn()
+  const { emitted } = render(AgentCompareLightbox, {
+    props: {
+      open: true,
+      afterUrl: '/api/view?filename=up.png&type=output',
+      beforeUrl: '/api/view?filename=photo.png&type=input',
+      align: 'exact',
+      name: 'up.png',
+      position,
+      'onUpdate:open': onOpen,
+      'onUpdate:position': onPosition
+    },
+    global: { plugins: [i18n] }
+  })
+  return { emitted, onOpen, onPosition }
+}
+
+async function loadAfter(width = 2000, height = 1000) {
+  const image = await screen.findByTestId('agent-compare-after')
+  Object.defineProperty(image, 'naturalWidth', { value: width })
+  Object.defineProperty(image, 'naturalHeight', { value: height })
+  await fireEvent.load(image)
+}
+
+async function dispatch(
+  target: HTMLElement,
+  event: Event,
+  fields: Record<string, number>
+) {
+  for (const [key, value] of Object.entries(fields)) {
+    Object.defineProperty(event, key, { value })
+  }
+  await fireEvent(target, event)
+}
+
+function wheel(
+  target: HTMLElement,
+  { deltaY, ...point }: { deltaY: number; clientX: number; clientY: number }
+) {
+  const init = { deltaY, bubbles: true, cancelable: true }
+  return dispatch(target, new WheelEvent('wheel', init), point)
+}
+
+function pointer(
+  target: HTMLElement,
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'lostpointercapture',
+  {
+    pointerId = 1,
+    button = 0,
+    ...point
+  }: {
+    clientX: number
+    clientY: number
+    pointerId?: number
+    button?: number
+  }
+) {
+  return dispatch(target, new PointerEvent(type, { bubbles: true }), {
+    ...point,
+    pointerId,
+    button
+  })
+}
+
+async function zoomedViewport() {
+  await loadAfter(1000, 1000)
+  const viewport = screen.getByTestId('agent-compare-viewport')
+  await wheel(viewport, {
+    deltaY: -Math.log(2) / 0.002,
+    clientX: 500,
+    clientY: 500
+  })
+  vi.advanceTimersByTime(1)
+  return viewport
+}
+
+function renderedTransform(): number[] {
+  return (transformElement().style.transform.match(/-?[\d.]+/g) ?? []).map(
+    Number
+  )
+}
+
+function expectTransform(x: number, y: number, scale: number) {
+  const [actualX, actualY, actualScale] = renderedTransform()
+  expect(actualX).toBeCloseTo(x)
+  expect(actualY).toBeCloseTo(y)
+  expect(actualScale).toBeCloseTo(scale)
+}
+
+function transformElement(): HTMLElement {
+  return screen.getByTestId('agent-compare-transform')
+}
+
+describe('AgentCompareLightbox', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', FixedResizeObserver)
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
+      () => {}
+    )
+  })
+
+  it('opens as a labelled full-viewport dialog', async () => {
+    renderLightbox()
+    expect(
+      await screen.findByRole('dialog', { name: 'Before and after: up.png' })
+    ).toBeInTheDocument()
+  })
+
+  it('fits both images in one transformed container', async () => {
+    renderLightbox()
+    await loadAfter()
+
+    const container = transformElement()
+    expect(within(container).getByTestId('agent-compare-after')).toBeVisible()
+    expect(within(container).getByTestId('agent-compare-before')).toBeVisible()
+    await waitFor(() =>
+      expect(container.style.transform).toBe('translate(0px, 250px) scale(0.5)')
+    )
+  })
+
+  it('zooms both layers together on wheel, up to 8×', async () => {
+    renderLightbox()
+    await loadAfter()
+    const viewport = screen.getByTestId('agent-compare-viewport')
+
+    await wheel(viewport, { deltaY: -10_000, clientX: 500, clientY: 500 })
+
+    await waitFor(() =>
+      expect(transformElement().style.transform).toBe(
+        'translate(-3500px, -1500px) scale(4)'
+      )
+    )
+    expect(
+      within(transformElement()).getByTestId('agent-compare-before')
+    ).toBeVisible()
+  })
+
+  it('pans the zoomed images with a pointer drag', async () => {
+    renderLightbox()
+    await loadAfter()
+    const viewport = screen.getByTestId('agent-compare-viewport')
+    await wheel(viewport, { deltaY: -10_000, clientX: 0, clientY: 0 })
+    vi.advanceTimersByTime(1)
+    await pointer(viewport, 'pointerdown', { clientX: 0, clientY: 0 })
+    await pointer(viewport, 'pointermove', { clientX: -100, clientY: -50 })
+    await pointer(viewport, 'pointerup', { clientX: -100, clientY: -50 })
+
+    expect(transformElement().style.transform).toContain(
+      'translate(-100px, -50px)'
+    )
+  })
+
+  it('zooms about the starting midpoint of an asymmetric pinch', async () => {
+    renderLightbox()
+    const viewport = await zoomedViewport()
+    const first = { pointerId: 1, clientX: 400, clientY: 500 }
+    const second = { pointerId: 2, clientX: 600, clientY: 500 }
+
+    await pointer(viewport, 'pointerdown', first)
+    await pointer(viewport, 'pointerdown', second)
+    await pointer(viewport, 'pointermove', { ...second, clientX: 700 })
+
+    expectTransform(-950, -1000, 3)
+  })
+
+  it('does not pan on a right-button drag', async () => {
+    renderLightbox()
+    const viewport = await zoomedViewport()
+
+    await pointer(viewport, 'pointerdown', {
+      button: 2,
+      clientX: 500,
+      clientY: 500
+    })
+    await pointer(viewport, 'pointermove', { clientX: 400, clientY: 450 })
+
+    expectTransform(-500, -500, 2)
+  })
+
+  it('stops panning once pointer capture is lost', async () => {
+    renderLightbox()
+    const viewport = await zoomedViewport()
+
+    await pointer(viewport, 'pointerdown', { clientX: 500, clientY: 500 })
+    await pointer(viewport, 'lostpointercapture', {
+      clientX: 500,
+      clientY: 500
+    })
+    await pointer(viewport, 'pointermove', { clientX: 400, clientY: 450 })
+
+    expectTransform(-500, -500, 2)
+  })
+
+  it('opens a tile divider at the same place on a letterboxed image', async () => {
+    renderLightbox({ position: 20 })
+    await loadAfter(1000, 2000)
+
+    await waitFor(() =>
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '35')
+    )
+    expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
+      'inset(0 800px 0 0)'
+    )
+  })
+
+  it('reports a moved divider as a share of the image width', async () => {
+    const { onPosition } = renderLightbox({ position: 20 })
+    await loadAfter(1000, 2000)
+    screen.getByRole('slider').focus()
+
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onPosition).toHaveBeenLastCalledWith(30)
+  })
+
+  it.for(['agent-compare-after', 'agent-compare-before'])(
+    'reports itself unavailable when %s fails to load',
+    async (testId) => {
+      const { emitted } = renderLightbox()
+      await fireEvent.error(await screen.findByTestId(testId))
+      expect(emitted('unavailable')).toHaveLength(1)
+    }
+  )
+
+  it('clips Before at the screen-space divider', async () => {
+    renderLightbox()
+    await loadAfter()
+    await waitFor(() =>
+      expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
+        'inset(0 1000px 0 0)'
+      )
+    )
+  })
+
+  it('moves the divider with the keyboard', async () => {
+    const { onPosition } = renderLightbox()
+    const slider = await screen.findByRole('slider', {
+      name: 'Before and after divider for up.png'
+    })
+    slider.focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(onPosition).toHaveBeenLastCalledWith(45)
+  })
+
+  it('closes on Escape', async () => {
+    const { onOpen } = renderLightbox()
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    expect(onOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('closes from the close button', async () => {
+    const { onOpen } = renderLightbox()
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
+    expect(onOpen).toHaveBeenCalledWith(false)
+  })
+})
