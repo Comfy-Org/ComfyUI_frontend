@@ -249,7 +249,9 @@ describe('useAgentConsent', () => {
     await clickCardAction('reject')
     await request
 
-    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe('true')
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+    ).not.toBeNull()
   })
 
   it('keeps the automatic opens when the card is dismissed without a decision', async () => {

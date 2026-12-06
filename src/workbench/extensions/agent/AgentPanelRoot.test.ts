@@ -3617,7 +3617,8 @@ describe('AgentPanelRoot attach flow', () => {
       client_message_id: 'client-message-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null
     })
 
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
@@ -13796,7 +13797,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ]
       ])
@@ -13878,7 +13880,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ],
         [
@@ -13891,7 +13894,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-2',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ]
       ]
@@ -14706,7 +14710,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-2',
             input_method: 'suggestion',
             starter_prompt_id: 'slot_2',
-            starter_prompt_click_id: 'client-message-1'
+            starter_prompt_click_id: 'client-message-1',
+            canvas_stale_cause: null
           }
         ]
       ]
@@ -14756,7 +14761,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ]
       ]
@@ -14792,7 +14798,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ]
       ]
@@ -14880,7 +14887,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ]
       ]
@@ -14941,7 +14949,8 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null
           }
         ]
       ]
@@ -19861,6 +19870,12 @@ describe('AgentPanelRoot workflow binding', () => {
         },
         context: { workflowId: 'wf-42' }
       })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: 'socket_closed'
+        })
+      )
     })
 
     it('reports nothing when a connected canvas sends its draft', async () => {
@@ -19880,6 +19895,12 @@ describe('AgentPanelRoot workflow binding', () => {
         expect.anything(),
         expect.objectContaining({
           errorType: 'agent_canvas_draft_withheld_stale'
+        })
+      )
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: null
         })
       )
     })
@@ -21039,7 +21060,8 @@ describe('AgentPanelRoot workflow binding', () => {
       client_message_id: 'client-message-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null
     })
     expect(screen.getByText('VAEDecode #7')).toBeInTheDocument()
     expect(screen.queryByText(/KSampler/)).not.toBeInTheDocument()

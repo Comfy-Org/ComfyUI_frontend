@@ -1953,6 +1953,21 @@ describe('useExecutionStore - RAF batching', () => {
         expect.objectContaining({ value: 7 })
       )
     })
+
+    it('updates progress without a frame while the page is hidden', () => {
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('hidden')
+      try {
+        fireProgress(4, 10)
+
+        expect(store._executingNodeProgress).toEqual(
+          expect.objectContaining({ value: 4, max: 10 })
+        )
+      } finally {
+        visibility.mockRestore()
+      }
+    })
   })
 
   describe('handleProgressState', () => {

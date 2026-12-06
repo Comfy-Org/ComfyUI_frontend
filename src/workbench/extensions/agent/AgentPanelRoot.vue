@@ -1260,7 +1260,10 @@ function reportDispatchedSend(
   pendingTelemetry.delete(clientMessageId)
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
-    workflow_id: workflowId
+    workflow_id: workflowId,
+    canvas_stale_cause: canvasMissedDocumentFrames(workflowId ?? undefined)
+      ? crdtStatus.value.canvasStaleCause
+      : null
   })
 }
 
@@ -2478,6 +2481,13 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
       provisionalTitles.value.delete(conversationStore.activeBlankChatId)
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
   },
+  trackChatOpenFailed: (reason) =>
+    trackAgentError(
+      'chat_open_failed',
+      'pre_acceptance',
+      agentPanelStore.view.screen === 'chat' ? 'inline_notice' : 'none',
+      { chatOpenFailureReason: reason }
+    ),
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -2858,7 +2868,8 @@ function recordSendTelemetry(
     client_message_id: meta.clientMessageId,
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
-    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
+    canvas_stale_cause: null
   })
 }
 
@@ -3131,7 +3142,8 @@ function buildRetryMetadata(
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
-    starter_prompt_click_id: starter ? starter.clickId : null
+    starter_prompt_click_id: starter ? starter.clickId : null,
+    canvas_stale_cause: null
   }
 }
 
@@ -3835,6 +3847,16 @@ watch(
   attachment.forgetUploads
 )
 
+async function attachErrorReportFile(
+  file: File,
+  chipId: string
+): Promise<boolean> {
+  const attachmentId = await attachment.addFile(file)
+  if (!attachmentId) return false
+  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
+  return true
+}
+
 watch(
   errorReportToAttach,
   async (pending) => {
@@ -3871,8 +3893,8 @@ watch(
         markUnavailable()
         return
       }
-      const attached = await attachment.addFiles([file])
-      if (!attached) markUnavailable()
+      if (!(await attachErrorReportFile(file, pending.chipId)))
+        markUnavailable()
     } catch (error) {
       reportError(error, {
         surface: 'agent',

@@ -321,7 +321,8 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 2,
@@ -332,7 +333,8 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null
       }
     },
     {
@@ -347,7 +349,8 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-2',
           input_method: 'typed',
           starter_prompt_id: null,
-          starter_prompt_click_id: null
+          starter_prompt_click_id: null,
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 0,
@@ -358,7 +361,8 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-2',
         input_method: 'typed',
         starter_prompt_id: null,
-        starter_prompt_click_id: null
+        starter_prompt_click_id: null,
+        canvas_stale_cause: null
       }
     },
     {
@@ -576,6 +580,34 @@ describe('HostTelemetrySink', () => {
         ask_id: 'ask-1',
         turn_id: 'turn-1',
         workflow_id: 'workflow-1'
+      }
+    },
+    {
+      name: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunCostEstimateShown({
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }),
+      properties: {
+        ask_id: 'a1',
+        workflow_id: 'w1',
+        min_credits: 19,
+        max_credits: 19,
+        priced_count: 2,
+        per_unit_count: 0,
+        unpriced_count: 1,
+        coverage: 'partial',
+        is_lower_bound: true,
+        approximate: false
       }
     },
     {
