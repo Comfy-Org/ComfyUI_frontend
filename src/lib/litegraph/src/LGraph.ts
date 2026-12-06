@@ -764,8 +764,7 @@ export class LGraph
           ? undefined
           : graphScopeOf(this),
       (scope) =>
-        [...linkStore.graphTopologies(scope)]
-          .filter(isFloatingTopology)
+        [...linkStore.graphFloatingTopologies(scope)]
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
       (scope, id) => findLink(scope, id, true),
