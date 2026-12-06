@@ -2,6 +2,8 @@ import { useEventListener, usePointerSwipe } from '@vueuse/core'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
+import { addDecimalSteps } from '@/utils/decimalStep'
+
 export function useNumberScrub(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   {
@@ -39,10 +41,10 @@ export function useNumberScrub(
       }
       dragged = true
       if (!(Math.abs(startValue) <= Number.MAX_SAFE_INTEGER)) return
-      const offset = Math.round(-swipe.distanceX.value) * toValue(step)
+      const count = Math.round(-swipe.distanceX.value)
       const nextValue = Math.min(
         toValue(max),
-        Math.max(toValue(min), startValue + offset)
+        Math.max(toValue(min), addDecimalSteps(startValue, toValue(step), count))
       )
       onScrub(nextValue)
     }

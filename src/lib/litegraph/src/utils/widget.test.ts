@@ -27,6 +27,17 @@ describe('getWidgetStep', () => {
     expect(getWidgetStep(options)).toBe(2) // 20 * 0.1 = 2
   })
 
+  test.for<[number, number]>([
+    [3, 0.3],
+    [1.7, 0.17],
+    [10.7, 1.07],
+    [17, 1.7],
+    [1e-8, 1e-9],
+    [1e21, 1e20]
+  ])('converts legacy step %d to %d without residue', ([step, expected]) => {
+    expect(getWidgetStep({ step })).toBe(expected)
+  })
+
   test('should use default step value of 10 when neither step2 nor step is provided', () => {
     const options: IWidgetOptions = {}
 
