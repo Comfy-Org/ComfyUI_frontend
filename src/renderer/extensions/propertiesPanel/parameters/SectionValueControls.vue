@@ -79,6 +79,7 @@ async function locate(targetId: WidgetId) {
             <span class="truncate text-sm">{{ row.label }}</span>
             <span
               class="min-w-10 flex-1 truncate text-right text-xs text-muted-foreground"
+              :title="row.nodeTitle"
             >
               {{ row.nodeTitle }}
             </span>
