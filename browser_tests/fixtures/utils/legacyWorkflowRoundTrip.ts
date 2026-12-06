@@ -54,47 +54,20 @@ export const legacyWorkflowFixture = zComfyWorkflow.parse(
   )
 )
 
-interface NormalisedLink {
-  id: number
-  originId: unknown
-  originSlot: number
-  targetId: unknown
-  targetSlot: number
-  type: unknown
-}
+type WorkflowLink = NonNullable<ComfyWorkflowJSON['links']>[number]
 
-/**
- * `ComfyWorkflowJSON` spans schema 0.4 (links as `[id, originId, originSlot,
- * targetId, targetSlot, type]` tuples) and schema 1.0 (links as objects), so
- * read whichever shape arrived into one form.
- */
-function normaliseLink(link: unknown): NormalisedLink {
+function normaliseLink(link: WorkflowLink) {
   if (Array.isArray(link)) {
     const [id, originId, originSlot, targetId, targetSlot, type] = link
-    return {
-      id: Number(id),
-      originId,
-      originSlot: Number(originSlot),
-      targetId,
-      targetSlot: Number(targetSlot),
-      type
-    }
-  }
-  const l = link as {
-    id: number
-    origin_id: unknown
-    origin_slot: number
-    target_id: unknown
-    target_slot: number
-    type: unknown
+    return { id, originId, originSlot, targetId, targetSlot, type }
   }
   return {
-    id: l.id,
-    originId: l.origin_id,
-    originSlot: l.origin_slot,
-    targetId: l.target_id,
-    targetSlot: l.target_slot,
-    type: l.type
+    id: link.id,
+    originId: link.origin_id,
+    originSlot: link.origin_slot,
+    targetId: link.target_id,
+    targetSlot: link.target_slot,
+    type: link.type
   }
 }
 
