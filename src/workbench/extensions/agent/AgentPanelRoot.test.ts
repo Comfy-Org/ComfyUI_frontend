@@ -16405,9 +16405,7 @@ describe('AgentPanelRoot workflow binding', () => {
     {
       listing: 'omits the workflow',
       listingStatus: 200,
-      notices: [
-        `${i18n.global.t('agent.targetWorkflowUnavailable')} ${i18n.global.t('agent.newChat')}`
-      ],
+      notices: [i18n.global.t('agent.targetWorkflowUnavailable')],
       toasts: [],
       current: 'th-history'
     },
