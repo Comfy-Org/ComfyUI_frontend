@@ -2471,6 +2471,13 @@
     "unlockRatio": "Unlock aspect ratio",
     "custom": "Custom"
   },
+  "primitiveCombo": {
+    "chooseSource": "Choose options source",
+    "changeSource": "Change Options Source",
+    "noBindableInput": "{node} has no combo input with fixed options",
+    "sourceInputMissing": "{source} is not a combo input",
+    "sourceNotInstalled": "{source} is not installed"
+  },
   "painter": {
     "tool": "Tool",
     "brush": "Brush",
