@@ -52,7 +52,8 @@ for merge in $merges; do
   read -r _ first_parent other_parents <<< "$parents"
   # Files ADDED relative to parent 1 under docs/adr/; then reject when no
   # other parent contains the file either, i.e. it exists only in the merge.
-  while IFS= read -r file; do
+  # NUL delimiters preserve path bytes for the parent lookup.
+  while IFS= read -r -d '' file; do
     [ -n "$file" ] || continue
     in_some_parent=0
     for parent in $other_parents; do
@@ -67,7 +68,7 @@ for merge in $merges; do
       echo "       on its own commit so per-commit review tools can see it." >&2
       fail=1
     fi
-  done < <(git diff-tree -r --name-only --diff-filter=A --no-commit-id "$first_parent" "$merge" -- "$pathspec")
+  done < <(git diff-tree -r -z --name-only --diff-filter=A --no-commit-id "$first_parent" "$merge" -- "$pathspec")
 done
 
 if [ "$fail" -ne 0 ]; then

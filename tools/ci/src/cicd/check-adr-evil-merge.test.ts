@@ -77,18 +77,21 @@ describe('check-adr-evil-merge', () => {
     expectSilentPass(runScript(dir, base))
   })
 
-  it('passes when the ADR arrived on a branch commit and the merge only integrates it', () => {
-    const { dir, git } = tempGitRepo()
-    write(dir, 'src/index.ts', 'export {}\n')
-    const base = commitAll(git, 'base')
-    git('checkout', '-b', 'feature')
-    write(dir, 'docs/adr/TOPIC-0002.md', '# adr\n')
-    commitAll(git, 'branch commit adds the ADR')
-    git('checkout', 'main')
-    git('merge', '--no-ff', '--no-edit', 'feature')
+  it.for(['TOPIC-0002.md', 'TOPIC-0002-café.md'])(
+    'passes when the merge integrates an existing ADR named %s',
+    (filename) => {
+      const { dir, git } = tempGitRepo()
+      write(dir, 'src/index.ts', 'export {}\n')
+      const base = commitAll(git, 'base')
+      git('checkout', '-b', 'feature')
+      write(dir, `docs/adr/${filename}`, '# adr\n')
+      commitAll(git, 'branch commit adds the ADR')
+      git('checkout', 'main')
+      git('merge', '--no-ff', '--no-edit', 'feature')
 
-    expectSilentPass(runScript(dir, base))
-  })
+      expectSilentPass(runScript(dir, base))
+    }
+  )
 
   it('fails when a merge commit introduces a docs/adr file present in neither parent', () => {
     const { dir, git } = tempGitRepo()
