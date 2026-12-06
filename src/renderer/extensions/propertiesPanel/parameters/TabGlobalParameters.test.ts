@@ -164,6 +164,12 @@ describe('TabGlobalParameters', () => {
       noMatchMessage: false
     },
     {
+      query: 'noise_seed RandomNoise',
+      favorites: null,
+      valueControls: ['Control mode for noise_seed (RandomNoise)'],
+      noMatchMessage: false
+    },
+    {
       query: 'vae',
       favorites: null,
       valueControls: [],
