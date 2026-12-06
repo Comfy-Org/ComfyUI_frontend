@@ -1,6 +1,3 @@
-# Description: Fails when a merge commit in the PR's history introduces a
-# docs/adr/*.md file present in neither of its parents ("evil merge" of
-# governance content — invisible to per-commit review tooling).
 name: 'CI: ADR Evil Merge Guard'
 
 on:

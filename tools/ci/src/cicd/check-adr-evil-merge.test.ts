@@ -12,8 +12,6 @@ const GIT_ENV = {
   GIT_CONFIG_SYSTEM: '/dev/null'
 }
 
-// The script walks merge-commit history, so fixtures need a hermetic throwaway
-// repo with real (non-shallow) history.
 function tempGitRepo(): { dir: string; git: (...args: string[]) => string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adr-evil-merge-'))
   temporaryDirectories.push(dir)
@@ -56,9 +54,6 @@ afterEach(() => {
 })
 
 describe('check-adr-evil-merge', () => {
-  // A guard that exits 0 while printing to stderr reads as a pass with a
-  // warning, and nobody reads CI warnings. Exit status alone cannot tell the
-  // two apart, so every clean case asserts silence as well.
   function expectSilentPass(result: ReturnType<typeof runScript>): void {
     expect({ status: result.status, stderr: result.stderr }).toEqual({
       status: 0,
@@ -93,6 +88,22 @@ describe('check-adr-evil-merge', () => {
     }
   )
 
+  it('accepts an ADR inherited from the third parent', () => {
+    const { dir, git } = tempGitRepo()
+    write(dir, 'src/index.ts', 'export {}\n')
+    const base = commitAll(git, 'base')
+    git('checkout', '-b', 'feature')
+    write(dir, 'src/feature.ts', 'export {}\n')
+    commitAll(git, 'add feature')
+    git('checkout', '-b', 'adr', base)
+    write(dir, 'docs/adr/TOPIC-0002.md', '# adr\n')
+    commitAll(git, 'add ADR')
+    git('checkout', 'main')
+    git('merge', '--no-ff', '--no-edit', 'feature', 'adr')
+
+    expectSilentPass(runScript(dir, base))
+  })
+
   it('fails when a merge commit introduces a docs/adr file present in neither parent', () => {
     const { dir, git } = tempGitRepo()
     write(dir, 'src/index.ts', 'export {}\n')
@@ -104,11 +115,13 @@ describe('check-adr-evil-merge', () => {
     write(dir, 'src/main-drift.ts', 'export {}\n')
     const mainDrift = commitAll(git, 'main drifts independently')
     git('merge', '--no-ff', '--no-commit', 'feature')
-    // Smuggle governance content into the merge itself: present in NEITHER parent.
     write(dir, 'docs/adr/TOPIC-0003-evil.md', '# smuggled\n')
     git('add', '.')
     git('commit', '-m', 'merge main and smuggle an ADR')
 
+    expectSilentPass(runScript(dir, 'HEAD~2', mainDrift))
+    const merge = git('rev-parse', 'HEAD').trim()
+    expectSilentPass(runScript(dir, merge))
     const result = runScript(dir, mainDrift)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('docs/adr/TOPIC-0003-evil.md')
@@ -140,35 +153,32 @@ describe('check-adr-evil-merge', () => {
     expectSilentPass(runScript(dir, '0'.repeat(40)))
   })
 
-  it('ignores a non-Markdown file smuggled into a merge', () => {
-    const { dir, git } = tempGitRepo()
-    write(dir, 'src/index.ts', 'export {}\n')
-    commitAll(git, 'base')
-    git('checkout', '-b', 'feature')
-    write(dir, 'src/feature.ts', 'export {}\n')
-    commitAll(git, 'branch commit')
-    git('checkout', 'main')
-    write(dir, 'src/main-drift.ts', 'export {}\n')
-    const mainDrift = commitAll(git, 'main drifts independently')
-    git('merge', '--no-ff', '--no-commit', 'feature')
-    // The documented contract is `docs/adr/*.md`. A diagram is not governance
-    // content taking zero review, and reporting it as an evil-merged ADR
-    // teaches people to ignore the guard.
-    write(dir, 'docs/adr/diagram.svg', '<svg />\n')
-    git('add', '.')
-    git('commit', '-m', 'merge main and add an asset')
+  it.for(['docs/adr/diagram.svg', 'docs/adr/TOPIC-0001/companion.md'])(
+    'ignores merge-added companion assets at %s',
+    (filename) => {
+      const { dir, git } = tempGitRepo()
+      write(dir, 'src/index.ts', 'export {}\n')
+      commitAll(git, 'base')
+      git('checkout', '-b', 'feature')
+      write(dir, 'src/feature.ts', 'export {}\n')
+      commitAll(git, 'branch commit')
+      git('checkout', 'main')
+      write(dir, 'src/main-drift.ts', 'export {}\n')
+      const mainDrift = commitAll(git, 'main drifts independently')
+      git('merge', '--no-ff', '--no-commit', 'feature')
+      write(dir, filename, 'companion asset\n')
+      git('add', '.')
+      git('commit', '-m', 'merge main and add an asset')
 
-    expectSilentPass(runScript(dir, mainDrift))
-  })
+      expectSilentPass(runScript(dir, mainDrift))
+    }
+  )
 
   it('refuses to report a pass when the range cannot be resolved', () => {
     const { dir, git } = tempGitRepo()
     write(dir, 'docs/adr/TOPIC-0006.md', '# adr\n')
     commitAll(git, 'base')
 
-    // What a force-push leaves in `github.event.before`: a real-looking sha
-    // that no longer exists. Silently treating it as an empty range is the
-    // one outcome the guard must never produce.
     const result = runScript(dir, 'f'.repeat(40))
     expect(result.status).not.toBe(0)
     expect(result.status).not.toBe(1)

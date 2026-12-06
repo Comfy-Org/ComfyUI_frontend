@@ -93,10 +93,6 @@ describe('check-adr-links', () => {
   })
 
   it('ignores the ADR tooling tests, whose fixture paths never exist', () => {
-    // `check-adr-evil-merge.test.ts` writes `docs/adr/TOPIC-0001.md` into
-    // throwaway repos to exercise the evil-merge guard. Those strings are
-    // inputs to that script, not references a reader follows, so scanning
-    // them would make every fixture a permanent dangling ref here.
     const { dir, git } = tempGitRepo()
     write(
       dir,
