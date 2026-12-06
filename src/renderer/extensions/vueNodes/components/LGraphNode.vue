@@ -254,6 +254,7 @@
         />
       </template>
     </div>
+    <NodeDrawHookLayer v-if="lgraphNode && !isCollapsed" :node="lgraphNode" />
   </div>
 </template>
 
@@ -363,6 +364,7 @@ import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resiz
 import LivePreview from './LivePreview.vue'
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
 import NodeContent from './NodeContent.vue'
+import NodeDrawHookLayer from './NodeDrawHookLayer.vue'
 import NodeHeader from './NodeHeader.vue'
 import NodeFooter from './NodeFooter.vue'
 import NodeResizeHandle from './NodeResizeHandle.vue'

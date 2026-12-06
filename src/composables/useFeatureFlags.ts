@@ -291,6 +291,13 @@ export function useFeatureFlags() {
         false
       )
     },
+    get vueNodeDrawHooksEnabled() {
+      return resolveFlag(
+        ServerFeatureFlag.VUE_NODE_DRAW_HOOKS_ENABLED,
+        remoteConfig().vue_node_draw_hooks_enabled,
+        true
+      )
+    },
     get customDeploymentsEditorEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED,
@@ -482,6 +489,8 @@ export function startFeatureFlagTelemetry() {
         flags.comfyHubProfileGateEnabled,
       [ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED]:
         flags.customDeploymentsEditorEnabled,
+      [ServerFeatureFlag.VUE_NODE_DRAW_HOOKS_ENABLED]:
+        flags.vueNodeDrawHooksEnabled,
       [ServerFeatureFlag.HOSTED_BILLING_DESTINATION]:
         flags.hostedBillingDestination,
       [ServerFeatureFlag.SHOW_SIGNIN_BUTTON]: flags.showSignInButton,
