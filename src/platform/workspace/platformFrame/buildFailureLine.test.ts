@@ -7,19 +7,19 @@ const REPO = 'https://github.com/octocat/qa-repo-that-does-not-exist-1203'
 describe(buildFailureLine, () => {
   it.for([
     [
-      'a repository that does not exist',
+      'a repository that is missing or private',
       `freeze: freeze a793cc5f-e674-400f-842f-4a45f531ddab: pin node "qa-repo-that-does-not-exist-1203" "": resolve "${REPO}" "": git ls-remote: repository not found or not accessible: remote: Repository not found.\nfatal: repository '${REPO}/' not found`,
-      "Couldn't find github.com/octocat/qa-repo-that-does-not-exist-1203. Check the address and that the repository is public."
+      "Couldn't read github.com/octocat/qa-repo-that-does-not-exist-1203. It may be private, or the address may be wrong."
     ],
     [
       'a repository address ending in .git',
       `freeze: pin node "Pack" "main": resolve "https://github.com/a/pack.git" "main": git ls-remote: repository not found or not accessible: denied`,
-      "Couldn't find github.com/a/pack. Check the address and that the repository is public."
+      "Couldn't read github.com/a/pack. It may be private, or the address may be wrong."
     ],
     [
       'a repository address without its credentials or query',
       `freeze: pin node "Pack" "main": resolve "https://user:secret@github.com/a/pack/?token=t#x" "main": git ls-remote: repository not found or not accessible: denied`,
-      "Couldn't find github.com/a/pack. Check the address and that the repository is public."
+      "Couldn't read github.com/a/pack. It may be private, or the address may be wrong."
     ],
     [
       'a pin that ran into a more specific stage',
