@@ -14,7 +14,7 @@ import {
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
+import { assetContentUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
 
@@ -43,7 +43,7 @@ export function useNodeOutputsExport() {
     if (!isHdrImageFilename(output.filename)) {
       return getGridThumbnailUrl(outputFileUrl(output))
     }
-    return output.preview_id ? hdrPreviewAssetUrl(output.preview_id) : undefined
+    return output.preview_id ? assetContentUrl(output.preview_id) : undefined
   }
 
   function closeExportDialog() {
