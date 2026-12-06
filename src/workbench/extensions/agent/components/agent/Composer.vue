@@ -561,8 +561,15 @@ function onStopButton(): void {
   editorRef.value?.focusAtEnd()
 }
 
-function onPrimaryAction(): void {
+function onPrimaryAction(event: MouseEvent): void {
   if (openingChat) return
+  if (
+    event.currentTarget === document.activeElement &&
+    !primaryActionDisabled.value &&
+    !primaryActionAriaDisabled.value
+  ) {
+    focusEditor()
+  }
   composer.submit('explicit')
 }
 

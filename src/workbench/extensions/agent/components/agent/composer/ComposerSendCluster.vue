@@ -29,7 +29,7 @@ const {
 
 const emit = defineEmits<{
   cancelEdit: []
-  primary: []
+  primary: [event: MouseEvent]
   stop: []
 }>()
 
@@ -61,7 +61,7 @@ const { t } = useI18n()
       :aria-description="blockedReason"
       :disabled
       class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-foreground"
-      @click="emit('primary')"
+      @click="emit('primary', $event)"
     >
       <i-lucide:arrow-up class="size-4" />
     </Button>

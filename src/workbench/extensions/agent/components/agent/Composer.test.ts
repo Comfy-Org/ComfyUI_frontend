@@ -980,19 +980,19 @@ describe('Composer', () => {
     expect(event.defaultPrevented).toBe(false)
   })
 
-  it('stops the run on Escape after submitting by clicking Send with the mouse', async () => {
-    // A plain click moves focus onto the Send button (Chrome's behavior), so
-    // the event never reaches the editor-scoped keydown handler. This is
-    // exactly the case the registered Escape override exists for, so it's
-    // consulted directly rather than dispatched through the DOM - the same
-    // way `keybindHandler` consults it in the real app.
+  it('keeps focus in the composer after clicking Send and stops on Escape', async () => {
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toHaveLength(1)
 
+    useAgentComposerStore().setText('')
     await rerender({ streaming: true })
+    expect(
+      screen.queryByRole('button', { name: 'Send' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveFocus()
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
       cancelable: true
