@@ -1,6 +1,6 @@
 import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -18,6 +18,9 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
+
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 
 import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 
@@ -130,6 +133,33 @@ describe('SwitchDeploymentCard', () => {
     )
   })
 
+  it('lands focus on its title when it opens as a dialog, so Enter and Space switch nothing', async () => {
+    const pinia = getActivePinia()!
+    const pick = vi.spyOn(useDeploymentPickStore(pinia), 'pick')
+    const user = userEvent.setup()
+    render(
+      { components: { GlobalDialog }, template: '<GlobalDialog />' },
+      { global: { plugins: [pinia, i18n] } }
+    )
+
+    await openCardDialog(
+      'switch-card-focus',
+      async () => ({ default: SwitchDeploymentCard }),
+      { choices: CHOICES, missing: [] }
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    const title = within(dialog).getByRole('heading', {
+      name: 'Run this workflow on a Custom Build'
+    })
+    await waitFor(() => expect(title).toHaveFocus())
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+
+    expect(confirmUnsavedWorkBeforeSwitch).not.toHaveBeenCalled()
+    expect(pick).not.toHaveBeenCalled()
+  })
+
   it('switches to the chosen deployment once unsaved work is settled', async () => {
     const { pick, user } = renderCard()
 
@@ -143,7 +173,7 @@ describe('SwitchDeploymentCard', () => {
     expect(pick).toHaveBeenCalledWith('dep-staging')
   })
 
-  it('lists the deployments that cannot run it muted, with what each lacks', async () => {
+  it('lists the deployments that cannot run it muted, with what each lacks, and keeps a stopped one that runs it selectable', async () => {
     const { user } = renderCard()
 
     await user.click(screen.getByRole('combobox', { name: 'Run on' }))
@@ -164,7 +194,7 @@ describe('SwitchDeploymentCard', () => {
     expect(screen.getByRole('option', { name: /Paused/ })).toHaveTextContent(
       'Stopped'
     )
-    expect(screen.getByRole('option', { name: /Paused/ })).toHaveAttribute(
+    expect(screen.getByRole('option', { name: /Paused/ })).not.toHaveAttribute(
       'aria-disabled',
       'true'
     )
