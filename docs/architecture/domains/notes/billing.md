@@ -151,7 +151,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 - `hosted_billing_destination`: `stripe` opens the backend URL unchanged; only the exact `billing_web` value mints a `/v1/<intent>` entry from `@comfyorg/billing-contract` under the configured path prefix.
 - The server's `billing_web_url` wins; `VITE_BILLING_WEB_URL` fills in only when the server sends nothing, and an invalid server value does not fall through.
-- The environment is classified from the cloud base URL, not `window.location`, because a local frontend talks to a deployed backend; an unparseable URL fails closed.
+- The environment is classified from the cloud base URL, not `window.location`, because a local frontend talks to a deployed backend; an unparseable or unmapped URL fails closed to the provider route, so a test expecting the billing-web route from `hostedBillingRoute` pins `getComfyCloudBaseUrl` to a mapped deploy host.
 - `openHostedBillingTab` is the single opener, and since billing-web never pushes back the tab polls status until it adopts the pending operation for that workspace.
 - The avatar menu never sends plan selection to billing-web, whose `/v1/pricing` lacks personal/team tabs, cycle toggle and credit slider; `showPricingTable` opens the platform Plans page, with a link dialog when blocked under `billingNewUxEnabled`, else the in-app table when blocked or resuming. Only checkout from a Subscribe click hands off to billing-web.
 - The pricing step stays mounted (`v-show`) so plan, cycle and credit stop survive a trip to confirm and back.
@@ -233,7 +233,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - Plan identifiers arrive uppercase from comfy-api and lowercase from cloud, so labels normalize case. Annual plans show the year's credit total because they grant it up front.
 - `useBillingContext`: `team-` slugs are legacy per-member plans and `team_per_credit_` slugs carry a credit stop, so the hyphen alone separates them before the stop is populated. `isTeamPlan` ignores `is_active` because the backend folds `billing_status` into it, so paused and payment-failed plans report false. A null subscription in the switcher means not loaded.
 - Team credit-stop prices are per-month for both cycles; `price_cents` is authoritative and `stop_usd` names the rung. A subscribed stop missing from the ladder warns and falls back. Yearly discount tiers are 0/5/10/15/20% and monthly halves them, so only yearly is stored.
-- Only an ended plan freezes member management; a cancel-scheduled plan stays active, with seat adds allowed, until `cancel_at`.
+- Only an ended plan freezes member management; a cancel-scheduled plan stays active, with seat adds allowed, until `cancel_at`. The workspace subscription panel likewise keeps the subscribed treatment for a cancelled plan and offers the subscribe prompt only once it has ended.
 - A terminal plan is `subscription_status: ended` or a closed cancelled row, keyed on subscription shape not seats, because an ended plan's `max_seats` collapses to 1. The ended-team treatment needs the team classifier or a sales-managed tier; a tierless terminal payload is a lapsed personal plan owned by the upgrade banner.
 - An ended Team plan keeps billing, invoices and reactivation reachable. The never-subscribed upsell is Cloud-only; Local keeps top-up. An ended sales-managed plan keeps showing its prepaid balance.
 - Nothing about cancellation is latched; if a webhook outage clears `cancel_at`, the UI follows the data.
@@ -333,6 +333,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 ## Credit display
 
 - `isSubCreditCharge`: a charge below one credit displays as `<1`, because rounding would show a free run (0) or overstate it (1).
+- `formatCurrencyCents` upper-cases the currency code because Stripe sends ISO 4217 codes in lowercase.
 
 ## Planless checkout links
 

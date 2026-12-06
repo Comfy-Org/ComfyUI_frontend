@@ -9,6 +9,8 @@ Constraints that code in the `vue-node-renderer` domain must keep. Edit this fil
 - A subgraph node has no advanced section of its own, so its advanced toggle uses the side panel: it closes the properties panel if open, whichever section is selected, and otherwise opens it focused on `advanced-inputs`.
 - Rendered node size is `Math.max(explicitSize, contentSize)` (`refreshNodeGeometry`), a non-decreasing floor fed by one shared `ResizeObserver`, so stale measurements replayed by a tab-visibility cycle must not re-latch it (PM-1304, PM-1312).
 - A Vue node shows its per-node context-menu items only after a header selection click, so specs click before right-clicking (`ContextMenu.openForVueNode`).
+- `layoutVueNodeBody` returns rows and slot anchors in body coordinates, relative to the body's top-left corner, not node or graph coordinates: input anchors sit at the slot inset from the left, output anchors at the slot inset from the right, and row `y` values start below the body's top padding.
+- A body layout's `slack` is the height the widget rows are allocated above their minimums, less the height of media rows that have no user height; `LGraphNode.vue` hands it to `useNodeResize` as `rowSlack`, which subtracts it from the measured minimum content height.
 - When the `LivePreview` URL changes, the error state resets but the last dimensions are kept, so the "Calculating dimensions" text does not flicker during live preview.
 
 ## Slot link drag

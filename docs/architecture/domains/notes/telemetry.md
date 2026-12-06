@@ -4,7 +4,9 @@ Constraints that code in the `telemetry` domain must keep. Edit this file with t
 
 ## Providers and sources
 
-- Providers wait on `whenStoresReady()` because their SDK imports can resolve before `main.ts` installs Pinia.
+- Providers wait on `whenStoresReady()` because their SDK imports can resolve before `main.ts` installs Pinia. Boot calls `markStoresPending` before starting telemetry and `markStoresReady` right after `app.use(pinia)`; outside that window `whenStoresReady()` is already resolved.
+- `MixpanelTelemetryProvider` imports `mixpanel-browser` dynamically so OSS builds do not bundle it.
+- `rumBeforeSend` redacts a long-task script's `invoker` as well as its `source_url`, because a `classic-script` invoker is the script's own `src`, query string included.
 - `installNodeAddedTelemetry` skips bulk additions during workflow load because `workflow_imported` covers them. `withNodeAddSource` is synchronous because `onNodeAdded` fires synchronously inside `graph.add()`.
 - `getExecutionContext` takes template names from `fullFilename` minus `.json` so `.app` suffixes match `knownTemplateNames` (see ADR-WORKFLOW-MANAGEMENT-0095); the `template_*` fields are set only when `is_template` is true.
 - Desktop host identity: the renderer reports `pending` before Firebase resolves; Desktop's main process arbitrates across partitions.

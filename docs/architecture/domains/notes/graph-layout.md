@@ -11,11 +11,13 @@ Constraints that code in the `graph-layout` domain must keep. Edit this file wit
 - `nodeCount` reads `ynodes.size`; callers that need only a count use it instead of `getAllNodes()`, which rebuilds the whole layout map.
 - `projectReroute` rebuilds a reroute's spatial-index entry from current map state, not the event action, so replayed and remote updates reach the same projection.
 - `withActor` stamps actor-less operations synchronously at apply time, so deferred change delivery still carries the scoped actor on `change.operation.actor`.
+- `onGeometryChange` delivers, on a microtask, one set of graph ids per Yjs transaction whose node, group or reroute geometry changed, so a group-only or reroute-only edit notifies too.
 
 ## Layout store ownership and resets
 
-- Derived slot anchors belong to the rendering node; `clearGraph` leaves them alone.
-- Reroute layouts outlive active-graph switches; `clearViewGeometry` does not drop them.
+- Derived slot anchors belong to the rendering node, which publishes them with `setDerivedSlotAnchors`; `clearGraph` leaves them alone. An anchor read through `derivedSlotAnchorOf` is an offset from the node's `pos`, not a canvas position.
+- Layout attachments key nodes, groups and reroutes inside subgraph definitions by the root graph's id, so `clearGraph(rootGraphId)` drops the subgraph definitions' layout along with the root's.
+- `clearViewGeometry` drops only view-local geometry (link geometry, slot offsets, content sizes) and the listeners and queues bound to the graph being left; reroute layouts outlive active-graph switches, and node, group and reroute layout leaves through `detachGraphLayouts`.
 - Link geometry is removed per link by `LLink.disconnect`, so `deleteNode` does not clean it up.
 - `resetForTests` drops everything, including entries production removes through `detachGraphLayouts`, and desyncs the store if a graph is attached; it is test-only.
 - Any new store-owned map states whether graph clears and view clears drop it.

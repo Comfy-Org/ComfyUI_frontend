@@ -13,6 +13,11 @@ Constraints that code in the `assets` domain must keep. Edit this file with the 
 - `invalidateModelBuckets` throws away cached buckets built under a different capability mode, and it bumps the request id so an in-flight walk is discarded too.
 - On `model_type` backends, a null `loader_path` marks an asset that cannot be loaded, and it must not become a widget value. `name` is deprecated for path semantics. Older backends fall back to the filename metadata and never to `name`, which is a content hash on cloud.
 - Loader values are validated against `assetFilenameSchema` whatever the backend validates, because they flow into `viewMetadata` URLs and widget values.
+- `PagedList.loadMore` resolves whether pagination advanced; a caller that walks pages (as the combo widget does over input assets) stops on `false` or it loops forever.
+
+## Widget value resolution
+
+- `resolveWidgetValueAsset` resolves `null` only when the asset is confirmed absent and `undefined` when it cannot tell: assets disabled, a failed or aborted lookup, or a nested-file search whose page says more results exist.
 
 ## Widget pickers and model details
 
@@ -29,12 +34,18 @@ Constraints that code in the `assets` domain must keep. Edit this file with the 
 - `findOutputAsset` tries an exact hash match first on every deployment, because cloud output filenames are content hashes. If no hash matches, it falls back to `name_contains` and requires an exact name match.
 - `getTotalAssetOutputCount` groups selected outputs by job. Each job counts the larger of the parent's `outputCount` and the number of distinct children selected, so an expanded stack that selects a parent and its children never counts the job twice.
 - Every asset drag surface writes its payload through `startAssetDrag` (see ADR-ASSETS-DRAG-DROP-0035).
+- A job-grouped output card carries the job id as its `id`; the assets-API id of the asset holding its own file is `user_metadata.assetId`, which `getAssetContentId` reads before falling back to `id`.
+- `extractApiPromptFromAsset` returns the job's stored API-format prompt unvalidated, so callers gate it with `app.isApiJson` before loading it; only API-submitted jobs store one, so it is the fallback for assets whose job embeds no editor workflow.
 
 ## File and media URLs
 
 - With the assets API, `getAssetFileUrl` serves the file by asset id, so a thumbnail preview is never mistaken for the file. History items use their `preview_url`, which already is the file. Media elements request `disposition: 'inline'`, because the default `attachment` makes browsers download instead of play.
 - On Cloud, `getAssetInlineMediaUrl` loads hashed assets through `/view?filename=<hash>`; elsewhere, or without a hash, it uses `getAssetFileUrl`. A media `src` sends cookies but no headers. A cookie-authenticated `/assets/:id/content` request looks only in the session's default workspace and returns 404 for other workspaces, while `/view` searches all of the user's workspaces.
 - `resolveMediaSrc` routes root-relative media URLs through `api.apiURL`. When there is a web-session workspace, it adds `workspace_id` from `scopeMediaRoute` to absolute same-origin URLs, including signed ones, unless the URL already has a `workspace_id`. URLs on another origin (including externally signed ones), `blob:`, `data:` and protocol-relative URLs pass through unchanged.
+
+## Uploads
+
+- `uploadTimeoutMs` gives every request in a concurrent upload batch a timeout sized for the whole batch's bytes at the 256 KiB/s floor, because the files share one link; Desktop uploads get the flat base timeout.
 
 ## Download and export tasks
 

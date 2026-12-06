@@ -14,6 +14,8 @@ Constraints that code in the `extension-runtime` domain must keep. Edit this fil
 - An extension's `name` uniquely identifies it; settings and the disabled list refer to it by name, so renaming an extension is a breaking change for users' settings.
 - `disabledExtensionNames` in `extensionStore` is a ref, not a computed over the setting, because disabling an extension takes effect only after a page reload. Each `loadExtensions` run, which happens on every `GraphCanvas` mount, replaces the set from the setting.
 - Core always disables `pysssss.Locking` (replaced by core pin/unpin, litegraph.js PR 117), `pysssss.SnapToGrid` (replaced by `Comfy.Graph.AlwaysSnapToGrid`; it writes global `app.shiftDown`, disallowed since v1.3.12, issue 1176), and `pysssss.FaviconStatus` and `KJNodes.browserstatus` (favicon status is in core since v1.20, PR 3880). Removing an entry re-enables a conflicting extension.
+- `captureSafeExtensionBoot` reads `?safe` and removes it from the address bar with `history.replaceState` before the router is created, so safe mode covers only the current load and a reload boots normally.
+- An extension's `menuCommands` groups may only name command ids from that extension's own `commands` array; `loadExtensionMenuCommands` silently drops any other id.
 
 ## Legacy app surface
 

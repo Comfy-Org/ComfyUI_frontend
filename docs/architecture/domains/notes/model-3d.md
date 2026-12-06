@@ -33,4 +33,6 @@ Constraints that code in the `model-3d` domain must keep. Edit this file with th
 - `createPreview3DAdvancedExtension` installs `onExecuted` outside `waitForLoad3d`, so results that arrive before the viewer mounts are not lost. The `Preview3D` path installs it inside `waitForLoad3d` and has no such guarantee.
 - Snapshots write the camera through `toRaw(node.properties)`. Writing through the proxy marks the scene dirty again, and the capture loop never settles.
 - `generateModelThumbnail` renders one thumbnail at a time and gives up on a deadline or an abort. It keeps the renderer lease until parsing settles or a grace period expires.
+- The Load3D viewer dialog content only removes its own listeners and observers when it unmounts; the viewer itself is disposed by the dialog's `onClose`, which calls `useLoad3dService().handleViewerClose`.
+- `getNodeToLoad3dMapSync`, and so `useLoad3dService().getLoad3d`, returns null until an async accessor such as `getLoad3dAsync` has lazy-imported `useLoad3d` and cached its node map.
 - Popover exclusivity is kept in shared state, because `@pointerdown.stop` on the container blocks reka-ui's outside-click dismissal (and, on Safari, even its focus fallback).

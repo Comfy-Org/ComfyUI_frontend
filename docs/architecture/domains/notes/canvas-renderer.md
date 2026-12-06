@@ -8,6 +8,10 @@ Constraints that code in the `canvas-renderer` domain must keep. Edit this file 
 - `canvasStore` binds its `node:before-removed` selection listener to the on-screen graph only, because selection only ever holds items from that graph.
 - `linkConnectorAdapter` caches one `LinkConnectorAdapter` per graph in a `WeakMap`, so rendering and interaction share one adapter's state.
 
+## Path renderer
+
+- The path renderer's `RenderContext.animation.time` is in seconds; the flow animation places its circles at `(time + i * 0.2) % 1` along the path.
+
 ## Viewport sizing
 
 - Setting a canvas's size discards its bitmap, so `applyLogicalCanvasStyle` reports whether it resized and a caller that skips work when nothing resized must still repaint when it did.

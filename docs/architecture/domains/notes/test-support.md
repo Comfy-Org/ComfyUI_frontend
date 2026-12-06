@@ -8,6 +8,9 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `AGENT_PANEL_COVERAGE_THRESHOLDS` sit about three points under the measured coverage of `src/workbench/extensions/agent` (measured 2026-10-22: 95.88 % statements, 91.70 % branches, 96.69 % functions, 97.51 % lines), roughly one large untested file of headroom; re-measure when the panel changes substantially.
 - The Vitest config throws if the agent panel root directory moves, so the agent coverage bucket cannot silently match zero files.
 - `TZ` is pinned to UTC, as in CI, so date assertions do not depend on the contributor's timezone.
+- `vitest.setup.ts` sets `__USE_PROD_CONFIG__` to false, so build-time fallbacks that switch on it resolve to their staging values in unit tests (for example the staging Turnstile sitekey).
+- `vitest.setup.ts` stubs `Path2D`, which happy-dom does not implement, with the spied `StubPath2D`.
+- Vitest fixtures must destructure their first argument, so a fixture with no dependencies (the shared `pinia` fixture in `src/testing/pinia.ts`) takes `{}` under an `eslint/no-empty-pattern` suppression.
 
 ## Unit network guard
 
@@ -20,7 +23,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 
 - Mocks capture and never re-implement: a stub such as the `attachDocOpMinter` mock records its `deps` only, because copying the real body (for example the doc-bound probe registration) lets tests pass against the copy while the real code breaks; that behaviour is tested against the real function in `docOpMinter.test.ts`.
 - A mocked `uuid.v4` returns increasing values, so a cached id shows up as a repeat.
-- Drag events are hand-built: happy-dom aliases `DragEvent` to `Event`, drops the `dataTransfer` init, and its `DataTransfer.types` lists item MIME types instead of the browser's `Files` marker.
+- Drag events are hand-built: happy-dom aliases `DragEvent` to `Event`, drops the `dataTransfer` init, and its `DataTransfer.types` lists item MIME types instead of the browser's `Files` marker. A drag handler that reads only `clientX` and `clientY` is driven with a `MouseEvent` of type `dragover`.
 - Tests cancel `target="_blank"` anchor navigation in the capture phase and let the click propagate, because happy-dom loads the page in a detached frame with its own fetcher that bypasses the network guard and any `window.open` spy.
 - happy-dom reports `animationName: 'none'` for the shimmer shorthand, so the animation contract is asserted in Playwright with an explicit reduced-motion preference.
 - `import.meta.url` is not a file URL under Vitest, so tests that read fixtures from disk (such as the agent recording loader test) resolve from `process.cwd()`.
@@ -29,6 +32,22 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - The workflow templates catalogue is GCS-hosted and not vendored, so `insert_workflow` tests build literal graphs representative of it.
 - happy-dom ships `BroadcastChannel` with a null `navigator.locks`, so cross-tab feature detection (`crossTabRefresh`) treats either gap as absent.
 - THREE's `Material.needsUpdate` is a write-only setter that reads back undefined, so tests assert the observable change, such as the swapped `map`, not the flag.
+- Fake timers are installed before mounting a component that schedules a timer during mount; a timer scheduled before `vi.useFakeTimers()` runs on the real clock and escapes a later `advanceTimersByTimeAsync` drain.
+- A stub canvas handed to the canvas store, or a workflow a store looks up by identity, is wrapped in `markRaw`, because the canvas store holds the canvas in a `shallowRef` and the execution store keys workflow status by workflow object; a reactive proxy breaks identity lookups and `instanceof` filtering.
+- A custom axios adapter in a test rejects non-2xx responses itself with a real `AxiosError`, because axios applies `validateStatus` only inside its built-in adapters.
+- A test mock of `@sentry/vue` provides `isEnabled`: `reportError` probes it to find a live sink, and when the probe throws it logs the failure and reports nothing.
+- To assert listener teardown, `addEventListener` is spied without a mock implementation, because a mocked implementation registers nothing and the teardown assertion passes vacuously.
+- happy-dom reports a constant `performance.measure()` duration, so tests read phase containment from `performance.mark` order, not from durations.
+- Floating UI computes no placement under happy-dom, so coachmark card placement is checked by the Playwright tour spec; `useCoachmarkTarget` unit tests assert only which candidate is anchored and its lifecycle.
+- happy-dom Storage does not route instance calls through `Storage.prototype` spies, so a test that makes `localStorage.getItem` throw spies on the `window.localStorage` instance; where instance spies also miss calls, as for every `sessionStorage.setItem`, the test replaces the storage object with `vi.stubGlobal`.
+- `LazyImage` waits on an IntersectionObserver that never fires in happy-dom, so component tests stub it with the `img` it eventually renders.
+- `setCanvasVisible` fakes the `offsetParent` and offset sizes a rendered or hidden canvas reports, because happy-dom has no layout.
+- `createMockLGraphNodeWithArrayBoundingRect` returns a real `LGraphNode`, for tests that call position methods such as `updateArea` or depend on the real `boundingRect`; `createMockLGraphNode` is the lightweight partial.
+- `createUnnormalisableModelErrorFixture` runs the real missing-model scan and lift pipeline, so a spec that module-mocks `graphTraversalUtil` stubs `getExecutionIdByNode` itself.
+- The `useUrlActionLoaders` tests use a real memory-history router, because several assertions are the URL the reader is left on and only the real router resolves and merges a query as the app does.
+- The node-text locale test uses `KSampler`, because the shipped zh bundle translates both its `display_name` and `description` without vue-i18n syntax, so a message compile failure cannot pass for a translated value.
+- `mergeCustomNodesI18n` also merges into the vue-i18n messages of loaded locales, which a later call does not undo, so a test relying on a custom-node translation uses a node name no other test resolves.
+- Object URL retain counts live in a module-level map in `objectUrlUtil`, so each test that creates blob URLs mints unique URLs or counts leak between tests.
 
 ## Account and billing unit fixtures
 
@@ -38,6 +57,8 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `ENUMERATION_ORACLE` in `@comfyorg/account-core/testing` is the account-enumeration wording (CWE-204) host auth copy is asserted never to match; it lives in one place so host suites cannot drift.
 - `createFakeWebSessionEndpoint` serves ingest's session routes as the real endpoint does: POST with a bearer proof signs the user in, DELETE and revoke-all leave the cookie revoked, and revoke-all serves only the cookie path, which needs the CSRF token and `X-Comfy-Client`.
 - The Turnstile script tests route `createElement`, `querySelector` and `appendChild` through a fake script, because a real external script fails asynchronously in the DOM environment and `load` could not be driven deterministically.
+- `stubAccountIdentityPort` spies `firebaseIdentity.onUserChanged` so the session client's construction-time subscription does not make the identity's lazy auth resolver reach `firebase/app`; it runs after the suite's `firebase/auth` stubs and before the first `useWorkspaceAuthStore()`.
+- `replayIdentityPort` replays the current user on a microtask by default because Firebase resolves persistence before its first auth-state emission; its `'sync'` mode only proves behaviour that does not depend on that timing.
 - The account-ui billing harness runs the real billing core (readers, lifecycle, commands) over a scripted transport, so composable tests exercise the shipped API; its `SAVED_CARDS` puts the default card second, so picking the default cannot pass by picking the first.
 
 ## Litegraph test harness (`src/lib/litegraph/test/`)
@@ -61,6 +82,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 ## Storybook snapshots
 
 - Only story exports are snapshotted, so a component that must stay legible in the light theme has a light story export (`globals: { theme: 'light' }`); the toolbar theme global alone gets no visual coverage.
+- A story that needs a seeded Pinia store seeds it from a decorator component's `setup()`, where the app's Pinia is injected; a story `beforeEach` runs before any component and has no active Pinia.
 
 ## Playwright routing and init scripts
 

@@ -7,6 +7,7 @@ Constraints that code in the `workflow-management` domain must keep. Edit this f
 - Node `flags` (including `skip_repeated_outputs`) affect only the editor and are excluded from the auto-queue comparison (`getExecutionGraphState`); the modified-state comparison (`graphEqual`) still compares them, so a flags-only change marks the workflow modified.
 - `ChangeTracker.deactivate` must run while the workflow is still active and is a no-op afterwards, so callers switching workflows deactivate before moving the active pointer.
 - `deactivate` always stores outputs and stores the viewport unless the graph has a pending camera, but captures canvas state only outside undo/redo, to avoid corrupting history.
+- `ChangeTracker.prepareForSave` flushes the canvas into `activeState` only for the active tracker; saving an inactive workflow writes the snapshot `deactivate` captured unchanged.
 
 ## Tab activity
 

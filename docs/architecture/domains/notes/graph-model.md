@@ -64,6 +64,7 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 
 ## Configure and add
 
+- `getGraphLoadGeneration` increases each time `beginGraphLoad` runs on a graph, so a consumer can tell that the same `LGraph` object was reconfigured in place by a later workflow load.
 - `LGraph.configure` adds all nodes to the graph before any node configures, because `configure` cannot create links otherwise and nodes must be able to reach each other.
 - `LGraph.add` sets the ghost flag before the node registers so its stored state carries it; layout attachment and the version bump run after `onNodeAdded`, so hooks it defers run before those writes flush to Vue. Tests cover this order.
 - `configure` adopts the payload's graph id (`_configureBase`), while `clear` drops only entries keyed by the previous id, so `configure` clears graph-scoped stores for the incoming id; otherwise leftover entries would be re-adopted instead of read from the payload.

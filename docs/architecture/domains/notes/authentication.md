@@ -14,11 +14,13 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - The transport mints only for the store's own target, because the session client caches per target and any other target would re-mint on every request.
 - `unifiedUser` waits for the identity port's user to equal the app's current user and fails closed on a ceiling, so observer order against `authStore` does not matter.
 - Workspace auth has no Firebase fallback. A team workspace the server refused stays denied until a reload or a new selection, so requests never fall back to Personal; a workspace the login could not enter is not kept as the next login's target, so it cannot lock the user out of Personal.
-- Permanent failures (revoked or invalid session, non-retryable refresh, exhausted retries with no token) are reported at `error` level with a `stage` naming the rail and moment, because RUM actions cannot alert. Death of the proactive refresh is reported because that is when the cookie rail dies. Each failure is reported and logged once; the permanent-failure toast is one-shot until the next successful mint.
-- `SSO_REQUIRED` while `sso_enabled` is on opens the SSO screen, is not reported as a lost session, and does not reload, which would close that screen.
+- Permanent failures (revoked or invalid session, non-retryable refresh, exhausted retries with no token) are reported at `error` level with a `stage` naming the rail and moment, because RUM actions cannot alert. Death of the proactive refresh is reported because that is when the cookie rail dies. Each failure is reported and logged once (the `failure_refreshing_unified_auth_permanent` report sets `logToConsole: false` because the surface step writes the console line); the permanent-failure toast is one-shot until the next successful mint.
+- `unifiedScheduledRetryCount` mirrors the scheduler's retry budget for telemetry and resets on every successful mint, as the budget does, or `retry_count` inflates.
+- `SSO_REQUIRED` while `sso_enabled` is on opens the SSO screen, is not reported as a lost session, and does not reload, which would close that screen. `reportPermanentAuthFailure` drops it itself, because the legacy refresh path reports without going through `surfacePermanentAuthError`.
 
 ## Legacy workspace token rail (`legacyWorkspaceTokenRail.ts`)
 
+- `requestToken` only does the `POST /auth/token` call and parse (an empty body mints the personal workspace): it writes no store state, schedules no timer and reads no flag.
 - `ensureWorkspaceToken` coalesces callers onto one in-flight mint, backs off after failure and returns null, so callers fail closed rather than downgrade to the personal identity.
 - `NOT_AUTHENTICATED` while still signed in is a transient network failure and does not tear down a valid context.
 - The persisted identity schema comes from the generated schema, because a hand-written enum lagging the spec would reject a valid identity and clear the session.
@@ -34,6 +36,9 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - `awaitUnifiedMint` can outlast an account switch; a `true` result means the identity changed and the caller must not read the new identity's tokens.
 - Customer provisioning is pinned to the completed credential, so a concurrent switch cannot provision or roll back another account, and is gated on a mintable ID token.
 - `localizedAuthErrorCopy` reads the app's `auth.errors` table through vue-i18n at resolution time, so new codes in `main.json` render without the account package knowing them. A token matched in the message wins over the `auth.errors.${code}` fallback because the backend wraps some rejections in a generic code. Non-`auth/` `FirebaseError`s still get localized copy, never raw SDK text.
+- `authStoreAccess`, `currentUserAccess`, `sessionCookieAccess` and `provideUnifiedRemint` exist because modules that `authStore` and `workspaceAuthStore` depend on cannot import those stores back without an import cycle; the owner registers itself when it loads, and a call before that fails its assert (the re-mint finds nothing to call).
+- `useAuthActions` sign-in methods resolve `undefined` after `wrapWithErrorHandlingAsync` has shown the failure, so callers such as `useSocialSignIn` treat `undefined` as handled.
+- In `WebSessionEnd`, `lapsed` is the server's `signed_out` outcome, not a sign-out by a person.
 - The Desktop host bridge's `switchWorkspace` and `getPartnerNodeToken` are optional, because Comfy-Desktop builds before #1671 and #1983 lack them.
 
 ## Reactive 401 re-mint (`remintRetry`)
@@ -41,6 +46,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - A cloud `fetch` or axios 401 re-mints once and retries exactly once; a persistent 401 surfaces the retry's response or error, and a failed re-mint surfaces the original 401. Axios requests with `__skipUnifiedRemint` surface their 401 untouched.
 - `__unifiedRetried` latches the single retry so a replayed request cannot trigger a second re-mint; any new retry layer must honour it.
 - A one-shot stream body cannot be replayed and is not retried.
+- `remintUnifiedOnce` itself surfaces a permanent session error and ends the workspace session; the retry seams only turn its `null` into the original 401 and report an unexpected throw as `auth_unified_remint_unexpected`.
 - The axios path clones the config so the new bearer never leaks into a caller's reference.
 - The billing session transport shares this rule with two deliberate differences. (see ADR-BILLING-0081)
 
@@ -97,7 +103,8 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - With SSO on, a signed-in web session outranks a stored API key; the key stays the fallback.
 - A tab on the web session never adopts a unified credential from a token-rail fallback, which could carry a sibling tab's workspace.
 - `presentSsoRequired` shows one screen; later refusals only add what they know, and a refusal naming no organization clears an earlier one.
-- The SSO re-entry hint is a convenience, never proof of identity; unreadable storage counts as a recent re-entry so a tab that cannot remember never loops.
+- The SSO re-entry hint is a convenience, never proof of identity; unreadable storage counts as a recent re-entry so a tab that cannot remember never loops. `markSsoReentry` returns false when it cannot record the attempt, and the router then does not redirect to SSO.
+- The sign-in dialog offers SSO only on hosts `isHostWhitelisted` accepts: `localhost` and `.localhost` subdomains, IPv4 `127.0.0.0/8`, IPv6 `::1`, comfy.org hosts and the source-level `HOST_WHITELIST`; no environment variable extends it.
 - SSO `returnTo` values on `/api` routes go to `/`, because ingest API routes refuse cross-site navigation.
 - SSO flow ids use `getRandomValues`, because `randomUUID` is unavailable outside a secure context.
 
@@ -121,6 +128,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 ## Local web sign-in and partner-node tokens
 
 - `localWeb` sign-in works only on loopback hosts whose origin Cloud allows to read `/oauth/token`; `[::1]` is a registered redirect without a CORS origin and is excluded.
+- The local-web sign-in popup opens as `about:blank` inside the click and is sent to the authorize URL only after the asynchronous setup, so the browser treats it as user-opened; a `null` popup is reported as `popup-blocked`.
 - Identity read from access-token claims is informational; Cloud verifies the signature on every request.
 - Local-web tokens persist in origin storage, as Firebase does on that origin, so reloads and new tabs stay signed in.
 - `oauthPkce` implements authorization code with PKCE (RFC 7636, S256 only) for a public browser client and holds no state; the caller keeps the verifier and `state` across the redirect and owns token storage. Token failures are `invalid_grant` (sign in again), `rejected` (any other OAuth error) or `unavailable` (network failure, timeout, non-OAuth response).
@@ -167,7 +175,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - `safeInternalPath` rejects any C0 control character and re-parses against the origin, because the URL parser strips tab, LF and CR, so `/<TAB>//evil.com` passes a `startsWith('//')` check yet resolves cross-origin.
 - Embedded app browsers block Google's popup, so every host shows the same webview notice.
 - Auth event names match the cloud app's `TelemetryEvents` verbatim; the package never calls a telemetry API.
-- `authRejection` reports backend refusal codes and reasons only from fixed lists, else `other`, because backend text can carry identifiers and unbounded cardinality; the generated ingest types list these codes only in prose.
+- `authRejectionTags` reports backend refusal codes, reasons and accepted methods only from fixed lists, else `other`, reading at most `MAX_REASON_TEXT_LENGTH` of the message and `MAX_ACCEPTED_METHODS` methods, because backend text can carry identifiers and unbounded cardinality; the generated ingest types list these codes only in prose.
 
 ## Sign-up gating: Turnstile and region gate
 
@@ -176,6 +184,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - Turnstile tokens are single-use: after a failed submit the token is cleared and a new challenge requested. In the cloud app the parent calls `SignUpForm.resetTurnstile` only on failure, so an unrelated auth action cannot wipe a solved token and a widget about to unmount is not reset.
 - A solved token can expire silently (about 300 s), so expiry requests a new challenge and re-arms the timeout.
 - The widget reports `unavailable` when the script fails, the challenge errors, or nothing resolves within 9 s, so a broken widget never permanently blocks sign-up.
+- `register` sends the Turnstile token only in the `POST /customers` body, so a rejected token fails customer creation and rolls back the just-created Firebase user.
 - The submit gate waits for a token in shadow mode as well as enforce mode, so the shadow token cannot race the challenge.
 - The region gate always leaves `pending` and is never raced against a timeout, which could decide `allowed` while a `blocked` answer is in flight. Probe requests have their own deadline covering the body read, because an abort signal does not settle a request the browser never resolves.
 

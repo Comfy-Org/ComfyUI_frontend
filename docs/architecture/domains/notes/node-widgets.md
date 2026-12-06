@@ -9,6 +9,10 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 - Widget order reconciliation never drops a tracked widget id.
 - `ownedWidgetNameKey` treats the same widget object occupying several array slots (transiently, during an index-assignment reorder) as one widget, never a name collision, and never renames it.
 
+## DOM widget state
+
+- `DomWidgetState.active` means the widget's node is in the graph or subgraph the canvas shows: `app` recomputes it on every `litegraph:set-graph` event, so a DOM widget of another graph stays registered in `domWidgetStore` but inactive.
+
 ## Visibility facades
 
 - Legacy `hidden`, `hideInPanel` and `advanced` reads and writes go through the widget visibility facades, which keep the legacy precedence rules.

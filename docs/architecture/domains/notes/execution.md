@@ -13,6 +13,8 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 - `executionStore` treats the node that started last as the primary running node, because lazy switches stay `running` on older backends; start order is tracked per event, before frame coalescing.
 - `executionStore` snapshots `shareId` and view mode at queue time, so later changes do not misattribute the job's completion.
 - `executionStore` buffers statuses that arrive before `storeJob` in a FIFO-capped buffer, and drops late terminal events for closed workflows.
+- A queued job's `nodeLookup` is built from the job's prompt, not from the live canvas, so the executing node's title and type stay correct after the user switches workflows or edits the graph.
+- `MAX_SESSION_PATH_ENTRIES` (4000) bounds the job-to-session-workflow-path map at roughly 0.65 MB (a 32-character GUID key plus a path of about 50 characters per entry); the oldest entries are evicted first.
 
 ## Run and missing-resource error lifecycle
 

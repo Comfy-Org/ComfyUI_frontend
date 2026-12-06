@@ -14,6 +14,7 @@ Constraints that code in the `cloud` domain must keep. Edit this file with the c
 - Firebase accepts accounts an SSO organization holds but ingest refuses their session, so such accounts are signed out and sent to SSO.
 - The onboarding-status check treats 401/403/5xx as completed and only 404 as not completed; re-authentication belongs to the auth layer.
 - A bfcache restore after returning from the identity provider resets the in-flight SSO state.
+- `authError` renders only inside the email sign-in form (`CloudSignInForm`), so `usePostAuthRedirect` also toasts an OAuth resume failure for Google and GitHub sign-ins.
 - The legacy `/login` URL redirects to `cloud-login`, preserving query and hash, because unregistered it left the SPA on the splash screen.
 
 ## Desktop login code redemption

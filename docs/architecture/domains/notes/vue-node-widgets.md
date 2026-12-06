@@ -12,6 +12,14 @@ Constraints that code in the `vue-node-widgets` domain must keep. Edit this file
 
 - `widgetStore` guards a null `getCustomWidgets` result, because extension code is untrusted.
 
+## Widget entity access
+
+- `widgetLive` resolves the live litegraph node and widget behind a widget id for writes and live callbacks only (value writes, button callbacks); widget reads in `widgetEntity` go through the widget value store.
+
+## Uploads
+
+- Browsers may report an empty MIME type for a file with no extension, so a video-only upload route rejects an untyped extensionless file the same way it rejects an extensionless video (`isUntypedOrVideoWithoutExtension`).
+
 ## Image preview drawing
 
 - `useImagePreviewWidget` defers image draws with `queueMicrotask`: on Chrome with GPU acceleration and a high DPR, `drawImage(canvas)` and `drawImage(img)` in the same synchronous pass cause FPS of 2 to 10 and memory spikes near 18 GB. `requestAnimationFrame` is not used because it moves the draw to the next frame and the image flickers. Removing the deferral requires re-testing on high-DPR Chrome with GPU acceleration.
@@ -29,6 +37,9 @@ Constraints that code in the `vue-node-widgets` domain must keep. Edit this file
 
 - `FormDropdownInput.showPicker` must run synchronously inside a user-initiated handler to satisfy transient activation, and falls back to `click()` where `showPicker` is missing (Chrome < 99, Firefox < 101, Safari < 16).
 - `FormDropdownMenu` does not `preventDefault` horizontal-dominant wheel events: slow trackpad vertical scrolls carry horizontal jitter, and cancelling them stopped native scrolling and left `VirtualGrid` rows blank. Horizontal swipe navigation is already blocked by `overscroll-behavior: none` on `html, body`.
+- The form dropdown popover's `free-edge` resize handle is its free horizontal edge: the bottom edge, or the top edge when the panel grows up (`growsUp` flips the vertical drag); the corner handles move that same edge.
+- The form dropdown keeps its resized panel size in session storage and raises it to the current minimum panel size on read (`atLeastMinimumSize`), so a size saved under an older, smaller minimum still opens at a usable size.
+- `THUMBNAIL_SIZE` (min, default, max) is the dropdown thumbnail tile width in CSS pixels.
 - `useRestoreFocusOnViewportPointer` keeps the search input focused while the dropdown viewport is pressed, because Reka treats native scrollbar presses as focus-outside. The guard clears on a zero-delay timer and on `pointerup` and `pointercancel`, so a missing pointerup cannot block later outside clicks.
 
 ## Promoted multiline textarea

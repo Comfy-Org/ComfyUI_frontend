@@ -14,7 +14,8 @@ Constraints that code in the `missing-models` domain must keep. Edit this file w
 
 - The realtime single-node scan in `missingModelScan` copies url, hash and directory from the node's `properties.models`, not the workflow `models[]`; without that, download buttons disappear after a bypass cycle, which the `missing_models_from_node_properties` fixture covers. When a candidate has a directory, a match requires the directory to agree, because one node can reference two models with the same name in different folders.
 - The set of extensions that scanning recognises is broad. The set eligible for download is a deliberately narrower subset that excludes formats such as `.bin`, `.onnx` and `.gguf`, so download eligibility is stricter than detection.
-- On a developer-platform deployment the node catalog comes from the deployment's Release, so `releaseModelOptions` treats its loader options as present. The boot listing is awaited only up to a backstop, because its sign-in step can hang before the request timeout starts.
+- On a developer-platform deployment the node catalog comes from the deployment's Release, so `releaseModelOptions` treats its loader options as present whatever Cloud's model library holds, and anything else falls through to the library check. The boot listing is awaited only up to a backstop, because its sign-in step can hang before the request timeout starts. `cloudReleaseModelOptions` supplies it only on Cloud when `couldBootOnDeployment()` holds, so a scan never waits on the listing when there can be no Release.
+- `scanAllModelCandidates` reads widget names and values, so it runs only after `graph.configure()` has set them.
 
 ## Downloads
 

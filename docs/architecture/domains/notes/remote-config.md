@@ -14,6 +14,7 @@ Constraints that code in the `remote-config` domain must keep. Edit this file wi
 - `ff:<flag>` keys in localStorage override flags in dev builds only (`devFeatureFlagOverride.ts`), so a flag read before init needs its key seeded before navigation.
 - `?ff=` session overrides are honoured only for Comfy employees (see ADR-REMOTE-CONFIG-0092).
 - `getSessionOverride` captures the `?ff=` request into sessionStorage on first read, so it survives reloads and in-app navigation but dies with the tab.
+- A `?ff=name:value` value parses as JSON like an `ff:` key, so `:false` is a boolean and `:12` a number; a value JSON rejects (such as `:enforce`) stays a string, `:"12"` forces a string, and a bare `?ff=name` sets `true`.
 - `getDevOverride` and `getSessionOverride` return `undefined` for "no override", because `null` is a valid JSON override value.
 
 ## Remote config reads

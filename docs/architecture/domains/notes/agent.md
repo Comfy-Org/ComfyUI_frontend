@@ -132,6 +132,12 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `ConsentOfferHooks.canShow` is asked right before the card mounts, after every preceding await. `errorContext` is kept with a signed-out Agree so the chip comes back after the sign-in reload.
 - `agentConsentStore`'s `ensureScope` and `load` raise the same missing-auth message, so the failure reason comes from which call was in flight, not from the error.
 - The consent dialog closes through `closeDialog`, which fires `onClose` once; `closeWith` settles the accepted outcome before closing, so its own close does not also record a dismissal.
+- The consent offer exit reporter is not gated on the agent flag: an unflagged load reports nothing only because `loadConsentIfEligible` returns while the panel is not enabled, and an offer that began while enabled still reports its exit if the flag turns off mid-flight.
+
+## Ask agent contexts
+
+- An `AgentErrorContext`'s `workflowPath` is three-valued: a path names the origin workflow, `null` means no workflow, and omission means unspecified; the panel checks the active workflow against it and warns when it is `null`.
+- `AskAgentOptions.beforeAttach` runs after the consent step; resolving `false` cancels the ask, and on `true` the context is rebuilt against the workflow active at that moment.
 
 ## Composer attachment intake
 
@@ -194,6 +200,8 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `resolveReplyAssetDownload` attaches credentials only to the exact same-origin API view route.
 - Users in mainland China start on the Fast model option as a visible saved preference (product call, 2026-12-04), never a silent swap; a pick made during the region probe, or a send already in flight, wins.
 - CRDT dev-panel chip state lives outside the panel mount, because the dev panel sits under `v-if="!showHistory"` and per-mount state would bring back a chip the user hid.
+- `LinearView` always docks the agent panel with `hasOpaqueNeighbor`, because app mode hides the canvas so the panel never borders the bare graph; in the graph view the splitter overlay decides it.
+- The Claude and Codex mark paths in `agentMarkPaths.ts` are drawn in a 24-unit square that `AgentMark` scales into its 20-unit viewBox, so a replacement path uses the same 24-unit space.
 
 ## CRDT follower composition and lifetime
 

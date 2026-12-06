@@ -12,6 +12,8 @@ Constraints that code in the `node-definition` domain must keep. Edit this file 
 - `input_order` lists input names per category (`required`, `optional`, ...), because key order in the serialised JSON is not a reliable widget order.
 - `fallbackWidgetsValuesNames` is an ordered list of widget names used only when migrating a workflow without `widgets_values_named`, for nodes whose widget order changed after `widgets_values_named` was introduced.
 - Running a node whose definition has `api_node: true` requires login to a Comfy Org account.
+- `app.getNodeDefs` hands the node definition store the server's raw `display_name` and description; `ComfyNodeDefImpl` resolves them against the active locale on every read, because translating them at fetch time would freeze node text to the locale active when the definitions were fetched.
+- `imageInputName` on an image-upload combo spec is a frontend augmentation that the `uploadImage` extension injects to link the upload button to its filename combo widget; it is not part of the backend node definition contract, and `isImageUploadInput` narrows to it.
 - `zDynamicComboSpecV2` leaves `options` unvalidated so one malformed option does not discard its siblings; consumers validate each with `zDynamicComboOption`.
 
 ## V1 to V2 migration

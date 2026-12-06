@@ -10,3 +10,5 @@ Constraints that code in the `workbench-shell` domain must keep. Edit this file 
 - `ComfyActionbar`'s `dockedProgressContainer` must be the bordered actionbar card, not the inner button row, because the progress bar is `absolute inset-0` and sits flush with its container's bottom.
 - `SideToolbar.canvasGutter` measures the gutter token through a probe element, because `getComputedStyle` returns custom properties unresolved.
 - `SidebarIcon` sizes its label `w-max` against the rail instead of the padded button box, which is too narrow for one-line labels, and falls back to the label as tooltip so a label clamped to two lines is always readable.
+- In `splitterConstants`, the `*_SIZE` constants (`SIDE_PANEL_SIZE`, `CENTER_PANEL_SIZE`, `SIDEBAR_MIN_SIZE`, `BUILDER_MIN_SIZE`) are percentages of the splitter and the `*_WIDTH` constants are pixels; `LiteGraphCanvasSplitterOverlay` converts the pixel minimums to percentages of the available splitter width.
+- `CENTER_PANEL_MIN_WIDTH` is the width the pinned side panels always leave for the graph canvas, and `PROMPT_PANEL_WIDTH` is the default right-side panel width while it shows the prompt panel.

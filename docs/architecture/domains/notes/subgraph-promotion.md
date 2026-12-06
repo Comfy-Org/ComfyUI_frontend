@@ -17,6 +17,9 @@ Constraints that code in the `subgraph-promotion` domain must keep. Edit this fi
 - `_projectPromotedWidget` returns the existing `input._widget` when one is attached, so an input never gets both a DOM host and a projected row; the app adds a `SubgraphNode` to its graph before the subgraph's construction-time links resolve.
 - `promotedInputWidget` projects a store-backed descriptor that reads type, value and options by `widgetId`, so the row list does not rebuild and re-key on every edit.
 - A promoted descriptor's `name` is the fixed slot name, from which the `widgetId` derives; `label` is mutable.
+- `renameWidget` writes only labels (the widget, its widget value store state and its backing input slot) and never changes the widget or input name or the `widgetId`, because a promoted input derives its identity from them.
+- `renameWidget` fires `node:slot-label:changed` for every node it renames, not only subgraph nodes, so a listener cannot assume the node is a subgraph node.
+- `createPromotedHostWidgetIdLookup` anchors on the host `SubgraphNode` inputs, which own the promoted `widgetId`, and walks host to interior once to key each host widget by the interior source it projects, so a consumer that finds an interior source looks up the host value key without a reverse walk per source.
 - Canvas interaction wraps a projected widget in a transient concrete widget (`toConcreteWidget`), so an edit reaches the store only through the descriptor's `callback`, never through the projected widget's value setter.
 
 ## Value ownership

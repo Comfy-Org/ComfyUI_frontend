@@ -8,6 +8,7 @@ Constraints that code in the `skill-packs` domain must keep. Edit this file with
 - Only a full listing proves a pack is absent, because CRUD responses can populate a partial cache; a refresh keeps the last confirmation until a response replaces it.
 - Responses sync the scope first, because a backend change has no reactive source and a response may be the first to notice it.
 - Agent routes answer `{ error }` and ingest answers the canonical `ErrorResponse`; both messages are kept, preferring an explicit `message`.
+- `packByteSize`, shown on each skill row, counts description plus body, because that is the unit the per-user total-bytes budget is counted in.
 - Expected refusals (an ended session, the local loopback-only fence) are kept out of Sentry; Datadog still counts them.
 
 ## Validation

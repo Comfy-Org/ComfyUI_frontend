@@ -36,4 +36,5 @@ Constraints that code in the `subgraphs` domain must keep. Edit this file with t
 - `subgraphNavigationStore` resets the workflow-switch flag with `setTimeout`, not `requestAnimationFrame`, so it also resets in background tabs, and captures the outgoing viewport in a sync-flush watcher; this stands until the viewport becomes document data as proposed in ADR-GRAPH-DOCUMENT-0026.
 - `subgraphNavigationStore` keeps a depth counter so overlapping async navigations do not release suppression early, and it blocks re-entrant `navigateToHash` during `router.replace`.
 - A failed workflow-load intent during navigation is cleared and the live graph republished.
+- Renaming a subgraph node's title from its Vue node header (`handleNodeTitleUpdate`) also sets the subgraph's `name`, because the subgraph breadcrumb takes its item labels from `subgraph.name`.
 - Navigating to a locator in another workflow opens that workflow and then re-reads `app.rootGraph`, because the root graph has been swapped.

@@ -56,6 +56,8 @@ Constraints that code in the `workflow-templates` domain must keep. Edit this fi
 - The download control hands focus to its replacement only when the user acted there, because unmounting drops focus to the body.
 - The progress label is formatted with `escapeParameter: false`, because escaping turns the byte-count separator into an entity.
 - `coordinateNavAndSort` mirrors nav and sort: the Popular category selects Popular sort and leaving it restores the saved sort; the e2e covers the watchers the unit test cannot.
+- The template dialog's search box binds a separate `searchInput`; the `searchQuery` that `useTemplateFiltering` reads changes only after the search input's debounce settles, so search and grid re-renders stay off each keystroke.
+- Runs-on selections skip the scope filtering that model and use-case selections get, because `availableRunsOn` is a fixed list (`ComfyUI`, `External or Remote API`) and so always in scope.
 - The clear-filters row is keyed off active filters, not the result count, so it still shows when a filter matches every template.
 - The compare slider reads its own `currentTarget` rect instead of `useMouseInElement`, which listens globally for every card.
 

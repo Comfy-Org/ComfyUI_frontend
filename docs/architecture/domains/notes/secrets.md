@@ -15,4 +15,4 @@ Constraints that code in the `secrets` domain must keep. Edit this file with the
 ## Server provider list
 
 - `GET /secrets/providers` is the source of truth for which providers a user can configure. Once it resolves its list is rendered verbatim, so server-side additions appear and omissions disappear, including a selection the list no longer offers, because the backend rolls out or withdraws providers such as BYOK per user and a frontend-owned list would need a release per change and could offer providers the backend rejects.
-- The local provider table in `src/platform/secrets` is presentation only (label, logo, help text); an id missing from it renders with its raw id and no logo. Adding a provider is a backend change, and the frontend only adds optional presentation metadata.
+- The local provider table in `src/platform/secrets` is presentation only (label, logo, help text), and its labels are brand names that are not translated; an id missing from it renders with its raw id and no logo. Adding a provider is a backend change, and the frontend only adds optional presentation metadata.

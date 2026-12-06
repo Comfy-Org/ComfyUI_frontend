@@ -11,3 +11,8 @@ Constraints that code in the `surveys` domain must keep. Edit this file with the
 - Survey popovers keep their Teleport mounted after the first open, and the error-panel popover state lives at module scope, so the iframe survives closing the popover and workflow switches while `NightlySurveyPopover` stays mounted; unmounting it or an ancestor removes the iframe.
 - A survey without a published Typeform id stays disabled, or users would see an empty dialog.
 - The shared `createScriptLoader` polls readiness under its timeout when a matching script tag already exists, because that tag's load or error event may already have fired and the global may arrive after load.
+
+## Survey eligibility
+
+- `NightlySurveyPopover` mode `eligible` (the default, used by the global controller for floating surveys) opens itself once the survey is eligible, marks it seen when shown and offers Not Now; mode `manual` (inline-CTA surveys) leaves `v-model:open` to the parent, and the feature site decides when to mark the survey seen or dismissed.
+- A survey's `featureId` must not change once `useSurveyEligibility` has started, because the usage tracker is created once from the initial id.

@@ -18,6 +18,7 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 - `CanvasPointer.trackpadMaxGap` blocks device-mode switches shortly after a flick, whose trailing wheel events are sparse but large.
 - `LGraphCanvas.bindEvents` prevents middle-click `auxclick` so Linux PRIMARY-selection paste does not fire (issue #4464).
 - `LGraphCanvas.bindEvents` binds `keyup` on the document, not on the canvas.
+- The canvas store's `isReadOnly` mirrors LiteGraph's `read_only`, which LiteGraph also turns on while the space key is held to pan; Vue nodes stop handling pointer events (`shouldHandleNodePointerEvents`) for that time so the drag reaches the canvas.
 - `resolvePointerTarget` uses `document.elementFromPoint` and falls back to `event.target` when it returns null, because touch pointers have implicit pointer capture and `event.target` stays on the element where the touch began.
 
 ## Drag and live selection

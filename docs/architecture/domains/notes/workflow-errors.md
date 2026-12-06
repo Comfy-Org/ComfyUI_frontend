@@ -16,3 +16,7 @@ Constraints that code in the `workflow-errors` domain must keep. Edit this file 
 - Apart from search, which drops execution groups with no matching card, the severity filter is the only filter in the errors tab, and it never selects a severity on its own. It releases when a hidden severity gains a member, when the active severity has no members left, or when a changed selection emphasises groups of the hidden severity.
 - Severity totals are counted across the whole workflow, not within the search, because search-scoped totals would let a query that empties one severity silently disengage the filter.
 - Groups scoped to a selection report `blockedLastRun` as `false`, because absorption is a fact about the whole graph and cannot be computed for one selection.
+
+## Lifted validation errors
+
+- `executionErrorStore` caches each recorded validation error's lifted boundary surfaces (host execution id and error) in a WeakMap keyed by the raw error, captured while the root graph is available, so clearing and retiring a lifted error still match its host after the interior or host node has been deleted.

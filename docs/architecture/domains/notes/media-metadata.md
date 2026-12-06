@@ -8,5 +8,6 @@ Constraints that code in the `media-metadata` domain must keep. Edit this file w
 
 ## MP4 / ISOBMFF
 
+- `IsobmffBoxContentRange` is a half-open `[start, end)` byte range, `null` when the box is not found; `findIsobmffBoxByType` returns the content after the box header, while `findTopLevelMetadataBox` returns the whole box including its header.
 - The MP4 reader also reads classic `ilst` items such as `©cmt` from files without a `keys` box.
 - VideoHelperSuite output from before January 2026 stores the whole metadata dict as one JSON `comment`, with `prompt` itself a JSON string; the reader uses it only when the file has no own workflow/prompt keys, so older videos keep loading their workflows.
