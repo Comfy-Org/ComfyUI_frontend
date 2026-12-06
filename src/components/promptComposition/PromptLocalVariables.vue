@@ -3,11 +3,11 @@ import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import Card from '@comfyorg/design-system/card/Card'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import { getSlotColor } from '@/constants/slotColors'
 import type { PromptVariableSample } from './promptComposition'
 import { promptTextareaClass } from './promptEditorUi'
 
@@ -22,7 +22,6 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const id = useId()
-const color = getSlotColor('STRING', 'var(--muted-foreground)')
 
 function updateVariable(
   variableId: string,
@@ -51,14 +50,11 @@ defineExpose({ focusVariable })
     class="space-y-4 border-t border-border pt-4"
   >
     <h2 class="font-medium">{{ t('promptComposition.variables') }}</h2>
-    <div
+    <Card
       v-for="variable in variables"
       :key="variable.id"
-      class="grid min-w-0 gap-3 rounded-md border border-l-4 border-border p-3 @md:grid-cols-3"
-      :style="{
-        borderLeftColor: color,
-        backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`
-      }"
+      surface="secondary"
+      class="grid min-w-0 gap-3 p-3 @md:grid-cols-3"
     >
       <div class="min-w-0 space-y-2">
         <label :for="`${id}-${variable.id}-label`" class="text-sm">{{
@@ -109,6 +105,6 @@ defineExpose({ focusVariable })
           @update:model-value="updateVariable(variable.id, 'value', $event)"
         />
       </div>
-    </div>
+    </Card>
   </section>
 </template>
