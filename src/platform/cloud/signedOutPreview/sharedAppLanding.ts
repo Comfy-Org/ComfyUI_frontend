@@ -11,6 +11,10 @@ import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ShareExample } from '@/platform/cloud/signedOutPreview/shareExample'
 import { fetchCatalogShare } from '@/platform/cloud/signedOutPreview/shareExample'
+import {
+  LANDING_DRAFT_KEY,
+  storeLandingDraft
+} from '@/platform/cloud/signedOutPreview/guestHandoff'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -19,7 +23,6 @@ import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp, useAppModeStore } from '@/stores/appModeStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 
-const DRAFT_KEY = 'Comfy.SharedAppLanding.Draft'
 const TEXT_WIDGET_TYPES = new Set(['customtext', 'textarea'])
 const SETTING_NAMES = ['duration', 'aspect_ratio', 'ratio', 'resolution']
 const MAX_SETTINGS = 2
@@ -118,12 +121,11 @@ export function saveLandingDraft() {
       return widget ? [[id, widget.value]] : []
     })
   )
-  const draft: Draft = { shareId, values }
-  safeSessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  storeLandingDraft({ shareId, values })
 }
 
 function readDraft(): Draft | null {
-  const raw = safeSessionStorage.getItem(DRAFT_KEY)
+  const raw = safeSessionStorage.getItem(LANDING_DRAFT_KEY)
   if (!raw) return null
   try {
     const parsed = zDraft.safeParse(JSON.parse(raw))
@@ -135,7 +137,7 @@ function readDraft(): Draft | null {
 
 function takeDraft(shareId: string): Draft | null {
   const draft = readDraft()
-  safeSessionStorage.removeItem(DRAFT_KEY)
+  safeSessionStorage.removeItem(LANDING_DRAFT_KEY)
   return draft?.shareId === shareId ? draft : null
 }
 

@@ -6,6 +6,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LocationQuery } from 'vue-router'
 
+import { signUpPath } from '@/platform/cloud/signedOutPreview/guestHandoff'
+
 const mockApi = vi.hoisted(() => ({
   apiURL: (route: string) => `/api${route}`,
   fetchApi: vi.fn(),
@@ -268,18 +270,6 @@ describe('guestFetchApi', () => {
   })
 })
 
-describe('signUpPath', () => {
-  it('returns to the same share after sign-up', async () => {
-    const { signUpPath } = await load()
-    const url = new URL(signUpPath('abc'), 'https://cloud.example')
-
-    expect(url.pathname).toBe('/cloud/signup')
-    expect(decodeURIComponent(url.searchParams.get('previousFullPath')!)).toBe(
-      '/?share=abc'
-    )
-  })
-})
-
 describe('a reload in the same tab', () => {
   it('admits the same share again once the address has lost the link', async () => {
     await (await load()).admitSignedOutPreview({ share: 'abc', preview: '1' })
@@ -351,7 +341,7 @@ describe('leaveForSignUp', () => {
     await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
 
     expect(preview.leaveForSignUp()).toBe(true)
-    expect(assign).toHaveBeenCalledWith(preview.signUpPath('abc'))
+    expect(assign).toHaveBeenCalledWith(signUpPath('abc'))
     vi.unstubAllGlobals()
   })
 

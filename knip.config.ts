@@ -15,6 +15,7 @@ const config: KnipConfig = {
         'src/types/index.ts',
         'src/storybook/mocks/**/*.ts',
         'src/platform/queue/testing/**/*.ts',
+        'src/platform/cloud/signedOutPreview/lite/main.ts!',
         'tools/oxlint-plugins/comfyIngestTypes.ts',
         'tools/oxlint-plugins/serverFacts.ts',
         'tools/oxlint-plugins/vitestCleanup.ts'
