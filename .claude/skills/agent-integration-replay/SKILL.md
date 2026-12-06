@@ -59,8 +59,10 @@ recording use `pnpm comfy-test agent-replay --case <case id>`.
 
 ## Conventions
 
-- A fix that changes what the agent's ops do to the graph or the panel ships
-  with a recording made before the fix, so it went red.
+- Follow the [Agent surface coverage guidance](../../../docs/guidance/playwright.md#agent-surface-coverage)
+  to choose between a fixture-backed browser spec and recorded replay. If the
+  fix requires replay, capture the recording before the fix and verify that
+  the assertion fails against the original behavior.
 - Fixtures validate against `zAgentConversation` in
   `browser_tests/fixtures/data/agent/agentConversation.ts`; a schema change is
   versioned, never silent.

@@ -12,8 +12,8 @@ Read a nearby spec first — there are roughly 300 of them, so the pattern you
 need usually exists already. `pnpm comfy-test plan --description "<what to
 test>"` prints a scaffold. Set its `test-file` under
 `browser_tests/tests/agent/` and choose a nearby Agent spec as the seed before
-handing the plan to `playwright-test-generator`. Use that same test path in
-the printed `comfy-test pr` command. Use `@cloud` for cloud scenarios and
+handing the plan to `playwright-test-generator`. Commit the generated spec on
+the source change’s branch so it lands in the same PR. Use `@cloud` for cloud scenarios and
 `@oss` for local Chromium scenarios. Keep those tags on separate tests.
 
 **Recorded conversation replay** is only for behaviour that needs a real model
