@@ -25,6 +25,7 @@ test.describe(
   () => {
     test.use({
       initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
+      viewport: { width: 1440, height: 1000 },
       connectWebSocketToServer: false
     })
 
@@ -35,7 +36,7 @@ test.describe(
       failKSampler,
       askAgentFromErrorsTab,
       postedMessages
-    }) => {
+    }, testInfo) => {
       const page = comfyPage.page
 
       const workflowPath = await comfyPage.workflow.getActiveWorkflowPath()
@@ -90,6 +91,17 @@ test.describe(
         await expect(bubble).toContainText(SUMMARY_LINE)
         await expect(bubble).toContainText(VALIDATION_INLINE_DETAILS)
         await expect(bubble).not.toContainText(INLINE_DETAILS)
+
+        await bubble.evaluate((element) =>
+          element.scrollIntoView({ block: 'start', behavior: 'instant' })
+        )
+        await testInfo.attach(
+          'Attached report with runtime summary and validation details',
+          {
+            body: await page.screenshot(),
+            contentType: 'image/png'
+          }
+        )
       })
 
       const turn = sentTurn(postedMessages)
@@ -106,7 +118,7 @@ test.describe(
       failKSampler,
       askAgentFromErrorsTab,
       postedMessages
-    }) => {
+    }, testInfo) => {
       const page = comfyPage.page
 
       await test.step('fail the sampler and ask the agent', async () => {
@@ -132,6 +144,17 @@ test.describe(
         const bubble = agentPanel.userMessageBubbles.last()
         await expect(bubble).toContainText('why did this fail?')
         await expect(bubble).toContainText(INLINE_DETAILS)
+
+        await bubble.evaluate((element) =>
+          element.scrollIntoView({ block: 'start', behavior: 'instant' })
+        )
+        await testInfo.attach(
+          'Removed report with restored inline runtime details',
+          {
+            body: await page.screenshot(),
+            contentType: 'image/png'
+          }
+        )
       })
 
       const turn = sentTurn(postedMessages)
