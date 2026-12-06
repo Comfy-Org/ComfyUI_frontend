@@ -70,7 +70,7 @@ jobs:
           printf '%s\n' "$MODE" > "$ARTIFACT_DIR/mode"
 
       - name: Upload repair artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: pr-lockfile-repair
           path: ${{ runner.temp }}/lockfile-repair
