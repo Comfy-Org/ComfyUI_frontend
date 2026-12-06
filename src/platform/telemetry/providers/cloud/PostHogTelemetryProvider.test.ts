@@ -83,8 +83,11 @@ vi.mock(import('@/composables/auth/useCurrentUser'))
 
 vi.mock<unknown>(import('posthog-js'), () => hoisted.mockPosthog)
 
-vi.mock(import('@/platform/telemetry/utils/getExecutionContext'), () => ({
-  getExecutionContext: () => hoisted.executionContext
+vi.mock(import('@/platform/telemetry/utils/editorTelemetryContext'), () => ({
+  readEditorTelemetryContext: () => ({
+    executionContext: () => hoisted.executionContext,
+    isActiveWorkflowModified: () => false
+  })
 }))
 
 vi.mock(import('@/platform/telemetry/utils/getAgentPanelOpen'), () => ({
@@ -309,8 +312,8 @@ describe('PostHogTelemetryProvider', () => {
       const onResolved = vi.mocked(useCurrentUser().onUserResolved).mock
         .calls[0][0]
       onResolved({ id: 'user-123' })
+      await vi.dynamicImportSettled()
 
-      // Unresolved tier (null) does not set the property
       expect(tierPropertySets()).toHaveLength(0)
 
       hoisted.refs.tier.value = 'PRO'
@@ -333,6 +336,7 @@ describe('PostHogTelemetryProvider', () => {
       onResolved({ id: 'user-1' })
       onResolved({ id: 'user-1' })
       onResolved({ id: 'user-2' })
+      await vi.dynamicImportSettled()
 
       hoisted.refs.tier.value = 'PRO'
       await nextTick()

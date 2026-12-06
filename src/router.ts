@@ -36,7 +36,6 @@ import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useUserStore } from '@/stores/userStore'
-import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
 
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
@@ -85,7 +84,7 @@ export async function createAppRouter(): Promise<Router> {
       ...cloudOnboardingRoutes,
       {
         path: '/',
-        component: LayoutDefault,
+        component: () => import('@/views/layouts/LayoutDefault.vue'),
         children: [
           {
             path: '',

@@ -4,23 +4,16 @@
     <GlobalDialog />
     <SessionReconnecting v-if="isCloud" />
   </TooltipProvider>
-  <div
-    v-show="isLoading"
-    data-testid="app-loading-overlay"
-    class="fixed inset-0 z-blocking bg-black/10"
-    :aria-busy="isLoading"
-  />
+  <component :is="editorRuntime.host" v-if="editorRuntime" />
 </template>
 
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { computed, markRaw, onMounted, provide, watch } from 'vue'
+import { onMounted } from 'vue'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { useAgentExtensionNotices } from '@/composables/useAgentExtensionNotices'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import { createAskAgentPort } from '@/workbench/extensions/agent/composables/agent/createAskAgentPort'
 import config from '@/config'
+import { useEditorRuntime } from '@/core/bootstrap/editorRuntimeLoader'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import SessionReconnecting from '@/platform/auth/session/components/SessionReconnecting.vue'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
@@ -29,36 +22,13 @@ import {
   reportPreloadErrorUnlessExtensionImport,
   reportResourceLoadError
 } from '@/platform/telemetry/assetLoadErrorReporting'
-import '@/scripts/app'
-import { useApp } from '@/scripts/appInstance'
-import { createExtensionDialogService } from '@/services/extensionDialogService'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { electronAPI } from '@/utils/envUtil'
 import {
   isAppChunkLoadFailure,
   parsePreloadError
 } from '@/utils/preloadErrorUtil'
-import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 
-provide(AskAgentPortKey, createAskAgentPort())
-const workspaceStore = useWorkspaceStore()
-useApp().extensionManager = Object.assign(workspaceStore, {
-  dialog: markRaw(createExtensionDialogService())
-})
-
-const conflictDetection = useConflictDetection()
-useAgentExtensionNotices()
-const isLoading = computed<boolean>(() => workspaceStore.spinner)
-
-watch(
-  isLoading,
-  (loading, prevLoading) => {
-    if (prevLoading && !loading) {
-      document.getElementById('splash-loader')?.remove()
-    }
-  },
-  { flush: 'post' }
-)
+const editorRuntime = useEditorRuntime()
 
 const showContextMenu = (event: MouseEvent) => {
   const { target } = event
@@ -78,8 +48,6 @@ onMounted(() => {
     document.addEventListener('contextmenu', showContextMenu)
   }
 
-  // Handle preload errors that occur during dynamic imports (e.g., stale chunks after deployment)
-  // See: https://vite.dev/guide/build#load-error-handling
   useEventListener(window, 'vite:preloadError', (event) => {
     const preloadError = parsePreloadError(event.payload)
     if (preloadError.url === null) {
@@ -88,14 +56,8 @@ onMounted(() => {
     }
     if (!isAppChunkLoadFailure(preloadError)) event.preventDefault()
     reportPreloadError(event.payload)
-    // No toast: third-party custom node extensions frequently trigger this
-    // (e.g., bare "vue" imports, wrong relative paths to scripts/app.js, missing
-    // core dependencies). These are plugin bugs, not ComfyUI core failures, but
-    // the generic error message alarms users and offers no actionable guidance.
-    // The reporter above still logs the details for developers to debug.
   })
 
-  // Capture resource load failures (CSS, scripts) in non-localhost distributions
   if (__DISTRIBUTION__ !== 'localhost') {
     window.addEventListener(
       'error',
@@ -113,9 +75,5 @@ onMounted(() => {
       true
     )
   }
-
-  // Initialize conflict detection in background
-  // This runs async and doesn't block UI setup
-  void conflictDetection.initializeConflictDetection()
 })
 </script>

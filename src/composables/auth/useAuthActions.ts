@@ -20,8 +20,6 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type { AuthFlowAction } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { SsoRequiredAuthError, useAuthStore } from '@/stores/authStore'
 import type { SocialSignInOptions } from '@/stores/authStore'
@@ -124,6 +122,8 @@ export const useAuthActions = () => {
       signInPath?: string
     } = {}): Promise<boolean> => {
       if (isCloud) {
+        const { useWorkflowStore } =
+          await import('@/platform/workflow/management/stores/workflowStore')
         const workflowStore = useWorkflowStore()
         const modifiedWorkflows = workflowStore.modifiedWorkflows
         if (modifiedWorkflows.length > 0) {
@@ -137,6 +137,8 @@ export const useAuthActions = () => {
           if (confirmed === null) return false
 
           if (confirmed) {
+            const { useWorkflowService } =
+              await import('@/platform/workflow/core/services/workflowService')
             const workflowService = useWorkflowService()
             for (const workflow of modifiedWorkflows) {
               try {
@@ -166,7 +168,6 @@ export const useAuthActions = () => {
         try {
           window.location.href = signInPath
         } catch {
-          // needed for local development until we bring in cloud login pages.
           window.location.reload()
         }
       }
