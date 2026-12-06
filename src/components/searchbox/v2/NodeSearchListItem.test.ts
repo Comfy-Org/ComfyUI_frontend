@@ -279,6 +279,16 @@ describe('NodeSearchListItem', () => {
       expect(screen.getByTestId('superseded-badge')).toHaveTextContent('Legacy')
     })
 
+    it('treats an impossible calendar date as unknown', () => {
+      renderItem({
+        nodeDef: createMockNodeDef({
+          superseded_by: 'NewNode',
+          sunset_date: '2027-02-30'
+        })
+      })
+      expect(screen.getByTestId('superseded-badge')).toHaveTextContent('Legacy')
+    })
+
     it('shows a legacy label without a sunset date', () => {
       renderItem({
         nodeDef: createMockNodeDef({ superseded_by: 'MissingNode' })
