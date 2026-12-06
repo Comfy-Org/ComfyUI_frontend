@@ -395,12 +395,29 @@ boundary; a timing assumption that only one spec needs stays in that spec.
 | Keyboard shortcuts do nothing                      | Canvas not focused                       | `await comfyPage.canvas.click()` first                                                 |
 | Widget value wrong after drag-drop                 | Upload incomplete                        | Pass `{ waitForUpload: true }`                                                         |
 
-## Agent replay coverage
+## Agent surface coverage
 
-A fix that changes how the agent's turns affect the app (graph edits, CRDT
-frames, panel state) adds a recorded conversation replay case. Recording,
-the replay spec, and the red/green proof are in
-[`browser_tests/fixtures/data/agent/README.md`](../../browser_tests/fixtures/data/agent/README.md).
+A change to what the agent panel, a workflow tab, or the canvas shows gets a
+browser test in the same PR. There are two routes, and the cheaper one is the
+default:
+
+- **A spec under `browser_tests/tests/agent/`** — the default. Drive the panel
+  through its fixtures and assert the visible outcome. Use this whenever the
+  behaviour can be reached without a real model turn, which is most of the
+  time: admission and consent, panel and tab state, attachment handling, what
+  an activity row renders, and any graph edit a fixture can stage.
+- **A recorded conversation replay** — only when the assertion needs a real
+  model turn, because the behaviour under test is how recorded `agent_*` frames
+  and tool results land on the graph. Recording needs a cloud capture;
+  [`browser_tests/fixtures/data/agent/README.md`](../../browser_tests/fixtures/data/agent/README.md)
+  has the procedure and the red/green proof it requires.
+
+Pick the route from the assertion, not from the diff: if you can describe the
+outcome as something a person sees, a spec can assert it.
+
+Vitest does not substitute for either. A store or composable test cannot show
+that the row appeared, the tab was marked, or the node landed, so a PR whose
+only new tests are unit tests has not covered the thing it changed.
 
 ## After changing a test
 
