@@ -1,5 +1,13 @@
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { nextTick } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -635,6 +643,9 @@ describe('agentPanelStore open-state persistence', () => {
 describe('agentPanelStore restore after an automatic open', () => {
   beforeEach(() => {
     localStorage.clear()
+  })
+
+  afterEach(() => {
     distribution.isCloud = false
     distribution.isDesktop = false
   })
@@ -652,6 +663,9 @@ describe('agentPanelStore restore after an automatic open', () => {
     { opens: ['automatic_consent'], restored: false },
     { opens: ['topbar_button'], restored: true },
     { opens: ['cloud_button'], restored: true },
+    { opens: ['help_center'], restored: true },
+    { opens: ['selection_toolbox'], restored: true },
+    { opens: ['error_context'], restored: true },
     { opens: ['activation', 'topbar_button'], restored: true },
     { opens: ['topbar_button', 'automatic_consent'], restored: false }
   ] as const)(
@@ -670,6 +684,15 @@ describe('agentPanelStore restore after an automatic open', () => {
     }
   )
 
+  it('keeps a user open restorable when the open panel is opened again', async () => {
+    vi.stubGlobal('__comfyDesktop2', {})
+    const store = useAgentPanelStore()
+    store.open('topbar_button')
+    store.open('automatic_consent')
+
+    expect((await relaunch()).isOpen).toBe(true)
+  })
+
   it.for([
     { host: 'a local Desktop bridge', bridge: {}, restored: false },
     { host: 'legacy Desktop', isDesktop: true, restored: false },
@@ -681,13 +704,15 @@ describe('agentPanelStore restore after an automatic open', () => {
     { host: 'Cloud in Desktop', bridge: {}, isCloud: true, restored: true }
   ])(
     'an open state with no recorded source on $host is restored: $restored',
-    ({ bridge, isDesktop = false, isCloud = false, restored }) => {
+    async ({ bridge, isDesktop = false, isCloud = false, restored }) => {
       if (bridge) vi.stubGlobal('__comfyDesktop2', bridge)
       distribution.isDesktop = isDesktop
       distribution.isCloud = isCloud
       localStorage.setItem(OPEN_STORAGE_KEY, 'true')
 
       expect(useAgentPanelStore().isOpen).toBe(restored)
+      await nextTick()
+      expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe(String(restored))
     }
   )
 })
