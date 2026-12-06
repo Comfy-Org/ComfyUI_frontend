@@ -1,6 +1,7 @@
 import type { FuseSearchOptions } from 'fuse.js'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
 
@@ -73,7 +74,10 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const matchedNodes = this.applyPins(
+      query,
+      this.nodeFuseSearch.search(query)
+    )
 
     const results = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
@@ -96,6 +100,25 @@ export class NodeSearchService {
     }
 
     return options?.limit ? results.slice(0, options.limit) : results
+  }
+
+  private applyPins(
+    query: string,
+    matchedNodes: ComfyNodeDefImpl[]
+  ): ComfyNodeDefImpl[] {
+    const pinnedNames = new Set(
+      useNodeSearchCurationStore().getPinnedNodeNames(query)
+    )
+    if (pinnedNames.size === 0) return matchedNodes
+
+    const pinned = [...pinnedNames].flatMap((name) => {
+      const node = this.nodeFuseSearch.data.find((n) => n.name === name)
+      return node ? [node] : []
+    })
+    return [
+      ...pinned,
+      ...matchedNodes.filter((node) => !pinnedNames.has(node.name))
+    ]
   }
 
   get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {

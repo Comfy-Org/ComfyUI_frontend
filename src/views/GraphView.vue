@@ -115,6 +115,7 @@ import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useModelStore } from '@/stores/modelStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
+import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 import {
   useQueuePendingTaskCountStore,
   useQueueStore
@@ -490,6 +491,7 @@ const onGraphReady = () => {
     void wrapWithErrorHandlingAsync(
       useNodeFrequencyStore().loadNodeFrequencies
     )()
+    void useNodeSearchCurationStore().loadNodeSearchCuration()
 
     // Node defs now available after comfyApp.setup.
     // Explicitly initialize nodeSearchService to avoid indexing delay when

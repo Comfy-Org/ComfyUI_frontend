@@ -19,6 +19,7 @@ import type {
 } from '@comfyorg/object-info-parser'
 import { NODE_TO_ESSENTIALS_CATEGORY } from '@/constants/essentialsNodes'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
+import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 import { CORE_NODE_MODULES, getNodeSource } from '@/types/nodeSource'
 import type { NodeSource } from '@/types/nodeSource'
 import type { FuseSearchable, SearchAuxScore } from '@/utils/fuseUtil'
@@ -221,7 +222,8 @@ export class ComfyNodeDefImpl
   postProcessSearchScores(scores: SearchAuxScore): SearchAuxScore {
     const nodeFrequencyStore = useNodeFrequencyStore()
     const nodeFrequency = nodeFrequencyStore.getNodeFrequencyByName(this.name)
-    return [scores[0], -nodeFrequency, ...scores.slice(1)]
+    const tierShift = useNodeSearchCurationStore().getTierShift(this.name)
+    return [scores[0] + tierShift, -nodeFrequency, ...scores.slice(1)]
   }
 
   get nodeLifeCycleBadgeText(): string {
