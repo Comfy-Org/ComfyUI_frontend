@@ -23,7 +23,7 @@ vi.mock(import('@/services/litegraphService'))
 
 const { StubWidgetComponent } = await vi.hoisted(async () => {
   const { defineComponent, h } = await import('vue')
-  const { widgetName } =
+  const { widgetName, widgetOptions } =
     await import('@/renderer/extensions/vueNodes/widgets/widgetEntity')
   return {
     StubWidgetComponent: defineComponent(
@@ -36,7 +36,10 @@ const { StubWidgetComponent } = await vi.hoisted(async () => {
         () =>
           h('button', {
             type: 'button',
-            'aria-label': widgetName(props.widgetId)
+            'aria-label': widgetName(props.widgetId),
+            'data-disabled': String(
+              widgetOptions(props.widgetId).disabled === true
+            )
           }),
       {
         name: 'StubWidget',
@@ -276,6 +279,9 @@ describe('TabSubgraphInputs', () => {
     const hiddenSection = await screen.findByTestId(
       'subgraph-hidden-inputs-section'
     )
+    expect(
+      within(hiddenSection).getByRole('button', { name: 'seed' })
+    ).toHaveAttribute('data-disabled', 'true')
     await user.click(
       within(hiddenSection).getByTestId('widget-actions-menu-button')
     )

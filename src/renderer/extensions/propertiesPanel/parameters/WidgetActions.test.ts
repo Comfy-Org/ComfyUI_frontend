@@ -7,10 +7,7 @@ import { createI18n } from 'vue-i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
-import {
-  promoteValueWidgetViaSubgraphInput,
-  promoteWidget
-} from '@/core/graph/subgraph/promotionUtils'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
@@ -25,8 +22,6 @@ import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetActions from './WidgetActions.vue'
-
-vi.mock(import('@/core/graph/subgraph/promotionUtils'), { spy: true })
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -338,7 +333,6 @@ describe('WidgetActions', () => {
     const hostInput = host.inputs.at(0)
     if (!hostInput) throw new Error('Expected a promoted host input')
     host.hideInput(hostInput.name)
-    vi.mocked(promoteWidget).mockClear()
 
     const { user } = await renderWidgetActions(promotedWidget, host, { host })
 
@@ -348,7 +342,37 @@ describe('WidgetActions', () => {
     await user.click(screen.getByRole('menuitem', { name: /Show input/ }))
 
     expect(host.isInputHidden(hostInput.name)).toBe(false)
-    expect(promoteWidget).not.toHaveBeenCalled()
+    expect(host.subgraph.inputs).toHaveLength(1)
+    expect(host.inputs).toHaveLength(1)
+    expect(promotedInputWidgets(host)).toHaveLength(1)
+    expect(host.isWidgetVisible(promotedWidget)).toBe(true)
+  })
+
+  it('promotes an unpromoted interior row when "Show input" is clicked', async () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    const interiorNode = new LGraphNode('TestNode')
+    host.subgraph.add(interiorNode)
+    const interiorInput = interiorNode.addInput('value', 'STRING')
+    const interiorWidget = interiorNode.addWidget(
+      'text',
+      'value',
+      'initial',
+      () => {}
+    )
+    interiorInput.widget = { name: interiorWidget.name }
+    expect(promotedInputWidgets(host)).toHaveLength(0)
+
+    const { user } = await renderWidgetActions(interiorWidget, interiorNode, {
+      host
+    })
+    await user.click(screen.getByRole('menuitem', { name: /Show input/ }))
+
+    expect(host.inputs).toHaveLength(1)
+    expect(host.subgraph.inputs).toHaveLength(1)
+    const promoted = promotedInputWidgets(host)
+    expect(promoted).toHaveLength(1)
+    expect(host.isWidgetVisible(promoted[0])).toBe(true)
   })
 
   function setupNestedLinkedPromotedWidget() {
