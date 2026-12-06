@@ -514,6 +514,33 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
   }
 
   app.registerExtension({
+    name: 'DevTools.Simulacra.KJNodesSetGet',
+    registerCustomNodes() {
+      function registerSetGet(type, title, widget) {
+        class SimulacraSetGet extends LiteGraph.LGraphNode {
+          static title = title
+          serialize_widgets = true
+
+          constructor(nodeTitle) {
+            super(nodeTitle)
+            this.properties = {
+              'Node name for S&R': type,
+              aux_id: 'kijai/ComfyUI-KJNodes'
+            }
+            this.isVirtualNode = true
+            this.addWidget(widget, 'Constant', '', () => {}, { values: [] })
+            if (type === 'SetNode') this.addInput('*', '*')
+            this.addOutput('*', '*')
+          }
+        }
+        LiteGraph.registerNodeType(type, SimulacraSetGet)
+      }
+      registerSetGet('SetNode', 'Set', 'text')
+      registerSetGet('GetNode', 'Get', 'combo')
+    }
+  })
+
+  app.registerExtension({
     name: 'DevTools.Simulacra.UseEverywhereInputs',
     nodeCreated(node) {
       if (node.comfyClass !== 'KSampler') return
