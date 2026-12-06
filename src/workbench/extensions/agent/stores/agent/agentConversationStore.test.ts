@@ -1,10 +1,14 @@
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { nextTick, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  createSharedObjectUrl,
+  releaseSharedObjectUrl
+} from '@/utils/objectUrlUtil'
 
 import type {
   AgentMessages,
@@ -1955,17 +1959,57 @@ describe('useAgentConversationStore', () => {
     })
   })
 
-  it('revokes transcript blob previews on reset and on hydrate', () => {
+  it('keeps sent blob previews alive after the composer releases them, until reset', () => {
+    vi.spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:image')
+      .mockReturnValueOnce('blob:video')
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const image = createSharedObjectUrl(new Blob())
+    const video = createSharedObjectUrl(new Blob())
     const store = useAgentConversationStore()
     store.startTurn(T1)
-    store.recordUser(T1, 'with picture', [
-      { name: 'a.png', previewUrl: 'blob:a' }
+    store.recordUser(T1, 'with media', [
+      { name: 'a.png', previewUrl: image },
+      { name: 'clip.mp4', mediaUrl: video }
     ])
-    store.reset()
-    expect(revoke).toHaveBeenCalledWith('blob:a')
+    releaseSharedObjectUrl(image)
+    releaseSharedObjectUrl(video)
+    expect(revoke).not.toHaveBeenCalled()
 
-    revoke.mockClear()
+    store.reset()
+    expect(revoke).toHaveBeenCalledTimes(2)
+    expect(revoke).toHaveBeenCalledWith('blob:image')
+    expect(revoke).toHaveBeenCalledWith('blob:video')
+  })
+
+  it('keeps a re-recorded blob preview and releases one the turn no longer shows', () => {
+    vi.spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:kept')
+      .mockReturnValueOnce('blob:replacement')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const kept = createSharedObjectUrl(new Blob())
+    const replacement = createSharedObjectUrl(new Blob())
+    const store = useAgentConversationStore()
+    onTestFinished(() => {
+      store.reset()
+      releaseSharedObjectUrl(replacement)
+    })
+    store.startTurn(T1)
+    store.recordUser(T1, 'first', [{ name: 'a.png', previewUrl: kept }])
+    releaseSharedObjectUrl(kept)
+
+    store.recordUser(T1, 'same', [{ name: 'a.png', previewUrl: kept }])
+    expect(revoke).not.toHaveBeenCalled()
+
+    store.recordUser(T1, 'changed', [
+      { name: 'b.png', previewUrl: replacement }
+    ])
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:kept')
+  })
+
+  it('revokes transcript blob previews on hydrate', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const store = useAgentConversationStore()
     store.startTurn(T2)
     store.recordUser(T2, 'again', [{ name: 'b.png', previewUrl: 'blob:b' }])
     store.hydrate([])
@@ -1975,7 +2019,6 @@ describe('useAgentConversationStore', () => {
         (entry) => entry.role !== 'user' || entry.attachments === undefined
       )
     ).toBe(true)
-    revoke.mockRestore()
   })
 
   it('keeps attachment labels scoped to their thread after blob previews expire', () => {
@@ -5646,6 +5689,68 @@ describe('useAgentConversationStore', () => {
 
       expect(revoke).toHaveBeenCalledWith('blob:persisted-cat')
       revoke.mockRestore()
+    })
+
+    it('keeps an off-screen accepted turn blob preview alive after the composer releases it, until the resumed turn is reset', () => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:background')
+      const revoke = vi
+        .spyOn(URL, 'revokeObjectURL')
+        .mockImplementation(() => {})
+      const preview = createSharedObjectUrl(new Blob())
+      const store = useAgentConversationStore()
+      const turnId = toTurnId('msg-bg-blob')
+      store.startBackgroundTurn({
+        threadId: 'th-bg-blob',
+        turnId,
+        text: 'with image',
+        attachments: [{ name: 'cat.png', ref: 'cat.png', previewUrl: preview }],
+        tab: { status: 'unknown' }
+      })
+      releaseSharedObjectUrl(preview)
+      expect(revoke).not.toHaveBeenCalled()
+
+      store.setThreadId('th-bg-blob')
+      store.hydrate([])
+      store.resumeBackgroundTurn()
+      expect(revoke).not.toHaveBeenCalled()
+      expect(
+        store.entries.find((entry) => entry.role === 'user')
+      ).toMatchObject({ attachments: [{ previewUrl: 'blob:background' }] })
+
+      store.reset()
+      expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:background')
+    })
+
+    it('holds only the played blob of an off-screen video turn and releases it when the chat is deleted mid-turn', () => {
+      vi.spyOn(URL, 'createObjectURL')
+        .mockReturnValueOnce('blob:clip')
+        .mockReturnValueOnce('blob:clip-thumb')
+      const revoke = vi
+        .spyOn(URL, 'revokeObjectURL')
+        .mockImplementation(() => {})
+      const media = createSharedObjectUrl(new Blob())
+      const thumbnail = createSharedObjectUrl(new Blob())
+      const store = useAgentConversationStore()
+      store.startBackgroundTurn({
+        threadId: 'th-deleted-video',
+        turnId: toTurnId('msg-deleted-video'),
+        text: 'with video',
+        attachments: [
+          {
+            name: 'clip.mp4',
+            ref: 'clip.mp4',
+            mediaUrl: media,
+            previewUrl: thumbnail
+          }
+        ],
+        tab: { status: 'unknown' }
+      })
+      releaseSharedObjectUrl(media)
+      releaseSharedObjectUrl(thumbnail)
+      expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:clip-thumb')
+
+      store.dropTurnsForThread('th-deleted-video')
+      expect(revoke).toHaveBeenLastCalledWith('blob:clip')
     })
 
     it('includes in-flight pending sends in turnTabs immediately, clears on failure, restores on retry, and tracks tab renames and closes', async () => {
