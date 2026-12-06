@@ -118,6 +118,20 @@ export const useLitegraphSettings = () => {
     if (canvas) canvas.maximumFps = maximumFps
   })
 
+  watch(
+    [
+      () => settingStore.get('LiteGraph.Canvas.CssBackdrop'),
+      () => canvasStore.canvas
+    ],
+    ([cssBackdrop, canvas]) => {
+      if (canvas) {
+        canvas.cssBackdrop = cssBackdrop
+        canvas.setDirty(true, true)
+      }
+    },
+    { immediate: true }
+  )
+
   watchEffect(() => {
     const dragZoomEnabled = settingStore.get('Comfy.Graph.CtrlShiftZoom')
     const { canvas } = canvasStore
