@@ -22,7 +22,6 @@ export const AGENT_TURN_COMPARE_PAIRS: InjectionKey<
   MaybeRefOrGetter<readonly ComparePair[]>
 > = Symbol('agentTurnComparePairs')
 
-// Concurrent mounts share a request. Only a known-stale verdict survives it.
 const staleInputs = new Set<string>()
 const pendingInputs = new Map<string, Promise<Blob | null>>()
 
@@ -31,8 +30,6 @@ async function readBefore(
   key: string
 ): Promise<Blob | null> {
   try {
-    // Render the bytes from this same response. A second request to the input
-    // path could serve a different image if it is overwritten in between.
     const response = await api.fetchApi(compareFileViewQuery(pair.before), {
       cache: 'no-store'
     })

@@ -77,7 +77,6 @@ test.describe(
       await expect(panel.getByRole('slider')).toHaveCount(1)
     })
 
-    // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/24952.
     test('keeps the visible comparison split when closing the zoomed inspector', async ({
       page
     }) => {

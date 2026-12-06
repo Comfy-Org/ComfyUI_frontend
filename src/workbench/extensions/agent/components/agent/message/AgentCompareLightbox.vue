@@ -104,8 +104,6 @@ function moveDivider(percent: number): void {
   )
 }
 
-// Preserve the image fraction currently visible under the fixed viewport divider
-// so returning to the tile shows the same split.
 watch([view, natural, viewport], () => {
   if (
     !open.value ||
