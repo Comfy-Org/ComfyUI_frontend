@@ -346,6 +346,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function markErrorReportMissing(chipId: string): void {
     chipsMissingReport.add(chipId)
   }
+  const errorReportAttached = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      attachments.value.some(
+        (attachment) => attachment.errorReportChipId === errorChipId.value
+      )
+  )
   // Set by the affordance that supplied the text; read once at submission and
   // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
@@ -1653,6 +1660,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     errorChipId,
     errorContext,
     errorReportMissing,
+    errorReportAttached,
     markErrorReportMissing,
     insertionPoint,
     gateHold,
