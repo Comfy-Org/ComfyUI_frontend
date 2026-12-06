@@ -2,8 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import type { TelemetryEventName } from '@comfyorg/telemetry/types'
 
-import type { Baseline ,
-  loadRegistrySources} from './check-telemetry-events'
+import type { Baseline, loadRegistrySources } from './check-telemetry-events'
 import {
   checkEventName,
   checkRegistry,
