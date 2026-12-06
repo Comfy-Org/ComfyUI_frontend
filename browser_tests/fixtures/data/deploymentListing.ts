@@ -78,3 +78,36 @@ export const JUST_READY_COMPATIBLE: DeploymentCompatibility = {
     }
   ]
 }
+
+export const STOPPED_BUILD_DEPLOYMENT_ID = 'dep-stopped-build'
+
+export const STOPPED_BUILD_LISTING: WorkspaceDeploymentList = {
+  builds_visible: true,
+  pick_source: 'browser',
+  items: [
+    {
+      deployment_id: STOPPED_BUILD_DEPLOYMENT_ID,
+      deployment_name: 'production',
+      release_id: 'release-stopped-build',
+      build_id: 'build-stopped-build',
+      build_name: 'Stopped Pack Studio',
+      release_version: 1,
+      status: 'stopped',
+      can_start: true,
+      created_at: '2026-10-03T00:00:00Z'
+    }
+  ]
+}
+
+export const STOPPED_BUILD_RUNS_THE_PACK: DeploymentCompatibility = {
+  cloud: {
+    missing_node_types: ['TEST_MISSING_PACK_NODE_A', 'TEST_MISSING_PACK_NODE_B']
+  },
+  deployments: [
+    {
+      deployment_id: STOPPED_BUILD_DEPLOYMENT_ID,
+      missing_node_types: [],
+      unknown: false
+    }
+  ]
+}
