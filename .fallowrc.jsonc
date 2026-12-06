@@ -32,7 +32,7 @@
   },
 
   // Runtime entry points fallow cannot infer.
-  "entry": ["index.html", "src/main.ts"],
+  "entry": ["index.html", "src/main.ts", "src/platform/extApiEcs/index.ts"],
 
   // Keep tooling and test roots reachable without treating their imports as
   // production runtime dependencies.
@@ -131,6 +131,7 @@
     // Public extension API surface, deliberately exported for the 40+ custom-node
     // ecosystem (ADR-LAYOUT / ADR-ECS). No internal importer by design.
     { "file": "src/types/index.ts", "exports": ["*"] },
+    { "file": "src/platform/extApiEcs/index.ts", "exports": ["*"] },
     { "file": "src/lib/litegraph/src/litegraph.ts", "exports": ["*"] },
     { "file": "src/scripts/ui/menu/index.ts", "exports": ["*"] },
     {
