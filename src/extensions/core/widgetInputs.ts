@@ -136,6 +136,11 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
+  override onSerialize(serialisedNode: ISerialisedNode) {
+    ;(serialisedNode.properties ??= {}).valueLabel =
+      this.widgets?.[0]?.label ?? null
+  }
+
   override configure(serialisedNode: ISerialisedNode) {
     const type = serialisedNode.outputs?.[0]?.type
     super.configure(serialisedNode)
@@ -395,6 +400,9 @@ export class PrimitiveNode extends LGraphNode {
     oldHeight: number,
     recreating: boolean
   ) {
+    const valueLabel = this.properties.valueLabel
+    if (typeof valueLabel === 'string') widget.label = valueLabel
+
     widget.callback = useChainCallback(widget.callback, () => {
       this.applyToGraph()
     })

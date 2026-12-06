@@ -21,6 +21,7 @@ import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useLinkStore } from '@/stores/linkStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { renameWidget } from '@/utils/widgetUtil'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -110,6 +111,23 @@ describe('PrimitiveNode', () => {
     vi.mocked(app).configuringGraph = false
     primitive.onAfterGraphConfigured()
   }
+
+  it('restores a renamed primitive value label after saving and loading', () => {
+    const { primitive, target } = intFixture()
+    primitive.connect(0, target, 0)
+    expect(primitive.widgets?.[0]).toBeDefined()
+    renameWidget(primitive.widgets![0], primitive, 'Creativity level')
+    const saved = primitive.serialize()
+
+    const { primitive: restored, target: restoredTarget } = intFixture()
+    vi.mocked(app).configuringGraph = true
+    restored.connect(0, restoredTarget, 0)
+    restored.configure(saved)
+    vi.mocked(app).configuringGraph = false
+    restored.onAfterGraphConfigured()
+
+    expect(restored.widgets?.[0].label).toBe('Creativity level')
+  })
 
   it('keeps its serialized value when the target widget has a stale value', () => {
     const { primitive, target } = intFixture()
