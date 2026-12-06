@@ -8,6 +8,8 @@ The idle-callback scheduling in `src/base/common/async.ts` is based on [`async.t
 
 The collapse transition in `packages/design-system/src/components/transition/TransitionCollapse.vue` is adapted from [a Stack Overflow answer](https://stackoverflow.com/a/71426342/22392721), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+The UUIDv4 fallback in `src/utils/uuid.ts` is based on [a comment on jed's UUID gist](https://gist.github.com/jed/982883?permalink_comment_id=852670#gistcomment-852670).
+
 The node preview in `src/components/node/NodePreview.vue` is based on [ComfyUI-N-Sidebar](https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c683087a3e168db/app/js/functions/sb_fn.js#L149) by Nuked88.
 
 `src/scripts/ui/draggableList.ts` (from [drag-to-reorder](https://github.com/TahaSh/drag-to-reorder) by Taha Shashtari) and `src/utils/linkFixer.ts` (from [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) by Regis Gaughan, III) carry their MIT License notices in the file.

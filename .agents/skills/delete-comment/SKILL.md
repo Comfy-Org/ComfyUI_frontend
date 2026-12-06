@@ -15,7 +15,7 @@ that remain are counted in `oxlint-suppressions.json`; this procedure shrinks
 that baseline.
 
 One kind of comment is exempt instead of suppressed: JSDoc on an exported
-symbol in a file that ships in `@comfyorg/comfyui-frontend-types`. The rule
+symbol in a file reachable from the `@comfyorg/comfyui-frontend-types` entry. The rule
 derives the scope from the types build itself, so it needs no upkeep: exports
 of the files `src/types/index.ts` reaches under `tsconfig.types.json`, plus
 `declare global` and `declare module` blocks in other files that config
@@ -115,7 +115,7 @@ each comment that needs one.
 
 ```sh
 pnpm exec tsx scripts/comment-purge.ts delete <path>...
-git diff --name-only | xargs pnpm exec oxfmt --write
+git diff --name-only -- <path>... | xargs pnpm exec oxfmt --write
 pnpm exec oxlint --prune-suppressions
 ```
 
