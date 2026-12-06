@@ -2,6 +2,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import {
   expectedCanonicalPersistence,
   exportedProjection,
@@ -27,11 +28,11 @@ for (const vueNodesEnabled of [false, true]) {
       const savedPath = `workflows/${savedFilename}`
 
       test.afterEach(async ({ comfyPage }) => {
-        const status = await comfyPage.page.evaluate(async (workflowPath) => {
-          const response = await window.app!.api.deleteUserData(workflowPath)
-          return response.status
-        }, savedPath)
-        expect([204, 404]).toContain(status)
+        await new UserDataHelper(
+          comfyPage.request,
+          comfyPage.id,
+          comfyPage.apiUrl
+        ).delete(savedPath)
       })
 
       test('preserves exact nodes, links, groups, reroutes, and widget values', async ({
