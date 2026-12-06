@@ -19,9 +19,6 @@ let estimateState = ref<RunCostEstimateState>({ status: 'idle' })
 
 vi.mock(import('@comfyorg/telemetry'))
 
-const trackCostShown = () =>
-  vi.mocked(useTelemetry()!.trackAgentRunCostEstimateShown)
-
 vi.mock(
   import('@/workbench/extensions/agent/composables/useRunCostEstimate'),
   () => ({
@@ -212,8 +209,12 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     }
     await nextTick()
 
-    expect(trackCostShown()).toHaveBeenCalledOnce()
-    expect(trackCostShown()).toHaveBeenCalledWith({
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledWith({
       ask_id: 'ask-1',
       workflow_id: BOUND_WORKFLOW_ID,
       min_credits: 18.99,
@@ -229,7 +230,9 @@ describe('RunApprovalCard cost estimate telemetry', () => {
 
   it('reports once the estimate arrives after the card opens', async () => {
     renderCard({ status: 'idle' })
-    expect(trackCostShown()).not.toHaveBeenCalled()
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).not.toHaveBeenCalled()
 
     estimateState.value = {
       status: 'available',
@@ -237,7 +240,9 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     }
     await nextTick()
 
-    expect(trackCostShown()).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
   })
 
   it.for([
@@ -250,7 +255,9 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     'reports nothing when $label',
     ({ state }) => {
       renderCard(state)
-      expect(trackCostShown()).not.toHaveBeenCalled()
+      expect(
+        useTelemetry()!.trackAgentRunCostEstimateShown
+      ).not.toHaveBeenCalled()
     }
   )
 })
