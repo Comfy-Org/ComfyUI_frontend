@@ -45,6 +45,9 @@ export function useGPUResources() {
 
   const isRecreatingTextures = ref(false)
 
+  let isReadbackInFlight = false
+  let hasPendingMaskColorSync = false
+
   // ── Watchers ────────────────────────────────────────────────────────────────
 
   watch(
@@ -58,6 +61,18 @@ export function useGPUResources() {
       if (isSavingHistory.value) return
       await updateGPUFromCanvas()
       if (renderer && previewContext) renderer.clearPreview(previewContext)
+    }
+  )
+
+  watch(
+    () => store.maskColorSyncTrigger,
+    async () => {
+      if (isSavingHistory.value) return
+      if (isReadbackInFlight) {
+        hasPendingMaskColorSync = true
+        return
+      }
+      await syncGPUFromCanvas()
     }
   )
 
@@ -225,6 +240,11 @@ export function useGPUResources() {
       const message = error instanceof Error ? error.message : String(error)
       console.warn('Failed to initialize TypeGPU:', message)
     }
+  }
+
+  async function syncGPUFromCanvas(): Promise<void> {
+    await updateGPUFromCanvas()
+    if (renderer && previewContext) renderer.clearPreview(previewContext)
   }
 
   async function updateGPUFromCanvas(): Promise<void> {
@@ -449,14 +469,27 @@ export function useGPUResources() {
     )
     device.queue.submit([encoder.finish()])
 
-    await Promise.all([
-      readbackStagingMask!.mapAsync(GPUMapMode.READ),
-      readbackStagingRgb!.mapAsync(GPUMapMode.READ)
-    ])
+    isReadbackInFlight = true
+    try {
+      await Promise.all([
+        readbackStagingMask!.mapAsync(GPUMapMode.READ),
+        readbackStagingRgb!.mapAsync(GPUMapMode.READ)
+      ])
+    } finally {
+      isReadbackInFlight = false
+    }
 
     const maskDataArr = new Uint8ClampedArray(
       readbackStagingMask!.getMappedRange().slice(0)
     )
+    if (hasPendingMaskColorSync) {
+      const { r, g, b } = store.maskColor
+      for (let i = 0; i < maskDataArr.length; i += 4) {
+        maskDataArr[i] = r
+        maskDataArr[i + 1] = g
+        maskDataArr[i + 2] = b
+      }
+    }
     const rgbDataArr = new Uint8ClampedArray(
       readbackStagingRgb!.getMappedRange().slice(0)
     )
@@ -469,6 +502,11 @@ export function useGPUResources() {
     const { dx, dy, dw, dh } = clampDirtyRect(dirtyRect.value, width, height)
     store.maskCtx.putImageData(maskImageData, 0, 0, dx, dy, dw, dh)
     store.rgbCtx.putImageData(rgbImageData, 0, 0, dx, dy, dw, dh)
+
+    if (hasPendingMaskColorSync) {
+      hasPendingMaskColorSync = false
+      await syncGPUFromCanvas()
+    }
 
     return { maskData: maskImageData, rgbData: rgbImageData }
     /* c8 ignore stop */
