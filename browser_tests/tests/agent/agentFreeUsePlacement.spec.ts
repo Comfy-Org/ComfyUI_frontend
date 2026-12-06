@@ -1,6 +1,9 @@
 import { expect, mergeTests } from '@playwright/test'
 
-import type { BillingStatusResponse } from '@comfyorg/ingest-types'
+import type {
+  BillingBalanceResponse,
+  BillingStatusResponse
+} from '@comfyorg/ingest-types'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -60,6 +63,50 @@ test.describe(
           ({ event }) => event === 'app:agent_free_use_exposure'
         )
       ).toEqual([])
+    })
+
+    test('warns an owner before the free Agent allowance runs out and keeps dismissal through remount', async ({
+      page
+    }) => {
+      await bootAgentApp(page, true, {
+        billingStatus: billingStatus({
+          grantHeld: true,
+          agentHasFunds: false
+        }),
+        billingBalance: {
+          amount_micros: 0,
+          currency: 'usd',
+          scoped_balance_cents: { agent: 12 }
+        } satisfies BillingBalanceResponse
+      })
+      const agentPanel = new AgentPanel(page)
+
+      await agentPanel.open()
+
+      await expect(agentPanel.lowAllowanceNotice).toBeVisible()
+      await expect(agentPanel.lowAllowanceNotice).toContainText(
+        'Your free Agent allowance is almost used up.'
+      )
+      await expect(
+        agentPanel.lowAllowanceNotice.getByRole('button', {
+          name: 'Add credits'
+        })
+      ).toBeVisible()
+      await expect(
+        agentPanel.composerStack.getByRole('note', {
+          name: 'Free use notice'
+        })
+      ).toHaveCount(0)
+
+      await agentPanel.lowAllowanceNotice
+        .getByRole('button', { name: 'Dismiss' })
+        .click()
+      await expect(agentPanel.lowAllowanceNotice).toHaveCount(0)
+
+      await agentPanel.close()
+      await agentPanel.open()
+
+      await expect(agentPanel.lowAllowanceNotice).toHaveCount(0)
     })
   }
 )

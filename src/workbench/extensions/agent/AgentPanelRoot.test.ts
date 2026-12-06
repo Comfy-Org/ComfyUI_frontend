@@ -298,8 +298,11 @@ const paywallBilling = vi.hoisted(() => ({
   status: 'paid' as BillingStatus | null,
   isActive: true,
   subscriptionState: 'active' as SubscriptionState | null,
-  fetchStatus: vi.fn<() => Promise<void>>()
+  fetchStatus: vi.fn<() => Promise<void>>(),
+  fetchStatusFresh: vi.fn<() => Promise<boolean>>(),
+  fetchBalance: vi.fn<() => Promise<void>>()
 }))
+const paywallAgentScopedBalanceCents = ref<number | undefined>()
 const paywallHasFunds = ref<boolean | null>(false)
 const paywallAgentHasFunds = ref<boolean | undefined>()
 const paywallAgentScopedHasFunds = ref<boolean | undefined>()
@@ -455,7 +458,14 @@ beforeEach(() => {
       canAccessSubscriptionFeatures: computed(() => paywallBilling.isActive),
       isInitialized: computed(() => true),
       subscriptionState: computed(() => paywallBilling.subscriptionState),
-      fetchStatus: paywallBilling.fetchStatus
+      balance: computed(() =>
+        fromPartial({
+          agentScopedBalanceCents: paywallAgentScopedBalanceCents.value
+        })
+      ),
+      fetchStatus: paywallBilling.fetchStatus,
+      fetchStatusFresh: paywallBilling.fetchStatusFresh,
+      fetchBalance: paywallBilling.fetchBalance
     })
   )
   vi.mocked(useBillingCapabilities).mockReturnValue(
@@ -576,6 +586,9 @@ beforeEach(() => {
   paywallBilling.subscriptionState = 'active'
   paywallBilling.isActive = true
   paywallBilling.fetchStatus.mockReset().mockResolvedValue(undefined)
+  paywallBilling.fetchStatusFresh.mockReset().mockResolvedValue(true)
+  paywallBilling.fetchBalance.mockReset().mockResolvedValue(undefined)
+  paywallAgentScopedBalanceCents.value = undefined
   paywallHasFunds.value = false
   paywallAgentHasFunds.value = undefined
   paywallAgentScopedHasFunds.value = undefined
@@ -1743,6 +1756,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
         billingStatus: computed(() => 'paid'),
         isInitialized: computed(() => true),
         subscriptionState: computed(() => 'active' as const),
+        balance: computed(() => null),
         fetchStatus: vi.fn().mockResolvedValue(undefined)
       })
     )
@@ -2306,6 +2320,203 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
  * type again - got no upgrade path. These cases pin the surface that reads the
  * funds signal directly instead of waiting for a refusal to carry it.
  */
+describe('AgentPanelRoot low free allowance notice', () => {
+  const NOTICE = 'agent-low-allowance-notice'
+
+  function holdFreeAllowance(remainingCents: number | undefined): void {
+    paywallHasFunds.value = false
+    paywallAgentHasFunds.value = true
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallAgentScopedBalanceCents.value = remainingCents
+  }
+
+  it('warns when less than one typical turn of free allowance is left', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByTestId(NOTICE)).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNotice')
+    )
+  })
+
+  it('replaces the first-chat offer while the warning shows', async () => {
+    vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
+      fromPartial({ variant: ref('near-composer') })
+    )
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(
+      screen.queryByRole('note', { name: 'Free use notice' })
+    ).not.toBeInTheDocument()
+  })
+
+  it.for([
+    { label: 'plenty of allowance is left', cents: 60, sharedFunds: false },
+    {
+      label: 'the amount is not reported',
+      cents: undefined,
+      sharedFunds: false
+    },
+    { label: 'shared credits back the Agent', cents: 12, sharedFunds: true }
+  ])('stays hidden when $label', async ({ cents, sharedFunds }) => {
+    holdFreeAllowance(cents)
+    paywallHasFunds.value = sharedFunds
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('opens the credits flow from Add credits', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.addCredits')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('credits', {
+      source: 'agent_paywall'
+    })
+    expect(telemetry.trackAgentPaywallCtaClicked).toHaveBeenCalledWith({
+      cta: 'add_credits',
+      surface: 'low_allowance'
+    })
+  })
+
+  it('offers no top-up to a member who cannot pay', async () => {
+    paywallWorkspace.role = 'member'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    const notice = await screen.findByTestId(NOTICE)
+    expect(notice).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNoticeMember')
+    )
+    expect(
+      within(notice).queryByRole('button', { name: 'Add credits' })
+    ).toBeNull()
+  })
+
+  it('offers Subscribe to an owner who needs a plan', async () => {
+    paywallWorkspace.role = 'owner'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.subscribe')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('subscription', {
+      source: 'agent_paywall'
+    })
+  })
+
+  it('warns again after a replenished allowance runs low', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    paywallAgentScopedBalanceCents.value = 60
+    await nextTick()
+    paywallAgentScopedBalanceCents.value = 12
+
+    await screen.findByTestId(NOTICE)
+    expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
+  })
+
+  it('hides after Dismiss', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('does not return after the panel remounts once dismissed', async () => {
+    holdFreeAllowance(12)
+    const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    panel.unmount()
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('keeps both workspaces dismissed after a round trip', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    async function dismissNotice() {
+      const notice = await screen.findByTestId(NOTICE)
+      await userEvent.click(
+        within(notice).getByRole('button', { name: 'Dismiss' })
+      )
+    }
+
+    holdFreeAllowance(12)
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('reports one impression per workspace across remounts', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    holdFreeAllowance(12)
+
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(telemetry.trackAgentPaywallShown.mock.calls).toEqual([
+      [{ reason: 'no_funds', surface: 'low_allowance' }],
+      [{ reason: 'no_funds', surface: 'low_allowance' }]
+    ])
+  })
+})
+
 describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   const STANDING = 'agent-credits-exhausted-paywall'
 
@@ -2916,7 +3127,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     conversation.startTurn(turnId)
     await nextTick()
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2925,7 +3136,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
 
     await waitFor(() =>
-      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatusFresh).toHaveBeenCalledOnce()
     )
   })
 
@@ -2938,7 +3149,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const turnId = toTurnId('unknown-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2947,20 +3158,26 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
     await nextTick()
 
-    expect(paywallBilling.fetchStatus).not.toHaveBeenCalled()
+    expect(paywallBilling.fetchStatusFresh).not.toHaveBeenCalled()
   })
 
-  it('reports a rejected post-turn billing refresh', async () => {
+  it('reports a rejected post-turn status read and refreshes the balance', async () => {
     const refreshError = new Error('status unavailable')
     paywallHasFunds.value = true
-    paywallBilling.fetchStatus.mockRejectedValueOnce(refreshError)
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallBilling.fetchStatusFresh.mockImplementationOnce(async () => {
+      paywallAgentScopedHasFundsAuthoritative.value = false
+      throw refreshError
+    })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     activateThread()
     const conversation = useAgentConversationStore()
     const turnId = toTurnId('failed-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    await nextTick()
+    paywallBilling.fetchBalance.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2974,6 +3191,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
         errorType: 'error_refreshing_agent_billing_status'
       })
     )
+    expect(paywallBilling.fetchBalance).toHaveBeenCalledWith({ fresh: true })
   })
 })
 
