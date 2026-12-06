@@ -58,17 +58,17 @@ const secureContext = window.isSecureContext ?? true
 const sessionFailed = computed(
   () => state.value.step === 'signedIn' && state.value.mintFailed === true
 )
-const sessionOnly = computed(
+const refusedOnSharedSession = computed(
   () => sessionFailed.value && identityStatus.value !== 'ready'
 )
 
 const form = computed(() => {
-  if (sessionOnly.value) return undefined
+  if (refusedOnSharedSession.value) return undefined
   return showEmailForm.value ? 'email' : 'social'
 })
 
 const noticeKey = computed(() => {
-  if (sessionOnly.value) return undefined
+  if (refusedOnSharedSession.value) return undefined
   if (identityStatus.value === 'unavailable') return 'auth.signIn.unavailable'
   return secureContext ? undefined : 'auth.signIn.insecureContextWarning'
 })

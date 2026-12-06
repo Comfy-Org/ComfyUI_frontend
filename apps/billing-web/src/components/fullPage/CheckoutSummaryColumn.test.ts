@@ -248,7 +248,7 @@ describe('CheckoutSummaryColumn server-reported rows', () => {
     ).toEqual(['Promo code', 'First year', 'Total due today'])
   })
 
-  it('divides a Subtotal off the money rows, then lists the discount and last the account balance', () => {
+  it('divides a Subtotal off the money rows, then lists the discount and last the account balance, which comes off the final amount', () => {
     renderColumn({
       ...UPGRADE,
       subtotal: '$32.50',

@@ -296,7 +296,10 @@ describe('billingOperationStore', () => {
       const store = await pollPhase('awaiting_invoice_payment', 'topup')
 
       await vi.waitFor(() =>
-        expect(store.topupActionOperation).toMatchObject({
+        expect(
+          store.topupActionOperation,
+          'nothing else tells the dialog this top-up is blocked on the customer'
+        ).toMatchObject({
           opId: 'op-phase',
           phase: 'awaiting_invoice_payment',
           actionUrl: null
@@ -870,7 +873,10 @@ describe('billingOperationStore', () => {
         void store.startOperation('op-1', 'subscription')
         await vi.advanceTimersByTimeAsync(5 * 60_000 + 8001)
 
-        expect(getActiveCheckoutJourney()?.billing_op_id).toBe('op-1')
+        expect(
+          getActiveCheckoutJourney()?.billing_op_id,
+          'only success ends a journey; a retry stays on the same one'
+        ).toBe('op-1')
       }
     )
 
@@ -1201,7 +1207,8 @@ describe('billingOperationStore', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(
-        useTelemetry()?.trackMonthlySubscriptionSucceeded
+        useTelemetry()?.trackMonthlySubscriptionSucceeded,
+        'a downgrade is churn, and this event drives a GA4 subscription-conversion goal'
       ).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({ operation: 'downgrade_to_personal' })
@@ -1295,7 +1302,7 @@ describe('billingOperationStore', () => {
     })
 
     it.for(['subscription', 'topup', 'cancel'] as const)(
-      'fires billing.operation.succeeded for a %s operation',
+      'fires billing.operation.succeeded for a %s operation, as failed and timeout do, so no type reads a 0% success ratio',
       async (type) => {
         vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
           id: 'op-1',
@@ -1390,7 +1397,9 @@ describe('billingOperationStore', () => {
         })
 
       const store = useBillingOperationStore()
-      const attemptStartedAt = Date.now() - 300
+      const startedEventLeadBeforeStartOperationMs = 300
+      const attemptStartedAt =
+        Date.now() - startedEventLeadBeforeStartOperationMs
       void store.startOperation('op-1', 'topup', { attemptStartedAt })
 
       await vi.advanceTimersByTimeAsync(0)
@@ -1402,7 +1411,10 @@ describe('billingOperationStore', () => {
         .find(
           (event) => event.operation === 'topup' && event.stage === 'succeeded'
         )
-      expect(successEvent?.duration_ms).toBeGreaterThanOrEqual(1800)
+      expect(
+        successEvent?.duration_ms,
+        'about 1500ms of polling plus the 300ms between the started event and startOperation'
+      ).toBeGreaterThanOrEqual(1800)
     })
 
     it('removes the received toast when operation succeeds', async () => {
@@ -1693,7 +1705,10 @@ describe('billingOperationStore', () => {
 
       await vi.advanceTimersByTimeAsync(0)
 
-      expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
+      expect(
+        useTelemetry()?.trackBillingEvent,
+        'a replaced downgrade is not an unexplained failure in either event stream'
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'operation',
           stage: 'failed',
@@ -2421,13 +2436,16 @@ describe('billingOperationStore', () => {
 
       await vi.advanceTimersByTimeAsync(4 * 60 * 60_000)
 
-      expect(store.topupActionOperation?.actionUrl).toBe(actionUrl)
+      expect(
+        store.topupActionOperation?.actionUrl,
+        'expiring under the short top-up budget would take away the only way to finish'
+      ).toBe(actionUrl)
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
         expect.objectContaining({ stage: 'timeout' })
       )
     })
 
-    it('keeps a top-up parked on its invoice pending without an action URL', async () => {
+    it('keeps a top-up parked on its invoice pending without an action URL, which only billing managers are served', async () => {
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         id: 'op-topup',
         status: 'pending',
@@ -2782,7 +2800,10 @@ describe('billingOperationStore', () => {
 
       await vi.advanceTimersByTimeAsync(30_000)
 
-      expect(useToast().toasts).toEqual([
+      expect(
+        useToast().toasts,
+        'the verification action is gone, so the prompt pointing at it goes too'
+      ).toEqual([
         expect.objectContaining({
           kind: 'loading',
           title: 'billingOperation.subscriptionProcessing'
@@ -2869,7 +2890,10 @@ describe('billingOperationStore', () => {
       })
       await vi.advanceTimersByTimeAsync(0)
 
-      expect(store.topupActionOperation).toMatchObject({
+      expect(
+        store.topupActionOperation,
+        'the slow first read is why the short budget elapsed, so it must not be discarded with the link'
+      ).toMatchObject({
         opId: 'op-topup',
         status: 'pending',
         phase: 'awaiting_invoice_payment',

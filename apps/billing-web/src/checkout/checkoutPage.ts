@@ -340,8 +340,13 @@ function notSoldOn(
   page: Extract<CheckoutPage, { kind: 'resolving' }>,
   event: Extract<CheckoutPageEvent, { type: 'notAllowed' }>
 ): CheckoutPage {
-  if (page.settled !== undefined)
-    return { kind: 'terminal', operation: page.settled, attribution: 'settled' }
+  const successThisTabSaw = page.settled
+  if (successThisTabSaw !== undefined)
+    return {
+      kind: 'terminal',
+      operation: successThisTabSaw,
+      attribution: 'settled'
+    }
   return event.server === undefined
     ? { kind: 'refused', reason: 'unspecified' }
     : { kind: 'refused', server: event.server }

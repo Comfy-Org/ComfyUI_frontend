@@ -13,7 +13,7 @@ const PORTAL_TAB_BLOCKED: BillingTelemetryFailure = {
   error_code: 'payment_popup_blocked'
 }
 
-let stopWatchingForReturn: (() => void) | undefined
+let stopWatchingLatestPortalTripForReturn: (() => void) | undefined
 
 export function createBillingPortalReporter(
   telemetry: TelemetryDispatcher | null,
@@ -45,7 +45,7 @@ export function createBillingPortalReporter(
         target,
         ...client(billingClient)
       })
-      stopWatchingForReturn?.()
+      stopWatchingLatestPortalTripForReturn?.()
       const stopWatching = registerRefreshOnReturn(async () => {
         stopWatching()
         telemetry?.trackBillingEvent({
@@ -56,7 +56,7 @@ export function createBillingPortalReporter(
           ...client(billingClient)
         })
       })
-      stopWatchingForReturn = stopWatching
+      stopWatchingLatestPortalTripForReturn = stopWatching
     },
     blocked(billingClient?: BillingClient) {
       failed(PORTAL_TAB_BLOCKED, billingClient)

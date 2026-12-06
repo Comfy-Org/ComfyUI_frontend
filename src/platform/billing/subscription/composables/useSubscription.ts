@@ -679,9 +679,12 @@ function useSubscriptionInternal() {
         workspaceStore.activeWorkspaceId,
         awaitingSessionWorkspace.value
       ] as const,
-    ([ownerId, workspaceId], [, , wasAwaitingWorkspace]) => {
+    (
+      [ownerId, workspaceId],
+      [, , bootstrapWatcherReadsThisFirstSessionWorkspace]
+    ) => {
       observeStatusScope(ownerId ?? null, workspaceId)
-      if (wasAwaitingWorkspace) return
+      if (bootstrapWatcherReadsThisFirstSessionWorkspace) return
       if (
         workspaceId &&
         hasPendingSubscriptionCheckoutAttempt() &&

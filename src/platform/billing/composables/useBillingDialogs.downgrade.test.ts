@@ -280,7 +280,10 @@ describe('showDowngradeToPersonalDialog', () => {
     ).mock.calls[0]
     assert(args.props)
     assert(typeof args.props.onConfirm === 'function')
-    expect(args.props.requiresReactivation).toBe(false)
+    expect(
+      args.props.requiresReactivation,
+      'not cancelled at open time; the subscription is cancelled before confirm, which the fresh preview in downgradeToPersonal catches'
+    ).toBe(false)
     expect(args.props.chargeCents).toBe(0)
 
     await expect(
