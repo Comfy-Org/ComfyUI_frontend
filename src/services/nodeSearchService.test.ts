@@ -279,6 +279,7 @@ describe('node search curation', () => {
   const names = (nodes: ComfyNodeDefImpl[]) => nodes.map((n) => n.name)
 
   it('ranks the exact match first without curation', () => {
+    useNodeSearchCurationStore().setCuration({})
     const service = new NodeSearchService(createDefs())
 
     expect(names(service.searchNode('openai gpt image'))).toEqual([

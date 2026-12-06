@@ -1,7 +1,8 @@
-import axios from 'axios'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { z } from 'zod'
+
+import shippedCuration from './nodeSearchCuration.json' with { type: 'json' }
 
 const MAX_TIER_SHIFT = 3
 
@@ -24,8 +25,6 @@ const zNodeSearchCuration = z.object({
     .default([])
 })
 
-type NodeSearchCuration = z.infer<typeof zNodeSearchCuration>
-
 function normalizeQuery(query: string): string {
   return query.trim().toLocaleLowerCase().replace(/\s+/g, ' ')
 }
@@ -33,40 +32,19 @@ function normalizeQuery(query: string): string {
 export const useNodeSearchCurationStore = defineStore(
   'nodeSearchCuration',
   () => {
-    const curation = ref<NodeSearchCuration>({ nodes: {}, pins: [] })
-    const isLoaded = ref(false)
-    let loadRequested = false
+    const curation = ref(zNodeSearchCuration.parse(shippedCuration))
 
     function setCuration(raw: unknown) {
       curation.value = zNodeSearchCuration.parse(raw)
-      loadRequested = true
-    }
-
-    async function loadNodeSearchCuration() {
-      if (isLoaded.value) return
-      loadRequested = true
-      try {
-        const response = await axios.get('assets/node-search-curation.json')
-        setCuration(response.data)
-        isLoaded.value = true
-      } catch (error) {
-        console.error('Error loading node search curation:', error)
-      }
-    }
-
-    function requestLoad() {
-      if (!loadRequested) void loadNodeSearchCuration()
     }
 
     function getTierShift(nodeName: string): number {
-      requestLoad()
       return Object.hasOwn(curation.value.nodes, nodeName)
         ? curation.value.nodes[nodeName].tierShift
         : 0
     }
 
     function getPinnedNodeNames(query: string): string[] {
-      requestLoad()
       const normalized = normalizeQuery(query)
       if (!normalized) return []
       return curation.value.pins
@@ -74,12 +52,6 @@ export const useNodeSearchCurationStore = defineStore(
         .flatMap((pin) => pin.nodes)
     }
 
-    return {
-      isLoaded,
-      setCuration,
-      loadNodeSearchCuration,
-      getTierShift,
-      getPinnedNodeNames
-    }
+    return { setCuration, getTierShift, getPinnedNodeNames }
   }
 )
