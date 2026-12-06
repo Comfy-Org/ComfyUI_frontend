@@ -8,7 +8,7 @@ Accepted
 
 ## Decision
 
-Group nodes predate subgraphs and are deprecated. Workflows that still contain them are converted to subgraphs on load: the group-node migration (`extensions/core/groupNode.ts`) synthesizes temporary group-node types, unpacks them, and repackages the contents as subgraphs. A group node whose expansion is refused (a member type cannot be created) or throws stays a group node, and a refused member type is reported as missing (`convertLoadedGroupNodes`). A failure after expansion, while sizing the members or packaging them as a subgraph (`completeGroupMigration`), removes the expanded members, and the group node, already removed by the expansion, is not restored. Group-node support exists only for this conversion, and no new group-node features are built.
+Group nodes predate subgraphs and are deprecated. Workflows that still contain them are converted to subgraphs on load: the group-node migration (`extensions/core/groupNode.ts`) synthesizes temporary group-node types, unpacks them, and repackages the contents as subgraphs. A group node whose expansion is refused (a member type cannot be created) stays a group node and the type is reported as missing (`convertLoadedGroupNodes`). Any other failure is best effort: cleanup tries to remove the expanded members, and the group node may be lost. Group-node support exists only for this conversion, and no new group-node features are built.
 
 Some loss in the conversion is accepted. The one thing it may never do is shift values between widgets: every widget value must stay paired with its originating inner node. Bugs that corrupt values are fixed; lossy but value-preserving differences are accepted.
 
