@@ -32,13 +32,13 @@ describe('PackStatusMessage', () => {
     // happen to differ" is not the same claim as "these two states are
     // distinguishable to a user".
     expect(screen.getByRole('alert')).toHaveTextContent('Flagged')
-    expect(screen.getByRole('alert')).toHaveClass('bg-warning-background/15')
+    expect(screen.getByRole('alert')).toHaveClass('bg-warning/15')
 
     await rerender({ statusType: 'NodeVersionStatusBanned' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('Banned')
     expect(screen.getByRole('alert')).toHaveClass(
-      'bg-destructive-background/10'
+      'bg-destructive/10'
     )
   })
 
@@ -55,7 +55,7 @@ describe('PackStatusMessage', () => {
 
     expect(alert).toHaveTextContent('Flagged')
     expect(alert).not.toHaveTextContent('Conflicting')
-    expect(alert).toHaveClass('bg-warning-background/15')
+    expect(alert).toHaveClass('bg-warning/15')
   })
 
   it('still shows "conflicting" for a non-security status with issues', () => {
@@ -65,7 +65,7 @@ describe('PackStatusMessage', () => {
     const alert = screen.getByRole('alert')
 
     expect(alert).toHaveTextContent('Conflicting')
-    expect(alert).toHaveClass('bg-destructive-background/10')
+    expect(alert).toHaveClass('bg-destructive/10')
   })
 
   it('lets an import failure outrank every status', () => {
@@ -76,7 +76,7 @@ describe('PackStatusMessage', () => {
     })
     const alert = screen.getByRole('alert')
 
-    expect(alert).toHaveClass('bg-destructive-background/10')
+    expect(alert).toHaveClass('bg-destructive/10')
     expect(alert).not.toHaveTextContent('Banned')
   })
 })

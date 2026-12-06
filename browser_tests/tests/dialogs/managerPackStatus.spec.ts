@@ -235,6 +235,6 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     // to read as an error rather than the warning flagged gets. This is the
     // half a text assertion cannot see, and the half that made the two states
     // indistinguishable on screen.
-    await expect(statusBadge).toHaveClass(/bg-destructive-background\/10/)
+    await expect(statusBadge).toHaveClass(/bg-destructive\/10/)
   })
 })
