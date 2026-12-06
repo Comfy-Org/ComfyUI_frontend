@@ -4694,7 +4694,7 @@
     "expand": "Expand",
     "close": "Close editor",
     "addVariable": "Add variable",
-    "newVariable": "Subject",
+    "newVariable": "Variable {number}",
     "insertAgain": "Insert again",
     "removeVariable": "Remove variable",
     "createVariable": "Create variable {name}",

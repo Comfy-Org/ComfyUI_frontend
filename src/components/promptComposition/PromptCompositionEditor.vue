@@ -125,24 +125,25 @@ function updateText(value: string | number | undefined) {
   draft.value = { ...draft.value, text: String(value ?? '') }
 }
 
-async function insert(variableId: string) {
-  if (readOnly) return
+function replaceSelection(token: string) {
   const element = textareaElement()
   if (!element) return
   const { start, end } = selection.value
-  const value = `[[${variableId}]]`
-  updateText(
-    draft.value.text.slice(0, start) + value + draft.value.text.slice(end)
-  )
-  await nextTick()
-  element.focus()
-  element.setSelectionRange(start + value.length, start + value.length)
+  element.setRangeText(token, start, end, 'end')
   rememberSelection()
+  return element.value
+}
+
+function insert(variableId: string) {
+  if (readOnly) return
+  const text = replaceSelection(`[[${variableId}]]`)
+  if (text === undefined) return
+  updateText(text)
+  textareaElement()?.focus()
 }
 
 async function addVariable() {
   if (readOnly) return
-  const { start, end } = selection.value
   const usedIds = new Set([
     ...draft.value.variables.map((variable) => variable.id),
     ...referencedIds.value
@@ -150,26 +151,23 @@ async function addVariable() {
   let number = 1
   while (usedIds.has(`variable_${number}`)) number++
   const variableId = `variable_${number}`
-  const token = `[[${variableId}]]`
+  const { start, end } = selection.value
+  const value = draft.value.text.slice(start, end)
+  const text = replaceSelection(`[[${variableId}]]`)
+  if (text === undefined) return
   draft.value = {
     ...draft.value,
-    text:
-      draft.value.text.slice(0, start) + token + draft.value.text.slice(end),
+    text,
     variables: [
       ...draft.value.variables,
       {
         id: variableId,
-        label: t('promptComposition.newVariable'),
-        value: draft.value.text.slice(start, end)
+        label: t('promptComposition.newVariable', { number }),
+        value
       }
     ]
   }
   await nextTick()
-  textareaElement()?.setSelectionRange(
-    start + token.length,
-    start + token.length
-  )
-  rememberSelection()
   variableEditor.value?.focusVariable(variableId)
 }
 

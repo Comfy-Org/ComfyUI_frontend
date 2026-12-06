@@ -55,6 +55,21 @@ describe('prompt composition references', () => {
   })
 })
 
+describe('prompt composition variables', () => {
+  it('numbers each added variable in its label and reference', async () => {
+    renderWidget('{"text":"","variables":[]}')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add variable' }))
+    await user.click(screen.getByRole('button', { name: 'Add variable' }))
+    expect(screen.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
+      '[[variable_1]][[variable_2]]'
+    )
+    expect(
+      screen.getByRole('textbox', { name: 'Variable 2 value' })
+    ).toBeVisible()
+  })
+})
+
 describe('prompt composition widget recovery', () => {
   it.for([
     { browser: 'Chromium and Firefox', event: { isComposing: true } },
@@ -97,9 +112,9 @@ describe('prompt composition widget recovery', () => {
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Add variable' }))
-    expect(screen.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
-      'portrait'
-    )
+    expect(
+      screen.getByRole('textbox', { name: 'Variable 1 value' })
+    ).toHaveValue('portrait')
   })
 
   it('keeps repair and redo available when modal undo restores invalid JSON', async () => {

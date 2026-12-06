@@ -195,7 +195,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await prompt.press('ControlOrMeta+a')
       await node.getByRole('button', { name: 'Add variable' }).click()
       await expect(
-        node.getByRole('textbox', { name: 'Subject value' })
+        node.getByRole('textbox', { name: 'Variable 1 value' })
       ).toHaveValue('A ceramic cup')
       await prompt.press('ControlOrMeta+z')
       await expect(prompt).toHaveValue('A ceramic cup')
@@ -209,7 +209,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     await test.step('Edit in Expand and return to the same node document', async () => {
       await node.getByRole('button', { name: 'Expand', exact: true }).click()
       await dialog
-        .getByRole('textbox', { name: 'Subject value' })
+        .getByRole('textbox', { name: 'Variable 1 value' })
         .fill('A cobalt teapot')
       await dialog.getByRole('button', { name: 'Resolved text' }).click()
       await expect(
@@ -219,7 +219,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       ).toBeVisible()
       await dialog.getByRole('button', { name: 'Close editor' }).click()
       await expect(
-        node.getByRole('textbox', { name: 'Subject value' })
+        node.getByRole('textbox', { name: 'Variable 1 value' })
       ).toHaveValue('A cobalt teapot')
     })
 
@@ -230,7 +230,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
       await expect(prompt).toHaveValue('[[variable_1]]')
       await expect(
-        node.getByRole('textbox', { name: 'Subject value' })
+        node.getByRole('textbox', { name: 'Variable 1 value' })
       ).toHaveValue('A cobalt teapot')
     })
   })
