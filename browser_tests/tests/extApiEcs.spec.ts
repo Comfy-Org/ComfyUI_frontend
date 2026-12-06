@@ -117,6 +117,7 @@ test.describe(
           storage: 0,
           commands: 0,
           actions: 0,
+          assetMetadataProviders: 0,
           menus: 0,
           completions: 0,
           keybindings: 0,
