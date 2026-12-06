@@ -57,6 +57,7 @@ export const TestIds = {
     errorOverlayDismiss: 'error-overlay-dismiss',
     errorOverlayMessages: 'error-overlay-messages',
     errorOverlayDownloadAll: 'error-overlay-download-all-models',
+    errorOverlayCustomBuild: 'error-overlay-custom-build',
     runtimeErrorPanel: 'runtime-error-panel',
     missingNodeCard: 'missing-node-card',
     missingNodePackExpand: 'missing-node-pack-expand',
