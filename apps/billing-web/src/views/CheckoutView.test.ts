@@ -304,10 +304,10 @@ describe('CheckoutView', () => {
     recordBillingEntry(parseBillingEntry(next))
     await fake.router.push(next)
     await waitFor(() =>
-      expect(fake.previewSubscribe).toHaveBeenCalledWith(
-        { planSlug: 'creator_annual' },
-        expect.anything()
-      )
+      expect(
+        fake.previewSubscribe,
+        'the router guard republishes the entry and the same route record reuses the view, which re-quotes'
+      ).toHaveBeenCalledWith({ planSlug: 'creator_annual' }, expect.anything())
     )
 
     reportConfirm('ctoken_1')
@@ -337,7 +337,10 @@ describe('CheckoutView', () => {
     await fake.router.push(next)
     await nextTick()
 
-    expect(fake.previewSubscribe).toHaveBeenCalledTimes(1)
+    expect(
+      fake.previewSubscribe,
+      'the operation still runs against creator_monthly, so the page does not price another plan'
+    ).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Creator Monthly')).toBeInTheDocument()
   })
 
@@ -1295,7 +1298,8 @@ describe('CheckoutView', () => {
       "We couldn't reach the billing service. Please try again."
     )
     expect(
-      screen.getByRole('button', { name: 'Pay and subscribe' })
+      screen.getByRole('button', { name: 'Pay and subscribe' }),
+      'a refused charge leaves the customer able to try again'
     ).toBeEnabled()
   })
 

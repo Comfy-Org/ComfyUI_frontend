@@ -2,14 +2,22 @@ import type { SubscribeInput } from '@comfyorg/account-core/billing'
 
 import type { SubscribeOptions } from '@comfyorg/billing-core'
 
+function absentWhenEmptyCredential(
+  credential: string | undefined
+): string | undefined {
+  return credential || undefined
+}
+
 export function subscribeInputFrom(
   planSlug: string,
   options: SubscribeOptions = {}
 ): SubscribeInput {
   return {
     plan_slug: planSlug,
-    confirmation_token: options.confirmationToken || undefined,
-    saved_payment_method_id: options.savedPaymentMethodId || undefined,
+    confirmation_token: absentWhenEmptyCredential(options.confirmationToken),
+    saved_payment_method_id: absentWhenEmptyCredential(
+      options.savedPaymentMethodId
+    ),
     promotion_code: options.promotionCode,
     quote_id: options.quoteId,
     quote_version: options.quoteVersion,

@@ -195,7 +195,8 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     expect(
       screen.queryByRole('button', {
         name: /subscription\.preview\.(subscribeToPlan|payAndSubscribe)/
-      })
+      }),
+      'the recovery prompt and the standard subscribe both emit addCreditCard, so showing both offers the same action twice'
     ).toBeNull()
   })
 

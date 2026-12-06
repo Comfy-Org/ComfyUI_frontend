@@ -7,7 +7,10 @@ import {
 } from '@/base/credits/comfyCredits'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 
-function formatBalance(maybeCents: number | undefined, locale: string): string {
+function formatMicrosFieldHoldingCents(
+  maybeCents: number | undefined,
+  locale: string
+): string {
   const cents = maybeCents ?? 0
   return formatCreditsFromCents({
     cents,
@@ -25,30 +28,41 @@ export function useSubscriptionCredits() {
 
   const totalCredits = computed(() => {
     const balance = toValue(billingContext.balance)
-    return formatBalance(balance?.amountMicros, locale.value)
+    return formatMicrosFieldHoldingCents(balance?.amountMicros, locale.value)
   })
 
   const monthlyBonusCredits = computed(() => {
     const balance = toValue(billingContext.balance)
-    return formatBalance(balance?.cloudCreditBalanceMicros, locale.value)
+    return formatMicrosFieldHoldingCents(
+      balance?.cloudCreditBalanceMicros,
+      locale.value
+    )
   })
 
   const prepaidCredits = computed(() => {
     const balance = toValue(billingContext.balance)
-    return formatBalance(balance?.prepaidBalanceMicros, locale.value)
+    return formatMicrosFieldHoldingCents(
+      balance?.prepaidBalanceMicros,
+      locale.value
+    )
   })
 
   const isLoadingBalance = computed(() => toValue(billingContext.isLoading))
 
-  const creditsFromMicros = (maybeCents: number | undefined): number =>
-    centsToCredits(maybeCents ?? 0)
+  const creditsFromMicrosFieldHoldingCents = (
+    maybeCents: number | undefined
+  ): number => centsToCredits(maybeCents ?? 0)
 
   const monthlyBonusCreditsValue = computed(() =>
-    creditsFromMicros(toValue(billingContext.balance)?.cloudCreditBalanceMicros)
+    creditsFromMicrosFieldHoldingCents(
+      toValue(billingContext.balance)?.cloudCreditBalanceMicros
+    )
   )
 
   const prepaidCreditsValue = computed(() =>
-    creditsFromMicros(toValue(billingContext.balance)?.prepaidBalanceMicros)
+    creditsFromMicrosFieldHoldingCents(
+      toValue(billingContext.balance)?.prepaidBalanceMicros
+    )
   )
 
   return {

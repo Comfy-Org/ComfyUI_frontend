@@ -380,12 +380,15 @@ describe('hosted billing entry routing', () => {
       path: `/v1/subscription?${ENTRY_QUERY}&workspace=ws/1`,
       message: "That link names a workspace we can't read."
     }
-  ])('explains $code in our own words', async ({ path, message }) => {
-    await arriveAt(path)
+  ])(
+    'explains $code in our own words, over whichever route the path matched',
+    async ({ path, message }) => {
+      await arriveAt(path)
 
-    expect(await screen.findByText(message)).toBeInTheDocument()
-    expect(useBillingEntry().entry.value).toBeUndefined()
-  })
+      expect(await screen.findByText(message)).toBeInTheDocument()
+      expect(useBillingEntry().entry.value).toBeUndefined()
+    }
+  )
 
   it('leaves an unrecognised path where it is instead of redirecting', async () => {
     const router = await arriveAt('/unknown-path')

@@ -242,7 +242,10 @@ describe('CreditSlider', () => {
 
     const thumb = screen.getByRole('slider')
     expect(thumb).toHaveAttribute('aria-valuemax', '1')
-    expect(thumb).toHaveAttribute('aria-valuenow', '1')
+    expect(
+      thumb,
+      'without a modelValue the $700 model default matches no stop, so the default index is selected'
+    ).toHaveAttribute('aria-valuenow', '1')
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$75')
     expect(
@@ -255,7 +258,10 @@ describe('CreditSlider', () => {
     const labels = within(screen.getByTestId('credit-slider-stops'))
     expect(labels.getByText('10.6K')).toBeInTheDocument()
     expect(labels.getByText('21.1K')).toBeInTheDocument()
-    expect(labels.queryByText('147.7K')).not.toBeInTheDocument()
+    expect(
+      labels.queryByText('147.7K'),
+      "only the prop's labels render, none of the DES-197 defaults"
+    ).not.toBeInTheDocument()
   })
 
   it('keeps every credit amount equal to usdToCredits(usd) (guards rate drift)', () => {

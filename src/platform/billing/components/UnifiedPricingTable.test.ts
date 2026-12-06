@@ -612,7 +612,10 @@ describe('UnifiedPricingTable team plan CTA', () => {
     const { emitted } = renderComponent({ initialPlanMode: 'team' })
 
     const cta = screen.getByRole('button', { name: 'Change plan' })
-    expect(cta).toBeEnabled()
+    expect(
+      cta,
+      'the subscription is monthly and the default view yearly; the same stop on the other cycle is a distinct plan'
+    ).toBeEnabled()
     await user.click(cta)
     const [teamPayload] = emitted().subscribeTeam[0] as [{ isChange: boolean }]
     expect(teamPayload).toMatchObject({ isChange: true })
@@ -910,7 +913,7 @@ describe('UnifiedPricingTable outside Cloud', () => {
   })
 })
 
-const TESTCLOUD_CATALOG: Plan[] = [
+const TESTCLOUD_CATALOG_2026_09_25: Plan[] = [
   apiPlan('STANDARD', 'MONTHLY', 1_991, 2_000),
   apiPlan('STANDARD', 'ANNUAL', 23_887, 19_200),
   apiPlan('CREATOR', 'MONTHLY', 3_508, 3_500),
@@ -928,15 +931,17 @@ const CATALOG_GRANTS: Record<string, number> = {
   'pro-monthly': 20_000
 }
 
-const TESTCLOUD_CATALOG_WITH_GRANTS: Plan[] = TESTCLOUD_CATALOG.map((plan) => ({
-  ...plan,
-  credits: CATALOG_GRANTS[plan.slug]
-}))
+const TESTCLOUD_CATALOG_WITH_GRANTS: Plan[] = TESTCLOUD_CATALOG_2026_09_25.map(
+  (plan) => ({
+    ...plan,
+    credits: CATALOG_GRANTS[plan.slug]
+  })
+)
 
 const CATALOG_CARDS = [
   {
     source: 'the tier fallback',
-    plans: TESTCLOUD_CATALOG,
+    plans: TESTCLOUD_CATALOG_2026_09_25,
     cycle: 'yearly',
     credits: ['50,400', '88,800', '253,200'],
     videos: ['4,560', '8,040', '22,980'],
@@ -945,7 +950,7 @@ const CATALOG_CARDS = [
   },
   {
     source: 'the tier fallback',
-    plans: TESTCLOUD_CATALOG,
+    plans: TESTCLOUD_CATALOG_2026_09_25,
     cycle: 'monthly',
     credits: ['4,200', '7,400', '21,100'],
     videos: ['380', '670', '1,915'],
