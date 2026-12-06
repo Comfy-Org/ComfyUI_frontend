@@ -7,9 +7,14 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 - `coverage-slack-notify.ts` and `readE2eSnapshot` treat a merge with a lost shard, or with missing or unreadable metadata, as incomplete and never compare it with a whole one; this is the publication-side guard behind the package job's rejection of incomplete artifact sets (ADR-TESTING-E2E-0027).
 - Baselines must prove completeness too: a legacy baseline without metadata is withheld for one run and then replaced by the new artifact. Only whole merges become baselines, so a baseline may be several merges back and the report names the span.
 - `orderE2eCoverage` does not publish E2E coverage under a PR when the measuring run came from a commit this one does not contain, because E2E coverage is whichever run last finished on main. Runs finish out of order, so the baseline is withheld rather than moved backwards.
-- `orderE2eCoverage` reports a failed ancestry comparison as unavailable, not as an ancestry result. An identified baseline is never replaced by a measurement without a sha; a sha-less legacy baseline stays replaceable.
+- `Compare(base, head)` returns GitHub's compare status, so `ahead` means `base` is an ancestor of `head`, and a failed comparison is `unknown`. `orderE2eCoverage` reports `unknown` as unavailable, not as an ancestry result. An identified baseline is never replaced by a measurement without a sha; a sha-less legacy baseline stays replaceable.
+- `fetchGitHubJson` refuses to run without `GH_TOKEN` or `GITHUB_TOKEN`, because an unauthenticated read of a private repository answers 404, which the ancestor walk would read as a missing commit and step one further back.
 - `resolveUnitBaseline` follows first parents to the nearest measured ancestor, because merge-queue batches run only the batch head, a parent's run may be in flight, and failed shards upload nothing.
 - `resolveUnitBaseline` trusts only runs that reached a verdict, since a cancelled run's `always()` upload may hold a half-merged report. `liveArtifactNamesOf` skips expired artifacts, which the listing endpoint still returns.
+- `History.unitRunsFor` lists `CI: Tests Unit` push runs for a sha newest first, and a run's `conclusion` is null while in flight; a walk that gives up reports the oldest commit it rejected in `lastChecked`, or null at a root commit.
+- `coverage-slack-notify.yaml` also reports merges whose unit run failed, because the coverage floors are checked in the step that merges the shard reports; reporting only successful runs skipped exactly those regressions and let the next delta subtract them out.
+- `ci-tests-unit.yaml` gives every push to `main` its own concurrency group keyed by sha, because a shared group let one merge cancel the run measuring the merge before it.
+- `coverage-metadata.ts` doubles as a CLI so the notify workflow gates its E2E baseline on the reporter's own parser; it prints exactly `true` or `false`, and `false` for anything it cannot read as a whole merge.
 - Unit shard artifacts are retained longer than one day so a later "re-run failed jobs" still finds them; one-day retention broke `test-report`.
 - Some merges therefore produce no E2E or unit delta in Slack, and a reported delta may span several merges and says so.
 
@@ -28,6 +33,10 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 - The workflow's install loop and the specs both read the shard's slice from `loadManifest()`; the workflow never re-derives the stripe.
 - Quarantine removes a pack from coverage, so every source failure is rechecked against the live world and a fixed entry fails the run (see the test-support notes).
 - Hardware exclusions cannot be rechecked on the CPU runner; they stay listed in every Actions summary with the GPU work needed to restore them.
+
+## Custom-node detection proof (`custom-node-proof.ts`)
+
+- The detection proof switch (`__COMFY_CUSTOM_NODE_DETECTION_PROOF_TIER__`) is checked for leaks only under `src/`, so tests and scripts may contain the literal.
 
 ## CRDT skew alarm
 
@@ -89,6 +98,15 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 - Fix subjects include bare `Fix …` leads with no colon; git is called with `execFileSync` because ref names may contain shell metacharacters.
 - A branch version ahead of its newest tag is a pending bump needing recovery, not a new dispatch; dispatch fails closed when either value is unreadable, and `resolveTargetVersion` applies the same rule.
 - The stranded pinned line is emitted so CI can cut the patch.
+- `justPublishedTag` comes from `RELEASE_TAG`, the tag whose GitHub release triggered the run, and is null on the daily cron; when it equals the line's latest tag, PyPI publishing is still in flight, so the lag is not yet a failure and the daily run re-checks it.
+
+## ComfyUI release target (`resolve-comfyui-release.ts`)
+
+- `TARGET_BRANCH` (`core/<major>.<minor>`) overrides every other selection. Otherwise `RELEASE_TYPE=patch` targets the pinned minor (a hotfix of the production version), and `minor`, the default weekly cadence, targets the next minor branch and falls back to the pinned minor when that branch does not exist.
+
+## SDK release plan (`scripts/sdk-release-plan.ts`)
+
+- `ingest-types` is bumped by patch while the hand-written SDK packages stay on `1.0.0-alpha.N` prereleases, as ADR-RELEASES-PACKAGES-0033 requires.
 
 ## Slack changelog
 

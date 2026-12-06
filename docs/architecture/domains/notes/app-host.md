@@ -15,6 +15,10 @@ Constraints that code in the `app-host` domain must keep. Edit this file with th
 - The execution progress watcher in `GraphCanvas` has no `deep: true` because `nodeLocationProgressStates` returns a new record on every progress event; it also depends on `currentGraph`, so stale progress bars clear when navigating back to the root graph.
 - The Desktop task-completion watcher in `GraphView` has no `deep: true` because `queueStore.tasks` is a new array on every change and `TaskItemImpl` instances are replaced, never mutated; a producer that starts mutating in place breaks it silently.
 
+## Desktop window
+
+- `navigator.windowControlsOverlay` is a non-standard WICG API that Electron always provides and Firefox and older browsers leave undefined; its `visible` is true when the Desktop window uses the custom window style (`isNativeWindow`).
+
 ## Router
 
 - Unknown paths redirect to root and the auth guard routes from there. The reported error message is static so all unmatched paths group into one issue; the path rides along as context, truncated because it is attacker-supplied, but not redacted, because routes are static literals and secrets travel in the excluded query string.

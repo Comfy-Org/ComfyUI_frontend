@@ -9,7 +9,9 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - The Vitest config throws if the agent panel root directory moves, so the agent coverage bucket cannot silently match zero files.
 - `TZ` is pinned to UTC, as in CI, so date assertions do not depend on the contributor's timezone.
 - `vitest.setup.ts` sets `__USE_PROD_CONFIG__` to false, so build-time fallbacks that switch on it resolve to their staging values in unit tests (for example the staging Turnstile sitekey).
-- `vitest.setup.ts` stubs `Path2D`, which happy-dom does not implement, with the spied `StubPath2D`.
+- `vitest.setup.ts` stubs `Path2D`, which happy-dom does not implement, with the spied `StubPath2D`, and stubs `globalThis.Worker` for `extendable-media-recorder`, which the audio upload extension imports.
+- The root Vitest config sets `mockReset: true`, which also clears mock implementations between tests, so a suite that needs a mock's return value re-attaches it in `beforeEach`.
+- A test that sets an environment variable restores an originally unset one with `delete`, because assigning `undefined` to `process.env` stores the string `'undefined'`.
 - Vitest fixtures must destructure their first argument, so a fixture with no dependencies (the shared `pinia` fixture in `src/testing/pinia.ts`) takes `{}` under an `eslint/no-empty-pattern` suppression.
 
 ## Unit network guard
@@ -78,6 +80,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 ## Clean-room extension fixtures
 
 - Extension compatibility fixtures such as `rgthreeLifecycleCompatFixture` are clean-room models built from the extension's observable public behaviour and contain no copied extension code, so they carry no third-party licence obligations; reviewers reject fixtures that copy extension source.
+- The devtools `ComparerWidget` (`tools/devtools/web/comparerWidget.js`) models rgthree-comfy's image comparer widget.
 
 ## Storybook snapshots
 
@@ -228,6 +231,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 
 ## Agent conversation recorder (`scripts/agentConversation*.ts`)
 
+- `scripts/agentConversationAssemble.ts` is the pure half: the boundary schemas and every gate a recording must clear, with no network, socket or disk access; the capture scripts do the I/O.
 - psql returns a JSON column as an object, a string or NULL, so `zJsonColumn` accepts all three.
 - `appliedOps` reads the CRDT-on op echo or the CRDT-off ack summary and ignores bare count keys, because read tools also return them; the wire envelope is stripped and the replay mints its own.
 - `checkTurnAgreement` requires exactly one terminal frame and one parent audit row per tool call, matching on tool and outcome as well as id, because set equality would hide a duplicated frame or row; `buildResponse` relies on these checks and does not repeat them.
@@ -311,7 +315,9 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `checks/devServer.ts` (`fsProbeUrl`) requests our own `index.html` through `/@fs`, because Vite answers 403 for paths outside its root, so success proves the port serves this checkout.
 - The check and the recorder share `devServerUrl()` so a passing check cannot point somewhere the recording does not.
 - `checks/engines.ts` (`satisfies`) treats unparseable engine ranges as satisfied; guessing wrong is worse than deferring.
-- `checks/models.ts` warns when there are no checkpoints, because the Missing Models dialog then covers the canvas and every recorded click fails.
+- `checks/models.ts` warns when there are no checkpoints, because the Missing Models dialog then covers the canvas and every recorded click fails; it passes as optional when its request fails, because the backend check already reports an unreachable server.
+- `AGENT_CLI_ADAPTERS` is listed in preference order, and `detectAgentClis` keeps that order when more than one CLI is installed.
+- `hasAccessServiceToken` reads the same `DEV_SERVER_CF_ACCESS_CLIENT_ID` and `DEV_SERVER_CF_ACCESS_CLIENT_SECRET` pair as the dev-server proxy in `build/cloudflareAccess.ts`, so the two change together.
 - `checks/playwright.ts` resolves the browser executable path directly because `playwright install --dry-run` always exits 0.
 - `cli/run.ts` spawns through a shell on Windows, because `pnpm` is `pnpm.cmd` and Node ≥ 18.20 refuses to spawn a `.cmd` without one; POSIX keeps direct exec. With a shell Node does not quote arguments, so `quoteForCmd` quotes spaces and cmd.exe metacharacters.
 - `devserver/manager.ts` starts Vite with `--port` and `--strictPort` and no bare `--` (Vite ignores everything after it), because unpinned Vite walks upward from 5173 and the recorder would never probe the server it started.

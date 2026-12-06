@@ -7,8 +7,10 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 - The build reads `FRONTEND_COMMIT_HASH` first, then `git rev-parse HEAD`, then `unknown`; the variable exists for builds without `.git`, such as Docker containers.
 - `ASSET_CACHE_BUST` (`assetCacheBustNames`) inserts its value into every asset name, because content hashes do not change for byte-identical vendor chunks and a 404 pinned by a CDN or browser survives redeploys; only ever increment it, since clearing it restores the poisoned names, and bumping it invalidates every cached asset for every user.
 - The HTML entry does not preload `vendor-three`, `vendor-xterm`, `vendor-tiptap`, `vendor-chart` and `vendor-yjs`; they load when their feature is used, and dynamic imports are not filtered.
+- `IS_NIGHTLY` marks a nightly build, which comes from `main`; RC and stable builds come from `core/*`. The release workflows derive it from the branch, and it can be set by hand to test.
 - In `scripts/qa-desktop-frontend.ts`, Desktop 2.0 local installs run the `frontend-dist` (localhost) artifact and `frontend-dist-desktop` is the Desktop v1 distribution.
 - Non-production CI builds call the staging API but the testcloud Cloud API, so testing against one environment needs its own local build (`QaEnv`).
+- `pnpm qa:desktop-frontend` needs the GitHub CLI. `use <pr|branch>` points a Desktop local install at that commit's CI build, or with `--env staging|testcloud` builds the commit locally for that backend and points the install's API there; `reset` drops the override, `list` prints the installs, `id` prints the installation id, and `--dev` targets a Desktop dev build (`comfyui-desktop-2`).
 
 ## Dev server proxy credentials
 
@@ -16,6 +18,7 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 - Token-bearing routes reject a request whose `Origin` is foreign, or whose `Sec-Fetch-Site` is not same-origin when the browser omits `Origin`, because a foreign page's CORS-simple request (such as `POST /api/interrupt`) still reaches the backend with the token attached.
 - A request with neither `Origin` nor `Sec-Fetch-Site` is not from a browser page and is allowed, so curl and scripts can still use the token-bearing proxy.
 - `rejectForeignCaller` writes the 403 and reason itself, because Vite turns a `false` bypass result into a bare 404.
+- The dev server answers `/api/extensions` with an empty list, because the extension modules the backend lists are not served by Vite.
 - `bypass` is a single slot, so a token-bearing route that owns its own `bypass` must call the guard explicitly.
 - A cross-origin `/ws` upgrade is rejected whenever credentials are attached (`authenticatedWsGuard`), because browsers do not apply the same-origin policy to WebSocket handshakes; an unconfigured checkout's `/ws` is unchanged.
 - The agent proxy (`build/devAgentConfig.ts`) adds the local agent session token, so only the dev server's own pages may use it, by the same `Origin`/`Sec-Fetch-Site` rule.
@@ -52,6 +55,7 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 ## knip and lint-staged
 
 - `knip.config.ts` lists `xcode-select` as an optional host tool the recorder probes for and degrades without.
+- knip ignores `tools/devtools/web/**`, because ComfyUI loads that directory as the devtools custom node's `WEB_DIRECTORY`, so most of its files have no importer.
 - knip ignores `packages/comfyui-api-types/src/generated/**` because openapi-ts emits request/response wrappers and a barrel even for the single admitted operation; `packages/comfyui-api-types/src/index.ts` re-exports what is consumed.
 - lint-staged calls the config once per concurrent chunk in one process, so `repoWide` claims each fixed-scope command once and only the first matching chunk runs it.
 - `skipCanonicalClasses` turns `enforce-canonical-classes` off locally because it costs a ~4.5 s Tailwind warm-up per ESLint process; the CI lint job runs it with `--fix` and commits the result, so canonical-class fixes arrive from CI.
@@ -63,6 +67,7 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 - Plugin tests (`comfyIngestTypes.test.ts`, `comfyPageSetup.test.ts`) run oxlint's Node entry directly, because the `.bin` shim is a `.cmd` on Windows and cannot be spawned bare.
 - Plugin test probes are written into trees `pnpm lint` really lints and checked through the repo's `.oxlintrc.json`, so a scoping or severity regression fails the test.
 - Plugin tests pin `--format`, because oxlint picks its renderer from the environment (compact for agent CLIs, graphical in CI).
+- Plugin tests count only diagnostics that carry a `code`, because oxlint's suppressions-file summary diagnostic ("new violations not covered…") has none.
 - `browser_tests` has its own overrides block whose `jsPlugins` merge with the root list; the tests pin that the rule reaches fixtures.
 - `no-duplicate-ingest-type` resolves same-file key aliases only; keys behind an import or mapped type are unreadable without type information and are never reported.
 - `no-duplicate-ingest-type` reports a key omitted from a generated type and re-declared locally as drift; `Omit<G, K> & Partial<Pick<G, K>>` re-declares nothing and stays clean.
@@ -77,6 +82,7 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 ## SDK package publishing
 
 - `account-core` keeps `ingest-types` external, so schema changes ship through the `ingest-types` release alone.
+- `definePublishedPackageConfig` builds one ES entry per published export and rewrites declaration specifiers (`#/` and extensionless relative ones) to the emitted `.js`, so `nodenext` consumers resolve them.
 - `packages/account-core/scripts/publishableTarball.ts` is the single pure definition of "publishable" for the dist-shipping tarballs (`account-core`, `billing-contract`, `ingest-types`); the pack smoke test and `checkPublishable.ts` both hand it the packed file list and manifest, so they enforce identical rules.
 - `@comfyorg/design-system` deliberately publishes `packages/design-system/src/css`, `packages/design-system/src/icons` and `packages/design-system/src/workspaceAvatar.ts`, so it keeps its own allowlist in `.github/workflows/ci-design-system-pack.yaml`; another package that ships non-dist files gets its own allowlist rather than an exception in `publishableTarball.ts`.
 - `smokePack.ts` excludes `@comfyorg/account-ui/billing/stripe` and `billing/checkout` from the plain-Node import check, because `@stripe/stripe-js` has no `exports` map and Node ESM refuses its `pure` directory specifier; a new Stripe-backed `account-ui` entry joins that bundler-only list.

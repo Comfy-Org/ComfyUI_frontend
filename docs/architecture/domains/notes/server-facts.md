@@ -10,6 +10,7 @@ Constraints that code in the `server-facts` domain must keep. Edit this file wit
 
 - The server-fact agent hooks (`scripts/hooks/server-fact-hook.ts`, `server-fact-approve-guard.ts`) fail open: `runHook` allows on any internal failure, including network and git errors from `decideApproval`, because a broken guard must never block the tool; the lint gate stays authoritative.
 - Each hook skip is appended to a log in the git common directory, shared by worktrees and never committed, so a broken hook is not a silent bypass; when the lookup or append fails, `recordSkip` writes nothing and the warning says the log is unavailable.
+- The write guard's `proposedContent` returns undefined when the tool would refuse the edit (an empty or missing `old_string`, an ambiguous one without `replace_all`, or an unknown tool), so there is no proposed file to check.
 - The changed-lines gate (`server-fact-gate-core.ts`, `touches`) counts a deletion on either boundary of a finding as touching it, because unwrapping a `pendingServerFact` call deletes lines at the edges of the wrapped expression.
 - `scripts/pendingServerFacts.ts` fetches tickets with a filter query, because `issue(id:)` is non-nullable and one unknown ticket would null the whole aliased response.
 - Online pending-ticket runs exchange a token even with no call sites, so broken credentials surface immediately; a 2xx body that fails validation is reported by schema issues only, because it may contain the access token.
