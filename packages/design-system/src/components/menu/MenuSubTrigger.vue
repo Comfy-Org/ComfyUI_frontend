@@ -16,6 +16,7 @@ const forwarded = useForwardProps(restProps)
 <template>
   <DropdownMenuSubTrigger
     v-bind="forwarded"
+    data-part="menu-item"
     :class="cn(menuItemClass, className)"
   >
     <slot />

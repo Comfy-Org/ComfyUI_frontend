@@ -40,6 +40,7 @@ const rootContext = injectDropdownMenuRootContext()
   <DropdownMenuPortal :key="Number(rootContext.open.value)" :to>
     <DropdownMenuContent
       v-bind="{ ...forwarded, ...$attrs }"
+      data-part="menu"
       :class="
         cn(
           menuContentClass,
