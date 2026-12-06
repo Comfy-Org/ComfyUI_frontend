@@ -269,7 +269,6 @@ const MAX_HYDRATION_MAILBOXES = 32
 const TURN_RECOVERY_DEADLINE_MS = 60_000
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
-// Local ComfyUI restarts normally take 11–35 seconds.
 const LOCAL_SEND_RECONNECT_DEADLINE_MS = 60_000
 
 type RecoveryCause = 'reconnect' | 'hydrate'
@@ -3139,7 +3138,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    // A failed POST is ambiguous. Only hold a send before dispatch.
     return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
@@ -3183,6 +3181,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }
       if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
         reportError(new Error('Local Agent did not reconnect before sending'), {
+          surface: 'agent',
           errorType: 'failure_sending_agent_turn_reconnect_timeout'
         })
         recordFailedPendingSend(sendId, origin, {

@@ -17912,13 +17912,6 @@ describe('useAgentSession send across a local agent restart', () => {
     distribution.isCloud = true
   })
 
-  function acceptTwoPosts() {
-    return vi
-      .fn<AgentRestClient['postMessage']>()
-      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
-      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
-  }
-
   async function sessionInThread(
     overrides: Partial<AgentRestClient> = {},
     workspaceId?: () => string
@@ -17950,7 +17943,10 @@ describe('useAgentSession send across a local agent restart', () => {
     )
 
   it('waits to post until the socket reconnects', async () => {
-    const postMessage = acceptTwoPosts()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
     const { session, status } = await sessionInThread({ postMessage })
 
     status(false)
@@ -17994,7 +17990,10 @@ describe('useAgentSession send across a local agent restart', () => {
   })
 
   it('ends the hold immediately when Stop is pressed during the drop', async () => {
-    const postMessage = acceptTwoPosts()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
     const { session, status } = await sessionInThread({ postMessage })
 
     status(false)
@@ -18005,15 +18004,18 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(await sending).toBe(false)
     status(true)
     expect(postMessage).toHaveBeenCalledOnce()
-    expect(reportError).not.toHaveBeenCalledWith(
-      expect.any(Error),
-      { errorType: 'failure_sending_agent_turn_reconnect_timeout' }
-    )
+    expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
     session.stop()
   })
 
   it('ends the hold when the workspace changes and stays cancelled on return', async () => {
-    const postMessage = acceptTwoPosts()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
     const workspace = ref('original')
     const { session, status } = await sessionInThread(
       { postMessage },
@@ -18029,15 +18031,18 @@ describe('useAgentSession send across a local agent restart', () => {
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
-    expect(reportError).not.toHaveBeenCalledWith(
-      expect.any(Error),
-      { errorType: 'failure_sending_agent_turn_reconnect_timeout' }
-    )
+    expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
     session.stop()
   })
 
   it('gives up when the agent is not back by the deadline', async () => {
-    const postMessage = acceptTwoPosts()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
     const { session, status } = await sessionInThread({ postMessage })
 
     status(false)
@@ -18046,15 +18051,18 @@ describe('useAgentSession send across a local agent restart', () => {
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledWith(
-      expect.any(Error),
-      { errorType: 'failure_sending_agent_turn_reconnect_timeout' }
-    )
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
     session.stop()
   })
 
   it('does not hold new-thread sends', async () => {
-    const postMessage = acceptTwoPosts()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
     const { source, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -18070,7 +18078,10 @@ describe('useAgentSession send across a local agent restart', () => {
   })
 
   it('does not hold cloud sends', async () => {
-    const postMessage = acceptTwoPosts()
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
     distribution.isCloud = true
     const { session, status } = await sessionInThread({ postMessage })
 
