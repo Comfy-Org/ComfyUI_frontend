@@ -17,6 +17,7 @@ const canvasStore = useCanvasStore()
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const searchQuery = ref('')
 const searchedQuery = ref('')
+const isFavoritesCollapsed = ref(false)
 const { t } = useI18n()
 
 const isSearching = computed(() => searchedQuery.value.trim().length > 0)
@@ -94,6 +95,7 @@ function handleReorder({
   </p>
   <SectionWidgets
     v-if="showsFavorites"
+    v-model:collapse="isFavoritesCollapsed"
     :label
     :widgets="searchedFavoritedWidgets"
     :is-draggable="!isSearching"
