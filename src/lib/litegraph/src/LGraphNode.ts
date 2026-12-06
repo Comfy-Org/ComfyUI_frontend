@@ -31,6 +31,7 @@ import {
   getSlotPosition
 } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import type { SlotPositionContext } from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import {
   nodeGeometryBuffer,
   nodePositionBuffer,
@@ -2217,7 +2218,10 @@ export class LGraphNode
     const ctorSize = this.constructor.size
     if (ctorSize) return [ctorSize[0], ctorSize[1]]
 
-    const { inputs, outputs, widgets } = this
+    const { outputs, widgets } = this
+    const inputs = this.inputs.filter(
+      (input) => !isHiddenAutogrowGroupInput(this, input)
+    )
     let rows = Math.max(
       inputs.filter((input) => !isWidgetInputSlot(input)).length,
       outputs.length
@@ -3326,7 +3330,10 @@ export class LGraphNode
    */
   private get _defaultVerticalInputs() {
     return this.inputs.filter(
-      (slot) => !slot.pos && !(this.widgets?.length && isWidgetInputSlot(slot))
+      (slot) =>
+        !slot.pos &&
+        !(this.widgets?.length && isWidgetInputSlot(slot)) &&
+        !isHiddenAutogrowGroupInput(this, slot)
     )
   }
 
@@ -3353,7 +3360,8 @@ export class LGraphNode
       slotStartY: this.constructor.slot_start_y,
       inputs: this.inputs,
       outputs: this.outputs,
-      widgets: this.widgets
+      widgets: this.widgets,
+      isHiddenInput: (input) => isHiddenAutogrowGroupInput(this, input)
     }
   }
 
@@ -4036,6 +4044,7 @@ export class LGraphNode
       // converted inputs as normal inputs.
       /** Widget input slots are handled in {@link layoutWidgetInputSlots} */
       if (this.widgets?.length && isWidgetInputSlot(slot)) continue
+      if (isHiddenAutogrowGroupInput(this, slot)) continue
 
       this._measureSlot(slot, slotIndex, true)
       slots.push(slot)
@@ -4099,6 +4108,11 @@ export class LGraphNode
   ) {
     for (const slot of [...this._concreteInputs, ...this._concreteOutputs]) {
       if (!slot) continue
+      if (
+        slot instanceof NodeInputSlot &&
+        isHiddenAutogrowGroupInput(this, slot)
+      )
+        continue
       const isValidTarget = fromSlot && slot.isValidTarget(fromSlot)
       const isMouseOverSlot = this._isMouseOverSlot(slot)
 
