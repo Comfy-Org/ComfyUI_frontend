@@ -1,4 +1,4 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -167,6 +167,11 @@ describe('answerWorkflowHandoff', () => {
   })
 })
 
+interface SavedWorkflow {
+  nodes: Record<string, unknown>[]
+  definitions?: unknown
+}
+
 describe('openPlatformWithWorkflow', () => {
   const WIZARD_URL =
     /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=([A-Za-z0-9_-]{16,64})&utm_source=comfy_cloud&utm_medium=app&utm_content=custom-deployment-card&workspace=ws-123$/
@@ -178,9 +183,11 @@ describe('openPlatformWithWorkflow', () => {
     useWorkflowStore().activeWorkflow = null
   })
 
-  function openWorkflow(prepareForSave?: () => void) {
-    const saved = { nodes: [{ id: 1, type: 'BiRefNet' }] }
-    const workflow = {
+  function openWorkflow(
+    prepareForSave?: () => void,
+    saved: SavedWorkflow = { nodes: [{ id: 1, type: 'BiRefNet' }] }
+  ) {
+    const workflow: { activeState: SavedWorkflow } & Record<string, unknown> = {
       filename: 'portrait',
       activeState: { nodes: [{ id: 1, type: 'Stale' }] },
       changeTracker: {
@@ -191,7 +198,7 @@ describe('openPlatformWithWorkflow', () => {
           })
       }
     }
-    useWorkflowStore().activeWorkflow = fromPartial(workflow)
+    useWorkflowStore().activeWorkflow = fromAny(workflow)
     return saved
   }
 
@@ -220,6 +227,62 @@ describe('openPlatformWithWorkflow', () => {
       PLATFORM
     )
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('hands over a long widget text once, by position, and keeps the short named values the builder reads model inputs from', () => {
+    const note = 'padding. '.repeat(200)
+    const loader = {
+      id: 2,
+      type: 'LoraLoader',
+      widgets_values: ['style.safetensors', 1, 1],
+      widgets_values_named: {
+        lora_name: 'style.safetensors',
+        strength_model: 1,
+        strength_clip: 1
+      }
+    }
+    openWorkflow(undefined, {
+      nodes: [
+        {
+          id: 1,
+          type: 'Note',
+          widgets_values: [note],
+          widgets_values_named: { text: note }
+        },
+        loader
+      ],
+      definitions: {
+        subgraphs: [
+          {
+            nodes: [
+              {
+                id: 3,
+                type: 'CLIPTextEncode',
+                widgets_values: [[note]],
+                widgets_values_named: { text: [note] }
+              }
+            ]
+          }
+        ]
+      }
+    })
+    const { wizard, postMessage } = openedWindow()
+    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+
+    openPlatformWithWorkflow('custom-deployment-card')
+    const nonce = WIZARD_URL.exec(String(open.mock.calls[0][0]))?.[1]
+    receive({ ...READY, nonce }, wizard)
+
+    expect(postMessage.mock.calls[0][0].workflow).toEqual({
+      nodes: [{ id: 1, type: 'Note', widgets_values: [note] }, loader],
+      definitions: {
+        subgraphs: [
+          {
+            nodes: [{ id: 3, type: 'CLIPTextEncode', widgets_values: [[note]] }]
+          }
+        ]
+      }
+    })
   })
 
   it('makes a new nonce for each click', () => {

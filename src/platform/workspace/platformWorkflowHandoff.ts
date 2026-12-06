@@ -1,4 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { isPlainObject } from 'es-toolkit'
 
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
@@ -11,6 +12,7 @@ import { createUuidv4 } from '@/utils/uuid'
 const HANDOFF_READY = 'comfy-build-handoff:ready'
 const HANDOFF_WORKFLOW = 'comfy-build-handoff:workflow'
 const WIZARD_CLOSED_POLL_MS = 1000
+const LONGEST_NAMED_STRING_KEPT = 1024
 
 interface HandedWorkflow {
   filename: string
@@ -72,12 +74,45 @@ export function answerWorkflowHandoff({
   return stop
 }
 
+function holdsLongString(value: unknown): boolean {
+  if (typeof value === 'string') return value.length > LONGEST_NAMED_STRING_KEPT
+  if (Array.isArray(value)) return value.some(holdsLongString)
+  if (isPlainObject(value)) return Object.values(value).some(holdsLongString)
+  return false
+}
+
+function dropLongNamedCopies(nodes: unknown): void {
+  if (!Array.isArray(nodes)) return
+  for (const node of nodes) {
+    if (
+      isPlainObject(node) &&
+      'widgets_values' in node &&
+      holdsLongString(node.widgets_values_named)
+    )
+      delete node.widgets_values_named
+  }
+}
+
+function withoutLongNamedCopies(workflow: unknown): unknown {
+  if (!isPlainObject(workflow)) return workflow
+  dropLongNamedCopies(workflow.nodes)
+  const subgraphs = isPlainObject(workflow.definitions)
+    ? workflow.definitions.subgraphs
+    : undefined
+  if (Array.isArray(subgraphs))
+    for (const subgraph of subgraphs)
+      if (isPlainObject(subgraph)) dropLongNamedCopies(subgraph.nodes)
+  return workflow
+}
+
 export function captureOpenWorkflow(): HandedWorkflow | null {
   const open = useWorkflowStore().activeWorkflow
   try {
     open?.changeTracker.prepareForSave()
     if (!open?.activeState) return null
-    const workflow: unknown = JSON.parse(JSON.stringify(open.activeState))
+    const workflow = withoutLongNamedCopies(
+      JSON.parse(JSON.stringify(open.activeState))
+    )
     return {
       filename: handoffFileName(open.filename.replace(/\.json$/i, '')),
       workflow
