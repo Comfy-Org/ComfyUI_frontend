@@ -25,7 +25,7 @@
           size="icon-sm"
           :disabled="!canDecrement"
           tabindex="-1"
-          @click="modelValue = clamp(modelValue - step)"
+          @click="modelValue = clamp(addDecimalSteps(Number(modelValue), step, -1))"
         >
           <i class="icon-[lucide--minus]" data-part="widget-stepper-icon" />
         </Button>
@@ -52,10 +52,10 @@
             @blur="commitDraft"
             @keyup.enter="commitDraft"
             @keydown.esc.prevent.stop="cancelTextEdit"
-            @keydown.up.prevent="updateValueBy(step)"
-            @keydown.down.prevent="updateValueBy(-step)"
-            @keydown.page-up.prevent="updateValueBy(10 * step)"
-            @keydown.page-down.prevent="updateValueBy(-10 * step)"
+            @keydown.up.prevent="updateValueBy(1)"
+            @keydown.down.prevent="updateValueBy(-1)"
+            @keydown.page-up.prevent="updateValueBy(10)"
+            @keydown.page-down.prevent="updateValueBy(-10)"
           />
         </div>
         <slot />
@@ -70,7 +70,7 @@
           size="icon-sm"
           :disabled="!canIncrement"
           tabindex="-1"
-          @click="modelValue = clamp(modelValue + step)"
+          @click="modelValue = clamp(addDecimalSteps(modelValue, step, 1))"
         >
           <i class="icon-[lucide--plus]" data-part="widget-stepper-icon" />
         </Button>
@@ -94,6 +94,7 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useNumberScrub } from '@/composables/useNumberScrub'
 import { useWidgetHeight } from '@/types/widgetTypes'
+import { addDecimalSteps } from '@/utils/decimalStep'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const {
@@ -188,8 +189,8 @@ useNumberScrub(scrubElement, {
   onClick: startTextEdit
 })
 
-function updateValueBy(delta: number) {
-  modelValue.value = Math.min(max, Math.max(min, modelValue.value + delta))
+function updateValueBy(count: number) {
+  modelValue.value = clamp(addDecimalSteps(modelValue.value, step, count))
   draft.value = undefined
 }
 </script>
