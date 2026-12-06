@@ -575,6 +575,17 @@ export const comfyPageFixture = base.extend<{
       })
       if (testInfo.tags.includes('@cloud')) {
         const context = page.context()
+        const appOrigin = new URL(comfyPage.url).origin
+        await context.route(
+          (url) => url.origin === appOrigin && url.pathname === '/api/features',
+          async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              json: { ...(await response.json()), assets: true }
+            })
+          }
+        )
         await mockWebSessionServer(context)
         await context.route('**/api/billing/status', (route) =>
           route.fulfill({

@@ -627,16 +627,23 @@ describe('useFeatureFlags', () => {
 
   describe('assetsEnabled', () => {
     it.for([
-      ['stable cohort without the flag', undefined, false],
-      ['beta cohort with the flag', true, true],
-      ['beta cohort after the kill switch', false, false]
+      ['stable cohort without the flag', false, undefined, false],
+      ['beta cohort with the flag', false, true, true],
+      ['beta cohort after the kill switch', false, false, false],
+      ['Cloud without the flag', true, undefined, true],
+      ['Cloud after the kill switch', true, false, false]
     ] as const)(
       'maps the %s response to the expected state',
-      ([, servedValue, expected]) => {
+      ([, cloud, servedValue, expected]) => {
+        vi.mocked(distributionTypes).isCloud = cloud
+        const socketValue = cloud ? false : servedValue
+        if (cloud) {
+          useRemoteConfigStore().acceptConfig({ assets: servedValue }, false)
+        }
         vi.mocked(api.getServerFeature).mockImplementation(
           (path, defaultValue) =>
-            path === 'assets' && servedValue !== undefined
-              ? servedValue
+            path === 'assets' && socketValue !== undefined
+              ? socketValue
               : defaultValue
         )
 

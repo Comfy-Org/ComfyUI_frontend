@@ -35,11 +35,11 @@ describe('assertWidgetAssetPickerGate', () => {
     }
   )
 
-  it('accepts a Cloud gate that excludes selected deployments', () => {
+  it('accepts a Cloud gate that requires Assets and excludes selected deployments', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled() {\n  return !useDeploymentPickStore().bootDeployment;\n}'
+          'function isWidgetAssetPickerEnabled() {\n  return !useDeploymentPickStore().bootDeployment && useFeatureFlags().flags.assetsEnabled;\n}'
         ],
         'cloud'
       )
@@ -50,7 +50,7 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment}'
+          'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment&&useFeatureFlags().flags.assetsEnabled}'
         ],
         'cloud'
       )
@@ -61,15 +61,13 @@ describe('assertWidgetAssetPickerGate', () => {
     'function isWidgetAssetPickerEnabled() {\n  track();\n  return true;\n}',
     'function isWidgetAssetPickerEnabled() {\n  return isCloud;\n}',
     'function isWidgetAssetPickerEnabled(){return!0}',
+    'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment}',
     'function isWidgetAssetPickerEnabled(){return useDeploymentPickStore().bootDeployment}'
-  ])(
-    'rejects a Cloud gate that ignores the selected deployment: %s',
-    (gate) => {
-      expect(() => assertWidgetAssetPickerGate([gate], 'cloud')).toThrow(
-        'Built widget asset-picker gate is invalid for cloud'
-      )
-    }
-  )
+  ])('rejects a Cloud gate missing either requirement: %s', (gate) => {
+    expect(() => assertWidgetAssetPickerGate([gate], 'cloud')).toThrow(
+      'Built widget asset-picker gate is invalid for cloud'
+    )
+  })
 
   it.for([
     'function isWidgetAssetPickerEnabled() {\n  if (!api.getServerFeature("assets", false)) return false;\n  return true;\n}',
