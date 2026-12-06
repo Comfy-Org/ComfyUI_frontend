@@ -33,6 +33,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - Credits, plans and payment methods always request, because none declares a lifetime; the cache survives failures rather than skipping reads. Balances stay in micros; formatting belongs to the view layer.
 - The events read reports the page the server says it served, because the endpoint clamps a page past the end.
 - The usage log drops its rows when a read is superseded, because switching between workspaces on the same billing mode does not remount the table.
+- `billingSdkStore.readEvents` does no int64 projection because the events response carries no int64 fields; only the snapshot's scope and read instant are dropped.
 
 ## Capability snapshot (`capabilities.ts`, `useBillingCapabilities`)
 
@@ -72,6 +73,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - The balance watch reads after 0, 2, 5, 10 and 20 s gaps, with bounded runs and lifetime, because the webhook usually lands just after the return; past the run cap a wake still reads once.
 - `readOperationOutcome` sends the scoped-session bearer alone, without cookies, because Cloud honours it for a while after the session expires.
 - A synchronous top-up `failed` is a decline and `pending` is reported by the poller; `SUBSCRIPTION_CHANGE_IN_PROGRESS` means the previous purchase is still open. Completion telemetry runs even when a route flip supersedes the usage-log load.
+- `resyncQuietly` swallows refresh failures on purpose. It runs only after the server reported that the requested state already holds (such as `ALREADY_CANCELED`), so a failed re-read on a flaky network must not turn that success into a reported failure; the next status read corrects the view.
 
 ## Cloud app checkout and rails
 

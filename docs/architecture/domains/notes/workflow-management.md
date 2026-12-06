@@ -20,6 +20,7 @@ Constraints that code in the `workflow-management` domain must keep. Edit this f
 - `discardSupersededLoad` leaves a superseded open as it found it: a saved file drops what it fetched, including a draft's modified mark, so a later save cannot write an empty graph; a temporary workflow keeps its content because it has no remote copy to refetch.
 - `requireActiveStateForSave` refuses to save a workflow with no active state, because `JSON.stringify(null)` would overwrite the stored file with `null`.
 - Code that treats a workflow with no open tab as closed must wait for `tabsRestored`, because until startup has restored the previous session's tabs (including drafts recreated from local storage) the workflow may simply not be restored yet.
+- `workflowService.deleteWorkflow(workflow, silent, { stillTarget })` re-checks `stillTarget` after every await and stops when it is false. It returns true only when the workflow was deleted; false means the user cancelled, the target changed, or the close aborted because the replacement load failed.
 
 ## State anomaly telemetry
 

@@ -34,3 +34,7 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 ## Context menu compatibility
 
 - `contextMenuFilter` wraps `LiteGraph.ContextMenu` in a Proxy that stays callable, because custom nodes call `orig.call(this, ...)` on the original constructor.
+
+## Paint layers
+
+- `LGraphCanvas` paints two layers: `bgcanvas` holds the grid background, groups, and links unless `graph.config.links_ontop` is set; the front canvas holds nodes. A change to links or groups must set `dirty_bgcanvas`, for example with `setDirty(false, true)`.

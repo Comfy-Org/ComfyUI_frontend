@@ -28,6 +28,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Cloud lists workflows 100 per `offset` page with no cursor, snapshot or stable sort, so each page re-reads the previous last row and reports a shift as `offset_shifted`; a tab listed past the first page must still open its chat.
 - A cloud workflow listing claims `complete` only when the walk reached a page that said so and could not have skipped a row; code that infers that a workflow is gone or a name is unique must check `complete`. Auth or parse failures on any page fail the listing; a later page failure keeps earlier pages only for transient errors (network, 5xx).
 - `getCloudWorkflow` tells drafts from deletions: Cloud's `GetByID` excludes soft-deleted rows but, unlike `List`, keeps version-less drafts, which read `latest_version: 0`.
+- `AskDeadline.expiresAtMs` is epoch milliseconds converted from the ask's server `expires_at`. It is absent when the server sets no per-ask wait, which is always the case for cloud asks.
 
 ## Workflow resolution and tab bindings
 
@@ -43,6 +44,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Reattachment of a binding after navigation is explicit (PR #16849), never an automatic restore.
 - Server-minted documents fill the canvas through the CRDT follower; activation and server-side minting never load, save or adopt the canvas directly.
 - `rememberedWorkflowId` is page-scoped so a resumed turn keeps its binding across a panel remount, and is cleared when no thread survives.
+- `bindWorkflow()` can land between `sendMessage`'s `prepare()` and the POST ack, through a late `agent_active_tab` frame, `loadThread`, or an overlapping send, so a binding captured before `prepare()` is stale when the ack's `workflow_id` is compared.
 
 ## Turn attribution
 
@@ -296,6 +298,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - A live index into a promoted array is accepted only if the document's count and promoted-name order agree; with no array yet, the definition order applies. Refused writes are dropped before enqueue so one rejection cannot abort the batch.
 - A widget write is in flight while the document still reads its pre-write value, and an in-flight selector write decides dynamic-combo grow.
 - Any new op that addresses slots or widgets translates live positions to document positions before minting.
+- Tests that mint wire ops use `baseVersion >= 1`, so the baseVersion-0 stamp-ordering quirk cannot pass for the bug a test targets.
 
 ## CRDT envelope and sender (`opEnvelope`, `opSender`)
 

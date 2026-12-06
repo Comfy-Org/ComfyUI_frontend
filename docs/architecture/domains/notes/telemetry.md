@@ -22,3 +22,7 @@ Constraints that code in the `telemetry` domain must keep. Edit this file with t
 - Agent request failures: `request_path` and `request_error` come from closed sets and cannot carry ids; an absent `request_error` means "not instrumented here", never "no status". `manage_subscription_button` is probable, not certain, cancel intent.
 - `LinkDedupDropMetadata` fires only when a dropped duplicate link had a different origin, and it is cloud's only signal that a load lost a link. `NamedValuesShadowDiffMismatchMetadata` is diagnostic; its legacy side is a shadow computation never applied.
 - Changing any field above changes the meaning of existing dashboards; update the analyses with the code.
+
+## Once-per-tab events
+
+- billing-web's `trackOncePerTab` stores reported events in sessionStorage because it survives a reload and ends with the tab, the span of one tab entry. A tab that refuses storage still reports once per page.
