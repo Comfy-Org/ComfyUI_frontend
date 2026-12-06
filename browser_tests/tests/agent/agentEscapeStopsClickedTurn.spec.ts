@@ -101,9 +101,9 @@ test.describe(
       await agentPanel.composer.fill(draft)
       await expect(agentPanel.sendButton).toBeVisible()
       await expect(agentPanel.stopButton).toBeVisible()
-      expect(await agentPanel.stopButton.boundingBox()).toMatchObject({
-        x: stopPosition?.x
-      })
+      await expect
+        .poll(async () => (await agentPanel.stopButton.boundingBox())?.x)
+        .toBe(stopPosition?.x)
 
       const cancelResponse = page.waitForResponse(
         (response) =>
