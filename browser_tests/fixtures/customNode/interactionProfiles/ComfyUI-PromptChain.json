@@ -1,0 +1,68 @@
+{
+  "recordedAt": {
+    "core": "b08e6cf35fac50d3ca8470dffb3f9a1fbb7187d2",
+    "pin": "dcc31e4eaec61633a736d62a6099251ab6f7e7b7"
+  },
+  "schema": 3,
+  "corpus": {
+    "count": 11,
+    "nodeTypesSha256": "7b50a2ee90f58fac7fc0eaf8a37310b65e4f0e0cc12c05eae677b103653656fc"
+  },
+  "nodes": {
+    "PromptChain_AttentionCouple": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_DefocusMask": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_IdeogramCaption": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_IdeogramSampler": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_MaskedDetail": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_PoseStudio": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_PromptChain": {
+      "connectFirst": [],
+      "connectLast": "NO_PRODUCER",
+      "disconnect": []
+    },
+    "PromptChain_RegionalConditioning": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_RegionalDetailer": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "NO_PRODUCER",
+      "disconnect": "NO_PRODUCER"
+    },
+    "PromptChain_RegionBox": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "PromptChain_ZImageRegionalCouple": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    }
+  }
+}

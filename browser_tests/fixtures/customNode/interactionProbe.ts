@@ -202,7 +202,8 @@ export async function runInteractionProbeChunk(input: {
         }
       }
     } catch (error) {
-      threw[plan.type] = String(error)
+      threw[plan.type] =
+        error instanceof Error ? (error.stack ?? String(error)) : String(error)
     } finally {
       if (node.graph) graph.remove(node)
       await settleRemoval()

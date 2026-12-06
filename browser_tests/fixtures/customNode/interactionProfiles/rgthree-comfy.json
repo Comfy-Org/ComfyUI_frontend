@@ -1,0 +1,133 @@
+{
+  "recordedAt": {
+    "core": "b08e6cf35fac50d3ca8470dffb3f9a1fbb7187d2",
+    "pin": "683836c46e898668936c433502504cc0627482c5"
+  },
+  "schema": 3,
+  "corpus": {
+    "count": 24,
+    "nodeTypesSha256": "9b18cf9c349576af7c0728a1697e62063043ca33b75d90717c8b772f813c8d86"
+  },
+  "nodes": {
+    "Any Switch (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Context (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "Context Big (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "NO_PRODUCER",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Context Merge (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Context Merge Big (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Context Switch (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Context Switch Big (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Display Any (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": []
+    },
+    "Display Int (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": []
+    },
+    "Image Comparer (rgthree)": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "Image Inset Crop (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "NO_PRODUCER",
+      "disconnect": []
+    },
+    "Image or Latent Size (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Image Resize (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "NO_PRODUCER",
+      "disconnect": []
+    },
+    "KSampler Config (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "NO_PRODUCER",
+      "disconnect": []
+    },
+    "Lora Loader Stack (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "Power Lora Loader (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "NO_PRODUCER",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Power Primitive (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "Power Prompt - Simple (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "NO_PRODUCER",
+      "disconnect": []
+    },
+    "Power Prompt (rgthree)": {
+      "connectFirst": [],
+      "connectLast": "NO_PRODUCER",
+      "disconnect": []
+    },
+    "Power Puter (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": "SAME_AS_FIRST",
+      "disconnect": "NO_PRODUCER"
+    },
+    "SDXL Empty Latent Image (rgthree)": {
+      "connectFirst": "NO_PRODUCER",
+      "connectLast": [],
+      "disconnect": []
+    },
+    "SDXL Power Prompt - Positive (rgthree)": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "SDXL Power Prompt - Simple / Negative (rgthree)": {
+      "connectFirst": [],
+      "connectLast": [],
+      "disconnect": []
+    },
+    "Seed (rgthree)": {
+      "connectFirst": "NO_INPUTS",
+      "connectLast": "NO_INPUTS",
+      "disconnect": "NO_INPUTS"
+    }
+  }
+}
