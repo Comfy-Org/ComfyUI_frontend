@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useNodeMenuOptions } from '@/composables/graph/useNodeMenuOptions'
+import { useNodeMenuOptions } from '@/renderer/extensions/graphContextMenu/useNodeMenuOptions'
 import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -11,24 +11,30 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock<unknown>(import('@/composables/graph/useNodeCustomization'), () => ({
-  useNodeCustomization: () => ({
-    shapeOptions: [],
-    applyShape: vi.fn(),
-    applyColor: vi.fn(),
-    colorOptions: []
+vi.mock<unknown>(
+  import('@/renderer/extensions/graphContextMenu/useNodeCustomization'),
+  () => ({
+    useNodeCustomization: () => ({
+      shapeOptions: [],
+      applyShape: vi.fn(),
+      applyColor: vi.fn(),
+      colorOptions: []
+    })
   })
-}))
+)
 
-vi.mock(import('@/composables/graph/useSelectedNodeActions'), () => ({
-  useSelectedNodeActions: () => ({
-    adjustNodeSize: vi.fn(),
-    toggleNodeCollapse: vi.fn(),
-    toggleNodePin: vi.fn(),
-    toggleNodeBypass: vi.fn(),
-    runBranch: vi.fn()
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useSelectedNodeActions'),
+  () => ({
+    useSelectedNodeActions: () => ({
+      adjustNodeSize: vi.fn(),
+      toggleNodeCollapse: vi.fn(),
+      toggleNodePin: vi.fn(),
+      toggleNodeBypass: vi.fn(),
+      runBranch: vi.fn()
+    })
   })
-}))
+)
 
 const i18n = createI18n({
   legacy: false,
