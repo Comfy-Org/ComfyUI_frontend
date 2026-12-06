@@ -85,9 +85,10 @@ describe('fetchJobs', () => {
 
       const result = await fetchHistory(mockFetch)
 
-      expect(result[0].priority).toBe(3)
-      expect(result[1].priority).toBe(2)
-      expect(result[2].priority).toBe(1)
+      expect(
+        result.map((job) => job.priority),
+        'priority counts down from the total, one per job'
+      ).toEqual([3, 2, 1])
     })
 
     it('calculates priority correctly with non-zero offset', async () => {
@@ -111,8 +112,10 @@ describe('fetchJobs', () => {
       expect(mockFetch).toHaveBeenCalledWith(
         '/jobs?status=completed,failed,cancelled&limit=200&offset=5'
       )
-      expect(result[0].priority).toBe(5)
-      expect(result[1].priority).toBe(4)
+      expect(
+        result.map((job) => job.priority),
+        'priority counts down from total minus offset'
+      ).toEqual([5, 4])
     })
 
     it('preserves server-provided priority', async () => {
@@ -462,9 +465,10 @@ describe('fetchJobs', () => {
 
       expect(result.Running[0].priority).toBeGreaterThan(1_000_000)
       expect(result.Pending[0].priority).toBeGreaterThan(1_000_000)
-      expect(result.Pending[0].priority).toBeGreaterThan(
-        result.Running[0].priority
-      )
+      expect(
+        result.Pending[0].priority,
+        'pending sorts above running'
+      ).toBeGreaterThan(result.Running[0].priority)
     })
 
     it('sends only the live queue request', async () => {
@@ -763,7 +767,7 @@ describe('fetchJobs', () => {
       }
     }
 
-    function pm1150JobDetailJson() {
+    function pm1150JobDetailWithoutExtraDataJson() {
       return {
         ...createMockJob(PM_1150_JOB_ID, 'completed'),
         workflow_id: 'agent-service-workflow',
@@ -785,7 +789,7 @@ describe('fetchJobs', () => {
     it('parses workflow.prompt through the real zJobDetail schema and extracts it', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(pm1150JobDetailJson())
+        json: () => Promise.resolve(pm1150JobDetailWithoutExtraDataJson())
       })
 
       const jobDetail = await fetchJobDetail(mockFetch, PM_1150_JOB_ID)

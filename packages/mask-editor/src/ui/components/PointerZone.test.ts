@@ -38,6 +38,15 @@ const renderZone = () =>
 const getZone = (): HTMLDivElement =>
   screen.getByTestId('pointer-zone') as HTMLDivElement
 
+function setClientPositionHappyDomDropsFromWheelInit(
+  event: WheelEvent,
+  clientX: number,
+  clientY: number
+) {
+  Object.defineProperty(event, 'clientX', { value: clientX })
+  Object.defineProperty(event, 'clientY', { value: clientY })
+}
+
 describe('PointerZone', () => {
   beforeEach(() => {
     mockStore = useMaskEditorStore()
@@ -115,8 +124,7 @@ describe('PointerZone', () => {
       const zone = getZone()
 
       const event = new WheelEvent('wheel', { bubbles: true, deltaY: -1 })
-      Object.defineProperty(event, 'clientX', { value: 123 })
-      Object.defineProperty(event, 'clientY', { value: 45 })
+      setClientPositionHappyDomDropsFromWheelInit(event, 123, 45)
       zone.dispatchEvent(event)
       await new Promise((resolve) => setTimeout(resolve, 0))
 

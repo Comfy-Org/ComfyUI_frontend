@@ -125,6 +125,12 @@ export interface SettingPersistence {
   storeSettings(settings: Partial<Settings>): Promise<unknown>
 }
 
+const LOD_THRESHOLD_FONT_SIZE_PX_AT_DPR_1 = 14
+
+function lodFontSizeMatchingZoomThreshold(zoomThreshold: number): number {
+  return Math.round(zoomThreshold * LOD_THRESHOLD_FONT_SIZE_PX_AT_DPR_1)
+}
+
 function isSessionEnded(error: unknown): boolean {
   return (
     error instanceof Error && (error as { status?: unknown }).status === 401
@@ -419,7 +425,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     ) {
       const oldValue = settingValues.value[oldKey]
 
-      const mappedFontSize = Math.round(oldValue * 14)
+      const mappedFontSize = lodFontSizeMatchingZoomThreshold(oldValue)
       const clampedFontSize = Math.max(1, Math.min(24, mappedFontSize))
 
       settingValues.value[newKey] = clampedFontSize

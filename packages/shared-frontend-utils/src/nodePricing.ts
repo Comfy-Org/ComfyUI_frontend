@@ -135,10 +135,12 @@ export type CompiledJsonataPricingRule = JsonataPricingRule & {
   _compiled: Expression | null
 }
 
+type ConnectedInputCountByAutogrowGroup = Record<string, number>
+
 export type JsonataEvalContext = {
   widgets: Record<string, NormalizedWidgetValue>
   inputs: Record<string, { connected: boolean }>
-  inputGroups: Record<string, number>
+  inputGroups: ConnectedInputCountByAutogrowGroup
 }
 
 const asFiniteNumber = (v: unknown): number | null => {
@@ -377,7 +379,7 @@ export const evaluateNodeDefPricing = memoize(
         inputs[name] = { connected: false }
       }
 
-      const inputGroups: Record<string, number> = {}
+      const inputGroups: ConnectedInputCountByAutogrowGroup = {}
       for (const groupName of priceBadge.depends_on.input_groups) {
         inputGroups[groupName] = 0
       }

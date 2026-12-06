@@ -159,7 +159,10 @@ describe('StripePaymentForm', () => {
     renderForm()
     await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalled())
 
-    expect(stripeMocks.create).toHaveBeenCalledWith(
+    expect(
+      stripeMocks.create,
+      'two address forms in one group could disagree, so the address the issuer sees would contradict the one collected for AVS'
+    ).toHaveBeenCalledWith(
       'payment',
       expect.objectContaining({
         fields: { billingDetails: { address: 'never' } }

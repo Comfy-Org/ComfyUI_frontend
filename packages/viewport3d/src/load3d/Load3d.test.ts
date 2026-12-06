@@ -363,7 +363,10 @@ describe('Load3d', () => {
       ctx.load3d.handleResize()
 
       expect(setSize).toHaveBeenCalledWith(800, 600)
-      expect(cameraResize).toHaveBeenCalledWith(800, 400)
+      expect(
+        cameraResize,
+        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400'
+      ).toHaveBeenCalledWith(800, 400)
       expect(sceneResize).toHaveBeenCalledWith(800, 400)
     })
 
@@ -453,7 +456,10 @@ describe('Load3d', () => {
       expect(viewAtRender!.fullWidth).toBe(800)
       expect(viewAtRender!.fullHeight).toBe(400)
       expect(viewAtRender!.offsetX).toBeCloseTo(0)
-      expect(viewAtRender!.offsetY).toBe(-100)
+      expect(
+        viewAtRender!.offsetY,
+        'the 800x400 letterboxed rect sits at y=100 in the 800x600 canvas'
+      ).toBe(-100)
       expect(viewAtRender!.width).toBe(800)
       expect(viewAtRender!.height).toBe(600)
 
@@ -478,7 +484,10 @@ describe('Load3d', () => {
       ctx.load3d.renderMainScene()
 
       expect(r.renderBackground).toHaveBeenCalledWith()
-      expect(r.setViewport).toHaveBeenNthCalledWith(2, 0, 0, 800, 100)
+      expect(
+        r.setViewport,
+        'the first narrowing after the full-canvas pass is the top letterbox bar'
+      ).toHaveBeenNthCalledWith(2, 0, 0, 800, 100)
     })
 
     it('renderMainScene confines an image background to the letterboxed rect', () => {
@@ -486,9 +495,15 @@ describe('Load3d', () => {
 
       ctx.load3d.renderMainScene()
 
-      expect(r.setViewport).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
+      expect(
+        r.setViewport,
+        'the background pass narrows to the letterbox rect'
+      ).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
       expect(r.setScissor).toHaveBeenNthCalledWith(2, 0, 100, 800, 400)
-      expect(r.setViewport).toHaveBeenNthCalledWith(3, 0, 0, 800, 600)
+      expect(
+        r.setViewport,
+        'the scene pass restores the full canvas'
+      ).toHaveBeenNthCalledWith(3, 0, 0, 800, 600)
       expect(r.setScissor).toHaveBeenNthCalledWith(3, 0, 0, 800, 600)
 
       const backgroundOrder = r.renderBackground.mock.invocationCallOrder[0]
@@ -565,8 +580,14 @@ describe('Load3d', () => {
         '/api/view?filename=test.png'
       )
       const args = updateBackgroundSize.mock.calls[0]
-      expect(args[2]).toBe(800)
-      expect(args[3]).toBe(400)
+      expect(
+        args[2],
+        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400'
+      ).toBe(800)
+      expect(
+        args[3],
+        'an 800x600 container at a 2:1 target aspect letterboxes to 800x400'
+      ).toBe(400)
     })
 
     it('handleResize scales the view size by getZoomScaleCallback', () => {
@@ -709,7 +730,10 @@ describe('Load3d', () => {
       expect(loop).not.toBeNull()
       expect(typeof loop.stop).toBe('function')
 
-      expect(animationUpdate).toHaveBeenCalledOnce()
+      expect(
+        animationUpdate,
+        'the first loop() runs synchronously and isActive() is true with the mouse on the node, so one tick runs'
+      ).toHaveBeenCalledOnce()
       expect(viewHelperUpdate).toHaveBeenCalledOnce()
       expect(controlsUpdate).toHaveBeenCalledOnce()
       expect(beginRender).toHaveBeenCalledOnce()
@@ -862,12 +886,21 @@ describe('Load3d', () => {
       expect(stateArg.position.z).toBeCloseTo(0)
       expect(stateArg.target.x).toBeCloseTo(0)
       expect(stateArg.target.y).toBeCloseTo(0)
-      expect(stateArg.target.z).toBeCloseTo(-1)
-      expect(stateArg.zoom).toBe(1.5)
-      expect(stateArg.cameraType).toBe('orthographic')
+      expect(
+        stateArg.target.z,
+        'OpenCV forward (0,0,1) becomes three.js (0,0,-1) after the Y/Z flip'
+      ).toBeCloseTo(-1)
+      expect(stateArg.zoom, 'zoom is kept from the current state').toBe(1.5)
+      expect(
+        stateArg.cameraType,
+        'camera type is kept from the current state'
+      ).toBe('orthographic')
 
       expect(setFOVImpl).toHaveBeenCalledOnce()
-      expect(setFOVImpl.mock.calls[0][0]).toBeCloseTo(90)
+      expect(
+        setFOVImpl.mock.calls[0][0],
+        'fy = cy = 1 gives fovY = 2 * atan(1) = 90 degrees'
+      ).toBeCloseTo(90)
     })
   })
 
@@ -1341,7 +1374,10 @@ describe('Load3d', () => {
       expect(cameraStub.setCameraState).toHaveBeenCalled()
       const setCameraOrder = cameraStub.setCameraState.mock.invocationCallOrder
       const forceRenderOrder = ctx.forceRender.mock.invocationCallOrder
-      expect(forceRenderOrder.at(-1)).toBeGreaterThan(setCameraOrder.at(-1)!)
+      expect(
+        forceRenderOrder.at(-1),
+        'forceRender runs after the live camera state is restored'
+      ).toBeGreaterThan(setCameraOrder.at(-1)!)
     })
 
     it('still forces a render in finally when captureScene rejects', async () => {
@@ -1581,7 +1617,10 @@ describe('Load3d', () => {
       expect(overlays).toBe(0)
       expect(exportedMeshes).toHaveLength(1)
       expect(exportedMeshes[0].material).toBe(original)
-      expect(mesh.children).toContain(overlay)
+      expect(
+        mesh.children,
+        'the on-screen model keeps its overlay and wireframe material'
+      ).toContain(overlay)
       expect(mesh.material).not.toBe(original)
     })
 

@@ -648,11 +648,14 @@ export function snapSearchArea([
   return [x - mx, y - my, width + 2 * mx, height + 2 * my]
 }
 
-export function thresholdAt(scale: number, distance: number): SnapThreshold {
+export function thresholdAt(
+  scale: number,
+  screenPixels: number
+): SnapThreshold {
   const zoom = scale || 1
   return {
-    enter: distance / zoom,
-    exit: Math.round(distance * EXIT_RATIO) / zoom
+    enter: screenPixels / zoom,
+    exit: Math.round(screenPixels * EXIT_RATIO) / zoom
   }
 }
 

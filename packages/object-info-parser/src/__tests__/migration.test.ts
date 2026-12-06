@@ -188,7 +188,7 @@ describe('NodeDef Migration', () => {
     expect(chartInput).toMatchObject({ chartType: 'bar', data: { labels: [] } })
   })
 
-  it('should default a dynamic combo with no supplied options to an empty options array', () => {
+  it('should default a dynamic combo to empty options when a subgraph blueprint promotes it as a bare [type, undefined] tuple', () => {
     const result = transformInputSpecV1ToV2(
       ['COMFY_DYNAMICCOMBO_V3', undefined],
       { name: 'model' }

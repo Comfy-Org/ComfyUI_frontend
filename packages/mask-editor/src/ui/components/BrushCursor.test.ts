@@ -166,7 +166,10 @@ describe('BrushCursor', () => {
         expect(styleOf(getBrushEl())).toContain('left: 51px')
       })
 
-      expect(readRect).toHaveBeenCalledTimes(2)
+      expect(
+        readRect,
+        'a moved cursor re-reads the rect exactly once more, not once per axis'
+      ).toHaveBeenCalledTimes(2)
     })
 
     it('updates when the container moves under a stationary cursor', async () => {

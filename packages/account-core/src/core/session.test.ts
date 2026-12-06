@@ -597,21 +597,25 @@ describe('ensureFresh', () => {
   })
 
   it('never lets a target-less read adopt a team-scoped credential, stored or in memory', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as {
-        workspace_id?: string
+    const exchangeEchoingRequestedWorkspace = vi.fn<typeof fetch>(
+      async (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          workspace_id?: string
+        }
+        return body.workspace_id === 'ws-9'
+          ? jsonResponse(
+              200,
+              mintBody({
+                token: 'team-jwt',
+                workspace: { id: 'ws-9', name: 'Team', type: 'team' }
+              })
+            )
+          : jsonResponse(200, mintBody({ token: 'personal-jwt' }))
       }
-      return body.workspace_id === 'ws-9'
-        ? jsonResponse(
-            200,
-            mintBody({
-              token: 'team-jwt',
-              workspace: { id: 'ws-9', name: 'Team', type: 'team' }
-            })
-          )
-        : jsonResponse(200, mintBody({ token: 'personal-jwt' }))
+    )
+    const { client, storage } = makeClient({
+      fetchImpl: exchangeEchoingRequestedWorkspace
     })
-    const { client, storage } = makeClient({ fetchImpl })
     seedCache(
       storage,
       { workspace: { id: 'ws-9', name: 'Team', type: 'team' } },
@@ -620,7 +624,7 @@ describe('ensureFresh', () => {
 
     const stored = await client.ensureFresh(testUser())
     expect(
-      fetchImpl,
+      exchangeEchoingRequestedWorkspace,
       'a stored team credential must not answer a personal read; the next scheduled refresh would re-mint it as personal'
     ).toHaveBeenCalledOnce()
     expect(stored?.status === 'ok' && stored.session.token).toBe('personal-jwt')
@@ -630,7 +634,7 @@ describe('ensureFresh', () => {
     expect(team?.status).toBe('ok')
     await client.ensureFresh(testUser())
     expect(
-      fetchImpl,
+      exchangeEchoingRequestedWorkspace,
       'the in-memory tier follows the same rule'
     ).toHaveBeenCalledTimes(3)
   })

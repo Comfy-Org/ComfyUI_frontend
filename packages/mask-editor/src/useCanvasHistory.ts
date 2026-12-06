@@ -156,11 +156,11 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
     )
       return
 
-    const refData = state.mask
-    const newWidth = refData.width
-    const newHeight = refData.height
+    const { width: newWidth, height: newHeight } = state.mask
+    const rotationChangedCanvasSize =
+      maskCanvas.width !== newWidth || maskCanvas.height !== newHeight
 
-    if (maskCanvas.width !== newWidth || maskCanvas.height !== newHeight) {
+    if (rotationChangedCanvasSize) {
       maskCanvas.width = newWidth
       maskCanvas.height = newHeight
       rgbCanvas.width = newWidth
