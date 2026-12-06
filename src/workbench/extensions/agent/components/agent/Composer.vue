@@ -168,9 +168,6 @@ const showStop = computed(
       openingChat)
 )
 
-// The primary button turns into Send whenever the draft can be sent, so a
-// follow-up can be queued with Enter. Keep a separate Stop beside it so the
-// running turn can still be interrupted without clearing the draft.
 const showSeparateStop = computed(
   () => running.value && !showStop.value && !openingChat
 )
@@ -569,6 +566,7 @@ const primaryActionShortcut = computed(() =>
 function onSeparateStop(): void {
   if (openingChat || !running.value) return
   emit('stop', 'button')
+  editorRef.value?.focusAtEnd()
 }
 
 function onPrimaryAction(): void {

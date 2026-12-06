@@ -888,6 +888,7 @@ describe('Composer', () => {
     expect(emitted().stop).toEqual([['button']])
     expect(emitted().send).toBeUndefined()
     expect(screen.getByRole('textbox')).toHaveTextContent('stop')
+    expect(screen.getByRole('textbox')).toHaveFocus()
   })
 
   it('still queues a typed draft on Enter while running, even when it reads "stop"', async () => {
