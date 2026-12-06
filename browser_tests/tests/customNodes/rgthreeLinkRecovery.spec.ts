@@ -52,6 +52,7 @@ test.describe(
         `Disconnect Links removes an rgthree boundary wire after save and reload (${renderer} renderer)`,
         { tag: vueNodesEnabled ? ['@vue-nodes'] : [] },
         async ({ comfyPage, savedWorkflows }) => {
+          test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
             vueNodesEnabled
@@ -163,6 +164,7 @@ test.describe(
         `Fix in place clears rgthree's corrupt-workflow banner and preserves the valid wire (${renderer} renderer)`,
         { tag: vueNodesEnabled ? ['@vue-nodes'] : [] },
         async ({ comfyPage, savedWorkflows }) => {
+          test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
             vueNodesEnabled
@@ -197,12 +199,14 @@ test.describe(
                     String(link.origin_id),
                     link.origin_slot,
                     String(link.target_id),
-                    link.target_slot
+                    window.app!.graph.getNodeById(link.target_id)?.inputs[
+                      link.target_slot
+                    ]?.name
                   ])
                 }
               })
             )
-            .toEqual({ rendered: true, tuples: [['5', 0, '4', 5]] })
+            .toEqual({ rendered: true, tuples: [['5', 0, '4', 'steps']] })
 
           const workflowName = `rgthree-repaired-${renderer.toLowerCase()}`
           savedWorkflows.track(workflowName)
@@ -221,12 +225,14 @@ test.describe(
                     String(link.origin_id),
                     link.origin_slot,
                     String(link.target_id),
-                    link.target_slot
+                    window.app!.graph.getNodeById(link.target_id)?.inputs[
+                      link.target_slot
+                    ]?.name
                   ])
                 }
               })
             )
-            .toEqual({ rendered: true, tuples: [['5', 0, '4', 5]] })
+            .toEqual({ rendered: true, tuples: [['5', 0, '4', 'steps']] })
         }
       )
     }

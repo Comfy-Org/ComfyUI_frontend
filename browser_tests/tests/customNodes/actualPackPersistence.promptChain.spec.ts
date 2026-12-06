@@ -9,8 +9,10 @@ test.describe(
   () => {
     if (!hasInstalledPack('ComfyUI-PromptChain')) return
 
-    test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.nodeOps.clearGraph()
+    test.beforeEach(async ({ page }) => {
+      await page.route('**/promptchain/onboarding/status', (route) =>
+        route.fulfill({ json: { onboarded: true } })
+      )
     })
 
     test(
@@ -59,22 +61,24 @@ test.describe(
           }
           return {
             root: String(root.id),
+            firstChainInputSlot: root.inputs.findIndex((input) =>
+              input.name.startsWith('inputs.in_')
+            ),
             children: children.map((node) => String(node.id))
           }
         })
 
         const inputLinks = () => packPersistence.projectInputLinks(ids.root)
+        expect(ids.firstChainInputSlot).toBeGreaterThanOrEqual(0)
         const initialLinks = [
-          [ids.children[0], 0, ids.root, 0],
-          [ids.children[1], 0, ids.root, 1],
-          [ids.children[2], 0, ids.root, 2]
+          [ids.children[0], 0, ids.root, ids.firstChainInputSlot],
+          [ids.children[1], 0, ids.root, ids.firstChainInputSlot + 1],
+          [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 2]
         ]
         await expect.poll(inputLinks).toEqual(initialLinks)
 
-        const onboardingSkip = comfyPage.page.getByText('Skip', {
-          exact: true
-        })
-        if (await onboardingSkip.isVisible()) await onboardingSkip.click()
+        const rootRef = await comfyPage.nodeOps.getNodeRefById(ids.root)
+        await rootRef.centerOnNode()
         const rootNode = comfyPage.page.locator(`[data-node-id="${ids.root}"]`)
         await rootNode.getByTitle('Fullscreen editor').click()
         const tree = comfyPage.page.locator('.pcr-nettree-items')
@@ -95,9 +99,9 @@ test.describe(
           .poll(visibleOrder)
           .toEqual(['Chain Root', 'Chain Beta', 'Chain Gamma', 'Chain Alpha'])
         await expect.poll(inputLinks).toEqual([
-          [ids.children[1], 0, ids.root, 0],
-          [ids.children[2], 0, ids.root, 1],
-          [ids.children[0], 0, ids.root, 2]
+          [ids.children[1], 0, ids.root, ids.firstChainInputSlot],
+          [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 1],
+          [ids.children[0], 0, ids.root, ids.firstChainInputSlot + 2]
         ])
         await comfyPage.page.getByTitle('Close (Escape)').click()
 
@@ -106,9 +110,9 @@ test.describe(
         await openWorkflowFromSidebar(comfyPage, workflowName)
 
         await expect.poll(inputLinks).toEqual([
-          [ids.children[1], 0, ids.root, 0],
-          [ids.children[2], 0, ids.root, 1],
-          [ids.children[0], 0, ids.root, 2]
+          [ids.children[1], 0, ids.root, ids.firstChainInputSlot],
+          [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 1],
+          [ids.children[0], 0, ids.root, ids.firstChainInputSlot + 2]
         ])
         await expect
           .poll(() =>

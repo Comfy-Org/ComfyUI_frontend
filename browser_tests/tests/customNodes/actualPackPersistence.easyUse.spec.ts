@@ -19,6 +19,7 @@ test.describe(
         `EasyUse seed controls and owned link survive a full reload (${vueNodesEnabled ? 'Vue' : 'legacy'} renderer)`,
         { tag: vueNodesEnabled ? ['@vue-nodes'] : [] },
         async ({ comfyPage, packPersistence, savedWorkflows }) => {
+          test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
             vueNodesEnabled

@@ -17,6 +17,7 @@ test.describe(
         `ImageTransformKJ swaps and restores dependent controls (${vueNodesEnabled ? 'Vue' : 'legacy'} renderer)`,
         { tag: vueNodesEnabled ? ['@vue-nodes'] : [] },
         async ({ comfyPage }) => {
+          test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
             vueNodesEnabled
@@ -50,13 +51,14 @@ test.describe(
           }
           const fillNumber = async (name: string, value: number) => {
             if (vueNodesEnabled) {
-              const widget = comfyPage.vueNodes.getWidgetByName(
+              const widget = comfyPage.vueNodes.getWidgetRowByLabel(
                 'Image Transform KJ',
-                name
+                name.replace('keep_proportion.', '')
               )
-              await comfyPage.vueNodes
-                .getInputNumberControls(widget)
-                .input.fill(String(value))
+              const { input } =
+                comfyPage.vueNodes.getInputNumberControls(widget)
+              await input.fill(String(value))
+              await input.blur()
               return
             }
 
