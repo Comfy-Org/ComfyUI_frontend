@@ -103,6 +103,7 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
     <PromptCompositionEditor
       v-if="draft"
       class="shrink-0"
+      teleported
       :model-value="draft"
       :read-only="readOnly"
       :can-undo

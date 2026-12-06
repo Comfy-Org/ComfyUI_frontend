@@ -4712,7 +4712,7 @@
     "variables": "Local variables",
     "undo": "Undo",
     "redo": "Redo",
-    "insertHelp": "Write as usual. Select a phrase to turn it into a reusable local variable.",
+    "insertHelp": "Select a phrase to make a local variable. Type [[ to find and reuse a variable.",
     "syntax": "Syntax options",
     "syntaxHelp": "Manual syntax example, not model detection. Colors identify reference types, not connected media. Your text stays unchanged.",
     "variableLabel": "Label",

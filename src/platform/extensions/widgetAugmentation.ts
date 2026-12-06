@@ -1,6 +1,38 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { z } from 'zod'
+
+const textCompletionSchema = z.object({
+  suggest: z.custom((value) => typeof value === 'function'),
+  trigger: z
+    .object({
+      open: z.string().min(1),
+      close: z.string().min(1)
+    })
+    .optional()
+})
+
 export interface WidgetAugmentationTarget {
   nodeType: string
   widgetName: string
+  widgetId?: WidgetId
+}
+
+export interface TextCompletionContext {
+  value: string
+  caret: number
+  widget?: WidgetAugmentationTarget
+}
+
+type TextSuggestion =
+  | string
+  | { label: string; insert: string; detail?: string }
+
+export interface TextCompletionProvider {
+  trigger?: { open: string; close: string }
+  suggest: (
+    query: string,
+    context: TextCompletionContext
+  ) => readonly TextSuggestion[]
 }
 
 type WidgetAugmentationSelector =
@@ -36,13 +68,12 @@ export type WidgetAugmentation = {
   id: string
   target: WidgetAugmentationSelector
 } & (
-  | {
+  | (TextCompletionProvider & {
       kind: 'text-completion'
-      suggest: (query: string) => readonly string[]
-    }
+    })
   | {
       kind: 'hint'
-      text: (value: string) => string
+      text: (value: string, context: TextCompletionContext) => string
     }
   | {
       kind: 'text-action'
@@ -93,7 +124,7 @@ export function isWidgetAugmentation(
         typeof value.parent === 'function'
       )
     case 'text-completion':
-      return 'suggest' in value && typeof value.suggest === 'function'
+      return textCompletionSchema.safeParse(value).success
     case 'hint':
       return 'text' in value && typeof value.text === 'function'
     case 'text-action':

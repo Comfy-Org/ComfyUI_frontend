@@ -9,6 +9,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { useTextareaView } from '@/composables/useTextareaView'
+import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 
 import PromptLocalVariables from './PromptLocalVariables.vue'
 import PromptReferences from './PromptReferences.vue'
@@ -23,11 +24,13 @@ const draft = defineModel<PromptCompositionDocument>({
 const {
   readOnly = false,
   canUndo = false,
-  canRedo = false
+  canRedo = false,
+  teleported = false
 } = defineProps<{
   readOnly?: boolean
   canUndo?: boolean
   canRedo?: boolean
+  teleported?: boolean
 }>()
 const emit = defineEmits<{ undo: []; redo: [] }>()
 const { t } = useI18n()
@@ -44,6 +47,27 @@ const preview = computed(() =>
 const referencedIds = computed(() =>
   promptReferences(draft.value.text).map((reference) => reference.variableId)
 )
+const completions = computed(() => {
+  const variables = draft.value.variables
+  return [
+    {
+      key: 'local-variables',
+      trigger: { open: '[[', close: ']]' },
+      suggest: (query: string) =>
+        variables
+          .filter(({ label, id }) =>
+            `${label}\n${id}`
+              .toLocaleLowerCase()
+              .includes(query.toLocaleLowerCase())
+          )
+          .map(({ id, label }) => ({
+            label: label || id,
+            insert: `[[${id}]]`,
+            detail: `[[${id}]]`
+          }))
+    }
+  ]
+})
 
 const { isComposing } = useTextareaView(textareaElement, () => draft.value.text)
 
@@ -175,6 +199,12 @@ function onHistoryKey(event: KeyboardEvent) {
       @select="rememberSelection"
       @keyup="rememberSelection"
       @click="rememberSelection"
+    />
+    <TextareaAutocomplete
+      :element="textareaElement"
+      :enabled="!readOnly"
+      :providers="completions"
+      :teleported
     />
     <div class="flex flex-wrap items-center gap-2">
       <Button

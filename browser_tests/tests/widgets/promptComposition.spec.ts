@@ -5,6 +5,79 @@ import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
+  test('completes local references by label and replaces a whole reference in Expand', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: {
+        1: {
+          widgets_values: [
+            JSON.stringify({
+              text: 'A ',
+              variables: [
+                { id: 'subject_id', label: 'Subject', value: 'cobalt teapot' }
+              ]
+            })
+          ]
+        }
+      }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
+    const dialog = comfyPage.page.getByRole('dialog')
+
+    await test.step('Type a reference by its label on the node', async () => {
+      await prompt.press('End')
+      await prompt.pressSequentially('[[Sub')
+      await expect(
+        comfyPage.page.getByRole('option', {
+          name: 'Subject [[subject_id]]',
+          exact: true
+        })
+      ).toBeVisible()
+      await prompt.press('Enter')
+      await expect(prompt).toHaveValue('A [[subject_id]]')
+      await node.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect(prompt).toHaveValue('A [[Sub')
+      await node.getByRole('button', { name: 'Redo', exact: true }).click()
+      await expect(prompt).toHaveValue('A [[subject_id]]')
+    })
+
+    await test.step('Complete inside a reference without leaving a duplicate suffix', async () => {
+      await node.getByRole('button', { name: 'Expand', exact: true }).click()
+      const editor = dialog.getByRole('textbox', {
+        name: 'Prompt',
+        exact: true
+      })
+      await editor.fill('A [[Submarine]] beside a cup')
+      await editor.press('Home')
+      await editor.press('ArrowRight')
+      await editor.press('ArrowRight')
+      await editor.press('ArrowRight')
+      await editor.press('ArrowRight')
+      await editor.press('ArrowRight')
+      await editor.press('ArrowRight')
+      await editor.press('ArrowRight')
+      await editor.press('Escape')
+      await expect(dialog).toBeVisible()
+      await expect(comfyPage.page.getByRole('listbox')).toHaveCount(0)
+      await editor.press('ArrowLeft')
+      await editor.press('ArrowRight')
+      await comfyPage.page
+        .getByRole('option', { name: 'Subject [[subject_id]]', exact: true })
+        .click()
+      await expect(editor).toHaveValue('A [[subject_id]] beside a cup')
+      await dialog.getByRole('button', { name: 'Resolved text' }).click()
+      await expect(
+        dialog
+          .getByRole('region', { name: 'Resolved text' })
+          .getByText('A cobalt teapot beside a cup', { exact: true })
+      ).toBeVisible()
+      await dialog.getByRole('button', { name: 'Close editor' }).click()
+      await expect(prompt).toHaveValue('A [[subject_id]] beside a cup')
+    })
+  })
+
   test('repairs a missing reference and removes its unused variable without losing edits', async ({
     comfyPage
   }) => {
