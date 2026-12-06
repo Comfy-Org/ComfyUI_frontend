@@ -808,6 +808,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
   const reconnectWaiters = new Set<(back: boolean) => void>()
+  const heldHistoryReads = new Set<AbortController>()
   let receivedStatusSnapshot = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
@@ -1906,6 +1907,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function stop(): void {
     stopped = true
     settleReconnectWaiters(false)
+    for (const read of heldHistoryReads) read.abort()
     if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
@@ -3122,7 +3124,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
    * Resolves true once the event socket comes back from a drop, false when no
    * drop follows within the grace, the deadline passes, or the session stops.
    */
-  function waitForLocalAgentReturn(): Promise<boolean> {
+  function waitForLocalAgentReturn(deadlineAt: number): Promise<boolean> {
     if (stopped) return Promise.resolve(false)
     return new Promise((resolve) => {
       const settle = (back: boolean) => {
@@ -3136,7 +3138,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }, LOCAL_RESTART_DROP_GRACE_MS)
       const deadlineTimer = setTimeout(
         () => settle(false),
-        LOCAL_RESTART_RESEND_DEADLINE_MS
+        Math.max(0, deadlineAt - Date.now())
       )
       reconnectWaiters.add(settle)
     })
@@ -3172,16 +3174,33 @@ export function useAgentSession(deps: AgentSessionDeps) {
    * shows no row carrying this send's id. A new-thread send has no history to
    * check and is never held.
    */
-  async function heldSendDidNotLand(held: HeldSend): Promise<boolean> {
+  async function heldSendDidNotLand(
+    held: HeldSend,
+    deadlineAt: number
+  ): Promise<boolean> {
     const clientMessageId = held.input.clientMessageId
     if (clientMessageId === undefined) return false
+    const read = new AbortController()
+    const deadlineTimer = setTimeout(
+      () => read.abort(),
+      Math.max(0, deadlineAt - Date.now())
+    )
+    heldHistoryReads.add(read)
     try {
-      const history = await rest.getMessages(held.threadAtSend)
-      return !history.some(
-        (row) => row.content?.client_message_id === clientMessageId
+      const history = await rest.getMessages(held.threadAtSend, {
+        signal: read.signal
+      })
+      return (
+        !read.signal.aborted &&
+        !history.some(
+          (row) => row.content?.client_message_id === clientMessageId
+        )
       )
     } catch {
       return false
+    } finally {
+      clearTimeout(deadlineTimer)
+      heldHistoryReads.delete(read)
     }
   }
 
@@ -3191,9 +3210,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<boolean> {
     if (!isLocalConnectFailure(error) || held.threadAtSend === 'new')
       return false
-    if (!(await waitForLocalAgentReturn()) || heldSendCancelled(held))
+    const deadlineAt = Date.now() + LOCAL_RESTART_RESEND_DEADLINE_MS
+    if (!(await waitForLocalAgentReturn(deadlineAt)) || heldSendCancelled(held))
       return false
-    return (await heldSendDidNotLand(held)) && !heldSendCancelled(held)
+    return (
+      (await heldSendDidNotLand(held, deadlineAt)) && !heldSendCancelled(held)
+    )
   }
 
   /**

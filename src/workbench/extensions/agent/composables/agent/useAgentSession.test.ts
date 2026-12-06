@@ -17969,7 +17969,7 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(postMessage.mock.calls[2]?.[1]).toMatchObject({
       clientMessageId: 'cm-restart'
     })
-    expect(getMessages).toHaveBeenCalledWith('th-1')
+    expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
     expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
     session.stop()
   })
@@ -17998,6 +17998,34 @@ describe('useAgentSession send across a local agent restart', () => {
     status(true)
 
     expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+
+  it('does not resend when the history read outlasts the hold deadline', async () => {
+    const postMessage = connectFailureOnSecondPost()
+    const getMessages = vi.fn(
+      (_threadId: string, options?: { signal?: AbortSignal }) =>
+        new Promise<AgentMessages>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError'))
+          )
+        })
+    )
+    const { session, status } = await sessionInThread({
+      postMessage,
+      getMessages
+    })
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+    status(false)
+    await vi.advanceTimersByTimeAsync(55_000)
+    status(true)
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(await sending).toBe(false)
+    expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
     expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
