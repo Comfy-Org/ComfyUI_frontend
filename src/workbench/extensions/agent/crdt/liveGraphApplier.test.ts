@@ -3853,6 +3853,124 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  describe('a document link whose id a subgraph link already holds', () => {
+    const FOUR_NODES = [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)]
+
+    function setupOccupiedLinkOne() {
+      const followed = setup({ nodes: FOUR_NODES, links: [] })
+      const { graph, applyCollected } = followed
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const interiorSource = new TestSource()
+      interiorSource.id = toNodeId(101)
+      const interiorSink = new TestSink()
+      interiorSink.id = toNodeId(102)
+      subgraph.add(interiorSource)
+      subgraph.add(interiorSink)
+      const interiorLink = interiorSource.connect(0, interiorSink, 0)
+      assert.exists(interiorLink)
+      expect(interiorLink.id).toBe(toLinkId(1))
+      applyCollected()
+
+      const liveInput = (id: number) =>
+        graph.getNodeById(toNodeId(id))?.getInputLink(0)
+      const expectInteriorLinkKept = () =>
+        expect(subgraph.links.get(toLinkId(1))).toBe(interiorLink)
+      return { ...followed, liveInput, expectInteriorLinkKept }
+    }
+
+    it('keeps an unseen document link when its target is deleted locally', async () => {
+      const { graph, doc, applyEdit, expectInteriorLinkKept } =
+        setupOccupiedLinkOne()
+      const host = new Y.Doc()
+      onTestFinished(() => host.destroy())
+      applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
+      Y.applyUpdate(host, Y.encodeStateAsUpdate(doc))
+      // Another writer adds link 2, which this follower has not received.
+      linksMap(host).set('2', [2, 3, 0, 4, 0, 'IMAGE'])
+
+      const minted: GraphOperation[] = []
+      const minter = attachDocOpMinter({
+        isEnabled: () => true,
+        isDocBound: () => true,
+        isBoundWorkflow: () => true,
+        getGraph: () => graph,
+        boundRootGraphId: () => toRootGraphId(graph.id),
+        docInputNames: () => ['image'],
+        docWidgetValue: () => undefined,
+        docPromotedWidgets: () => null,
+        mayWritePromotedHost: () => true,
+        docHasSubgraphDefinition: () => true,
+        onWidgetWriteRefused: () => {},
+        enqueue: (operations: GraphOperation[]) => minted.push(...operations)
+      })
+      onTestFinished(() => minter.detach())
+      const target = graph.getNodeById(toNodeId(2))
+      assert.exists(target)
+
+      graph.remove(target)
+      await new Promise<void>((resolve) => queueMicrotask(resolve))
+      const result = applyOps(
+        host,
+        mintWireOps(minted, { actor: 'human:test:tab', baseVersion: 1 }),
+        CATALOG
+      )
+
+      expect(minted).toEqual([
+        { op: 'delete_node', node_id: '2', removed_links: [] }
+      ])
+      expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(['applied'])
+      expect(linksMap(host).get('2')).toEqual([2, 3, 0, 4, 0, 'IMAGE'])
+      expectInteriorLinkKept()
+    })
+
+    it('leaves nothing attached for a later link to remove after the refused link is deleted', () => {
+      const { graph, doc, applyEdit, liveInput, expectInteriorLinkKept } =
+        setupOccupiedLinkOne()
+      applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
+      expect(graph.links.size).toBe(0)
+
+      applyEdit(() => linksMap(doc).delete('1'))
+      applyEdit(() => linksMap(doc).set('2', [2, 3, 0, 4, 0, 'IMAGE']))
+
+      expect([...graph.links.keys()]).toEqual([toLinkId(2)])
+      expect(liveInput(2)).toBeNull()
+      expect(liveInput(4)?.id).toBe(toLinkId(2))
+      expectInteriorLinkKept()
+    })
+
+    it('applies or reports every link of one frame without writing the document', () => {
+      const {
+        graph,
+        doc,
+        collector,
+        applier,
+        liveInput,
+        expectInteriorLinkKept
+      } = setupOccupiedLinkOne()
+      doc.transact(() => {
+        linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE'])
+        linksMap(doc).set('2', [2, 3, 0, 4, 0, 'IMAGE'])
+      })
+      const before = Y.encodeStateAsUpdate(doc)
+
+      applier.applyChanges(doc, collector.take(), CONTEXT)
+
+      expect(Y.encodeStateAsUpdate(doc)).toEqual(before)
+      expect([...graph.links.keys()]).toEqual([toLinkId(2)])
+      expect(liveInput(2)).toBeNull()
+      expect(liveInput(4)?.id).toBe(toLinkId(2))
+      expectInteriorLinkKept()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_graph_link_refused',
+          context: { linkId: toLinkId(1) }
+        })
+      )
+    })
+  })
+
   it('mints a later local link above every document link id', () => {
     const { graph, applyCollected } = setup({
       nodes: [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)],
