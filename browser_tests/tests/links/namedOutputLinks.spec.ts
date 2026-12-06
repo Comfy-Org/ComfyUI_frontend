@@ -371,11 +371,12 @@ test(
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     })
 
+    const reveal = comfyPage.page.getByTestId(
+      TestIds.canvas.toggleHiddenLinksRevealButton
+    )
+
     await test.step('Show Hidden Links on the canvas toolbar shows them without changing the workflow', async () => {
       await comfyPage.settings.setSetting('Comfy.Graph.CanvasMenu', true)
-      const reveal = comfyPage.page.getByTestId(
-        TestIds.canvas.toggleHiddenLinksRevealButton
-      )
       await reveal.click()
       await expect(reveal).toHaveAttribute('aria-pressed', 'true')
       await expect(reveal).toHaveAccessibleName('Stop Showing Hidden Links')
@@ -383,6 +384,9 @@ test(
         .poll(() => linkVisibility.getLinkInto(encodeOne, 'clip'))
         .toMatchObject({ presentation: { hidden: true, label: 'CLIP' } })
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+    })
+
+    await test.step('Stop Showing Hidden Links hides them again', async () => {
       await reveal.click()
       await expect(reveal).toHaveAttribute('aria-pressed', 'false')
     })
