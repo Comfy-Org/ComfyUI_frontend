@@ -466,7 +466,7 @@ describe('useLoad3d', () => {
   })
 
   describe('preserves existing node callbacks through initializeLoad3d', () => {
-    it('chains node.onRemoved with a preexisting callback', async () => {
+    it('chains node.onRemoved so the DOM-widget cleanup addWidget registered still runs on undo', async () => {
       const existingOnRemoved = vi.fn()
       mockNode.onRemoved = existingOnRemoved
 

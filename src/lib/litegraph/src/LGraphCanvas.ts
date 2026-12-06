@@ -558,6 +558,13 @@ function promptRenameLinkStack(
   )
 }
 
+function countDownTriggerHighlightFrames(node: LGraphNode): void {
+  if (node.execute_triggered != null && node.execute_triggered > 0)
+    node.execute_triggered--
+  if (node.action_triggered != null && node.action_triggered > 0)
+    node.action_triggered--
+}
+
 interface SnappingLink {
   link: LLink
   snap: number
@@ -676,7 +683,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _spaceKeyHeld: { draggingCanvas: boolean; readOnly: boolean } | null =
     null
 
-  /** @deprecated @inheritdoc {@link LGraphCanvasState.readOnly} */
+  /** @deprecated */
   get read_only(): boolean {
     return this.state.readOnly
   }
@@ -691,8 +698,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   /**
-   * @inheritdoc {@link LGraphCanvasState.selectOnly}
-   * Also `true` while the injected {@link options.interactionMode} is select-only.
+   * Only node selection is allowed; dragging, linking and other canvas edits
+   * are disabled. Also `true` while the injected {@link options.interactionMode} is select-only.
    */
   get selectOnly(): boolean {
     return (
@@ -739,7 +746,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return this.pointer.isDouble
   }
 
-  /** @deprecated @inheritdoc {@link LGraphCanvasState.draggingCanvas} */
+  /** @deprecated */
   get dragging_canvas(): boolean {
     return this.state.draggingCanvas
   }
@@ -5488,10 +5495,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     node.drawProgressBar(ctx)
 
-    if (node.execute_triggered != null && node.execute_triggered > 0)
-      node.execute_triggered--
-    if (node.action_triggered != null && node.action_triggered > 0)
-      node.action_triggered--
+    countDownTriggerHighlightFrames(node)
   }
 
   drawSnapGuide(

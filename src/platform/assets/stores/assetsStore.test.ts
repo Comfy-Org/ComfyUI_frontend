@@ -1596,7 +1596,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       resolveB(makePage([createMockAsset('b1')]))
       await Promise.all([walkB, walkC])
 
-      expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
+      expect(
+        assetService.getAssetsPageForNodeType,
+        'walk C dedupes into in-flight walk B'
+      ).toHaveBeenCalledTimes(2)
       expect(store.getAssets(nodeType).map((a) => a.id)).toEqual(['b1'])
     })
 

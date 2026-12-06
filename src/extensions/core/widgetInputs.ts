@@ -213,7 +213,7 @@ export class PrimitiveNode extends LGraphNode {
     }
 
     if (this.graph && outputHasLinks(this.graph, this.id, slot)) {
-      const valid = this._isValidConnection(input)
+      const valid = this._mergeConfigIfValid(input)
       if (valid) {
         this.applyToGraph([{ target_id: target_node.id, target_slot } as LLink])
       }
@@ -445,11 +445,11 @@ export class PrimitiveNode extends LGraphNode {
       if (!theirNode) continue
       const theirInput = theirNode.inputs[link.target_slot]
 
-      this._isValidConnection(theirInput, hasConfig)
+      this._mergeConfigIfValid(theirInput, hasConfig)
     }
   }
 
-  private _isValidConnection(input: INodeInputSlot, forceUpdate?: boolean) {
+  private _mergeConfigIfValid(input: INodeInputSlot, forceUpdate?: boolean) {
     const output = this.outputs[0]
     const config2 = input.widget?.[GET_CONFIG]?.()
     if (!config2) return false

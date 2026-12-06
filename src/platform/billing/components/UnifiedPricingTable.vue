@@ -771,14 +771,12 @@ watch(defaultTeamStop, (stop) => {
   teamUsd.value = stop.usd
 })
 
-watch(
-  currentTeamCreditStop,
-  (stop) => {
-    if (!stop) return
-    teamUsd.value = stop.stop_usd
-  },
-  { immediate: true }
-)
+function startSliderOnSubscribedStop(stop: typeof currentTeamCreditStop.value) {
+  if (!stop) return
+  teamUsd.value = stop.stop_usd
+}
+
+watch(currentTeamCreditStop, startSliderOnSubscribedStop, { immediate: true })
 
 const isTeamCurrentStopSelected = computed(() => {
   const usd = currentTeamCreditStop.value?.stop_usd

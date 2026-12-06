@@ -114,7 +114,8 @@ describe('LGraphGroup', () => {
       inner.size = [100, 100]
       graph.add(inner)
 
-      outer.recomputeInsideNodes(1)
+      const maxDepth = 1
+      outer.recomputeInsideNodes(maxDepth)
 
       expect(outer.children.has(inner)).toBe(true)
       expect(inner.children.size).toBe(0)

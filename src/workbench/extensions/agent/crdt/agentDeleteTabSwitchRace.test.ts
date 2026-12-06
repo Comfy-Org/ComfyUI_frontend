@@ -140,7 +140,10 @@ function setupRaceUntilReturn() {
   acknowledge(sent[0].ops)
   expect(sent).toHaveLength(1)
   expect(settled.map((outcome) => outcome.state)).toEqual(['acknowledged'])
-  expect(sender.pending()).toBe(1)
+  expect(
+    sender.pending(),
+    'queued delete is held while away, not dropped'
+  ).toBe(1)
 
   boundWorkflow = WORKFLOW
   projection.bind(WORKFLOW, follower)

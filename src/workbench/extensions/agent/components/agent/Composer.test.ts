@@ -827,7 +827,7 @@ describe('Composer', () => {
     expect(emitted().stop).toHaveLength(1)
   })
 
-  it('renders without vue-i18n message compilation errors', async () => {
+  it('compiles the lazily mounted add-menu strings without vue-i18n message errors', async () => {
     mount({ canAttach: true, canOpenAssets: true })
 
     await openAddMenu()

@@ -368,12 +368,13 @@ describe('CanvasPathRenderer', () => {
       const context = makeContext()
 
       const path = renderer.drawLink(ctx, link, context)
-      const bezier = vi.mocked(path.bezierCurveTo).mock.calls[0]
+      const [cp1x, cp1y, cp2x, cp2y] = vi.mocked(path.bezierCurveTo).mock
+        .calls[0]
 
-      expect(bezier[0]).toBe(100)
-      expect(bezier[1]).toBe(0)
-      expect(bezier[2]).toBe(300)
-      expect(bezier[3]).toBe(0)
+      expect(cp1x).toBe(100)
+      expect(cp1y).toBe(0)
+      expect(cp2x).toBe(300)
+      expect(cp2y).toBe(0)
     })
 
     it('uses minimum controlDist of 30 for short links', () => {
@@ -387,10 +388,10 @@ describe('CanvasPathRenderer', () => {
       const context = makeContext()
 
       const path = renderer.drawLink(ctx, link, context)
-      const bezier = vi.mocked(path.bezierCurveTo).mock.calls[0]
+      const [cp1x, , cp2x] = vi.mocked(path.bezierCurveTo).mock.calls[0]
 
-      expect(bezier[0]).toBe(30)
-      expect(bezier[2]).toBe(-20)
+      expect(cp1x).toBe(30)
+      expect(cp2x).toBe(-20)
     })
   })
 

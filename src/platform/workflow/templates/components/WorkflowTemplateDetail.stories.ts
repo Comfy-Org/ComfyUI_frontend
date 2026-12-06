@@ -92,6 +92,14 @@ export const OpenNow: Story = {
     ],
     assetSetup: undefined
   },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Detail opens only when something is missing, so this state is a missing model that cannot be fetched automatically.'
+      }
+    }
+  },
   render: withPreview
 }
 

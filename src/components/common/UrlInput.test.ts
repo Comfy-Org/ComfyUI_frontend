@@ -145,7 +145,7 @@ describe('UrlInput', () => {
     await nextTick()
     await nextTick()
 
-    expect(validationCount).toBe(2)
+    expect(validationCount, 'once on mount, once on click').toBe(2)
   })
 
   it('disables URL validation when the input is disabled', async () => {

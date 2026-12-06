@@ -118,8 +118,9 @@ function localTemplate(
   safeName: string,
   safeOutputPath: string
 ): string {
+  const workflowNameLiteral = JSON.stringify(options.workflow)
   const workflowLine = options.workflow
-    ? `  await comfyPage.workflow.loadWorkflow(${JSON.stringify(options.workflow)})\n  await comfyPage.nextFrame()\n`
+    ? `  await comfyPage.workflow.loadWorkflow(${workflowNameLiteral})\n  await comfyPage.nextFrame()\n`
     : ''
 
   const featureFlags = options.featureFlags

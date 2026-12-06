@@ -31,7 +31,10 @@ for (const { link, path, reason } of BAD_LINKS) {
       landed.pathname === '/sign-in'
         ? landed.searchParams.get('returnTo')
         : landed.pathname + landed.search
-    expect(shown).toBe(path)
+    expect(
+      shown,
+      'the URL still names the failed link, in returnTo when bounced to sign-in'
+    ).toBe(path)
   })
 }
 

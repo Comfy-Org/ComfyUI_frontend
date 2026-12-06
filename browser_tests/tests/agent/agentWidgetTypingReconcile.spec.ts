@@ -25,11 +25,13 @@ test.describe(
       await field.click()
       await field.press('End')
 
-      const FIRST_CHUNK = APPENDED.slice(0, 5)
-      const REST_CHUNK = APPENDED.slice(5)
-      await field.pressSequentially(FIRST_CHUNK, { delay: 20 })
+      const TYPED_BEFORE_RESYNC = APPENDED.slice(0, 5)
+      const TYPED_WHILE_RESYNC_LANDS = APPENDED.slice(5)
+      await field.pressSequentially(TYPED_BEFORE_RESYNC, { delay: 20 })
 
-      const typing = field.pressSequentially(REST_CHUNK, { delay: 20 })
+      const typing = field.pressSequentially(TYPED_WHILE_RESYNC_LANDS, {
+        delay: 20
+      })
       void agentConversation.resyncWidget(NEW_NODE_ID, 'text')
       await typing
 

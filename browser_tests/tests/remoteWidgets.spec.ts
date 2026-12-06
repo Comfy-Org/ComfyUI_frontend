@@ -230,10 +230,12 @@ test.describe('Remote COMBO Widget', { tag: '@widget' }, () => {
         .poll(() => getWidgetOptions(comfyPage, nodeName))
         .toEqual(['test'])
 
-      for (let i = 0; i < 3; i++) {
-        await comfyPage.page.mouse.click(100, 100)
-        await comfyPage.nextFrame()
-      }
+      await test.step('click the canvas three times to force re-renders', async () => {
+        for (let i = 0; i < 3; i++) {
+          await comfyPage.page.mouse.click(100, 100)
+          await comfyPage.nextFrame()
+        }
+      })
 
       await expect.poll(() => requestCount, { timeout: 1000 }).toBe(1)
     })

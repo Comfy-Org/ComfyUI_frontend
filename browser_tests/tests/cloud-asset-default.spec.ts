@@ -75,7 +75,11 @@ test.describe('Asset-supported node default value', { tag: '@cloud' }, () => {
               waitingForWidgetValue: WAITING_FOR_WIDGET_VALUE
             }
           ),
-        { timeout: 15_000 }
+        {
+          timeout: 15_000,
+          message:
+            'fixtures carry no metadata filename, so getAssetFilename resolves to asset.name'
+        }
       )
       .toBe(CLOUD_ASSETS[0].name)
   })

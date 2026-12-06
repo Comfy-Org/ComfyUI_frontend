@@ -163,7 +163,7 @@ test.describe(
   () => {
     test.use({ connectWebSocketToServer: false })
 
-    test('renders a promoted widget, a cross-node link, and a subgraph from one insert_workflow tool call', async ({
+    test('renders a promoted widget, a cross-node link, and a subgraph from one insert_workflow tool call on the live canvas', async ({
       page,
       getAgentSocket
     }, testInfo) => {

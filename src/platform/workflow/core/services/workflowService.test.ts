@@ -2029,7 +2029,8 @@ describe('useWorkflowService', () => {
         'workflows/closing.json'
       )
       expect(
-        useSubgraphNavigationStore().endWorkflowNavigation
+        useSubgraphNavigationStore().endWorkflowNavigation,
+        'the failed load releases its navigation intent'
       ).toHaveBeenCalledWith(1)
     })
 

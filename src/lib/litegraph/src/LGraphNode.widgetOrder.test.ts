@@ -41,7 +41,7 @@ describe('LGraphNode widget ordering', () => {
       expect(node.widgets![2].value).toBe('test prompt')
     })
 
-    it('should handle mismatched widget order with input_order', () => {
+    it('applies widgets_values positionally when widgets were added out of input_order [steps, seed, prompt]', () => {
       node.addWidget('number', 'seed', 0, null, {})
       node.addWidget('text', 'prompt', '', null, {})
       node.addWidget('number', 'steps', 20, null, {})

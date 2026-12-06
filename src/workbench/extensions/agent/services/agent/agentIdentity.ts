@@ -30,10 +30,10 @@ export function resolveAgentIdentity(
   const state = ref<AgentIdentityState>({ status: 'pending' })
   let inFlight = false
   let stopped = false
-  let failures = 0
+  let failuresSinceSocketOpen = 0
   let reported = 0
   let suppressed = false
-  let totalFailures = 0
+  let failuresSinceReset = 0
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let generation = 0
   let exhausted = false
@@ -45,7 +45,10 @@ export function resolveAgentIdentity(
   }
 
   function retryDelay(): number {
-    return Math.min(RETRY_BASE_MS * 2 ** (failures - 1), RETRY_MAX_MS)
+    return Math.min(
+      RETRY_BASE_MS * 2 ** (failuresSinceSocketOpen - 1),
+      RETRY_MAX_MS
+    )
   }
 
   function scheduleRetry(): void {
@@ -57,8 +60,8 @@ export function resolveAgentIdentity(
   }
 
   function settleFailure(error: unknown): void {
-    failures += 1
-    totalFailures += 1
+    failuresSinceSocketOpen += 1
+    failuresSinceReset += 1
     if (!deps.isRetryable(error)) {
       deps.onFailure(error)
       state.value = { status: 'rejected' }
@@ -71,12 +74,12 @@ export function resolveAgentIdentity(
       suppressed = true
       deps.onFailure(
         new Error(
-          `Agent identity lookup still failing after ${totalFailures} attempts; further failure reports suppressed`,
+          `Agent identity lookup still failing after ${failuresSinceReset} attempts; further failure reports suppressed`,
           { cause: error }
         )
       )
     }
-    if (failures >= MAX_ATTEMPTS) {
+    if (failuresSinceSocketOpen >= MAX_ATTEMPTS) {
       exhausted = true
       state.value = { status: 'rejected' }
       return
@@ -103,7 +106,7 @@ export function resolveAgentIdentity(
   function retryNow(): void {
     if (exhausted) {
       exhausted = false
-      failures = 0
+      failuresSinceSocketOpen = 0
       state.value = { status: 'pending' }
     } else if (retryTimer === null) return
     void attempt()
@@ -117,8 +120,8 @@ export function resolveAgentIdentity(
     reset() {
       generation += 1
       state.value = { status: 'pending' }
-      failures = 0
-      totalFailures = 0
+      failuresSinceSocketOpen = 0
+      failuresSinceReset = 0
       reported = 0
       suppressed = false
       exhausted = false

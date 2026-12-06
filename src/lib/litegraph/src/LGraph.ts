@@ -853,9 +853,9 @@ export class LGraph
     only_onExecute: boolean,
     set_level?: boolean
   ): LGraphNode[] {
-    const L: LGraphNode[] = []
-    const S: LGraphNode[] = []
-    const M: Dictionary<LGraphNode> = {}
+    const ordered: LGraphNode[] = []
+    const startingNodes: LGraphNode[] = []
+    const pendingNodes: Dictionary<LGraphNode> = {}
     const visited_links: Record<SerializedNodeId, boolean> = {}
     const remaining_links: Record<SerializedNodeId, number> = {}
 
@@ -866,7 +866,7 @@ export class LGraph
 
       const { id } = node
 
-      M[id] = node
+      pendingNodes[id] = node
 
       let num = 0
       for (const slotIndex of node.inputs.keys()) {
@@ -876,7 +876,7 @@ export class LGraph
       }
 
       if (num == 0) {
-        S.push(node)
+        startingNodes.push(node)
         if (set_level) node._level = 1
       } else {
         if (set_level) node._level = 0
@@ -885,13 +885,13 @@ export class LGraph
     }
 
     for (;;) {
-      const node = S.shift()
+      const node = startingNodes.shift()
       if (node === undefined) break
 
       const { id } = node
 
-      L.push(node)
-      delete M[id]
+      ordered.push(node)
+      delete pendingNodes[id]
 
       for (const slotIndex of node.outputs.keys()) {
         for (const link of outputLinks(this, id, slotIndex)) {
@@ -914,21 +914,23 @@ export class LGraph
           visited_links[link.id] = true
           remaining_links[targetId] -= 1
 
-          if (remaining_links[targetId] == 0) S.push(target_node)
+          if (remaining_links[targetId] == 0) startingNodes.push(target_node)
         }
       }
     }
 
-    for (const i in M) {
-      L.push(M[i])
+    for (const i in pendingNodes) {
+      ordered.push(pendingNodes[i])
     }
 
-    if (L.length != this._nodes.length && LiteGraph.debug)
+    if (ordered.length != this._nodes.length && LiteGraph.debug)
       console.warn('something went wrong, nodes missing')
 
-    const topologyOrder = new Map(L.map((node, order) => [node.id, order]))
+    const topologyOrder = new Map(
+      ordered.map((node, order) => [node.id, order])
+    )
 
-    L.sort(function (A, B) {
+    ordered.sort(function (A, B) {
       const Ap = executionPriority(A)
       const Bp = executionPriority(B)
 
@@ -939,10 +941,10 @@ export class LGraph
 
     useExecutionOrderStore().replace(
       graphScopeOf(this),
-      L.map((node) => node.id)
+      ordered.map((node) => node.id)
     )
 
-    return L
+    return ordered
   }
 
   arrange(margin?: number, layout?: string): void {

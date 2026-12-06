@@ -54,6 +54,8 @@ function isIPv4Loopback(h: string): boolean {
 
 const V6_FULL_LOOPBACK_RE = /^(?:0{1,4}:){7}0{0,3}1$/i
 
+const MAX_ZERO_GROUPS_BESIDE_COMPRESSION = 6
+
 const V6_COMPRESSED_LOOPBACK_RE =
   /^((?:0{1,4}(?::0{1,4}){0,6})?)::((?:0{1,4}:){0,6})0{0,3}1$/i
 
@@ -66,7 +68,7 @@ function isIPv6Loopback(h: string): boolean {
   const leftCount = m[1] ? (m[1].match(/0{1,4}:/gi)?.length ?? 0) : 0
   const rightCount = m[2] ? (m[2].match(/0{1,4}:/gi)?.length ?? 0) : 0
 
-  return leftCount + rightCount <= 6
+  return leftCount + rightCount <= MAX_ZERO_GROUPS_BESIDE_COMPRESSION
 }
 
 function isUnspecifiedAddress(h: string): boolean {

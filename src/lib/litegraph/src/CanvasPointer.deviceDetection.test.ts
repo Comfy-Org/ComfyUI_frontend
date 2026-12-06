@@ -760,15 +760,17 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       for (let i = 0; i < 10000; i++) {
         vi.spyOn(performance, 'now').mockReturnValue(i)
 
-        const eventType = i % 3
+        const simulatedInput = (
+          ['mouseWheel', 'trackpadTwoFingerScroll', 'pinchToZoom'] as const
+        )[i % 3]
         let event: WheelEvent
 
-        if (eventType === 0) {
+        if (simulatedInput === 'mouseWheel') {
           event = new WheelEvent('wheel', {
             deltaY: 120,
             deltaX: 0
           })
-        } else if (eventType === 1) {
+        } else if (simulatedInput === 'trackpadTwoFingerScroll') {
           event = new WheelEvent('wheel', {
             deltaY: Math.floor(Math.random() * 20),
             deltaX: Math.floor(Math.random() * 20)

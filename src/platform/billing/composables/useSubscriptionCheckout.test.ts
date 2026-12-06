@@ -711,12 +711,13 @@ describe('useSubscriptionCheckout', () => {
     })
 
     it('does not inherit an abandoned journey entered from another source', async () => {
+      const intentFromBeforeSourceKeying = 'standard:yearly'
       resolveCheckoutJourney({
         actorUid: 'user-1',
         workspaceId: 'workspace-1',
         entryFlow: 'initial_subscription',
         entrySource: 'pricing',
-        intent: 'standard:yearly',
+        intent: intentFromBeforeSourceKeying,
         assignment: { status: 'unavailable' }
       })
 

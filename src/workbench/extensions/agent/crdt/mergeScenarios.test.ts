@@ -13,7 +13,7 @@ function verdicts(id: string) {
   return runScenario(scenario(id)).entries.map((entry) => entry.verdict)
 }
 
-describe('merge scenarios', () => {
+describe('merge scenarios the merge lab explains, against the pinned applier', () => {
   it('shows a write to a deleted node vanishing, and a re-add NOT restoring it', () => {
     const simulation = runScenario(scenario('delete-then-write-then-add'))
 

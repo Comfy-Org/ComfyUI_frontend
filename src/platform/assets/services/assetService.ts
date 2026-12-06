@@ -611,7 +611,8 @@ function createAssetService() {
 
       assets.push(...batch)
 
-      if (!data.has_more || !data.next_cursor || data.next_cursor === after) {
+      const cursorDidNotAdvance = data.next_cursor === after
+      if (!data.has_more || !data.next_cursor || cursorDidNotAdvance) {
         return assets
       }
 

@@ -804,19 +804,25 @@ describe('GroupNodeHandler.convertToNodes', () => {
     outerNode.configure(outerNodeInfo)
     app.rootGraph.add(outerNode)
 
-    const setOuterWidget = (name: string, value: string | number) => {
+    const editOuterWidgetAwayFromFixtureDefault = (
+      name: string,
+      value: string | number
+    ) => {
       const widget = outerNode.widgets?.find((w) => w.name === name)
       if (!widget) throw new Error(`Outer widget '${name}' not found`)
       widget.value = value
     }
-    setOuterWidget('steps', 999)
-    setOuterWidget('cfg', 4.5)
-    setOuterWidget('text', 'edited_positive_prompt')
-    setOuterWidget('CLIPTextEncode text', 'edited_negative_prompt')
-    setOuterWidget('sampler_name', 'dpmpp_2m')
-    setOuterWidget('scheduler', 'karras')
-    setOuterWidget('denoise', 0.42)
-    setOuterWidget('filename_prefix', 'edited_prefix')
+    editOuterWidgetAwayFromFixtureDefault('steps', 999)
+    editOuterWidgetAwayFromFixtureDefault('cfg', 4.5)
+    editOuterWidgetAwayFromFixtureDefault('text', 'edited_positive_prompt')
+    editOuterWidgetAwayFromFixtureDefault(
+      'CLIPTextEncode text',
+      'edited_negative_prompt'
+    )
+    editOuterWidgetAwayFromFixtureDefault('sampler_name', 'dpmpp_2m')
+    editOuterWidgetAwayFromFixtureDefault('scheduler', 'karras')
+    editOuterWidgetAwayFromFixtureDefault('denoise', 0.42)
+    editOuterWidgetAwayFromFixtureDefault('filename_prefix', 'edited_prefix')
 
     const handler = GroupNodeHandler.getHandler(outerNode)
     if (!handler) throw new Error('No GroupNodeHandler for outer node')

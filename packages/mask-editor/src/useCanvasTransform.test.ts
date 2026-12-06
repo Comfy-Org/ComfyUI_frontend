@@ -479,24 +479,18 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 2
       mockMaskCanvas.height = 2
 
+      const RED = [255, 0, 0, 255]
+      const GREEN = [0, 255, 0, 255]
+      const BLUE = [0, 0, 255, 255]
+      const YELLOW = [255, 255, 0, 255]
+
       const createTestPattern = () => {
-        const data = new Uint8ClampedArray(2 * 2 * 4)
-        data[0] = 255
-        data[1] = 0
-        data[2] = 0
-        data[3] = 255
-        data[4] = 0
-        data[5] = 255
-        data[6] = 0
-        data[7] = 255
-        data[8] = 0
-        data[9] = 0
-        data[10] = 255
-        data[11] = 255
-        data[12] = 255
-        data[13] = 255
-        data[14] = 0
-        data[15] = 255
+        const data = new Uint8ClampedArray([
+          ...RED,
+          ...GREEN,
+          ...BLUE,
+          ...YELLOW
+        ])
         return { data, width: 2, height: 2 } as ImageData
       }
 
@@ -506,25 +500,12 @@ describe('useCanvasTransform', () => {
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      expect(result.data[0]).toBe(0)
-      expect(result.data[1]).toBe(0)
-      expect(result.data[2]).toBe(255)
-      expect(result.data[3]).toBe(255)
-
-      expect(result.data[4]).toBe(255)
-      expect(result.data[5]).toBe(255)
-      expect(result.data[6]).toBe(0)
-      expect(result.data[7]).toBe(255)
-
-      expect(result.data[8]).toBe(255)
-      expect(result.data[9]).toBe(0)
-      expect(result.data[10]).toBe(0)
-      expect(result.data[11]).toBe(255)
-
-      expect(result.data[12]).toBe(0)
-      expect(result.data[13]).toBe(255)
-      expect(result.data[14]).toBe(0)
-      expect(result.data[15]).toBe(255)
+      expect(Array.from(result.data)).toEqual([
+        ...BLUE,
+        ...YELLOW,
+        ...RED,
+        ...GREEN
+      ])
     })
 
     it('should log error when canvas contexts not ready', async () => {

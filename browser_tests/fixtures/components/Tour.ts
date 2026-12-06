@@ -41,11 +41,11 @@ export class OnboardingCoachmarks {
   }
 
   async startTour(tour: CoachTour) {
-    await this.clearSeen()
+    await this.clearPreseededSeenFlag()
     await this.replayButton(tour).click()
   }
 
-  private async clearSeen() {
+  private async clearPreseededSeenFlag() {
     await this.page.evaluate(
       async (key) => window.app!.extensionManager.setting.set(key, []),
       TOUR_SEEN_SETTING

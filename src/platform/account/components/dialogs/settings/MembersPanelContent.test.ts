@@ -701,7 +701,7 @@ describe('MembersPanelContent', () => {
       expect(mockShowTeamPlans).toHaveBeenCalled()
     })
 
-    it('routes an ended sales-managed plan to sales', async () => {
+    it('routes an ended sales-managed plan to the enterprise page, not the team-plan request form', async () => {
       const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
       mockIsPlanEnded.value = true
       mockIsSalesManagedPlan.value = true

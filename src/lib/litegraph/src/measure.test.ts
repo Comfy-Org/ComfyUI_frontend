@@ -289,12 +289,24 @@ test('getOrientation correctly determines point position relative to line', ({
   expect(getOrientation(lineStart, lineEnd, 5, 5)).toBe(0)
 
   const hLineEnd: Point = [10, 0]
-  expect(getOrientation(lineStart, hLineEnd, 5, 5)).toBeLessThan(0)
-  expect(getOrientation(lineStart, hLineEnd, 5, -5)).toBeGreaterThan(0)
+  expect(
+    getOrientation(lineStart, hLineEnd, 5, 5),
+    'point above a rightward horizontal line (y-up)'
+  ).toBeLessThan(0)
+  expect(
+    getOrientation(lineStart, hLineEnd, 5, -5),
+    'point below a rightward horizontal line (y-up)'
+  ).toBeGreaterThan(0)
 
   const vLineEnd: Point = [0, 10]
-  expect(getOrientation(lineStart, vLineEnd, 5, 5)).toBeGreaterThan(0)
-  expect(getOrientation(lineStart, vLineEnd, -5, 5)).toBeLessThan(0)
+  expect(
+    getOrientation(lineStart, vLineEnd, 5, 5),
+    'point right of an upward vertical line'
+  ).toBeGreaterThan(0)
+  expect(
+    getOrientation(lineStart, vLineEnd, -5, 5),
+    'point left of an upward vertical line'
+  ).toBeLessThan(0)
 })
 
 test('isInRect correctly identifies if point coordinates are inside rectangle', ({

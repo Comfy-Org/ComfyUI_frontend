@@ -17,15 +17,16 @@ test.describe(
   { tag: '@cloud' },
   () => {
     test.beforeEach(async ({ page, agentFlagEnabled }) => {
-      await page.route(
-        new RegExp(`/api/jobs/${MULTI_OUTPUT_JOB_ID}/assets(\\?.*)?$`),
-        async (route) =>
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ assets: [], total: 0, has_more: false })
-          })
-      )
+      await test.step('serve an empty job-asset list so stacked outputs render unenriched', () =>
+        page.route(
+          new RegExp(`/api/jobs/${MULTI_OUTPUT_JOB_ID}/assets(\\?.*)?$`),
+          async (route) =>
+            await route.fulfill({
+              status: 200,
+              contentType: 'application/json',
+              body: JSON.stringify({ assets: [], total: 0, has_more: false })
+            })
+        ))
 
       await bootAgentApp(page, agentFlagEnabled, {
         assets: {

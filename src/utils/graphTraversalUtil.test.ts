@@ -1485,7 +1485,10 @@ describe('graphTraversalUtil', () => {
           initialContext: 'root'
         })
 
-        expect(visited).toEqual(['3:root', '2:root', '1:root'])
+        expect(
+          visited,
+          'stack-based DFS visits siblings last-in-first-out'
+        ).toEqual(['3:root', '2:root', '1:root'])
       })
 
       it('should traverse into subgraphs when expandSubgraphs is true', () => {

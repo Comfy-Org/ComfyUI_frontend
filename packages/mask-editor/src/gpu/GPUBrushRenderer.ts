@@ -16,6 +16,22 @@ const UNIFORM_SIZE = 48
 const STROKE_STRIDE = d.sizeOf(StrokePoint)
 const MAX_STROKES = 10000
 
+const INSTANCE_POSITION_ATTRIBUTE: GPUVertexAttribute = {
+  shaderLocation: 1,
+  offset: 0,
+  format: 'float32x2'
+}
+const INSTANCE_SIZE_ATTRIBUTE: GPUVertexAttribute = {
+  shaderLocation: 2,
+  offset: 8,
+  format: 'float32'
+}
+const INSTANCE_PRESSURE_ATTRIBUTE: GPUVertexAttribute = {
+  shaderLocation: 3,
+  offset: 12,
+  format: 'float32'
+}
+
 export class GPUBrushRenderer {
   private device: GPUDevice
 
@@ -130,9 +146,9 @@ export class GPUBrushRenderer {
             arrayStride: 16,
             stepMode: 'instance',
             attributes: [
-              { shaderLocation: 1, offset: 0, format: 'float32x2' },
-              { shaderLocation: 2, offset: 8, format: 'float32' },
-              { shaderLocation: 3, offset: 12, format: 'float32' }
+              INSTANCE_POSITION_ATTRIBUTE,
+              INSTANCE_SIZE_ATTRIBUTE,
+              INSTANCE_PRESSURE_ATTRIBUTE
             ]
           }
         ]
@@ -176,9 +192,9 @@ export class GPUBrushRenderer {
             arrayStride: 16,
             stepMode: 'instance',
             attributes: [
-              { shaderLocation: 1, offset: 0, format: 'float32x2' },
-              { shaderLocation: 2, offset: 8, format: 'float32' },
-              { shaderLocation: 3, offset: 12, format: 'float32' }
+              INSTANCE_POSITION_ATTRIBUTE,
+              INSTANCE_SIZE_ATTRIBUTE,
+              INSTANCE_PRESSURE_ATTRIBUTE
             ]
           }
         ]

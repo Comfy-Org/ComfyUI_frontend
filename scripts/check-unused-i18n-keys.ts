@@ -12,7 +12,7 @@ const SOURCE_PATTERNS = [
   'packages/mask-editor/src/ui/**/*.{ts,vue}',
   '!src/locales/**/*'
 ]
-const IGNORE_PATTERNS = [
+const DYNAMICALLY_REFERENCED_KEYS = [
   /^commands\./,
   /^settings\..*\.options\./,
   /^nodeDefs\./,
@@ -22,12 +22,18 @@ const IGNORE_PATTERNS = [
   /^color\./,
   /^onboardingCoachmarks\.[^.]+\.[^.]+\./,
   /^addCreditsDialog\./,
+  /\.options\./
+]
+const KEYS_GENERATED_BY_COLLECT_I18N_GENERAL = [
   /^menuLabels\./,
   /^settingsCategories\./,
   /^serverConfigItems\./,
   /^serverConfigCategories\./,
-  /^nodeCategories\./,
-  /\.options\./
+  /^nodeCategories\./
+]
+const IGNORE_PATTERNS = [
+  ...DYNAMICALLY_REFERENCED_KEYS,
+  ...KEYS_GENERATED_BY_COLLECT_I18N_GENERAL
 ]
 
 function getStagedLocaleFiles(): string[] {

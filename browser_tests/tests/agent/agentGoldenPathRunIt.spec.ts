@@ -106,10 +106,12 @@ test.describe(
       await expect(queuePanel.jobRow(JOB_ID)).toBeVisible()
       expect(execution.submittedPrompts()).toHaveLength(0)
 
-      await execution.completeJob(JOB_ID, {
-        nodeId: String(SOURCE_NODE_ID),
-        filename: OUTPUT_FILENAME
-      })
+      await test.step("complete onto the source node: the target's video inputs would render the image as <video>", () =>
+        execution.completeJob(JOB_ID, {
+          nodeId: String(SOURCE_NODE_ID),
+          filename: OUTPUT_FILENAME
+        }))
+
       await nextFrame(page)
       const nodeImage = harness.vueNodes
         .getNodeLocator(String(SOURCE_NODE_ID))

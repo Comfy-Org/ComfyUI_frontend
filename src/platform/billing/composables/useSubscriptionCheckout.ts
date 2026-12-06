@@ -321,6 +321,17 @@ export function useSubscriptionCheckout(
     return !!preview?.allowed && preview.transition_type !== 'new_subscription'
   }
 
+  function isFirstSubscriptionQuote(
+    preview: PreviewSubscribeResponse | null | undefined
+  ): preview is PreviewSubscribeResponse & { allowed: true } {
+    return (
+      !!preview?.allowed &&
+      preview.transition_type === 'new_subscription' &&
+      !isSubscriptionCancelled() &&
+      !previewRequiresReactivation(preview)
+    )
+  }
+
   function isReactivationCapablePreview(
     preview: PreviewSubscribeResponse | null | undefined
   ): preview is PreviewSubscribeResponse & { allowed: true } {
@@ -632,12 +643,7 @@ export function useSubscriptionCheckout(
       notifyReactivationConfirmationRequired()
       return true
     }
-    if (
-      freshPreview?.allowed &&
-      freshPreview.transition_type === 'new_subscription' &&
-      !isSubscriptionCancelled() &&
-      !previewRequiresReactivation(freshPreview)
-    ) {
+    if (isFirstSubscriptionQuote(freshPreview)) {
       const amountChanged =
         !!previewData.value &&
         amountDueTodayChanged(previewData.value, freshPreview)

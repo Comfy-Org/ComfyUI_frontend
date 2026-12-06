@@ -16,7 +16,7 @@ describe('LGraphButton', () => {
       expect(button.name).toBe('test_button')
     })
 
-    it('should inherit badge properties', () => {
+    it('should inherit badge properties and be visible when text is non-empty', () => {
       const button = new LGraphButton({
         text: 'Test',
         fgColor: '#FF0000',

@@ -28,7 +28,7 @@ async function readGraphMouse(page: Page): Promise<[number, number]> {
 }
 
 test.describe(
-  'pasted node survives a doc retarget',
+  'a pasted node is minted at its pasted position, not the [10, 10] constructor default',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test.use({ conversationCase: SEED_CASE, humanOpsHost: 'apply' })
@@ -38,7 +38,10 @@ test.describe(
       page
     }) => {
       test.setTimeout(90_000)
-      await agentConversation.runTurns()
+
+      await test.step('run the first turn so the follower binds and subscribes on its ack', () =>
+        agentConversation.runTurns())
+
       const before = await readNodes(page)
       expect(before.length).toBeGreaterThan(0)
 

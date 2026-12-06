@@ -9,6 +9,8 @@ import {
   VramManagement
 } from '@/types/serverArgs'
 
+const DESKTOP_DEFAULT_PORT = 8000
+
 export interface ServerConfig<T> extends FormItem {
   id: string
   defaultValue: T
@@ -29,7 +31,7 @@ export const SERVER_CONFIG_ITEMS = [
     name: 'Port: The port to listen on',
     category: ['Network'],
     type: 'number',
-    defaultValue: 8000
+    defaultValue: DESKTOP_DEFAULT_PORT
   },
   {
     id: 'tls-keyfile',

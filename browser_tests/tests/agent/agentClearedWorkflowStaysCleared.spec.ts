@@ -65,7 +65,9 @@ async function recordMountedNodes(page: Page): Promise<void> {
     collect(document)
     const observer = new MutationObserver((records) => {
       for (const record of records) {
-        if (record.type === 'attributes') {
+        const nodeIdWrittenOntoElementAlreadyInDom =
+          record.type === 'attributes'
+        if (nodeIdWrittenOntoElementAlreadyInDom) {
           if (record.target instanceof Element) remember(record.target)
           continue
         }
@@ -139,7 +141,10 @@ test.describe(
         .toBeTruthy()
 
       await expect
-        .poll(() => mountedNodeIds(page))
+        .poll(() => mountedNodeIds(page), {
+          message:
+            'positive control: the added nodes mounted, so an empty canvas proves the clear landed (PM-1755)'
+        })
         .toEqual(expect.arrayContaining([...added]))
       await stopRecordingMountedNodes(page)
 
@@ -163,7 +168,10 @@ test.describe(
       await recordMountedNodes(page)
       await agentConversation.runTurns()
       await expect
-        .poll(() => mountedNodeIds(page))
+        .poll(() => mountedNodeIds(page), {
+          message:
+            'positive control: the added nodes mounted, so an empty canvas proves the clear landed (PM-1755)'
+        })
         .toEqual(expect.arrayContaining([...added]))
       await stopRecordingMountedNodes(page)
       await expect(agentConversation.vueNodes.nodes).toHaveCount(0)

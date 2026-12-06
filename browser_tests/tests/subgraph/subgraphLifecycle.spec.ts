@@ -130,7 +130,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
 
     type DeferredHandlers = Awaited<ReturnType<typeof deferLegacyHandlers>>
 
-    async function deferSelectionChange(
+    async function leaveRemovedHostInStaleSelection(
       comfyPage: ComfyPage
     ): Promise<DeferredHandlers> {
       return await comfyPage.page.evaluateHandle(() => {
@@ -284,7 +284,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       comfyPage
     }) => {
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferSelectionChange,
+        defer: leaveRemovedHostInStaleSelection,
         duringWindow: reopenPropertiesPanel
       })
       expect(
@@ -300,7 +300,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       await comfyPage.nextFrame()
 
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferSelectionChange,
+        defer: leaveRemovedHostInStaleSelection,
         duringWindow: reopenPropertiesPanel
       })
       expect(

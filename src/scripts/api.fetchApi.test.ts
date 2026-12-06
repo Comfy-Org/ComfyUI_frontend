@@ -179,7 +179,7 @@ describe('api.fetchApi', () => {
     })
   })
 
-  describe('onAuthScheme (PM-1802)', () => {
+  describe('onAuthScheme names the scheme fetchApi actually sent (PM-1802)', () => {
     function signInOnCloud() {
       mockDistribution.isCloud = true
       vi.spyOn(firebaseIdentity, 'onUserChanged').mockReturnValue(() => {})
