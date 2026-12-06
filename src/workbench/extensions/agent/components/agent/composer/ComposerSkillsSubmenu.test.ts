@@ -15,8 +15,15 @@ import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 setupInlinePromptEditorDom()
 vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -85,6 +92,7 @@ async function openSkillsSubmenu() {
 
 describe('Composer skills submenu groups', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('portrait', 'Compose a portrait')
     ])
@@ -370,7 +378,8 @@ describe('Composer skills submenu groups', () => {
     expect(screen.queryByRole('menuitem', { name: 'Skills' })).toBeNull()
   })
 
-  it('hides a Comfy skill shadowed by a user pack and restores it once the user pack is deleted', async () => {
+  it('hides a Comfy skill shadowed by a user pack on cloud and restores it once the user pack is deleted', async () => {
+    distribution.isCloud = true
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('product-ad', 'My own product ad')
     ])
@@ -407,7 +416,8 @@ describe('Composer skills submenu groups', () => {
     expect(listBuiltinSkills).not.toHaveBeenCalled()
   })
 
-  it('omits headers and second separator when all Comfy skills are shadowed by user packs', async () => {
+  it('omits headers and second separator on cloud when all Comfy skills are shadowed by user packs', async () => {
+    distribution.isCloud = true
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('product-ad', 'My own product ad')
     ])
@@ -421,6 +431,57 @@ describe('Composer skills submenu groups', () => {
       await screen.findByRole('menuitem', { name: 'product-ad' })
     ).toBeVisible()
     expect(screen.queryByRole('group')).toBeNull()
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+  })
+
+  it('keeps the Comfy skill and hides case-insensitively clashing user skills in the submenu on local', async () => {
+    distribution.isCloud = false
+    const userPacks = [
+      pack('Batch-Generation', 'User batch folder'),
+      pack('portrait', 'Compose a portrait'),
+      pack('product-ad', 'User product ad folder')
+    ]
+    vi.mocked(listSkillPacks).mockResolvedValue(userPacks)
+    mountComposer({ userPacks })
+    await openSkillsSubmenu()
+
+    const userGroup = await screen.findByRole('group', { name: 'Your skills' })
+    const comfyGroup = screen.getByRole('group', { name: 'Comfy skills' })
+    expect(
+      within(userGroup).getByRole('menuitem', { name: 'portrait' })
+    ).toBeVisible()
+    expect(
+      within(userGroup).queryByRole('menuitem', { name: 'Batch-Generation' })
+    ).toBeNull()
+    expect(
+      within(userGroup).queryByRole('menuitem', { name: 'product-ad' })
+    ).toBeNull()
+    expect(
+      within(comfyGroup).getByRole('menuitem', { name: 'batch-generation' })
+    ).toBeVisible()
+    expect(
+      within(comfyGroup).getByRole('menuitem', { name: 'product-ad' })
+    ).toBeVisible()
+  })
+
+  it('omits the Your skills group when every user skill clashes with a Comfy skill on local', async () => {
+    distribution.isCloud = false
+    const userPacks = [pack('Batch-Generation', 'User batch folder')]
+    vi.mocked(listSkillPacks).mockResolvedValue(userPacks)
+    mountComposer({
+      userPacks,
+      comfySkills: [builtin('batch-generation', COMFY_BATCH_DESC)]
+    })
+    await openSkillsSubmenu()
+
+    const comfyGroup = await screen.findByRole('group', {
+      name: 'Comfy skills'
+    })
+    expect(
+      within(comfyGroup).getByRole('menuitem', { name: 'batch-generation' })
+    ).toBeVisible()
+    expect(screen.queryByRole('group', { name: 'Your skills' })).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getAllByRole('separator')).toHaveLength(1)
   })
 
@@ -456,7 +517,7 @@ describe('Composer skills submenu groups', () => {
     expect(userRowAfter).toHaveFocus()
   })
 
-  it('shows the host loopback refusal once with no Comfy group when both catalogs return 403 agent_loopback_only', async () => {
+  it('shows the host loopback refusal once without a Retry item and with no Comfy group when both catalogs return 403 agent_loopback_only', async () => {
     const hostReason =
       'The agent only works when ComfyUI is opened on this computer.'
     vi.mocked(listSkillPacks).mockRejectedValue(
@@ -480,7 +541,39 @@ describe('Composer skills submenu groups', () => {
 
     await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(1))
     expect(screen.getByRole('status')).toHaveTextContent(hostReason)
+    expect(screen.queryByRole('menuitem', { name: 'Retry' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Comfy skills' })).toBeNull()
+  })
+
+  it('shows the host loopback refusal without a Retry item when only user skills return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    )
+    const { skills } = mountComposer({ userPacks: [] })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+
+    await openSkillsSubmenu()
+
+    const userGroup = await screen.findByRole('group', {
+      name: 'Your skills'
+    })
+    await waitFor(() =>
+      expect(within(userGroup).getByRole('status')).toHaveTextContent(
+        hostReason
+      )
+    )
+    expect(
+      within(userGroup).queryByRole('menuitem', { name: 'Retry' })
+    ).toBeNull()
+    expect(
+      within(screen.getByRole('group', { name: 'Comfy skills' })).getByRole(
+        'menuitem',
+        { name: 'batch-generation' }
+      )
+    ).toBeVisible()
   })
 
   it('shows the host loopback refusal without a Retry item when only Comfy skills return 403 agent_loopback_only', async () => {

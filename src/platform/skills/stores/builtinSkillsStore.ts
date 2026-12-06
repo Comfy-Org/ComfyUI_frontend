@@ -4,13 +4,14 @@ import { computed, ref, watch } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { isCloud } from '@/platform/distribution/types'
 import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
 import {
   isLoopbackOnlyRefusal,
   listBuiltinSkills
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import type { BuiltinSkill } from '@/platform/skills/types'
+import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
@@ -44,8 +45,19 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
   const scope = ref(currentScope())
 
   const visibleSkills = computed<BuiltinSkill[]>(() => {
+    if (!isCloud) return skills.value
     const userSkillNames = new Set(skillPacks.packs.map((pack) => pack.name))
     return skills.value.filter((skill) => !userSkillNames.has(skill.name))
+  })
+
+  const visibleUserPacks = computed<SkillPack[]>(() => {
+    if (isCloud || skills.value.length === 0) return skillPacks.packs
+    const builtinSkillNames = new Set(
+      skills.value.map((skill) => skill.name.toLowerCase())
+    )
+    return skillPacks.packs.filter(
+      (pack) => !builtinSkillNames.has(pack.name.toLowerCase())
+    )
   })
 
   function invalidateCatalog(): void {
@@ -202,6 +214,7 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
   return {
     skills,
     visibleSkills,
+    visibleUserPacks,
     loading,
     hasLoaded,
     catalogConfirmed,

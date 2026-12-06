@@ -20,8 +20,15 @@ import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 setupInlinePromptEditorDom()
 vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -92,6 +99,7 @@ async function typeInComposer(text: string, user = userEvent.setup()) {
 
 describe('Composer slash skill picker groups', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('portrait', 'Compose a portrait'),
       pack('profile-shot', 'Frame a profile shot')
@@ -247,7 +255,8 @@ describe('Composer slash skill picker groups', () => {
     expect(within(menu).queryByRole('separator')).toBeNull()
   })
 
-  it('hides a shadowed Comfy skill in the slash picker and keeps it under Your skills only', async () => {
+  it('hides a shadowed Comfy skill in the slash picker on cloud and keeps it under Your skills only', async () => {
+    distribution.isCloud = true
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('product-ad', 'User product ad')
     ])
@@ -267,6 +276,29 @@ describe('Composer slash skill picker groups', () => {
     expect(
       within(menu).getAllByRole('menuitem', { name: 'product-ad' })
     ).toHaveLength(1)
+  })
+
+  it('keeps the Comfy skill and hides a case-insensitively clashing user skill in the slash picker on local', async () => {
+    distribution.isCloud = false
+    const userPacks = [
+      pack('Batch-Generation', 'User batch folder'),
+      pack('portrait', 'Compose a portrait')
+    ]
+    vi.mocked(listSkillPacks).mockResolvedValue(userPacks)
+    mountComposer({ userPacks })
+    await typeInComposer('/bat')
+
+    const menu = screen.getByRole('menu', { name: 'Skills' })
+    const comfyGroup = within(menu).getByRole('group', { name: 'Comfy skills' })
+    expect(
+      within(comfyGroup).getByRole('menuitem', { name: 'batch-generation' })
+    ).toBeVisible()
+    expect(
+      within(menu).queryByRole('group', { name: 'Your skills' })
+    ).toBeNull()
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'Batch-Generation' })
+    ).toBeNull()
   })
 
   it('keeps the flat slash picker without group headers when no Comfy skills are present', async () => {
@@ -408,7 +440,7 @@ describe('Composer slash skill picker groups', () => {
     expect(within(menu).queryByRole('status')).toBeNull()
   })
 
-  it('shows the loopback refusal once in the slash picker when both catalogs return 403 agent_loopback_only', async () => {
+  it('shows the loopback refusal once without Retry in the slash picker when both catalogs return 403 agent_loopback_only', async () => {
     const hostReason =
       'The agent only works when ComfyUI is opened on this computer.'
     vi.mocked(listSkillPacks).mockRejectedValue(
@@ -435,6 +467,29 @@ describe('Composer slash skill picker groups', () => {
       expect(within(menu).getAllByRole('status')).toHaveLength(1)
     )
     expect(within(menu).getByRole('status')).toHaveTextContent(hostReason)
+    expect(within(menu).queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('shows the host loopback refusal without Retry in the slash picker when only user skills return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    )
+    const { skills } = mountComposer({ userPacks: [] })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+
+    await typeInComposer('/')
+
+    const menu = screen.getByRole('menu', { name: 'Skills' })
+    expect(
+      within(menu).getByRole('menuitem', { name: 'batch-generation' })
+    ).toBeVisible()
+    expect(await within(menu).findByRole('status')).toHaveTextContent(
+      hostReason
+    )
+    expect(within(menu).queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it('shows the host loopback refusal without Retry in the slash picker when only Comfy skills return 403 agent_loopback_only', async () => {

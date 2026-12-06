@@ -25,8 +25,15 @@ import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSet
 import UserMessage from './message/UserMessage.vue'
 import { userMessageClipboard } from './message/userMessageClipboard'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 setupInlinePromptEditorDom()
 vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -92,6 +99,7 @@ function pendingListing() {
 
 describe('Composer skill selection', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('landscape', 'Compose a landscape'),
       pack('portrait', PORTRAIT)
@@ -228,7 +236,7 @@ describe('Composer skill selection', () => {
     expect(listSkillPacks).toHaveBeenCalledTimes(2)
   })
 
-  it('shows the local host instruction in the slash menu', async () => {
+  it('shows the local host instruction without Retry in the slash menu', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError(
         'Open http://127.0.0.1:8188 to use the agent.',
@@ -246,7 +254,7 @@ describe('Composer skill selection', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Open http://127.0.0.1:8188 to use the agent.'
     )
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it.for([404, 503])(
@@ -725,7 +733,8 @@ describe('Composer skill selection', () => {
     )
   })
 
-  it('prefers the user pack description over a built-in skill of the same name when pasting', async () => {
+  it('prefers the user pack description over a built-in skill of the same name when pasting on cloud', async () => {
+    distribution.isCloud = true
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
       skills: [{ name: 'portrait', description: 'Built-in portrait' }]
@@ -737,6 +746,39 @@ describe('Composer skill selection', () => {
     await userEvent.paste('/portrait now')
     expect(composer.prompt.references).toMatchObject([
       { name: 'portrait', description: PORTRAIT }
+    ])
+  })
+
+  it('prefers the built-in skill description over a clashing user pack when pasting on local', async () => {
+    distribution.isCloud = false
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'ok',
+      skills: [{ name: 'portrait', description: 'Built-in portrait' }]
+    })
+    const { composer } = mount()
+    const builtinSkills = useBuiltinSkillsStore()
+    await waitFor(() => expect(builtinSkills.catalogConfirmed).toBe(true))
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('/portrait now')
+    expect(composer.prompt.references).toMatchObject([
+      { name: 'portrait', description: 'Built-in portrait' }
+    ])
+  })
+
+  it('does not resolve a case-insensitively clashing user pack when pasting on local', async () => {
+    distribution.isCloud = false
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'ok',
+      skills: [{ name: 'portrait', description: 'Built-in portrait' }]
+    })
+    const { composer, skills } = mount()
+    skills.packs = [pack('Portrait', 'User uppercase portrait')]
+    const builtinSkills = useBuiltinSkillsStore()
+    await waitFor(() => expect(builtinSkills.catalogConfirmed).toBe(true))
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('/Portrait now')
+    expect(composer.prompt.references).toMatchObject([
+      { name: 'Portrait', description: '' }
     ])
   })
 
@@ -1023,7 +1065,7 @@ describe('Composer skill selection', () => {
       expect(screen.getByRole('menuitem', { name: 'Back' })).toBeVisible()
     })
 
-    it('shows why the local agent refused the page in the skills submenu', async () => {
+    it('shows why the local agent refused the page without Retry in the skills submenu', async () => {
       vi.mocked(listSkillPacks).mockRejectedValueOnce(
         new SkillPacksApiError(
           'Open http://127.0.0.1:8188 to use the agent.',
@@ -1039,7 +1081,7 @@ describe('Composer skill selection', () => {
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Open http://127.0.0.1:8188 to use the agent.'
       )
-      expect(screen.getByRole('menuitem', { name: 'Retry' })).toBeVisible()
+      expect(screen.queryByRole('menuitem', { name: 'Retry' })).toBeNull()
     })
 
     it('says there are no skills yet for an empty list it already confirmed, including while it refreshes', async () => {

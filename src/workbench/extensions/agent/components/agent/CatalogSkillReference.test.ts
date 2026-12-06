@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -9,7 +9,18 @@ import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
 import CatalogSkillReference from './CatalogSkillReference.vue'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
+
+beforeEach(() => {
+  distribution.isCloud = false
+})
 
 function pack(id: string, name: string): SkillPack {
   return {
@@ -162,6 +173,44 @@ it.for([
   expect(reference).toHaveClass('underline')
   expect(reference).toHaveAccessibleDescription(scenario.accessibleDescription)
 })
+
+it.for([
+  {
+    backend: 'local',
+    isCloud: false,
+    expected: 'unavailable',
+    accessibleDescription: 'Not available'
+  },
+  {
+    backend: 'cloud',
+    isCloud: true,
+    expected: 'available',
+    accessibleDescription: 'Original description'
+  }
+] as const)(
+  'marks a case-insensitively clashing user pack reference $expected on $backend',
+  ({ isCloud, accessibleDescription }) => {
+    distribution.isCloud = isCloud
+    Object.assign(useSkillPacksStore(), {
+      flagsEnabled: true,
+      catalogConfirmed: true,
+      packs: [pack('cased-id', 'Old-Name')]
+    })
+    Object.assign(useBuiltinSkillsStore(), {
+      skills: [builtinSameName],
+      catalogConfirmed: true
+    })
+    render(CatalogSkillReference, {
+      props: {
+        skill: { name: 'Old-Name', description: 'Original description' }
+      },
+      global: { plugins: [i18n] }
+    })
+    expect(screen.getByTestId('skill-reference')).toHaveAccessibleDescription(
+      accessibleDescription
+    )
+  }
+)
 
 it('stays available when a user deletes a shadowing pack for a built-in skill', async () => {
   const reference = renderReference({
