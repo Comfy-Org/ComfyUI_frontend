@@ -17912,24 +17912,34 @@ describe('useAgentSession send across a local agent restart', () => {
     distribution.isCloud = true
   })
 
-  function failOnceThenAccept() {
+  function connectFailureOnSecondPost() {
     return vi
       .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
   }
 
-  it('holds a send that failed to connect and posts it again once the socket is back', async () => {
-    const postMessage = failOnceThenAccept()
-    const { source, status } = fakeEvents()
+  async function sessionInThread(
+    overrides: Partial<AgentRestClient> = {}
+  ): Promise<{
+    session: ReturnType<typeof useAgentSession>
+    status: (live: boolean) => void
+  }> {
+    const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
-      rest: fakeRest({ postMessage }),
+      rest: fakeRest(overrides),
       events: source
     })
     session.start()
     status(true)
+    expect(await session.sendMessage('first')).toBe(true)
+    emit(done('msg-0'))
+    return { session, status }
+  }
 
-    const sending = session.sendMessage(
+  const sendHeld = (session: ReturnType<typeof useAgentSession>) =>
+    session.sendMessage(
       'install the node',
       undefined,
       undefined,
@@ -17937,41 +17947,106 @@ describe('useAgentSession send across a local agent restart', () => {
       undefined,
       'cm-restart'
     )
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+  it('holds a send that failed to connect and posts it again once the socket is back', async () => {
+    const postMessage = connectFailureOnSecondPost()
+    const getMessages = vi.fn(async (): Promise<AgentMessages> => [])
+    const { session, status } = await sessionInThread({
+      postMessage,
+      getMessages
+    })
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     status(false)
     await vi.advanceTimersByTimeAsync(20_000)
-    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage).toHaveBeenCalledTimes(2)
     status(true)
 
     expect(await sending).toBe(true)
-    expect(postMessage).toHaveBeenCalledTimes(2)
-    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+    expect(postMessage).toHaveBeenCalledTimes(3)
+    expect(postMessage.mock.calls[2]?.[0]).toBe('th-1')
+    expect(postMessage.mock.calls[2]?.[1]).toMatchObject({
       clientMessageId: 'cm-restart'
     })
+    expect(getMessages).toHaveBeenCalledWith('th-1')
     expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
     session.stop()
   })
 
-  it('fails a plain network error with no socket drop after the grace', async () => {
-    const postMessage = failOnceThenAccept()
-    const { source, status } = fakeEvents()
-    const session = useAgentSession({
-      rest: fakeRest({ postMessage }),
-      events: source
+  it('does not resend when the history shows the first post landed', async () => {
+    const postMessage = connectFailureOnSecondPost()
+    const getMessages = vi.fn(async (): Promise<AgentMessages> => [
+      fromPartial({
+        id: 'u-1',
+        thread_id: 'th-1',
+        seq: 3,
+        role: 'user',
+        status: 'complete',
+        turn_id: 'msg-1',
+        content: { text: 'install the node', client_message_id: 'cm-restart' }
+      })
+    ])
+    const { session, status } = await sessionInThread({
+      postMessage,
+      getMessages
     })
-    session.start()
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+    status(false)
     status(true)
 
-    const sending = session.sendMessage('hello')
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+
+  it('does not resend after Stop was pressed during the hold', async () => {
+    const postMessage = connectFailureOnSecondPost()
+    const { session, status } = await sessionInThread({ postMessage })
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+    status(false)
+    void session.stopTurn()
+    status(true)
+
+    await sending
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+
+  it('fails a plain network error with no socket drop after the grace', async () => {
+    const postMessage = connectFailureOnSecondPost()
+    const { session } = await sessionInThread({ postMessage })
+
+    const sending = sendHeld(session)
     await vi.advanceTimersByTimeAsync(5_000)
 
     expect(await sending).toBe(false)
-    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
 
   it('gives up when the agent is not back by the deadline', async () => {
-    const postMessage = failOnceThenAccept()
+    const postMessage = connectFailureOnSecondPost()
+    const { session, status } = await sessionInThread({ postMessage })
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+    status(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+
+  it('does not hold a new-thread send it cannot check for a landed turn', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
     const { source, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -17983,7 +18058,6 @@ describe('useAgentSession send across a local agent restart', () => {
     const sending = session.sendMessage('hello')
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
     status(false)
-    await vi.advanceTimersByTimeAsync(60_000)
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
@@ -17991,22 +18065,16 @@ describe('useAgentSession send across a local agent restart', () => {
   })
 
   it('does not hold cloud sends', async () => {
+    const postMessage = connectFailureOnSecondPost()
     distribution.isCloud = true
-    const postMessage = failOnceThenAccept()
-    const { source, status } = fakeEvents()
-    const session = useAgentSession({
-      rest: fakeRest({ postMessage }),
-      events: source
-    })
-    session.start()
-    status(true)
+    const { session, status } = await sessionInThread({ postMessage })
 
-    const sending = session.sendMessage('hello')
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     status(false)
 
     expect(await sending).toBe(false)
-    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
 })

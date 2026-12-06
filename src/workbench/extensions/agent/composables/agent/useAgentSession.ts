@@ -3146,38 +3146,68 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return !isCloud && error instanceof TypeError
   }
 
-  async function shouldResendAfterLocalRestart(
-    error: unknown,
-    origin: PendingSendOrigin,
-    workspaceIdAtSend: string | null
-  ): Promise<boolean> {
-    if (!isLocalConnectFailure(error)) return false
-    if (!(await waitForLocalAgentReturn())) return false
-    return (
-      !isDeletedThreadOrigin(origin) &&
-      currentWorkspaceId() === workspaceIdAtSend
-    )
-  }
-
-  /**
-   * Re-propagates the original failure unchanged when the send is not held,
-   * so the caller's recovery sees exactly what it would have without the hold.
-   */
-  function postTurnAcrossLocalRestart(params: {
+  type HeldSend = {
+    sendId: string
     origin: PendingSendOrigin
     threadAtSend: string
     input: PostMessageInput
     postedWorkflowId: string | undefined
     workspaceIdAtSend: string | null
-  }): Promise<AgentTurnReceipt> {
+  }
+
+  function heldSendCancelled(held: HeldSend): boolean {
+    return (
+      stopped ||
+      conversationStore.getPendingSend(held.sendId)?.stopRequested !==
+        undefined ||
+      isDeletedThreadOrigin(held.origin) ||
+      currentWorkspaceId() !== held.workspaceIdAtSend
+    )
+  }
+
+  /**
+   * A fetch `TypeError` cannot tell a refused connection from one reset after
+   * the agent accepted the POST, and the agent does not dedupe
+   * `client_message_id`. So the resend only goes out once the thread's history
+   * shows no row carrying this send's id. A new-thread send has no history to
+   * check and is never held.
+   */
+  async function heldSendDidNotLand(held: HeldSend): Promise<boolean> {
+    const clientMessageId = held.input.clientMessageId
+    if (clientMessageId === undefined) return false
+    try {
+      const history = await rest.getMessages(held.threadAtSend)
+      return !history.some(
+        (row) => row.content?.client_message_id === clientMessageId
+      )
+    } catch {
+      return false
+    }
+  }
+
+  async function shouldResendAfterLocalRestart(
+    error: unknown,
+    held: HeldSend
+  ): Promise<boolean> {
+    if (!isLocalConnectFailure(error) || held.threadAtSend === 'new')
+      return false
+    if (!(await waitForLocalAgentReturn()) || heldSendCancelled(held))
+      return false
+    return (await heldSendDidNotLand(held)) && !heldSendCancelled(held)
+  }
+
+  /**
+   * Re-propagates the original failure unchanged when the send is not held,
+   * so the caller's recovery sees exactly what it would have without the hold.
+   * The last cancellation check and the resend run in one synchronous step.
+   */
+  function postTurnAcrossLocalRestart(
+    held: HeldSend
+  ): Promise<AgentTurnReceipt> {
     const post = () =>
-      postTurn(params.threadAtSend, params.input, params.postedWorkflowId)
+      postTurn(held.threadAtSend, held.input, held.postedWorkflowId)
     return post().catch(async (error: unknown) =>
-      (await shouldResendAfterLocalRestart(
-        error,
-        params.origin,
-        params.workspaceIdAtSend
-      ))
+      (await shouldResendAfterLocalRestart(error, held))
         ? post()
         : Promise.reject(error)
     )
