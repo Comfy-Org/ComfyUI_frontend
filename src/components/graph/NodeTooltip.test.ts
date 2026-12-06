@@ -253,21 +253,24 @@ describe('NodeTooltip', () => {
     const errors: unknown[] = []
     const onError = (event: ErrorEvent) => errors.push(event.error)
     window.addEventListener('error', onError)
-    mockApp.canvas = undefined
-    render(NodeTooltip)
-    const canvas = document.createElement('canvas')
-    document.body.appendChild(canvas)
+    try {
+      mockApp.canvas = undefined
+      render(NodeTooltip)
+      const canvas = document.createElement('canvas')
+      document.body.appendChild(canvas)
 
-    await user.pointer({
-      keys: '[TouchA>]',
-      target: canvas,
-      coords: { clientX: 100, clientY: 80 }
-    })
-    await user.pointer({
-      pointerName: 'TouchA',
-      coords: { clientX: 130, clientY: 80 }
-    })
-    window.removeEventListener('error', onError)
+      await user.pointer({
+        keys: '[TouchA>]',
+        target: canvas,
+        coords: { clientX: 100, clientY: 80 }
+      })
+      await user.pointer({
+        pointerName: 'TouchA',
+        coords: { clientX: 130, clientY: 80 }
+      })
+    } finally {
+      window.removeEventListener('error', onError)
+    }
 
     expect(errors).toEqual([])
   })
