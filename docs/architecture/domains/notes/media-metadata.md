@@ -2,6 +2,10 @@
 
 Constraints that code in the `media-metadata` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
 
+## Test fixtures
+
+- Embedded-metadata fixtures come from `scripts/generate-embedded-metadata-test-files.py`; the NaN variants embed only an API prompt with bare `NaN`/`Infinity`, so loading them goes through prompt parsing.
+
 ## MP4 / ISOBMFF
 
 - The MP4 reader also reads classic `ilst` items such as `©cmt` from files without a `keys` box.

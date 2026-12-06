@@ -2,6 +2,10 @@
 
 Constraints that code in the `workspace` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
 
+## Workspace auth
+
+- Auth cannot resolve the active workspace until `POST /api/auth/token` mints a token, so cloud boots in specs stub it.
+
 ## Invites
 
 - The create-invite response omits the token, so shareable links come from re-fetching the pending list; if that fails the rows render without Copy, since the invites were sent.
@@ -13,7 +17,7 @@ Constraints that code in the `workspace` domain must keep. Edit this file with t
 
 ## Members
 
-- The original owner is the `is_original_owner` member, else the earliest-joined owner, never a plain member.
+- The original owner is the `is_original_owner` member, else the earliest-joined owner, never a plain member; the original-owner gate finds the signed-in user's row in the members roster by email.
 - A role change merges only the role onto the existing row, because the PATCH response may be partial.
 - An API-key credential's single workspace may omit role, which fails closed to member.
 - Teleporting the members panel controls into the header blurs focus and aborts IME composition, so focus is restored after the move.

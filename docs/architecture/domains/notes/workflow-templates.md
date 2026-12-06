@@ -6,6 +6,10 @@ Constraints that code in the `workflow-templates` domain must keep. Edit this fi
 
 - `isAppTemplate` trusts `TemplateInfo.isApp` (`templateTypes.ts`) from `templates/index.json`, which is derived from the workflow's own `extra.linearMode`; it never uses the `.app` filename suffix, which records how a workflow was saved and was wrong in both directions.
 
+## Extension templates
+
+- Extension templates are served from `/api/workflow_templates/<module>/<name>.json`.
+
 ## Search index and tokenizing
 
 - `templateSearch.ts` keeps the tokenizer and field list as module constants used at both index and query time, because MiniSearch serialises the index but not the search options.
@@ -51,6 +55,7 @@ Constraints that code in the `workflow-templates` domain must keep. Edit this fi
 - The description expand control stays rendered while expanded, or there is no way back.
 - The download control hands focus to its replacement only when the user acted there, because unmounting drops focus to the body.
 - The progress label is formatted with `escapeParameter: false`, because escaping turns the byte-count separator into an entity.
+- `coordinateNavAndSort` mirrors nav and sort: the Popular category selects Popular sort and leaving it restores the saved sort; the e2e covers the watchers the unit test cannot.
 - The clear-filters row is keyed off active filters, not the result count, so it still shows when a filter matches every template.
 - The compare slider reads its own `currentTarget` rect instead of `useMouseInElement`, which listens globally for every card.
 

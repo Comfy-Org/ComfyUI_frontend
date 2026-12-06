@@ -2,6 +2,10 @@
 
 Constraints that code in the `graph-clipboard` domain must keep. Edit this file with the code it describes; decisions that pass the ADR test go in `docs/adr/`.
 
+## Copy
+
+- The node context-menu Copy writes the canvas clipboard (`copyToCanvasClipboard`), not the OS clipboard.
+
 ## Subgraph paste
 
 - The clipboard serialises only the inbound links of copied nodes (`serializeItems`), so a pasted copy has an outbound link only to a downstream node copied with it, which `createClipboardLink` reconnects.

@@ -18,4 +18,5 @@ Constraints that code in the `onboarding-tours` domain must keep. Edit this file
 - Targets animating via CSS transform report no scroll or resize, so for a step with `deferTarget` the rect is polled each frame until it holds still (`MOTION_SETTLE_MS`); a non-deferred target is not tracked during a transform.
 - `shift` uses `crossAxis` so centred placements stay on screen. The top inset is read on resize only, because Floating UI re-runs middleware every frame.
 - The card transitions to a new target and then tracks it; the first card does not animate.
+- `TourSpotlight` prevents the `FocusScope` mount auto-focus so focus lands on the card's primary action (`focusPrimary`).
 - `CoachPlacement` `'auto'` starts the card right of the target and flips it left when the right lacks room (floating-ui `flip` in `useCoachmarkTarget.ts`); it never moves above or below. `'leftCenter'` and `'rightCenter'` centre vertically and shift to stay in the viewport.

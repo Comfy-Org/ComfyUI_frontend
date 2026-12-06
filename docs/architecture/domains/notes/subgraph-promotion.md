@@ -11,6 +11,8 @@ Constraints that code in the `subgraph-promotion` domain must keep. Edit this fi
 
 ## Promoted rows
 
+- A host input is promoted exactly when it carries a `widgetId`; its source resolves through the subgraph input link (`resolveSubgraphInputTarget`).
+- On conversion (`subgraph-converted`), `promoteRecommendedWidgets` promotes `seed` and every widget of `CLIPTextEncode`, `LoadImage`, `SaveImage` and `PreviewImage` nodes (`isRecommendedWidget`); other widgets need an explicit promote.
 - A promoted textarea's host widget is a `DOMWidgetImpl` in `useDomWidgetStore`, created by `createPromotedHostWidget`; every other promoted widget is a store projection.
 - `_projectPromotedWidget` returns the existing `input._widget` when one is attached, so an input never gets both a DOM host and a projected row; the app adds a `SubgraphNode` to its graph before the subgraph's construction-time links resolve.
 - `promotedInputWidget` projects a store-backed descriptor that reads type, value and options by `widgetId`, so the row list does not rebuild and re-key on every edit.
@@ -19,7 +21,7 @@ Constraints that code in the `subgraph-promotion` domain must keep. Edit this fi
 
 ## Value ownership
 
-- The host input owns the user-facing value and never writes it through to the interior widget; new code reads promoted values through the host input.
+- The host input owns the user-facing value and never writes it through to the interior widget; new code reads promoted values through the host input, and a linked promotion's value changes only by editing the promoted widget on the host (ADR-SUBGRAPH-PROMOTION-0009).
 - `adoptPromotedWidgetValue` must copy the host value onto the interior widget when unpacking, or the edit is lost.
 - `promotedInputSource` is resolved by walking the live link; it is derived data and is never stored on the projected widget.
 - `applyPromotedWidgetControl` runs `control_after_generate` on the host, because the interior widget is link-fed and its value is dead; a host input with an incoming link is fed externally and is skipped, and `before` mode must not carry stale state across reloads.

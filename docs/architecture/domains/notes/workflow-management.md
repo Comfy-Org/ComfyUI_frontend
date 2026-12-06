@@ -35,6 +35,7 @@ Constraints that code in the `workflow-management` domain must keep. Edit this f
 
 ## Workflow actions menu
 
+- `SubgraphBreadcrumb` and `AppModeToolbar` each mount their own graph/app toggle and `WorkflowActionsDropdown`, so one host unmounts and the other mounts as the mode flips.
 - `WorkflowActionsDropdown` stops only the keys that open the reka trigger (`Enter`, space, `ArrowDown`) on a segment; other keydowns bubble so app-level keybindings keep working while a segment has focus.
 - The `WorkflowActionsDropdown` trigger carries `role="group"` so it may carry the `aria-label` that names the menu through reka's `aria-labelledby`, and `tabindex="-1"` so reka's close-focus lands there and is forwarded to the active segment.
 

@@ -8,6 +8,7 @@ Constraints that code in the `link-connection` domain must keep. Edit this file 
 - `RenderLink` capability checks return `false` instead of throwing.
 - Floating-terminus checks run before a new link is created, because creating it clears the floating marker.
 - A floating link is disconnected before re-targeting, or the target slot's cleanup would remove it.
+- A Vue slot drag-connect records its own undo snapshot on drop (`useSlotLinkInteraction`, #18117), so undo right after it restores the pre-wire state.
 - Output drops on a reroute resolve once, before connecting, because connecting re-anchors the chain and changes membership; results are filtered before any connection is re-created.
 
 ## Link-release suggestions

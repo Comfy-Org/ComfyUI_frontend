@@ -18,6 +18,7 @@ Constraints that code in the `node-library` domain must keep. Edit this file wit
 
 - `NodeSearchBoxPopover.revealSlotForDroppedLink`: search offers nodes whose socket for the dragged type exists only under an unselected DynamicCombo option, so both link-release paths (search box and context menu) select that option before connecting, or the link is dropped with only a console warning.
 - `NodeLibrarySidebarTab.handleSearch` applies no minimum query length, because a length threshold does not make sense for Chinese, Japanese or Korean input.
+- `highlightQuery()` emits only slices of the node display name, so the display name is the HTML injection point in search results; `NodeSearchListItem.test.ts` pins the escaping, and the e2e checks that nothing upstream writes the name as `innerHTML`.
 - `EssentialTile.nodeName` is the registered class name for nodes and partner/API nodes, and `SubgraphBlueprint.<filename>` for blueprints, with the bare blueprint JSON filename (no extension, no `local-` prefix).
 
 ## Node help

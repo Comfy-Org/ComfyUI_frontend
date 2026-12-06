@@ -48,6 +48,10 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 - `coerceNumericWidgetValue` coerces numeric values at render time so a bad persisted or extension value cannot throw inside the render loop.
 - `proveWidgetForm` must receive the array core produced before the extension serialize hook ran; passing the final array makes its identity check meaningless.
 
+## Extension-removed controls
+
+- rgthree `Seed (rgthree)` and the efficiency-nodes KSamplers remove the frontend value control in `onNodeCreated`, so a seed widget may have no `control_after_generate` companion.
+
 ## Browser pickers
 
 - `ColorWidget` reuses one shared colour input because browsers fire no event when the picker is cancelled, so per-use inputs would leak.

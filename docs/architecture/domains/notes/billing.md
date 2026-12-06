@@ -78,6 +78,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 ## Cloud app checkout and rails
 
 - The rail is read once when an action or dialog starts and held for its whole life (`useSubscriptionRail`, `useTopupOperation`, `readSubscriptionStatus`), so a flag flip never issues on one rail and observes on the other.
+- An API-key session reads billing from the key's server-resolved workspace (`/api/workspaces/current`, `/api/billing/*`), never the user-scoped `/customers/*` rail.
 - Code before a hosted-tab open stays synchronous because an `await` can drop Safari's transient user activation; a blocked open after an `await` gets a click-to-retry toast.
 - `useSubscriptionCheckout`: only `awaiting_payment_method` offers parked recovery; an invoice park needs `actionUrl` authentication and keeps confirm busy. The checkout stays busy from submit to a terminal step, and the mutation lock is owned by one attempt token so a late `finally` cannot release a newer lock.
 - A cancelled plan needs `confirm_reactivation`, which only the reactivation banner can collect; other paths block. If a resume dialog's amount or status is corrected in place, the typed acknowledgment resets.
@@ -189,7 +190,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - `leavesPage` asks Stripe where the next step runs and treats anything unverifiable as leaving; an embedded challenge re-opens automatically once, but a hosted page never opens without a click.
 - Cancel payment is navigation, not an outcome; it is not offered for top-ups or while Stripe's window covers the page, and the page then asks the server to drop the held plan change, with a later Pay waiting for that answer.
 - One cancel per challenge; an unsettled cancel is re-asked, and a late read of a canceled operation says nothing new. Only the newest Pay's result may settle the page.
-- The quote's identity travels with the charge, and only an immediate quote pins `proration_at`.
+- The quote's identity travels with the charge, and only an immediate quote pins `proration_at`; Cloud quotes a Creator Monthly to Yearly reset as a full charge today with no proration instant.
 - A plan change charges the server-side default method and never accepts a new card (#18684).
 - An unanswered, pending, conflicting, rate-limited or 5xx top-up is resent unchanged under its idempotency key; only a definitive answer makes the next Pay new.
 - A Pay before this origin holds its Stripe key goes to the hosted invoice. Auto top-up without a default card saves the new card for off-session use.

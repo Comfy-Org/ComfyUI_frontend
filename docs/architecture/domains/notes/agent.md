@@ -5,11 +5,11 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 ## Agent service facts
 
 - The agent service enforces one active turn per thread: the assistant row stays `streaming` until the turn completes, fails or is cancelled, and turn posts return 409 until then.
-- The service does not notice a dropped client socket; it keeps running the turn, keeps the row `streaming`, and keeps sending the same `message_id` on the new socket.
+- The service does not notice a dropped client socket (`/api/agent/events`); it keeps running the turn, keeps the row `streaming`, and keeps sending the same `message_id` on the new socket.
 - An assistant row gets content only when it goes terminal, so a live turn has nothing to re-hydrate from.
 - `StartTurn` writes a turn's user and assistant rows in one transaction, so a trailing user row without an assistant sibling belongs to no started turn.
 - A `streaming` row may outlive its worker, because the server reclaims orphans only on a boot at least `staleStreamingCutoff` later.
-- A turn parked on a run approval does not proceed until an answer is posted, and a dropped `agent_ask` frame leaves the user stuck with no error. The persisted row carries `pending_ask`, so recovery re-reads it on every poll and must recognise an ask already on screen; `agent_ask_resolved` is the canonical resolution.
+- A turn parked on a run approval does not proceed until an answer is posted, and a dropped `agent_ask` frame leaves the user stuck with no error: the row stays `streaming` and every follow-up post is 409. The persisted row carries `pending_ask`, so recovery re-reads it on every poll and must recognise an ask already on screen; `agent_ask_resolved` is the canonical resolution.
 - Run approval is answered over REST and the agent's `run` tool submits the job server-side, so the browser never POSTs `/api/prompt` for it and first learns of the job from the queue. `GET /api/jobs/{id}` returns the submitted `/api/prompt` body verbatim, which is all "open as workflow" can rebuild from.
 - `getMessages` returns each row's `content` verbatim, including `attachment_refs` and `tool_calls`; transcript hydration rebuilds attachments and tool-call parts from it.
 - The agent restart report and ComfyUI's `/ws` reconnect arrive on different sockets in either order, so every ComfyUI reconnect within ten minutes of a restart report refreshes node definitions; an unrelated reconnect in that window also refreshes, which is harmless.
@@ -21,7 +21,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `zTurnInProgressError` discriminates on `type: 'TURN_IN_PROGRESS'` because cancel and answer 409s carry no `type`; both ids are optional because the server resolves them best-effort.
 - `DraftSnapshot` carries no version: `workflow_draft.version` is a projection-cache counter, not a concurrency token.
 - A selected tab with no cloud id is sent with `currentTabUnbound` and its draft, even on an existing thread, so the server mints a workflow for that tab instead of reusing the thread's previous one; an empty mint would drop what is on the canvas. The agent follows the tab on screen and never silently retargets to another saved workflow.
-- The turn `draft` is the agent's only picture of the canvas for its first read, so it must match what the user sees.
+- The turn `draft` is the agent's only picture of the canvas for its first read, so it must match what the user sees, including groups and node modes.
 - `clientMessageId` is echoed onto `agent_turn_started`; its absence is an analytics gap, never a failed send.
 - The turn POST carries `client_id` = this tab's ComfyUI socket id (`api.clientId`), because ComfyUI sends a prompt's execution events only to the submitting socket; every agent-started run must carry it.
 - `Retry-After` HTTP-dates are parsed by hand to RFC 9110, because `Date.parse` accepts non-grammar inputs and is engine-dependent.
@@ -358,3 +358,19 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Only the latest run-mode pick parked on one hold is sent, and the pick is shown with its own spinner, not applied optimistically. A parked save has no timeout of its own, because one would reject the user's change.
 - The gate's `begin()` returns a release that also fires after `MAX_HOLD_MS`, derived from the request timeouts in `packages/api-client/src/apiTimeouts.ts`, because once response headers arrive the mode is already pinned and a stalled body must not lock the control forever. Changing those timeouts moves `MAX_HOLD_MS`.
 - The send-gate ordering does not cover the first-send consent wait, pre-timer steps still pending at the backstop, client-side header timeouts or network errors, or writes from another tab. Anything that must not overtake a sent message has to use the send gate.
+
+## E2E fixtures and harness
+
+- `HumanOpsHost` `apply` runs a human `doc_ops` batch through the real applier and answers like the relay; `hold` keeps it in flight.
+- The fake host's client-batch envelope check (`parseWireOps`) is frame-blind, because `doc_subscribe` may omit `ops`; the `doc_ops` non-empty and unique-`op_id` rules live in `isValidDocOpsBatch`.
+- The ID-collision harness duplicates through the real "Duplicate" context-menu action so the colliding id is minted by production code; `applyWire` acks with the real applier verdict, and the desync repro withholds the correction by not calling `deliver`.
+- The autogrow hand-wired-link fixture pre-places later sources so `connect` needs no `add_node` round trip; in the spare-input fixture the document carries only the linked slot.
+- `resyncWidget` pushes a `doc_update` resyncing one widget to its document value, the same effect as a stale echo, reconnect resync or reconcile, so a test can race it against a keystroke.
+- The new-chat mock lets the first turn fall through to the harness; later turns ack with the posted `workflow_id` or `FRESH_WORKFLOW_ID`.
+- Clearing a live widget's `serialize` to `undefined` with the key present models a spread-built widget, so the minter must fall back to stored state.
+- `parkOnApproval` leaves the row `streaming` with `pending_ask` and pushes no frame, modelling an `agent_ask` lost to a dropped socket.
+- `decodeAudioLikeAPreview` copies the shape of `decodeAudioSource` without calling it, so it clears Web Audio, not the whole player.
+- `minimizePanel` removes the dock and unmounts `AgentPanelRoot`; the websocket stays open.
+- `AgentPanel.resizeTo` measures the panel root by default, because Agent container queries resolve against it.
+- `Topbar.openBlankTabAndReturn` forces the CRDT follower to unbind and rebind against the original workflow.
+- `topbar/workflowTabSwitchKeepsAddedNodes.spec.ts` runs without an Agent follower and is the baseline for `agentHumanAddTabSwitch.spec.ts`.

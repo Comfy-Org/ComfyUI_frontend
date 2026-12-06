@@ -12,3 +12,8 @@ Constraints that code in the `workflow-persistence` domain must keep. Edit this 
 - `useWorkflowPersistenceV2` does not write tab state until it has been restored, so data from the wrong workspace cannot leak in during initialisation.
 - GraphCanvas must call `restoreWorkflowTabsState` during startup when persistence is enabled.
 - The blank canvas that startup opens for itself is not user work: its draft and pointer are dropped, or the next boot would restore it and report `restored`.
+- `syncEntities` treats the `/api/userdata?dir=workflows` listing as authority, so paths it does not list drop out of `openWorkflowPaths` after a reload.
+
+## Stored content
+
+- A saved workflow whose stored content is JSON `null` must not become the change tracker's initial state, or every later capture throws (CLOUD-FRONTEND-PROD-2Z2 and siblings, 1.56.3/1.57.0).

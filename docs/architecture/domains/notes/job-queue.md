@@ -5,6 +5,7 @@ Constraints that code in the `job-queue` domain must keep. Edit this file with t
 ## Queue polling and job caching
 
 - Queue polling reschedules after any queue update completes, whether polling or a WebSocket event triggered it, to avoid redundant requests.
+- A `status` WebSocket frame is what refreshes the queue and history, so a mock that completes a job sends one after `execution_success`.
 - Job output assets are cached only when the result is complete and non-empty: an empty list usually means the endpoint is unavailable or assets are not persisted yet, and caching it would pin the wrong answer until eviction.
 
 ## Job wire types

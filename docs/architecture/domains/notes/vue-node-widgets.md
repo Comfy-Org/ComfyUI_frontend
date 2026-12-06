@@ -35,6 +35,10 @@ Constraints that code in the `vue-node-widgets` domain must keep. Edit this file
 
 - `createPromotedMultilineWidget` registers the promoted textarea directly with the DOM widget store as a host-owned widget, because `SubgraphNode.widgets` is a projected getter.
 
+## Image crop
+
+- `WidgetImageCrop` re-requests its preview only when its own source changes, so retrying a failed fetch needs a remount.
+
 ## Node preview loading
 
 - `useNodePreview` in `useNodeImage.ts` tells a stalled load from a rejected one with a timeout sentinel compared by identity, not with a flag set by the timeout callback. It reports one failure per URL after retries, not one per attempt, so telemetry separates stalls from failures.

@@ -48,6 +48,8 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `mockSecretsBackend` anchors the pathname to `/api/secrets`, because the dev server serves `src/platform/secrets/api/secretsApi.ts` under a path with the same substring and answering it with JSON breaks the dynamic import. It uses one handler branching on path and method so registration order cannot make `/secrets/providers` or `/secrets/:id` lose to the collection route.
 - Playwright does not route requests that follow a redirect, so the SSO IdP round trip is observed as a fresh navigation to `return_to`.
 - `addInitScript` reaches only future navigations and cannot be removed, so bridges the app reads at boot (desktop template inputs, seeded flags) are installed by the fixture before navigation, while per-test seeding the app reads lazily stays separate.
+- Route mocks registered as auto fixtures run before `comfyPage.setup()`; cloud-only UI also needs the `@cloud` tag.
+- `workflow.reloadAndWaitForApp()` keeps localStorage drafts and the subgraph URL hash across a reload; `ComfyPage.setup()` loses both.
 - `ws.ts` tracks every socket opened on a routed URL and a reconnect routes a second time, so a test that drops the socket arms `nextWebSocket` before closing the current one. When `dropSocket` has no live socket yet it resolves the live route first, because both waiters would otherwise resolve to the same route.
 - `LogsTerminalHelper.triggerReconnect` uses the resync's `subscribeLogs(true)` request as its sync point: once that count rises, the new socket is open.
 
@@ -60,11 +62,17 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `NodeReference` slot positions go through `app.canvasPosToClientPos`, which applies the canvas element's client offset; packs such as rgthree add chrome above the canvas and move it off (0,0).
 - `isPlaced` checks opacity and layout because Playwright treats `opacity: 0` as visible.
 - `LegacyNodeBadgeHelper` returns a value matching neither `true` nor `false` until the probe has drawn, so a probe that never draws times out instead of satisfying `visible: false`.
-- Auto-retrying negative assertions such as `toHaveCount(0)` pass on the first sample, so specs wait for a positive settle signal first, or wait for the positive outcome and require that wait to time out.
+- Auto-retrying negative assertions such as `toHaveCount(0)` pass on the first sample, so specs wait for a positive settle signal first, or wait for the positive outcome and require that wait to time out; a request recorder expecting zero requests likewise means something only after the tab has settled.
+- `toBeHidden()` sees only the final state, so a dialog that flashes is caught by `trackElementFlash` or `trackDialogFlash` installed before navigation.
+- A slot that lost its link renders like one never linked, and a wrong re-target still paints a wire, so rewiring is asserted from the link graph; autogrow expectations come from the live graph (`readAutogrowInputGroup`), not fixture contents, because shared fixtures grow.
+- `BaseDialog` without a testid falls back to `[role="dialog"]`, which matches every stacked dialog, so callers pass a testid when another dialog can be open.
 - `test.fail()` only reclassifies errors thrown after it is called, so setup `expect`s run before callers mark the expected failure (`driveCollision`).
 
 ## Playwright input workarounds
 
+- Canvas clicks go through `page.mouse` at page-absolute coordinates (`canvasOps.toAbsolute`, `mouseClickAt`), because Vue DOM overlays above `<canvas>` fail Playwright's actionability check on the canvas locator.
+- `fitToViewInstant` lives outside the shared `ComfyPage` fixture so default interactions stay user-oriented.
+- App-mode number widgets put the editable field in the last `<input>` (`ScrubableNumberInput` and slider plus number input alike), so helpers target `input.last()`.
 - `ClipboardHelper` dispatches the app-level paste event with file `clipboardData`, because file clipboard contents cannot be seeded reliably; paste tests use the direct document paste mode to exercise `usePaste`.
 - `DragDropHelper` also dispatches `dragover` on the graph canvas when the drop target is a Vue node overlay outside it, so LiteGraph's drag-over tracking stays in sync.
 - `dragByIndex` overshoots past the target's far edge because DraggableList swaps items only when the dragged centre crosses an item's centre.
@@ -85,11 +93,11 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 
 ## Playwright error collection and coverage scope
 
-- `consoleErrorCollector` also listens to `pageerror`, because uncaught exceptions and unhandled rejections never reach `console.error`.
+- `consoleErrorCollector` listens to both `console` and `pageerror`, because uncaught exceptions and unhandled rejections never reach `console.error` while Vue's default `errorHandler` sends render throws only to `console.error`.
 - `reportError` writes the `errorType` to the console in every environment, so specs match it as the product's refusal signal.
 - `toastErrors` is not filtered on `:visible`, so toast assertions filter by text and require visibility.
 - `BAD_DO_NOT_DO_THIS_LegacyApiHelper` deliberately reproduces extension patterns (direct link mutation, spreading an `LLink`) to test compatibility with them; its lint suppressions are intended.
-- `coverageSourceFilter` excludes `src/scripts/ui.ts` and `src/scripts/ui/**`, the legacy DOM component library kept only for extension compatibility.
+- `coverageSourceFilter` patterns are first-match-wins with a trailing `**/*` include; it excludes `src/scripts/ui.ts` and `src/scripts/ui/**`, the legacy DOM component library kept only for extension compatibility.
 
 ## Cloud boot mocks
 
@@ -99,12 +107,15 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `refreshRemoteConfig` replaces `window.__CONFIG__` from `/api/features`, so remote-config flags such as `subscription_required` are set in the features mock, not in an init script; the `ff:` localStorage override is dev-only.
 - `api.serverFeatureFlags` is filled only from the websocket `feature_flags` handshake, which full-replaces it on every socket open. `setServerFlags` merges once, `setServerFlagsPersistent`/`clearServerFlagsPersistent` reapply on every handshake, `seedServerFlags` hooks the `window.app` assignment, and `serveServerFlagsOnHandshake` answers the handshake itself for earlier reads such as the billing gate's.
 - Absent-flag tests strip the key because the backend may send it.
+- Cloud boots that open dialogs seed `Comfy.TutorialCompleted: true`, or the new-user template browser overlay intercepts clicks.
+- The hosted billing-web origin is baked in at build time through `VITE_BILLING_WEB_URL`; a local build without it falls back to the provider page for `billing_web`.
 - `partnerRunGate.spec.ts` deliberately carries no `@cloud` tag, because cloud run gating is subscription-driven and covered by `@cloud` specs.
 
 ## Cloud auth and workspace mocks
 
-- `CloudAuthHelper` seeds Firebase's IndexedDB persistence (`firebaseLocalStorageDb`, keyed by `firebase:authUser:<apiKey>:<appName>`) from a same-origin page and stubs the securetoken and identitytoolkit APIs, because CI has no Firebase project and the router guard waits for `onAuthStateChanged`. Seeding happens before the first navigation; seeding a booted page races the listener and can hang.
+- `CloudAuthHelper` seeds Firebase's IndexedDB persistence (`firebaseLocalStorageDb`, keyed by `firebase:authUser:<apiKey>:<appName>`) from a same-origin page and stubs the securetoken and identitytoolkit APIs, because CI has no Firebase project and the router guard waits for `onAuthStateChanged`. Seeding (`cloudAuth.mockAuth()`) happens before the first navigation, so before `comfyPage.setup()`; seeding a booted page races the listener and can hang.
 - Auth network failures are mocked by aborting the request, which the SDK maps to `auth/network-request-failed`; password reset answers success whether or not the email exists, so only a transport failure reaches the reset error path.
+- Local sign-in specs boot through `localSignedOutFixture`, because the `@auth` fixture fires `/api/workspaces` before `beforeEach` can mock it.
 - The signed-in identity (`CLOUD_SELF_EMAIL`, the `VIEWER` member) matches member rows, or owner and "(You)" gates do not resolve.
 - On persistent backends (Desktop server user storage) a "Duplicate username" 400 means the user already exists and is reused.
 - API-key workspace mocks answer 401 unless the request carries the stored key as `X-API-KEY`, so the suite fails if the client stops sending it.
@@ -122,6 +133,9 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - Asset fixtures model real server states: agent videos with no preview or thumbnail URL, and `model_type` migration states (pre-cutover without `loader_path`, legacy bare tags, mid-retag with both). Media kind `images` is plural to match the API.
 - Multi-output asset fixtures rely on the last previewable output being the card's representative and on names short enough to survive `truncateFilename`.
 - Cloud ingest pages `/api/workflows` by `limit`/`offset` and never sends a cursor; the template module, not the fixture, decides whether a template is first-party.
+- Missing-model fixture URLs are metadata for the missing-model UI and are never downloaded; the fake file is removed through `cleanup_fake_model` so the backend reports it missing.
+- Multi-subgraph scenarios load premade fixtures rather than running "Convert to Subgraph" at runtime.
+- History mocks go through `jobsRoutes.mockJobsScenario`, which matches `maxHistoryItems` (64); the bare 200 default never does.
 - `addNodeWithDisplayName` deep-clones the donor definition so a mutator on the clone cannot rewrite the original.
 - `pm1150AgentJob` is a synthetic comfy-cli job (prompt present, no `extra_pnginfo.workflow`); no captured payload exists.
 - Fixed timestamps use 10:00Z so the en-US calendar date is stable across CI time zones; fixtures compared against a wall-clock window (the enterprise ending notice) use dates relative to now.
@@ -140,12 +154,17 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 ## E2E coverage boundaries
 
 - `crossOriginSession/failureSequences.spec.ts` follows the TDD's failure sequence ids; FS-03, FS-04, FS-05, FS-16 and FS-17 are backend races and load cases a browser cannot observe and have no browser case.
+- Per-rule password marking is unit-tested in account-ui `PasswordRules.test.ts`; E2E asserts only that submit stays blocked.
+- OAuth popup failures stay unit-level in `useAuthActions.test.ts`, because Firebase's popup resolver loads a real Google script that `networkIsolationFixture` blocks.
+- `assetDeleteClearsLoadImage.spec.ts` runs in the cloud project, because input-asset deletion is gated on `isCloud`.
 - `promptSaveNeverSavedWorkflow.spec.ts` is a tripwire on the reachable never-saved Save path, not a `test.fail()` repro: under real bundling the dynamic `import('@/services/dialogService')` shares a module instance with its static importers, so no Playwright lever can break only that call site.
 
 ## Playwright configs
 
 - `playwright.chrome.config.ts` uses the system Chrome with `trace: 'retain-on-failure'` and `video: 'off'`, because a viewable trace of a failed local run is its purpose and the trace already holds screenshots and DOM snapshots.
 - `playwright.config.ts` ignores `_recording-session.spec.ts` unless `COMFY_TEST_RECORDING` is set, because the recorder's scratch spec calls `page.pause()` and would hang the suite.
+- `userSelectView.spec.ts` needs the backend launched with `--multi-user`.
+- `tests/seed.spec.ts` is the bootstrap the Planner, Generator and Healer agents copy, so it stays minimal.
 - The `agent-harness` project runs only against `scripts/dev-agent-integration.ts`, because the panel's local-agent path depends on `VITE_AGENT_STANDALONE`, which is baked at build time and unset in the CI dist.
 
 ## Perf spec measurement windows
@@ -159,7 +178,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 
 - The suite runs a static production build, as a preview deployment does, with its own deployment variables instead of a local `.env`, and never touches Cloud, Firebase or Stripe; live coverage is ADR-TESTING-BILLING-0031.
 - Every spec targets the `test` Cloud family, with the Firebase config served from the mocked `/api/features` and a fake publishable key so the embedded checkout mounts. Default scenarios set no `payment_method_configuration_id`, so no request passes the "payment form isn't available" gate unless a spec fakes `js.stripe.com`.
-- The mock answers only operation ids a spec scripted or a command issued, so an id the app invented cannot poll its way to a settled payment; `billing_web_checkout_ui` is answered only on an authenticated `/features` read, as Cloud does.
+- The mocked Cloud refuses unlisted requests, sends real CORS headers and answers preflights first; it answers only operation ids a spec scripted or a command issued, so an id the app invented cannot poll its way to a settled payment; `billing_web_checkout_ui` is answered only on an authenticated `/features` read, as Cloud does.
 - Playwright's Chromium auto-fulfils CORS preflights for routed requests, so the suite cannot catch a Cloud allow-list gap such as a missing `Idempotency-Key` in `Access-Control-Allow-Headers`; that and bfcache regressions need live or manual coverage.
 - Playwright's Chromium disables the back-forward cache, so restores are simulated by dispatching `pageshow` with `persisted: true`.
 - The fast-backoff deadline sits above the 8 s poll backoff cap and well below the 30 s parked cadence, and changes with the poll timing constants.
@@ -189,12 +208,13 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `AgentAdmissionDenialMock` intersects the generated type instead of using `Omit`, so `message` and `reason` keep their generated types.
 - `zWorkflowJson` validates the guaranteed fields and passes the rest through, because `WorkflowJSON` and `WorkflowNode` declare index signatures.
 - `missingValue` checks the projection as JSON, because the persisted draft is that JSON and a value JSON cannot carry never reached the document.
+- `conversations/repro/` fixtures are synthesized, and `listRecordedConversations()` excludes them.
 - Links in expected panel output that are rebased onto the page's API base are written as `{apiBase}`.
 
 ## Agent E2E routes and boot
 
 - Agent fixtures that override a boot route register after boot (`agentExecutionFixture`, `AgentExecutionStoryHelper`, `agentNewChatTest` depending on `agentConversation`, and spec-body routes in `agentDraftMatchesCanvas`, `agentFirstTurnOnUnsavedTab`, `agentSelectionWorkflowOwnership`, `agentNestedOutputSentPreview`).
-- `objectInfo: 'server'` in `bootAgentApp` skips the boot `/api/object_info` mock, so a fixture that serves its own definitions (`agentAutogrowSpareInputFixture`, `IdCollisionHarness.boot`) is the only handler; extra node definitions for a replay go through the conversation fixture's own `/object_info` payload, because a separate route is shadowed and the node silently stays unregistered.
+- `objectInfo: 'server'` in `bootAgentApp` skips the boot `/api/object_info` mock (which otherwise serves an empty catalog), so a fixture that serves its own definitions (`agentAutogrowSpareInputFixture`, `IdCollisionHarness.boot`) is the only handler; extra node definitions for a replay go through the conversation fixture's own `/object_info` payload, because a separate route is shadowed and the node silently stays unregistered.
 - `agentPanelFixture` takes `assets` as a boot option so specs do not re-route `/api/assets` after boot; its list routes match only `**/api/assets?**` and the bare `**/api/assets`, leaving `/api/assets/<id>/content` free for specs.
 - The PostHog ingest host is routed because the bootstrapped project token makes `PostHogTelemetryProvider` call a real `posthog.init()`.
 - `agentConsentTelemetryTest` captures telemetry at the desktop host bridge, because `main.ts` registers the host sink last when `window.__comfyDesktop2.Telemetry` exists and every `useTelemetry()` call lands there synchronously; cloud plus a host bridge is a real production configuration, and the registry-to-PostHog mapping is covered by `PostHogTelemetryProvider.test.ts`.
@@ -210,6 +230,8 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - Multi-autogrow targets and spare slots are identified by input name, because autogrow growth during `configure()` does not preserve the seed's input order.
 - `absentWidget` is declared `forceInput` so it stays a declared but unbuilt widget, which the follower must still report (#24052).
 - The follower renders widget values only for classes the pinned catalog names, so fixture catalogs list each class's real widget order (`LoadImage`, `Load3D` in `widgets_values` order).
+- `agentTurnLockFixture` keeps the ask's workflow name unexported because it appears three times as text; specs assert on `approvalWorkflowLink`.
+- `AgentPanel.composer` matches either of two locale placeholders (`AGENT_COMPOSER_LABEL`), because the composer's accessible name switches between them.
 - `AGENT_NODE_IDS` are fixed and outside the range the canvas allocates, as the applier's own mint is.
 - The Load3D harness enables Vue nodes because only the Vue renderer projects follower edits onto the canvas, and maps `extra: null` to undefined because the multiplayer seed schema rejects null.
 - `AgentRemoteApplyHarness` keeps chat frames and `doc_update` frames on separate controls (`applyOnHost`, `broadcast`) so a spec can show what the user sees when only one half arrives; a tool row's terminal state is the absence of the streaming spinner glyph.
@@ -219,6 +241,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - A spec proves a catch-up or echo was applied by pushing a marker host edit after it and waiting for the marker to render (`pushHostOps`, `waitForPendingFrames`), because the follower applies one channel's frames in order.
 - `subscribeCount()` rises when the fake host sends a frame, not when the browser applies it; specs needing "applied" read `status.outcomes.applied` on the CRDT debug panel, which rises only after `projection.applyFrame`. Counter polls use `>=` because an extra frame can overshoot an exact `+1`.
 - A frame is routed only after the conversation store holds the ack's `message_id`, or it is dropped without retry, so `sendPrompt` and `sendTurn` wait for the user bubble or assistant placeholder and replay frames wait until the panel has applied the turn ack's thread id.
+- `replayTiming: 'recorded'` is used when a positive control needs a node to mount between two recorded ops.
 - Replay sleeps loop until the recorded offset has really passed, because timers can fire early.
 - `stopTurn` holds the recorded tail until the panel's cancel reaches the fake server, because the completed conversation is reachable only through that request.
 - The agent panel root loads through `defineAsyncComponent`, so specs assert the dock first, then the root, with a wider budget.
@@ -271,6 +294,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - `expectedNodes` use runtime `class_type`/`object_info` keys, not Python class names.
 - Stale `AUTOGROW_CASES` entries fail on every shard; whether a shard runs the pack is a separate question.
 - `typePairing` records slots it cannot address (`unknownSlots`, `unknownShapes`) and fails on them, so a schema change cannot shrink the corpus.
+- Type-pairing `orphans` are a corpus health signal, not a failure.
 - `connectivityExpectations` lists packs too small to pair with themselves by exact node count; a pack that grows past it must leave the list.
 - `loadPackProfiles` returning null fails in compare mode, and `comparePackProfiles` reports missing files, new nodes, removed nodes and drifted deltas.
 - The pack list (`core` or `cloud`) and the backend under test (`local` or `cloud`) are separate settings; `localExpectations` records nodes a local backend serves that Cloud disables, never applies against Cloud, and nodes are not disabled locally to imitate Cloud.
@@ -296,9 +320,11 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - Round-trip comparisons index positional `widgets_values` by serialized widgets only (`serialize !== false`). When a pack swaps between array and name-keyed record forms both sides are keyed by widget name, only an array/record pair is reshaped (never array versus absent), and the reshaped record drops frontend-only widgets.
 - Allowed value drift is listed by exact serialized index per mechanism; unlisted indices stay strict.
 - Interaction profiles store sorted shape deltas, not absolute shapes, so def changes from a pin bump do not churn baselines and reordering alone is not drift; `INTERACTION_UNSTABLE_NODES` gets entries only from observed instability, keyed by mechanism.
+- Interaction-profile results include `NO_PRODUCER` (no model-free source for the input type), `NO_INPUTS` and `SAME_AS_FIRST`; the `disconnect` delta is measured against the connected shape.
 - Output hashes cover PNG IDAT chunks only, because ComfyUI embeds the prompt as text metadata. File refs collapse to their extension (plus the pixel hash for PNG), because filenames carry run counters and video containers embed timestamps; sibling keys are kept, and a value is a file ref only with `type` or `subfolder`.
 - A hash baseline file records the core and run that created it; adding or replacing a workflow keeps that `recordedAt`, so it does not identify the run behind each workflow's hashes.
 - `recordObservedHashes` reads, merges and writes the baseline on disk because Playwright restarts the worker after each failing record test.
+- `unallowlistedErrors` is the only enforcement point of the curated console gates, so its unit tests pin it directly.
 - Allowlisted console errors are scoped to the owning pack, case-folded by pack key (some backends lower-case the install dirname), and matched by mechanism rather than class name. Connectivity-tier entries apply only in that tier, deterministic ones require observation, and in the cross-pack sweep an error is ledgered only by a pack whose nodes are in the sweep.
 - Prompt-execution errors and `/api/prompt` resource failures seen by the mount, persistence and wiring tiers are filtered as strays from a previous tier; the executing tiers still assert on them, and visible error surfaces are asserted separately.
 - Third-party pack bugs recorded in the ledger are candidates for upstream reports, not frontend fixes.
@@ -312,6 +338,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 
 - The custom-node manifest (`browser_tests/fixtures/customNode/manifest.ts`) requires every coverage field explicitly: `expectedExtensions` (an empty array is a deliberate declaration), `expectedNodeCount` exact in both directions, `cannotRunAlone` asserted both ways, validated `tiers`, and a reviewed `unjoinedYamlPacks` record, because the all-nodes tiers derive their corpus from the live backend and a pack that registers fewer nodes, or whose JS silently fails to load, would shrink coverage while CI stays green. Inferring expectations from the live backend makes a broken pack look like a smaller healthy one.
 - Every custom-node ledger and expectation is a two-way guard: a recorded failing pair, a required console-error entry (`requiredStartupId`, `requiredConnectivityId`) or a quarantine entry that no longer reproduces fails the run as stale, because one-way lower bounds let quietly gained nodes and stale entries hide fixed bugs and drift. Conditional console-error entries (neither id) are not checked and are pruned by review. Slots the classifier cannot address fail rather than being skipped.
+- Cloud custom-node manifest rows come from `pnpm gen:cloud-manifest <object-info-snapshot.json>`.
 - Adding a pack or bumping a pin means filling and recalibrating every manifest field by hand; ledgers and baselines shrink only with evidence, and growth is reviewed.
 
 ## Agent spec replay

@@ -6,11 +6,13 @@ Constraints that code in the `subgraphs` domain must keep. Edit this file with t
 
 - `subgraphDeduplication.ts` de-duplicates node, group and reroute ids across subgraph definitions and the root, because the widget, layout and reroute stores key them per root graph and `GraphCanvas.vue` keys node components by bare id; definitions from older frontends or external tools may number from scratch. Any new id-keyed store scoped per root graph needs the same de-duplication.
 - The stores never merge colliding entities: the later registration is rejected and gets a fresh id, every reference is patched, the root keeps the ids it declared and definitions move. A host node's legacy `proxyWidgets` follow its own definition's remap.
+- Subgraph definition ids must be UUIDs; `normalizeSubgraphDefinitionIds` replaces legacy ids on load and remaps the node types that reference them.
 - Definitions are configured leaves first so a `SubgraphNode` always finds its definition populated; on cycles the original order is kept.
 
 ## Conversion and unpacking
 
 - `LGraph.convertToSubgraph` removes the original boundary links before the new subgraph configures, because its internal links reuse the boundary links' target slots and the link store registers ids first-wins; a change to that rule needs conversion and unpacking retested.
+- `LGraph.convertToSubgraph` reconnects each output link with its own `connectSlots` call, so `withComfyAutogrow`'s swap guard is per slot; a node-wide guard drops the other slots' connects (PM-1496).
 - `unpackSubgraph` computes bounds from serialised positions, because interior items are not displayed and have no initialised `boundingRect`.
 - `unpackSubgraph` gives groups and reroutes fresh layout ids, because the shared definition may survive the unpack.
 - `unpackSubgraph` de-duplicates new links by origin and target slot, to avoid disconnect/reconnect cycles on widget inputs that shift slot indices.

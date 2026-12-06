@@ -51,6 +51,8 @@ Constraints that code in the `assets` domain must keep. Edit this file with the 
 ## Asset panel interaction
 
 - `AssetCard` formats the date at render time, not in the cached display transform. The per-asset `WeakMap` cache would otherwise freeze the string in the locale that was active when it was first built.
+- Media thumbnails inside a draggable card (`MediaImageTop`, `Media3DTop`, `AssetsListItemPreview`) set `:draggable="false"`, or Chromium pre-fills `text/uri-list` and `dataTransfer.items.add` throws `NotSupportedError` (CLOUD-FRONTEND-STAGING-4J4).
+- `MediaAssetFilterBar` renders its filter menu only on Cloud, and `VirtualGrid` can omit the 3D card from its first render (#11635), so specs call `waitForAssets()` without a count.
 - The root `@click.stop` on `MediaAssetCard` keeps clicks outside the explicit selection regions from reaching the panel's empty-space deselect handler.
 - `VideoHelpDialog` mounts inside other dialogs, and Reka's Escape event bubbles up and closes the parent too. The dialog stops Escape and prevents Reka's auto-dismiss, so only this dialog closes, under its model's control.
 - `useAssetGridSelection.isPointerInsidePanel` checks the live pointer position against the panel's rectangle for Ctrl/Cmd+A, because `useElementHover` stays stuck at false when the selection bar under the cursor unmounts on "deselect all".

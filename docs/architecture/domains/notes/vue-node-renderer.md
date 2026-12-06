@@ -7,6 +7,8 @@ Constraints that code in the `vue-node-renderer` domain must keep. Edit this fil
 - `ensureCorrectLayoutScale` normalizes workflows saved by older Vue node renderers, whose positions are multiplied by 1.2, back to LiteGraph coordinates once per graph and marks them normalized; the 1.2 scale is applied visually by CSS afterwards.
 - `nodeHasError` reads node error state from the error stores, because `node.has_errors` is not reactive and would stay set.
 - A subgraph node has no advanced section of its own, so its advanced toggle uses the side panel: it closes the properties panel if open, whichever section is selected, and otherwise opens it focused on `advanced-inputs`.
+- Rendered node size is `Math.max(explicitSize, contentSize)` (`refreshNodeGeometry`), a non-decreasing floor fed by one shared `ResizeObserver`, so stale measurements replayed by a tab-visibility cycle must not re-latch it (PM-1304, PM-1312).
+- A Vue node shows its per-node context-menu items only after a header selection click, so specs click before right-clicking (`ContextMenu.openForVueNode`).
 - When the `LivePreview` URL changes, the error state resets but the last dimensions are kept, so the "Calculating dimensions" text does not flicker during live preview.
 
 ## Slot link drag
