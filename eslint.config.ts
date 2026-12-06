@@ -611,7 +611,7 @@ export default defineConfig([
     name: 'comfy/posthog-capture',
     files: ['{src,apps,packages}/**/*.{ts,vue}'],
     ignores: [
-      '**/*.test.ts',
+      ...tailwindScriptIgnores,
       '**/*.stories.ts',
       'src/platform/telemetry/providers/cloud/PostHogTelemetryProvider.ts',
       'apps/billing-web/src/telemetry/billingWebTelemetry.ts'
