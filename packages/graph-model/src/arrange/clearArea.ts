@@ -163,11 +163,12 @@ export function nearestClearOffset(
     nearestFirstThenRightward(a.x, b.x)
   )
 
-  let nearest = { x: 0, y: 0, distance: Infinity }
+  let nearest = { x: 0, y: 0, squaredDistance: Infinity }
   for (const { x, y } of candidates) {
-    if (Math.abs(x) >= nearest.distance) break
-    const distance = Math.hypot(x, y)
-    if (distance < nearest.distance) nearest = { x, y, distance }
+    if (x * x >= nearest.squaredDistance) break
+    const squaredDistance = x * x + y * y
+    if (squaredDistance < nearest.squaredDistance)
+      nearest = { x, y, squaredDistance }
   }
   return { x: nearest.x, y: nearest.y }
 }

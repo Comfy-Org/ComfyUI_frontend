@@ -57,6 +57,24 @@ describe('nearestClearOffset', () => {
       expected: { x: 160, y: 0 }
     },
     {
+      name: 'moves straight down rather than equally far diagonally',
+      areas: [area],
+      obstacles: [
+        { x: -1000, y: -1000, width: 3000, height: 1089 },
+        { x: -1000, y: -1000, width: 1010, height: 1091 }
+      ],
+      expected: { x: 0, y: 101 }
+    },
+    {
+      name: 'takes the smaller sideways step of two equally long moves',
+      areas: [area],
+      obstacles: [
+        { x: -1000, y: -1000, width: 1011, height: 3000 },
+        { x: -1000, y: -1000, width: 1211, height: 1210 }
+      ],
+      expected: { x: 21, y: 220 }
+    },
+    {
       name: 'keeps several areas astride an obstacle that none of them overlaps',
       areas: [area, { ...area, x: 300 }],
       obstacles: [column(-200, 20), column(150, 250)],
