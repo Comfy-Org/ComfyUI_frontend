@@ -89,6 +89,18 @@ describe('placementOffset', () => {
     }
   )
 
+  it('moves a connected batch only as far as its own nodes need, not its bounding box', () => {
+    expect(
+      placementOffset({
+        existing: [rect(0, 0), rect(300, 0)],
+        viewport: null,
+        incoming: [rect(-400, 50), rect(350, 60), rect(1000, 400)],
+        moveCollisions: true,
+        connectedBatch: true
+      })
+    ).toEqual({ dx: 0, dy: 120 })
+  })
+
   it.for([
     {
       name: 'up when the shorter vertical path is clear',
