@@ -8,14 +8,14 @@ import FormDropdownInput from './FormDropdownInput.vue'
 import type { FormDropdownInputProps, FormDropdownItem } from './types'
 
 const selectedItems: FormDropdownItem[] = [
-  { id: 'a', name: 'alpha', thumbnail: { icon: '', isVideo: false } },
+  { id: 'a', name: 'alpha', preview: { icon: '', mediaType: 'image' } },
   {
     id: 'b',
     name: 'beta',
     label: 'Beta Label',
-    thumbnail: { icon: '', isVideo: false }
+    preview: { icon: '', mediaType: 'image' }
   },
-  { id: 'c', name: 'gamma', thumbnail: { icon: '', isVideo: false } }
+  { id: 'c', name: 'gamma', preview: { icon: '', mediaType: 'image' } }
 ]
 
 const uploadLabel = 'Upload'

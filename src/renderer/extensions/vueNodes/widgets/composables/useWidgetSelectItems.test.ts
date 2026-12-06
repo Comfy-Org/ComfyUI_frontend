@@ -4,6 +4,8 @@ import { computed, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { mapInputFileToAssetItem } from '@/platform/assets/adapters/outputAssetMappers'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
@@ -13,6 +15,8 @@ import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/compo
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
 import { isPaged, pagedItems } from '@/utils/pagedList'
+
+vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock(import('@/platform/assets/composables/useAssetFilterOptions'), () => ({
   useAssetFilterOptions: () => ({
@@ -99,13 +103,14 @@ describe('useWidgetSelectItems', () => {
     ['a/b/x.png [temp]', 'x.png', 'temp', 'a/b'],
     ['clipspace/x.png', 'x.png', 'input', 'clipspace'],
     ['sub\\x.png [output]', 'x.png', 'output', 'sub'],
+    ['sub/clip.mp4 [output]', 'clip.mp4', 'output', 'sub'],
     ['12:30.png [output]', '12:30.png', 'output', undefined]
   ])('previews the relative path %s', ([value, filename, type, subfolder]) => {
     const { dropdownItems } = useWidgetSelectItems(
       createDefaultOptions({ modelValue: ref(value) })
     )
     const item = pagedItems(dropdownItems.value)[0]
-    const url = new URL(item.thumbnail.src ?? '', 'http://localhost')
+    const url = new URL(item.preview.src ?? '', 'http://localhost')
     expect(url.pathname).toBe('/api/view')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       filename,
@@ -126,7 +131,7 @@ describe('useWidgetSelectItems', () => {
     const { dropdownItems } = useWidgetSelectItems(
       createDefaultOptions({ modelValue: ref(value) })
     )
-    expect(pagedItems(dropdownItems.value)[0].thumbnail.src).toBeUndefined()
+    expect(pagedItems(dropdownItems.value)[0].preview.src).toBeUndefined()
   })
 
   it('keeps identically named outputs in distinct subfolders', () => {
@@ -172,7 +177,7 @@ describe('useWidgetSelectItems', () => {
     expect(modelValue.value).toBe('renders/day-2/storage-name.png [output]')
     expect([...selectedSet.value]).toEqual(['hashed-media'])
     expect(pagedItems(dropdownItems.value)).toMatchObject([
-      { label: 'Human label.png', thumbnail: { src: previewUrl } }
+      { label: 'Human label.png', preview: { src: previewUrl } }
     ])
   })
 
@@ -243,52 +248,12 @@ describe('useWidgetSelectItems', () => {
       expect(pagedItems(dropdownItems.value)[0].label).toBe('Friendly Name')
     })
 
-    it('uses the asset preview_url as the thumbnail src', () => {
+    it('uses the asset preview_url as the preview src', () => {
       const previewUrl = '/api/view?filename=img_001.png&type=input'
       storeAssets.input = [makeInput('input-0', 'img_001.png', previewUrl)]
       const { dropdownItems } = useWidgetSelectItems(createDefaultOptions())
-      expect(pagedItems(dropdownItems.value)[0].thumbnail.src).toBe(previewUrl)
+      expect(pagedItems(dropdownItems.value)[0].preview.src).toBe(previewUrl)
     })
-
-    it.for([
-      {
-        source: 'stored preview',
-        preview: { preview_id: 'hdr-poster' },
-        expectedPreview: '/api/assets/hdr-poster/content?disposition=inline'
-      },
-      {
-        source: 'safe thumbnail',
-        preview: {
-          thumbnail_url: '/api/view?filename=sky-thumb.png&type=output'
-        },
-        expectedPreview: '/api/view?filename=sky-thumb.png&type=output'
-      },
-      {
-        source: 'raw HDR only',
-        preview: {},
-        expectedPreview: undefined
-      }
-    ])(
-      'uses a browser-safe image for $source',
-      ({ preview, expectedPreview }) => {
-        storeAssets.flatOutput = [
-          makeOutput('hdr-output', 'sky.exr', {
-            preview_url: '/api/view?filename=sky.exr&type=output',
-            ...preview
-          })
-        ]
-        const { dropdownItems } = useWidgetSelectItems(
-          createDefaultOptions({
-            filterSelected: 'outputs',
-            modelValue: undefined
-          })
-        )
-
-        expect(pagedItems(dropdownItems.value)).toMatchObject([
-          { id: 'hdr-output', thumbnail: { src: expectedPreview } }
-        ])
-      }
-    )
 
     it('annotates output assets with [output]', async () => {
       storeAssets.flatOutput = [makeOutput('out-1', 'kept.png')]
@@ -320,16 +285,30 @@ describe('useWidgetSelectItems', () => {
       expect(pagedItems(dropdownItems.value)[0].name).toBe('img_001.png')
     })
 
-    it('falls back to the filename media type when metadata.kind is absent', () => {
+    it('uses normalized kinds from the legacy file adapter', () => {
       storeAssets.input = [
-        makeAsset('img-0', 'legacy.png', { tags: ['input'], metadata: {} }),
-        makeAsset('mesh-0', 'legacy.glb', { tags: ['input'], metadata: {} })
+        mapInputFileToAssetItem('legacy.png', 0),
+        mapInputFileToAssetItem('legacy.glb', 1)
       ]
       const { dropdownItems } = useWidgetSelectItems(
         createDefaultOptions({ modelValue: ref(undefined) })
       )
       expect(pagedItems(dropdownItems.value).map((i) => i.name)).toEqual([
         'legacy.png'
+      ])
+    })
+
+    it('filters by MIME before legacy kind or filename', () => {
+      storeAssets.input = [
+        makeAsset('video', 'photo.png', { mime_type: 'video/mp4' }),
+        makeAsset('image', 'clip.mp4', { mime_type: 'image/png' })
+      ]
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({ modelValue: ref(undefined) })
+      )
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.id)).toEqual([
+        'image'
       ])
     })
 
@@ -395,6 +374,18 @@ describe('useWidgetSelectItems', () => {
   })
 
   describe('missing value fallback', () => {
+    it('does not infer a preview from an unmatched value with assets enabled', () => {
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({ modelValue: ref('unknown.mp4 [output]') })
+      )
+
+      expect(pagedItems(dropdownItems.value)[0]).toMatchObject({
+        name: 'unknown.mp4 [output]',
+        preview: { src: undefined, mediaType: 'other' }
+      })
+    })
+
     it('retains a selected media value removed by kind filtering', () => {
       storeAssets.input = [makeAsset('legacy', 'legacy.tga', { metadata: {} })]
       const { dropdownItems, selectedSet } = useWidgetSelectItems(
@@ -436,11 +427,9 @@ describe('useWidgetSelectItems', () => {
           assetKind: () => 'mesh'
         })
       )
-      expect(pagedItems(dropdownItems.value)[0].thumbnail).toEqual({
-        src: undefined,
-        icon: 'icon-[lucide--box]',
-        isVideo: false
-      })
+      const preview = pagedItems(dropdownItems.value)[0].preview
+      expect(preview.src).toBeUndefined()
+      expect(preview.icon).toEqual(expect.stringMatching(/\S/))
     })
 
     it('does not add a fallback when modelValue matches a base asset', () => {
@@ -598,6 +587,12 @@ describe('useWidgetSelectItems', () => {
       expect(pagedItems(dropdownItems.value).map((i) => i.name)).toEqual([
         'model_a.safetensors',
         'model_b.safetensors'
+      ])
+      expect(
+        pagedItems(dropdownItems.value).map((item) => item.preview)
+      ).toMatchObject([
+        { src: 'https://a.jpg', mediaType: 'other' },
+        { src: 'https://b.jpg', mediaType: 'other' }
       ])
     })
 

@@ -249,7 +249,7 @@ function isValidDimension(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
 }
 export function getAssetMetadataDimensions(
-  asset: AssetItem | undefined
+  asset: Pick<AssetItem, 'metadata'> | undefined
 ): ImageDimensions | undefined {
   const w = asset?.metadata?.width
   const h = asset?.metadata?.height

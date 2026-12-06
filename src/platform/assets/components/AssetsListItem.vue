@@ -29,18 +29,18 @@
     >
       <slot
         name="icon"
-        :preview-url="previewUrl"
+        :preview-url="preview.src"
         :preview-alt="previewAlt"
-        :icon-name="iconName"
+        :icon-name="preview.icon"
         :icon-class="iconClass"
         :icon-aria-label="iconAriaLabel"
       >
         <AssetsListItemPreview
-          :preview-url
+          :preview-url="preview.src"
           :preview-alt
-          :icon-name
+          :icon-name="preview.icon"
           :icon-class
-          :is-video-preview
+          :is-video-preview="preview.mediaType === 'video'"
           :video-src
           :video-failed="videoStatus === 'failed'"
           @preview-click="emit('preview-click')"
@@ -124,6 +124,9 @@ import { computed, useId } from 'vue'
 
 import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
 import { useProgressBarBackground } from '@/platform/assets/composables/useProgressBarBackground'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
+import { getAssetInlineMediaUrl } from '@/platform/assets/utils/assetUrlUtil'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -135,6 +138,7 @@ const emit = defineEmits<{
 }>()
 
 const {
+  asset,
   previewUrl,
   previewAlt = '',
   iconName,
@@ -150,6 +154,7 @@ const {
   progressTotalPercent,
   progressCurrentPercent
 } = defineProps<{
+  asset?: AssetItem
   previewUrl?: string
   previewAlt?: string
   iconName?: string
@@ -166,11 +171,29 @@ const {
   progressCurrentPercent?: number
 }>()
 
+const preview = computed(() => {
+  if (!asset)
+    return {
+      src: previewUrl,
+      icon: iconName,
+      mediaType: isVideoPreview ? 'video' : 'image'
+    }
+  const media = assetPreview(asset)
+  return {
+    ...media,
+    src:
+      media.src ??
+      (media.mediaType === 'video' ? getAssetInlineMediaUrl(asset) : undefined)
+  }
+})
+
 const {
   src: videoSrc,
   status: videoStatus,
   onError: onVideoError
-} = useRetryableMediaSrc(() => (isVideoPreview ? previewUrl : undefined))
+} = useRetryableMediaSrc(() =>
+  preview.value.mediaType === 'video' ? preview.value.src : undefined
+)
 
 const videoFailedDescriptionId = useId()
 

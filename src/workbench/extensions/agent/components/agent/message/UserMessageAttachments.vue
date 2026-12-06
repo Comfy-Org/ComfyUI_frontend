@@ -17,11 +17,6 @@ const { attachments } = defineProps<{
   attachments: UserAttachment[]
 }>()
 
-function attachmentIconClass(name: string): string {
-  const kind = getMediaTypeFromFilename(name)
-  return kind === 'other' ? 'icon-[lucide--file]' : iconForMediaType(kind)
-}
-
 function attachmentUrl(
   item: UserAttachment,
   kind: ReplyAsset['kind']
@@ -78,7 +73,10 @@ const splitAttachments = computed(() => {
         <i
           aria-hidden="true"
           :class="
-            cn(attachmentIconClass(item.name), 'size-6 text-muted-foreground')
+            cn(
+              iconForMediaType(getMediaTypeFromFilename(item.name)),
+              'size-6 text-muted-foreground'
+            )
           "
         />
       </div>

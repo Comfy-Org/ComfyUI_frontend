@@ -23,7 +23,7 @@
             :aria-label="
               t('assetBrowser.ariaLabel.assetCard', {
                 name: getAssetDisplayName(item.asset),
-                type: getMediaTypeFromFilename(item.asset.name)
+                type: getAssetMediaType(item.asset)
               })
             "
             :class="
@@ -32,10 +32,8 @@
                 item.isChild && 'pl-6'
               )
             "
-            :preview-url="assetThumbnail(item.asset).src"
+            :asset="item.asset"
             :preview-alt="getAssetDisplayName(item.asset)"
-            :icon-name="assetThumbnail(item.asset).icon"
-            :is-video-preview="assetThumbnail(item.asset).isVideo"
             :primary-text="getAssetPrimaryText(item.asset)"
             :secondary-text="getAssetSecondaryText(item.asset)"
             :stack-count="getStackCount(item.asset)"
@@ -81,12 +79,11 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import { assetThumbnail } from '@/platform/assets/utils/assetThumbnailUtil'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   formatDuration,
   formatSize,
-  getMediaTypeFromFilename,
   truncateFilename
 } from '@/utils/formatUtil'
 import { isPaged, pagedItems } from '@/utils/pagedList'

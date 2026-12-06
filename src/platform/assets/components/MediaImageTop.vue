@@ -15,7 +15,7 @@
     >
       <i
         :class="
-          cn(iconForFilename(asset.name), 'size-7.5 text-muted-foreground')
+          cn(iconForMediaType(asset.kind), 'size-7.5 text-muted-foreground')
         "
       />
     </div>
@@ -28,7 +28,7 @@ import { whenever } from '@vueuse/core'
 import { useImageQuiet } from '@/composables/useImageQuiet'
 import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import { iconForFilename } from '@/platform/assets/utils/mediaIconUtil'
+import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { asset } = defineProps<{

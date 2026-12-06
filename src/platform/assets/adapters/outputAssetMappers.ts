@@ -1,4 +1,5 @@
 import type { AssetContext } from '@comfyorg/assets-core/media'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   getOutputSubfolder,
@@ -61,6 +62,7 @@ export function mapTaskOutputToAssetItem(
     created_at: executionTime,
     updated_at: executionTime,
     tags: ['output'],
+    metadata: { kind: getMediaTypeFromFilename(output.filename) },
     thumbnail_url: resultItemPreviewUrl(output),
     preview_url: resultItemUrl(output),
     user_metadata: metadata
@@ -95,13 +97,15 @@ const byIsTemp = (a: AssetItem, b: AssetItem): number =>
 function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   const url = asset.preview_url ?? ''
+  const mediaType = getAssetMediaType(asset)
   return {
     assetId: asset.id,
     hash: asset.hash,
     display_name: asset.display_name ?? undefined,
     filename: asset.name,
     format: metadata?.format,
-    mediaType: getMediaTypeFromFilename(asset.name),
+    mediaType: mediaType === 'image' ? 'images' : mediaType,
+    mediaTypeIsResolved: true,
     nodeId: metadata?.nodeId ?? '',
     subfolder: getOutputSubfolder(asset) ?? '',
     type: isTempOutput(asset) ? 'temp' : 'output',
@@ -110,12 +114,6 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
   }
 }
 
-/**
- * Group flat per-file output assets into one asset per job, mirroring the
- * grouped shape produced from the history API: the group id is the job id and
- * user_metadata carries outputCount/allOutputs. Assets without output job
- * metadata pass through ungrouped.
- */
 export function unflattenOutputAssets(
   flatAssets: readonly AssetItem[]
 ): AssetItem[] {
@@ -137,7 +135,7 @@ export function unflattenOutputAssets(
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
       findLast([...ordered].sort(byIsTemp), (asset) =>
-        isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
+        isPreviewableMediaType(getAssetMediaType(asset))
       ) ?? ordered.at(-1)!
     return {
       ...representative,
@@ -157,13 +155,6 @@ export function unflattenOutputAssets(
   return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
 }
 
-/**
- * Maps input directory file to AssetItem format
- * @param filename The filename
- * @param index File index for unique ID
- * @param directory The directory type
- * @returns AssetItem formatted object
- */
 export function mapInputFileToAssetItem(
   filename: string,
   index: number,
@@ -179,6 +170,7 @@ export function mapInputFileToAssetItem(
     size: 0,
     created_at,
     updated_at: created_at,
+    metadata: { kind: getMediaTypeFromFilename(name) },
     tags: [directory]
   }
   const preview_url = getAssetViewUrl(asset)

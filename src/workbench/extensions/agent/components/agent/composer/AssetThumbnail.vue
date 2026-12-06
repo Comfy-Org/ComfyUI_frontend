@@ -44,9 +44,7 @@ const iconSize = computed(
 const icon = computed(() => {
   if (variant !== 'tray' && !isMediaIcon.value)
     return 'icon-[lucide--paperclip]'
-  return kind.value === 'other'
-    ? 'icon-[lucide--file]'
-    : iconForMediaType(kind.value)
+  return iconForMediaType(kind.value)
 })
 </script>
 

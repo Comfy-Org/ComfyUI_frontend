@@ -135,12 +135,12 @@ describe('WidgetSelectDropdown', () => {
       {
         id: 'input-0',
         name: 'img_001.png',
-        thumbnail: { icon: '', isVideo: false }
+        preview: { icon: '', mediaType: 'image' }
       },
       {
         id: 'input-1',
         name: 'photo_abc.jpg',
-        thumbnail: { icon: '', isVideo: false }
+        preview: { icon: '', mediaType: 'image' }
       }
     ]
     mockSelectedSetRef.value = new Set(['input-0'])
@@ -185,7 +185,6 @@ describe('WidgetSelectDropdown', () => {
       fromPartial({
         id: 'asset-1',
         name: 'model_a.safetensors',
-        preview_url: 'https://example.com/a.jpg',
         tags: []
       })
     ]
@@ -193,7 +192,7 @@ describe('WidgetSelectDropdown', () => {
       {
         id: 'asset-1',
         name: 'model_a.safetensors',
-        thumbnail: { icon: '', isVideo: false }
+        preview: { icon: '', mediaType: 'image' }
       }
     ]
     mockSelectedSetRef.value = new Set(['asset-1'])
@@ -219,13 +218,13 @@ describe('WidgetSelectDropdown', () => {
         id: 'input-0',
         name: 'cat.png',
         label: 'cat.png',
-        thumbnail: { icon: '', isVideo: false }
+        preview: { icon: '', mediaType: 'image' }
       },
       {
         id: 'input-1',
         name: 'dog.png',
         label: 'dog.png',
-        thumbnail: { icon: '', isVideo: false }
+        preview: { icon: '', mediaType: 'image' }
       }
     ]
 

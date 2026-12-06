@@ -5,7 +5,6 @@
     :style="{ minHeight: `${IMAGE_PREVIEW_CONTENT_MIN_HEIGHT}px` }"
     @keydown="handleKeyDown"
   >
-    <!-- Grid View -->
     <div
       v-if="viewMode === 'grid'"
       ref="gridEl"
