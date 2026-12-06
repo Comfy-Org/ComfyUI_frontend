@@ -1,6 +1,8 @@
+import type { CustomDeploymentOfferBasis } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
@@ -12,19 +14,20 @@ import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeployment
 
 export type IssuesToastBuildOffer =
   | { kind: 'switch'; buildName: string }
-  | { kind: 'create' }
+  | { kind: 'create'; basis: CustomDeploymentOfferBasis }
+  | { kind: 'checking' }
 
-/** The Custom Build the issues toast offers for the open workflow's missing nodes, or null; open shows the workflow deployment dialog. */
+/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open shows the workflow deployment dialog. */
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
   const missingNodesErrorStore = useMissingNodesErrorStore()
-  const { markFor } = useDeploymentCompatibility()
+  const { markFor, isChecking, failedCheckNodeTypes } =
+    useDeploymentCompatibility()
 
-  const offer = computed<IssuesToastBuildOffer | null>(() => {
-    if (!needsDeployment.value) return null
-    const deployments = pickStore.deployments
-    if (deployments.length === 0) return { kind: 'create' }
+  function offerFromCheck(
+    deployments: readonly WorkspaceDeployment[]
+  ): IssuesToastBuildOffer | null {
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
@@ -32,7 +35,8 @@ export function useIssuesToastBuildOffer() {
         nodesNeedingDeployment(
           missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
         )
-      )
+      ),
+      { failedCheckNodeTypes: failedCheckNodeTypes.value }
     )
     if (workflowOffer.kind === 'switch') {
       return {
@@ -40,8 +44,34 @@ export function useIssuesToastBuildOffer() {
         buildName: fullDeploymentLabel(workflowOffer.choices[0].deployment)
       }
     }
-    return workflowOffer.kind === 'noneRunIt' ? { kind: 'create' } : null
+    if (workflowOffer.kind !== 'noneRunIt') return null
+    return {
+      kind: 'create',
+      basis: workflowOffer.basis
+    }
+  }
+
+  const offer = computed<IssuesToastBuildOffer | null>(() => {
+    if (!needsDeployment.value) return null
+    const deployments = pickStore.deployments
+    if (deployments.length === 0) return { kind: 'create', basis: 'no_builds' }
+    const fromCheck = offerFromCheck(deployments)
+    if (fromCheck) return fromCheck
+    return isChecking.value && !answeredWithoutOffer(deployments)
+      ? { kind: 'checking' }
+      : null
   })
+
+  function answeredWithoutOffer(
+    deployments: readonly { deployment_id: string }[]
+  ): boolean {
+    return (
+      markFor(null)?.kind === 'runs' ||
+      deployments.some(
+        ({ deployment_id }) => markFor(deployment_id)?.kind === 'runs'
+      )
+    )
+  }
 
   function open() {
     void openWorkflowNeedsDeploymentDialog('issues_toast')

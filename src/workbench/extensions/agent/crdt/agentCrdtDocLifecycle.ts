@@ -7,6 +7,7 @@ import { createUuidv4 } from '@/utils/uuid'
 import { recordDevEvent } from './crdtLog'
 import {
   STALE_AFTER_MS,
+  SUBSCRIBE_ACK_MAX_TIMEOUTS,
   SUBSCRIBE_ACK_TIMEOUT_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS
 } from './lifecycleTiming'
@@ -63,10 +64,6 @@ function isNotifyingPermanentRefusalCode(
 ): boolean {
   return !SILENT_PERMANENT_REFUSAL_CODES.has(code)
 }
-
-// The third unanswered attempt is terminal: frames at 0 s, 15 s and 30 s,
-// give-up at 45 s. Silent attempts also count into the shared refusal budget.
-export const SUBSCRIBE_ACK_MAX_TIMEOUTS = 3
 
 const pageSessionNonce = once(createUuidv4)
 

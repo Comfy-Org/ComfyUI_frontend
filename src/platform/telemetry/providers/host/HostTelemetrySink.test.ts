@@ -285,6 +285,20 @@ describe('HostTelemetrySink', () => {
       properties: { stage: 'root_resolved_not_mounted' }
     },
     {
+      name: TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentReplyMediaLoadFailed({
+          media_kind: 'image',
+          url_type: 'external',
+          environment: 'desktop'
+        }),
+      properties: {
+        media_kind: 'image',
+        url_type: 'external',
+        environment: 'desktop'
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentEntryButtonClicked({ resulting_state: 'opened' }),

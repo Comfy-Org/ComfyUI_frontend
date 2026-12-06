@@ -982,6 +982,25 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures reply media load failures', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const metadata = {
+        media_kind: 'video',
+        url_type: 'api_view',
+        resource_kind: 'temp',
+        environment: 'cloud',
+        status: 404
+      } as const
+      provider.trackAgentReplyMediaLoadFailed(metadata)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+        metadata
+      )
+    })
+
     it('captures image load failures', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

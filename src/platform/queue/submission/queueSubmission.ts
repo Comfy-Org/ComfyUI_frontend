@@ -56,6 +56,8 @@ import {
   handledReleaseChange,
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
+import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
@@ -67,7 +69,12 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
+import {
+  collectAllNodes,
+  forEachNode,
+  getExecutionIdByNode,
+  isExecutionPathActive
+} from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 function ordinaryRunWithoutChat(
@@ -193,6 +200,55 @@ function withCloudRefusalReason(promptError: PromptError, error: unknown) {
     : promptError
 }
 
+function refusedBeforeQueueing(
+  batchCount: number,
+  { intent, submission }: QueuePromptOptions
+): boolean {
+  if (submission && (batchCount !== 1 || !api.clientId)) {
+    submission.settle('rejected')
+    return true
+  }
+  return (
+    intent?.trigger_source === 'auto_queue' && partnerRunGateBlocksAutoQueue()
+  )
+}
+
+function heldBeforeQueueing(
+  { intent, queueNodeIds, submission }: QueuePromptOptions,
+  graph: LGraph
+): boolean {
+  if (submission) return false
+  let chatMayPrune: boolean | undefined
+  return heldForCustomBuild(intent, queueNodeIds, (nodeId) => {
+    chatMayPrune ??= collectAllNodes(graph, (node) =>
+      isEmbeddedChatNode(node.type)
+    ).some((node) => {
+      const executionId = getExecutionIdByNode(graph, node)
+      return executionId !== null && isExecutionPathActive(graph, executionId)
+    })
+    if (chatMayPrune) return false
+    return nodeId === undefined || isExecutionPathActive(graph, nodeId)
+  })
+}
+
+function refusedAfterChatPruning(
+  ordinaryRun: ReturnType<typeof ordinaryRunWithoutChat>,
+  output: ComfyApiWorkflow,
+  intent: WorkflowQueueIntent | undefined,
+  queueNodeIds: NodeExecutionId[] | undefined
+): boolean {
+  if (ordinaryRun && !ordinaryRun.hasOutputs) {
+    useToast().warning(t('chat.useSend'))
+    return true
+  }
+  if (!ordinaryRun) return false
+  return heldForCustomBuild(
+    intent,
+    queueNodeIds,
+    (nodeId) => nodeId === undefined || nodeId in output
+  )
+}
+
 export class QueueSubmission {
   private queueItems: (QueueingScope & {
     number: number
@@ -216,21 +272,15 @@ export class QueueSubmission {
       ? { queueNodeIds: optionsOrQueueNodeIds }
       : optionsOrQueueNodeIds
     const { queueNodeIds, intent } = options
-    const submission = options.submission
-    if (submission && (batchCount !== 1 || !api.clientId)) {
-      submission.settle('rejected')
-      return false
-    }
-    if (
-      intent?.trigger_source === 'auto_queue' &&
-      partnerRunGateBlocksAutoQueue()
-    ) {
-      return false
-    }
-    const requestId = this.nextQueueRequestId++
+    if (refusedBeforeQueueing(batchCount, options)) return false
     const queueingWorkflow = useWorkspaceStore().workflow.activeWorkflow as
       | ComfyWorkflow
       | undefined
+    if (
+      heldBeforeQueueing(options, queueingWorkflow?.graph ?? this.app.rootGraph)
+    )
+      return false
+    const requestId = this.nextQueueRequestId++
     this.queueItems.push({
       number,
       batchCount,
@@ -436,12 +486,27 @@ export class QueueSubmission {
             : (ordinaryRun?.output ?? p.output)
           if (!output) break
           const targets = ordinaryRun?.targets
-          if (ordinaryRun && !ordinaryRun.hasOutputs) {
-            useToast().warning(t('chat.useSend'))
+          if (
+            ordinaryRun &&
+            hasQueueingScopeChanged(this.app.rootGraph, queueingScope)
+          ) {
+            stoppedOnWorkflowChange = true
+            break
+          }
+          if (
+            !submission &&
+            refusedAfterChatPruning(
+              ordinaryRun,
+              output,
+              workflowQueueIntent,
+              queueNodeIds
+            )
+          ) {
             queueResultOverride = false
             break
           }
           if (submission && !api.clientId) break
+          const runSentAt = Date.now()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
@@ -532,7 +597,10 @@ export class QueueSubmission {
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
             }
-            if (handledReleaseChange(error)) {
+            if (
+              handledReleaseChange(error) ||
+              handledNotRunningDeployment(error, runSentAt)
+            ) {
               queueResultOverride = false
               break
             }
