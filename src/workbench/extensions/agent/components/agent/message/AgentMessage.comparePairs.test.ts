@@ -112,9 +112,9 @@ describe('AgentMessage compare pairs while a reply streams', () => {
     expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
 
     turn.sendPairs([pair])
-    turn.finish()
 
     expect(await screen.findByTestId('reply-compare-asset')).toBeInTheDocument()
+    turn.finish()
   })
 })
 

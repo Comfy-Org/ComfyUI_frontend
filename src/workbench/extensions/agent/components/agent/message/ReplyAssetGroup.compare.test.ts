@@ -72,8 +72,8 @@ function renderGroup(
 const BEFORE_JOB = 'Fri, 04 Dec 2026 09:00:00 GMT'
 const AFTER_JOB = 'Fri, 04 Dec 2026 11:00:00 GMT'
 
-function headResponse(status: number, modified?: string): Response {
-  return new Response(null, {
+function imageResponse(status: number, modified?: string): Response {
+  return new Response(status === 200 ? new Blob(['image']) : null, {
     status,
     headers: modified ? { 'Last-Modified': modified } : {}
   })
@@ -81,7 +81,7 @@ function headResponse(status: number, modified?: string): Response {
 
 function lastModified(value: string | null) {
   return vi.spyOn(api, 'fetchApi').mockResolvedValue(
-    new Response(null, {
+    new Response(new Blob(['image']), {
       status: 200,
       headers: value ? { 'Last-Modified': value } : {}
     })
@@ -174,9 +174,18 @@ describe('ReplyAssetGroup compare pairs', () => {
       expect(
         await screen.findByTestId('reply-compare-asset')
       ).toBeInTheDocument()
+      const before = screen.getByTestId('reply-compare-before')
+      expect(before.getAttribute('src')).toMatch(/^blob:/)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Inspect before and after' })
+      )
+      expect(screen.getByTestId('compare-lightbox')).toHaveAttribute(
+        'data-before',
+        before.getAttribute('src')
+      )
       expect(fetchApi).toHaveBeenCalledExactlyOnceWith(
         '/view?filename=photo.png&subfolder=&type=input',
-        { method: 'HEAD' }
+        { cache: 'no-store' }
       )
     })
 
@@ -220,20 +229,20 @@ describe('ReplyAssetGroup compare pairs', () => {
     it.for([
       [
         'fresh, then overwritten',
-        () => Promise.resolve(headResponse(200, BEFORE_JOB)),
-        () => Promise.resolve(headResponse(200, AFTER_JOB)),
+        () => Promise.resolve(imageResponse(200, BEFORE_JOB)),
+        () => Promise.resolve(imageResponse(200, AFTER_JOB)),
         false
       ],
       [
         'a rejected request, then fresh',
         () => Promise.reject(new Error('offline')),
-        () => Promise.resolve(headResponse(200, BEFORE_JOB)),
+        () => Promise.resolve(imageResponse(200, BEFORE_JOB)),
         true
       ],
       [
         'a 503, then fresh',
-        () => Promise.resolve(headResponse(503)),
-        () => Promise.resolve(headResponse(200, BEFORE_JOB)),
+        () => Promise.resolve(imageResponse(503)),
+        () => Promise.resolve(imageResponse(200, BEFORE_JOB)),
         true
       ]
     ] as const)(

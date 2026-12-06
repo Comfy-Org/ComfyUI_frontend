@@ -260,6 +260,23 @@ describe('AgentCompareLightbox', () => {
     expect(onPosition).toHaveBeenLastCalledWith(30)
   })
 
+  it('keeps a moved divider fixed while sharing the new image split after zoom', async () => {
+    const { onPosition } = renderLightbox()
+    await loadAfter()
+    const slider = screen.getByRole('slider')
+    slider.focus()
+    await userEvent.keyboard('{ArrowRight}')
+
+    await wheel(screen.getByTestId('agent-compare-viewport'), {
+      deltaY: -Math.log(2) / 0.002,
+      clientX: 0,
+      clientY: 0
+    })
+
+    expect(slider).toHaveAttribute('aria-valuenow', '55')
+    expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(27.5)
+  })
+
   it.for(['agent-compare-after', 'agent-compare-before'])(
     'reports itself unavailable when %s fails to load',
     async (testId) => {

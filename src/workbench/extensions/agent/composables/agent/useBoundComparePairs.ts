@@ -1,5 +1,5 @@
 import type { InjectionKey, MaybeRefOrGetter } from 'vue'
-import { computed, ref, toValue, watch } from 'vue'
+import { computed, onScopeDispose, reactive, toValue, watch } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -22,37 +22,42 @@ export const AGENT_TURN_COMPARE_PAIRS: InjectionKey<
   MaybeRefOrGetter<readonly ComparePair[]>
 > = Symbol('agentTurnComparePairs')
 
-/*
- * Shares one HEAD between concurrent askers. Only a stale answer is kept: a
- * file never gets older, while a fresh file can be overwritten and a failed
- * request can succeed later, so both are asked again on the next mount.
- */
-const freshnessChecks = new Map<string, Promise<boolean>>()
+// Concurrent mounts share a request. Only a known-stale verdict survives it.
+const staleInputs = new Set<string>()
+const pendingInputs = new Map<string, Promise<Blob | null>>()
 
-async function readBeforeFreshness(
-  pair: ComparePair
-): Promise<'fresh' | 'stale' | 'unknown'> {
+async function readBefore(
+  pair: ComparePair,
+  key: string
+): Promise<Blob | null> {
   try {
+    // Render the bytes from this same response. A second request to the input
+    // path could serve a different image if it is overwritten in between.
     const response = await api.fetchApi(compareFileViewQuery(pair.before), {
-      method: 'HEAD'
+      cache: 'no-store'
     })
-    if (!response.ok) return 'unknown'
+    if (!response.ok) return null
     const lastModified = response.headers.get('Last-Modified')
-    if (!lastModified || Number.isNaN(Date.parse(lastModified)))
-      return 'unknown'
-    const fresh = isBeforeFresh({
-      isCloud: false,
-      lastModified,
-      jobStartedAt: pair.job_started_at
-    })
-    return fresh ? 'fresh' : 'stale'
+    if (!lastModified || Number.isNaN(Date.parse(lastModified))) return null
+    if (
+      !isBeforeFresh({
+        isCloud: false,
+        lastModified,
+        jobStartedAt: pair.job_started_at
+      })
+    ) {
+      staleInputs.add(key)
+      return null
+    }
+    const image = await response.blob()
+    return image.size > 0 ? image : null
   } catch (error) {
     reportError(error, {
       surface: 'agent',
       errorType: 'failure_checking_agent_compare_input_freshness',
       level: 'warning'
     })
-    return 'unknown'
+    return null
   }
 }
 
@@ -60,21 +65,19 @@ function freshnessKey(pair: ComparePair): string {
   return `${compareFileViewQuery(pair.before)}@${pair.job_started_at}`
 }
 
-function checkFreshness(pair: ComparePair): Promise<boolean> {
-  const key = freshnessKey(pair)
-  let check = freshnessChecks.get(key)
-  if (!check) {
-    check = readBeforeFreshness(pair).then((verdict) => {
-      if (verdict !== 'stale') freshnessChecks.delete(key)
-      return verdict === 'fresh'
-    })
-    freshnessChecks.set(key, check)
+function fetchBefore(pair: ComparePair, key: string): Promise<Blob | null> {
+  if (staleInputs.has(key)) return Promise.resolve(null)
+  let pending = pendingInputs.get(key)
+  if (!pending) {
+    pending = readBefore(pair, key).finally(() => pendingInputs.delete(key))
+    pendingInputs.set(key, pending)
   }
-  return check
+  return pending
 }
 
 export function resetCompareFreshnessCache(): void {
-  freshnessChecks.clear()
+  staleInputs.clear()
+  pendingInputs.clear()
 }
 
 export function useBoundComparePairs(
@@ -92,17 +95,34 @@ export function useBoundComparePairs(
     return out
   })
 
-  const fresh = ref(new Set<string>())
+  const beforeUrls = reactive(new Map<string, string>())
+  let disposed = false
+
+  onScopeDispose(() => {
+    disposed = true
+    for (const url of beforeUrls.values()) URL.revokeObjectURL(url)
+  })
 
   watch(
     candidates,
     (current) => {
       if (isCloud) return
-      for (const pair of current.values()) {
-        const key = freshnessKey(pair)
-        if (fresh.value.has(key)) continue
-        void checkFreshness(pair).then((ok) => {
-          if (ok) fresh.value = new Set(fresh.value).add(key)
+      const active = new Map(
+        [...current.values()].map((pair) => [freshnessKey(pair), pair])
+      )
+      for (const [key, url] of beforeUrls) {
+        if (active.has(key)) continue
+        URL.revokeObjectURL(url)
+        beforeUrls.delete(key)
+      }
+      for (const [key, pair] of active) {
+        if (beforeUrls.has(key)) continue
+        void fetchBefore(pair, key).then((image) => {
+          if (disposed || !image || beforeUrls.has(key)) return
+          const stillActive = [...candidates.value.values()].some(
+            (candidate) => freshnessKey(candidate) === key
+          )
+          if (stillActive) beforeUrls.set(key, URL.createObjectURL(image))
         })
       }
     },
@@ -112,11 +132,10 @@ export function useBoundComparePairs(
   const bound = computed(() => {
     const out = new Map<string, BoundCompare>()
     for (const [url, pair] of candidates.value) {
-      if (!isCloud && !fresh.value.has(freshnessKey(pair))) continue
-      out.set(url, {
-        pair,
-        beforeUrl: api.apiURL(compareFileViewQuery(pair.before))
-      })
+      const beforeUrl = isCloud
+        ? api.apiURL(compareFileViewQuery(pair.before))
+        : beforeUrls.get(freshnessKey(pair))
+      if (beforeUrl) out.set(url, { pair, beforeUrl })
     }
     return out
   })

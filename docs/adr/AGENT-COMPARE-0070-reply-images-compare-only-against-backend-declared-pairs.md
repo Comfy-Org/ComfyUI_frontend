@@ -33,6 +33,7 @@ semantics.**
 - **Local freshness**: Local inputs are mutable paths. On Local only, the
   Before's `/view` `Last-Modified` must be earlier than `job_started_at`
   truncated to whole seconds; a missing or unparseable header fails closed.
+  Both views use an object URL for the bytes from that same response.
   Only a stale answer is cached: a fresh or failed one is asked again on the
   next mount. Cloud inputs are content-addressed and skip it.
 - **Alignment**: `align: "exact"` draws Before stretched to the After's frame;
@@ -45,7 +46,8 @@ semantics.**
   reka jumps on pointerdown, before the browser can claim a scroll. The
   lightbox puts both images in one transformed container (wheel/pinch 1–8×,
   pan) with a screen-space divider. The shared position is a share of the image
-  width; the lightbox converts it to and from viewport space.
+  width; the lightbox converts it to and from viewport space and updates it
+  after a zoom or pan under a moved divider.
 - **Fail closed**: no pair, an ambiguous pair, a stale Local input, or a failed
   image load renders today's plain tile.
 

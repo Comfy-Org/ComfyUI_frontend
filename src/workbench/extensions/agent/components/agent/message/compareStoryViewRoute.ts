@@ -46,14 +46,13 @@ function patchGlobals(): () => void {
         : input instanceof URL
           ? input.href
           : input.url
-    const route = init?.method === 'HEAD' ? routeFor(href) : undefined
+    const route = routeFor(href)
     if (route) {
-      return Promise.resolve(
-        new Response(null, {
-          status: 200,
-          headers: { 'Last-Modified': route.lastModified }
-        })
-      )
+      return fetch(route.fixture, init).then((response) => {
+        const headers = new Headers(response.headers)
+        headers.set('Last-Modified', route.lastModified)
+        return new Response(response.body, { status: response.status, headers })
+      })
     }
     return fetch(input, init)
   }
