@@ -15,7 +15,7 @@ describe('useNodeFrequencyStore', () => {
     expect(store.getNodeFrequencyByName('SaveImageAdvanced')).toBe(4300)
   })
 
-  it('ranks OpenAI GPT Image 2.6 above the legacy OpenAI GPT Image node', async () => {
+  it('weights OpenAI GPT Image 2.6 above the legacy OpenAI GPT Image node', async () => {
     vi.spyOn(axios, 'get').mockResolvedValue({ data: nodeFrequencies })
     const store = useNodeFrequencyStore()
 
