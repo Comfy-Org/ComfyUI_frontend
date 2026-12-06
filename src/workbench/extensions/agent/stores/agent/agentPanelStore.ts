@@ -39,10 +39,11 @@ const ACCEPTANCE_BILLING_REFRESH_WINDOW_MS = 5_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
 const OPEN_SOURCE_STORAGE_KEY = 'Comfy.AgentPanel.openSource'
-const USER_OPEN_SOURCES = new Set<string>([
-  'topbar_button',
-  'cloud_button'
-] satisfies AgentPanelOpenedMetadata['source'][])
+const AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES = new Set<string>([
+  '',
+  'activation',
+  'automatic_consent'
+] satisfies (AgentPanelOpenedMetadata['source'] | '')[])
 
 type TargetTracking =
   | { mode: 'uninitialized' }
@@ -98,7 +99,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     isOpen.value &&
     !isCloud &&
     isLocalDesktopHost() &&
-    !USER_OPEN_SOURCES.has(openSource.value)
+    AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES.has(openSource.value)
   )
     isOpen.value = false
   /** Whether the panel has ever been shown to this user, on any visit. */
