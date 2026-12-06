@@ -5,9 +5,10 @@ import { useI18n } from 'vue-i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { deriveWidgetVisibility } from '@/types/widgetVisibility'
-
-import { computedSectionDataList } from './widgetSections'
+import {
+  computedSectionDataList,
+  effectiveWidgetVisibility
+} from './widgetSections'
 import type { NodeWidgetsListList } from './widgetSections'
 import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
@@ -34,7 +35,7 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
       const { widgets = [] } = node
       const advancedWidgets = widgets
         .filter((w) => {
-          const visibility = w.visibility ?? deriveWidgetVisibility(w)
+          const visibility = effectiveWidgetVisibility(node, w)
           return (
             !visibility.suppression.byExtension &&
             !visibility.suppression.byConnection &&

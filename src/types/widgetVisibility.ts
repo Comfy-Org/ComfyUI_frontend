@@ -217,6 +217,17 @@ export function setWidgetAdvanced(
   }
 }
 
+/** Reads shown surfaces as advanced without changing stored visibility or suppression. */
+export function withUserHiddenOverride(
+  visibility: WidgetVisibilityComponent
+): WidgetVisibilityComponent {
+  const surfaces = { ...visibility.surfaces }
+  for (const surface of WIDGET_SURFACES) {
+    if (surfaces[surface] === 'shown') surfaces[surface] = 'advanced'
+  }
+  return { surfaces, suppression: visibility.suppression }
+}
+
 /**
  * Legacy `widget.hidden` write. All legacy hiding — registration metadata,
  * legacy hidden type markers, and runtime extension writes — is extension

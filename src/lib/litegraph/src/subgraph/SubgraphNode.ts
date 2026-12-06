@@ -9,6 +9,7 @@ import type {
   SubgraphInput
 } from '@comfyorg/graph-model/entityRegistry'
 import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import { shallowReactive } from 'vue'
 import { once, uniqBy } from 'es-toolkit'
 import cloneDeep from 'es-toolkit/compat/cloneDeep'
 
@@ -64,7 +65,12 @@ import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { deriveWidgetVisibility } from '@/types/widgetVisibility'
+import {
+  deriveWidgetVisibility,
+  isWidgetVisibleOnSurface,
+  occupiesCanvasRow,
+  withUserHiddenOverride
+} from '@/types/widgetVisibility'
 
 import { ExecutableNodeDTO } from './ExecutableNodeDTO'
 import { hostInputOf } from './hostInput'
@@ -126,7 +132,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   declare widgets: IBaseWidget[]
 
-  /** Widgets added programmatically (e.g. addDOMWidget) outside the promotion system. */
   private readonly _extraWidgets: IBaseWidget[] = []
 
   /**
@@ -135,6 +140,111 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    * invalidate.
    */
   invalidatePromotedViews(): void {}
+
+  private readonly _hiddenInputNames = shallowReactive(new Set<string>())
+
+  isInputHidden(name: string): boolean {
+    return this._hiddenInputNames.has(name)
+  }
+
+  hideInput(name: string): void {
+    if (this._hiddenInputNames.has(name)) return
+    this._hiddenInputNames.add(name)
+    this._reapplyInputVisibility(name)
+  }
+
+  showInput(name: string): void {
+    if (!this._hiddenInputNames.delete(name)) return
+    this._reapplyInputVisibility(name)
+  }
+
+  private _reapplyInputVisibility(name: string): void {
+    const input = this.inputs.find((candidate) => candidate.name === name)
+    const widget = input ? this._projectPromotedWidget(input) : undefined
+    if (widget) {
+      this.subgraph.events.dispatch('widget-promoted', {
+        widget,
+        subgraphNode: this
+      })
+    }
+    this.setDirtyCanvas(true, true)
+  }
+
+  private _isUserHiddenWidget(widget: IBaseWidget): boolean {
+    if (!this._hiddenInputNames.has(widget.name)) return false
+    const input = this.inputs.find(
+      (candidate) => candidate.name === widget.name
+    )
+    if (!input?.widgetId) return false
+    return input._widget === widget || input.widgetId === widget.widgetId
+  }
+
+  override hasAdvancedWidgets(): boolean {
+    return this.widgets.some((widget) => {
+      const visibility = widget.visibility ?? deriveWidgetVisibility(widget)
+      return (
+        (this._isUserHiddenWidget(widget)
+          ? withUserHiddenOverride(visibility)
+          : visibility
+        ).surfaces.canvas === 'advanced'
+      )
+    })
+  }
+
+  override isWidgetVisible(widget: IBaseWidget): boolean {
+    if (!this._isUserHiddenWidget(widget)) return super.isWidgetVisible(widget)
+    return (
+      !this.collapsed &&
+      isWidgetVisibleOnSurface(
+        withUserHiddenOverride(
+          widget.visibility ?? deriveWidgetVisibility(widget)
+        ),
+        'canvas',
+        { showAdvanced: this.showAdvanced ?? false }
+      )
+    )
+  }
+
+  override isWidgetRowVisible(widget: IBaseWidget): boolean {
+    if (!this._isUserHiddenWidget(widget))
+      return super.isWidgetRowVisible(widget)
+    return (
+      !this.collapsed &&
+      occupiesCanvasRow(
+        withUserHiddenOverride(
+          widget.visibility ?? deriveWidgetVisibility(widget)
+        ),
+        { showAdvanced: this.showAdvanced ?? false }
+      )
+    )
+  }
+
+  private _parseHiddenInputNames(property: unknown): Set<string> {
+    if (!Array.isArray(property)) return new Set()
+    const inputNames = new Set(this.inputs.map((input) => input.name))
+    return new Set(
+      property.filter(
+        (name): name is string =>
+          typeof name === 'string' && inputNames.has(name)
+      )
+    )
+  }
+
+  private _readHiddenInputNames(property: unknown): void {
+    this._hiddenInputNames.clear()
+    for (const name of this._parseHiddenInputNames(property))
+      this._hiddenInputNames.add(name)
+  }
+
+  override setProperty(name: string, value: TWidgetValue): void {
+    if (name !== 'hiddenInputs') return super.setProperty(name, value)
+    const next = this._parseHiddenInputNames(value)
+    for (const hidden of this._hiddenInputNames) {
+      if (!next.has(hidden)) this.showInput(hidden)
+    }
+    for (const hidden of next) this.hideInput(hidden)
+    delete this.properties.hiddenInputs
+  }
 
   private _eventAbortController: AbortController
 
@@ -214,6 +324,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     subgraphEvents.addEventListener(
       'removing-input',
       (e) => {
+        this._hiddenInputNames.delete(e.detail.input.name)
         const input = hostInputOf(this, e.detail.input)
         const widget = input?._widget ?? e.detail.input._widget
         const id = input?.widgetId
@@ -432,6 +543,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (id && !this.inputs.some((i) => i !== input && i.widgetId === id))
       store.removeNodeWidgetOrder(id)
 
+    this._hiddenInputNames.delete(input.name)
     input.pos = undefined
     input.widget = undefined
     input.widgetId = undefined
@@ -546,7 +658,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       )
     )
 
+    this._readHiddenInputNames(info.properties?.hiddenInputs)
     super.configure(info)
+    delete this.properties.hiddenInputs
     if (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
       this._applyPromotedWidgetValues(info.widgets_values)
   }
@@ -1189,6 +1303,17 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
           return rest
         }
       )
+    }
+
+    const hiddenInputs = this.inputs
+      .filter(
+        (input) => input.widgetId && this._hiddenInputNames.has(input.name)
+      )
+      .map((input) => input.name)
+    if (hiddenInputs.length === 0) {
+      delete serializedProperties.hiddenInputs
+    } else {
+      serializedProperties.hiddenInputs = hiddenInputs
     }
 
     serialized.properties = serializedProperties

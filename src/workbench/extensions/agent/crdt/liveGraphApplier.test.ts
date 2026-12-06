@@ -3534,6 +3534,40 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  it('keeps a locally hidden promoted input when a node upsert has no hiddenInputs', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }]
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: Number(host.id), type: host.type, widgets_values: [20] }],
+        links: []
+      },
+      CATALOG
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    if (!docNode) throw new Error('host was not seeded')
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    host.hideInput('steps')
+    doc.transact(() => docNode.set('properties', {}))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(host.isInputHidden('steps')).toBe(true)
+  })
+
   it('routes a promoted host widget once and treats deferred callback writes as local', async () => {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({

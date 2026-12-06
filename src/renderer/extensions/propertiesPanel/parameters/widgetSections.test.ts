@@ -5,7 +5,12 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
-import { computedSectionDataList } from './widgetSections'
+import { fromAny } from '@total-typescript/shoehorn'
+
+import {
+  computedSectionDataList,
+  effectiveWidgetVisibility
+} from './widgetSections'
 
 describe('computedSectionDataList', () => {
   function createWidget(
@@ -75,5 +80,25 @@ describe('computedSectionDataList', () => {
     useSettingStore().settingValues['Comfy.Node.AlwaysShowAdvancedWidgets'] =
       true
     expect(shownNames()).toEqual(['shown', 'advanced'])
+  })
+
+  it('reads a user-hidden subgraph input as advanced so multi-select panels can Show it', () => {
+    const steps = createWidget('steps')
+    const seed = createWidget('seed')
+    const host = fromAny<LGraphNode, unknown>({
+      widgets: [steps, seed],
+      isSubgraphNode: () => true,
+      isInputHidden: (name: string) => name === 'steps'
+    })
+
+    expect(effectiveWidgetVisibility(host, steps).surfaces.panel).toBe(
+      'advanced'
+    )
+    expect(effectiveWidgetVisibility(host, seed).surfaces.panel).toBe('shown')
+
+    const { widgetsSectionDataList } = computedSectionDataList([host])
+    expect(
+      widgetsSectionDataList.value[0].widgets.map(({ widget }) => widget.name)
+    ).toEqual(['seed'])
   })
 })

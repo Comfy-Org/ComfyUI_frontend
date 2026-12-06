@@ -595,7 +595,8 @@ describe('promoted subgraph widgets', () => {
   function processHostWidget(
     graph: LGraph,
     hostNode: SubgraphNode,
-    explicitWidgetIds = true
+    explicitWidgetIds = true,
+    showAdvanced = false
   ) {
     const id = hostNode.widgets[0]?.widgetId ?? hostNode.inputs[0]?.widgetId
     if (!id) throw new Error('Expected the promoted host widget to be keyed')
@@ -603,7 +604,7 @@ describe('promoted subgraph widgets', () => {
       nodeData: hostNode._state,
       widgetIds: explicitWidgetIds ? [id] : undefined,
       graphId: graph.id,
-      showAdvanced: false,
+      showAdvanced,
       isGraphReady: true,
       rootGraph: graph,
       ui: testUi
@@ -681,6 +682,37 @@ describe('promoted subgraph widgets', () => {
       expect(result.value).toBe('promoted text')
     }
   )
+
+  it('hides a promoted widget the user hid on this instance until advanced inputs are shown', () => {
+    const { graph, hostNode } = setupComplexPromotionFixture()
+    const inputName = hostNode.inputs[0]?.name
+    if (!inputName) throw new Error('Expected a promoted host input')
+    expect(processHostWidget(graph, hostNode).visible).toBe(true)
+
+    hostNode.hideInput(inputName)
+    const processWithAdvanced = (showAdvanced: boolean) =>
+      processHostWidget(graph, hostNode, true, showAdvanced)
+
+    expect(processWithAdvanced(false).visible).toBe(false)
+    expect(processWithAdvanced(true).visible).toBe(true)
+
+    hostNode.showInput(inputName)
+    expect(processWithAdvanced(false).visible).toBe(true)
+  })
+
+  it('re-evaluates a cached Vue node widget when the user hides it', () => {
+    const { graph, hostNode } = setupComplexPromotionFixture()
+    const inputName = hostNode.inputs[0]?.name
+    if (!inputName) throw new Error('Expected a promoted host input')
+    const visible = computed(() => processHostWidget(graph, hostNode).visible)
+    expect(visible.value).toBe(true)
+
+    hostNode.hideInput(inputName)
+    expect(visible.value).toBe(false)
+
+    hostNode.showInput(inputName)
+    expect(visible.value).toBe(true)
+  })
 
   it('surfaces raw interior errors on the host widget', () => {
     const { graph, hostNode } = setupComplexPromotionFixture()
