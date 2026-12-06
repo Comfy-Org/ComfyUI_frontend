@@ -47,19 +47,21 @@ interface Attempt {
   shown: boolean
 }
 
+export type LifecycleResult = LifecycleEvent | { cause: unknown }
+
 export interface AttemptTracker {
-  /** Starts an attempt and emits `eligible`. */
+  /** Starts an attempt and emits `eligible`, or returns the failure cause. */
   begin: (
     message: Pick<MessageEnvelope, 'id' | 'version'>,
     at: number
-  ) => LifecycleEvent
-  /** Records one step; null for an unknown attempt or a step out of order. */
+  ) => LifecycleResult
+  /** Records one step, returning a failure cause or null for an invalid step. */
   record: (
     attemptId: string,
     kind: Exclude<LifecycleKind, 'eligible'>,
     at: number,
     reason?: string
-  ) => LifecycleEvent | null
+  ) => LifecycleResult | null
   canRecord: (
     attemptId: string,
     kind: Exclude<LifecycleKind, 'eligible'>
@@ -69,7 +71,7 @@ export interface AttemptTracker {
 
 export function createAttemptTracker(
   identity: MessageIdentity,
-  emit: (event: LifecycleEvent) => void,
+  emit: (event: LifecycleEvent) => undefined,
   newId: () => string = () => crypto.randomUUID()
 ): AttemptTracker {
   let who = identity
@@ -81,20 +83,25 @@ export function createAttemptTracker(
     kind: LifecycleKind,
     at: number,
     reason?: string
-  ): LifecycleEvent {
-    const out: LifecycleEvent = {
-      eventId: newId(),
-      attemptId,
-      messageId: attempt.message.id,
-      version: attempt.message.version,
-      kind,
-      at,
-      installId: who.installId,
-      ...(who.accountId ? { accountId: who.accountId } : {}),
-      ...(reason ? { reason } : {})
+  ): LifecycleResult {
+    try {
+      const out: LifecycleEvent = {
+        eventId: newId(),
+        attemptId,
+        messageId: attempt.message.id,
+        version: attempt.message.version,
+        kind,
+        at,
+        installId: who.installId,
+        ...(who.accountId ? { accountId: who.accountId } : {}),
+        ...(reason ? { reason } : {})
+      }
+      emit(out)
+      return out
+    } catch (cause) {
+      attempts.delete(attemptId)
+      return { cause }
     }
-    emit(out)
-    return out
   }
 
   return {
@@ -105,27 +112,14 @@ export function createAttemptTracker(
         shown: false
       }
       attempts.set(attemptId, attempt)
-      try {
-        return event(attemptId, attempt, 'eligible', at)
-      } catch (error) {
-        attempts.delete(attemptId)
-        throw error
-      }
+      return event(attemptId, attempt, 'eligible', at)
     },
     record(attemptId, kind, at, reason) {
       const attempt = attempts.get(attemptId)
       if (!attempt || !stepAllowed(attempt.shown, kind)) return null
-      if (kind !== 'shown') {
-        attempts.delete(attemptId)
-        return event(attemptId, attempt, kind, at, reason)
-      }
-      attempt.shown = true
-      try {
-        return event(attemptId, attempt, kind, at, reason)
-      } catch (error) {
-        attempts.delete(attemptId)
-        throw error
-      }
+      if (kind === 'shown') attempt.shown = true
+      else attempts.delete(attemptId)
+      return event(attemptId, attempt, kind, at, reason)
     },
     canRecord(attemptId, kind) {
       const attempt = attempts.get(attemptId)

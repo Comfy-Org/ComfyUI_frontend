@@ -44,7 +44,9 @@ function harness() {
   let nextId = 0
   const tracker = createAttemptTracker(
     { installId: 'install-1' },
-    (event) => events.push(event),
+    (event) => {
+      events.push(event)
+    },
     () => `event-${++nextId}`
   )
   return { tracker, events }
@@ -66,7 +68,7 @@ async function ready(
   return result.attempt
 }
 
-async function readyWithSubscriber(emit: (event: LifecycleEvent) => void) {
+async function readyWithSubscriber(emit: (event: LifecycleEvent) => undefined) {
   const tracker = createAttemptTracker({ installId: 'install-1' }, emit)
   const locks = createTabLocalLocks()
   const attempt = await ready(tracker, locks, memoryStore())
@@ -92,6 +94,30 @@ async function expectSlotFree(
 }
 
 describe('prepareMessageDelivery', () => {
+  it('reports an eligibility failure without acquiring the pushed slot', async () => {
+    const failure = new Error('eligibility telemetry failed')
+    const tracker = createAttemptTracker({ installId: 'install-1' }, () => {
+      throw failure
+    })
+    const locks = createTabLocalLocks()
+    const store = memoryStore()
+
+    await expect(
+      prepareMessageDelivery(tracker, locks, store, {
+        message: message('unreported'),
+        at: NOW,
+        day: DAY,
+        budget: 'daily'
+      })
+    ).resolves.toEqual({ ready: false, reason: 'lifecycle_error', event: null })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+      surface: 'platform',
+      errorType: 'error_recording_message_delivery_eligibility'
+    })
+    expect(store.read()).toBeNull()
+    await expectSlotFree(harness().tracker, locks)
+  })
+
   it('spends the budget and records a complete pushed-message attempt', async () => {
     const { tracker, events } = harness()
     const locks = createTabLocalLocks()
@@ -399,8 +425,13 @@ describe('prepareMessageDelivery', () => {
       if (event.kind === 'deferred') throw new Error('telemetry unavailable')
     })
 
-    expect(() => attempt.cancel(NOW + 1, 'deferred')).toThrow(
-      'telemetry unavailable'
+    expect(attempt.cancel(NOW + 1, 'deferred')).toBeNull()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('telemetry unavailable'),
+      {
+        surface: 'platform',
+        errorType: 'error_recording_message_delivery_outcome'
+      }
     )
 
     await expect(attempt.released).resolves.toBe('released')
@@ -413,8 +444,13 @@ describe('prepareMessageDelivery', () => {
     })
     expect(attempt.confirmShown(NOW + 1)).toBe(true)
 
-    expect(() => attempt.finish(NOW + 2, 'completed')).toThrow(
-      'telemetry unavailable'
+    expect(attempt.finish(NOW + 2, 'completed')).toBeNull()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('telemetry unavailable'),
+      {
+        surface: 'platform',
+        errorType: 'error_recording_message_delivery_outcome'
+      }
     )
 
     await expect(attempt.released).resolves.toBe('released')
@@ -451,7 +487,14 @@ describe('prepareMessageDelivery', () => {
     const store = memoryStore()
     const attempt = await ready(tracker, locks, store)
 
-    expect(() => attempt.confirmShown(NOW + 1)).toThrow('telemetry unavailable')
+    expect(attempt.confirmShown(NOW + 1)).toBe(false)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('telemetry unavailable'),
+      {
+        surface: 'platform',
+        errorType: 'error_recording_message_delivery_outcome'
+      }
+    )
     await expect(attempt.released).resolves.toBe('released')
 
     const next = await prepareMessageDelivery(harness().tracker, locks, store, {

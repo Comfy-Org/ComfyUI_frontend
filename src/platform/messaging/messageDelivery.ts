@@ -4,7 +4,8 @@ import type {
   AfterShownKind,
   AttemptTracker,
   BeforeShownKind,
-  LifecycleEvent
+  LifecycleEvent,
+  LifecycleResult
 } from './messageLifecycle'
 import { claimPushedSlot } from './pushedSlot'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -20,6 +21,7 @@ import { dateKey } from '@/utils/dateTimeUtil'
 type DeliveryRefusal =
   | Extract<SlotResult, { claimed: false }>['reason']
   | 'slot_error'
+  | 'lifecycle_error'
 
 export interface DeliveryRequest {
   message: MessageEnvelope
@@ -53,6 +55,17 @@ export type DeliveryResult =
       event: LifecycleEvent | null
     }
 
+function reportLifecycleResult(
+  result: LifecycleResult | null,
+  errorType = 'error_recording_message_delivery_outcome'
+): LifecycleEvent | null {
+  if (result && 'cause' in result) {
+    reportError(result.cause, { surface: 'platform', errorType })
+    return null
+  }
+  return result
+}
+
 function createDeliveryAttempt(
   tracker: AttemptTracker,
   attemptId: string,
@@ -64,14 +77,10 @@ function createDeliveryAttempt(
     void slot.released.then((how) => {
       if (how !== 'render_timeout' || phase !== 'ready') return
       phase = 'ended'
-      try {
-        tracker.record(attemptId, 'deferred', Date.now(), 'render_timeout')
-      } catch (error) {
-        reportError(error, {
-          surface: 'platform',
-          errorType: 'error_recording_message_delivery_timeout_outcome'
-        })
-      }
+      reportLifecycleResult(
+        tracker.record(attemptId, 'deferred', Date.now(), 'render_timeout'),
+        'error_recording_message_delivery_timeout_outcome'
+      )
     })
   }
 
@@ -89,16 +98,12 @@ function createDeliveryAttempt(
     }
     if (confirmation === 'refused') return false
     phase = 'shown'
-    let event: LifecycleEvent | null = null
-    try {
-      event = tracker.record(attemptId, 'shown', at)
-    } finally {
-      if (!event) {
-        phase = 'ended'
-        slot?.release()
-      }
+    const result = tracker.record(attemptId, 'shown', at)
+    if (!result || 'cause' in result) {
+      phase = 'ended'
+      slot?.release()
     }
-    return event !== null
+    return reportLifecycleResult(result) !== null
   }
 
   function cancel(
@@ -107,10 +112,10 @@ function createDeliveryAttempt(
     reason?: string
   ): LifecycleEvent | null {
     if (phase !== 'ready') return null
+    phase = 'ended'
     try {
-      return tracker.record(attemptId, kind, at, reason)
+      return reportLifecycleResult(tracker.record(attemptId, kind, at, reason))
     } finally {
-      phase = 'ended'
       slot?.release()
     }
   }
@@ -121,10 +126,10 @@ function createDeliveryAttempt(
     reason?: string
   ): LifecycleEvent | null {
     if (phase !== 'shown') return null
+    phase = 'ended'
     try {
-      return tracker.record(attemptId, kind, at, reason)
+      return reportLifecycleResult(tracker.record(attemptId, kind, at, reason))
     } finally {
-      phase = 'ended'
       slot?.release()
     }
   }
@@ -153,7 +158,7 @@ function failedSlotEvent(
   reason: DeliveryRefusal
 ): LifecycleEvent | null {
   const kind = reason === 'slot_held' ? 'collision' : 'deferred'
-  return tracker.record(attemptId, kind, at, reason)
+  return reportLifecycleResult(tracker.record(attemptId, kind, at, reason))
 }
 
 export async function prepareMessageDelivery(
@@ -162,7 +167,11 @@ export async function prepareMessageDelivery(
   store: BudgetStore,
   request: DeliveryRequest
 ): Promise<DeliveryResult> {
-  const eligible = tracker.begin(request.message, request.at)
+  const eligible = reportLifecycleResult(
+    tracker.begin(request.message, request.at),
+    'error_recording_message_delivery_eligibility'
+  )
+  if (!eligible) return { ready: false, reason: 'lifecycle_error', event: null }
   if (request.message.source !== 'pushed') {
     return {
       ready: true,
