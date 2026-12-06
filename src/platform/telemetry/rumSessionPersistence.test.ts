@@ -6,10 +6,6 @@ import {
   COMFY_RUM_SESSION_PERSISTENCE
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
-// Runs the real SDK (initDatadogRum.test.ts mocks it), so it shows whether a
-// session starts at all when the browser refuses cookies and localStorage.
-// Without the 'memory' entry the SDK logs "No storage available for session"
-// and getInternalContext() stays undefined.
 describe('RUM session persistence with site data blocked', () => {
   it('still starts a session through the in-memory fallback', () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('')

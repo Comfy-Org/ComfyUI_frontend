@@ -8,12 +8,7 @@ export const COMFY_RUM_APPLICATION = {
   site: 'us5.datadoghq.com'
 } as const
 
-/**
- * Where RUM keeps its session, tried in order. Cookies stay the default; the
- * in-memory last resort keeps sessions with site data blocked reporting
- * instead of the SDK dropping every event ("No storage available for session").
- * A memory session lasts one page load, so each reload there starts a new one.
- */
+/** Session storage mechanisms that RUM tries in order. */
 export const COMFY_RUM_SESSION_PERSISTENCE: (
   | 'cookie'
   | 'local-storage'
