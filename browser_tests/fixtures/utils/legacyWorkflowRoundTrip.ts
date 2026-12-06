@@ -94,10 +94,14 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
       widgetsValues: node.widgets_values,
       widgetsValuesNamed: node.widgets_values_named,
       inputs: Object.fromEntries(
-        (node.inputs ?? []).map(({ name, type, link, widget }) => [
-          name,
-          { type, link, widget }
-        ])
+        (node.inputs ?? []).map(
+          ({ name, type, link, widget }, index, inputs) => {
+            if (inputs.findIndex((input) => input.name === name) !== index) {
+              throw new Error(`Duplicate input name ${name} on node ${node.id}`)
+            }
+            return [name, { type, link, widget }]
+          }
+        )
       ),
       outputs: node.outputs?.map(
         ({ name, type, links, slot_index: slotIndex }) => ({
