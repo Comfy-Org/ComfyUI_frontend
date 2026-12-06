@@ -2481,6 +2481,10 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
       provisionalTitles.value.delete(conversationStore.activeBlankChatId)
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
   },
+  trackChatOpenFailed: (reason) =>
+    trackAgentError('chat_open_failed', 'pre_acceptance', 'inline_notice', {
+      chatOpenFailureReason: reason
+    }),
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
