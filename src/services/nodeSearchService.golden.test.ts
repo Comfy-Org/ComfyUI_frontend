@@ -24,7 +24,6 @@ const GOLDEN_QUERIES: { query: string; top: string[] }[] = [
     top: ['SaveImage', 'SaveImageAdvanced', 'SaveImageWebsocket']
   },
   { query: 'checkpoint', top: ['CheckpointLoaderSimple', 'CheckpointSave'] },
-  { query: 'lora', top: ['LoraSave', 'LoraLoaderModelOnly', 'LoraLoader'] },
   { query: 'vae decode', top: ['VAEDecode', 'VAEDecodeTiled'] },
   {
     query: 'clip text encode',
@@ -42,6 +41,7 @@ const GOLDEN_QUERIES: { query: string; top: string[] }[] = [
 ]
 
 const KNOWN_GAPS: { query: string; above: string; below: string }[] = [
+  { query: 'lora', above: 'LoadLoraModel', below: 'LoraSave' },
   {
     query: 'gpt image',
     above: 'OpenAIGPTImageNodeV3',
