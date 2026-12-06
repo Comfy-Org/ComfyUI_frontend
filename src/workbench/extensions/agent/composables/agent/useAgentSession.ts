@@ -3182,6 +3182,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         return null
       }
       if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
+        reportError(new Error('Local Agent did not reconnect before sending'), {
+          errorType: 'failure_sending_agent_turn_reconnect_timeout'
+        })
         recordFailedPendingSend(sendId, origin, {
           kind: 'network',
           message: i18n.global.t('agent.sendFailedNetwork'),

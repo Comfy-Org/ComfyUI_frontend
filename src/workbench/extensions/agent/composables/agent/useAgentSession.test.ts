@@ -18005,6 +18005,10 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(await sending).toBe(false)
     status(true)
     expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.any(Error),
+      { errorType: 'failure_sending_agent_turn_reconnect_timeout' }
+    )
     session.stop()
   })
 
@@ -18025,6 +18029,10 @@ describe('useAgentSession send across a local agent restart', () => {
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.any(Error),
+      { errorType: 'failure_sending_agent_turn_reconnect_timeout' }
+    )
     session.stop()
   })
 
@@ -18038,6 +18046,10 @@ describe('useAgentSession send across a local agent restart', () => {
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      { errorType: 'failure_sending_agent_turn_reconnect_timeout' }
+    )
     session.stop()
   })
 
