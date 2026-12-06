@@ -23,6 +23,7 @@ import type {
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
@@ -94,6 +95,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock<unknown>(import('@/platform/billing/billingWeb'), () => ({
   getBillingWebUrl: () => state.billingWebUrl
@@ -203,6 +205,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       () => ({ amountMicros: 100, currency: 'USD' }) satisfies BalanceInfo
     )
     billingContext.isLoading = ref(false)
+    billingContext.balanceReadFailed = computed(() => false)
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
     const workspaceUI = vi.mocked(useAccountUI())
     workspaceUI.permissions = computed(() => ({
@@ -279,6 +282,43 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
+  it('shows a failed balance read as unavailable, not as 0 credits', () => {
+    const billing = vi.mocked(useBillingContext)()
+    billing.balance = computed(() => null)
+    billing.balanceReadFailed = computed(() => true)
+
+    renderComponent()
+
+    expect(screen.getByTestId('credits-balance-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(screen.getByText("Couldn't load your balance.")).toBeInTheDocument()
+  })
+
+  it('does not report an unread balance as failed before any read failed', () => {
+    const billing = vi.mocked(useBillingContext)()
+    billing.balance = computed(() => null)
+
+    renderComponent()
+
+    expect(
+      screen.queryByTestId('credits-balance-unavailable')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the skeleton, not the unavailable state, while billing loads', () => {
+    const billing = vi.mocked(useBillingContext)()
+    billing.balance = computed(() => null)
+    billing.balanceReadFailed = computed(() => true)
+    billing.isLoading = ref(true)
+
+    renderComponent()
+
+    expect(
+      screen.queryByTestId('credits-balance-unavailable')
+    ).not.toBeInTheDocument()
+  })
+
   it('reports a failed balance read once instead of leaving it unhandled', async () => {
     const failure = new Error('Balance temporarily unavailable')
     vi.mocked(useBillingContext().fetchBalance).mockRejectedValueOnce(failure)
@@ -308,6 +348,38 @@ describe('CurrentUserPopoverWorkspace', () => {
       screen.queryByTestId('workspace-settings-menu-item')
     ).not.toBeInTheDocument()
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
+  })
+
+  describe('create project entry', () => {
+    it('is offered next to the workspace selector when projects are on', async () => {
+      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+      renderComponent()
+
+      expect(
+        await screen.findByRole('button', { name: 'Project' })
+      ).toBeInTheDocument()
+    })
+
+    it('is absent, without asking the server, when projects are off', async () => {
+      vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+      renderComponent()
+
+      await screen.findByTestId('workspace-switcher-trigger')
+      expect(
+        screen.queryByRole('button', { name: 'Project' })
+      ).not.toBeInTheDocument()
+      expect(projectsApi.list).not.toHaveBeenCalled()
+    })
+
+    it('is absent when only account actions are shown', () => {
+      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+      renderComponent('personal', true)
+
+      expect(
+        screen.queryByRole('button', { name: 'Project' })
+      ).not.toBeInTheDocument()
+      expect(projectsApi.list).not.toHaveBeenCalled()
+    })
   })
 
   describe('with a Desktop host session', () => {

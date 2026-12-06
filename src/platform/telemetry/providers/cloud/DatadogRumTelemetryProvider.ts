@@ -21,12 +21,15 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type {
   AgentSendGatedMetadata,
+  AgentTargetUnavailableMetadata,
+  AssetDownloadMetadata,
   AuthMetadata,
   BootstrapCompleteMetadata,
   ExecutionOutcomeMetadata,
   FetchStatusRetryMetadata,
   FetchTimeoutMetadata,
   ImageLoadFailureMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   TelemetryProvider,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
@@ -95,6 +98,19 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.AGENT_SEND_GATED, metadata)
   }
 
+  trackAgentTargetUnavailable(metadata: AgentTargetUnavailableMetadata): void {
+    datadogRum.addAction(TelemetryEvents.AGENT_TARGET_UNAVAILABLE, metadata)
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    datadogRum.addAction(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
+    )
+  }
+
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     datadogRum.addAction(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
@@ -109,6 +125,15 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
         : 'custom',
       color_scheme: colorScheme
     })
+  }
+
+  trackAssetDownload(metadata: AssetDownloadMetadata): void {
+    datadogRum.addAction(
+      metadata.outcome === 'completed'
+        ? TelemetryEvents.ASSET_DOWNLOAD_COMPLETED
+        : TelemetryEvents.ASSET_DOWNLOAD_FAILED,
+      metadata
+    )
   }
 
   trackFeatureFlagEvaluation(key: string, value: unknown): void {

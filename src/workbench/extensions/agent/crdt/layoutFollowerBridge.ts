@@ -10,7 +10,11 @@ import type {
   DocUpdate
 } from './docFrameClient'
 import { wireLog } from './crdtLog'
-import { RESEED_CONFLICT, STALE_SCHEMA_RESEED_REQUIRED } from './docFrameCodes'
+import {
+  RESEED_CONFLICT,
+  STALE_SCHEMA_RESEED_REQUIRED,
+  invalidatesConfirmedSubscribe
+} from './docFrameCodes'
 import { FollowerDoc } from './followerDoc'
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
@@ -140,6 +144,10 @@ export class LayoutFollowerBridge extends EventTarget {
     return this.sentWorkflowId
   }
 
+  get currentLineageSeq(): number | null {
+    return this.lineageSeq
+  }
+
   /** The higher of the last applied doc seq and the current subscribe's ack. */
   get lastSequence(): number {
     return Math.max(this.lastSeq ?? 0, this.ackSeq ?? 0)
@@ -158,6 +166,22 @@ export class LayoutFollowerBridge extends EventTarget {
       this.ackSeq !== null &&
       this.integratedSeq !== null &&
       this.integratedSeq >= this.ackSeq &&
+      this.schemaError === null
+    )
+  }
+
+  /**
+   * True while the current subscribe was acknowledged at seq 0 and no
+   * document frame has been applied in this lineage: the workflow has no
+   * document yet. Documents mint only at agent turn start, and that mint
+   * seeds from the canvas. A frame applied before the acknowledgement means
+   * a document exists, so this stays false and the normal refusal applies.
+   */
+  get isPreMintBaseline(): boolean {
+    return (
+      this.ackSeq === 0 &&
+      this.lastSeq === null &&
+      this.integratedSeq === null &&
       this.schemaError === null
     )
   }
@@ -406,7 +430,9 @@ export class LayoutFollowerBridge extends EventTarget {
 
   private reportGap(workflowId: string, expected: number, received: number) {
     this.dispatchEvent(
-      new CustomEvent('doc_gap', { detail: { workflowId, expected, received } })
+      new CustomEvent('doc_gap', {
+        detail: { workflowId, expected, received }
+      })
     )
     this.resubscribe()
   }
@@ -460,6 +486,12 @@ export class LayoutFollowerBridge extends EventTarget {
     if (!(event instanceof CustomEvent)) return
     const subscribed = event.detail as DocSubscribed
     if (subscribed.workflowId !== this.sentWorkflowId) return
+    if (
+      !subscribed.ok &&
+      this.ackSeq !== null &&
+      !invalidatesConfirmedSubscribe(subscribed.code)
+    )
+      return
     this.reseedToken =
       subscribed.workflowId !== this.reseedBlockedUntilConfirmedWorkflowId &&
       !subscribed.ok &&

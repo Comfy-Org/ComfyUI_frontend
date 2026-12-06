@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -7,6 +7,7 @@ import type { useWorkflowStore } from '@/platform/workflow/management/stores/wor
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type {
   AgentRestClient,
+  CloudWorkflowRecord,
   OpenTabsSnapshot
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
@@ -26,50 +27,191 @@ type WorkflowResolverDeps = {
   >
   listCloudWorkflows: AgentRestClient['listCloudWorkflows']
   getCloudWorkflow: AgentRestClient['getCloudWorkflow']
+  getWorkflowDraft: AgentRestClient['getWorkflowDraft']
+  getWorkflowContent: AgentRestClient['getWorkflowContent']
+  getWorkflowSidebarFile: AgentRestClient['getWorkflowSidebarFile']
 }
 
-export type CloudWorkflowLifecycle = 'live' | 'gone' | 'unknown'
+type CloudWorkflowLifecycle = 'live' | 'gone' | 'unknown'
+export type CloudWorkflowRow = CloudWorkflowRecord | 'gone' | 'unknown'
+export type ServerWorkflowContent =
+  | { outcome: 'found'; content: Record<string, unknown> }
+  | { outcome: 'none' }
+  | { outcome: 'failed'; cause: unknown }
+export type SidebarWorkflowResolution =
+  | { outcome: 'found'; path: string; workflow: ComfyWorkflow | null }
+  | { outcome: 'gone' }
+  | { outcome: 'out_of_sync' }
+  | { outcome: 'failed'; cause: unknown }
+
+/** Past this age a walk is presumed stalled, so a send replaces it. */
+const MAX_JOIN_AGE_MS = 15_000
+
+/** How a refresh of the cloud workflow list ended: last page reached, stopped early, or no answer. */
+export type CloudWorkflowRefreshOutcome = 'complete' | 'incomplete' | 'failed'
+
+function updatedAmbiguousNames(
+  current: ReadonlySet<string>,
+  observed: ReadonlySet<string>,
+  complete: boolean
+): ReadonlySet<string> {
+  return complete ? observed : new Set([...current, ...observed])
+}
 
 export function useAgentWorkflowResolver({
   workflows,
   bindings,
   listCloudWorkflows,
-  getCloudWorkflow
+  getCloudWorkflow,
+  getWorkflowDraft,
+  getWorkflowContent,
+  getWorkflowSidebarFile
 }: WorkflowResolverDeps) {
   const cloudIndex = ref<WorkflowReferenceMetadata[]>([])
   const listedCloudIds = ref<ReadonlySet<string>>(new Set())
+  const ambiguousCloudNames = ref<ReadonlySet<string>>(new Set())
   const listingComplete = ref(false)
   let refreshGeneration = 0
+  let refreshController: AbortController | null = null
+  let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
+  /** The walk still running that a send may wait for, and what it began with. */
+  let joinableWalk: {
+    run: Promise<CloudWorkflowRefreshOutcome>
+    startedAt: number
+    saved: ReadonlyMap<string, ComfyWorkflow>
+    refusals: number
+  } | null = null
+  let refusals = 0
+  let disposed = false
   const cloudIdsByName = computed(() => {
     const counts = new Map<string, number>()
     for (const { name } of cloudIndex.value)
       counts.set(name, (counts.get(name) ?? 0) + 1)
     return new Map(
       cloudIndex.value.flatMap(({ id, name }) =>
-        counts.get(name) === 1 ? [[name, id] as const] : []
+        counts.get(name) === 1 && !ambiguousCloudNames.value.has(name)
+          ? [[name, id] as const]
+          : []
       )
     )
   })
 
-  async function refreshCloudWorkflowIds(): Promise<boolean> {
+  /**
+   * A run that lost to a newer refresh reports the newer run's outcome. Once
+   * the panel is gone there is no newer run, and waiting on the latest promise
+   * could be waiting on itself, so a cancelled run settles as `incomplete`.
+   */
+  async function supersededOutcome(): Promise<CloudWorkflowRefreshOutcome> {
+    if (disposed) return 'incomplete'
+    return await (latestRefreshPromise ?? Promise.resolve('failed'))
+  }
+
+  function refreshCloudWorkflowListing(): Promise<CloudWorkflowRefreshOutcome> {
+    if (disposed) return Promise.resolve('incomplete')
     const generation = ++refreshGeneration
-    try {
-      const { entries, complete } = await listCloudWorkflows()
-      if (generation !== refreshGeneration) return false
-      listedCloudIds.value = new Set(entries.map(({ id }) => id))
-      listingComplete.value = complete
-      cloudIndex.value = entries.flatMap(({ id, name }) =>
-        name === undefined ? [] : [{ id, name }]
-      )
-      return true
-    } catch (error) {
-      if (generation !== refreshGeneration) return false
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_cloud_workflow_ids_refresh_failed'
-      })
-      return false
+    // A newer refresh supersedes this one: stop walking its remaining pages.
+    refreshController?.abort()
+    const controller = new AbortController()
+    refreshController = controller
+    const run = (async (): Promise<CloudWorkflowRefreshOutcome> => {
+      try {
+        const { entries, complete } = await listCloudWorkflows({
+          signal: controller.signal
+        })
+        if (generation !== refreshGeneration) return await supersededOutcome()
+        listedCloudIds.value = new Set(entries.map(({ id }) => id))
+        listingComplete.value = complete
+        const nextIndex = entries.flatMap(({ id, name }) =>
+          name === undefined ? [] : [{ id, name }]
+        )
+        const nameCounts = new Map<string, number>()
+        for (const { name } of nextIndex)
+          nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
+        const nextAmbiguousNames = new Set(
+          Array.from(nameCounts.entries()).flatMap(([name, count]) =>
+            count > 1 ? [name] : []
+          )
+        )
+        ambiguousCloudNames.value = updatedAmbiguousNames(
+          ambiguousCloudNames.value,
+          nextAmbiguousNames,
+          complete
+        )
+        cloudIndex.value = nextIndex
+        return complete ? 'complete' : 'incomplete'
+      } catch (error) {
+        if (generation !== refreshGeneration) return await supersededOutcome()
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'agent_cloud_workflow_ids_refresh_failed'
+        })
+        return 'failed'
+      }
+    })()
+    latestRefreshPromise = run
+    joinableWalk = {
+      run,
+      startedAt: Date.now(),
+      saved: new Map(
+        workflows.workflows
+          .filter(({ isTemporary }) => !isTemporary)
+          .map((workflow) => [workflow.path, workflow])
+      ),
+      refusals
     }
+    void run.finally(() => {
+      if (joinableWalk?.run === run) joinableWalk = null
+    })
+    return run
+  }
+
+  /**
+   * Whether a walk can still answer for the open tabs: it is recent, no id has
+   * been refused since it began, and each saved tab is the one it began with.
+   */
+  function stillCovers(walk: NonNullable<typeof joinableWalk>): boolean {
+    return (
+      Date.now() - walk.startedAt < MAX_JOIN_AGE_MS &&
+      walk.refusals === refusals &&
+      workflows.openWorkflows.every(
+        (workflow) =>
+          workflow.isTemporary || walk.saved.get(workflow.path) === workflow
+      )
+    )
+  }
+
+  /**
+   * Restarting a walk that is still paging a large library can push it past the
+   * pre-send wait, so a send waits for one that still covers its tabs.
+   */
+  async function cloudWorkflowListingForSend(): Promise<CloudWorkflowRefreshOutcome> {
+    const walk = joinableWalk
+    if (walk && stillCovers(walk)) {
+      // Coverage is judged again: tabs and refusals can change during the wait.
+      if ((await walk.run) === 'complete' && stillCovers(walk))
+        return 'complete'
+      // Another caller may have replaced it already; do not abort that walk.
+      const newer = joinableWalk
+      if (newer && newer !== walk && stillCovers(newer)) {
+        const outcome = await newer.run
+        if (outcome !== 'complete' || stillCovers(newer)) return outcome
+      }
+    }
+    return refreshCloudWorkflowListing()
+  }
+
+  // Closing the panel cancels its page walk. Known identities stay as they are.
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      disposed = true
+      refreshGeneration++
+      refreshController?.abort()
+      refreshController = null
+      latestRefreshPromise = null
+    })
+
+  async function refreshCloudWorkflowIds(): Promise<boolean> {
+    return (await refreshCloudWorkflowListing()) !== 'failed'
   }
 
   /**
@@ -79,6 +221,8 @@ export function useAgentWorkflowResolver({
    * refused id back to the next turn however often the binding is released.
    */
   function forgetCloudWorkflowId(workflowId: string): void {
+    // A walk already running may still list the refused id.
+    refusals++
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
   }
 
@@ -98,18 +242,71 @@ export function useAgentWorkflowResolver({
     )
   }
 
-  function cloudIdFor(workflow: ComfyWorkflow): string | undefined {
-    const name = cloudWorkflowName(workflow)
-    const saved =
-      !workflow.isTemporary &&
-      savedMatches(name, workflows.openWorkflows).length === 1
-        ? cloudIdsByName.value.get(name)
-        : undefined
-    if (saved !== undefined) return saved
+  function boundCloudIdFor(workflow: ComfyWorkflow): string | undefined {
     const bound = bindings.workflowIdFor(workflow.path)
     return bound !== undefined && bindings.matchesWorkflow(bound, workflow)
       ? bound
       : undefined
+  }
+
+  function nonStaleBoundCloudIdFor(
+    workflow: ComfyWorkflow
+  ): string | undefined {
+    const bound = boundCloudIdFor(workflow)
+    return bound !== undefined && !bindingIsStale(bound, workflow)
+      ? bound
+      : undefined
+  }
+
+  function uniqueSavedCloudIdFor(
+    workflow: ComfyWorkflow,
+    candidates: ComfyWorkflow[]
+  ): string | undefined {
+    if (workflow.isTemporary) return undefined
+    const name = cloudWorkflowName(workflow)
+    const matches = savedMatches(name, candidates)
+    return matches.length === 1 && matches[0].path === workflow.path
+      ? cloudIdsByName.value.get(name)
+      : undefined
+  }
+
+  function cloudIdFor(workflow: ComfyWorkflow): string | undefined {
+    return (
+      uniqueSavedCloudIdFor(workflow, workflows.openWorkflows) ??
+      boundCloudIdFor(workflow)
+    )
+  }
+
+  function authoritativeCloudIdFor(
+    workflow: ComfyWorkflow
+  ): string | undefined {
+    if (listingComplete.value) {
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.openWorkflows)
+      if (saved !== undefined) return saved
+    }
+    return boundCloudIdFor(workflow)
+  }
+
+  function cloudIdAmbiguous(workflow: ComfyWorkflow): boolean {
+    if (workflow.isTemporary || cloudIdFor(workflow) !== undefined) return false
+    const name = cloudWorkflowName(workflow)
+    const cloudMatches = cloudIndex.value.filter(
+      (entry) => entry.name === name
+    ).length
+    return (
+      ambiguousCloudNames.value.has(name) ||
+      cloudMatches > 1 ||
+      (cloudMatches > 0 &&
+        savedMatches(name, workflows.openWorkflows).length > 1)
+    )
+  }
+
+  function persistedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+    if (listingComplete.value) {
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.workflows)
+      if (saved !== undefined) return saved
+    }
+    return boundCloudIdFor(workflow)
   }
 
   function indexedNameFor(workflowId: string): string | undefined {
@@ -144,9 +341,20 @@ export function useAgentWorkflowResolver({
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)
-      return matches.length === 1 ? matches[0] : null
+      return matches.length === 1 && !boundElsewhere(matches[0], workflowId)
+        ? matches[0]
+        : null
     }
     return null
+  }
+
+  function boundElsewhere(
+    workflow: ComfyWorkflow,
+    workflowId: string
+  ): boolean {
+    if (!workflows.openWorkflows.includes(workflow)) return false
+    const bound = nonStaleBoundCloudIdFor(workflow)
+    return bound !== undefined && bound !== workflowId
   }
 
   function boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null {
@@ -169,12 +377,11 @@ export function useAgentWorkflowResolver({
    * Only a 404 proves deletion. A 403 can come from auth middleware for reasons
    * unrelated to the workflow, so it stays `unknown` like every other failure.
    */
-  async function cloudWorkflowLifecycle(
+  async function cloudWorkflowRow(
     workflowId: string
-  ): Promise<CloudWorkflowLifecycle> {
+  ): Promise<CloudWorkflowRow> {
     try {
-      await getCloudWorkflow(workflowId)
-      return 'live'
+      return await getCloudWorkflow(workflowId)
     } catch (error) {
       if (error instanceof AgentApiError && error.status === 404) return 'gone'
       reportError(error, {
@@ -185,8 +392,73 @@ export function useAgentWorkflowResolver({
     }
   }
 
+  async function cloudWorkflowLifecycle(
+    workflowId: string
+  ): Promise<CloudWorkflowLifecycle> {
+    const row = await cloudWorkflowRow(workflowId)
+    return typeof row === 'string' ? row : 'live'
+  }
+
+  async function serverWorkflowContent(
+    row: CloudWorkflowRecord
+  ): Promise<ServerWorkflowContent> {
+    let draftFailure: unknown
+    try {
+      return { outcome: 'found', content: await getWorkflowDraft(row.id) }
+    } catch (error) {
+      if (!(error instanceof AgentApiError && error.status === 404)) {
+        draftFailure = error
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'failure_reading_agent_workflow_draft'
+        })
+      }
+    }
+    if (row.latest_version < 1)
+      return draftFailure === undefined
+        ? { outcome: 'none' }
+        : { outcome: 'failed', cause: draftFailure }
+    try {
+      return { outcome: 'found', content: await getWorkflowContent(row.id) }
+    } catch (error) {
+      if (error instanceof AgentApiError && error.status === 404)
+        return draftFailure === undefined
+          ? { outcome: 'none' }
+          : { outcome: 'failed', cause: draftFailure }
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'failure_reading_agent_workflow_content'
+      })
+      return { outcome: 'failed', cause: error }
+    }
+  }
+
   function storedWorkflowFor(workflowId: string): ComfyWorkflow | null {
     return resolveWorkflow(workflowId, workflows.workflows)
+  }
+
+  function savedWorkflowAtPath(path: string): ComfyWorkflow | null {
+    const workflow = workflows.getWorkflowByPath(path)
+    return workflow?.isTemporary ? null : workflow
+  }
+
+  async function storedWorkflowByCloudPath(
+    workflowId: string
+  ): Promise<SidebarWorkflowResolution> {
+    try {
+      const { path } = await getWorkflowSidebarFile(workflowId)
+      return {
+        outcome: 'found',
+        path,
+        workflow: savedWorkflowAtPath(path)
+      }
+    } catch (cause) {
+      if (cause instanceof AgentApiError) {
+        if (cause.status === 404) return { outcome: 'gone' }
+        if (cause.status === 409) return { outcome: 'out_of_sync' }
+      }
+      return { outcome: 'failed', cause }
+    }
   }
 
   function openWorkflowFor(workflowId: string): ComfyWorkflow | null {
@@ -252,14 +524,24 @@ export function useAgentWorkflowResolver({
 
   return {
     refreshCloudWorkflowIds,
+    refreshCloudWorkflowListing,
+    cloudWorkflowListingForSend,
     forgetCloudWorkflowId,
     cloudIdFor,
+    authoritativeCloudIdFor,
+    nonStaleBoundCloudIdFor,
+    cloudIdAmbiguous,
+    persistedCloudIdFor,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
     cachedOpenWorkflowFor,
     storedWorkflowFor,
+    savedWorkflowAtPath,
+    storedWorkflowByCloudPath,
     cloudListingOmits,
     cloudWorkflowLifecycle,
+    cloudWorkflowRow,
+    serverWorkflowContent,
     openWorkflowFor,
     availableWorkflowReferences,
     openTabsSnapshot,

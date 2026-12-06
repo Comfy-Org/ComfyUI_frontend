@@ -26,6 +26,7 @@ import { provideSubscriptionDialog } from '@/platform/billing/subscription/compo
 import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import { useAuthStore } from '@/stores/authStore'
@@ -145,6 +146,14 @@ export const useSubscriptionDialog = () => {
     }
   }
 
+  function googleSignInCopy(): PlansLinkCopy {
+    return {
+      title: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
+      body: t('subscription.plansLink.runRefusedGoogleSignIn'),
+      linkLabel: t('subscription.plansLink.choosePlan')
+    }
+  }
+
   async function showPlansLinkDialog(copy: PlansLinkCopy): Promise<void> {
     dialogService.showLayoutDialog({
       key: DIALOG_KEY,
@@ -173,16 +182,20 @@ export const useSubscriptionDialog = () => {
       trackPaywallShown(paymentIntentSourceOf(options))
       return
     }
-    await showPlansLinkDialog({
-      title: t('subscription.plansLink.blockedTitle'),
-      body: t('subscription.plansLink.blockedBody'),
-      linkLabel: t('subscription.plansLink.openPlansPage')
-    })
+    await showPlansLinkDialog(
+      options?.resumingCheckout
+        ? {
+            title: t('subscription.plansLink.checkoutUnfinishedTitle'),
+            body: t('subscription.plansLink.checkoutUnfinishedBody'),
+            linkLabel: t('subscription.plansLink.openPlansPage')
+          }
+        : {
+            title: t('subscription.plansLink.blockedTitle'),
+            body: t('subscription.plansLink.blockedBody'),
+            linkLabel: t('subscription.plansLink.openPlansPage')
+          }
+    )
     trackEntry()
-  }
-
-  function usesPlansLinkDialog(): boolean {
-    return flags.billingNewUxEnabled && !flags.pricingTableFallback
   }
 
   async function showPricingTable(
@@ -210,15 +223,19 @@ export const useSubscriptionDialog = () => {
       const trackEntry = () =>
         trackPaywallEntry(reason, paymentIntentSource, refusalType)
 
-      if (!options?.resumingCheckout) {
-        if (usesPlansLinkDialog()) {
-          await handOffToPlatformPlans(options, trackEntry)
-          return true
-        }
-        if (openPlatformPlans()) {
-          trackPaywallShown(paymentIntentSource)
-          return true
-        }
+      if (options?.runRefused && options.googleSignInRequired) {
+        await showPlansLinkDialog(googleSignInCopy())
+        trackEntry()
+        return true
+      }
+
+      if (flags.billingNewUxEnabled) {
+        await handOffToPlatformPlans(options, trackEntry)
+        return true
+      }
+      if (!options?.resumingCheckout && openPlatformPlans()) {
+        trackPaywallShown(paymentIntentSource)
+        return true
       }
 
       const nonDismissableDialogProps = {
@@ -334,7 +351,7 @@ export const useSubscriptionDialog = () => {
       return
     }
 
-    const operation = flags.billingSdkSubscriptionRailEnabled
+    const operation = flags.billingSdkRailEnabled
       ? await useBillingSdkStore().recoverPendingOperation(pending.operationId)
       : await useBillingOperationStore().startOperation(
           pending.operationId,
@@ -380,3 +397,4 @@ export const useSubscriptionDialog = () => {
 }
 
 provideSubscriptionDialog(useSubscriptionDialog)
+provideProjectPlans(useSubscriptionDialog)

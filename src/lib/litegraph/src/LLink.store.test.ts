@@ -140,6 +140,38 @@ describe('LLink ↔ linkStore integration', () => {
     expect(store.isInputSlotConnected(graphScopeOf(graph), b.id, 0)).toBe(false)
   })
 
+  it('looks up a new link without enumerating the graph links', () => {
+    const graph = new LGraph()
+    const a = new LGraphNode('A')
+    const b = new LGraphNode('B')
+    const c = new LGraphNode('C')
+    a.addOutput('out', 'INT')
+    b.addInput('in', 'INT')
+    c.addInput('in', 'INT')
+    graph.add(a)
+    graph.add(b)
+    graph.add(c)
+    const first = a.connect(0, b, 0)!
+    expect(graph.links.size).toBe(1)
+    const second = a.connect(0, c, 0)!
+    const { graphTopologies } = useLinkStore()
+    vi.mocked(graphTopologies).mockClear()
+
+    expect(graph.links.get(second.id)).toBe(second)
+    expect(graph.links.get(first.id)).toBe(first)
+    expect(graph.floatingLinks.get(second.id)).toBeUndefined()
+    expect(graphTopologies).not.toHaveBeenCalled()
+  })
+
+  it('looks up only the links a graph owns', () => {
+    const subgraph = createTestSubgraph({ nodeCount: 2 })
+    const [first, second] = subgraph.nodes
+    const innerLink = first.connect(0, second, 0)!
+
+    expect(subgraph.links.get(innerLink.id)).toBe(innerLink)
+    expect(subgraph.rootGraph.links.get(innerLink.id)).toBeUndefined()
+  })
+
   it('preserves extension-visible link fields on the link', () => {
     vi.stubGlobal('Path2D', class {})
     const graph = new LGraph()
@@ -615,5 +647,69 @@ describe('LLink ↔ linkStore integration', () => {
     expect(linkCount.value).toBe(0)
     expect(graph.links.has(link.id)).toBe(false)
     expect(graph.floatingLinks.get(link.id)).toBe(link)
+  })
+
+  describe('array-valued link types (COMBO option lists)', () => {
+    const comboType = ['normal', 'karras']
+
+    function loadWorkflowWithArrayTypes() {
+      const source = new LGraph()
+      const a = new LGraphNode('A')
+      const b = new LGraphNode('B')
+      a.addOutput('out', [...comboType])
+      b.addInput('in', [...comboType])
+      source.add(a)
+      source.add(b)
+      a.connect(0, b, 0)
+      const saved = structuredClone(source.serialize())
+      saved.links[0][5] = [...comboType]
+
+      const graph = new LGraph()
+      graph.configure(saved)
+      return graph
+    }
+
+    it('serialises a registered link with an array type as a plain array', () => {
+      const graph = new LGraph()
+      const link = new LLink(
+        toLinkId(1),
+        [...comboType],
+        toNodeId(1),
+        0,
+        toNodeId(2),
+        0
+      )
+      graph._addLink(link)
+
+      expect(link._graphScope).toBeDefined()
+      expect(structuredClone(link.serialize())[5]).toEqual(comboType)
+      expect(structuredClone(link.asSerialisable()).type).toEqual(comboType)
+    })
+
+    it('loads a workflow with array link and slot types into a cloneable graph', () => {
+      const graph = loadWorkflowWithArrayTypes()
+
+      const serialised = structuredClone(graph.serialize())
+      expect(serialised.links[0][5]).toEqual(comboType)
+      expect(serialised.nodes.flatMap((node) => node.inputs ?? [])).toEqual(
+        expect.arrayContaining([expect.objectContaining({ type: comboType })])
+      )
+      expect(serialised.nodes.flatMap((node) => node.outputs ?? [])).toEqual(
+        expect.arrayContaining([expect.objectContaining({ type: comboType })])
+      )
+      expect(() => structuredClone(graph.asSerialisable())).not.toThrow()
+    })
+
+    it('does not share the stored array with the serialised output', () => {
+      const graph = loadWorkflowWithArrayTypes()
+      const [link] = graph.links.values()
+
+      const serialisedType = link.serialize()[5]
+      if (!Array.isArray(serialisedType))
+        expect.unreachable('expected an array link type')
+      serialisedType.push('mutated')
+
+      expect(link.type).toEqual(comboType)
+    })
   })
 })

@@ -1,7 +1,7 @@
 import { createMemoryHistory } from 'vue-router'
 
 import { createBillingRouter } from '@/router'
-import type { BillingWebSessionPhase } from '@/router'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 
 const ENTRY_QUERY = 'product=comfyui&return_to=comfyui_workspace'
@@ -193,7 +193,7 @@ describe('an entry link billing web sends back to the host', () => {
       path: '/v1/checkout?product=comfyui&return_to=https://evil.test&plan=creator_monthly'
     }
   ])(
-    'reports a checkout with $name as received, then as rewritten to Plan & Credits',
+    'reports a checkout with $name as received, then as rewritten to Platform Billing',
     async ({ path }) => {
       const sent = trackedEvents()
       const { router, leave } = arrivalRouter()
@@ -215,7 +215,7 @@ describe('an entry link billing web sends back to the host', () => {
           stage: 'bounced',
           outcome: 'pending',
           reason: 'return_target_rewritten',
-          to: 'comfyui_credits'
+          to: 'platform_billing'
         }
       ])
     }

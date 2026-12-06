@@ -21,6 +21,7 @@ import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent
 import type { ComfyExtension } from '@/types/comfy'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import type { EntryPath } from '@/platform/onboarding/onboardingTours'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
 import {
   CONSENT_DIALOG_KEY,
@@ -36,6 +37,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -61,6 +63,7 @@ const gettingStartedVisible = computed(
 const firstRunHoldsScreen = computed(
   () => firstRunScreenState.value !== 'released'
 )
+const isLocalFirstRun = ref(false)
 const activeTour = ref<EntryPath | null>(null)
 let startupDecision: Promise<boolean> = Promise.resolve(true)
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
@@ -128,6 +131,7 @@ vi.mock(
       fromPartial<ReturnType<typeof useFirstRunEntry>>({
         gettingStartedVisible,
         firstRunHoldsScreen,
+        isLocalFirstRun,
         whenStartupDecided: () => startupDecision
       })
   })
@@ -252,6 +256,7 @@ describe('AgentPanel extension flag gate', () => {
     agentStore.isOpen = true
     setAgentReady(false)
     releaseFirstRunScreen()
+    isLocalFirstRun.value = false
     activeTour.value = null
     startupDecision = Promise.resolve(true)
     vi.spyOn(useOnboardingTourStore(), 'activeTour', 'get').mockImplementation(
@@ -559,6 +564,62 @@ describe('AgentPanel extension flag gate', () => {
       }
     )
 
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854722
+    it('binds a close made while the workspace resolves to that workspace only', async () => {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isOpen).toBe(true)
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+
+      agentStore.close('close_button')
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-a' })
+      Object.assign(consentStore, { identity: 'account-a/workspace-a' })
+      await flush()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+
+      currentUser.value = null
+      await flush()
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854751
+    it('does not show a startup card that was still loading when the user closed the panel', async () => {
+      let release = () => {}
+      const loading = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let canShow: boolean | undefined
+      vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
+        async (_trigger, _onAccept, hooks) => {
+          await loading
+          canShow = hooks?.canShow?.()
+        }
+      )
+
+      await loadEntryAndSetup()
+      await vi.waitFor(() =>
+        expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+      )
+      expect(agentStore.isOpen).toBe(true)
+
+      agentStore.close('close_button')
+      release()
+      await flush()
+
+      expect(canShow).toBe(false)
+      expect(await offerExited()).toHaveBeenCalledWith(
+        expect.objectContaining({ exit: 'activation_window_complete' })
+      )
+    })
+
     it('keeps an external sign-in queued until its workspace resolves', async () => {
       currentUser.value = null
       Object.assign(consentStore, { identity: null })
@@ -584,7 +645,7 @@ describe('AgentPanel extension flag gate', () => {
       { session: 'signed out', user: null },
       { session: 'signed in', user: { id: 'account-a' } }
     ])(
-      'remembers a $session Skip across launches and opens the panel only for the two activation visits',
+      'remembers a $session Skip across launches and stops opening the panel once the user closes it',
       async ({ user }) => {
         currentUser.value = user
         vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
@@ -607,8 +668,10 @@ describe('AgentPanel extension flag gate', () => {
         expect(agentStore.isVisible).toBe(true)
 
         await relaunch()
-        expect(agentStore.isVisible).toBe(true)
-        expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
+        expect(agentStore.isVisible).toBe(false)
+        expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
+          'true'
+        )
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
 
         await relaunch()
@@ -755,6 +818,206 @@ describe('AgentPanel extension flag gate', () => {
       await flush()
 
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("a new local user's first session", () => {
+    const DEFERRED_KEY = 'Comfy.AgentPanel.firstSessionDeferred.default'
+    const deferredReports = async () =>
+      (await notOffered()).mock.calls.filter(
+        ([metadata]) => metadata.reason === 'first_session_deferred'
+      )
+
+    beforeEach(() => {
+      mocks.isCloud = false
+      mocks.isDesktop = true
+      isLocalFirstRun.value = true
+      currentUser.value = null
+      setAgentReady(true)
+      Object.assign(consentStore, { accepted: false, isChecking: false })
+      agentStore.isOpen = false
+      vi.mocked(useAgentConsent().withConsent).mockImplementation(
+        () => new Promise(() => {})
+      )
+    })
+
+    it('keeps the panel closed and the card unoffered without spending an activation visit', async () => {
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(
+        localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY),
+        'the two automatic opens belong to the following launches'
+      ).toBeNull()
+      expect(await notOffered()).toHaveBeenCalledExactlyOnceWith({
+        reason: 'first_session_deferred'
+      })
+      expect(localStorage.getItem(DEFERRED_KEY)).not.toBeNull()
+    })
+
+    it('stays quiet when the templates dialog closes', async () => {
+      openDialog('global-templates')
+
+      await loadEntryAndSetup()
+      await flush()
+      closeDialog('global-templates')
+      await flush()
+
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(agentStore.open).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet after the user signs in during the session', async () => {
+      await loadEntryAndSetup()
+      await flush()
+
+      currentUser.value = { id: 'account-a' }
+      Object.assign(consentStore, { identity: 'account-a/workspace-b' })
+      await flush()
+      await flush()
+
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect((await notOffered()).mock.calls).toEqual(await deferredReports())
+    })
+
+    it('never shows a panel restored open by an earlier profile, and keeps it for the next launch', async () => {
+      agentStore.isOpen = true
+      let decide: (decided: boolean) => void = () => {}
+      startupDecision = new Promise<boolean>((resolve) => {
+        decide = resolve
+      })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isVisible, 'hidden before startup decides').toBe(false)
+
+      decide(true)
+      await flush()
+
+      expect(agentStore.isVisible).toBe(false)
+      expect(agentStore.isOpen, 'the stored preference survives').toBe(true)
+      expect(useTelemetry()?.trackAgentPanelOpened).not.toHaveBeenCalled()
+      expect(useTelemetry()?.trackAgentPanelClosed).not.toHaveBeenCalled()
+    })
+
+    it('keeps a restored-open panel hidden when startup times out', async () => {
+      agentStore.isOpen = true
+      startupDecision = Promise.resolve(false)
+
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.isVisible).toBe(false)
+      expect(agentStore.isOpen).toBe(true)
+    })
+
+    it('shows a restored-open panel once startup turns out not to be a first run', async () => {
+      isLocalFirstRun.value = false
+      agentStore.isOpen = true
+      let decide: (decided: boolean) => void = () => {}
+      startupDecision = new Promise<boolean>((resolve) => {
+        decide = resolve
+      })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isVisible).toBe(false)
+
+      decide(true)
+      await flush()
+
+      expect(agentStore.isVisible).toBe(true)
+      expect(localStorage.getItem(DEFERRED_KEY)).toBeNull()
+    })
+
+    it('shows a restored-open panel at once for a user who finished the tutorial', async () => {
+      isLocalFirstRun.value = false
+      agentStore.isOpen = true
+      const settingStore = useSettingStore()
+      const get = settingStore.get.bind(settingStore)
+      const spy = vi
+        .spyOn(settingStore, 'get')
+        .mockImplementation((key) =>
+          key === 'Comfy.TutorialCompleted' ? true : get(key)
+        )
+      onTestFinished(() => spy.mockRestore())
+      startupDecision = new Promise(() => {})
+
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.isVisible).toBe(true)
+    })
+
+    it('defers only one launch', async () => {
+      localStorage.setItem(DEFERRED_KEY, 'true')
+
+      await loadEntryAndSetup()
+      await vi.waitFor(() =>
+        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+      )
+      expect(await deferredReports()).toEqual([])
+    })
+
+    it('defers independently for each local user', async () => {
+      localStorage.setItem(DEFERRED_KEY, 'true')
+      localStorage.setItem('Comfy.userId', 'local-user-b')
+
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(
+        localStorage.getItem(
+          'Comfy.AgentPanel.firstSessionDeferred.local-user-b'
+        )
+      ).toBe('true')
+    })
+
+    it('does not defer when the deferral cannot be remembered', async () => {
+      const setItem = localStorage.setItem.bind(localStorage)
+      const write = vi
+        .spyOn(localStorage, 'setItem')
+        .mockImplementation((key, value) => {
+          if (key === DEFERRED_KEY) throw new DOMException('denied')
+          setItem(key, value)
+        })
+      onTestFinished(() => write.mockRestore())
+
+      await loadEntryAndSetup()
+      await vi.waitFor(() =>
+        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+      )
+      expect(await deferredReports()).toEqual([])
+    })
+
+    it('leaves cloud alone', async () => {
+      mocks.isCloud = true
+
+      await loadEntryAndSetup()
+      await vi.waitFor(() =>
+        expect(agentStore.open).toHaveBeenCalledExactlyOnceWith('activation')
+      )
+    })
+
+    it('still resumes an accept the sign-in reload interrupted', async () => {
+      currentUser.value = { id: 'account-a' }
+      sessionStorage.setItem(
+        'Comfy.AgentPanel.PendingSignInAccept',
+        JSON.stringify({ draft: 'make it blue', savedAt: Date.now() })
+      )
+      onTestFinished(() =>
+        sessionStorage.removeItem('Comfy.AgentPanel.PendingSignInAccept')
+      )
+
+      await loadEntryAndSetup()
+
+      expect(
+        useAgentConsent().resumeAcceptAfterReload
+      ).toHaveBeenCalledExactlyOnceWith({ draft: 'make it blue' })
     })
   })
 
@@ -925,7 +1188,10 @@ describe('AgentPanel extension flag gate', () => {
     expect(agentStore.open).not.toHaveBeenCalled()
   })
 
-  it('opens the panel on Agree when the second-visit card first appears over a closed panel', async () => {
+  // A user close answers the offer and keeps the card away (see "does not show
+  // a startup card that was still loading when the user closed the panel"), so
+  // the panel here goes away without one.
+  it('opens the panel on Agree when the second-visit card first appears over a panel nobody closed', async () => {
     localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '1')
     setAgentReady(true)
     Object.assign(consentStore, { accepted: false, isChecking: false })
@@ -950,7 +1216,7 @@ describe('AgentPanel extension flag gate', () => {
       expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
     )
 
-    agentStore.close('close_button')
+    agentStore.isOpen = false
     show()
     await flush()
 
@@ -2045,9 +2311,7 @@ describe('AgentPanel extension flag gate', () => {
   it('treats unreadable storage as past the automatic launches', async () => {
     setAgentReady(true)
     Object.assign(consentStore, { accepted: false, isChecking: false })
-    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
-      throw new Error('Storage unavailable')
-    })
+    vi.spyOn(safeLocalStorage, 'backend', 'get').mockReturnValue('memory')
 
     await loadEntryAndSetup()
     await flush()
@@ -2058,6 +2322,30 @@ describe('AgentPanel extension flag gate', () => {
       stage: 'startup',
       retry_armed: false
     })
+  })
+
+  it('keeps a saved visit count that later cannot be read past the automatic launches', async () => {
+    setAgentReady(true)
+    Object.assign(consentStore, { accepted: false, isChecking: false })
+    localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, '2')
+    const nativeGetItem = Storage.prototype.getItem
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === ACTIVATION_VISITS_STORAGE_KEY)
+        throw new DOMException('blocked', 'SecurityError')
+      return nativeGetItem.call(localStorage, key)
+    })
+
+    await loadEntryAndSetup()
+    await flush()
+    vi.mocked(localStorage.getItem).mockRestore()
+
+    expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+    expect(await offerExited()).toHaveBeenCalledWith({
+      exit: 'activation_window_complete',
+      stage: 'startup',
+      retry_armed: false
+    })
+    expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
   })
 
   it('stays silent when the saved consent cannot be read', async () => {
@@ -2259,7 +2547,9 @@ describe('AgentPanel extension flag gate', () => {
     canvasStore.canvas = canvas
     canvas.select(rootNode)
 
-    await extension!.afterLoadGraph!(fromPartial({ rootGraph, canvas }))
+    await extension!.afterLoadGraph!(
+      fromPartial({ rootGraphOrUndefined: rootGraph, canvas })
+    )
 
     expect(composer.nodes).toEqual([
       { id: 'shared', title: 'Renamed root' },
@@ -2287,7 +2577,9 @@ describe('AgentPanel extension flag gate', () => {
     node.id = toNodeId(12)
     graph.add(node)
 
-    await extension!.afterLoadGraph!(fromPartial({ rootGraph: graph }))
+    await extension!.afterLoadGraph!(
+      fromPartial({ rootGraphOrUndefined: graph })
+    )
 
     expect(composer.nodes).toEqual([{ id: '12', title: 'Original title' }])
   })
@@ -2321,13 +2613,96 @@ describe('AgentPanel extension flag gate', () => {
       await loadEntryAndSetup()
       Object.assign(consentStore, { identity: 'account-a/workspace-b' })
       await nextTick()
-      expect(resume()).toHaveBeenCalledExactlyOnceWith('make it blue')
+      expect(resume()).toHaveBeenCalledExactlyOnceWith({
+        draft: 'make it blue'
+      })
       expect(sessionStorage.getItem(PENDING_KEY)).toBeNull()
       expect(consentStore.load).not.toHaveBeenCalled()
 
       finishResume()
       await vi.waitFor(() => expect(consentStore.load).toHaveBeenCalledOnce())
       expect(resume()).toHaveBeenCalledOnce()
+    })
+
+    it('hands the Ask agent error context back with the draft', async () => {
+      const errorContext = {
+        scope: 'single',
+        count: 1,
+        label: 'Missing model',
+        severity: 'error',
+        problems: [{ category: 'missing_model', message: 'model missing' }],
+        workflowPath: 'workflows/errored.json'
+      }
+      sessionStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({ draft: '', errorContext, savedAt: Date.now() })
+      )
+
+      await loadEntryAndSetup()
+
+      expect(resume()).toHaveBeenCalledExactlyOnceWith({
+        draft: '',
+        errorContext
+      })
+    })
+
+    it.for([
+      { case: 'problems is not a list', problems: 'not a list' },
+      { case: 'a problem is null', problems: [null] }
+    ])(
+      'keeps the draft but drops an error context when $case',
+      async ({ problems }) => {
+        sessionStorage.setItem(
+          PENDING_KEY,
+          JSON.stringify({
+            draft: 'make it blue',
+            errorContext: {
+              scope: 'card',
+              count: 1,
+              label: 'Missing media',
+              severity: 'warning',
+              problems
+            },
+            savedAt: Date.now()
+          })
+        )
+
+        await loadEntryAndSetup()
+
+        expect(resume()).toHaveBeenCalledExactlyOnceWith({
+          draft: 'make it blue'
+        })
+      }
+    )
+
+    it('keeps the draft but drops an error context with a non-finite count', async () => {
+      sessionStorage.setItem(
+        PENDING_KEY,
+        `{"draft":"make it blue","errorContext":{"scope":"card","count":1e400,"label":"Missing media","severity":"warning","problems":[]},"savedAt":${Date.now()}}`
+      )
+
+      await loadEntryAndSetup()
+
+      expect(resume()).toHaveBeenCalledExactlyOnceWith({
+        draft: 'make it blue'
+      })
+    })
+
+    it('keeps the draft but drops an error context that is not one', async () => {
+      sessionStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({
+          draft: 'make it blue',
+          errorContext: { scope: 'card', problems: 'not a list' },
+          savedAt: Date.now()
+        })
+      )
+
+      await loadEntryAndSetup()
+
+      expect(resume()).toHaveBeenCalledExactlyOnceWith({
+        draft: 'make it blue'
+      })
     })
 
     it('is resumed before the Agent is ready', async () => {

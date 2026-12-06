@@ -3,7 +3,11 @@
  * it once, and a remount (a workspace switch) must settle to the same answer
  * rather than risk showing the customer the other checkout.
  */
+import type { BillingPromotion } from '@comfyorg/ingest-types'
+import { zBillingPromotion } from '@comfyorg/ingest-types/zod'
+
 import { CLOUD_BASE_URL } from '@/config/env'
+import type { HandoffSession } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'
 import { billingWebSessionClient } from '@/session/billingWebSession'
 
@@ -45,6 +49,18 @@ export function provideHandoffCheckoutUiRead(
   handoffCheckoutUiRead = read
 }
 
+let handoffTopupHostedMethodsRead: () => Promise<boolean | undefined> = () =>
+  Promise.resolve(undefined)
+
+export function provideHandoffTopupHostedMethodsRead(
+  read: () => Promise<boolean | undefined>
+): void {
+  handoffTopupHostedMethodsRead = read
+}
+
+let handoffTopupHostedMethods:
+  | { readonly session: HandoffSession; readonly decision: Promise<boolean> }
+  | undefined
 let handoffVariant: Promise<CheckoutUiVariant> | undefined
 
 function awaitHandoffCheckoutUi(): Promise<CheckoutUiVariant> {
@@ -189,4 +205,81 @@ export function awaitCheckoutUiVariant(): Promise<CheckoutUiVariant> {
 /** Never rejects; `false` unless Cloud serves `unified_billing_settings: true`. */
 export function awaitUnifiedBillingSettings(): Promise<boolean> {
   return awaitFlag('unified_billing_settings', parseBoolean, false)
+}
+
+/** Never rejects; `false` unless Cloud serves `billing_web_plan_change_card_choice: true`. */
+export function awaitPlanChangeCardChoice(): Promise<boolean> {
+  return awaitFlag('billing_web_plan_change_card_choice', parseBoolean, false)
+}
+
+/** Never rejects; `false` unless Cloud serves `billing_web_topup_hosted_methods: true`. */
+export function awaitTopupHostedMethods(): Promise<boolean> {
+  if (handoffTab.value !== undefined) {
+    const state = handoffTab.value
+    if (state.kind !== 'session') return Promise.resolve(false)
+    const { session } = state
+    if (handoffTopupHostedMethods?.session !== session) {
+      handoffTopupHostedMethods = {
+        session,
+        decision: handoffTopupHostedMethodsRead().then(
+          (allowed) =>
+            handoffTab.value?.kind === 'session' &&
+            handoffTab.value.session === session &&
+            allowed === true,
+          () => false
+        )
+      }
+    }
+    return handoffTopupHostedMethods.decision
+  }
+  return awaitFlag('billing_web_topup_hosted_methods', parseBoolean, false)
+}
+
+const PROMOTION_URL = `${CLOUD_BASE_URL}/api/billing/promotion`
+
+export interface ServedPromotion {
+  readonly promotionCode: NonNullable<BillingPromotion>['promotion_code']
+  readonly autoApply: NonNullable<BillingPromotion>['auto_apply']
+}
+
+const zOffer = zBillingPromotion
+  .unwrap()
+  .pick({ promotion_code: true, auto_apply: true })
+
+function parseServedPromotion(body: unknown): ServedPromotion | null {
+  if (typeof body !== 'object' || body === null) return null
+  const offer = zOffer.safeParse(Reflect.get(body, 'promotion'))
+  if (!offer.success) return null
+  const promotionCode = offer.data.promotion_code.trim()
+  if (promotionCode === '') return null
+  return { promotionCode, autoApply: offer.data.auto_apply }
+}
+
+/**
+ * Never rejects; `null` unless Cloud serves a running promotion. The route is
+ * anonymous, so it is read without a session. A handoff tab never auto-applies.
+ */
+export async function awaitServedPromotion(): Promise<ServedPromotion | null> {
+  if (handoffTab.value !== undefined) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FLAG_FETCH_TIMEOUT_MS)
+  try {
+    const response = await fetch(PROMOTION_URL, { signal: controller.signal })
+    if (!response.ok) return null
+    return parseServedPromotion(await response.json())
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Never rejects. Whether a top-up pays in the page with a saved or new card: a
+ * handoff tab always does (it exists only under `local_billing_web`), any other
+ * tab while Cloud serves `unified_billing_settings: true`.
+ */
+export function awaitInPageTopup(): Promise<boolean> {
+  if (handoffTab.value !== undefined) return Promise.resolve(true)
+  return awaitUnifiedBillingSettings()
 }

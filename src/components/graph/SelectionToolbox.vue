@@ -1,19 +1,22 @@
 <template>
-  <div
-    ref="toolboxRef"
-    style="transform: translate(var(--tb-x), var(--tb-y))"
-    class="pointer-events-none fixed top-0 left-0 z-40"
-  >
+  <div ref="toolboxRef" class="pointer-events-none fixed top-0 left-0 z-40">
     <Transition name="slide-up">
       <div
         v-if="visible"
+        data-selection-toolbox
         data-testid="selection-toolbox"
         class="selection-toolbox pointer-events-auto floating-panel"
         @wheel="canvasInteractions.forwardEventToCanvas"
       >
-        <TooltipProvider :delay-duration="1000">
-          <div class="flex h-8 gap-1">
+        <TooltipProvider>
+          <AskAgentComposer
+            v-if="agentComposerOpen && canAskAgent"
+            :from-width="agentComposerFromWidth"
+            @close="agentComposerOpen = false"
+          />
+          <div v-else class="flex h-8 gap-1">
             <template v-if="hasLinkSelection">
+              <LinkDestinationButton />
               <ToolboxButton
                 v-if="linksHidden"
                 :label="$t('commands.Comfy_Canvas_ShowSelectedLinks.label')"
@@ -52,7 +55,8 @@
               />
 
               <ColorPickerButton v-if="hasAnySelection" />
-              <ArrangeButton v-if="hasMultipleSelection" />
+              <TidyUpButton v-if="hasMultipleSelection" v-model:lift="lift" />
+              <AlignButton v-if="hasMultipleSelection" />
               <ToolboxButton
                 v-if="hasMultipleSelection"
                 :label="$t('g.frameNodes')"
@@ -130,6 +134,7 @@
                 :icon="command.icon"
                 @click="commandStore.execute(command.id)"
               />
+              <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
               <ExecuteButton v-if="hasOutputNodesSelected" />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
@@ -145,11 +150,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import ArrangeButton from '@/components/graph/selectionToolbox/ArrangeButton.vue'
+import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
+import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
+import AskAgentComposer from '@/components/graph/selectionToolbox/AskAgentComposer.vue'
+import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
+import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
@@ -158,6 +167,7 @@ import { toggleNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -167,7 +177,10 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
+import { isLGraphNode } from '@/utils/litegraphUtil'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
@@ -181,7 +194,15 @@ const { frameNodes } = useFrameNodes()
 const { isRefreshable, refreshSelected } = useRefreshableSelection()
 
 const toolboxRef = ref<HTMLElement | undefined>()
-const { visible } = useSelectionToolboxPosition(toolboxRef)
+const lift = ref(0)
+const { visible } = useSelectionToolboxPosition(toolboxRef, lift)
+const agentPanelStore = useAgentPanelStore()
+const workflowStore = useWorkflowStore()
+const agentComposerOpen = ref(false)
+const agentComposerFromWidth = ref<number>()
+watch(visible, (shown) => {
+  if (!shown) agentComposerOpen.value = false
+})
 
 const extensionToolboxCommands = computed<ComfyCommandImpl[]>(() => {
   const commandIds = new Set<string>(
@@ -220,6 +241,39 @@ const showBypass = computed(
     hasMultipleSelection.value ||
     hasGroupedNodesSelection.value
 )
+const hasAnyNodeSelected = computed(() =>
+  selectedItems.value.some(isLGraphNode)
+)
+// Cloud only for now: the local agent ships it after its own release check.
+const canAskAgent = computed(
+  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
+)
+
+watch(
+  () =>
+    selectedItems.value
+      .map((item) =>
+        isLGraphNode(item)
+          ? `N:${workflowStore.nodeToNodeLocatorId(item)}`
+          : `O:${String(item.id ?? '')}`
+      )
+      .join(','),
+  () => {
+    agentComposerOpen.value = false
+  }
+)
+
+function openAgentComposer(): void {
+  agentComposerFromWidth.value =
+    toolboxRef.value?.querySelector<HTMLElement>(
+      '.selection-toolbox'
+    )?.clientWidth
+  agentComposerOpen.value = true
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'selection_toolbox_ask_agent_opened',
+    element_group: 'selection_toolbox'
+  })
+}
 const hasLinkSelection = computed(
   () => !hasAnySelection.value && linkSelectionStore.selection !== null
 )
@@ -246,7 +300,7 @@ function onInfoClick() {
 
 <style scoped>
 .selection-toolbox {
-  transform: translateX(-50%) translateY(-120%);
+  transform: translateX(-50%) translateY(calc(-100% - 8px));
 }
 
 @keyframes slideUp {
@@ -255,11 +309,11 @@ function onInfoClick() {
     opacity: 0;
   }
   50% {
-    transform: translateX(-50%) translateY(-125%);
+    transform: translateX(-50%) translateY(calc(-100% - 10px));
     opacity: 0.5;
   }
   100% {
-    transform: translateX(-50%) translateY(-120%);
+    transform: translateX(-50%) translateY(calc(-100% - 8px));
     opacity: 1;
   }
 }

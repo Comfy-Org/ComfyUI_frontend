@@ -165,7 +165,24 @@
         <p class="mb-2 text-lg">
           {{ $t('templateWorkflows.noResults', 'No templates found') }}
         </p>
-        <p class="text-sm">
+        <i18n-t
+          v-if="canAskAgentAboutSearch"
+          keypath="templateWorkflows.noResultsAskAgent"
+          tag="p"
+          class="text-sm"
+        >
+          <template #askAgent>
+            <Button
+              variant="link"
+              size="unset"
+              class="font-normal text-foreground underline opacity-70 hover:opacity-100"
+              @click="askAgentAboutSearch"
+            >
+              {{ $t('templateWorkflows.askAgentForHelp') }}
+            </Button>
+          </template>
+        </i18n-t>
+        <p v-else class="text-sm">
           {{
             $t(
               'templateWorkflows.noResultsHint',
@@ -437,13 +454,14 @@
 </template>
 
 <script setup lang="ts">
-import { useAsyncState } from '@vueuse/core'
+import { useAsyncState, whenever } from '@vueuse/core'
 import {
   computed,
   markRaw,
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch
 } from 'vue'
@@ -476,13 +494,23 @@ import type { TemplateSortMode } from '@/platform/workflow/templates/composables
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
 import { isCloud } from '@/platform/distribution/types'
-import { isLocalDesktopHost } from '@/utils/envUtil'
+import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
+  TemplateDownloadAgentKey,
+  templateDownloadAgentContext,
+  withModelSources
+} from '@/platform/workflow/templates/utils/templateDownloadAgent'
+import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
+import {
+  downloadModel,
   isModelDownloadable,
   modelDownloadNeedsFolderPaths
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
@@ -599,32 +627,46 @@ const openTutorial = (template: TemplateInfo) => {
   }
 }
 
+const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
+
 // Get navigation items from the store, with skeleton items while loading
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   // Show skeleton navigation items while loading
   if (isLoading.value) {
     return [
       {
-        id: 'skeleton-all',
+        id: 'placeholder:all',
         label: 'All Templates',
         icon: 'icon-[lucide--layout-grid]'
       },
       {
-        id: 'skeleton-basics',
+        id: 'placeholder:basics',
         label: 'Basics',
         icon: 'icon-[lucide--graduation-cap]'
       },
       {
         title: 'Generation Type',
         items: [
-          { id: 'skeleton-1', label: '...', icon: 'icon-[lucide--loader-2]' },
-          { id: 'skeleton-2', label: '...', icon: 'icon-[lucide--loader-2]' }
+          {
+            id: 'placeholder:1',
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          },
+          {
+            id: 'placeholder:2',
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          }
         ]
       },
       {
         title: 'Closed Source Models',
         items: [
-          { id: 'skeleton-3', label: '...', icon: 'icon-[lucide--loader-2]' }
+          {
+            id: 'placeholder:3',
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          }
         ]
       }
     ]
@@ -678,6 +720,7 @@ const {
   selectedUseCases,
   selectedRunsOn,
   sortSelection,
+  categorySort,
   hasActiveQuery,
   activeModels,
   activeUseCases,
@@ -709,29 +752,54 @@ watch(searchQuery, (value) => {
   if (value !== searchInput.value) searchInput.value = value
 })
 
+const askAgentPort = useAskAgentPort()
+const canAskAgentAboutSearch = computed(
+  () => askAgentPort.canAskAgent.value && searchQuery.value.trim() !== ''
+)
+
+function activeFilterDetails(): string | undefined {
+  const lines = [
+    ['Models', selectedModelObjects.value],
+    ['Tasks', selectedUseCaseObjects.value],
+    ['Runs on', selectedRunsOnObjects.value]
+  ] as const
+  const details = lines
+    .filter(([, options]) => options.length > 0)
+    .map(
+      ([name, options]) => `${name}: ${options.map((o) => o.name).join(', ')}`
+    )
+  return details.length > 0 ? details.join('\n') : undefined
+}
+
+function askAgentAboutSearch(): void {
+  const query = searchQuery.value.trim()
+  const details = activeFilterDetails()
+  handleClose()
+  void askAgentPort.askAgentAboutIssues(
+    buildEntryPointContext('template_search', {
+      label: query,
+      problems: [
+        { message: `Template search with no results: "${query}"`, details }
+      ]
+    })
+  )
+}
 /**
  * Coordinates state between the selected navigation item and the sort order to
  * create deterministic, predictable behavior.
  * @param source The origin of the change ('nav' or 'sort').
  */
 const coordinateNavAndSort = (source: 'nav' | 'sort') => {
-  if (hasActiveQuery.value) return
-
   const isPopularNav = selectedNavItem.value === 'popular'
-  const isPopularSort = sortSelection.value === 'popular'
 
   if (source === 'nav') {
-    if (isPopularNav && !isPopularSort) {
-      sortSelection.value = 'popular'
-    } else if (!isPopularNav && isPopularSort) {
-      sortSelection.value = 'default'
-    }
-  } else if (source === 'sort') {
-    // When sort is changed away from 'Popular' while in the 'Popular' category,
-    // reset the category to 'All Templates' to avoid a confusing state.
-    if (isPopularNav && !isPopularSort) {
-      selectedNavItem.value = 'all'
-    }
+    categorySort.value = isPopularNav ? 'popular' : null
+    return
+  }
+
+  if (hasActiveQuery.value) return
+  if (isPopularNav && sortSelection.value !== 'popular') {
+    selectedNavItem.value = 'all'
   }
 }
 
@@ -797,6 +865,27 @@ type ActiveTemplateModelSetup = {
 
 const modalLayout = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 const detailView = ref<InstanceType<typeof WorkflowTemplateDetail> | null>(null)
+
+provide(TemplateDownloadAgentKey, {
+  canAsk: askAgentPort.canAskAgent,
+  ask(failures: readonly FailedTemplateDownload[]) {
+    const models = activeDetail.value?.modelSetup.result.rows ?? []
+    const context = templateDownloadAgentContext(
+      activeDetailTitle.value,
+      t('templateWorkflows.detail.modelDownloads'),
+      withModelSources(
+        failures,
+        models.map(({ model }) => ({
+          id: `model:${getModelFileKey(model)}`,
+          url: model.url,
+          directory: model.directory
+        }))
+      )
+    )
+    handleClose()
+    void askAgentPort.askAgentAboutIssues(context)
+  }
+})
 const activeDetail = ref<{
   template: TemplateInfo
   prepared: PreparedWorkflowTemplate
@@ -887,10 +976,6 @@ const sortOptions = computed(() => [
         }
       ]
     : []),
-  {
-    name: t('templateWorkflows.sort.default', 'Default'),
-    value: 'default'
-  },
   {
     name: t('templateWorkflows.sort.recommended', 'Recommended'),
     value: 'recommended'
@@ -1308,14 +1393,27 @@ async function resolveTemplateAssetInventory(
     prepared.sourceModule === 'default'
       ? resolveTemplateInputAssets(templateId, () => window.__comfyDesktop2)
       : Promise.resolve<readonly ComfyTemplateInputAsset[]>([])
-  const [availability, folderPaths, inputAssets] = await Promise.all([
+  const [availability, loadedFolderPaths, inputAssets] = await Promise.all([
     resolveModelAvailability(requirements.map(({ model }) => model)),
     requirements.length > 0 && modelDownloadNeedsFolderPaths()
-      ? loadFolderPathsOnce().catch(() => ({}))
+      ? loadFolderPathsOnce()
       : Promise.resolve({}),
     inputAssetsPromise
   ])
+  const folderPaths = loadedFolderPaths ?? {}
   return { requirements, availability, folderPaths, inputAssets }
+}
+
+function offersAssetChoice(): boolean {
+  return isLocalDesktopHost() || isSelfHostedBrowser()
+}
+
+function requestModelDownload(
+  rowDownloads: TemplateModelRowDownloads,
+  model: ModelWithUrl
+) {
+  if (isSelfHostedBrowser()) downloadModel(model, {})
+  else rowDownloads.request(model)
 }
 
 async function showAssetSetupIfNeeded(
@@ -1323,7 +1421,7 @@ async function showAssetSetupIfNeeded(
   prepared: PreparedWorkflowTemplate,
   generation: number
 ): Promise<boolean> {
-  if (!isLocalDesktopHost()) return false
+  if (!offersAssetChoice()) return false
 
   const { requirements, availability, folderPaths, inputAssets } =
     await resolveTemplateAssetInventory(template.name, prepared)
@@ -1422,7 +1520,7 @@ async function onLoadWorkflow(template: TemplateInfo, event: MouseEvent) {
       generation
     )
     if (!didShowAssetSetup) {
-      await openPreparedTemplate(prepared, generation, !isLocalDesktopHost())
+      await openPreparedTemplate(prepared, generation, !offersAssetChoice())
     }
   } catch (error) {
     handleTemplateSelectionError(error, prepared, generation)
@@ -1449,7 +1547,8 @@ function onDownloadModel(rowId: string) {
       candidate.status === 'downloadable' &&
       `model:${getModelFileKey(candidate.model)}` === rowId
   )
-  if (row?.status === 'downloadable') setup.rowDownloads.request(row.model)
+  if (row?.status === 'downloadable')
+    requestModelDownload(setup.rowDownloads, row.model)
 }
 
 async function onDownloadAssetsAndOpen() {
@@ -1458,7 +1557,7 @@ async function onDownloadAssetsAndOpen() {
   if (!detail || !setup || setup.pending || openPending.value) return
 
   for (const row of activeDetailModelDownloadCandidates.value) {
-    setup.rowDownloads.request(row.model)
+    requestModelDownload(setup.rowDownloads, row.model)
   }
 
   await openPreparedTemplate(
@@ -1536,6 +1635,16 @@ const activeDetailCloudUrl = computed(() => {
   return url.toString()
 })
 
+function categoryForPlaceholder(placeholderId: string) {
+  const basics =
+    placeholderId === 'placeholder:basics'
+      ? workflowTemplatesStore.navGroupedTemplates.find(
+          (item) => 'id' in item && item.id.startsWith('basics-')
+        )
+      : undefined
+  return basics && 'id' in basics ? basics.id : 'all'
+}
+
 // Initialize templates loading with useAsyncState
 const { isLoading } = useAsyncState(
   async () => {
@@ -1549,6 +1658,20 @@ const { isLoading } = useAsyncState(
   {
     immediate: true // Start loading immediately
   }
+)
+
+whenever(
+  () => !isLoading.value && workflowTemplatesStore.isLoaded,
+  () => {
+    const selected = selectedNavItem.value
+    if (selected && PLACEHOLDER_ID.test(selected)) {
+      selectedNavItem.value = categoryForPlaceholder(selected)
+    } else if (selected === initialCategory) {
+      selectedNavItem.value =
+        workflowTemplatesStore.resolveCategoryId(initialCategory)
+    }
+  },
+  { once: true }
 )
 
 onBeforeUnmount(() => {

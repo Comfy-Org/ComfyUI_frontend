@@ -36,12 +36,14 @@ import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import type { AgentMessages } from './schemas/agentApiSchema'
 import { zAgentMessages } from './schemas/agentApiSchema'
 import { createAgentEventSource } from './services/agent/agentEventSource'
+import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
 import { destroyAgentPageSession } from './agentPageSession'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import type { AgentIdentityState } from './services/agent/agentIdentity'
 import { registerWorkflowTabActivityTracker } from './services/agent/workflowTabActivityTracker'
 import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReport } from '@/platform/workflowErrors/askAgentPort'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAgentConsentStore } from './stores/agent/agentConsentStore'
@@ -99,6 +101,9 @@ vi.mock(import('@/platform/workspace/composables/useWorkspaceUI'), {
 })
 vi.mock(import('./services/agent/agentEventSource'), { spy: true })
 vi.mock(import('./services/agent/agentIdentity'), { spy: true })
+vi.mock(import('./composables/agent/useAgentWorkflowChatFollow'), {
+  spy: true
+})
 
 const runningTab = 'workflows/current.json'
 const otherTab = 'workflows/other.json'
@@ -114,6 +119,38 @@ function json(status: number, body: unknown): Response {
     status,
     headers: { 'Content-Type': 'application/json' }
   })
+}
+
+function defaultSidebarFileResponse(route: string): Response | undefined {
+  const match = /\/workflows\/([^/]+)\/sidebar-file$/.exec(route)
+  if (!match) return
+  const workflowId = decodeURIComponent(match[1])
+  const path =
+    useAgentWorkflowTabBindingStore().tabPathFor(workflowId) ??
+    `workflows/${workflowId.replace(/^wf-/, '')}.json`
+  return json(200, { path, modified: 1_793_000_000_000, size: 1 })
+}
+
+async function fetchApiWithDefaultSidebarFileResponse(
+  route: string,
+  options?: RequestInit
+): Promise<Response> {
+  const response = await fetch(
+    route.startsWith('/api') ? route : `/api${route}`,
+    options
+  )
+  const fallback = defaultSidebarFileResponse(route)
+  if (!fallback || !response.ok) return response
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => undefined)
+  return typeof body === 'object' &&
+    body !== null &&
+    'path' in body &&
+    typeof body.path === 'string'
+    ? response
+    : fallback
 }
 
 const threadMessagesUrl = /\/threads\/([^/]+)\/messages/
@@ -201,7 +238,9 @@ async function send(text: string): Promise<void> {
 
 async function openChat(title: string, threadId: string): Promise<void> {
   await userEvent.click(
-    screen.getByRole('button', { name: i18n.global.t('agent.showChatHistory') })
+    screen.getByRole('button', {
+      name: i18n.global.t('agent.showChatHistory')
+    })
   )
   await userEvent.click(await screen.findByRole('button', { name: title }))
   await vi.waitFor(() =>
@@ -243,6 +282,10 @@ function emitAskUser(): void {
   })
 }
 
+function leaveTabSoTheTurnEndsInTheBackground(): void {
+  workflowStore.activeWorkflow = addTab('workflows/elsewhere.json')
+}
+
 function emitDone(): void {
   agentSocket.receive('agent_message_done', {
     message_id: 'm-1',
@@ -280,8 +323,8 @@ function liveOtherThread(workflowId?: string): AgentMessages {
 
 beforeEach(() => {
   vi.useRealTimers()
-  vi.mocked(api.fetchApi).mockImplementation((route, options) =>
-    fetch(route.startsWith('/api') ? route : `/api${route}`, options)
+  vi.mocked(api.fetchApi).mockImplementation(
+    fetchApiWithDefaultSidebarFileResponse
   )
   api.socket = fromPartial<WebSocket>({ readyState: 1, send: vi.fn() })
   agentSocket = createFakeAgentSocket()
@@ -427,7 +470,7 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(useAgentPanelStore().pendingErrorContext).toBeNull()
   })
 
-  it('keeps a draft and does not attach when the chat it belongs to is for another workflow', async () => {
+  it('PD-01: attaches the chip to the new chat of the errored workflow and keeps a draft with the chat it was typed in', async () => {
     const other = addBoundTab(otherTab, 'wf-other')
     respondWithChats([
       { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
@@ -437,19 +480,258 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     useAgentComposerStore().setText('keep this draft')
 
     await useWorkflowService().openWorkflow(other)
+    const otherErrorContext = { ...errorContext, workflowPath: otherTab }
+    useAgentPanelStore().pendingErrorContext = otherErrorContext
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(otherErrorContext)
+    )
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(otherTab)
+    expect(useAgentConversationStore().threadId).toBeNull()
+    expect(useAgentComposerStore().draft).not.toContain('keep this draft')
+
+    await openChat('Running chat', 'th-1')
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().draft).toBe('keep this draft')
+    )
+    expect(useAgentComposerStore().errorContext).toBeNull()
+  })
+
+  it('attaches the diagnostic report when the handoff itself opens a new chat', async () => {
+    vi.mocked(useAgentWorkflowChatFollow).mockImplementationOnce((deps) => ({
+      ...useAgentWorkflowChatFollow(deps),
+      followTab: async () => {}
+    }))
+    const other = addBoundTab(otherTab, 'wf-other')
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    await useWorkflowService().openWorkflow(other)
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
+
+    const otherErrorContext = { ...errorContext, workflowPath: otherTab }
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'ready',
+      text: '# ComfyUI Error Report'
+    })
+    useAgentPanelStore().pendingErrorContext = otherErrorContext
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(otherErrorContext)
+    )
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(otherTab)
+    expect(
+      await screen.findByRole('group', {
+        name: 'execution-failed-report.md'
+      })
+    ).toBeInTheDocument()
+  })
+
+  function deferredReport() {
+    let settle: (report: AgentErrorReport) => void = () => {}
+    const promise = new Promise<AgentErrorReport>((done) => {
+      settle = done
+    })
+    const resolve = (text: string) => settle({ status: 'ready', text })
+    return { promise, resolve }
+  }
+
+  const unavailableNotice = () =>
+    screen.queryByText(
+      'The full error report could not be attached. The agent will get the error summary only.'
+    )
+
+  it('tells the user when a needed report could not be attached, and keeps the summary', async () => {
+    respondWithChats([])
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'unavailable'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+    expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    expect(
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await vi.waitFor(() => expect(unavailableNotice()).not.toBeInTheDocument())
+  })
+
+  it('keeps the missing-report notice across a panel remount', async () => {
+    respondWithChats([])
+    const { unmount } = renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'unavailable'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+
+    unmount()
+    renderPanel()
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+  })
+
+  it('says nothing when the summary is all the agent needs', async () => {
+    respondWithChats([])
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'not_needed'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(unavailableNotice()).not.toBeInTheDocument()
+  })
+
+  it.for([
+    {
+      moved: 'the error chip is removed',
+      leave: () => useAgentComposerStore().clearErrorContext()
+    },
+    {
+      moved: 'the draft is sent',
+      leave: () => send('why did this fail?')
+    }
+  ])('drops a delayed report after $moved', async ({ leave }) => {
+    respondWithChats([])
+    renderPanel()
+    const stale = deferredReport()
+    useAgentPanelStore().pendingErrorReport = () => stale.promise
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+
+    await leave()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    stale.resolve('# Stale report')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    ).not.toBeInTheDocument()
+    expect(unavailableNotice()).not.toBeInTheDocument()
+  })
+
+  it('says the report is missing when its upload is refused', async () => {
+    respondWithChats([])
+    respondToFetch('/api/upload/image', () => json(500, {}))
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'ready',
+      text: '# ComfyUI Error Report'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+  })
+
+  it('says the report is missing when only an older same-named report is attached', async () => {
+    respondWithChats([
+      { id: 'th-1', title: 'Current chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    const handOff = () => {
+      useAgentPanelStore().pendingErrorReport = async () => ({
+        status: 'ready',
+        text: '# ComfyUI Error Report'
+      })
+      useAgentPanelStore().pendingErrorContext = {
+        ...errorContext,
+        workflowPath: runningTab
+      }
+    }
+    handOff()
+    const report = () =>
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+
+    respondToFetch('/api/upload/image', () => json(500, {}))
+    handOff()
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+    expect(report()).toBeInTheDocument()
+  })
+
+  it('shows the missing-report notice only beside the error it belongs to', async () => {
+    const running = workflowStore.activeWorkflow!
+    const other = addBoundTab(otherTab, 'wf-other')
+    respondWithChats([
+      { id: 'th-1', title: 'Current chat', workflowId: 'wf-42' },
+      { id: 'th-2', title: 'Other chat', workflowId: 'wf-other' }
+    ])
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'ready',
+      text: '# ComfyUI Error Report'
+    })
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: runningTab
+    }
+    const report = () =>
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+
+    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
+    await vi.waitFor(() =>
+      expect(useAgentChatHistoryStore().activeId).toBe('th-2')
+    )
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'unavailable'
+    })
     useAgentPanelStore().pendingErrorContext = {
       ...errorContext,
       workflowPath: otherTab
     }
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
 
+    await useWorkflowService().openWorkflow(running, { initiator: 'user' })
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+    expect(unavailableNotice()).not.toBeInTheDocument()
+
+    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+  })
+
+  it('attaches a delayed report to the chat that asked for it, not one started later', async () => {
+    respondWithChats([])
+    renderPanel()
+    const stale = deferredReport()
+    useAgentPanelStore().pendingErrorReport = () => stale.promise
+    useAgentPanelStore().pendingErrorContext = errorContext
     await vi.waitFor(() =>
-      expect(useToast().toasts.map((toast) => toast.title)).toContain(
-        'Send or clear your current message first, then ask the agent about these errors.'
-      )
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
     )
-    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
-    expect(useAgentComposerStore().draft).toBe('keep this draft')
-    expect(useAgentComposerStore().errorContext).toBeNull()
+    const report = () =>
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toBeNull()
+    )
+    stale.resolve('# Stale report')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(report()).not.toBeInTheDocument()
+
+    const current = deferredReport()
+    useAgentPanelStore().pendingErrorReport = () => current.promise
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+    expect(report()).not.toBeInTheDocument()
+    current.resolve('# Current report')
+
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
   })
 
   it('does not attach diagnostics from a workflow that is no longer active', async () => {
@@ -474,11 +756,91 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(useAgentComposerStore().errorContext).toBeNull()
   })
 
-  it('keeps an attached chip with its workflow when the user switches tabs before sending', async () => {
+  it('does not attach diagnostics that started with no open workflow once one is open', async () => {
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    await send('add an upscaler')
+
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: null
+    }
+
+    await vi.waitFor(() =>
+      expect(useToast().toasts.map((toast) => toast.title)).toContain(
+        'These errors did not come from the open workflow, so nothing was attached.'
+      )
+    )
+    expect(useAgentComposerStore().errorContext).toBeNull()
+  })
+
+  it('still attaches an in-flight request when a refused one arrives while it waits', async () => {
+    const other = addBoundTab(otherTab, 'wf-other')
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' },
+      { id: 'th-2', title: 'Other chat', workflowId: 'wf-other' }
+    ])
+    respondToFetch('/api/agent/threads/th-2/messages', () =>
+      json(200, liveOtherThread('wf-other'))
+    )
+    renderPanel()
+    await send('add an upscaler')
+
+    await useWorkflowService().openWorkflow(other)
+    const attached = { ...errorContext, workflowPath: otherTab }
+    useAgentPanelStore().pendingErrorContext = attached
+    await nextTick()
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: null
+    }
+
+    await vi.waitFor(() =>
+      expect(useAgentChatHistoryStore().activeId).toBe('th-2')
+    )
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(attached)
+    )
+  })
+
+  it('moves to B with an empty composer and keeps the attached chip on A while A runs', async () => {
+    const running = workflowStore.activeWorkflow!
     const other = addBoundTab(otherTab, 'wf-other')
     respondWithChats([
       { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
     ])
+    const postedToOther: {
+      pathname: string
+      body: { content?: string; workflow_id?: string }
+    }[] = []
+    respondToFetch({ method: 'POST', url: /\/messages/ }, (url, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        content?: string
+        workflow_id?: string
+      }
+      const pathname = new URL(
+        url instanceof Request ? url.url : url,
+        'http://localhost'
+      ).pathname
+      if (
+        body.workflow_id === 'wf-other' &&
+        pathname !== '/api/agent/threads/th-1/messages'
+      ) {
+        postedToOther.push({ pathname, body })
+        return json(202, {
+          thread_id: 'th-other-new',
+          message_id: 'm-other-new',
+          workflow_id: 'wf-other'
+        })
+      }
+      return json(202, {
+        thread_id: 'th-1',
+        message_id: 'm-1',
+        workflow_id: 'wf-42'
+      })
+    })
     renderPanel()
     await send('add an upscaler')
     useAgentPanelStore().pendingErrorContext = {
@@ -489,13 +851,142 @@ describe('AgentPanelRoot Ask agent about errors', () => {
       expect(useAgentComposerStore().errorContext).not.toBeNull()
     )
 
-    await useWorkflowService().openWorkflow(other)
+    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
 
     await vi.waitFor(() =>
-      expect(workflowStore.activeWorkflow?.path).toBe(otherTab)
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(otherTab)
+    )
+    expect(useAgentComposerStore().errorContext).toBeNull()
+    expect(useAgentComposerStore().draft).toBe('')
+
+    await send('fix other workflow')
+    await vi.waitFor(() => expect(postedToOther).toHaveLength(1))
+    expect(postedToOther[0].pathname).toMatch(
+      /^\/api\/agent\/threads\/[^/]+\/messages$/
+    )
+    expect(postedToOther[0].pathname).not.toBe(
+      '/api/agent/threads/th-1/messages'
+    )
+    expect(postedToOther[0].body).toMatchObject({
+      content: 'fix other workflow',
+      workflow_id: 'wf-other'
+    })
+
+    await useWorkflowService().openWorkflow(running, { initiator: 'user' })
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().threadId).toBe('th-1')
     )
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
-    expect(useAgentComposerStore().errorContext).not.toBeNull()
+    expect(useAgentComposerStore().errorContext?.workflowPath).toBe(runningTab)
+  })
+
+  it('PD-01: moves to B with an empty composer when idle, keeps the chip on A, and sends nothing of it to B', async () => {
+    const running = workflowStore.activeWorkflow!
+    const other = addBoundTab(otherTab, 'wf-other')
+    respondWithChats([
+      { id: 'th-1', title: 'Current chat', workflowId: 'wf-42' },
+      { id: 'th-2', title: 'Other chat', workflowId: 'wf-other' }
+    ])
+    const postedToB: unknown[] = []
+    respondToFetch('/api/agent/threads/th-2/messages', (_url, init) => {
+      if (init?.method === 'POST') {
+        postedToB.push(JSON.parse(String(init.body)))
+        return json(202, {
+          thread_id: 'th-2',
+          message_id: 'm-2-new',
+          workflow_id: 'wf-other'
+        })
+      }
+      return json(
+        200,
+        zAgentMessages.parse([
+          userRow('th-2', 'wf-other'),
+          {
+            id: 'm-2',
+            thread_id: 'th-2',
+            seq: 2,
+            role: 'assistant',
+            status: 'complete',
+            turn_id: 'turn-th-2',
+            content: { text: 'done' }
+          }
+        ])
+      )
+    })
+    renderPanel()
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: runningTab
+    }
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).not.toBeNull()
+    )
+
+    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
+    await vi.waitFor(() =>
+      expect(useAgentChatHistoryStore().activeId).toBe('th-2')
+    )
+
+    expect(workflowStore.activeWorkflow?.path).toBe(otherTab)
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(otherTab)
+    expect(useAgentComposerStore().errorContext).toBeNull()
+    expect(useAgentComposerStore().draft).toBe('')
+
+    await send('hello on other')
+    await vi.waitFor(() => expect(postedToB).toHaveLength(1))
+    expect(postedToB[0]).toMatchObject({
+      content: 'hello on other',
+      workflow_id: 'wf-other'
+    })
+
+    await useWorkflowService().openWorkflow(running, { initiator: 'user' })
+    await vi.waitFor(() =>
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
+    )
+    expect(useAgentComposerStore().errorContext?.workflowPath).toBe(runningTab)
+  })
+
+  it('stays on the tab chat it is already on and puts the chip in front of the draft, even while that chat has no workflow target', async () => {
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    await send('add an upscaler')
+    const threadId = useAgentConversationStore().threadId
+    expect(threadId).not.toBeNull()
+    useAgentComposerStore().setText('my notes')
+    useAgentPanelStore().setWorkflowTarget(null)
+    await nextTick()
+
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: runningTab
+    }
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toMatchObject({
+        label: errorContext.label
+      })
+    )
+    expect(useToast().toasts).toHaveLength(0)
+    expect(useAgentConversationStore().threadId).toBe(threadId)
+    expect(useAgentComposerStore().prompt.text).toBe(' my notes')
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
+  })
+
+  it('pre-fills the plural issues ask for several issues', async () => {
+    renderPanel()
+    await nextTick()
+
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      count: 2,
+      entryPoint: 'workflow_issues'
+    }
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().prompt.text).toBe(' Fix these issues.')
+    )
   })
 
   it('starts a new chat on the errored workflow when it has none', async () => {
@@ -558,12 +1049,8 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     const running = workflowStore.activeWorkflow!
     const other = addBoundTab(otherTab, 'wf-other')
     respondWithChats([
-      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' },
-      { id: 'th-2', title: 'Other chat', workflowId: 'wf-other' }
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
     ])
-    respondToFetch('/api/agent/threads/th-2/messages', () =>
-      json(200, liveOtherThread('wf-other'))
-    )
     const releaseFollow = deferFollowOf('wf-other')
     renderPanel()
     await send('add an upscaler')
@@ -695,7 +1182,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
     expect([...useWorkflowTabActivityStore().editingPaths]).toEqual([
       runningTab
     ])
-    expect(useAgentConversationStore().threadId).toBe('th-1')
+    expect(useAgentConversationStore().threadId).toBeNull()
 
     answerOther()
     await vi.waitFor(() =>
@@ -810,6 +1297,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
         runningTab
       ])
 
+      leaveTabSoTheTurnEndsInTheBackground()
       agentSocket.receive('agent_message_done', message)
       await nextTick()
 
@@ -833,6 +1321,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
       useWorkflowTabActivityStore().unseenModifiedPaths.has(runningTab)
     ).toBe(false)
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -857,6 +1346,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
       runningTab
     ])
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -899,6 +1389,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
     await nextTick()
     expect(useWorkflowTabActivityStore().editingPaths.has(otherTab)).toBe(true)
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -986,8 +1477,24 @@ describe('AgentPanelRoot tab activity across chats', () => {
     ])
   })
 
+  it('asks Desktop for the user while a run approval waits, and stops once it is answered', async () => {
+    const setAttentionNeeded = vi.fn<(needed: boolean) => void>()
+    vi.stubGlobal('__comfyDesktop2', { setAttentionNeeded })
+    renderPanel()
+    await send('add an upscaler')
+    emitRunApproval()
+    await nextTick()
+    expect(setAttentionNeeded).toHaveBeenLastCalledWith(true)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Run' }))
+
+    await vi.waitFor(() =>
+      expect(setAttentionNeeded).toHaveBeenLastCalledWith(false)
+    )
+  })
+
   it('marks a host-permission question as needing an answer page-wide until it is answered', async () => {
-    const { unmount } = renderPanel()
+    renderPanel()
     await send('install the video nodes')
 
     emitAskUser()
@@ -1007,8 +1514,112 @@ describe('AgentPanelRoot tab activity across chats', () => {
     emitRunApproval()
     await nextTick()
     expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+  })
+
+  it.for([
+    { kind: 'run approval', emitAsk: emitRunApproval },
+    { kind: 'question', emitAsk: emitAskUser }
+  ])(
+    'keeps the page-wide prefix after the panel closes while a $kind is pending, until it reopens',
+    async ({ emitAsk }) => {
+      const { unmount } = renderPanel()
+      await send('add an upscaler')
+      emitAsk()
+      await nextTick()
+
+      unmount()
+      await nextTick()
+      expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+
+      renderPanel()
+      await vi.waitFor(() => expect(useBrowserTabTitleStore().prefix).toBe(''))
+    }
+  )
+
+  async function holdAfterTwoAsks(): Promise<{
+    start: number
+    setNow: (at: number) => void
+    unmount: () => void
+  }> {
+    const start = Date.now()
+    let now = start
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const { unmount } = renderPanel()
+    await send('add an upscaler')
+    emitRunApproval()
+    await nextTick()
+    now = start + 14 * 60_000
+    emitAskUser()
+    await nextTick()
+    return { start, setNow: (at) => (now = at), unmount }
+  }
+
+  it('times the held prefix from the newest pending ask when the first is answered', async () => {
+    const { start, setNow, unmount } = await holdAfterTwoAsks()
+    agentSocket.receive('agent_ask_resolved', {
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      ask_id: 'm-1:call-1',
+      status: 'answered',
+      selected: ['run']
+    })
+    await nextTick()
+
+    setNow(start + 16 * 60_000)
+    unmount()
+    await nextTick()
+
+    expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+  })
+
+  it('times the held prefix from the newest pending ask when both still wait', async () => {
+    const { start, setNow, unmount } = await holdAfterTwoAsks()
+
+    setNow(start + 16 * 60_000)
+    unmount()
+    await nextTick()
+
+    expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+  })
+
+  it('times the held prefix from when the ask first appeared after its chat is left and reopened', async () => {
+    const start = Date.now()
+    let now = start
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const { unmount } = renderPanel()
+    await send('add an upscaler')
+    emitRunApproval()
+    await nextTick()
+
+    await openChat('Other chat', 'th-2')
+    now = start + 14 * 60_000
+    await openChat('Running chat', 'th-1')
+    expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+
+    now = start + 16 * 60_000
+    unmount()
+    await nextTick()
+
+    expect(useBrowserTabTitleStore().prefix).toBe('')
+  })
+
+  it('clears the page-wide prefix on close when nothing waits for an answer', async () => {
+    const { unmount } = renderPanel()
+    await send('install the video nodes')
+    emitAskUser()
+    await nextTick()
+    agentSocket.receive('agent_ask_resolved', {
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      ask_id: 'm-1:call-2',
+      status: 'answered',
+      selected: ['allow']
+    })
+    await nextTick()
 
     unmount()
+    await nextTick()
+
     expect(useBrowserTabTitleStore().prefix).toBe('')
   })
 
@@ -1060,6 +1671,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
       'workflows/renamed.json'
     ])
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
     await nextTick()
 
@@ -1169,6 +1781,7 @@ describe('AgentPanelRoot tab activity across chats', () => {
     )
     const markModified = vi.spyOn(useWorkflowTabActivityStore(), 'markModified')
 
+    leaveTabSoTheTurnEndsInTheBackground()
     emitDone()
 
     expect(markModified.mock.calls).toEqual([[runningTab]])

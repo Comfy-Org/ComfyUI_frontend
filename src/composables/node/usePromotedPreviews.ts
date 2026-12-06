@@ -10,8 +10,11 @@ import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
 } from '@/stores/previewExposureStore'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { isAudioResult, isVideoResult } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import {
+  isAudioResult,
+  isVideoResult
+} from '@comfyorg/api-client/results/resultItem'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   appendNodeExecutionId,
@@ -27,6 +30,7 @@ type PromotedLivePreview = { type: 'preview'; url: string }
 type PromotedContent = PromotedOutput | PromotedLivePreview
 
 type PromotedPreview = PromotedContent & {
+  name: string
   sourceNodeId: NodeId
   sourceWidgetName: string
 }
@@ -160,6 +164,7 @@ export function usePromotedPreviews(
       return [
         {
           ...content,
+          name: exposure.name,
           sourceNodeId: leaf.sourceNodeId,
           sourceWidgetName: leaf.sourcePreviewName
         }

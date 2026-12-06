@@ -23,7 +23,7 @@ const devLogState = vi.hoisted(() => ({
   recordDevEvent: vi.fn()
 }))
 
-vi.mock(import('./devPanelLog'), () => ({
+vi.mock(import('./crdtLog'), () => ({
   recordDevEvent: devLogState.recordDevEvent
 }))
 
@@ -199,6 +199,7 @@ describe('createOpSender', () => {
   let boundWorkflow: string | null
   let observedSequence: number
   let observedCounter: number | undefined
+  let actor: string
   let sender: ReturnType<typeof createOpSender>
   let settleBatch: (outcome: BatchOutcome) => void
   const unsubscribe = vi.fn(() => {
@@ -234,6 +235,7 @@ describe('createOpSender', () => {
     boundWorkflow = WORKFLOW
     observedSequence = 41
     observedCounter = undefined
+    actor = ACTOR
     settleBatch = (outcome) => settled.push(outcome)
     sender = createOpSender({
       sendOps: (workflowId, tab, ops) => {
@@ -248,7 +250,7 @@ describe('createOpSender', () => {
       },
       workflowId: () => boundWorkflow,
       tab: TAB,
-      actor: () => ACTOR,
+      actor: () => actor,
       baseVersion: () => observedSequence,
       observedCounter: () => observedCounter,
       onBatchSettled: (outcome) => settleBatch(outcome)
@@ -780,6 +782,33 @@ describe('createOpSender', () => {
     ])
     expect(sent).toHaveLength(2)
     expect(sent[1].ops[0].op_id).not.toBe(firstOpId)
+  })
+
+  it('does not send a held batch after the signed-in actor changes', () => {
+    transportUp = false
+    sender.enqueue([addNode(1)])
+    vi.advanceTimersByTime(500 * 6)
+
+    actor = 'human:account-b:tab'
+    transportUp = true
+    sender.retryTransport()
+
+    expect(sent).toHaveLength(0)
+    expect(settled).toEqual([
+      expect.objectContaining({ state: 'undeliverable' })
+    ])
+  })
+
+  it('settles held batches immediately when the identity owner changes', () => {
+    transportUp = false
+    sender.enqueue([addNode(1)])
+
+    sender.abortForIdentityChange()
+
+    expect(sender.pending()).toBe(0)
+    expect(settled).toEqual([
+      expect.objectContaining({ state: 'undeliverable' })
+    ])
   })
 
   it('stamps a new op above the highest counter in the document', () => {
@@ -1963,6 +1992,42 @@ describe('createOpSender', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('abortOps settles only the batches pending at the seal and keeps later ones', () => {
+    sender.suspend()
+    sender.admit([addNode(1)])
+    sender.admit([addNode(2)])
+    const unproven = sender.sealPendingOpIds()
+    expect(unproven.size).toBe(2)
+    sender.enqueue([addNode(3)])
+    expect(sent).toHaveLength(0)
+
+    expect(sender.abortOps(unproven)).toBe(true)
+    expect(sender.abortOps(unproven)).toBe(false)
+
+    expect(settled.map((outcome) => outcome.state)).toEqual(['undeliverable'])
+    expect(
+      settled[0].ops.map((op) => ('node_id' in op ? op.node_id : undefined))
+    ).toEqual([1, 2])
+    expect(sender.pending()).toBe(1)
+
+    sender.resume()
+    expect(sent).toHaveLength(1)
+    expect(sent[0].ops).toEqual([expect.objectContaining({ node_id: 3 })])
+  })
+
+  it('abortOps settles a transmitted batch as unconfirmed and sends the next', () => {
+    sender.enqueue([addNode(1)])
+    const unproven = sender.sealPendingOpIds()
+    sender.enqueue([addNode(2)])
+    expect(sent).toHaveLength(1)
+
+    sender.abortOps(unproven)
+
+    expect(settled.map((outcome) => outcome.state)).toEqual(['unconfirmed'])
+    expect(sent).toHaveLength(2)
+    expect(sent[1].ops).toEqual([expect.objectContaining({ node_id: 2 })])
+  })
+
   it('budgets platform lost-edit reports without skipping settlement events', () => {
     sender.enqueue([addNode(1)])
     sender.enqueue([addNode(2)])
@@ -2356,6 +2421,21 @@ describe('createOpSender', () => {
 
       expect(sent).toHaveLength(2)
       expect(sent[1].ops[0].op_id).toBe(sent[0].ops[0].op_id)
+    })
+
+    it('settles a batch that exhausts its resend budget while suspended', () => {
+      sender.enqueue([addNode(1)])
+      vi.advanceTimersByTime(10_000)
+      expect(sent).toHaveLength(2)
+
+      sender.suspend()
+      vi.advanceTimersByTime(10_000)
+      sender.resume()
+
+      expect(sent).toHaveLength(2)
+      expect(settled.map((outcome) => outcome.state)).toEqual([
+        'unacknowledged'
+      ])
     })
 
     it('detach settles a parked batch undeliverable instead of dropping it', () => {
