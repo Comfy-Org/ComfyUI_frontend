@@ -804,12 +804,10 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0]).toMatchObject({ downloadTotalBytes: 4096 })
     expect(toolParts(message)[0].downloadBytes).toBeUndefined()
 
-    transport.ingest(frame({ download: 'a.safetensors' }))
-    expect(toolParts(message)[0]).toMatchObject({ downloadTotalBytes: 4096 })
-
     transport.ingest(
       frame({ download_bytes: 1024, download_total_bytes: 4096 })
     )
+    transport.ingest(frame({ download: 'a.safetensors' }))
     expect(toolParts(message)[0]).toMatchObject({
       downloadBytes: 1024,
       downloadTotalBytes: 4096
