@@ -9,9 +9,6 @@ const { t } = useI18n()
 
 <template>
   <section :aria-label="t('promptComposition.preview')" class="space-y-3">
-    <p class="text-sm text-muted-foreground">
-      {{ t('promptComposition.previewHelp') }}
-    </p>
     <p
       v-if="preview.status === 'unresolved'"
       role="alert"

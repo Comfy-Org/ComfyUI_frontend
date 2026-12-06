@@ -223,7 +223,7 @@ function onHistoryKey(event: KeyboardEvent) {
     class="@container min-w-0 space-y-4 text-foreground"
     @keydown="onHistoryKey"
   >
-    <p :id="`${id}-help`" class="text-sm text-muted-foreground">
+    <p :id="`${id}-help`" class="sr-only">
       {{ t('promptComposition.insertHelp') }}
     </p>
     <div class="relative">
@@ -316,9 +316,6 @@ function onHistoryKey(event: KeyboardEvent) {
           class="w-full max-w-72"
           @update:model-value="setReferenceFormat"
         />
-        <p class="text-sm text-muted-foreground">
-          {{ t('promptComposition.syntaxHelp') }}
-        </p>
       </div>
     </PropertiesAccordionItem>
     <PropertiesAccordionItem

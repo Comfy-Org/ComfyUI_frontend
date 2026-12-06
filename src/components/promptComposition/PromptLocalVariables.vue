@@ -82,12 +82,6 @@ defineExpose({ focusVariable })
           @click="emit('remove', variable.id)"
           >{{ t('promptComposition.removeVariable') }}</Button
         >
-        <p
-          v-if="referencedIds.includes(variable.id)"
-          class="text-xs text-muted-foreground"
-        >
-          {{ t('promptComposition.removeReferencesFirst') }}
-        </p>
       </div>
       <div class="min-w-0 space-y-2 @md:col-span-2">
         <label :for="`${id}-${variable.id}-value`" class="text-sm">{{
