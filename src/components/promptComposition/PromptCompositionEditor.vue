@@ -129,7 +129,7 @@ function onHistoryKey(event: KeyboardEvent) {
       :readonly="readOnly"
       :aria-label="t('promptComposition.template')"
       :aria-describedby="`${id}-help`"
-      class="min-h-40 resize-y leading-7"
+      class="min-h-40 resize-y rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input font-mono text-(length:--comfy-textarea-font-size) leading-normal focus-visible:ring"
       @update:model-value="updateText"
       @select="rememberSelection"
       @keyup="rememberSelection"

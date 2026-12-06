@@ -46,13 +46,13 @@ defineExpose({ focusVariable })
     <div
       v-for="variable in variables"
       :key="variable.id"
-      class="grid gap-3 rounded-lg border-l-4 p-3 @md:grid-cols-3"
+      class="grid min-w-0 gap-3 rounded-md border border-l-4 border-border p-3 @md:grid-cols-3"
       :style="{
-        borderColor: color,
+        borderLeftColor: color,
         backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`
       }"
     >
-      <div class="space-y-2">
+      <div class="min-w-0 space-y-2">
         <label :for="`${id}-${variable.id}-label`" class="text-sm">{{
           t('promptComposition.variableLabel')
         }}</label>
@@ -60,6 +60,7 @@ defineExpose({ focusVariable })
           :id="`${id}-${variable.id}-label`"
           :model-value="variable.label"
           :readonly="readOnly"
+          class="rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input focus-visible:ring"
           @update:model-value="updateVariable(variable.id, 'label', $event)"
         />
         <Button
@@ -69,7 +70,7 @@ defineExpose({ focusVariable })
           >{{ t('promptComposition.insertAgain') }}</Button
         >
       </div>
-      <div class="space-y-2 @md:col-span-2">
+      <div class="min-w-0 space-y-2 @md:col-span-2">
         <label :for="`${id}-${variable.id}-value`" class="text-sm">{{
           t(
             'promptComposition.values',
@@ -81,7 +82,7 @@ defineExpose({ focusVariable })
           :id="`${id}-${variable.id}-value`"
           :model-value="variable.value"
           :readonly="readOnly"
-          class="min-h-24"
+          class="min-h-24 resize-y rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input font-mono text-(length:--comfy-textarea-font-size) leading-normal focus-visible:ring"
           @update:model-value="updateVariable(variable.id, 'value', $event)"
         />
       </div>
