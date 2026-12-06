@@ -1,24 +1,22 @@
 import type { MessageEnvelope, MessageExposure } from './messageArbiter'
 
-type LifecycleKind =
-  | 'eligible'
-  | 'shown'
-  | 'deferred'
-  | 'suppressed'
-  | 'collision'
-  | 'dismissed'
-  | 'actioned'
-  | 'completed'
-  | 'expired'
-  | 'displaced'
+const BEFORE_SHOWN_KINDS = ['collision', 'deferred', 'suppressed'] as const
 
-const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
+const AFTER_SHOWN_KINDS = [
   'dismissed',
   'actioned',
   'completed',
   'expired',
   'displaced'
-])
+] as const
+
+export type BeforeShownKind = (typeof BEFORE_SHOWN_KINDS)[number]
+
+export type AfterShownKind = (typeof AFTER_SHOWN_KINDS)[number]
+
+type LifecycleKind = 'eligible' | 'shown' | BeforeShownKind | AfterShownKind
+
+const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set(AFTER_SHOWN_KINDS)
 
 function stepAllowed(shown: boolean, kind: LifecycleKind): boolean {
   if (kind === 'shown') return !shown
@@ -62,6 +60,10 @@ export interface AttemptTracker {
     at: number,
     reason?: string
   ) => LifecycleEvent | null
+  canRecord: (
+    attemptId: string,
+    kind: Exclude<LifecycleKind, 'eligible'>
+  ) => boolean
   setIdentity: (identity: MessageIdentity) => void
 }
 
@@ -103,14 +105,31 @@ export function createAttemptTracker(
         shown: false
       }
       attempts.set(attemptId, attempt)
-      return event(attemptId, attempt, 'eligible', at)
+      try {
+        return event(attemptId, attempt, 'eligible', at)
+      } catch (error) {
+        attempts.delete(attemptId)
+        throw error
+      }
     },
     record(attemptId, kind, at, reason) {
       const attempt = attempts.get(attemptId)
       if (!attempt || !stepAllowed(attempt.shown, kind)) return null
-      if (kind === 'shown') attempt.shown = true
-      else attempts.delete(attemptId)
-      return event(attemptId, attempt, kind, at, reason)
+      if (kind !== 'shown') {
+        attempts.delete(attemptId)
+        return event(attemptId, attempt, kind, at, reason)
+      }
+      attempt.shown = true
+      try {
+        return event(attemptId, attempt, kind, at, reason)
+      } catch (error) {
+        attempts.delete(attemptId)
+        throw error
+      }
+    },
+    canRecord(attemptId, kind) {
+      const attempt = attempts.get(attemptId)
+      return attempt !== undefined && stepAllowed(attempt.shown, kind)
     },
     setIdentity(next) {
       who = next
