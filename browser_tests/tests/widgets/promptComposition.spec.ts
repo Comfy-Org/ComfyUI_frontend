@@ -1,0 +1,60 @@
+import { expect } from '@playwright/test'
+
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+
+test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
+  test('edits local variables across the node and expanded editor', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition')
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
+    const dialog = comfyPage.page.getByRole('dialog')
+
+    await test.step('Convert a phrase and undo it as one action', async () => {
+      await prompt.fill('A ceramic cup')
+      await prompt.press('ControlOrMeta+a')
+      await node.getByRole('button', { name: 'Make variable' }).click()
+      await expect(
+        node.getByRole('textbox', { name: 'Subject value' })
+      ).toHaveValue('A ceramic cup')
+      await node.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect(prompt).toHaveValue('A ceramic cup')
+      await expect(
+        node.getByRole('region', { name: 'Local variables' })
+      ).toHaveCount(0)
+      await node.getByRole('button', { name: 'Redo', exact: true }).click()
+      await expect(prompt).toHaveValue('[[variable_1]]')
+    })
+
+    await test.step('Edit in Expand and return to the same node document', async () => {
+      await node.getByRole('button', { name: 'Expand', exact: true }).click()
+      await dialog
+        .getByRole('textbox', { name: 'Subject value' })
+        .fill('A cobalt teapot')
+      await dialog.getByRole('button', { name: 'Resolved text' }).click()
+      await expect(
+        dialog
+          .getByRole('region', { name: 'Resolved text' })
+          .getByText('A cobalt teapot', { exact: true })
+      ).toBeVisible()
+      await dialog.getByRole('button', { name: 'Close editor' }).click()
+      await expect(
+        node.getByRole('textbox', { name: 'Subject value' })
+      ).toHaveValue('A cobalt teapot')
+    })
+
+    await test.step('Reload the workflow with its local values intact', async () => {
+      const workflow = await comfyPage.page.evaluate(() =>
+        window.app!.graph.serialize()
+      )
+      await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
+      await expect(prompt).toHaveValue('[[variable_1]]')
+      await expect(
+        node.getByRole('textbox', { name: 'Subject value' })
+      ).toHaveValue('A cobalt teapot')
+    })
+  })
+})

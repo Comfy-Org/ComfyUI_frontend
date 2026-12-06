@@ -6,7 +6,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
-import { getSlotColor } from '../../src/constants/slotColors'
+import { getSlotColor } from '@/constants/slotColors'
 import type { PromptVariableSample } from './promptComposition'
 
 const variables = defineModel<PromptVariableSample[]>({ required: true })

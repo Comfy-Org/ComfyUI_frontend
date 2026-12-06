@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { useRefHistory } from '@vueuse/core'
 import { expect, within } from 'storybook/test'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
-import PromptCompositionEditor from './PromptCompositionEditor.vue'
+import PromptCompositionEditor from '../../src/components/promptComposition/PromptCompositionEditor.vue'
 
 const meta: Meta<typeof PromptCompositionEditor> = {
   title: 'Components/Input/PromptCompositionEditor',
@@ -27,6 +27,16 @@ const meta: Meta<typeof PromptCompositionEditor> = {
         }))
       })
       const history = useRefHistory(draft, { deep: true, capacity: 50 })
+      watch(
+        () => args.modelValue,
+        (value) => {
+          draft.value = {
+            text: value.text,
+            variables: value.variables.map((variable) => ({ ...variable }))
+          }
+        },
+        { deep: true }
+      )
       return { args, draft, ...history }
     },
     template: `

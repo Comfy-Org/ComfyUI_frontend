@@ -4688,6 +4688,8 @@
     "title": "{widget} · {node}"
   },
   "promptComposition": {
+    "invalidDocument": "Invalid prompt document. Repair the JSON below to continue editing; the original data has been preserved.",
+    "document": "Prompt document JSON",
     "title": "Edit prompt",
     "expand": "Expand",
     "close": "Close editor",

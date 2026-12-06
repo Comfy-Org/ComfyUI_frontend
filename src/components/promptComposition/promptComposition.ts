@@ -1,12 +1,48 @@
+import { z } from 'zod'
+
 export interface PromptVariableSample {
   id: string
   label: string
   value: string
 }
 
+const documentSchema = z.object({
+  text: z.string(),
+  variables: z
+    .array(
+      z.object({
+        id: z
+          .string()
+          .min(1)
+          .refine((id) => !/[[\]\n]/.test(id)),
+        label: z.string(),
+        value: z.string()
+      })
+    )
+    .refine(
+      (variables) =>
+        new Set(variables.map(({ id }) => id)).size === variables.length
+    )
+})
+
+export type PromptCompositionDocument = z.infer<typeof documentSchema>
+
+export function parsePromptComposition(
+  value: string
+): PromptCompositionDocument | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    return undefined
+  }
+  const result = documentSchema.safeParse(parsed)
+  return result.success ? result.data : undefined
+}
+
 type PromptReferenceType = 'STRING' | 'IMAGE' | 'VIDEO' | 'AUDIO'
 
-export function promptReferences(text: string, mediaSyntax: boolean) {
+export function promptReferences(text: string, { mediaSyntax = false } = {}) {
   const pattern = /\[\[([^[\]\n]+)\]\]|<(Picture|Video|Audio) [1-9]\d*>/g
   return [...text.matchAll(pattern)]
     .flatMap((match) => {
@@ -31,7 +67,7 @@ export function previewPromptSamples(
   variables: readonly PromptVariableSample[]
 ) {
   const byId = new Map(variables.map((variable) => [variable.id, variable]))
-  const missing = promptReferences(text, false)
+  const missing = promptReferences(text)
     .map((reference) => reference.variableId)
     .filter((id) => !byId.has(id))
   if (missing.length)

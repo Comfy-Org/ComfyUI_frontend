@@ -14,9 +14,9 @@ import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
-import PromptCompositionEditor from './PromptCompositionEditor.vue'
-import type { PromptVariableSample } from './promptComposition'
-import { previewPromptSamples } from './promptComposition'
+import PromptCompositionEditor from '../../src/components/promptComposition/PromptCompositionEditor.vue'
+import type { PromptVariableSample } from '../../src/components/promptComposition/promptComposition'
+import { previewPromptSamples } from '../../src/components/promptComposition/promptComposition'
 
 const {
   initialText,

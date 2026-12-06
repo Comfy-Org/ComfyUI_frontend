@@ -74,7 +74,7 @@ async function makeVariable() {
   const { start, end } = selection.value
   const usedIds = new Set([
     ...draft.value.variables.map((variable) => variable.id),
-    ...promptReferences(draft.value.text, false).map(
+    ...promptReferences(draft.value.text).map(
       (reference) => reference.variableId
     )
   ])
@@ -94,8 +94,8 @@ async function makeVariable() {
       }
     ]
   }
-  selection.value = { start: start + token.length, end: start + token.length }
   await nextTick()
+  selection.value = { start: start + token.length, end: start + token.length }
   variableEditor.value?.focusVariable(variableId)
 }
 
@@ -129,7 +129,7 @@ function onHistoryKey(event: KeyboardEvent) {
       :readonly="readOnly"
       :aria-label="t('promptComposition.template')"
       :aria-describedby="`${id}-help`"
-      class="min-h-40 w-full resize-y leading-7"
+      class="min-h-40 resize-y leading-7"
       @update:model-value="updateText"
       @select="rememberSelection"
       @keyup="rememberSelection"

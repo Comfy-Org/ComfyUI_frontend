@@ -51,6 +51,7 @@ describe(ownsNodeHistory, () => {
     { type: 'imagecrop', owns: true },
     { type: 'lightinfo', owns: true },
     { type: 'painter', owns: true },
+    { type: 'promptcomposition', owns: true },
     { type: 'range', owns: true },
     { type: 'videoedit', owns: true },
     { type: 'number', owns: false },

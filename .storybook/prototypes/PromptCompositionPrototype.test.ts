@@ -56,6 +56,11 @@ describe('progressive prompt editor', () => {
     expect(dialog.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
       'cup'
     )
+    expect(
+      dialog.queryByRole('button', { name: /variable_1/ })
+    ).not.toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Insert again' }))
+    expect(editor).toHaveValue('[[variable_2]][[variable_2]] [[variable_1]]')
   })
 
   it('reveals local controls after selection conversion and undoes it as one edit', async () => {
@@ -107,7 +112,10 @@ describe('progressive prompt editor', () => {
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const dialog = within(screen.getByRole('dialog'))
     expect(dialog.queryByText('Image syntax')).not.toBeInTheDocument()
-    await user.click(dialog.getByText('Syntax options'))
+    const syntax = dialog.getByRole('button', { name: 'Syntax options' })
+    expect(syntax).toHaveAttribute('aria-expanded', 'false')
+    await user.click(syntax)
+    expect(syntax).toHaveAttribute('aria-expanded', 'true')
     await user.click(dialog.getByRole('checkbox'))
     expect(dialog.getByText('Image syntax')).toBeVisible()
     expect(dialog.getByText('Video syntax')).toBeVisible()

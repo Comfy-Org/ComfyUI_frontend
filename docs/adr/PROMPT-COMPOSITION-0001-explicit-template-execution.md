@@ -20,13 +20,17 @@ Variable identity is separate from its display label. A workflow embeds the valu
 
 Keep autocomplete, literal snippet insertion, hints, and token counts in the existing widget augmentation work. Model-specific guidance needs an explicit capability contract from the node or backend. Unknown or ambiguous consumers remain plain text or require a manual profile. A syntax token alone is not a media binding.
 
-The isolated Storybook prototype studies insertion, labels, list pairing, errors, and sample output. Its temporary double-bracket notation is not a storage or extension API contract. It has no graph, persistence, library, or execution integration. Production design must choose a versioned representation with literal escaping before it can interpret user text.
+The experiment uses a dedicated DevTools Python node with local scalar variables only. It stores the text and variable records together as a JSON string in the existing widget-value store. Python resolves references once and emits a normal STRING, so API callers execute the same document without browser-side lowering. Missing references fail execution; empty values remain valid. Wired variable inputs and batch variation are deferred.
+
+One reusable editor serves the Vue node, its expanded dialog, and standalone hosts. The node adapter uses shared widget history; the editor owns only transient selection and disclosure state. No entity class gains prompt-composition state. The DevTools node is also an output node so the resolver can be tested without loading a model.
+
+The temporary double-bracket notation and unversioned document are experimental, not a public extension contract. Production design must choose a versioned representation with literal escaping. The current widget requires the Vue node renderer; classic rendering and collaboration are not validated.
 
 ## Consequences
 
 An extra node and explicit wiring make execution dependencies visible and allow the same evaluation through the UI and headless API. Frontend-only samples cannot predict unresolved upstream values. The UI must distinguish sample, stale, and authoritative executed output.
 
-The backend implementation must settle list interoperability, bounds, seed precision, and deterministic sampling before production integration. Repeated variable occurrences must use one choice per output. Hold-last and cycle are separate policies; all-combinations expansion is outside the initial scope.
+Any later variation support must settle list interoperability, bounds, seed precision, and deterministic sampling separately. Repeated variable occurrences must use one choice per output. Hold-last and cycle are separate policies; all-combinations expansion is outside the initial scope.
 
 Media inserted through drag-and-drop must create the same durable graph binding as wired media. Renaming or reordering inputs cannot silently change which asset a reference names. Upload errors leave the graph unchanged. Clipboard, undo, IME, collaboration, and read-only behavior need real-app verification across supported editors before release.
 
