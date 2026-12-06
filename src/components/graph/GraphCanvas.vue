@@ -214,6 +214,7 @@ import { ChangeTracker } from '@/scripts/changeTracker'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { DEFAULT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { useThemeService } from '@/platform/theme/themeService'
 import { useNewUserService } from '@/services/useNewUserService'
 import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
@@ -452,12 +453,17 @@ watch(
   }
 )
 
+let paletteIdRenderedAsDefault: string | undefined
 watch(
   [() => canvasStore.canvas, () => settingStore.get('Comfy.ColorPalette')],
   async ([canvas, currentPaletteId]) => {
     if (!canvas) return
 
-    await themeService.setActiveTheme(currentPaletteId)
+    const isKnown = Object.hasOwn(themeStore.presetsLookup, currentPaletteId)
+    paletteIdRenderedAsDefault = isKnown ? undefined : currentPaletteId
+    await themeService.setActiveTheme(
+      isKnown ? currentPaletteId : DEFAULT_THEME_PRESET.id
+    )
   }
 )
 
@@ -477,6 +483,10 @@ watch(
 watch(
   () => themeStore.activePresetId,
   async (newValue) => {
+    const renderedDefaultForStoredId =
+      newValue === DEFAULT_THEME_PRESET.id &&
+      settingStore.get('Comfy.ColorPalette') === paletteIdRenderedAsDefault
+    if (renderedDefaultForStoredId) return
     await settingStore.set('Comfy.ColorPalette', newValue)
   }
 )
