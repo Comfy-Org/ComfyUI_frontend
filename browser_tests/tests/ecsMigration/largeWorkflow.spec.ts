@@ -53,7 +53,7 @@ test.describe(
         })
       })
 
-      await test.step('pans and zooms the loaded graph', async () => {
+      await test.step('pans the loaded graph', async () => {
         const initialOffset = await comfyPage.canvasOps.getOffset()
         await comfyMouse.middleDragFromCenter(comfyPage.canvas, {
           x: 120,
@@ -62,7 +62,9 @@ test.describe(
         await expect
           .poll(() => comfyPage.canvasOps.getOffset())
           .not.toEqual(initialOffset)
+      })
 
+      await test.step('zooms the loaded graph', async () => {
         const initialScale = await comfyPage.canvasOps.getScale()
         await comfyPage.canvas.hover()
         await comfyPage.page.mouse.wheel(0, -100)
