@@ -164,25 +164,44 @@ describe('LGraph Serialisation', () => {
     )
   })
 
-  test('reports the same node mismatch independently across roots and subgraphs', ({
-    expect
-  }) => {
-    const rootGraph = new LGraph()
-    const first = createTestSubgraph({ rootGraph })
-    const sibling = createTestSubgraph({ rootGraph })
-    const otherRoot = createTestSubgraph({
-      rootGraph: new LGraph(),
-      id: first.id
-    })
-    for (const graph of [first, sibling, otherRoot]) {
-      const detached = new LGraphNode('Detached')
-      detached.id = toNodeId(99)
-      graph._nodes.push(detached)
-      graph.asSerialisable()
+  test.for([
+    {
+      scope: 'owning graph',
+      createPair: () => {
+        const rootGraph = new LGraph()
+        return [
+          createTestSubgraph({ rootGraph }),
+          createTestSubgraph({ rootGraph })
+        ] as const
+      }
+    },
+    {
+      scope: 'root graph',
+      createPair: () => {
+        const first = createTestSubgraph({ rootGraph: new LGraph() })
+        return [
+          first,
+          createTestSubgraph({ rootGraph: new LGraph(), id: first.id })
+        ] as const
+      }
     }
+  ])(
+    'reports the same node mismatch independently across $scope',
+    ({ createPair }, { expect }) => {
+      const [first, second] = createPair()
+      const firstDetached = new LGraphNode('Detached')
+      firstDetached.id = toNodeId(99)
+      first._nodes.push(firstDetached)
+      first.asSerialisable()
 
-    expect(mockReportError).toHaveBeenCalledTimes(3)
-  })
+      const secondDetached = new LGraphNode('Detached')
+      secondDetached.id = toNodeId(99)
+      second._nodes.push(secondDetached)
+      second.asSerialisable()
+
+      expect(mockReportError).toHaveBeenCalledTimes(2)
+    }
+  )
 
   test('reports a different mismatch kind for the same graph and node', ({
     expect
