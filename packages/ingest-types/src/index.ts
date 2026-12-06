@@ -1690,6 +1690,7 @@ export type {
   PreviewSubscribeResponses,
   PreviousPlan,
   Project,
+  ProjectCapabilities,
   ProjectId,
   ProjectMember,
   ProjectMemberCandidate,

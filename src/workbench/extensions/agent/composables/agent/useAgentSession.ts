@@ -8,6 +8,7 @@ import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -1920,15 +1921,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  async function prepareWorkflow(clientMessageId?: string): Promise<boolean> {
-    if (!workflow?.prepare) return false
+  async function prepareWorkflow(
+    clientMessageId?: string
+  ): Promise<'settled' | 'timed-out'> {
+    if (!workflow?.prepare) return 'settled'
     return await Promise.race([
-      workflow
-        .prepare(clientMessageId)
-        .then((complete) => complete === true)
-        .catch(() => false),
-      new Promise<false>((resolve) =>
-        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      workflow.prepare(clientMessageId).then(
+        () => 'settled' as const,
+        () => 'settled' as const
+      ),
+      new Promise<'timed-out'>((resolve) =>
+        setTimeout(() => resolve('timed-out'), PREPARE_TIMEOUT_MS)
       )
     ])
   }
@@ -3191,7 +3194,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      await prepareWorkflow(clientMessageId)
+      const preparation = await prepareWorkflow(clientMessageId)
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext
@@ -3211,6 +3214,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       )
         return false
+      if (
+        isCloud &&
+        preparation === 'timed-out' &&
+        wfContext?.canMint === false &&
+        wfContext.id === undefined
+      ) {
+        trackSendRefused('target_unavailable', clientMessageId, origin)
+        recordFailedPendingSend(sendId, origin, {
+          kind: 'request',
+          message: i18n.global.t('agent.savedWorkflowNotReadyForSend')
+        })
+        return false
+      }
       sentContext = wfContext
       const input = buildPostInput(
         threadAtSend,
