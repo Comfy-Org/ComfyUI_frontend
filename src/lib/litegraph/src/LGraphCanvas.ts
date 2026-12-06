@@ -6,6 +6,7 @@ import type {
   InsertOptions as IPasteFromClipboardOptions,
   InsertResult as ClipboardPasteResult
 } from '@/core/graph/clipboard/graphTransfer'
+import { syncCanvasBackdrop } from '@/lib/litegraph/src/canvas/cssBackdrop'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import type {
   ContextMenu,
@@ -1221,6 +1222,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
   liveSelection: boolean = false
+
+  /** If true, the clear colour and grid are the canvas element's CSS background instead of being filled every frame. */
+  cssBackdrop: boolean = false
 
   getMenuOptions?(): IContextMenuValue<string>[]
   getExtraMenuOptions?(
@@ -5573,13 +5577,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this.dirty_bgcanvas = false
 
+    const cssBackdrop = syncCanvasBackdrop(this, {
+      enabled: this.cssBackdrop
+    })
     drawGraphBackground(
       this,
       ctx,
       this.dpr,
       this.viewport,
       nodesInFrameOrder,
-      nodesGraph
+      nodesGraph,
+      { cssBackdrop }
     )
 
     if (redrawFrontCanvas) this.dirty_canvas = true
