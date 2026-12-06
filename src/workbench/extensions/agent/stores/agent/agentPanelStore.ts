@@ -42,11 +42,10 @@ const FUNDS_RECHECK_TIMEOUT_MS = 10_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
 const OPEN_SOURCE_STORAGE_KEY = 'Comfy.AgentPanel.openSource'
-const AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES = [
-  '',
-  'activation',
-  'automatic_consent'
-]
+const USER_OPEN_SOURCES = new Set<string>([
+  'topbar_button',
+  'cloud_button'
+] satisfies AgentPanelOpenedMetadata['source'][])
 
 interface AgentOnboardingPolicy {
   startup: 'activationVisits' | 'lockedUntilConsent'
@@ -127,7 +126,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   if (
     isOpen.value &&
     isLocalDesktopApp() &&
-    AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES.includes(openSource.value)
+    !USER_OPEN_SOURCES.has(openSource.value)
   )
     isOpen.value = false
   /** Whether the panel has ever been shown to this user, on any visit. */
