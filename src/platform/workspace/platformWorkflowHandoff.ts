@@ -1,5 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { isPlainObject } from 'es-toolkit'
+import { isEqual, isPlainObject } from 'es-toolkit'
 
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
@@ -81,28 +81,32 @@ function holdsLongString(value: unknown): boolean {
   return false
 }
 
-function dropLongNamedCopies(nodes: unknown): void {
-  if (!Array.isArray(nodes)) return
-  for (const node of nodes) {
-    if (
-      isPlainObject(node) &&
-      'widgets_values' in node &&
-      holdsLongString(node.widgets_values_named)
-    )
-      delete node.widgets_values_named
-  }
+function namedCopyRepeatsPositions(node: Record<string, unknown>): boolean {
+  const named = node.widgets_values_named
+  const positional = node.widgets_values
+  if (!isPlainObject(named) || !Array.isArray(positional)) return false
+  const longValues = Object.values(named).filter(holdsLongString)
+  return (
+    longValues.length > 0 &&
+    longValues.every((value) => positional.some((held) => isEqual(held, value)))
+  )
 }
 
-function withoutLongNamedCopies(workflow: unknown): unknown {
-  if (!isPlainObject(workflow)) return workflow
-  dropLongNamedCopies(workflow.nodes)
-  const subgraphs = isPlainObject(workflow.definitions)
-    ? workflow.definitions.subgraphs
+function dropLongNamedCopies(nodes: unknown): void {
+  if (!Array.isArray(nodes)) return
+  for (const node of nodes)
+    if (isPlainObject(node) && namedCopyRepeatsPositions(node))
+      delete node.widgets_values_named
+}
+
+function withoutLongNamedCopies(graph: unknown): unknown {
+  if (!isPlainObject(graph)) return graph
+  dropLongNamedCopies(graph.nodes)
+  const subgraphs = isPlainObject(graph.definitions)
+    ? graph.definitions.subgraphs
     : undefined
-  if (Array.isArray(subgraphs))
-    for (const subgraph of subgraphs)
-      if (isPlainObject(subgraph)) dropLongNamedCopies(subgraph.nodes)
-  return workflow
+  if (Array.isArray(subgraphs)) subgraphs.forEach(withoutLongNamedCopies)
+  return graph
 }
 
 export function captureOpenWorkflow(): HandedWorkflow | null {

@@ -229,8 +229,32 @@ describe('openPlatformWithWorkflow', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('hands over a long widget text once, by position, and keeps the short named values the builder reads model inputs from', () => {
-    const note = 'padding. '.repeat(200)
+  function handOver(saved: SavedWorkflow): unknown {
+    openWorkflow(undefined, saved)
+    const { wizard, postMessage } = openedWindow()
+    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+    openPlatformWithWorkflow('custom-deployment-card')
+    const nonce = WIZARD_URL.exec(String(open.mock.calls[0][0]))?.[1]
+    receive({ ...READY, nonce }, wizard)
+    return postMessage.mock.calls[0][0].workflow
+  }
+
+  const note = 'padding. '.repeat(200)
+
+  function noteNode(id: number) {
+    return {
+      id,
+      type: 'Note',
+      widgets_values: [note],
+      widgets_values_named: { text: note }
+    }
+  }
+
+  function positionalOnly(id: number) {
+    return { id, type: 'Note', widgets_values: [note] }
+  }
+
+  it('hands over a long widget text once, by position, at every subgraph depth, and keeps the short named values the builder reads model inputs from', () => {
     const loader = {
       id: 2,
       type: 'LoraLoader',
@@ -241,48 +265,49 @@ describe('openPlatformWithWorkflow', () => {
         strength_clip: 1
       }
     }
-    openWorkflow(undefined, {
-      nodes: [
-        {
-          id: 1,
-          type: 'Note',
-          widgets_values: [note],
-          widgets_values_named: { text: note }
-        },
-        loader
-      ],
+    const listPrompt = {
+      id: 3,
+      type: 'CLIPTextEncode',
+      widgets_values: [[note]],
+      widgets_values_named: { text: [note] }
+    }
+
+    const handed = handOver({
+      nodes: [noteNode(1), loader],
+      definitions: {
+        subgraphs: [
+          {
+            nodes: [listPrompt],
+            definitions: { subgraphs: [{ nodes: [noteNode(4)] }] }
+          }
+        ]
+      }
+    })
+
+    expect(handed).toEqual({
+      nodes: [positionalOnly(1), loader],
       definitions: {
         subgraphs: [
           {
             nodes: [
-              {
-                id: 3,
-                type: 'CLIPTextEncode',
-                widgets_values: [[note]],
-                widgets_values_named: { text: [note] }
-              }
-            ]
+              { id: 3, type: 'CLIPTextEncode', widgets_values: [[note]] }
+            ],
+            definitions: { subgraphs: [{ nodes: [positionalOnly(4)] }] }
           }
         ]
       }
     })
-    const { wizard, postMessage } = openedWindow()
-    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+  })
 
-    openPlatformWithWorkflow('custom-deployment-card')
-    const nonce = WIZARD_URL.exec(String(open.mock.calls[0][0]))?.[1]
-    receive({ ...READY, nonce }, wizard)
+  it('keeps the named copy of a long text the positional values do not hold', () => {
+    const rewritten = {
+      id: 1,
+      type: 'Note',
+      widgets_values: [],
+      widgets_values_named: { text: note }
+    }
 
-    expect(postMessage.mock.calls[0][0].workflow).toEqual({
-      nodes: [{ id: 1, type: 'Note', widgets_values: [note] }, loader],
-      definitions: {
-        subgraphs: [
-          {
-            nodes: [{ id: 3, type: 'CLIPTextEncode', widgets_values: [[note]] }]
-          }
-        ]
-      }
-    })
+    expect(handOver({ nodes: [rewritten] })).toEqual({ nodes: [rewritten] })
   })
 
   it('makes a new nonce for each click', () => {
