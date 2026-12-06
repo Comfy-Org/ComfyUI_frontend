@@ -13,6 +13,10 @@ import { nextTick } from 'vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
+import {
+  clearPendingSignInAccept,
+  writePendingSignInAccept
+} from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -753,6 +757,52 @@ describe('agentPanelStore restore after an automatic open', () => {
         errorType: 'desktop_host_probe_failure'
       })
     )
+  })
+
+  it.for([
+    { host: 'plain web' },
+    { host: 'a remote build in Desktop', bridge: { isRemote: () => true } },
+    {
+      host: 'a remote build flagged the legacy way',
+      isDesktop: true,
+      legacyRemote: true
+    },
+    { host: 'Cloud in Desktop', bridge: {}, isCloud: true }
+  ])(
+    'an automatic open on $host is restored',
+    ({ bridge, isDesktop = false, isCloud = false, legacyRemote = false }) => {
+      if (bridge) vi.stubGlobal('__comfyDesktop2', bridge)
+      if (legacyRemote) vi.stubGlobal('__comfyDesktop2Remote', true)
+      distribution.isDesktop = isDesktop
+      distribution.isCloud = isCloud
+      localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+      localStorage.setItem('Comfy.AgentPanel.openSource', 'activation')
+
+      expect(useAgentPanelStore().isOpen).toBe(true)
+    }
+  )
+
+  it('keeps an automatic open across the reload of a pending sign-in', () => {
+    onTestFinished(clearPendingSignInAccept)
+    vi.stubGlobal('__comfyDesktop2', {})
+    writePendingSignInAccept({ draft: 'Keep this draft' })
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    localStorage.setItem('Comfy.AgentPanel.openSource', 'automatic_consent')
+
+    expect(useAgentPanelStore().isOpen).toBe(true)
+  })
+
+  it('does not probe the Desktop host for a panel the user opened', () => {
+    vi.stubGlobal('__comfyDesktop2', {
+      isRemote: () => {
+        throw new Error('boom')
+      }
+    })
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    localStorage.setItem('Comfy.AgentPanel.openSource', 'topbar_button')
+
+    expect(useAgentPanelStore().isOpen).toBe(true)
+    expect(reportError).not.toHaveBeenCalled()
   })
 })
 

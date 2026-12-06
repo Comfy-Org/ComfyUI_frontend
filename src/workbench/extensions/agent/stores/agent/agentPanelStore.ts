@@ -24,6 +24,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { isLocalDesktopHost } from '@/utils/envUtil'
+import { hasPendingSignInAccept } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 
 import type {
@@ -112,7 +113,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     isOpen.value &&
     !isCloud &&
     (openSource.value === '' || AUTOMATIC_OPEN_SOURCES.has(openSource.value)) &&
-    probeLocalDesktopHost()
+    probeLocalDesktopHost() &&
+    !hasPendingSignInAccept()
   )
     isOpen.value = false
   /** Whether the panel has ever been shown to this user, on any visit. */
