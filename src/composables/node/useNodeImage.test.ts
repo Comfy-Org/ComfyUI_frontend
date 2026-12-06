@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  MEDIA_LOAD_TIMEOUT,
   useNodeImage,
   useNodeVideo,
   videoFailureMessageKey
@@ -141,7 +142,7 @@ describe('canvas node media failure telemetry', () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
       '/api/view?filename=slow.png&type=output'
     ])
-    stubImages()
+    const created = stubImages()
     const node = createDOMWidgetNode({
       size: [400, 400],
       graph: new LGraph()
@@ -149,7 +150,12 @@ describe('canvas node media failure telemetry', () => {
 
     const { showPreview } = useNodeImage(node)
     showPreview()
-    await vi.runAllTimersAsync()
+    await vi.advanceTimersByTimeAsync(MEDIA_LOAD_TIMEOUT)
+    expect(created).toHaveLength(2)
+    expect(created[0].hasAttribute('src')).toBe(false)
+    expect(created[0].onload).toBeNull()
+    await vi.advanceTimersByTimeAsync(MEDIA_LOAD_TIMEOUT)
+    expect(created[1].hasAttribute('src')).toBe(false)
 
     expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledWith(
       expect.objectContaining({ source: 'canvas_node_image', timed_out: true })
@@ -172,6 +178,62 @@ describe('canvas node media failure telemetry', () => {
     created[0].onload?.(new Event('load'))
     await flush()
 
+    expect(created[0].onload).toBeNull()
+    expect(created[0].onerror).toBeNull()
+    expect(node.imgs).toEqual([created[0]])
+    expect(useTelemetry()?.trackImageLoadFailed).not.toHaveBeenCalled()
+  })
+
+  it.for([{ loaded: false }, { loaded: true }])(
+    'cancels the older load before a newer preview can publish (loaded=$loaded)',
+    async ({ loaded }) => {
+      const getUrls = vi.mocked(useNodeOutputStore().getNodeImageUrls)
+      const created = stubImages()
+      const node = createDOMWidgetNode({ graph: new LGraph() })
+      const callback = vi.fn()
+      getUrls.mockReturnValue(['/api/view?filename=old.png'])
+      useNodeImage(node, callback).showPreview()
+
+      if (loaded) created[0].dispatchEvent(new Event('load'))
+      getUrls.mockReturnValue(['/api/view?filename=current.png'])
+      useNodeImage(node, callback).showPreview()
+      expect(created[0].onload).toBeNull()
+      created[1].dispatchEvent(new Event('load'))
+      await flush()
+      expect(created[0].hasAttribute('src')).toBe(false)
+      created[0].dispatchEvent(new Event('load'))
+      await vi.runAllTimersAsync()
+
+      expect(node.imgs).toEqual([created[1]])
+      expect(callback).toHaveBeenCalledTimes(1)
+      expect(created).toHaveLength(2)
+      expect(useTelemetry()?.trackImageLoadFailed).not.toHaveBeenCalled()
+    }
+  )
+
+  it('cancels on node removal while preserving the previous preview reference', async () => {
+    vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
+      '/api/view?filename=pending.png',
+      '/api/view?filename=already-loaded.png'
+    ])
+    const graph = new LGraph()
+    const previous = document.createElement('img')
+    previous.src = '/api/view?filename=previous.png'
+    const node = createDOMWidgetNode({ graph, imgs: [previous] })
+    const created = stubImages()
+    const callback = vi.fn()
+    useNodeImage(node, callback).showPreview({ block: true })
+    created[1].dispatchEvent(new Event('load'))
+    await flush()
+
+    graph.remove(node)
+    expect(created[0].hasAttribute('src')).toBe(false)
+    await vi.runAllTimersAsync()
+    expect(created[1].hasAttribute('src')).toBe(false)
+    expect(node.imgs).toEqual([previous])
+    expect(previous.hasAttribute('src')).toBe(true)
+    expect(node.isLoading).toBe(false)
+    expect(callback).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackImageLoadFailed).not.toHaveBeenCalled()
   })
 })
