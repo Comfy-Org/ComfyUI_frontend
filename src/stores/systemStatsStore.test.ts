@@ -158,7 +158,7 @@ describe('useSystemStatsStore', () => {
         mockData.isDesktop = true
       })
 
-      it('should return "desktop-windows" for Windows desktop', () => {
+      it('should return "desktop-win" for Windows desktop', () => {
         store.systemStats = {
           system: {
             os: 'Windows 11',
@@ -173,7 +173,25 @@ describe('useSystemStatsStore', () => {
           devices: []
         }
 
-        expect(store.getFormFactor()).toBe('desktop-windows')
+        expect(store.getFormFactor()).toBe('desktop-win')
+      })
+
+      it('should return "desktop-win" for the os that ComfyUI reports on Windows', () => {
+        store.systemStats = {
+          system: {
+            os: 'win32',
+            python_version: '3.10.0',
+            embedded_python: false,
+            comfyui_version: '1.0.0',
+            pytorch_version: '2.0.0',
+            argv: [],
+            ram_total: 16000000000,
+            ram_free: 8000000000
+          },
+          devices: []
+        }
+
+        expect(store.getFormFactor()).toBe('desktop-win')
       })
 
       it('should return "desktop-mac" for macOS desktop', () => {
@@ -212,10 +230,28 @@ describe('useSystemStatsStore', () => {
         expect(store.getFormFactor()).toBe('desktop-mac')
       })
 
-      it('should return "other" for unknown desktop OS', () => {
+      it('should return "desktop-linux" for Linux desktop', () => {
         store.systemStats = {
           system: {
             os: 'Linux',
+            python_version: '3.10.0',
+            embedded_python: false,
+            comfyui_version: '1.0.0',
+            pytorch_version: '2.0.0',
+            argv: [],
+            ram_total: 16000000000,
+            ram_free: 8000000000
+          },
+          devices: []
+        }
+
+        expect(store.getFormFactor()).toBe('desktop-linux')
+      })
+
+      it('should return "other" for unknown desktop OS', () => {
+        store.systemStats = {
+          system: {
+            os: 'FreeBSD',
             python_version: '3.10.0',
             embedded_python: false,
             comfyui_version: '1.0.0',
@@ -252,6 +288,42 @@ describe('useSystemStatsStore', () => {
         }
 
         expect(store.getFormFactor()).toBe('git-windows')
+      })
+
+      it('should return "git-windows" for the os that ComfyUI reports on Windows', () => {
+        store.systemStats = {
+          system: {
+            os: 'win32',
+            python_version: '3.10.0',
+            embedded_python: false,
+            comfyui_version: '1.0.0',
+            pytorch_version: '2.0.0',
+            argv: [],
+            ram_total: 16000000000,
+            ram_free: 8000000000
+          },
+          devices: []
+        }
+
+        expect(store.getFormFactor()).toBe('git-windows')
+      })
+
+      it('should return "git-mac" for the os that ComfyUI reports on macOS', () => {
+        store.systemStats = {
+          system: {
+            os: 'darwin',
+            python_version: '3.10.0',
+            embedded_python: false,
+            comfyui_version: '1.0.0',
+            pytorch_version: '2.0.0',
+            argv: [],
+            ram_total: 16000000000,
+            ram_free: 8000000000
+          },
+          devices: []
+        }
+
+        expect(store.getFormFactor()).toBe('git-mac')
       })
 
       it('should return "git-mac" for macOS git', () => {
@@ -307,6 +379,40 @@ describe('useSystemStatsStore', () => {
 
         expect(store.getFormFactor()).toBe('other')
       })
+    })
+
+    describe('install that Comfy Desktop manages', () => {
+      beforeEach(() => {
+        mockData.isDesktop = false
+      })
+
+      it.for([
+        ['win32', 'local-desktop2-standalone', 'desktop-win'],
+        ['darwin', 'local-desktop2-standalone', 'desktop-mac'],
+        ['linux', 'local-desktop2-standalone', 'desktop-linux'],
+        ['linux', 'local-git', 'git-linux'],
+        ['win32', 'local-portable', 'git-windows']
+      ])(
+        'should return for os %s and deploy environment %s: %s',
+        ([os, deploy_environment, expected]) => {
+          store.systemStats = {
+            system: {
+              os,
+              deploy_environment,
+              python_version: '3.10.0',
+              embedded_python: false,
+              comfyui_version: '1.0.0',
+              pytorch_version: '2.0.0',
+              argv: [],
+              ram_total: 16000000000,
+              ram_free: 8000000000
+            },
+            devices: []
+          }
+
+          expect(store.getFormFactor()).toBe(expected)
+        }
+      )
     })
 
     describe('case insensitive OS detection', () => {
