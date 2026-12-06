@@ -65,7 +65,7 @@ export abstract class SubgraphIONodeBase<
 {
   static margin = 10
   static minWidth = 100
-  static roundedRadius = 14 // Matches NODE_SLOT_HEIGHT * 0.7 for slot alignment
+  static roundedRadius = 14
 
   abstract readonly id: NodeId
   abstract readonly slotDirection: SlotDirection
@@ -148,16 +148,12 @@ export abstract class SubgraphIONodeBase<
   abstract readonly slots: TSlot[]
   abstract get allSlots(): TSlot[]
 
-  constructor(
-    /** The subgraph that this node belongs to. */
-    readonly subgraph: Subgraph
-  ) {}
+  constructor(readonly subgraph: Subgraph) {}
 
   move(deltaX: number, deltaY: number): void {
     this.pos = [this.pos[0] + deltaX, this.pos[1] + deltaY]
   }
 
-  /** @inheritdoc */
   snapToGrid(snapTo: number): boolean {
     if (this.pinned || !snapTo) return false
 
@@ -201,8 +197,6 @@ export abstract class SubgraphIONodeBase<
     pointer.onDoubleClick = () => this.handleSlotDoubleClick(slot, e)
     pointer.finally = () => linkConnector.reset(true)
   }
-
-  // #region Hoverable
 
   containsPoint(point: Point): boolean {
     return (
@@ -248,27 +242,11 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  // #endregion Hoverable
-
-  /**
-   * Renames an IO slot in the subgraph.
-   * @param slot The slot to rename.
-   * @param name The new name for the slot.
-   */
   abstract renameSlot(slot: TSlot, name: string): void
 
-  /**
-   * Removes an IO slot from the subgraph.
-   * @param slot The slot to remove.
-   */
   abstract removeSlot(slot: TSlot): void
 
-  /**
-   * Gets the slot at a given position in canvas space.
-   * @param x The x coordinate of the position.
-   * @param y The y coordinate of the position.
-   * @returns The slot at the given position, otherwise `undefined`.
-   */
+  /** Gets the slot at a given position in canvas space. */
   getSlotInPosition(x: number, y: number): TSlot | undefined {
     for (const slot of this.allSlots) {
       if (slot.boundingRect.containsXy(x, y)) {
@@ -277,26 +255,15 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  /**
-   * Handles double-click on an IO slot to rename it.
-   * @param slot The slot that was double-clicked.
-   * @param event The event that triggered the double-click.
-   */
   protected handleSlotDoubleClick(
     slot: TSlot,
     event: CanvasPointerEvent
   ): void {
-    // Only allow renaming non-empty slots
     if (slot !== this.emptySlot) {
       this._promptForSlotRename(slot, event)
     }
   }
 
-  /**
-   * Shows the context menu for an IO slot.
-   * @param slot The slot to show the context menu for.
-   * @param event The event that triggered the context menu.
-   */
   protected showSlotContextMenu(slot: TSlot, event: CanvasPointerEvent): void {
     const options: (IContextMenuValue | null)[] = this._getSlotMenuOptions(slot)
     if (!(options.length > 0)) return
@@ -310,15 +277,9 @@ export abstract class SubgraphIONodeBase<
     })
   }
 
-  /**
-   * Gets the context menu options for an IO slot.
-   * @param slot The slot to get the context menu options for.
-   * @returns The context menu options.
-   */
   private _getSlotMenuOptions(slot: TSlot): (IContextMenuValue | null)[] {
     const options: (IContextMenuValue | null)[] = []
 
-    // Disconnect option if slot has connections
     if (slot !== this.emptySlot && slot.linkIds.length > 0) {
       options.push({ content: 'Disconnect Links', value: 'disconnect' })
     }
@@ -326,13 +287,12 @@ export abstract class SubgraphIONodeBase<
     const toHide = this._getSlotLinksToHide(slot)
     if (toHide) options.push({ content: toHide.label, value: 'hide' })
 
-    // Rename slot option (except for the empty slot)
     if (slot !== this.emptySlot) {
       options.push({ content: 'Rename Slot', value: 'rename' })
     }
 
     if (slot !== this.emptySlot) {
-      options.push(null) // separator
+      options.push(null)
       options.push({
         content: 'Remove Slot',
         value: 'remove',
@@ -352,19 +312,12 @@ export abstract class SubgraphIONodeBase<
     )
   }
 
-  /**
-   * Handles the action for an IO slot context menu.
-   * @param selectedItem The item that was selected from the context menu.
-   * @param slot The slot
-   * @param event The event that triggered the context menu.
-   */
   private _onSlotMenuAction(
     selectedItem: IContextMenuValue,
     slot: TSlot,
     event: CanvasPointerEvent
   ): void {
     switch (selectedItem.value) {
-      // Disconnect all links from this output
       case 'disconnect':
         slot.disconnect()
         break
@@ -378,14 +331,12 @@ export abstract class SubgraphIONodeBase<
         break
       }
 
-      // Remove the slot
       case 'remove':
         if (slot !== this.emptySlot) {
           this.removeSlot(slot)
         }
         break
 
-      // Rename the slot
       case 'rename':
         if (slot !== this.emptySlot) {
           this._promptForSlotRename(slot, event)
@@ -396,11 +347,6 @@ export abstract class SubgraphIONodeBase<
     this.subgraph.setDirtyCanvas(true, true)
   }
 
-  /**
-   * Prompts the user to rename a slot.
-   * @param slot The slot to rename.
-   * @param event The event that triggered the rename.
-   */
   private _promptForSlotRename(slot: TSlot, event: CanvasPointerEvent): void {
     this.subgraph.canvasAction((c) =>
       c.prompt(
@@ -473,7 +419,6 @@ export abstract class SubgraphIONodeBase<
     })
   }
 
-  /** @internal Leaves {@link ctx} dirty. */
   protected abstract drawProtected(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,
@@ -485,7 +430,6 @@ export abstract class SubgraphIONodeBase<
     editorAlpha?: number
   ): void
 
-  /** @internal Leaves {@link ctx} dirty. */
   protected drawSlots(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,

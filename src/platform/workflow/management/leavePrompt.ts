@@ -1,6 +1,5 @@
 let skipNextPrompt = false
 
-/** Lets the next unload skip the leave prompt; the result takes that back. */
 export function skipLeavePromptOnce(): () => void {
   skipNextPrompt = true
   return () => {
@@ -8,7 +7,6 @@ export function skipLeavePromptOnce(): () => void {
   }
 }
 
-/** True once after `skipLeavePromptOnce`, for the unload it allowed. */
 export function takeLeavePromptSkip(): boolean {
   const skip = skipNextPrompt
   skipNextPrompt = false

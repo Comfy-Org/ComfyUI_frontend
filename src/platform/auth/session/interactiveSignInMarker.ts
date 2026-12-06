@@ -18,7 +18,6 @@ export function clearInteractiveSignIn(): void {
   safeSessionStorage.removeItem(STORAGE_KEY)
 }
 
-/** True once, and only for a fresh marker written for this Firebase user. */
 export function takeInteractiveSignIn(uid: string): boolean {
   let json: unknown
   try {

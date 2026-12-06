@@ -1,6 +1,4 @@
 <template>
-  <!-- Immediate changes carry their addends: one sum under one divider
-       (Figma 5344-35724). -->
   <div
     :class="
       cn(
@@ -40,10 +38,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The plan-change confirm's charge block: the discounts an immediate change
- * applies, today's total, and the renewal terms.
- */
 import { cn } from '@comfyorg/tailwind-utils'
 
 const {
@@ -64,7 +58,6 @@ const {
   totalDueToday: string
   amountDueToday: string
   renewalTerms: string
-  /** A change that takes effect later sets its total apart from the plan block. */
   scheduled?: boolean
 }>()
 </script>

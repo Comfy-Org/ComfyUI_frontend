@@ -181,7 +181,6 @@ function resolveTemplates(ids: readonly string[]) {
     .filter((template) => template !== undefined)
 }
 
-/** Backfills past the pinned ids so a template-package skew cannot empty the grid. */
 const cards = computed(() =>
   take(
     uniqBy(
@@ -202,7 +201,6 @@ async function loadCatalog() {
   catalogFailed.value = !templatesStore.isLoaded
 }
 
-// Nothing else loads the catalog on this path, so load it (and take focus) on open.
 onMounted(() => {
   if (!templatesStore.isLoaded) void loadCatalog()
   void nextTick(() => {

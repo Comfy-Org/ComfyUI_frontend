@@ -63,13 +63,11 @@ function lastCall(): { route: string; init: RequestInit } {
   return { route, init: init ?? {} }
 }
 
-/** The tag set of the most recent `reportError` call. */
 function reportedTags(): Record<string, unknown> | undefined {
   expect(reportError).toHaveBeenCalledOnce()
   return vi.mocked(reportError).mock.calls.at(-1)?.[1].tags
 }
 
-/** The cause of the most recent `reportError` call, which is typed `unknown`. */
 function reportedError(): Error {
   const cause = vi.mocked(reportError).mock.calls.at(-1)?.[0]
   if (!(cause instanceof Error)) throw new Error('no Error was reported')
@@ -125,8 +123,6 @@ const turnAccepted = {
   workflow_id: 'w1'
 }
 
-// `mockReset` does not touch plain fields, so a socket id set by one test would
-// otherwise leak into the next.
 beforeEach(() => {
   vi.mocked(api).clientId = undefined
 })
@@ -486,8 +482,6 @@ describe('agentRestClient route + method', () => {
       '/workflows?limit=100&after=next%20page'
     )
     expect(listing.entries.map((w) => w.id)).toEqual(['wf-1', 'wf-2'])
-    // The walk reached a page that said so, which is the only thing that lets a
-    // caller read an absent id as evidence.
     expect(listing.complete).toBe(true)
   })
 
@@ -520,10 +514,6 @@ describe('agentRestClient route + method', () => {
       expect(listing.complete).toBe(true)
     })
 
-    // PR #24817 review: Cloud has no snapshot and no stable sort, so a
-    // workflow deleted or created mid-walk shifts later rows. A listing that
-    // may have skipped a row must not claim to be complete: callers read
-    // "complete" as proof a workflow is gone or a name is unique.
     it.for([
       {
         name: 'a row deleted before the boundary',
@@ -621,8 +611,6 @@ describe('agentRestClient route + method', () => {
       }
     )
 
-    // An expired token or a malformed page is not a partial success: the
-    // listing fails the same way a first-page failure does.
     it.for([
       { name: 'an auth rejection', response: () => jsonResponse(401, {}) },
       { name: 'a rate limit', response: () => jsonResponse(429, {}) },
@@ -917,9 +905,6 @@ describe('getIdentity', () => {
   })
 })
 
-// The one read that can tell a live version-less draft from a deleted
-// workflow: cloud's `GetByID` excludes soft-deleted rows but, unlike `List`,
-// not version-less ones.
 describe('getCloudWorkflow', () => {
   it('GETs the encoded single-workflow path and returns the row', async () => {
     respond(
@@ -937,7 +922,6 @@ describe('getCloudWorkflow', () => {
     const { route, init } = lastCall()
     expect(route).toBe('/workflows/wf%2F1')
     expect(init.method).toBe('GET')
-    // A draft that no save or run has promoted is live and reads version 0.
     expect(row.latest_version).toBe(0)
   })
 
@@ -1103,10 +1087,6 @@ describe('postMessage wire body', () => {
     })
   })
 
-  // The id this send already reports on app:agent_message_sent has to reach the
-  // server, which echoes it onto agent_turn_started. Without it on the wire the
-  // message -> turn step of the activation funnel is countable but not
-  // attributable, and nothing else fails loudly - so assert the wire key.
   it('sends client_message_id so the turn can be joined back to this message', async () => {
     respond(jsonResponse(202, turnAccepted))
     await makeClient().postMessage('t1', {
@@ -1154,10 +1134,6 @@ describe('postMessage wire body', () => {
     ).not.toContain('model_selection')
   })
 
-  // ComfyUI delivers a prompt's execution events only to the socket that
-  // submitted it, so a local run the agent starts on our behalf has to be
-  // submitted as THIS tab or the canvas shows no node highlights, no progress
-  // and no outputs for it (PM-1875). Nothing else carries the id to the server.
   it("sends this tab's socket id so agent runs reach this canvas", async () => {
     vi.mocked(api).clientId = 'tab-socket-id'
     respond(jsonResponse(202, turnAccepted))
@@ -1546,9 +1522,6 @@ describe('error mapping', () => {
       .getMessages('t-1')
       .catch((e: unknown) => e)
 
-    // Exact, not `objectContaining`: the whole point of the tag set is that it
-    // is bounded and carries no user-scoped identifier, which a partial match
-    // cannot falsify.
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'agent',
       errorType: 'agent_api_auth_rejected',
@@ -1914,8 +1887,6 @@ describe('error mapping', () => {
       .getMessages('t-1')
       .catch((e: unknown) => e)
 
-    // Grouping identity must not move with the backend's wording, but the
-    // caller-facing error still carries it for the UI.
     expect(reportedError().message).toBe(
       'Agent API request rejected by authentication'
     )

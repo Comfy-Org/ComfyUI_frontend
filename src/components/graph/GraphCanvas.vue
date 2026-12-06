@@ -57,9 +57,6 @@
     </template>
     <slot name="legacy-menu" />
   </div>
-  <!-- Load splitter overlay only after comfyApp is ready. -->
-  <!-- If load immediately, the top-level splitter stateKey won't be correctly
-  synced with the stateStorage (localStorage). -->
   <LiteGraphCanvasSplitterOverlay v-if="comfyAppReady">
     <template v-if="showUI" #workflow-tabs>
       <div
@@ -254,7 +251,6 @@ const nodeSearchboxPopoverRef = shallowRef<InstanceType<
 > | null>(null)
 const comfyApp = useApp()
 const settingStore = useSettingStore()
-// Extensions still listen for `<id>.change` events on the legacy dialog.
 settingStore.onSettingChanged(({ id, value, oldValue }) =>
   comfyApp.ui.settings.dispatchChange(id, value, oldValue)
 )
@@ -307,10 +303,8 @@ const showUI = computed(
 
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
-// Feature flags
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
-// Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).
 let cleanupErrorHooks: (() => void) | null = null
 watch(
   () => canvasStore.currentGraph,
@@ -420,7 +414,6 @@ watchEffect(() => {
 
   textareas.forEach((textarea: HTMLTextAreaElement) => {
     textarea.spellcheck = spellcheckEnabled
-    // Force recheck to ensure visual update
     textarea.focus()
     textarea.blur()
   })
@@ -468,9 +461,7 @@ watch(
     const currentPaletteId = themeStore.activePresetId
     if (!currentPaletteId) return
 
-    // Reload color palette to apply background image
     await themeService.setActiveTheme(currentPaletteId)
-    // Mark background canvas as dirty
     canvasStore.canvas.setDirty(false, true)
   }
 )
@@ -481,17 +472,6 @@ watch(
   }
 )
 
-/**
- * Propagates execution progress from the store to LiteGraph node objects
- * and triggers a canvas redraw.
- *
- * No `deep: true` needed — `nodeLocationProgressStates` is a computed that
- * returns a new `Record` object on every progress event (the underlying
- * `nodeProgressStates` ref is replaced wholesale by the WebSocket handler).
- *
- * `currentGraph` triggers this watcher on subgraph navigation so stale
- * progress bars are cleared when returning to the root graph.
- */
 watch(
   () =>
     [
@@ -510,8 +490,6 @@ watch(
 
 onUnmounted(nodeProgressCanvasSync.dispose)
 
-// Repaint canvas when node errors change.
-// Slot error flags are reconciled by reconcileNodeErrorFlags in executionErrorStore.
 watch(
   () => executionErrorStore.lastNodeErrors,
   () => {
@@ -550,7 +528,6 @@ useGroupContextMenu()
 useGraphClipboard()
 useWorkflowAutoSave()
 
-// Start watching for locale change after the initial value is loaded.
 watch(
   () => settingStore.get('Comfy.Locale'),
   async (_newLocale, oldLocale) => {

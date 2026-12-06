@@ -7,8 +7,6 @@ import { useAuthStore } from '@/stores/authStore'
 vi.mock(import('firebase/auth'))
 
 let currentToken: string | undefined = 'token-a'
-// When set, each getAuthToken() call parks until released, capturing the token
-// value that was active at call time — models a deferred/async token fetch.
 let deferTokenFetch = false
 let pendingTokenReleases: (() => void)[] = []
 
@@ -106,8 +104,6 @@ describe('ComfyApi realtime socket reset', () => {
     await api.resetSocket()
     expect(FakeWebSocket.instances).toHaveLength(2)
 
-    // A late close event on the socket that was already replaced must be a
-    // no-op; only the active socket owns the reconnect lifecycle.
     stale.handlers['close']?.(new Event('close'))
     await flush()
 
@@ -120,19 +116,14 @@ describe('ComfyApi realtime socket reset', () => {
 
     deferTokenFetch = true
 
-    // A -> B begins and parks on its token fetch (captured as token-b).
     currentToken = 'token-b'
     const firstSwitch = api.resetSocket()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    // B -> C arrives before B's token resolves, bumping the connect generation.
     currentToken = 'token-c'
     const secondSwitch = api.resetSocket()
 
-    // B's fetch resolves, but its generation was superseded, so it bails
-    // without opening a socket.
     await releaseNextToken()
-    // C's fetch resolves and, as the latest generation, opens the socket.
     await releaseNextToken()
     await Promise.all([firstSwitch, secondSwitch])
 

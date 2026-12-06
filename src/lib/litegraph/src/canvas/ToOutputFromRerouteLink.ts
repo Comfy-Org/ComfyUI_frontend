@@ -16,9 +16,6 @@ import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import { ToInputRenderLink } from './ToInputRenderLink'
 import { ToOutputRenderLink } from './ToOutputRenderLink'
 
-/**
- * @internal A workaround class to support connecting to reroutes to node outputs.
- */
 export class ToOutputFromRerouteLink extends ToOutputRenderLink {
   constructor(
     network: LinkNetwork,

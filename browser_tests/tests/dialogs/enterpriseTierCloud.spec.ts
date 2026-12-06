@@ -21,9 +21,6 @@ import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
-// The capability shape billing-api resolves for sales-managed tiers
-// (hideLifecycleCapabilities): the self-serve catalog and lifecycle actions
-// close, credit top-up stays open.
 const SALES_MANAGED_CAPABILITIES: Partial<BillingCapabilities> = {
   can_subscribe_self_serve: false,
   can_cancel: false,
@@ -47,9 +44,6 @@ const ENDED_ENTERPRISE_STATUS = {
   subscription_status: 'ended'
 } satisfies BillingStatusResponse
 
-// The ending notice window is a wall-clock comparison, so these fixtures use
-// relative dates: absolute ones would silently drift across the 14-day
-// threshold as time passes.
 const DAY_MS = 24 * 60 * 60 * 1000
 const FAR_OUT_CANCEL_AT = new Date(Date.now() + 240 * DAY_MS).toISOString()
 const ENDING_SOON_CANCEL_AT = new Date(Date.now() + 10 * DAY_MS).toISOString()
@@ -120,10 +114,6 @@ async function serveSalesManagedFacts(
   })
 }
 
-// The ending banner sits behind the billing_control_enabled remote-config
-// rollout; the workspace helper's default /api/features payload leaves it off.
-// Registered after setup, so this route takes precedence. Spreads the helper's
-// default payload so only this one flag diverges from the stock fixture.
 async function enableBillingControl(page: Page) {
   await page.route('**/api/features', (r) =>
     r.fulfill({
@@ -223,10 +213,6 @@ test.describe('Enterprise workspace billing', { tag: '@cloud' }, () => {
     await expect(
       content.getByRole('heading', { name: 'Enterprise' })
     ).toBeVisible()
-    // An agreed end date months out is not self-serve news:
-    // no badge, no amber card, no ending banner, no early "Ends on" line —
-    // and no "Renews on" line either: the date row is deliberately blank,
-    // since an end-dated contract will not renew.
     await expect(content.getByTestId('plan-status-badge')).toHaveCount(0)
     await expect(content.getByTestId('subscription-state-card')).toHaveCount(0)
     await expect(content.getByText(/^Ends on /)).toHaveCount(0)
@@ -276,7 +262,6 @@ test.describe('Enterprise workspace billing', { tag: '@cloud' }, () => {
     )
     await expect(content.getByText(`Ends on ${endsOnLabel}`)).toBeVisible()
 
-    // Still quiet everywhere else: the muted banner carries the message.
     await expect(content.getByTestId('plan-status-badge')).toHaveCount(0)
     await expect(content.getByTestId('subscription-state-card')).toHaveCount(0)
     await expectNoSelfServicePlanActions(content)

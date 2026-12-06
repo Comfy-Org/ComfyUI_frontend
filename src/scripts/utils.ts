@@ -13,17 +13,12 @@ export function clone<T>(obj: T): T {
     if (typeof structuredClone !== 'undefined') {
       return structuredClone(obj)
     }
-  } catch {
-    // structuredClone is stricter than using JSON.parse/stringify so fallback to that
-  }
+  } catch {}
 
   return JSON.parse(JSON.stringify(obj))
 }
 
-/**
- * @deprecated Use `applyTextReplacements` from `@/utils/searchAndReplace` instead
- * There are external callers to this function, so we need to keep it for now
- */
+/** @deprecated */
 export function applyTextReplacements(
   app: { rootGraph: LGraph },
   value: string

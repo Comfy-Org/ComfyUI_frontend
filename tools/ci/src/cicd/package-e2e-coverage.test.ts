@@ -23,7 +23,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Reads a nested field without asserting a shape the YAML never proved. */
 function field(source: unknown, ...path: string[]): unknown {
   return path.reduce<unknown>(
     (current, key) => (isRecord(current) ? current[key] : undefined),
@@ -220,8 +219,6 @@ describe('package-e2e-coverage.sh', () => {
     expect(merged).toContain('SF:src/file 0.ts')
   })
 
-  // Preserves #15342: a flaky shard must not discard every other shard's real
-  // coverage. It stays published for Codecov and the PR comment, but flagged.
   it('publishes a run with a whitespace path but flags a red matrix', () => {
     using fixture = coverageFixture()
     fixture.writeShard('failed shard 1', coverage('src'))
@@ -351,13 +348,9 @@ describe('e2e-coverage artifact contract', () => {
   )
 })
 
-// actionlint is not wired into CI, so these assertions are the only automated
-// guard on the two predicates that decide whether a number is trustworthy.
 describe('completeness gate wiring', () => {
   const SHARDED = 'playwright-tests-chromium-sharded'
 
-  // The matrix can only stand in for completeness while a shard that produced
-  // no coverage fails here. Soften this and shards go missing silently again.
   it('fails a shard whose coverage upload finds nothing', () => {
     const upload = jobSteps(
       readWorkflow('.github/workflows/ci-tests-e2e.yaml')
@@ -411,10 +404,6 @@ describe('completeness gate wiring', () => {
     )
   })
 })
-// The measurement policies themselves are covered by
-// coverage-unit-baseline.test.ts, coverage-e2e-order.test.ts, and
-// post-slack-coverage-report.test.ts. What is left here is the wiring that
-// decides whether those policies run at all.
 describe('per-merge measurement wiring', () => {
   const NOTIFY = '.github/workflows/coverage-slack-notify.yaml'
 
@@ -422,8 +411,6 @@ describe('per-merge measurement wiring', () => {
     return jobSteps(readWorkflow(NOTIFY)).find(predicate)
   }
 
-  // Deleting any one of these leaves the module it calls as dead code that
-  // its own suite still happily covers.
   it('runs the extracted scripts rather than inline copies of them', () => {
     const commands = jobSteps(readWorkflow(NOTIFY)).map((step) =>
       String(field(step, 'run') ?? '')
@@ -440,9 +427,6 @@ describe('per-merge measurement wiring', () => {
     )
   })
 
-  // Calling the scripts is not enough: the walk must be skipped when no PR
-  // owns the commit, and the span must be passed only when there is one, or
-  // every direct-parent report claims to cover several merges.
   it('runs the baseline walk only for a commit a PR owns', () => {
     const resolve = notifyStep((step) => field(step, 'id') === 'unit-baseline')
 
@@ -457,9 +441,6 @@ describe('per-merge measurement wiring', () => {
     )
   })
 
-  // Resolving by commit here would re-pick the newest run for that sha —
-  // including a cancelled one, whose tracefile may be truncated — and discard
-  // the verdict check that chose this run.
   it('downloads the ancestor baseline by resolved run id, not by commit', () => {
     const download = notifyStep(
       (step) => field(step, 'with', 'path') === 'temp/coverage-baseline'
@@ -472,9 +453,6 @@ describe('per-merge measurement wiring', () => {
     expect(field(download, 'with', 'workflow_conclusion')).toBeUndefined()
   })
 
-  // Coverage floors live in the same step that merges the shard reports, so a
-  // regression past a floor fails the run. Reporting only successes skipped
-  // exactly the regressions and let the next delta subtract them out.
   it('reports merges whose unit run failed, not just successes', () => {
     const condition = String(
       field(readWorkflow(NOTIFY), 'jobs', 'notify', 'if')
@@ -483,9 +461,6 @@ describe('per-merge measurement wiring', () => {
     expect(condition).toContain(
       'contains(fromJSON(\'["success", "failure"]\'), github.event.workflow_run.conclusion)'
     )
-    // Absent coverage has to leave unit out rather than redden the notifier,
-    // but an API or extraction failure still should. Matched on path: the
-    // ancestor download also carries a run_id.
     const current = notifyStep(
       (step) => field(step, 'with', 'path') === 'coverage'
     )
@@ -503,10 +478,7 @@ describe('per-merge measurement wiring', () => {
     ])
   })
 
-  // E2E has no per-commit artifact to pin, so it can be measured on a commit
-  // this one does not contain and would be credited to the wrong PR.
   it('gates the E2E row and its baseline on the ordering check', () => {
-    // The download step carries the same artifact name, so match the upload.
     const save = notifyStep(
       (step) =>
         field(step, 'with', 'name') === 'e2e-coverage-baseline' &&
@@ -516,15 +488,11 @@ describe('per-merge measurement wiring', () => {
     expect(
       jobSteps(readWorkflow(NOTIFY)).map((step) => field(step, 'id'))
     ).toContain('e2e-order')
-    // Whole value, not its pieces: `success() || ...` contains both and would
-    // save a baseline after a rejected post.
     expect(field(save, 'if')).toBe(
       "success() && steps.e2e-meta.outputs.complete == 'true' && steps.e2e-order.outputs.usable == 'true' && hashFiles('temp/e2e-coverage/coverage.lcov') != ''\n"
     )
   })
 
-  // continue-on-error would keep the run green and let success() advance the
-  // baseline past a report that was never delivered.
   it('lets a failed Slack post fail the run', () => {
     const post = notifyStep((step) => field(step, 'id') === 'slack-post')
 

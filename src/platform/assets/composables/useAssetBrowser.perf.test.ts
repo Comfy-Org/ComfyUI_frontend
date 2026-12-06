@@ -54,12 +54,10 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
 
     const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
 
-    // Initial materialization of the 'all' tab.
     void filteredAssets.value
     await nextTick()
     const baselineCalls = filenameSpy.mock.calls.length
 
-    // Simulate the user clicking back and forth between All / Inputs / Outputs.
     const tabs: ('all' | 'inputs' | 'outputs')[] = [
       'inputs',
       'outputs',
@@ -78,10 +76,6 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
 
     const switchCalls = filenameSpy.mock.calls.length - baselineCalls
 
-    // Naive (no memoization) cost is approximately:
-    //   inputs (100) + outputs (100) + all (200) + inputs (100) + outputs (100) + all (200) = 800.
-    // With per-asset memoization the same asset object should never be transformed twice,
-    // so total work across all tab switches must stay within a small multiple of ASSET_COUNT.
     const budget = ASSET_COUNT * 2
     expect(switchCalls).toBeLessThanOrEqual(budget)
   })
@@ -104,11 +98,6 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
     const secondAll = filteredAssets.value
     await nextTick()
 
-    // If transformAssetForDisplay is memoized per asset, the display items for
-    // the unchanged underlying assets should be the very same object identity
-    // when we navigate back to 'all'. Without memoization every re-render
-    // produces brand-new objects, which forces downstream components
-    // (AssetGrid / AssetCard) to re-render every card.
     const reusedReferences = secondAll.filter(
       (item) => firstAllSnapshot.get(item.id) === item
     ).length

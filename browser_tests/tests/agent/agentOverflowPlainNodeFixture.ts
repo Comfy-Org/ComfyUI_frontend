@@ -17,7 +17,6 @@ import {
 } from '@e2e/fixtures/data/agent/overflowWidgetPlainNode'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-/** The host document and the socket delivering its frames to a booted app. */
 interface OverflowPlainHost {
   doc: HostDoc
   socket: AgentFollowerHostSocket

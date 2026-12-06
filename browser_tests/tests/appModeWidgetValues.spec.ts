@@ -3,7 +3,6 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 
-/** One representative of each widget type from the default workflow. */
 type WidgetType = 'textarea' | 'number' | 'select' | 'text'
 
 const WIDGET_TEST_DATA: {

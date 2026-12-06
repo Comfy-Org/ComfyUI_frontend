@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 
 const CLOSE_AFTER_SECONDS = 5
 
-/** Browsers let only a tab a script opened close itself, so only that tab counts down. */
 const { closesItself } = defineProps<{ closesItself: boolean }>()
 
 const emit = defineEmits<{ close: [] }>()

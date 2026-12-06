@@ -18,9 +18,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 const refreshSpy = vi.fn(() => Promise.resolve())
 
-// Held as a real ref so a test can revoke billing access after mount and the
-// panel's own watcher reacts, the way a workspace switch does. The ref is
-// created inside the factory because `vi.hoisted` runs before Vue is loaded.
 const permission = vi.hoisted(() => ({
   canManage: null as unknown as Ref<boolean>
 }))

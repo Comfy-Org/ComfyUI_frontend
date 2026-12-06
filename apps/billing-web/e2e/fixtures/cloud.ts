@@ -1,14 +1,3 @@
-/**
- * The whole network the app can reach, answered from the test: `/api/features`
- * for the Firebase project the app resolves at runtime, the Firebase identity
- * endpoints an email sign-in touches, the Cloud token exchange, and every
- * billing route the SDK reads or commands. Anything else is refused, so a
- * spec that passes here has not talked to a real service.
- *
- * Every answer is a cross-origin response as far as the browser is concerned,
- * so each one carries the CORS headers a real Cloud would, and a preflight is
- * answered before the request it guards.
- */
 import type { BrowserContext, Request, Route } from '@playwright/test'
 
 import {
@@ -24,7 +13,6 @@ import { defaultScenario, inAnHour, succeededOperation } from './scenario'
 
 interface RecordedRequest {
   readonly method: string
-  /** Below `/api`, e.g. `/billing/status`. */
   readonly path: string
   readonly authorization: string | null
   readonly idempotencyKey: string | null
@@ -41,9 +29,7 @@ type ReplyHandler = (request: RecordedRequest) => Reply
 
 export interface MockCloud {
   readonly scenario: CloudScenario
-  /** Every billing and token request the app made, oldest first. */
   readonly requests: RecordedRequest[]
-  /** Overrides the built-in answer for one method and path. */
   reply: (method: string, path: string, handler: ReplyHandler) => void
 }
 
@@ -230,11 +216,6 @@ const POST_REPLIES = new Map<string, ScenarioReply>([
   ['/billing/payment-portal', () => ({ body: { url: PORTAL_URL } })]
 ])
 
-/**
- * Only an operation a spec scripted or a command just issued is answered for.
- * Any other id is a route the real Cloud would not know either, so an id the
- * app invented cannot poll its way to a settled payment.
- */
 function builtInGetReply(
   scenario: CloudScenario,
   request: RecordedRequest,
@@ -264,7 +245,6 @@ function builtInReply(
   return NO_SUCH_ROUTE
 }
 
-/** Read off the reply itself, so an override's own id counts as issued. */
 function issuedOperationId(reply: Reply): string | undefined {
   const { body } = reply
   if (typeof body !== 'object' || body === null) return undefined

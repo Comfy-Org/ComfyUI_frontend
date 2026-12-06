@@ -1,7 +1,5 @@
 import type { RawNodeDef } from '@e2e/fixtures/customNode/typePairing'
 
-// Exact serialized indices changed by the artifact-proven pack mechanisms.
-// Unlisted indices and renderers without matching evidence remain strict.
 export const ROUNDTRIP_VALUE_ALLOWED_INDICES_LITEGRAPH: Record<
   string,
   Record<string, string>
@@ -32,9 +30,6 @@ export const ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE: Record<
   }
 }
 
-// VHS_VAEDecodeBatched.per_batch / VHS_VAEEncodeBatched.per_batch no longer
-// drift on save/reload; the ComfyUI-VideoHelperSuite entry was removed here
-// (see ROUNDTRIP_VALUE_ALLOWLIST in allNodesRoundtripTier.ts) — qax-19/valuedrift-1.
 export const ROUNDTRIP_VALUE_ALLOWED_KEYS_LITEGRAPH: Record<
   string,
   Record<string, string>
@@ -109,10 +104,6 @@ function expectedInitializationValue(
   return JSON.stringify(signal.value)
 }
 
-// Each pending entry carries what it wanted and what it saw. The poll that
-// consumes this reports only the returned strings on timeout, so a bare node
-// name costs a CI round trip to learn the one number that identifies whether
-// the pack is slow or the contract is wrong.
 export function pendingRoundtripInitializations(
   signals: Record<string, RoundtripInitializationSignal>,
   values: Record<string, unknown> | undefined,
@@ -293,7 +284,6 @@ export function declaredInputNamesForTypes(
   )
 }
 
-/** Returns names aligned with positional widgets_values serialization. */
 export function serializedWidgetNames(
   widgets: readonly { name: string; serialize?: boolean }[]
 ): string[] {
@@ -302,11 +292,6 @@ export function serializedWidgetNames(
     .map((widget) => widget.name)
 }
 
-/**
- * Whether the pair swapped between the positional array and the name-keyed
- * record, which carries the same values in a different container. An absent
- * value is excluded: it already compares equal to an empty array.
- */
 export function isWidgetValuesContainerSwap(
   before: unknown,
   after: unknown

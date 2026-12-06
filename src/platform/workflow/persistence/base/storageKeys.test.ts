@@ -63,19 +63,15 @@ describe('storageKeys', () => {
     it('reads fresh value on each call (not cached)', async () => {
       const { getWorkspaceId } = await import('./storageKeys')
 
-      // Initially no workspace set
       expect(getWorkspaceId()).toBe('personal')
 
-      // Set workspace after import
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
         JSON.stringify({ type: 'team', id: 'ws-new' })
       )
 
-      // Should read the new value (not cached 'personal')
       expect(getWorkspaceId()).toBe('ws-new')
 
-      // Change workspace again
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
         JSON.stringify({ type: 'team', id: 'ws-another' })

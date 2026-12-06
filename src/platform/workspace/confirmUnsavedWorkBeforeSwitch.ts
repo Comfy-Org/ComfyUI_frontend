@@ -7,7 +7,6 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 
-/** Open workflows with changes a switch reload would leave unsaved. */
 export function unsavedWorkflows(): ComfyWorkflow[] {
   return useWorkflowStore().modifiedWorkflows.filter(
     (workflow) => workflow.isLoaded
@@ -35,7 +34,6 @@ export interface UnsavedWorkPrompt {
 
 let askInFlight: Promise<boolean> | null = null
 
-/** Asks to save unsaved workflows before a switch or reload; false to stay put. */
 export function confirmUnsavedWorkBeforeSwitch(
   deployment: string,
   prompt: UnsavedWorkPrompt = {}

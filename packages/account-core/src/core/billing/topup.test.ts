@@ -185,7 +185,6 @@ const NO_RESPONSE: BillingResult<BillingHttpResponse> = {
 
 type Answer = BillingResult<BillingHttpResponse>
 
-/** Answers per route are consumed in order; the last one repeats. */
 function fakeTransport() {
   const calls: BillingRequest[] = []
   const queues = new Map<string, Answer[]>()
@@ -284,7 +283,6 @@ function checkoutResponse(overrides: Record<string, unknown> = {}) {
   return { checkout_url: CHECKOUT_URL, session_id: 'cs_test_123', ...overrides }
 }
 
-/** Lets every read, the POST, and the first poll cadence settle. */
 async function settle<T>(result: Promise<T>): Promise<T> {
   await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.maxMs)
   return result

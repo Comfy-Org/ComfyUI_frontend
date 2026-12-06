@@ -12,7 +12,6 @@ export interface TourTrigger {
   autoOpen: ComputedRef<boolean>
 }
 
-/** Each tour's auto-open condition, paired with its entry path. */
 export function useTourTriggers(): [EntryPath, TourTrigger][] {
   const { mode } = useAppMode()
   const appModeStore = useAppModeStore()

@@ -26,19 +26,6 @@ import { findLast } from '@/utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
-/**
- * A file attached to a user turn. `previewUrl` and `mediaUrl` are captured
- * when the turn is sent and are not rehydrated; without them, `ref`, the
- * uploaded input-namespace filename, resolves the file. `name` is the label
- * shown to the user; it falls back to `ref` for legacy/unresolved rows and
- * otherwise comes from the persisted asset `display_name`.
- *
- * `id` and `kind` are the server's own resolution of that name, replayed off
- * the row's `attachment_refs`. `kind` is what lets a rehydrated attachment be
- * classified when its name cannot classify itself — a library asset is
- * attached under its content hash, which carries no extension to read a kind
- * off. `id` identifies the asset behind that same hash.
- */
 export interface UserAttachment {
   name: string
   previewUrl?: string
@@ -55,7 +42,6 @@ type ParsedAttachmentRef = Pick<UserAttachment, 'id' | 'kind'> & {
 }
 
 export interface NormalizedAgentTranscript {
-  /** Includes placeholders for turns without assistant text. */
   messages: AssistantMessage[]
   userTexts: Map<TurnId, string>
   userAttachments: Map<TurnId, UserAttachment[]>
@@ -63,7 +49,6 @@ export interface NormalizedAgentTranscript {
   userSkillReferences: Map<TurnId, SkillReference>
   latestWorkflowId?: string
   rowIds: Set<string>
-  /** Tracks turns with assistant rows, including rows that produce no parts. */
   assistantTurnIds: Set<TurnId>
   pending?: {
     messageId: TurnId
@@ -149,14 +134,6 @@ function parseUserAttachments(
     : undefined
 }
 
-/**
- * A persisted user row's `workflow_references` are `{workflow_id, name,
- * unavailable?}` entries describing workflows the user @-referenced in their
- * message text. Parsing them rewrites the display text (dropping the raw
- * reference markup) and yields the structured references the UI renders as
- * chips, so this returns both together or `undefined` when there is nothing
- * to apply.
- */
 function parseUserWorkflowReferences(
   text: string,
   rawReferences: unknown
@@ -188,17 +165,6 @@ function parseUserWorkflowReferences(
     : undefined
 }
 
-/**
- * A persisted tool-call status is `pending`/`running` while it was still in
- * flight when a dead turn ended, and terminal (`success`/`error`, or the
- * older `ok` success alias — see `toolCallOk`) otherwise.
- *
- * A restored (non-live) row has no transport left to ever settle its tool
- * parts, so a `pending`/`running` status there is clamped straight to
- * `done` (never rendered as a perpetual-progress chip) rather than left
- * spinning forever; only `isLive` (the row is the one actively backed by a
- * live transport — the run_approval mid-ask case) keeps it `streaming`.
- */
 function toolCallPartState(
   status: unknown,
   isLive: boolean
@@ -207,19 +173,6 @@ function toolCallPartState(
   return inProgress && isLive ? 'streaming' : 'done'
 }
 
-/**
- * `undefined` while the call is still genuinely in progress (matching the
- * live path, which omits `ok` until a terminal status arrives); once the
- * part is in a `done` state, `success` and the older `ok` success alias
- * both count as success. `'ok'` is a reload-only legacy alias, not something
- * the live path ever produces or recognizes: `zAgentToolCallData.status` in
- * `agentApiSchema.ts` is `z.enum(['running', 'success', 'error'])`, and the
- * live resolver (`resolveToolCallState` in `agentEventTransport.ts`) only
- * checks `status === 'success'` — it only ever appears on rows persisted
- * before that alias was retired. Everything else, including a restored
- * `pending`/`running` call that had no live transport to finish it, reads as
- * failure rather than being rendered as if it succeeded.
- */
 function toolCallOk(
   status: unknown,
   state: ToolPart['state']
@@ -228,22 +181,11 @@ function toolCallOk(
   return status === 'success' || status === 'ok'
 }
 
-/** A parsed tool-call entry, carrying the raw persisted `status` alongside
- * the `ToolPart` it produced so the turn-wide dedupe in
- * `appendAssistantContent` can tell a clamped-but-still-non-terminal entry
- * apart from a genuinely terminal one — information the `ToolPart` itself no
- * longer carries once `pending`/`running` has been clamped to `done`. */
 interface ParsedToolCall {
   part: ToolPart
   status: unknown
 }
 
-/** `true` when a live row's entry has no real `tool_call_id` to key on
- * (missing, null, or empty). A live row will still receive a live
- * `agent_tool_call` frame for this call, keyed by its real `tool_call_id`;
- * seeding a part here under the audit row's own `id` instead would leave a
- * duplicate chip behind that the later live frame can never reach, stuck
- * `streaming` forever — the caller drops the entry rather than seed it. */
 function isLiveEntryMissingToolCallId(
   isLive: boolean,
   toolCallId: string | null | undefined
@@ -251,8 +193,6 @@ function isLiveEntryMissingToolCallId(
   return isLive && !toolCallId
 }
 
-/** `rawDuration` restricted to a finite, non-negative number; `undefined`
- * for anything else (negative, `NaN`, `Infinity`, `null`). */
 function parseDurationMs(
   rawDuration: number | null | undefined
 ): number | undefined {
@@ -263,9 +203,6 @@ function parseDurationMs(
     : undefined
 }
 
-/** The optional `ToolPart` fields that only appear when they have a value:
- * `ok` once the call is done, `skill` when non-empty, `durationMs` once
- * resolved to a finite, non-negative number. */
 function toolPartOptionalFields(
   ok: boolean | undefined,
   skill: string | null | undefined,
@@ -317,12 +254,6 @@ function parseToolCallEntry(
   }
 }
 
-/**
- * A persisted assistant row's `tool_calls` entries are parsed through
- * `parseToolCallEntry`. A repeated `id` within the list is deduped, keeping
- * the last entry's data at the first entry's position, matching how the
- * live path updates a part in place rather than appending.
- */
 function parseToolCalls(
   content: Record<string, unknown> | undefined,
   isLive: boolean
@@ -375,48 +306,15 @@ function insertThinking(
   return [...next, ...unplaced]
 }
 
-/** A persisted tool-call `status` of `pending`/`running` is still in flight;
- * anything else (`success`/`error`/`ok`, or an unrecognized string) is
- * terminal — settled for good, independent of `isLive` clamping. This
- * includes `undefined`: a tool part that reached `message.parts` through a
- * path this module doesn't track in `toolCallStatusByMessage` has no known
- * status, and the conservative default is to treat it as already settled so
- * `appendAssistantContent`'s dedupe never overwrites it. */
 function isTerminalStatus(status: unknown): boolean {
   return status !== 'pending' && status !== 'running'
 }
 
-/** Per-message memory of each tool call's last-applied raw `status`, keyed by
- * `callId`. `appendAssistantContent` consults and updates this across a
- * turn's rows (a turn can span several assistant rows) so a later row's
- * terminal status can overwrite an earlier row's still-non-terminal part for
- * the same call, instead of the position-preserving dedupe below always
- * keeping whichever row it saw first. */
 const toolCallStatusByMessage = new WeakMap<
   AssistantMessage,
   Map<string, unknown>
 >()
 
-/**
- * Appends a persisted assistant row's tool-call and text parts onto its
- * running message. `isLive` is true when the row is the one that will be
- * handed a live `AgentEventTransport` — the row the server still reports as
- * `streaming` — so its still-in-flight tool parts may legitimately stay
- * `streaming`.
- *
- * `message.parts` is shared across every assistant row of one turn (via
- * `assistants.get(turnId)` in `recordAssistantRow`), but `parseToolCalls`
- * only dedupes within one row's own list — two rows of the same turn that
- * each carry the same `callId` would otherwise still produce two separate
- * `ToolPart`s. Dedupe is hoisted here to the message level: a parsed part
- * whose `callId` already appears in `message.parts` normally keeps the
- * earlier part's position and data (matching the live path's turn-wide
- * keying), *unless* the earlier part's status was still non-terminal
- * (`pending`/`running`) and this row's is terminal — e.g. a row recorded
- * while a call was paused on a run-approval ask, followed by a later row
- * that settled it — in which case the later, terminal entry replaces the
- * earlier one in place rather than losing to it.
- */
 function appendAssistantContent(
   message: AssistantMessage,
   row: AgentMessages[number],
@@ -472,11 +370,6 @@ function applyAssistantRow(
   return { messageId: toTurnId(row.id), message }
 }
 
-/**
- * A persisted user row's text/attachment/workflow-reference/workflow-target
- * fields, resolved from `row.content` and ready for the caller to record
- * onto its per-turn maps and `latestWorkflowId`.
- */
 interface UserRowUpdate {
   text: string
   attachments?: UserAttachment[]
@@ -503,7 +396,6 @@ function applyUserRow(row: AgentMessages[number], text: string): UserRowUpdate {
   }
 }
 
-/** Adds `turnId` to the stable turn ordering the first time it is seen. */
 function recordTurnOrder(
   turnId: TurnId,
   seenTurns: Set<TurnId>,
@@ -514,11 +406,6 @@ function recordTurnOrder(
   turnOrder.push(turnId)
 }
 
-/**
- * Resolves a user row's update and records it onto the per-turn maps.
- * Returns the row's `workflow_id`, if any, for the caller to fold into
- * `latestWorkflowId`.
- */
 function recordUserRow(
   row: AgentMessages[number],
   turnId: TurnId,
@@ -579,15 +466,6 @@ function keepAuthoritativeAsk(
     .reverse()
 }
 
-/**
- * Strips the liveness a row's `streaming` status granted a message that turns
- * out not to be getting a transport. The parts matter as much as the flag,
- * and both kinds this row could have been granted are settled here because a
- * transport is the only thing that could have settled either: a still-running
- * tool call is clamped, and a `runApproval` ask is dropped the way
- * `agent_ask_resolved` drops it -- left in place it renders an enabled card
- * whose answer would be posted against a turn that is no longer active.
- */
 export function settleLiveMessage(message: AssistantMessage): void {
   message.streaming = false
   message.parts = message.parts.filter((part) => !isOpenAskPart(part))
@@ -598,13 +476,6 @@ export function settleLiveMessage(message: AssistantMessage): void {
   }
 }
 
-/**
- * The live turn the transcript may restore: only the thread's newest turn can
- * still be running, and within that turn only its own newest assistant row
- * decides. A `streaming` row that any later row has moved past — a newer turn's
- * or its own turn's — is a stale write, and restoring it would hand the
- * composer a turn nothing will ever settle.
- */
 function liveTranscriptTurn(
   pendingByTurn: Map<TurnId, NormalizedAgentTranscript['pending']>,
   assistants: Map<TurnId, AssistantMessage>

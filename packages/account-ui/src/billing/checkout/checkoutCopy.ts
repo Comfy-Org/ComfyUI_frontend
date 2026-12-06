@@ -2,14 +2,7 @@ import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 
 import type { StripePaymentCopy } from '#/billing/stripe/stripePaymentPhase'
 
-/**
- * Host-translated strings for the checkout surfaces. Interpolated strings
- * are functions of typed params, so the package carries no i18n runtime and
- * a host cannot leave a placeholder unfilled. Sentences that wrap an element
- * around a placeholder keep the `{name}` token and are split at render time.
- */
 export interface CheckoutTermsCopy {
-  /** Carries `{terms}` and `{privacy}` for the two links. */
   readonly agreement: string
   readonly terms: string
   readonly privacyPolicy: string
@@ -30,12 +23,10 @@ type DiscountKind = NonNullable<
 export interface CheckoutReactivationCopy {
   readonly title: string
   readonly titleAnnual: string
-  /** Bodies carry `{plan} {date} {newPlan} {nextDate} {amount}` tokens. */
   readonly upgradeBody: string
   readonly downgradeBody: string
   readonly durationChangeBody: string
   readonly durationChangeBodyMonthly: string
-  /** The same bodies without the renewal clause, for a quote with no renewal date. */
   readonly withoutRenewalDate: {
     readonly upgradeBody: string
     readonly downgradeBody: string
@@ -122,10 +113,6 @@ export type CopySegment<Key extends string> =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'slot'; readonly key: Key }
 
-/**
- * Splits `text` at each `{key}` so a template can render the surrounding
- * prose as text and each placeholder as its own element.
- */
 export function splitPlaceholders<Key extends string>(
   text: string,
   keys: readonly Key[]

@@ -6,16 +6,9 @@ import { isLoopbackHost } from '@/utils/hostWhitelist'
 
 import { useRemoteConfigStore } from './remoteConfigStore'
 
-// Cap the bootstrap fetch so a wedged /features endpoint can never block app.mount indefinitely.
-// A same-origin GET against the local comfyui server should resolve in well under a second;
-// on timeout consumers retain the last known config or use build-time defaults.
 const FEATURES_FETCH_TIMEOUT_MS = 5_000
 
 interface RefreshRemoteConfigOptions {
-  /**
-   * Whether to use authenticated API (default: true).
-   * Set to false during bootstrap before auth is initialized.
-   */
   useAuth?: boolean
   signal?: AbortSignal
 }
@@ -57,7 +50,6 @@ async function fetchRemoteConfig(
   return { response, authenticated }
 }
 
-/** Loads `/features` into the remote config store, anonymously or with auth. */
 export async function refreshRemoteConfig(
   options: RefreshRemoteConfigOptions = {}
 ): Promise<void> {
@@ -134,10 +126,6 @@ function servesLocalCloud(): boolean {
   return isLoopbackHost(window.location.hostname)
 }
 
-/**
- * Blocks until the server names the Firebase project; a loopback harness,
- * whose server never sends one, stops after a further read instead.
- */
 export async function loadRemoteConfigUntilReady(): Promise<void> {
   let unnamedProjectReads = 0
   for (let attempt = 0; ; attempt++) {

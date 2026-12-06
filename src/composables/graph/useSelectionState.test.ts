@@ -25,7 +25,6 @@ vi.mock(import('@/utils/nodeFilterUtil'), () => ({
   filterOutputNodes: vi.fn()
 }))
 
-// Mock comment/connection objects with additional properties
 const mockComment = {
   ...createMockPositionable({ id: toGroupId(999) }),
   type: 'comment',
@@ -75,7 +74,6 @@ describe('useSelectionState', () => {
   beforeEach(() => {
     mockSettingValues()
 
-    // Setup mock utility functions
     vi.mocked(isLGraphNode).mockImplementation((item: unknown) => {
       const typedItem = item as { isNode?: boolean }
       return typedItem.isNode !== false
@@ -186,7 +184,6 @@ describe('useSelectionState', () => {
       expect(isCollapsed).toBe(false)
       expect(isBypassed).toBe(false)
 
-      // Test with empty selection using new composable instance
       setCanvasSelection([])
       const { selectedNodes: newSelectedNodes } = useSelectionState()
       const newIsPinned = newSelectedNodes.value.some((n) => n.pinned)

@@ -285,7 +285,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         const link = graph.links.get(linkId)
         if (!link) throw new Error(`Link ${linkId} not found`)
 
-        // oxlint-disable-next-line no-misused-spread -- spreading an LLink is what this legacy pattern reproduces
+        // oxlint-disable-next-line no-misused-spread
         const copy: Partial<LLink> = { ...link }
         return {
           ownKeys: Object.keys(copy).sort(),

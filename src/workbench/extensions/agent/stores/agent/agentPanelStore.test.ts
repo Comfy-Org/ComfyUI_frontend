@@ -392,9 +392,6 @@ describe('agentPanelStore pagehide teardown', () => {
     store.open()
 
     window.dispatchEvent(new Event('pagehide'))
-    // A bfcache restore resumes the same frozen JS heap: nothing in the store
-    // changes, so the next pagehide (background again, or the real close)
-    // must not re-report the same open interval.
     window.dispatchEvent(new Event('pagehide'))
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledTimes(1)
@@ -618,9 +615,7 @@ describe('agentPanelStore open-state persistence', () => {
 })
 
 describe('agentPanelStore width', () => {
-  /** Side toolbar rail + sidebar minimum. */
   const SIDEBAR_OPEN = 368
-  /** Side toolbar rail alone, with no sidebar tab showing. */
   const SIDEBAR_CLOSED = 56
 
   function resizeWindowTo(px: number): void {
@@ -766,10 +761,6 @@ describe('agentPanelStore width', () => {
     expect(store.width).toBe(600)
   })
 
-  // `getAgentPanelOpen` powers the agent_panel_open run-attribution flag. It
-  // cannot import this store (platform/ may not import workbench/), so it reads
-  // OPEN_STORAGE_KEY directly. Renaming the key here without updating that util
-  // would silently pin the flag to false, so pin the pairing from this side.
   it('persists isOpen where the run-attribution flag reads it', async () => {
     const store = useAgentPanelStore()
 

@@ -16,7 +16,6 @@ import { ref, watch } from 'vue'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { speed = 70 } = defineProps<{
-  /** Scroll speed in pixels per second */
   speed?: number
 }>()
 

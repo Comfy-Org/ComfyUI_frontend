@@ -22,7 +22,6 @@ function register(nodeData: Partial<ComfyNodeDef>) {
   )
 }
 
-// Runs first: the extension warns at most once per page load.
 it('stays silent on Cloud, where the deployment pins the pack version', async () => {
   distribution.isCloud = true
   await register({ name: 'VHS_Unbatch', output: ['*'] })

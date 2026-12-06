@@ -40,7 +40,6 @@ export interface ComposerInsertionPoint {
   referenceIndex: number
 }
 
-/** A caret request; `'end'` resolves against the editor's document when handled. */
 export type ComposerCaretRequest = ComposerInsertionPoint | 'end'
 
 export function composerReferenceKey(reference: ComposerReference): string {

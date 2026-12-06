@@ -1,9 +1,3 @@
-/**
- * Enterprise SSO sign-in through ingest: the discover call that tells whether
- * an email signs in through its organization, the start URL the browser
- * navigates to, and the codes a failed sign-in comes back with. Hosts own the
- * copy; nothing here is text a person reads.
- */
 import type { SsoDiscoverResponse } from '@comfyorg/ingest-types'
 import {
   zDiscoverSsoBody,
@@ -27,7 +21,6 @@ const DEFAULT_DISCOVER_TIMEOUT_MS = 5000
 export type SsoDiscovery =
   | {
       readonly kind: 'sso'
-      /** False for an organization in optional mode, which only offers SSO. */
       readonly required: boolean
       readonly organizationName?: string
     }
@@ -38,9 +31,7 @@ export type SsoDiscovery =
 export interface DiscoverSsoOptions {
   readonly fetchImpl: typeof fetch
   readonly signal?: AbortSignal
-  /** Ingest origin; empty (the default) means same-origin. */
   readonly baseUrl?: string
-  /** A sign-in waits on this call, so it is bounded. Default 5s. */
   readonly timeoutMs?: number
 }
 
@@ -52,13 +43,8 @@ function fromResponse(body: SsoDiscoverResponse): SsoDiscovery {
     : { kind: 'sso', required, organizationName: body.organization_name }
 }
 
-/** How the person reached discover: the SSO entry, or an email sign-in or sign-up. */
 export type SsoSignInVia = 'sso-entry' | 'email-sign-in'
 
-/**
- * Whether a sign-in goes to SSO. An organization in optional mode keeps its
- * people's other sign-ins, so only the SSO entry sends them there.
- */
 export function sendsToSso(
   discovery: SsoDiscovery,
   via: SsoSignInVia
@@ -86,11 +72,6 @@ function classify(status: number, body: unknown): SsoDiscovery {
     : { kind: 'unavailable' }
 }
 
-/**
- * Whether an email signs in through its organization's SSO. Never throws: a
- * network failure, timeout, unexpected status or unreadable body is
- * `unavailable`, so a caller can fall back to its usual sign-in.
- */
 export async function discoverSso(
   email: string,
   options: DiscoverSsoOptions
@@ -121,10 +102,6 @@ export async function discoverSso(
   }
 }
 
-/**
- * Ingest sends API routes back to `/`: they refuse a cross-site navigation,
- * so the person would land on an error. Anything off-origin goes there too.
- */
 function isApiRoute(url: URL): boolean {
   const pathname = url.pathname.toLowerCase()
   return pathname === '/api' || pathname.startsWith('/api/')
@@ -149,25 +126,14 @@ function ssoReturnTo(
   return isApiRoute(new URL(path, origin)) ? '/' : path
 }
 
-/** A named organization is the target; otherwise the email's domain is. */
 type SsoStartTarget =
   | { readonly email: string; readonly organizationId?: string }
   | { readonly email?: string; readonly organizationId: string }
 
-/**
- * Where the browser goes to sign in with SSO. Ingest answers with a redirect
- * to the identity provider, so this is for a full-page navigation, never a
- * fetch.
- */
 export function ssoStartUrl(
   options: SsoStartTarget & {
     readonly returnTo: string
     readonly origin: string
-    /**
-     * The calling app's own origin when it is not Cloud's (billing-web,
-     * platform): a `returnTo` on it is sent whole, and ingest returns there
-     * only when the origin is an https one it trusts with the web session.
-     */
     readonly appOrigin?: string
   }
 ): string {
@@ -185,7 +151,6 @@ export function ssoStartUrl(
   return url.toString()
 }
 
-/** Every code ingest's SSO start and callback send back as `?sso_error=`. */
 const SSO_ERROR_CODES = [
   'INTERNAL_ERROR',
   'RATE_LIMITED',
@@ -216,10 +181,6 @@ function isSsoErrorCode(value: string): value is SsoErrorCode {
   return KNOWN_SSO_ERRORS.has(value)
 }
 
-/**
- * Reads an `?sso_error=` query value. Absent is undefined; a code this build
- * predates reads as a generic sign-in failure, so it still gets a message.
- */
 export function readSsoError(value: unknown): SsoErrorCode | undefined {
   const raw = Array.isArray(value) ? value[0] : value
   if (typeof raw !== 'string' || raw === '') return undefined

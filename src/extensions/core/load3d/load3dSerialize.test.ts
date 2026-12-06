@@ -56,7 +56,6 @@ describe('snapshotLoad3dState', () => {
     const existing = { cameraType: 'orthographic', fov: 99 }
     const node = makeNode({ 'Camera Config': existing })
     snapshotLoad3dState(node, makeLoad3d())
-    // Same object reference (mutated in place), with state attached.
     expect(node.properties['Camera Config']).toBe(existing)
     expect(
       (node.properties['Camera Config'] as Record<string, unknown>).state

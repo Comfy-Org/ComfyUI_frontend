@@ -15,12 +15,6 @@ vi.mock(import('@/composables/node/usePartnerNodesInGraph'), () => ({
   scanPartnerNodesInGraph: () => scanPartnerNodes()
 }))
 
-/**
- * Cloud keeps its own subscription-driven gating (CloudRunButtonWrapper); this
- * composable must stay inert there. Without this file the cloud early-returns
- * can be deleted with the rest of the suite still green, because the test
- * environment defaults to a non-cloud distribution.
- */
 describe('usePartnerNodesRunGate on cloud', () => {
   it('stays inert and never scans the graph', () => {
     const scope = effectScope()

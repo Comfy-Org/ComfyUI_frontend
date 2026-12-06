@@ -54,7 +54,6 @@
     </PopoverContent>
   </PopoverRoot>
 
-  <!-- Full mode: Icon + Label + Text -->
   <Tooltip v-else :disabled="!badge.tooltip">
     <TooltipTrigger as-child>
       <div

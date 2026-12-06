@@ -1,8 +1,3 @@
-/**
- * The sign-in flow in one owner: the reducer for the credential and mint
- * phases, the identity restore listener, and the commands the view calls. The
- * view reads the returned state and holds no flow logic of its own.
- */
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import { authErrorMessage } from '@comfyorg/account-core/firebaseAuthError'
 import type { AuthErrorCopy } from '@comfyorg/account-core/firebaseAuthError'
@@ -30,23 +25,18 @@ import {
 
 const AUTH_ERROR_COPY: AuthErrorCopy = en.auth.errors
 
-/** Why the workspace session was refused, as far as the sign-in page acts on it. */
 export type SessionRefusal = Pick<SessionFailure, 'code' | 'organizationId'>
 
-/** Whether this origin can offer sign-in: still asking, able to, or refused its configuration. */
 type IdentityStatus = 'resolving' | 'ready' | 'unavailable'
 
 export type SessionEstablishment =
   | { readonly status: 'ok' }
   | { readonly status: 'error'; readonly code: SessionErrorCode }
 
-/** What the flow signs in against: this origin's session client, or the shared web session. */
 export interface SignInPort {
-  /** Non-null once someone is signed in, restored or interactive. */
   readonly user: Readonly<Ref<unknown>>
   readonly failure: Readonly<Ref<SessionRefusal | undefined>>
   readonly loadIdentity: () => Promise<FirebaseIdentity | undefined>
-  /** Establishes the workspace session; resolves whether it holds, and the code when it does not. */
   readonly establish: (user?: User) => Promise<SessionEstablishment>
 }
 
@@ -56,13 +46,6 @@ export function sessionClientPort(): SignInPort {
     user,
     failure,
     loadIdentity: resolveBillingWebIdentity,
-    /**
-     * The client no longer auto-mints (see `billingWebSession.ts`), so every
-     * mint this app issues goes through here — the one place that reads the
-     * entry binding at the moment it actually mints, not at construction, so
-     * a rebind that lands while the tab is signed out is not lost to a stale
-     * default.
-     */
     establish: async (requestedUser) => {
       const result = await billingWebSessionClient().ensureFresh(
         requestedUser,
@@ -93,10 +76,6 @@ export function useSignInController(
   const busy = computed(
     () => state.value.step === 'pending' || state.value.step === 'minting'
   )
-  /**
-   * A returning visitor leaves without ever seeing the form: the
-   * restored-origin mint stays hidden through its successful sign-in.
-   */
   const leaving = computed(() => {
     const current = state.value
     if (current.step === 'minting') return current.origin === 'restored'
@@ -114,8 +93,6 @@ export function useSignInController(
     const before = state.value
     const next = signInTransition(before, event)
     state.value = next
-    // The session client publishes the credential before the mint promise
-    // resolves, so the transition, not the caller, is what leaves the page.
     if (
       before.step === 'minting' &&
       next.step === 'signedIn' &&
@@ -171,7 +148,6 @@ export function useSignInController(
     await mint()
   }
 
-  /** For the "sign-in unavailable" notice: re-fetches instead of leaving the page dead. */
   async function retryAvailability(): Promise<void> {
     await loadIdentity()
   }
@@ -185,8 +161,6 @@ export function useSignInController(
       }
       const wasIdle = state.value.step !== 'minting'
       const restoring = dispatch({ type: 'userRestored' })
-      // No user argument: `restored` is a readonly proxy, and the client
-      // already holds the raw current user.
       if (wasIdle && restoring.step === 'minting') void mint()
     },
     { immediate: true }
@@ -197,9 +171,7 @@ export function useSignInController(
     busy,
     leaving,
     errorMessage,
-    /** The mint's own refusal, e.g. naming a workspace this account is not in. */
     sessionFailureCode: computed(() => port.failure.value?.code),
-    /** The organization an `SSO_REQUIRED` refusal names, when it names one. */
     ssoOrganizationId: computed(() => port.failure.value?.organizationId),
     identityStatus: computed<IdentityStatus>(() => {
       if (identity.value) return 'ready'

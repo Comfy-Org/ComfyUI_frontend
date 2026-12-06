@@ -8,17 +8,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 const PARTNER_NODE_RESOURCE = 'partner-node'
 
-/**
- * Ingest route that revokes partner-node sessions. A sign-in credential
- * revokes every session of that login, including ones an earlier page load
- * minted; a partner-node token (even expired) revokes only its own session.
- */
 const PARTNER_NODE_REVOKE_ROUTE = '/auth/token/revoke'
 
-/** An ingest that predates sign-in revoke refuses the sign-in with this code. */
 const SIGN_IN_REVOKE_UNSUPPORTED = 'auth_type_not_allowed'
 
-/** A cached token is reused only while it has at least this much life left. */
 export const PARTNER_NODE_REUSE_MIN_REMAINING_MS = 60 * 60 * 1000
 
 type PartnerNodeMintRequest = ExchangeTokenRequest & {
@@ -35,7 +28,6 @@ const zPartnerNodeTokenResponse = zExchangeTokenResponse.pick({
 export interface PartnerNodeTokenTarget {
   ownerUid: string
   workspaceId: string
-  /** Mint bearer: a Firebase ID token or a host OAuth access token. */
   credential: () => Promise<string | undefined>
 }
 
@@ -154,7 +146,6 @@ export function createPartnerNodeTokenSource({
     if (!outcome.ok) reportRevokeFailure(outcome)
   }
 
-  /** Forgets every minted token, returning one held token per account. */
   function forgetAll(): string[] {
     generation += 1
     inFlight.clear()
@@ -174,11 +165,6 @@ export function createPartnerNodeTokenSource({
       : undefined
   }
 
-  /**
-   * A partner-node token for the target, reused while it has comfortable life
-   * left, minted once for concurrent callers. Undefined when minting failed,
-   * so the caller keeps the workspace token.
-   */
   function tokenFor(
     target: PartnerNodeTokenTarget
   ): Promise<string | undefined> {
@@ -217,20 +203,10 @@ export function createPartnerNodeTokenSource({
     return request
   }
 
-  /**
-   * Forgets every minted token and revokes with the ones this page load still
-   * holds. Used when the sign-in credential is already gone.
-   */
   async function revokeAll(): Promise<void> {
     await Promise.all(forgetAll().map(revokeWith))
   }
 
-  /**
-   * Forgets every minted token and revokes every partner-node session of the
-   * login `credential` signed in, whichever page load minted them. Falls back
-   * to the held tokens when there is no credential or the ingest does not
-   * take a sign-in on this route yet.
-   */
   async function revokeLogin(credential: string | undefined): Promise<void> {
     const held = forgetAll()
     if (credential) {

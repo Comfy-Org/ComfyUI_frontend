@@ -27,7 +27,6 @@ function stepAllowed(shown: boolean, kind: LifecycleKind): boolean {
 
 export interface MessageIdentity {
   installId: string
-  /** Set after sign-in; events then carry both IDs. */
   accountId?: string
 }
 
@@ -38,7 +37,6 @@ export interface LifecycleEvent {
   version: number
   kind: LifecycleKind
   at: number
-  /** Machine reason from the arbiter or the slot, when there is one. */
   reason?: string
   installId: string
   accountId?: string
@@ -50,12 +48,10 @@ interface Attempt {
 }
 
 export interface AttemptTracker {
-  /** Starts an attempt and emits `eligible`. */
   begin: (
     message: Pick<MessageEnvelope, 'id' | 'version'>,
     at: number
   ) => LifecycleEvent
-  /** Records one step; null for an unknown attempt or a step out of order. */
   record: (
     attemptId: string,
     kind: Exclude<LifecycleKind, 'eligible'>,
@@ -118,10 +114,6 @@ export function createAttemptTracker(
   }
 }
 
-/**
- * Applies one event to exposure. Only dismissed, actioned and completed count
- * toward done; a dismissed critical message closes for this session only.
- */
 export function applyLifecycleEvent(
   exposure: MessageExposure | undefined,
   event: Pick<LifecycleEvent, 'kind'>,

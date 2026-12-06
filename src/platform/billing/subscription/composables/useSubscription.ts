@@ -96,7 +96,6 @@ function useSubscriptionInternal() {
 
   const { isLoggedIn } = useCurrentUser()
 
-  // Web-session billing reads need the workspace the gate selects after sign-in.
   const awaitingSessionWorkspace = computed(
     () => !!authStore.sessionUser && !workspaceStore.activeWorkspaceId
   )
@@ -146,8 +145,6 @@ function useSubscriptionInternal() {
   const subscriptionTierName = computed(() => {
     const tier = subscriptionTier.value
     if (!tier) return ''
-    // TEAM and ENTERPRISE map to no catalog key (see toTierKey); reuse their
-    // existing copy instead of mislabeling them as Standard.
     if (tier === 'TEAM') return t('subscription.teamPlanName')
     if (tier === 'ENTERPRISE') return t('subscription.tiers.enterprise.name')
     const key = toTierKey(tier)
@@ -200,11 +197,6 @@ function useSubscriptionInternal() {
     stopPendingCheckoutRecovery()
   })
 
-  /**
-   * The retry ladder is exhausted by the time the deadline matters, so without
-   * this the report would wait on the next `pageshow`/`visibilitychange` and
-   * never fire for a user who simply leaves the tab open.
-   */
   const armMissingCheckoutCompletionWakeUp = (remainingMs: number) => {
     if (isDisposed || pendingCheckoutSchedule.timeoutId !== null) return
 
@@ -232,9 +224,6 @@ function useSubscriptionInternal() {
       return null
     }
 
-    // Any authoritative snapshot that did not consume the attempt proves its
-    // target tier and cycle were not observed, including plan-change checkouts
-    // whose previous subscription remains active.
     if (lastPendingCheckoutStatus === null) return null
 
     return { attempt, attemptAgeMs }
@@ -421,13 +410,6 @@ function useSubscriptionInternal() {
       startedAtMs
     )
 
-    // The recovery flow is shared with plain (non-resubscribe) legacy subscribes,
-    // which all funnel through the same subscribeDirect(). Only emit the canonical
-    // resubscribe terminal when the attempt that just resolved was itself tagged
-    // as a resubscribe at click time — otherwise a plain new subscribe would be
-    // mislabeled as a resubscribe success. Without this, the legacy rail's
-    // `billing.resubscribe.started` (emitted at checkout-tab-open) never gets a
-    // matching terminal, so resubscribe conversion permanently reads ~0%.
     trackResubscribeSuccess(metadata)
 
     stopPendingCheckoutRecovery()
@@ -438,9 +420,6 @@ function useSubscriptionInternal() {
     reportError
   )
 
-  /**
-   * Whether cloud subscription mode is enabled (cloud distribution with subscription_required config).
-   */
   const isSubscriptionEnabled = (): boolean =>
     Boolean(isCloud && window.__CONFIG__?.subscription_required)
 
@@ -667,7 +646,6 @@ function useSubscriptionInternal() {
     }
   }
 
-  // Coalesce concurrent callers so an auth/session-rotation burst mints one fetch.
   let inFlightStatusRead: {
     promise: Promise<BillingStatusResponse | null>
     ownerId: string | null
@@ -686,7 +664,6 @@ function useSubscriptionInternal() {
     if (scope === observedStatusScope) return
     observedStatusScope = scope
     statusScopeGeneration += 1
-    // The invoice link is a bearer payment URL: never carry it across scopes.
     if (subscriptionStatus.value?.renewal_invoice) {
       subscriptionStatus.value = {
         ...subscriptionStatus.value,
@@ -704,7 +681,6 @@ function useSubscriptionInternal() {
       ] as const,
     ([ownerId, workspaceId], [, , wasAwaitingWorkspace]) => {
       observeStatusScope(ownerId ?? null, workspaceId)
-      // The bootstrap watcher reads for the session's first workspace.
       if (wasAwaitingWorkspace) return
       if (
         workspaceId &&
@@ -771,11 +747,6 @@ function useSubscriptionInternal() {
     return fetchPromise
   }
 
-  /**
-   * The status read on whichever rail is on, in the failure shape the legacy
-   * client threw in. The rail is taken before the read and held for it: a flag
-   * flip mid-read must not start on one client and publish through the other.
-   */
   async function readSubscriptionStatus(): Promise<
     BillingStatusResponse | undefined
   > {
@@ -841,7 +812,6 @@ function useSubscriptionInternal() {
   }
 
   function publishSubscriptionStatus(statusData: BillingStatusResponse): void {
-    // Only a current, publishable read proves billing is reachable.
     lastPendingCheckoutStatus = statusData
     subscriptionStatus.value = statusData
     syncPendingSubscriptionSuccess(statusData)
@@ -899,8 +869,6 @@ function useSubscriptionInternal() {
             await fetchSubscriptionStatus()
           }
         } catch (error) {
-          // Network errors are expected during navigation/component unmount
-          // and when offline - log for debugging but don't surface to user
           console.error('Failed to fetch subscription status:', error)
         } finally {
           isInitialized.value = true
@@ -916,7 +884,6 @@ function useSubscriptionInternal() {
   )
 
   return {
-    // State
     canAccessSubscriptionFeatures: canAccessSubscriptionFeatures,
     isInitialized,
     isCancelled,
@@ -929,10 +896,8 @@ function useSubscriptionInternal() {
     subscriptionTierName,
     subscriptionStatus,
 
-    // Utilities
     isSubscriptionEnabled,
 
-    // Actions
     fetchStatus,
     fetchStatusDirect: fetchSubscriptionStatus,
     handleViewUsageHistory,

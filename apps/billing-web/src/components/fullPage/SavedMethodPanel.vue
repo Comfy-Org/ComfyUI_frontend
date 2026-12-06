@@ -6,7 +6,6 @@ import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
 import SavedMethodSelect from '@/components/fullPage/SavedMethodSelect.vue'
 
-/** The Saved tab: the list and its Pay, a row skeleton while it re-reads, or its own error. */
 const {
   saved,
   methods,
@@ -14,7 +13,6 @@ const {
 } = defineProps<{
   saved: 'loading' | 'ready' | 'failed'
   methods: readonly SavedPaymentMethod[]
-  /** Money is on its way: the list is inert, the pay slot is not. */
   locked?: boolean
 }>()
 

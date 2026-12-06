@@ -94,9 +94,6 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     currentUser.value = createCustomerResponse
   }
 
-  // The stored key and its validated user form one session value: replacing
-  // the key ends the previous user's session immediately instead of exposing
-  // the old user while the new key validates.
   watch(
     apiKey,
     async (watchedApiKey) => {
@@ -160,10 +157,6 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
 
   const getApiKey = () => apiKey.value
 
-  /**
-   * Retrieves the appropriate authentication header for API requests if an
-   * API key is available, otherwise returns null.
-   */
   const getAuthHeader = (): ApiKeyAuthHeader | null => {
     const comfyOrgApiKey = getApiKey()
     if (comfyOrgApiKey) {
@@ -175,11 +168,9 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
   }
 
   return {
-    // State
     currentUser,
     isAuthenticated,
 
-    // Actions
     storeApiKey,
     clearStoredApiKey,
     getAuthHeader,

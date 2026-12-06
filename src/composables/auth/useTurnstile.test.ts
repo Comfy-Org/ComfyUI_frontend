@@ -17,9 +17,6 @@ vi.mock(import('@/config/turnstile'), () => ({
 const mockedDevOverride = vi.mocked(getDevOverride)
 const mockedSiteKey = vi.mocked(getTurnstileSiteKey)
 
-// The resolution rules themselves (normalizeTurnstileMode, isTurnstileEnabled,
-// useTurnstileGate) live in @comfyorg/account-core and are tested there; this
-// suite covers their binding to this app's config sources.
 describe('useTurnstile', () => {
   beforeEach(() => {
     mockedDevOverride.mockReturnValue(undefined)

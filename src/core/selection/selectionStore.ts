@@ -113,11 +113,6 @@ export const useSelectionStore = defineStore('selection', () => {
   }
 })
 
-/**
- * Item `selected` accessors run once per item per frame, so they skip
- * pinia's store lookup and action wrapper: the store instance is memoized per
- * active pinia and membership is read straight from its state.
- */
 type SelectionStore = ReturnType<typeof useSelectionStore>
 
 let memoized: { pinia: Pinia | undefined; store: SelectionStore } | undefined

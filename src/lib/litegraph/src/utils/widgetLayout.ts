@@ -27,7 +27,6 @@ function measureWidget(
   return size ? { kind: 'growable', ...size } : undefined
 }
 
-/** Measures a widget through its extension callbacks; a throwing callback yields no sizing and is reported once per widget type. */
 export function getWidgetSizing(
   widget: IBaseWidget,
   node: LGraphNode,
@@ -52,12 +51,10 @@ export function getWidgetSizing(
   }
 }
 
-/** The least height a widget row with `sizing` takes. */
 export function minRowHeight(sizing: WidgetSizing): number {
   return sizing.kind === 'fixed' ? sizing.height : sizing.minHeight
 }
 
-/** Each widget's row sizing for canvas layout, with `rowGap` added below fixed rows and `defaultHeight` for widgets that declare none. */
 export function widgetRowSizings(
   sizings: readonly (WidgetSizing | undefined)[],
   defaultHeight: number,
@@ -71,7 +68,6 @@ export function widgetRowSizings(
   })
 }
 
-/** Stores a widget's sizing and renderer in its render component. */
 export function publishWidgetRenderFacts(
   node: LGraphNode,
   widget: IBaseWidget,

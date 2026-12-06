@@ -454,10 +454,6 @@ export async function assertRoundtripTier({
                 (node.widgets ?? []).filter(keep).map((widget) => widget.name)
               ])
             )
-          // Live topology wants every widget; anything indexing positional
-          // widgets_values wants only the ones the serializer keeps, since it
-          // omits serialize === false and the full list misaligns after the
-          // first omission.
           const widgetNamesById = () => namesByIdWhere(() => true)
           const serializedWidgetNamesById = () =>
             namesByIdWhere((widget) => widget.serialize !== false)
@@ -622,12 +618,6 @@ export async function assertRoundtripTier({
                   if (relevantChanges.every((key) => allowedKeys.includes(key)))
                     continue
                 }
-                // widgets_values is a union of a positional array and a
-                // name-keyed record, and packs may rewrite their own nodes to
-                // the record form in onSerialize. Both sides carry the same
-                // values, so when only the shape differs they are keyed by
-                // widget name before comparing; otherwise a legal reshape
-                // reports drift on every widget of the node.
                 const asNamedValues = (
                   values: unknown,
                   names: readonly string[]
@@ -640,10 +630,6 @@ export async function assertRoundtripTier({
                         })
                       )
                     : values
-                  // The non-strict positional path drops frontend-only
-                  // widgets, so the reshaped record drops them too - otherwise
-                  // a pack that both reshapes and canonicalizes a UI-only
-                  // value reports drift while every declared input stuck.
                   if (
                     strict ||
                     typeof named !== 'object' ||
@@ -657,9 +643,6 @@ export async function assertRoundtripTier({
                     )
                   )
                 }
-                // Only an array/record pair, never array vs absent: an empty
-                // array and a missing value already mean the same thing to
-                // preserves(), and reshaping [] into {} would strip that.
                 const isNamedShape = (value: unknown) =>
                   typeof value === 'object' &&
                   value !== null &&

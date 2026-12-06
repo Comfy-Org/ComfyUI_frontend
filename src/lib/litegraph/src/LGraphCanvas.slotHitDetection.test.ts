@@ -72,14 +72,12 @@ describe('LGraphCanvas slot hit detection', () => {
       skip_render: true
     })
 
-    // Create a test node with an output slot
     node = new LGraphNode('Test Node')
     node.pos = [100, 100]
     node.size = [150, 80]
     node.addOutput('output', 'number')
     graph.add(node)
 
-    // Enable Vue nodes mode for the test
     LiteGraph.vueNodesMode = true
   })
 
@@ -117,17 +115,12 @@ describe('LGraphCanvas slot hit detection', () => {
 
   describe('processMouseDown slot fallback in Vue nodes mode', () => {
     it('should query slot geometry when clicking outside node bounds', () => {
-      // Click position outside node bounds (node is at 100,100 with size 150x80)
-      // So node covers x: 100-250, y: 100-180
-      // Click at x=255 is outside the right edge
       const clickX = 255
       const clickY = 120
 
-      // Verify the click is outside the node bounds
       expect(node.isPointInside(clickX, clickY)).toBe(false)
       expect(graph.getNodeOnPos(clickX, clickY)).toBeNull()
 
-      // Mock the slot query to return our node's slot
       vi.mocked(getSlotLayoutAtPoint).mockReturnValue({
         nodeId: node.id,
         index: 0,
@@ -152,17 +145,13 @@ describe('LGraphCanvas slot hit detection', () => {
     })
 
     it('should NOT query layoutStore when node is found directly at click position', () => {
-      // Initialize node's bounding rect
       node.updateArea()
 
-      // Populate visible_nodes (normally done during render)
       canvas.visible_nodes = [node]
 
-      // Click inside the node bounds
       const clickX = 150
       const clickY = 140
 
-      // Verify the click is inside the node bounds
       expect(node.isPointInside(clickX, clickY)).toBe(true)
       expect(graph.getNodeOnPos(clickX, clickY)).toBe(node)
 
@@ -199,11 +188,9 @@ describe('LGraphCanvas slot hit detection', () => {
     it('should find node via slot query for input slots extending beyond left edge', () => {
       node.addInput('input', 'number')
 
-      // Click position left of node (node starts at x=100)
       const clickX = 95
       const clickY = 140
 
-      // Verify outside bounds
       expect(node.isPointInside(clickX, clickY)).toBe(false)
 
       vi.mocked(getSlotLayoutAtPoint).mockReturnValue({

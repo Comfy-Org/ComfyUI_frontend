@@ -57,8 +57,6 @@ export function getBlockedRequestViolation(url: URL, method: string): string {
     : getBlockedWriteViolation(url, method)
 }
 
-// A live run reports only these entries; an off-origin read the page happened
-// to attempt is aborted either way and is not worth failing the run over.
 export function isReportedViolation(violation: string): boolean {
   return /^(API|Navigation|Mutation|WebSocket) /.test(violation)
 }

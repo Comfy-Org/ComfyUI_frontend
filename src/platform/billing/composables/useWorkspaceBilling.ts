@@ -72,12 +72,6 @@ function assertCancellationScopeCurrent(isScopeCurrent: () => boolean): void {
   )
 }
 
-/**
- * Which client path resumes a recovered operation. Exhaustive on purpose: the
- * two-way check this replaces sent anything that was not `topup` down the
- * subscription path, which covers the customer's real plan with a "setting up
- * your subscription" spinner until the operation settles.
- */
 function resumeModeFor(
   type: BillingStatusResponse['pending_billing_op_type']
 ): 'subscription' | 'topup' {
@@ -86,15 +80,10 @@ function resumeModeFor(
       return 'topup'
     case 'subscription':
       return 'subscription'
-    // A server predating the field only ever had subscriptions to hand back.
     case undefined:
       return 'subscription'
     default: {
       const unexpected: never = type
-      // JSON.stringify, not String: the latter throws on a value with no
-      // callable toString/valueOf, and throwing out of the branch that exists
-      // to absorb a bad value would abort recovery entirely. The value came
-      // from a parsed response, so it cannot be circular.
       reportError(
         new Error(
           `Unknown pending billing op type: ${JSON.stringify(unexpected)}`
@@ -104,24 +93,11 @@ function resumeModeFor(
           errorType: 'billing_unknown_resume_mode'
         }
       )
-      // Reachable only against a newer server. Dropping recovery strands a
-      // customer who cannot reach the payment page; a wrong panel clears on
-      // reload, so recovery wins.
       return 'subscription'
     }
   }
 }
 
-/**
- * Whether a rejection means the subscription already holds the state the caller
- * asked for. The request did nothing, but the user's intent is satisfied, so
- * surfacing it as a failure would report a problem that does not exist — most
- * visibly when a request succeeds and its response is lost, and the retry is
- * then refused.
- *
- * The 4xx check keeps a server fault that happens to echo one of these codes
- * from being swallowed as success.
- */
 function isAlreadyInRequestedState(err: unknown, code: string): boolean {
   return (
     err instanceof WorkspaceApiError &&
@@ -132,21 +108,12 @@ function isAlreadyInRequestedState(err: unknown, code: string): boolean {
   )
 }
 
-/**
- * Refreshes local state after a no-op, without letting the refresh overturn the
- * outcome. The desired state already holds on the server, so a failed read must
- * not turn it back into a reported failure — which is exactly what would happen
- * on the flaky network that caused the no-op in the first place.
- */
 async function resyncQuietly(refresh: () => Promise<unknown>): Promise<void> {
   try {
     await refresh()
-  } catch {
-    // Intentionally ignored: the next read corrects the view.
-  }
+  } catch {}
 }
 
-/** The SDK rail refusing an action, distinct from any value it could return. */
 const DECLINED = Symbol('subscription rail declined')
 
 function previewSubscribeInputFrom(
@@ -186,17 +153,8 @@ function seatCapacityFrom(status: BillingStatusResponse): SeatCapacity | null {
   return null
 }
 
-/**
- * Adapter for workspace-scoped billing via /billing/* endpoints.
- * Used for team workspaces.
- * @internal - Use useBillingContext() instead of importing directly.
- */
 export type WorkspaceBilling = BillingState &
   BillingActions & {
-    /**
-     * Reads status and resolves true once the operation it reports pending
-     * has been adopted, so its own polling shows progress and outcome.
-     */
     readAndAdoptPendingOperation: () => Promise<boolean>
   }
 
@@ -217,7 +175,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   let adoption: Promise<boolean> = Promise.resolve(false)
   const seatCapacity = shallowRef<SeatCapacity | null>(null)
   const balanceData = shallowRef<BillingBalanceResponse | null>(null)
-  // Prevent older status and balance responses from overwriting newer state.
   const latestBillingReadIds = { status: 0, balance: 0 }
 
   const canAccessSubscriptionFeatures = computed(
@@ -326,7 +283,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     error.value = null
     try {
       await Promise.all([fetchStatus(), fetchBalance(), fetchPlans()])
-      // Re-fetch balance if free tier credits were just lazily granted
       if (isFreeTier.value && balance.value?.amountMicros === 0) {
         await fetchBalance()
       }
@@ -510,11 +466,8 @@ export function useWorkspaceBilling(): WorkspaceBilling {
           callerStarted: attemptStartedAt !== undefined
         })
       )
-      // The SDK waited for the operation, so the refresh the legacy path fires
-      // and forgets has already run on the rail.
       if (response !== DECLINED) return response
       if (attemptStartedAt !== undefined) {
-        // The caller started this attempt on the rail; the legacy call is its own attempt.
         telemetry?.trackBillingEvent({
           operation: 'operation',
           stage: 'failed',
@@ -573,10 +526,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     }
   }
 
-  // A cancellation or card change made in the portal window never pushes
-  // back to this one — status has no return refetch and capability reads
-  // are paced — so the next return to the app re-reads everything the
-  // portal could have changed.
   let stopPortalReturnRefresh: (() => void) | null = null
   function refreshOnPortalReturn() {
     stopPortalReturnRefresh?.()
@@ -595,11 +544,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     })
   }
 
-  /**
-   * Runs one action on the SDK rail and reports into this adapter's own
-   * state. `DECLINED` means the routes are not deployed on this backend, so
-   * the caller runs its legacy path.
-   */
   async function onSubscriptionRail<T>(
     run: () => Promise<SubscriptionRailOutcome<T>>
   ): Promise<T | typeof DECLINED> {
@@ -630,7 +574,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     })
   }
 
-  /** The rail's portal URL, or the legacy client's when the rail declines. */
   async function requestPortalUrl(): Promise<{
     url: string | undefined
     billingClient: BillingClient
@@ -730,8 +673,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         duration_ms: Date.now() - attemptStartedAt
       })
 
-    // A rail that already learned its routes are missing goes straight to the
-    // legacy call, so it never starts an SDK attempt.
     if (rail?.subscriptionRouteAvailable) {
       trackCancelStarted('sdk')
       const settled = await onSubscriptionRail(() =>
@@ -746,7 +687,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         if (!settled.operationObserved) trackCancelSucceeded('sdk')
         return
       }
-      // The backend refused the SDK request; the legacy call is its own attempt.
       trackCancelFailed('api_rejected', 'sdk')
     }
 
@@ -755,7 +695,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
 
     isLoading.value = true
     error.value = null
-    // Once set, the poller (billingOperationStore) owns failure telemetry; until then, this must report it.
     let billingOpId: string | undefined
     try {
       const response = await billingApi.cancelSubscription()
@@ -774,8 +713,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     } catch (err) {
       if (isAlreadyInRequestedState(err, 'ALREADY_CANCELED')) {
         await resyncQuietly(fetchStatus)
-        // fetchStatus records its own read failure; the cancellation still
-        // holds, so the operation is not in error.
         error.value = null
         trackCancelSucceeded('legacy')
         return
@@ -794,9 +731,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   async function resubscribe(_options?: {
     source?: 'pricing_dialog' | 'settings_billing_panel'
   }): Promise<void> {
-    // Workspace's resubscribe() call is itself the terminal reactivation, so
-    // the click-time source isn't needed here the way the legacy adapter
-    // needs it for its pending-checkout-recovery terminal event.
     const rail = useSubscriptionRail()
     if (
       rail &&
@@ -810,11 +744,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     try {
       const response = await billingApi.resubscribe()
       await Promise.allSettled([fetchStatus(), fetchBalance()])
-      // A pending resubscribe (e.g. SCA/3DS re-authentication) isn't done
-      // yet: wait for the tracked billing op to actually resolve instead of
-      // reporting success the instant the request was accepted. fetchStatus
-      // above may have already started tracking this op via
-      // pending_billing_op_id; startOperation dedupes by opId either way.
       if (response.status === 'pending') {
         const operation = await billingOperationStore.startOperation(
           response.billing_op_id,
@@ -827,10 +756,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       }
     } catch (err) {
       if (isAlreadyInRequestedState(err, 'NOT_SCHEDULED_FOR_CANCELLATION')) {
-        // Mirrors the success path, which refreshes balance too. allSettled,
-        // not all: a rejection from one read must not release this branch while
-        // the other is still in flight, or that one writes its failure into
-        // error after the clear below.
         await resyncQuietly(() =>
           Promise.allSettled([fetchStatus(), fetchBalance()])
         )
@@ -874,7 +799,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   }
 
   return {
-    // State
     isInitialized,
     subscription,
     balance,
@@ -901,7 +825,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     nextCreditRefillAt,
     readAndAdoptPendingOperation,
 
-    // Actions
     initialize,
     fetchStatus,
     fetchStatusFresh,

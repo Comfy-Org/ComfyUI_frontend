@@ -33,7 +33,6 @@ const chosen = computed(() =>
   methods.find((method) => method.id === selectedId.value)
 )
 
-/** Cards carry brand and last4; Alipay is a linked account with neither. */
 function partsOf(method: SavedPaymentMethod) {
   return method.type === 'alipay'
     ? {

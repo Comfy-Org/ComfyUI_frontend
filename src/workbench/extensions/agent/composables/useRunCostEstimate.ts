@@ -15,7 +15,6 @@ export type RunCostEstimateState =
   | { status: 'available'; estimate: ApiNodeCostEstimate }
   | { status: 'unavailable' }
 
-/** The api-node cost state of the graph on canvas. */
 export function useRunCostEstimate(
   isEstimable: Readonly<Ref<boolean>>
 ): Readonly<Ref<RunCostEstimateState>> {

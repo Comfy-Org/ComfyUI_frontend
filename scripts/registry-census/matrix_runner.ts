@@ -159,10 +159,6 @@ function captureSerialization(node: LGraphNode): Capture | null {
   }
 }
 
-/**
- * True when each serializing widget, in its final order, still owns the positional value core
- * wrote at its index. `orderBefore` also catches swaps of widgets holding equal values.
- */
 export function emittedValuesMatch(
   named: Record<string, unknown>,
   positional: readonly unknown[] | null,

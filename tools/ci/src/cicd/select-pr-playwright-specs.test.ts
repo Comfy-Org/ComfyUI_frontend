@@ -41,10 +41,6 @@ const commitAll = (root: string, message: string) => {
   return git(root, 'rev-parse', 'HEAD')
 }
 
-/**
- * Builds a throwaway repository whose `main` holds one commit, hands it to the
- * caller, and removes it afterwards.
- */
 const withRepo = (run: (root: string, base: string) => void) => {
   const root = mkdtempSync(join(tmpdir(), 'playwright-spec-selector-'))
   try {
@@ -133,7 +129,6 @@ describe('select-pr-playwright-specs.sh', () => {
       writeFileSync(join(root, 'src/thing.ts'), 'export const thing = 1\n')
       const head = commitAll(root, 'source-only change')
 
-      // Without this the empty selection could equally mean an empty range.
       expect(git(root, 'diff', '--name-only', `${base}...${head}`)).toBe(
         'src/thing.ts'
       )

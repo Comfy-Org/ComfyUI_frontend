@@ -173,8 +173,6 @@ async function mockSharedWorkflowImportFlow(
     })
   })
 
-  // Excludes `/api/assets/import` so the specific route above
-  // remains isolated from the general asset listing mock.
   await page.route(/\/api\/assets(?=\?|$)/, async (route) => {
     const url = new URL(route.request().url())
     const includeTags = getTagParam(url, 'include_tags')

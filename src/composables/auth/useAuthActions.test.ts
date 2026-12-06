@@ -514,8 +514,6 @@ describe('useAuthActions.reportError', () => {
   it('shows the signupBlocked message when the error carries the signup_blocked token', () => {
     const { reportError } = useAuthActions()
 
-    // The backend wraps the rejection in a generic code; we match the token in
-    // the message, so it must win over the auth.errors.${code} fallback.
     reportError(
       new FirebaseError(
         'auth/internal-error',

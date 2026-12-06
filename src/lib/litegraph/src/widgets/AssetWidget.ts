@@ -19,7 +19,6 @@ export class AssetWidget
     const oldValue = this.value
     super.value = value
 
-    // Force canvas redraw when value changes to show update immediately
     if (oldValue !== value && this.node.graph?.list_of_graphcanvas) {
       for (const canvas of this.node.graph.list_of_graphcanvas) {
         canvas.setDirty(true)
@@ -32,7 +31,7 @@ export class AssetWidget
   }
 
   override get _displayValue(): string {
-    return this.value //FIXME: Resolve asset name
+    return this.value
   }
 
   override drawWidget(
@@ -40,7 +39,6 @@ export class AssetWidget
     options: DrawWidgetOptions
   ) {
     const { width, showText = true } = options
-    // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
 
     this.drawWidgetShape(ctx, options)
@@ -49,12 +47,10 @@ export class AssetWidget
       this.drawTruncatingText({ ctx, width, leftPadding: 0, rightPadding: 0 })
     }
 
-    // Restore original context attributes
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 
   override onClick() {
-    //Open Modal
     this.options.openModal(this)
   }
 }

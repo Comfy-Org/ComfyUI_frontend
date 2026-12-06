@@ -8,7 +8,6 @@ const EXECUTED_IMAGES = [
   { name: 'B', selected: true, url: '/devtools/comparer/b.png' }
 ]
 
-/** @see https://github.com/rgthree/rgthree-comfy/blob/main/web/comfyui/image_comparer.js */
 class ComparerWidget {
   constructor(name, node) {
     this.name = name

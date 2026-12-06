@@ -282,11 +282,9 @@ describe('Comfy.Preview3D.nodeCreated', () => {
     expect(onReadyCallbacks).toHaveLength(1)
     expect(configureMock).not.toHaveBeenCalled()
 
-    // First mount.
     onReadyCallbacks[0](makeLoad3dMock())
     expect(configureMock).toHaveBeenCalledTimes(1)
 
-    // Subgraph exit + re-entry: same callback fires again with a fresh load3d.
     onReadyCallbacks[0](makeLoad3dMock())
     expect(configureMock).toHaveBeenCalledTimes(2)
   })

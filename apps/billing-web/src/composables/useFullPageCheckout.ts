@@ -97,11 +97,6 @@ import {
 } from '@/telemetry/subscriptionCheckoutTelemetry'
 import { reportBillingWebError } from '@/telemetry/rum'
 
-/**
- * What Pay charges: a new method's token, a saved method, or the method on
- * file. `methodType` is the provider's type (`card`, `alipay`, …); any
- * non-card type finishes paying on its own site.
- */
 export type PayChoice =
   | { readonly confirmationToken: string; readonly methodType: string }
   | { readonly savedMethodId: string; readonly methodType: string }
@@ -109,7 +104,6 @@ export type PayChoice =
 
 const CARD_METHOD_TYPE = 'card'
 
-/** How often, and how many times, a cancel the server has not settled is asked again. */
 const CANCEL_REASK_MS = OPERATION_POLL_TIMING.initialMs
 const CANCEL_ASKS = 10
 
@@ -118,7 +112,6 @@ function selectedRailOf(choice: PayChoice) {
   return 'confirmationToken' in choice ? 'new' : 'saved'
 }
 
-/** The method's type when it authenticates away from this page, else nothing. */
 function redirectMethodOf(choice: PayChoice): string | undefined {
   if (choice === undefined || choice.methodType === CARD_METHOD_TYPE)
     return undefined
@@ -127,23 +120,16 @@ function redirectMethodOf(choice: PayChoice): string | undefined {
 
 type PlannedEntry = BillingEntry & { plan: string }
 
-/** What the quote answers for a plan slug the catalog does not have. */
 const UNKNOWN_PLAN_SERVER_CODE = 'INVALID_PLAN'
 
 const RATE_LIMITED = 429
 
-/** The status the server answered a failed read with, when it answered. */
 function withHttpStatus(failure: object) {
   return 'httpStatus' in failure && typeof failure.httpStatus === 'number'
     ? { httpStatus: failure.httpStatus }
     : {}
 }
 
-/**
- * A quote the server refused in its own words: a 4xx carrying its code. A
- * 5xx, a rate limit, or a request that never reached it is a quote it could
- * not give, which Try again can still get.
- */
 function refusalOf(
   failure: SubscriptionCommandFailure
 ): ServerRefusal | undefined {
@@ -163,7 +149,6 @@ function refusalOf(
   }
 }
 
-/** A capability read that ends the page before any quote: unreadable, or refused. */
 function capabilityStop(
   allowed: BillingResult<CapabilitiesSnapshot>
 ): CheckoutPageEvent | undefined {
@@ -180,10 +165,6 @@ function capabilityStop(
   }
 }
 
-/**
- * A quote the page cannot capture: one the server refuses, or a team plan
- * named without its stop.
- */
 function quotedStop(
   quoted: SubscriptionPreview,
   arrival: PlannedEntry
@@ -209,32 +190,12 @@ function railOf(
   } as const
 }
 
-/** A link that names no plan has nothing to quote, so it is as unreadable as a malformed one. */
 function arrivalPage({ entry, error }: BillingEntryState): CheckoutPage {
   return error.value === undefined && entry.value?.plan !== undefined
     ? RESOLVING
     : UNREADABLE_LINK
 }
 
-/**
- * The full-page checkout's effects around one `CheckoutPage` state: the
- * reconciliation with whatever operation the workspace is already waiting
- * on, the capabilities read, the quote, the saved methods and the Stripe key
- * on arrival, the payment element's readiness, the operation the lifecycle
- * follows, and the subscribe on Pay. Every change goes through
- * `reduceCheckoutPage`; the quote itself stays with `usePreviewSubscribe`.
- * The key is awaited because the payment form reads it only when it mounts.
- *
- * Reconciliation converges: every run reads the server afresh, and a run
- * that a later one overtook drops its answer, so a reload, a return from a
- * provider page, a restore from the back-forward cache and a sibling tab's
- * nudge all land on the same page for the same server state.
- *
- * Sibling tabs on this checkout hear when this page's own Pay starts an
- * operation and when it settles, and re-read the server for themselves. The
- * notice carries no state, and only an operation this page sent is announced,
- * so no tab ever re-broadcasts what it merely heard.
- */
 export function useFullPageCheckout() {
   const { entry, error: unreadableLink } = useBillingEntry()
   const session = useBilledScope()
@@ -257,7 +218,6 @@ export function useFullPageCheckout() {
     arrivalPage({ entry, error: unreadableLink })
   )
 
-  /** Busy from the Pay click until the attempt resolves, whatever the lifecycle's promise does. */
   const submitting = computed(
     () => page.value.kind === 'capture' && page.value.attempt.kind === 'sent'
   )
@@ -265,11 +225,6 @@ export function useFullPageCheckout() {
   const challengePort = createDeferredStripeChallengePort(
     awaitBillingWebStripeKey
   )
-  /**
-   * Only this page's own Pay continues on its own; money it is waiting on
-   * reopens only a challenge that stays on this page (below), and anything
-   * else waits for Complete verification.
-   */
   let handedToHostedStep = false
   const checkout = useCheckout({
     openUrl: (url) => {
@@ -286,7 +241,6 @@ export function useFullPageCheckout() {
   })
   const attempts = createSubscriptionCheckoutTelemetry({ ui: 'full_page' })
 
-  /** A page sent back to resolving by the lifecycle reads its capture again. */
   function dispatch(event: CheckoutPageEvent) {
     journey.observe(event, preview.value)
     const before = page.value
@@ -309,13 +263,11 @@ export function useFullPageCheckout() {
     dispatch(reconciledEvent(recovered, 'subscription'))
   }
 
-  /** Re-reads what the workspace is waiting on; the newest run's answer wins. */
   function reconcile(): Promise<void> {
     latest = reconcileOnce()
     return latest
   }
 
-  /** Resolves once no reconciliation started before now is still unanswered. */
   async function reconciliationSettled(): Promise<void> {
     let awaited: Promise<void> | undefined
     while (awaited !== latest) {
@@ -334,7 +286,6 @@ export function useFullPageCheckout() {
     })
   }
 
-  /** When the plan is set to end, for the notice's title; read only once a quote asks for consent. */
   const cancelAt = shallowRef<string>()
 
   async function readCancelAt() {
@@ -343,7 +294,6 @@ export function useFullPageCheckout() {
       read.status === 'ok' ? read.value.status.cancel_at : undefined
   }
 
-  /** An operation parked on a card is what a Pay resubmits, so it is not money in flight. */
   const moneyInFlight = computed(() => {
     const operation = checkout.operation.value
     return operation?.phase === 'pending' && !isParked(operation)
@@ -397,10 +347,6 @@ export function useFullPageCheckout() {
     return asked
   }
 
-  /**
-   * A refusal for a change already scheduled names that change as the
-   * server has it: the date from its status, the plan from its catalog.
-   */
   async function withScheduledChange(
     stopped: CheckoutPageEvent
   ): Promise<CheckoutPageEvent> {
@@ -426,7 +372,6 @@ export function useFullPageCheckout() {
     }
   }
 
-  /** A capture read again after the page went back to resolving keeps the applied code, or says it lapsed. */
   async function captureEvent(
     arrival: PlannedEntry
   ): Promise<CheckoutPageEvent> {
@@ -460,11 +405,6 @@ export function useFullPageCheckout() {
     }
   }
 
-  /**
-   * A quote the server would not give: a slug its catalog lacks, a team
-   * plan its catalog lists but the link names without a stop, a refusal in
-   * its own words, or a read that failed.
-   */
   async function quoteFailureEvent(
     failure: SubscriptionCommandFailure,
     arrival: PlannedEntry
@@ -497,7 +437,6 @@ export function useFullPageCheckout() {
     )
   }
 
-  /** Capture never renders before reconciliation has answered (rule 3). */
   async function readCapture() {
     const arrival = entry.value
     if (arrival?.plan === undefined) return
@@ -556,7 +495,6 @@ export function useFullPageCheckout() {
     )
   }
 
-  /** The whole-column error retries every rail that is down. */
   function retryColumn() {
     dispatch({ type: 'elementRetried' })
     const current = page.value
@@ -573,17 +511,8 @@ export function useFullPageCheckout() {
     void readCapture()
   }
 
-  /** Set while Stripe says where a challenge this page means to re-open runs. */
   const reopening = shallowRef(false)
 
-  /**
-   * Money this page is waiting on reopens the bank's challenge on its own,
-   * once per challenge, as long as Stripe runs it inside this page: a reload
-   * mid-challenge picks it back up, and a customer back from a provider's
-   * site is never sent straight back to it. A challenge replaced while Stripe
-   * answers opens nothing: the page no longer shows it. Nor does one the
-   * customer asked to cancel meanwhile: Stripe cannot close its window again.
-   */
   watch(
     () => challengeToReopen(page.value),
     async (clientSecret) => {
@@ -614,7 +543,6 @@ export function useFullPageCheckout() {
 
   const announced = new Set<string>()
 
-  /** Tells sibling tabs about this page's own operation, once per step. */
   function announce(operation: BillingOperationState) {
     if (scope === undefined || channel === undefined) return
     const settled = page.value.kind === 'terminal'
@@ -642,22 +570,11 @@ export function useFullPageCheckout() {
     if (operation.phase === 'timed_out' && watchingMoney()) void reconcile()
   })
 
-  /**
-   * A watch whose poll budget ran out re-reads the server, which follows the
-   * operation afresh: these screens promise to update on their own, and a
-   * bank debit can take hours to settle.
-   */
   function watchingMoney() {
     const kind = page.value.kind
     return kind === 'waiting' || kind === 'unconfirmed'
   }
 
-  /**
-   * "We couldn't confirm your payment" and "Payment received" promise to
-   * update on their own, but the lifecycle stops polling an operation the
-   * server parked for a human or already settled. The page re-reads it on the
-   * parked cadence until the verdict, or the credits, arrive.
-   */
   const recheck = useIntervalFn(
     () => void reconcile(),
     OPERATION_POLL_TIMING.parkedMs,
@@ -668,7 +585,6 @@ export function useFullPageCheckout() {
     (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
   )
 
-  /** A finished checkout has no code left to re-apply. */
   watch(
     () => page.value.kind === 'terminal',
     (finished) => {
@@ -684,10 +600,6 @@ export function useFullPageCheckout() {
       dispatch({ type: 'elementFailed' })
   }
 
-  /**
-   * Money in flight keeps Pay locked, so a second click cannot charge twice.
-   * A re-quote for a promo code holds Pay until the price settles.
-   */
   const canPay = computed(
     () =>
       railAcceptsPay(page.value) &&
@@ -718,10 +630,6 @@ export function useFullPageCheckout() {
     { immediate: true }
   )
 
-  /**
-   * A page handed to a method's own site by the challenge of the operation
-   * its Pay issued has not been abandoned.
-   */
   function leftForPayment() {
     const current = page.value
     if (current.kind !== 'capture' || current.attempt.kind !== 'sent')
@@ -735,7 +643,6 @@ export function useFullPageCheckout() {
     )
   }
 
-  /** A hosted handoff covers only the page exit it caused, not one after coming Back. */
   useEventListener(window, 'pagehide', () => {
     const handedOff = handedToHostedStep
     handedToHostedStep = false
@@ -752,7 +659,6 @@ export function useFullPageCheckout() {
     return platformPlansUrl(arrival, billedWorkspace(), asksTeam)
   })
 
-  /** Try again re-runs the whole resolve in place: the re-read and the capture read. */
   function retryLoad() {
     void reconcile()
     dispatch({ type: 'retried' })
@@ -785,7 +691,6 @@ export function useFullPageCheckout() {
     })
   }
 
-  /** A code the server now refuses has lapsed since Apply, so the plan is priced without it. */
   async function requoteWithPromo(arrival: PlannedEntry) {
     const code = promo.appliedCode.value
     const withCode = await quoteArrival(arrival, code)
@@ -798,7 +703,6 @@ export function useFullPageCheckout() {
     return { requoted: await quoteArrival(arrival), expiredPromo: code }
   }
 
-  /** A Pay the server refused for an operation already under way re-reads it, never a decline (rule 18). */
   async function settle(verdict: PayVerdict, arrival: PlannedEntry) {
     if (verdict.kind === 'settled') {
       dispatch({ type: 'paySettled' })
@@ -815,7 +719,6 @@ export function useFullPageCheckout() {
     }
   }
 
-  /** A refused quote is never paid again, so a failed re-quote leaves capture. */
   async function requote(
     because: Extract<PayVerdict, { kind: 'requote' }>['because'],
     arrival: BillingEntry & { plan: string }
@@ -836,7 +739,6 @@ export function useFullPageCheckout() {
     })
   }
 
-  /** Pay stays live over an unticked consent; the click marks it invalid and sends nothing. */
   function payWithoutConsent() {
     dispatch({ type: 'consentMissing' })
   }
@@ -849,13 +751,6 @@ export function useFullPageCheckout() {
   let canceling: Promise<void> | undefined
   let releasing: Promise<unknown> | undefined
 
-  /**
-   * One cancel per challenge: a click while one is unanswered sends nothing.
-   * A cancel the server has not settled yet is asked again, which it answers
-   * the same way until it settles, for as long as the page still waits on
-   * it; one that never settles, like a refusal, re-reads the payment and
-   * follows it from there.
-   */
   async function cancelPayment() {
     const operationId = cancelTarget(page.value)
     if (operationId === undefined) return
@@ -871,7 +766,6 @@ export function useFullPageCheckout() {
       code: 'REQUEST_FAILED'
     }))
 
-  /** Asks again while the server is still settling the cancel and `waiting` holds. */
   async function askUntilSettled(operationId: string, waiting: () => boolean) {
     let answer = await askOnce(operationId)
     for (let asked = 1; asksAgain(answer, asked) && waiting(); asked++) {
@@ -894,13 +788,6 @@ export function useFullPageCheckout() {
       settleCancel(operationId, answer)
   }
 
-  /**
-   * Closing Stripe's window is how the customer cancels a challenge it
-   * covers, so the page asks the server to drop that payment; the card it
-   * already earned, Payment not completed, stays. A refusal changes nothing:
-   * the next Pay resubmits the payment, as it always did. That Pay waits for
-   * the answer, so a late cancel never drops it.
-   */
   watch(
     () => abandonedChallengeOf(checkout.operation.value),
     (operationId) => {
@@ -923,15 +810,6 @@ export function useFullPageCheckout() {
     void reconcile()
   }
 
-  /**
-   * A code still typed in the field is priced first, and this click ends
-   * there: the customer sees the new total before a second Pay charges it.
-   *
-   * A challenge the bank refused leaves the operation pending, so the
-   * subscribe never resolves for that attempt; the page has already moved on
-   * from the operation's own verdict, and a later Pay owns the form. Only
-   * the newest Pay's result may settle it.
-   */
   async function pay(choice: PayChoice) {
     const arrival = entry.value
     const quoted = preview.value

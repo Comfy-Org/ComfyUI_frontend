@@ -1,8 +1,5 @@
 import type { Locator } from '@playwright/test'
 
-/**
- * Width-to-height ratio of the magenta frame visible in a screenshot of `target`, or 0 when none shows.
- */
 export async function framedImageAspect(target: Locator): Promise<number> {
   const png = await target.screenshot()
   return target.page().evaluate(async (base64) => {

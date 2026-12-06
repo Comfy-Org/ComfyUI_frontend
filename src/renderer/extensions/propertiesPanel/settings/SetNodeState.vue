@@ -8,11 +8,6 @@ import FormSelectButton from './FormSelectButton.vue'
 
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
-/**
- * Good design limits dependencies and simplifies the interface of the abstraction layer.
- * Here, we only care about the mode method,
- * and do not concern ourselves with other methods.
- */
 type PickedNode = Pick<LGraphNode, 'mode'>
 
 const { nodes } = defineProps<{ nodes: PickedNode[] }>()
@@ -26,7 +21,6 @@ const nodeState = computed({
 
     if (nodes.length === 0) return null
 
-    // For multiple nodes, if all nodes have the same mode, return that mode, otherwise return null
     if (nodes.length > 1) {
       mode = nodes[0].mode
       if (!nodes.every((node) => node.mode === mode)) {

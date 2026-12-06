@@ -117,8 +117,6 @@ describe('useAppModeWidgetResizing', () => {
 
   it('does not match a resizable that is an ancestor of the wrapper', () => {
     const { bind, onResize } = setup()
-    // An unrelated drop-zone-indicator outside the wrapper would otherwise be
-    // returned by target.closest(...) walking up the tree.
     const outerIndicator = document.createElement('div')
     outerIndicator.setAttribute('data-slot', 'drop-zone-indicator')
     const wrapper = document.createElement('div')

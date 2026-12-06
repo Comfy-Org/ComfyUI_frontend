@@ -20,9 +20,6 @@ function def(overrides: Partial<ComfyNodeDefV1>): ComfyNodeDefV1 {
   }
 }
 
-// `KSampler` is chosen because the shipped zh bundle translates both fields and
-// neither translation contains vue-i18n syntax, so a compile failure cannot be
-// mistaken for a passing assertion.
 const KSAMPLER_EN = 'KSampler'
 const KSAMPLER_ZH = 'K采样器'
 
@@ -46,13 +43,10 @@ describe('ComfyNodeDefImpl node text', () => {
 
     await setActiveLocale('zh')
 
-    // Same instance, never rebuilt from a fresh /object_info fetch.
     expect(nodeDef.display_name).toBe(KSAMPLER_ZH)
     expect(nodeDef.description).toMatch(/^使用提供的模型/)
   })
 
-  // `mergeCustomNodesI18n` merges into the vue-i18n message tree, which clearing
-  // the side map does not undo, so this uses a name no other test resolves.
   it('keeps custom-node translations ahead of the backend value', () => {
     mergeCustomNodesI18n({
       en: { nodeDefs: { CustomNode: { display_name: 'Translated Name' } } }
@@ -111,9 +105,6 @@ describe('ComfyNodeDefImpl node text', () => {
     expect(build().search_aliases).toEqual(['alias'])
   })
 
-  // `nodeBookmarkStore.buildBookmarkTree` re-categorises defs via es-toolkit's
-  // `clone`. That keeps the prototype, so the accessors survive; a copy that
-  // drops it (spread, structuredClone) would blank every bookmark label.
   it('still resolves text after a prototype-preserving clone', () => {
     const nodeDef = new ComfyNodeDefImpl(
       def({ name: 'KSampler', display_name: KSAMPLER_EN })

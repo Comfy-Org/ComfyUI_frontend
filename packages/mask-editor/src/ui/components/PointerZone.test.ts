@@ -115,12 +115,9 @@ describe('PointerZone', () => {
       const zone = getZone()
 
       const event = new WheelEvent('wheel', { bubbles: true, deltaY: -1 })
-      // happy-dom doesn't propagate clientX/clientY through the WheelEvent
-      // constructor, so set them directly on the event instance.
       Object.defineProperty(event, 'clientX', { value: 123 })
       Object.defineProperty(event, 'clientY', { value: 45 })
       zone.dispatchEvent(event)
-      // Flush awaited zoom() then the follow-up updateCursorPosition call
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(mockPanZoom.zoom).toHaveBeenCalledTimes(1)

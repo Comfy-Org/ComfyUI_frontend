@@ -30,7 +30,6 @@ import type {
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
-/** How long the dialog waits for the compatibility check before it stays closed. */
 export const COMPATIBILITY_WAIT_MS = 3000
 
 async function compatibilityAnswered(
@@ -100,7 +99,6 @@ async function offerCustomDeployment(
   }
 }
 
-/** Shows the error overlay for missing nodes and, once per page, the Custom Build dialog when it has an offer. */
 export async function noticeMissingNodes(
   nodeTypes: readonly MissingNodeType[],
   markFor: MarkFor,

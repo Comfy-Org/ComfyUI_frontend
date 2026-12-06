@@ -888,16 +888,12 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow.activeMode = 'app'
       await nextTick()
 
-      // The real mode has flipped, but the displayed mode still lags so a toggle
-      // that mounts now renders the old order before animating to the new one.
       expect(store.viewMode).toBe('app')
       expect(store.displayViewMode).toBe('graph')
 
-      // First frame only schedules the second; the displayed mode must not move.
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')
 
-      // The second frame is the one that flips the displayed mode.
       advanceFrame()
       expect(store.displayViewMode).toBe('app')
     })
@@ -911,8 +907,6 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow.activeMode = 'graph'
       await nextTick()
 
-      // The pending second frame from the first toggle is cancelled, so it can
-      // no longer flip the displayed mode to 'app' before settling on 'graph'.
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')
 

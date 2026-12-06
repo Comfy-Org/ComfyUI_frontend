@@ -21,7 +21,6 @@ function packsOf(scripts: Iterable<string>): string {
   return [...new Set([...scripts].map(packNameOf))].join(', ')
 }
 
-/** Shows the seconds since `startedAt`, the CPU server's step when known, and the packs still in `waiting`, kept current every second until dismissed. */
 export function showStartingToast(
   startedAt: number,
   waiting: ReadonlySet<string>,
@@ -67,7 +66,6 @@ export function showReadyToast() {
   useToast().info(t('lateCustomNodes.ready'), { duration: 5000 })
 }
 
-/** Names the packs that did not start, with a Reload action. */
 export function showFailedToast(scripts: string[]) {
   useToast().warning(t('lateCustomNodes.failed'), {
     description: t('lateCustomNodes.failedDetail', { packs: packsOf(scripts) }),

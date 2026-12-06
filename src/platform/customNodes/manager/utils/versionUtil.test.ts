@@ -167,8 +167,6 @@ describe('versionUtil', () => {
       })
 
       it('should handle versions with pre-release tags', () => {
-        // Pre-release versions have specific semver rules
-        // 1.0.0-alpha satisfies >=1.0.0-alpha but not >=1.0.0
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0-alpha',
@@ -176,7 +174,6 @@ describe('versionUtil', () => {
         )
         expect(result).toBeNull()
 
-        // This should fail because pre-release < stable
         const result2 = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0-alpha',

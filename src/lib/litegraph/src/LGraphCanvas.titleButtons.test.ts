@@ -14,7 +14,6 @@ describe('LGraphCanvas Title Button Rendering', () => {
   let node: LGraphNode
 
   beforeEach(() => {
-    // Create a mock canvas element
     const canvasElement = document.createElement('canvas')
     ctx = {
       save: vi.fn(),
@@ -121,7 +120,6 @@ describe('LGraphCanvas Title Button Rendering', () => {
         text: 'B'
       })
 
-      // Mock button methods
       const getWidth1 = vi.fn().mockReturnValue(20)
       const getWidth2 = vi.fn().mockReturnValue(25)
       const draw1 = vi.spyOn(button1, 'draw')
@@ -130,24 +128,18 @@ describe('LGraphCanvas Title Button Rendering', () => {
       button1.getWidth = getWidth1
       button2.getWidth = getWidth2
 
-      // Draw the node (this is a simplified version of what drawNode does)
       canvas.drawNode(node, ctx)
 
-      // Verify both buttons' getWidth was called
       expect(getWidth1).toHaveBeenCalledWith(ctx)
       expect(getWidth2).toHaveBeenCalledWith(ctx)
 
-      // Verify both buttons were drawn
       expect(draw1).toHaveBeenCalled()
       expect(draw2).toHaveBeenCalled()
 
-      // Check draw positions (right-aligned from node width)
-      // First button (rightmost): 200 - 5 = 195, then subtract width
-      // Second button: first button position - 5 - button width
       const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-      const buttonY = -titleHeight + (titleHeight - 20) / 2 // Centered
-      expect(draw1).toHaveBeenCalledWith(ctx, 180, buttonY) // 200 - 20
-      expect(draw2).toHaveBeenCalledWith(ctx, 153, buttonY) // 180 - 2 - 25
+      const buttonY = -titleHeight + (titleHeight - 20) / 2
+      expect(draw1).toHaveBeenCalledWith(ctx, 180, buttonY)
+      expect(draw2).toHaveBeenCalledWith(ctx, 153, buttonY)
     })
 
     it('should skip invisible title buttons', () => {
@@ -158,7 +150,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       const invisibleButton = node.addTitleButton({
         name: 'invisible',
-        text: '' // Empty text makes it invisible
+        text: ''
       })
 
       const getWidthVisible = vi.fn().mockReturnValue(30)
@@ -171,7 +163,6 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      // Only visible button should be measured and drawn
       expect(getWidthVisible).toHaveBeenCalledWith(ctx)
       expect(getWidthInvisible).not.toHaveBeenCalled()
 
@@ -180,10 +171,8 @@ describe('LGraphCanvas Title Button Rendering', () => {
     })
 
     it('should handle nodes without title buttons', () => {
-      // Node has no title buttons
       expect(node.title_buttons).toHaveLength(0)
 
-      // Should draw without errors
       expect(() => canvas.drawNode(node, ctx)).not.toThrow()
     })
 
@@ -191,13 +180,12 @@ describe('LGraphCanvas Title Button Rendering', () => {
       const buttons = []
       const drawSpies = []
 
-      // Add 3 buttons
       for (let i = 0; i < 3; i++) {
         const button = node.addTitleButton({
           name: `button${i}`,
           text: String(i)
         })
-        button.getWidth = vi.fn().mockReturnValue(15) // All same width for simplicity
+        button.getWidth = vi.fn().mockReturnValue(15)
         const spy = vi.spyOn(button, 'draw')
         buttons.push(button)
         drawSpies.push(spy)
@@ -207,12 +195,10 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
 
-      // Check positions are correctly spaced (right to left)
-      // Starting position: 200
-      const buttonY = -titleHeight + (titleHeight - 20) / 2 // Button height is 20 (default)
-      expect(drawSpies[0]).toHaveBeenCalledWith(ctx, 185, buttonY) // 200 - 15
-      expect(drawSpies[1]).toHaveBeenCalledWith(ctx, 168, buttonY) // 185 - 2 - 15
-      expect(drawSpies[2]).toHaveBeenCalledWith(ctx, 151, buttonY) // 168 - 2 - 15
+      const buttonY = -titleHeight + (titleHeight - 20) / 2
+      expect(drawSpies[0]).toHaveBeenCalledWith(ctx, 185, buttonY)
+      expect(drawSpies[1]).toHaveBeenCalledWith(ctx, 168, buttonY)
+      expect(drawSpies[2]).toHaveBeenCalledWith(ctx, 151, buttonY)
     })
 
     it('should render buttons in low quality mode', () => {
@@ -226,7 +212,6 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      // Buttons should still be rendered in low quality mode
       const buttonY =
         -LiteGraph.NODE_TITLE_HEIGHT + (LiteGraph.NODE_TITLE_HEIGHT - 20) / 2
       expect(drawSpy).toHaveBeenCalledWith(ctx, 180, buttonY)
@@ -253,18 +238,16 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
 
-      // Small button (rightmost): 200 - 15 = 185
       const buttonY = -titleHeight + (titleHeight - 20) / 2
       expect(drawSmall).toHaveBeenCalledWith(ctx, 185, buttonY)
 
-      // Large button: 185 - 2 - 50 = 133
       expect(drawLarge).toHaveBeenCalledWith(ctx, 133, buttonY)
     })
   })
 
   describe('Integration with node properties', () => {
     it('should respect node size for button positioning', () => {
-      node.size = [300, 150] // Wider node
+      node.size = [300, 150]
 
       const button = node.addTitleButton({
         name: 'test',
@@ -277,7 +260,6 @@ describe('LGraphCanvas Title Button Rendering', () => {
       canvas.drawNode(node, ctx)
 
       const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-      // Should use new width: 300 - 20 = 280
       const buttonY = -titleHeight + (titleHeight - 20) / 2
       expect(drawSpy).toHaveBeenCalledWith(ctx, 280, buttonY)
     })
@@ -295,7 +277,6 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      // Title buttons should NOT be rendered on collapsed nodes
       expect(drawSpy).not.toHaveBeenCalled()
       expect(button.getWidth).not.toHaveBeenCalled()
     })

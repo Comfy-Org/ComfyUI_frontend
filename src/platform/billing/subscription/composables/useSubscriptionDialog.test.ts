@@ -94,8 +94,6 @@ vi.mock(import('@/services/dialogService'))
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
-// The store is real; only the composition root it builds is faked, so the
-// testing Pinia still owns the store and its actions.
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
   createBillingSdk: mockCreateBillingSdk
@@ -112,7 +110,6 @@ vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
-/** A settled operation as the SDK store projects it for a recovery caller. */
 function recoveredOperation(
   status: BillingOperationRecordView['status']
 ): BillingOperationRecordView {
@@ -1230,9 +1227,6 @@ describe('useSubscriptionDialog', () => {
       ).toBeNull()
     })
 
-    // One behaviour, two entry points: a pending checkout is adopted by
-    // whichever rail owns the operation. Half-railed recovery is the ambiguity
-    // FE-2484 and FE-2483 exist together to remove.
     it.for([
       { rail: 'SDK', railEnabled: true },
       { rail: 'legacy', railEnabled: false }
@@ -1272,8 +1266,6 @@ describe('useSubscriptionDialog', () => {
         if (railEnabled) {
           expect(recoverPendingOperationSpy).toHaveBeenCalledWith('op-parked')
         }
-        // Whichever rail adopted it, the host pointer still restores the
-        // tier/cycle the pricing dialog reopens on.
         expect(mockShowLayoutDialog).toHaveBeenCalledWith(
           expect.objectContaining({
             props: expect.objectContaining({
@@ -1362,8 +1354,6 @@ describe('useSubscriptionDialog', () => {
       await resumePendingPricingFlow()
 
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
-      // A poll giving up says nothing about the server-side operation, which
-      // can stay pending for hours awaiting bank authentication.
       expect(getPendingSubscriptionCheckout()?.operationId).toBe('op-timeout')
     })
 

@@ -35,7 +35,6 @@ const getDefaultValue = (inputSpec: ComboInputSpec) => {
   return undefined
 }
 
-// Map node types to expected media types
 const NODE_MEDIA_TYPE_MAP: Partial<
   Record<string, 'image' | 'video' | 'audio'>
 > = {
@@ -44,7 +43,6 @@ const NODE_MEDIA_TYPE_MAP: Partial<
   LoadAudio: 'audio'
 }
 
-// Map node types to placeholder i18n keys
 const NODE_PLACEHOLDER_MAP: Record<string, string> = {
   LoadImage: 'widgets.uploadSelect.placeholderImage',
   LoadVideo: 'widgets.uploadSelect.placeholderVideo',
@@ -190,8 +188,6 @@ const addMultiSelectWidget = (
     }
   })
   addWidget(node, widget as BaseDOMWidget)
-  // TODO: Add remote support to multi-select widget
-  // https://github.com/Comfy-Org/ComfyUI_frontend/issues/3003
   if (inputSpec.control_after_generate) {
     const defaultType =
       typeof inputSpec.control_after_generate === 'string'
@@ -209,11 +205,6 @@ const addMultiSelectWidget = (
   return widget
 }
 
-/**
- * Resolve the default value for a cloud asset widget.
- * Priority: inputSpec.default (if present in cloud assets) → first cloud
- * asset → undefined (shows placeholder).
- */
 function resolveCloudDefault(
   nodeType: string,
   specDefault: string | undefined
@@ -223,7 +214,6 @@ function resolveCloudDefault(
     const inAssets = assets.some((a) => getAssetFilename(a) === specDefault)
     if (inAssets) return specDefault
   }
-  // empty filename → undefined (shows placeholder)
   const filename = assets.length ? getAssetFilename(assets[0]) : undefined
   return filename || undefined
 }
@@ -346,9 +336,6 @@ const addComboWidget = (
     if (
       assetService.shouldUseWidgetAssetPicker(node.comfyClass, inputSpec.name)
     ) {
-      // Default from cloud assets, not from server combo options.
-      // Server options list local files that may not exist in the user's
-      // cloud asset library, leading to missing-model errors on undo/reload.
       const cloudDefault = resolveCloudDefault(
         node.comfyClass ?? '',
         inputSpec.default
@@ -372,7 +359,6 @@ const addComboWidget = (
       )
     : undefined
 
-  // Standard combo widget
   const widget = node.addWidget(
     'combo',
     inputSpec.name,

@@ -52,8 +52,6 @@ describe('fetchOAuthConsentChallenge', () => {
   it('URL-encodes the oauth_request_id', async () => {
     vi.mocked(fetch).mockResolvedValue(okResponse(validChallenge))
 
-    // Reserved characters get percent-encoded (defense-in-depth — valid UUIDs
-    // never contain these chars, but the call should be safe regardless).
     await fetchOAuthConsentChallenge('id with spaces&injected=evil')
 
     const url = vi.mocked(fetch).mock.calls[0]?.[0] as string
@@ -157,7 +155,6 @@ describe('submitOAuthConsentDecision', () => {
     vi.mocked(fetch).mockResolvedValue(
       okResponse({ redirect_url: 'http://127.0.0.1:50632/cb?code=xyz' })
     )
-    // jsdom location is not writable directly; replace href via spy.
     const originalLocation = globalThis.location
     const hrefSetter = vi.fn()
     Object.defineProperty(globalThis, 'location', {
@@ -188,8 +185,6 @@ describe('submitOAuthConsentDecision', () => {
         'http://127.0.0.1:50632/cb?code=xyz'
       )
     } finally {
-      // Restore unconditionally so an assertion failure doesn't leak the
-      // Proxy'd location into later tests.
       Object.defineProperty(globalThis, 'location', {
         configurable: true,
         value: originalLocation
@@ -250,10 +245,6 @@ describe('submitOAuthConsentDecision', () => {
   })
 
   it('navigates to a reverse-DNS custom-scheme redirect_url (native clients)', async () => {
-    // RFC 8252 native-app callback — the comfy-ios client returns the
-    // authorization code via org.comfy.ios://oauth-callback. The backend
-    // has already validated the URL byte-identically against the client's
-    // registered redirect_uris.
     vi.mocked(fetch).mockResolvedValue(
       okResponse({
         redirect_url: 'org.comfy.ios://oauth-callback?code=xyz&state=s'
@@ -355,8 +346,6 @@ describe('submitOAuthConsentDecision', () => {
   )
 
   it('rejects an unsafe redirect_url scheme', async () => {
-    // Defense in depth: even though the cloud backend is trusted, never
-    // hand the browser off to a non-http(s) URL.
     vi.mocked(fetch).mockResolvedValue(
       okResponse({ redirect_url: 'javascript:alert(1)' })
     )

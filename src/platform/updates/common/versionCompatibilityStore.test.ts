@@ -28,7 +28,6 @@ describe('useVersionCompatibilityStore', () => {
 
   beforeEach(() => {
     vi.mocked(useSafeLocalStorage).mockReturnValue(mockDismissalStorage)
-    // Clear the mock dismissal storage
     mockDismissalStorage.value = {}
 
     mockSystemStatsStore = useSystemStatsStore()
@@ -57,8 +56,6 @@ describe('useVersionCompatibilityStore', () => {
     })
 
     it('should not warn when frontend is newer than backend', async () => {
-      // Frontend: 1.24.0, Backend: 1.23.0, Required: 1.23.0
-      // Frontend meets required version, no warning needed
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.23.0',
@@ -109,8 +106,8 @@ describe('useVersionCompatibilityStore', () => {
     it('should not detect mismatch when versions are not valid semver', async () => {
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
-          comfyui_version: '080e6d4af809a46852d1c4b7ed85f06e8a3a72be', // git hash
-          required_frontend_version: 'not-a-version' // invalid semver format
+          comfyui_version: '080e6d4af809a46852d1c4b7ed85f06e8a3a72be',
+          required_frontend_version: 'not-a-version'
         }
       })
       mockSystemStatsStore.isInitialized = true
@@ -123,26 +120,24 @@ describe('useVersionCompatibilityStore', () => {
     })
 
     it('should not warn when frontend exceeds required version', async () => {
-      // Frontend: 1.24.0 (from mock config)
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
-          comfyui_version: '1.22.0', // Backend is older
-          required_frontend_version: '1.23.0' // Required is 1.23.0, frontend 1.24.0 meets this
+          comfyui_version: '1.22.0',
+          required_frontend_version: '1.23.0'
         }
       })
       mockSystemStatsStore.isInitialized = true
 
       await store.checkVersionCompatibility()
 
-      expect(store.isFrontendOutdated).toBe(false) // Frontend 1.24.0 >= Required 1.23.0
-      expect(store.isFrontendNewer).toBe(false) // Never warns about being newer
+      expect(store.isFrontendOutdated).toBe(false)
+      expect(store.isFrontendNewer).toBe(false)
       expect(store.hasVersionMismatch).toBe(false)
     })
   })
 
   describe('warning display logic', () => {
     it('should show warning when there is a version mismatch and not dismissed', async () => {
-      // No dismissals in storage
       mockDismissalStorage.value = {}
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
@@ -159,7 +154,6 @@ describe('useVersionCompatibilityStore', () => {
 
     it('should not show warning when dismissed', async () => {
       const futureTime = Date.now() + 1000000
-      // Set dismissal in reactive storage
       mockDismissalStorage.value = {
         '1.24.0-1.25.0-1.25.0': futureTime
       }
@@ -192,10 +186,8 @@ describe('useVersionCompatibilityStore', () => {
     })
 
     it('should not show warning when disabled via setting', async () => {
-      // Enable the disable setting
       vi.mocked(mockSettingStore.get).mockReturnValue(true)
 
-      // Set up version mismatch that would normally show warning
       mockSystemStatsStore.systemStats = fromPartial({
         system: {
           comfyui_version: '1.25.0',
@@ -262,14 +254,13 @@ describe('useVersionCompatibilityStore', () => {
       await store.checkVersionCompatibility()
       store.dismissWarning()
 
-      // Check that the dismissal was added to reactive storage
       expect(mockDismissalStorage.value).toEqual({
         '1.24.0-1.25.0-1.25.0': now + 7 * 24 * 60 * 60 * 1000
       })
     })
 
     it('should check dismissal state from reactive storage', async () => {
-      const futureTime = Date.now() + 1000000 // Still valid
+      const futureTime = Date.now() + 1000000
       mockDismissalStorage.value = {
         '1.24.0-1.25.0-1.25.0': futureTime
       }
@@ -288,7 +279,7 @@ describe('useVersionCompatibilityStore', () => {
     })
 
     it('should show warning if dismissal has expired', async () => {
-      const pastTime = Date.now() - 1000 // Expired
+      const pastTime = Date.now() - 1000
       mockDismissalStorage.value = {
         '1.24.0-1.25.0-1.25.0': pastTime
       }
@@ -308,9 +299,8 @@ describe('useVersionCompatibilityStore', () => {
 
     it('should show warning for different version combinations even if previous was dismissed', async () => {
       const futureTime = Date.now() + 1000000
-      // Dismissed for different version combination (1.25.0) but current is 1.26.0
       mockDismissalStorage.value = {
-        '1.24.0-1.25.0-1.25.0': futureTime // Different version was dismissed
+        '1.24.0-1.25.0-1.25.0': futureTime
       }
 
       mockSystemStatsStore.systemStats = fromPartial({

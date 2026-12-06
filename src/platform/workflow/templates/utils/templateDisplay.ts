@@ -4,19 +4,6 @@ import type {
   TemplateTypeFilter
 } from '@comfyorg/api-client/templateTypes'
 
-/**
- * Whether a template opens in App Mode rather than as a node graph.
- *
- * Reads `isApp`, which `templates/index.json` derives from the workflow's own
- * `extra.linearMode`. That is the author's choice, recorded in the workflow.
- *
- * This previously read `name.endsWith('.app')`, which is wrong in both
- * directions: `templates_all_in_one_image_edit_models.app` carries the suffix but
- * is a node graph, while `template_qwen_image_illustration_lora` and
- * `template_sugar_coated_gummy_style_qwen` are Apps without it. The suffix
- * records how a workflow was saved, not what it is, so no amount of renaming
- * would have fixed the Apps filter.
- */
 export function isAppTemplate(template: TemplateInfo): boolean {
   return template.isApp === true
 }
@@ -41,7 +28,6 @@ const AVAILABLE_ICON_SLUGS = new Set(
   )
 )
 
-/** Provider names whose slug does not fall out of the name itself. */
 const PROVIDER_ICON_ALIASES: Record<string, string> = {
   'black forest labs': 'bfl',
   google: 'gemini',
@@ -73,7 +59,6 @@ export interface ProviderBadges {
   extraProviders: string[]
 }
 
-/** Badges shown before the rest collapse into a "+N" chip. */
 const MAX_VISIBLE_PROVIDERS = 5
 
 export function getProviderBadges(
@@ -101,7 +86,6 @@ export function getProviderBadges(
   }
 }
 
-/** Tags shown before the rest collapse into a "+N" chip. */
 const MAX_VISIBLE_TAGS = 2
 
 export interface TemplateTags {

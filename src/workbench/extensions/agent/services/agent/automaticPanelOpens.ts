@@ -7,16 +7,11 @@ const AUTOMATIC_OPENS_ENDED_STORAGE_KEY = 'Comfy.AgentPanel.autoOpenEnded'
 let reportedEndNotSaved = false
 const endListeners = new Set<() => void>()
 
-/**
- * Notifies `listener` each time this page ends automatic opens, whether or not
- * the answer could be saved. Returns the unsubscribe function.
- */
 export function onAutomaticPanelOpensEnded(listener: () => void): () => void {
   endListeners.add(listener)
   return () => endListeners.delete(listener)
 }
 
-/** Spends one of the visits on which the Agent panel may open by itself. */
 export function claimAutomaticActivationVisit(): boolean {
   if (automaticPanelOpensEnded()) return false
   const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
@@ -50,11 +45,6 @@ export function automaticActivationVisitsComplete(): boolean {
     : false
 }
 
-/**
- * Closing the panel or declining the Agent is an answer: the panel never
- * opens by itself again. The user can still open it from the top bar.
- * A failed save is reported once.
- */
 export function endAutomaticActivationVisits(): void {
   for (const listener of endListeners) listener()
   if (safeLocalStorage.backend !== 'localStorage') return

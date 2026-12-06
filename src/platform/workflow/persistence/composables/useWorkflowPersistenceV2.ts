@@ -1,12 +1,3 @@
-/**
- * V2 Workflow Persistence Composable
- *
- * Key changes from V1:
- * - Uses V2 draft store with per-draft keys
- * - Uses tab state composable for session pointers
- * - Adds 512ms debounce on graph change persistence
- */
-
 import { debounce } from 'es-toolkit'
 import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -176,7 +167,6 @@ export function useWorkflowPersistenceV2() {
     }
   }
 
-  // Debounced version for graphChanged events
   const debouncedPersist = debounce(persistCurrentWorkflow, PERSIST_DEBOUNCE_MS)
 
   function flushPendingPersistence() {
@@ -309,11 +299,6 @@ export function useWorkflowPersistenceV2() {
     })
   }
 
-  /**
-   * The blank canvas startup opens for itself is not the user's work, but the
-   * active-workflow watcher has already saved it. Drop the draft and the
-   * pointer to it, or the next boot restores it and reports `restored`.
-   */
   const discardStartupBlankDraft = () => {
     const blank = workflowStore.activeWorkflow
     if (!blank?.isTemporary || blank.isModified) return
@@ -416,22 +401,17 @@ export function useWorkflowPersistenceV2() {
     return await sharedWorkflowUrlLoader.loadSharedWorkflowFromUrl()
   }
 
-  // Setup watchers
   watch(
     () => workflowStore.activeWorkflow?.key,
     (activeWorkflowKey) => {
       if (!activeWorkflowKey) return
-      // Flush any pending persistence from the previous workflow
       debouncedPersist.flush()
-      // Persist the new workflow immediately
       persistCurrentWorkflow()
     }
   )
 
-  // Debounced persistence on graph changes
   api.addEventListener('graphChanged', debouncedPersist)
 
-  // Clean up event listener when component unmounts
   tryOnScopeDispose(() => {
     api.removeEventListener('graphChanged', debouncedPersist)
     window.removeEventListener('pagehide', flushPendingPersistence)
@@ -440,7 +420,6 @@ export function useWorkflowPersistenceV2() {
     stopPendingWorkspaceReadinessWatcher()
   })
 
-  // Restore workflow tabs states
   const openWorkflows = computed(() => workflowStore.openWorkflows)
   const activeWorkflow = computed(() => workflowStore.activeWorkflow)
   const restoreState = computed<{ paths: string[]; activeIndex: number }>(
@@ -463,22 +442,14 @@ export function useWorkflowPersistenceV2() {
     return activeWorkflow.value
   }
 
-  // Track whether tab state has been properly restored to avoid
-  // overwriting with stale data during initialization
   let tabStateRestored = false
 
   watch(restoreState, ({ paths, activeIndex }) => {
-    // Only persist after tab state has been restored to avoid
-    // writing leaked data from wrong workspace during init
     if (workflowPersistenceEnabled.value && tabStateRestored) {
       tabState.setOpenPaths(paths, activeIndex)
     }
   })
 
-  /**
-   * Restores saved workflow tabs after initializeWorkflow skips the single-workflow fallback.
-   * GraphCanvas must call this during startup when workflow persistence is enabled.
-   */
   const restoreWorkflowTabsState = async () => {
     try {
       await restoreSavedTabs()

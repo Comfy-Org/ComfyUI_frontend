@@ -48,7 +48,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
-/** Null is the legacy client; a rail is what the SDK store would hand back. */
 const railState = vi.hoisted(() => ({
   rail: null as { readCapabilities: ReturnType<typeof vi.fn> } | null
 }))
@@ -118,7 +117,6 @@ function expiresIn(ms: number): string {
   return new Date(Date.now() + ms).toISOString()
 }
 
-/** Drives a mutation response through the shared capability-revision interceptor. */
 async function emitMutationRevision(
   revision: string | undefined,
   status = 200
@@ -151,13 +149,6 @@ async function emitMutationRevision(
   await vi.advanceTimersByTimeAsync(0)
 }
 
-/**
- * Serves capability reads through the shared revision interceptor the way the
- * real client does: the response carries the revision matching its body, and
- * axios publishes it before the awaited GET resolves. Reads settle only when
- * released, so a read that invalidates itself surfaces as one extra call
- * instead of an unbounded loop.
- */
 function capabilityReadsThroughInterceptor() {
   const pending: Array<(data: BillingCapabilitiesResponse) => void> = []
   const client = axios.create()
@@ -1473,8 +1464,6 @@ describe('useBillingCapabilities', () => {
     await emitMutationRevision('5')
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledTimes(2)
 
-    // Serialized after the mutation stamped its header, so it carries a higher
-    // revision than the mutation despite having read pre-mutation data.
     resolveRefresh(
       capabilitiesResponse(false, 'workspace-1', true, {
         revision: 7,
@@ -1539,8 +1528,6 @@ describe('useBillingCapabilities', () => {
     await emitMutationRevision('5')
     expect(billingApi.getBillingCapabilities).toHaveBeenCalledOnce()
 
-    // Serialized after the mutation stamped its header, so it carries a higher
-    // revision than the mutation despite having read pre-mutation data.
     await reads.release(
       capabilitiesResponse(false, 'workspace-1', true, { revision: 7 })
     )

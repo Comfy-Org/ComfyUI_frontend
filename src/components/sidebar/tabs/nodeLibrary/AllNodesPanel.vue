@@ -1,6 +1,5 @@
 <template>
   <div class="h-full flex-1 overflow-y-auto">
-    <!-- Favorites section -->
     <h3
       class="mb-0 px-4 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase"
     >
@@ -17,7 +16,6 @@
       {{ $t('sideToolbar.nodeLibraryTab.noBookmarkedNodes') }}
     </div>
 
-    <!-- Node sections -->
     <div v-for="(section, index) in sections" :key="section.category ?? index">
       <h3
         v-if="section.category && sortOrder !== 'alphabetical'"

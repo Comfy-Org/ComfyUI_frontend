@@ -29,7 +29,6 @@ const CLOUD_LACKS_THE_PACK: DeploymentCompatibility = {
   deployments: []
 }
 
-/** Boots the Cloud editor with no Custom Builds, where Cloud lacks the pack in {@link MISSING_PACK_WORKFLOW}. */
 export async function bootCloudWithoutBuilds(page: Page) {
   await setupCloudApp(page, {
     workspace: workspace('personal', 'owner'),

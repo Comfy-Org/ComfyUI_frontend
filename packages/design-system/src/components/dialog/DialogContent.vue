@@ -21,7 +21,6 @@ const {
   DialogContentProps & {
     class?: HTMLAttributes['class']
     maximized?: boolean
-    /** Keeps the top where the dialog opened, so taller content grows downward. */
     growsDown?: boolean
     size?: DialogContentSize
     surface?: DialogContentSurface

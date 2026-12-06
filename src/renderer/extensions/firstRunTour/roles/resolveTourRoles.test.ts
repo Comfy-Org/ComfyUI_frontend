@@ -33,7 +33,6 @@ function addPinnedNode(graph: LGraph | Subgraph, pin: RolePin) {
   return node
 }
 
-/** Mirrors a loaded template: a subgraph definition registered on the root graph, plus its instance. */
 function addHostedSubgraph(root: LGraph, parent: LGraph | Subgraph = root) {
   const subgraph = createTestSubgraph({ rootGraph: root })
   root.subgraphs.set(subgraph.id, subgraph)

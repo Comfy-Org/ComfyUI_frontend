@@ -102,7 +102,7 @@ async function connectSlots(
   const fromLoc = slotLocator(page, from.nodeId, from.index, false)
   const toLoc = slotLocator(page, to.nodeId, to.index, true)
   await expectVisibleAll(fromLoc, toLoc)
-  // oxlint-disable-next-line playwright/no-force-option -- Slot dot's parent wrapper div intercepts actionability check on inner dot
+  // oxlint-disable-next-line playwright/no-force-option
   await fromLoc.dragTo(toLoc, { force: true })
   await nextFrame()
 }
@@ -217,7 +217,7 @@ test.describe(
       )
       await expectVisibleAll(outputSlot, inputSlot)
 
-      // oxlint-disable-next-line playwright/no-force-option -- Slot dot's parent wrapper div intercepts actionability check on inner dot
+      // oxlint-disable-next-line playwright/no-force-option
       await outputSlot.dragTo(inputSlot, { force: true })
       await comfyPage.nextFrame()
 
@@ -249,7 +249,7 @@ test.describe(
       )
       await expectVisibleAll(outputSlot, inputSlot)
 
-      // oxlint-disable-next-line playwright/no-force-option -- Slot dot's parent wrapper div intercepts actionability check on inner dot
+      // oxlint-disable-next-line playwright/no-force-option
       await outputSlot.dragTo(inputSlot, { force: true })
       await comfyPage.nextFrame()
 
@@ -397,7 +397,6 @@ test.describe(
         y: vaeInputCenter.y - 100
       }
 
-      // To prevent needing a screenshot expectation for whether the link's off
       const vaeInputLocator = slotLocator(comfyPage.page, vaeNode.id, 0, true)
       await expect
         .poll(async () => {
@@ -619,7 +618,6 @@ test.describe(
       const positiveInput = await samplerNode.getInputByName('positive')
       const negativeInput = await samplerNode.getInputByName('negative')
 
-      // Step 1: Connect CLIP's only output to KSampler's positive input.
       await connectSlots(
         comfyPage.page,
         { nodeId: clipNode.id, index: 0 },
@@ -627,7 +625,6 @@ test.describe(
         () => comfyPage.nextFrame()
       )
 
-      // Verify the initial CLIP -> KSampler positive link.
       await expect
         .poll(() =>
           getInputLinkDetails(
@@ -642,7 +639,6 @@ test.describe(
           targetSlot: positiveInput.index
         })
 
-      // Step 2: Drag the link from KSampler's positive input to negative.
       const input2Center = await getSlotCenter(
         comfyPage.page,
         samplerNode.id,
@@ -660,7 +656,6 @@ test.describe(
       await comfyMouse.drag(input3Center)
       await comfyMouse.drop()
 
-      // Expect the old positive link to be removed.
       await expect
         .poll(() =>
           getInputLinkDetails(
@@ -671,7 +666,6 @@ test.describe(
         )
         .toBeNull()
 
-      // Expect a new negative link from CLIP.
       await expect
         .poll(() =>
           getInputLinkDetails(
@@ -913,11 +907,9 @@ test.describe(
           await comfyPage.page.keyboard.up('Shift').catch(() => {})
         }
 
-        // Context menu should be visible
         const contextMenu = comfyPage.page.locator('.litecontextmenu')
         await expect(contextMenu).toBeVisible()
 
-        // Pinned endpoint should not change with mouse movement while menu is open
         await expect
           .poll(() =>
             comfyPage.page.evaluate(() => {
@@ -934,7 +926,6 @@ test.describe(
           return Array.isArray(snap) ? [snap[0], snap[1]] : null
         })
 
-        // Move mouse elsewhere and verify snap position is unchanged
         await comfyMouse.move({ x: dropPos.x + 160, y: dropPos.y + 100 })
         await expect
           .poll(() =>
@@ -980,25 +971,19 @@ test.describe(
           await comfyPage.page.keyboard.up('Shift').catch(() => {})
         }
 
-        // Open Search from the context menu
         await comfyPage.contextMenu.clickMenuItem('Search')
         await comfyPage.nextFrame()
 
-        // Search box opens with prefilled type filter based on link type (LATENT)
         await expect(comfyPage.searchBox.input).toBeVisible()
         const chips = comfyPage.searchBox.filterChips
-        // Ensure at least one filter chip exists and it matches the link type
         await expect(chips.first()).toBeVisible()
         await expect(chips.first()).toContainText('LATENT')
 
-        // Choose a compatible node and verify it auto-connects
         await comfyPage.searchBox.fillAndSelectFirstNode('VAEDecode')
 
-        // KSampler output should now have an outgoing link
         const samplerOutput = await samplerNode.getOutput(0)
         await samplerOutput.expectLinkCount(1)
 
-        // One of the VAEDecode nodes should have an incoming link on input[0]
         await expect
           .poll(async () => {
             const vaeNodes =
@@ -1049,13 +1034,11 @@ test.describe(
           await comfyPage.page.keyboard.up('Shift').catch(() => {})
         }
 
-        // Search box should open directly
         await expect(comfyPage.searchBox.input).toBeVisible()
         await expect(comfyPage.searchBox.filterChips.first()).toContainText(
           'LATENT'
         )
 
-        // Select a compatible node and verify connection
         await comfyPage.searchBox.fillAndSelectFirstNode('VAEDecode')
 
         const samplerOutput = await samplerNode.getOutput(0)
@@ -1083,22 +1066,18 @@ test.describe(
       comfyPage,
       comfyMouse
     }) => {
-      // Setup workflow with a KSampler node
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.nodeOps.waitForGraphNodes(0)
       await comfyPage.searchBoxV2.addNode('KSampler')
       await comfyPage.nodeOps.waitForGraphNodes(1)
 
-      // Convert the KSampler node to a subgraph
       let ksamplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
       await comfyPage.vueNodes.selectNode(String(ksamplerNode.id))
       await comfyPage.command.executeCommand('Comfy.Graph.ConvertToSubgraph')
 
-      // Enter the subgraph
       await comfyPage.vueNodes.enterSubgraph()
       await fitToViewInstant(comfyPage)
 
-      // Get the KSampler node inside the subgraph
       ksamplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler', true)
       const positiveInput = await ksamplerNode.getInputByName('positive')
       const negativeInput = await ksamplerNode.getInputByName('negative')
@@ -1117,7 +1096,6 @@ test.describe(
       await comfyMouse.drag(positiveInputPos)
       await comfyMouse.drop()
 
-      // Verify connection went to the correct slot
       await positiveInput.expectLinkCount(1)
       await negativeInput.expectLinkCount(0)
     })
@@ -1184,9 +1162,6 @@ test.describe('Vue Node Widget Link Position', { tag: '@vue-nodes' }, () => {
         targetSlot: ksampler.denoiseIndex
       })
 
-    // If the regression returns, getInputPos stays stale relative to the
-    // grown slot DOM and the endpoint drifts toward scheduler. Re-read
-    // positions each retry so layout settle doesn't cause flakes.
     await expect(async () => {
       const linkEnd = await comfyPage.page.evaluate(
         ([nodeId, targetSlotIndex]) => {
@@ -1215,8 +1190,6 @@ test.describe('Vue Node Widget Link Position', { tag: '@vue-nodes' }, () => {
         denoiseCenter.y - schedulerCenter.y
       )
 
-      // Bound at rowGap / 4 - half the inter-slot midpoint, so any drift
-      // toward scheduler fails well before reaching it.
       expect(
         distToDenoise,
         `Link endpoint (${linkEnd!.x.toFixed(1)}, ${linkEnd!.y.toFixed(1)}) is ` +

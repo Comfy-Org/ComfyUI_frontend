@@ -44,11 +44,9 @@ describe('packUtils', () => {
     })
 
     it('should handle edge cases', () => {
-      // Only @ symbol
       expect(normalizePackId('@')).toBe('')
       expect(normalizePackId('@1_0_0')).toBe('')
 
-      // Whitespace
       expect(normalizePackId(' pack @1_0_0')).toBe(' pack ')
       expect(normalizePackId('pack @1_0_0')).toBe('pack ')
     })
@@ -111,8 +109,6 @@ describe('packUtils', () => {
 
       const result = normalizePackKeys(input)
 
-      // The exact behavior depends on object iteration order,
-      // but there should only be one 'pack' key in the result
       expect(Object.keys(result)).toEqual(['pack'])
       expect(result.pack).toBeDefined()
       expect(result.pack.ver).toBeDefined()
@@ -129,7 +125,6 @@ describe('packUtils', () => {
 
       const result = normalizePackKeys(input)
 
-      // Values should be the same references, not cloned
       expect(result.pack1).toBe(value1)
       expect(result.pack2).toBe(value2)
     })
@@ -196,12 +191,9 @@ describe('packUtils', () => {
 
   describe('Real-world scenarios', () => {
     it('should handle typical ComfyUI-Manager response with mixed enabled/disabled packs', () => {
-      // Simulating actual server response pattern
       const serverResponse = {
-        // Enabled packs come without version suffix
         'ComfyUI-Essential': { ver: '1.2.3', enabled: true, aux_id: undefined },
         'ComfyUI-Impact': { ver: '2.0.0', enabled: true, aux_id: undefined },
-        // Disabled packs come with version suffix
         'ComfyUI-GGUF@1_1_4': {
           ver: '1.1.4',
           enabled: false,
@@ -216,7 +208,6 @@ describe('packUtils', () => {
 
       const normalized = normalizePackKeys(serverResponse)
 
-      // All keys should be normalized (no version suffixes)
       expect(Object.keys(normalized)).toEqual([
         'ComfyUI-Essential',
         'ComfyUI-Impact',
@@ -224,7 +215,6 @@ describe('packUtils', () => {
         'ComfyUI-Manager'
       ])
 
-      // Values should be preserved
       expect(normalized['ComfyUI-GGUF']).toEqual({
         ver: '1.1.4',
         enabled: false,
@@ -244,11 +234,9 @@ describe('packUtils', () => {
       const normalizedBefore = normalizePackKeys(packsBeforeToggle)
       const normalizedAfter = normalizePackKeys(packsAfterToggle)
 
-      // Both should have the same key after normalization
       expect(normalizedBefore['my-pack']).toBeDefined()
       expect(normalizedAfter['my-pack']).toBeDefined()
 
-      // Can access by the same key regardless of the original format
       expect(Object.keys(normalizedBefore)).toEqual(
         Object.keys(normalizedAfter)
       )

@@ -142,7 +142,6 @@ describe('LGraphCanvas group selection', () => {
       innerGroup.recomputeInsideNodes()
       group.recomputeInsideNodes()
 
-      // Pre-select the inner group before selecting the outer group
       canvas.select(innerGroup)
       expect(innerGroup.selected).toBe(true)
       expect(innerNode.selected).toBeFalsy()
@@ -172,7 +171,6 @@ describe('LGraphCanvas group selection', () => {
         nodes.push(nestedNode)
       }
 
-      // Recompute from innermost to outermost
       for (let i = groups.length - 1; i >= 0; i--) {
         groups[i].recomputeInsideNodes()
       }
@@ -338,7 +336,6 @@ describe('LGraphCanvas group selection', () => {
   describe('deleteSelected with groupSelectChildren enabled', () => {
     beforeEach(() => {
       canvas.groupSelectChildren = true
-      // Attach canvas to DOM so checkPanels() can query parentNode
       document.body.appendChild(canvas.canvas)
     })
 

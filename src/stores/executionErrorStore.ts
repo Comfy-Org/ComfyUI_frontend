@@ -54,7 +54,6 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 interface SlotNodeErrorClearTarget {
   executionId: NodeExecutionId
   slotName: string
-  /** Interior targets validate against the bounds recorded on their errors. */
   useRecordedBounds?: boolean
 }
 
@@ -63,7 +62,6 @@ interface ValidationErrorSurface {
   error: NodeValidationError
 }
 
-// undefined means no verdict yet; null or [] means a verified empty result.
 interface MissingResourceCandidates {
   models?: MissingModelCandidate[] | null
   media?: MissingMediaCandidate[] | null
@@ -80,7 +78,6 @@ interface RunErrorState {
   promptError: PromptError | null
 }
 
-/** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
 export const useExecutionErrorStore = defineStore('executionError', () => {
   const workflowStore = useWorkflowStore()
   const canvasStore = useCanvasStore()
@@ -88,11 +85,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const missingNodesStore = useMissingNodesErrorStore()
   const missingMediaStore = useMissingMediaStore()
 
-  /**
-   * Run errors belong to the workflow that produced them, so they are parked
-   * under its path and root graph id and follow that graph back into view
-   * rather than being discarded when another workflow is loaded.
-   */
   const runErrorsByWorkflow = ref(new Map<string, RunErrorState>())
   const activeRunErrorKey = ref<string | null>(`:${zeroUuid}`)
   const isErrorOverlayOpen = ref(false)
@@ -160,11 +152,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return activeRunErrorKey.value
   }
 
-  /**
-   * Point the store at the run errors of `graphId`. `null` detaches it, so a
-   * discarded graph shows nothing until the next one is loaded. The overlay is
-   * dismissed on every move so it only ever reopens for the graph in front.
-   */
   function setActiveGraph(graphId: UUID | null, workflowPath?: string) {
     const key = graphId === null ? null : runErrorKey(graphId, workflowPath)
     if (key === activeRunErrorKey.value) return
@@ -177,7 +164,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     Map<NodeExecutionId, number>
   >()
   const pendingAddedNodeScanRevision = ref(0)
-  // Preserve the lifted host identity so retirement still matches after node deletion.
   const validationErrorSurfaces = new WeakMap<
     NodeValidationError,
     ValidationErrorSurface[]
@@ -268,16 +254,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     rootGraph: LGraph,
     executionId: NodeExecutionId
   ): boolean {
-    // Subscribe callers to changes in the non-reactive WeakMap.
     void pendingAddedNodeScanRevision.value
     return (pendingAddedNodeScans.get(rootGraph)?.get(executionId) ?? 0) > 0
   }
 
-  /**
-   * Also called after a graph load settles: the sync watcher below skips
-   * transitions that happen while a load is in flight, and no later
-   * transition reruns it.
-   */
   function retireResolvedMissingNodePromptError() {
     if (missingNodesStore.missingNodesError?.nodeTypes.length) return
     if (!isMissingNodePromptError(lastPromptError.value)) return
@@ -309,14 +289,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return null
   }
 
-  /**
-   * The model/media analog of the missing-node retirement above: when a
-   * candidate leaves the store (installed + refreshed, node deleted or
-   * bypassed), the validation errors it was absorbing must retire with it —
-   * otherwise resolving the resource resurfaces them as blocking errors.
-   * Matching is by content, so a rescan that rebuilds equivalent candidates
-   * retires nothing.
-   */
   function reconcileAbsorbedErrors(
     { models, media }: MissingResourceCandidates,
     key: string | null,
@@ -425,14 +397,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   )
 
-  /**
-   * Replaces the full record; empty or null means the run produced no errors.
-   *
-   * `key` files the errors against the workflow that produced them, which is
-   * not necessarily the one on screen. Build it with `runErrorKey`. It defaults
-   * to the visible workflow for callers that record synchronously while
-   * submitting it.
-   */
   function recordNodeErrors(
     nodeErrors: Record<string, NodeError> | null,
     key: string | null = activeRunErrorKey.value,
@@ -460,10 +424,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /**
-   * Records submission `jobId`'s node errors under `key`. An empty response
-   * keeps errors already recorded for `jobId` and clears any other job's.
-   */
   function recordSubmissionNodeErrors(
     nodeErrors: Record<string, NodeError> | null | undefined,
     key: string | null,
@@ -480,10 +440,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /**
-   * Records `nodeErrors` of job `jobId` under `key` and opens the error
-   * overlay when that run is on screen.
-   */
   function surfaceNodeErrors(
     nodeErrors: Record<string, NodeError>,
     key: string,
@@ -534,9 +490,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     isErrorOverlayOpen.value = false
   }
 
-  /** Clear error state produced by a run. Missing-resource state describes the
-   *  loaded graph rather than the run, so only replacing or discarding the
-   *  graph invalidates it. */
   function clearRunErrors() {
     if (activeRunErrorKey.value !== null) {
       runErrorsByWorkflow.value.delete(activeRunErrorKey.value)
@@ -553,7 +506,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /** Clear only prompt-level errors. Called during resetExecutionState. */
   function clearPromptError(key: string | null = activeRunErrorKey.value) {
     updateRunErrors({ promptError: null }, key)
   }
@@ -597,11 +549,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return updated
   }
 
-  /**
-   * Raw interior sources of lifted errors whose boundary chain passes through
-   * `(executionId, slotName)`, so a fix at any host level — final surface or
-   * intermediate — clears the error at its raw key.
-   */
   function getLiftedErrorSourceTargets(
     executionId: NodeExecutionId,
     slotName: string
@@ -641,7 +588,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /** Raw targets are keys into lastNodeErrors, not surfacedNodeErrors. */
   function getRawClearTargets(
     executionId: NodeExecutionId,
     slotName: string
@@ -652,12 +598,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     ]
   }
 
-  /**
-   * Bounds recorded on the error win only for interior lifted targets, where
-   * the caller's options describe the host widget rather than the interior
-   * input. The base target keeps the caller's live widget bounds, which stay
-   * authoritative when node definitions change after validation.
-   */
   function getTargetRangeOptions(
     errors: NodeError['errors'],
     fallback: { min?: number; max?: number }
@@ -712,13 +652,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /**
-   * Removes a node's errors if they consist entirely of simple, auto-resolvable
-   * types. When `slotName` is provided, only errors for that slot are checked
-   * and boundary-lifted errors are also cleared through their raw interior
-   * source. Node-scoped calls (no `slotName`) operate on the raw record key
-   * only.
-   */
   function clearSimpleNodeErrors(
     executionId: NodeExecutionId,
     slotName?: string
@@ -730,19 +663,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /**
-   * Attempts to clear an error for a given widget, but avoids clearing it if
-   * the error is a range violation and the new value is still out of bounds.
-   * The base target validates against the caller's live widget bounds; each
-   * interior lifted target validates against its own recorded bounds, so a
-   * boundary input fanning out to inputs with different constraints clears
-   * only the targets the new value satisfies.
-   *
-   * Note: `value_not_in_list` errors are optimistically cleared without
-   * list-membership validation because combo widgets constrain choices to
-   * valid values at the UI level, and the valid-values source varies
-   * (asset system vs objectInfo) making runtime validation non-trivial.
-   */
   function clearSlotErrorsWithRangeCheck(
     executionId: NodeExecutionId,
     widgetName: string,
@@ -769,12 +689,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     clearTargets(clearableTargets)
   }
 
-  /**
-   * Clears both validation errors and missing model state for a widget.
-   *
-   * @param errorInputName Name matched against `error.extra_info.input_name`.
-   * @param widgetName Widget name used for missing model/media lookup.
-   */
   function clearWidgetRelatedErrors(
     executionId: NodeExecutionId,
     errorInputName: string,
@@ -792,7 +706,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     missingMediaStore.removeMissingMediaByWidget(executionId, widgetName)
   }
 
-  /** Set missing models and optionally open the error overlay. */
   function surfaceMissingModels(
     models: MissingModelCandidate[],
     options?: { silent?: boolean }
@@ -807,7 +720,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /** Set missing media and optionally open the error overlay. */
   function surfaceMissingMedia(
     media: MissingMediaCandidate[],
     options?: { silent?: boolean }
@@ -844,7 +756,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   const hasNodeError = computed(() => lastNodeErrors.value !== null)
 
-  // Re-lifts only when the record changes; topology is assumed stable while errors are displayed.
   const surfacedNodeErrors = computed(() => {
     const rootGraph = useApp().rootGraphOrUndefined
     return lastNodeErrors.value && rootGraph
@@ -914,13 +825,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return ids
   })
 
-  /** Graph node IDs (as strings) that have errors in the current graph scope. */
   const activeGraphErrorNodeIds = computed<Set<string>>(() => {
     const ids = new Set<string>()
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return ids
 
-    // Fall back to rootGraph when currentGraph hasn't been initialized yet
     const activeGraph = canvasStore.currentGraph ?? rootGraph
 
     if (surfacedNodeErrors.value) {
@@ -943,7 +852,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return ids
   })
 
-  /** Map of node errors indexed by locator ID. */
   const nodeErrorsByLocatorId = computed<Record<NodeLocatorId, NodeError>>(
     () => {
       if (!surfacedNodeErrors.value) return {}
@@ -966,14 +874,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   )
 
-  /** Get node errors by locator ID. */
   const getNodeErrors = (
     nodeLocatorId: NodeLocatorId
   ): NodeError | undefined => {
     return nodeErrorsByLocatorId.value[nodeLocatorId]
   }
 
-  /** Check if a specific slot has validation errors. */
   const slotHasError = (
     nodeLocatorId: NodeLocatorId,
     slotName: string
@@ -984,12 +890,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return hasErrorForSlot(nodeError.errors, slotName)
   }
 
-  /**
-   * Set of all execution ID prefixes derived from active error nodes,
-   * including the error nodes themselves.
-   *
-   * Example: error at "65:70:63" → Set { "65", "65:70", "65:70:63" }
-   */
   const errorAncestorExecutionIds = computed<Set<NodeExecutionId>>(() => {
     const ids = new Set<NodeExecutionId>()
     for (const executionId of allErrorExecutionIds.value) {
@@ -1000,7 +900,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return ids
   })
 
-  /** True if the node has errors inside it at any nesting depth. */
   function isContainerWithInternalError(node: LGraphNode): boolean {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return false
@@ -1017,38 +916,32 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   )
 
   return {
-    // Read-only state
     lastNodeErrors,
     lastExecutionError,
     lastPromptError,
 
-    // Recording
     recordNodeErrors,
     recordSubmissionNodeErrors,
     surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
 
-    // Workflow scoping
     captureRunErrorKey,
     runErrorKey,
     moveRunErrors,
     setActiveGraph,
 
-    // Clearing
     clearRunErrors,
     clearExecutionStartErrors,
     clearPromptError,
     retireResolvedMissingNodePromptError,
     retireResolvedMissingResourceErrors,
 
-    // Overlay UI
     isErrorOverlayOpen,
     showExecutionError,
     showErrorOverlay,
     dismissErrorOverlay,
 
-    // Derived state
     surfacedNodeErrors,
     hasExecutionError,
     hasPromptError,
@@ -1062,21 +955,16 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     lastExecutionErrorNodeLocatorId,
     activeGraphErrorNodeIds,
 
-    // Added-node scan coordination
     beginAddedNodeErrorScan,
     hasPendingAddedNodeErrorScan,
 
-    // Clearing (targeted)
     clearSimpleNodeErrors,
     clearWidgetRelatedErrors,
 
-    // Missing model coordination (delegates to missingModelStore)
     surfaceMissingModels,
 
-    // Missing media coordination (delegates to missingMediaStore)
     surfaceMissingMedia,
 
-    // Lookup helpers
     getNodeErrors,
     slotHasError,
     isContainerWithInternalError

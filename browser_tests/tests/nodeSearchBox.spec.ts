@@ -257,10 +257,8 @@ test.describe('Node search box', { tag: '@node' }, () => {
     ) => {
       const chips = comfyPage.searchBox.filterChips
 
-      // Check that the number of chips matches the expected count
       await expect(chips).toHaveCount(expectedTexts.length)
 
-      // Verify the text and visibility of each filter chip
       await Promise.all(
         expectedTexts.map(async (text, index) => {
           const chip = chips.nth(index)
@@ -317,10 +315,8 @@ test.describe('Node search box', { tag: '@node' }, () => {
         .getByTestId('node-search-filter-overlay')
         .click({ position: { x: 10, y: 10 } })
 
-      // Verify the filter selection panel is hidden
       await expect(panel.header).toBeHidden()
 
-      // Verify the node search dialog is still visible
       await expect(comfyPage.searchBox.input).toBeVisible()
     })
 

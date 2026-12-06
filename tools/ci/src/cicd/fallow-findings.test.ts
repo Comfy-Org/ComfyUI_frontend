@@ -12,11 +12,6 @@ import {
 } from './fallow-findings'
 import type { FallowReport } from './fallow-findings'
 
-/**
- * The shape below is the real one: it is the abridged output of
- * `fallow audit --format json` against PR 17436, which is the run that motivated
- * this renderer.
- */
 const REAL_REPORT: FallowReport = {
   verdict: 'fail',
   changed_files_count: 15,
@@ -59,11 +54,6 @@ const REAL_REPORT: FallowReport = {
 
 let fixtureN = 0
 
-/**
- * Writes a fixture to disk and loads it the way the CLI does. Fixtures stay
- * `unknown` so a malformed report is never cast into a shape the parser is
- * supposed to be the one deciding about.
- */
 function readFixture(value: unknown): FallowReport {
   const path = join(
     tmpdir(),
@@ -81,7 +71,6 @@ describe('fallow findings renderer', () => {
   it('renders every finding that failed the real gate', () => {
     const md = renderReport(REAL_REPORT)
 
-    // The two findings that failed PR 17436 and were invisible in the UI.
     expect(md).toContain('3-way clone')
     expect(md).toContain('capabilities.ts:160-176')
     expect(md).toContain('credits.ts:78-93')
@@ -158,8 +147,6 @@ describe('fallow findings renderer', () => {
   })
 
   it('never claims a clean audit when the verdict failed', () => {
-    // A fail we cannot describe must send the reader somewhere useful rather
-    // than printing "no findings" under a red check.
     const md = renderReport({ verdict: 'fail' })
     expect(md).not.toContain('No new findings')
     expect(md).toContain('Audit new findings')
@@ -198,7 +185,6 @@ describe('fallow findings renderer', () => {
   })
 
   it('never reports a clean audit when fallow itself errored', () => {
-    // The real envelope, from an unresolvable --changed-since ref.
     const md = renderReport({
       error: true,
       message:
@@ -224,8 +210,6 @@ describe('fallow findings renderer', () => {
   })
 
   it('escapes values that would otherwise break the table', () => {
-    // Paths and symbol names come from the audited tree, so they can carry
-    // characters that end a cell or a code span.
     const md = renderReport({
       verdict: 'fail',
       complexity: {
@@ -244,16 +228,11 @@ describe('fallow findings renderer', () => {
 
     expect(md).toContain('src/a\\|b.ts')
     expect(md).toContain('we\\`ird')
-    // One row means one unescaped pipe count: 5 delimiters, no stray cell.
     const row = md.split('\n').find((l) => l.includes('Complexity'))!
     expect(row.match(/(?<!\\)\|/g)).toHaveLength(5)
   })
 
   it('survives a section whose shape changed upstream', () => {
-    // Stays `unknown` and goes through readReport, so this exercises the real
-    // file -> parse -> render boundary rather than an in-memory object that
-    // could never arrive that way. Crashing here would leave the explainer
-    // empty, which is the failure the error envelope exists to stop.
     const malformed: unknown = {
       verdict: 'fail',
       duplication: { clone_groups: {} },
@@ -264,8 +243,6 @@ describe('fallow findings renderer', () => {
   })
 
   it('survives null and wrong-shaped members inside a section', () => {
-    // Containers that are arrays but whose members are not objects. The
-    // renderer must not throw on the first field read.
     const malformed: unknown = {
       verdict: 'fail',
       duplication: { clone_groups: [null, 'x'] },

@@ -42,8 +42,6 @@ beforeEach(() => {
   )
 })
 
-// loadGraphData resolves to the workflow it activated; the education card
-// binds to that, so the mock returns a per-test workflow object.
 const { mockLoadedWorkflow } = vi.hoisted(
   (): { mockLoadedWorkflow: { value: { key: string } | undefined } } => ({
     mockLoadedWorkflow: {
@@ -74,7 +72,6 @@ function mountTemplateWorkflows() {
   return { loader, unmount }
 }
 
-// useTelemetry() returns null in OSS, a dispatcher in cloud — toggle via mockIsCloud.
 const { mockIsCloud, mockTrackTemplate } = vi.hoisted(() => ({
   mockIsCloud: { value: true },
   mockTrackTemplate: vi.fn()
@@ -285,7 +282,7 @@ describe('useTemplateWorkflows', () => {
   it('should select a template category', () => {
     const { selectTemplateCategory, selectedTemplate } =
       mountTemplateWorkflows().loader
-    const category = mockWorkflowTemplatesStore.groupedTemplates[0].modules[1] // Default category
+    const category = mockWorkflowTemplatesStore.groupedTemplates[0].modules[1]
 
     const result = selectTemplateCategory(category)
 
@@ -326,7 +323,6 @@ describe('useTemplateWorkflows', () => {
   it('should format template titles correctly', () => {
     const { getTemplateTitle } = mountTemplateWorkflows().loader
 
-    // Default template with localized title
     const titleWithLocalized = getTemplateTitle(
       {
         name: 'test',
@@ -339,7 +335,6 @@ describe('useTemplateWorkflows', () => {
     )
     expect(titleWithLocalized).toBe('Localized Title')
 
-    // Default template without localized title
     const titleWithFallback = getTemplateTitle(
       {
         name: 'test',
@@ -352,7 +347,6 @@ describe('useTemplateWorkflows', () => {
     )
     expect(titleWithFallback).toBe('Title')
 
-    // Custom template
     const customTitle = getTemplateTitle(
       {
         name: 'test-template',
@@ -365,7 +359,6 @@ describe('useTemplateWorkflows', () => {
     )
     expect(customTitle).toBe('Custom Title')
 
-    // Fallback to name
     const nameOnly = getTemplateTitle(
       {
         name: 'name-only',
@@ -381,7 +374,6 @@ describe('useTemplateWorkflows', () => {
   it('should format template descriptions correctly', () => {
     const { getTemplateDescription } = mountTemplateWorkflows().loader
 
-    // Default template with localized description
     const descWithLocalized = getTemplateDescription({
       name: 'test',
       localizedDescription: 'Localized Description',
@@ -391,7 +383,6 @@ describe('useTemplateWorkflows', () => {
     })
     expect(descWithLocalized).toBe('Localized Description')
 
-    // Custom template with description
     const customDesc = getTemplateDescription({
       name: 'test',
       description: 'custom-template_description',
@@ -405,10 +396,8 @@ describe('useTemplateWorkflows', () => {
     const { loadWorkflowTemplate, loadingTemplateId } =
       mountTemplateWorkflows().loader
 
-    // Set the store as loaded
     mockWorkflowTemplatesStore.isLoaded = true
 
-    // Load a template from the "All" category
     const result = await loadWorkflowTemplate('template1', 'all')
     await flushPromises()
 
@@ -419,7 +408,7 @@ describe('useTemplateWorkflows', () => {
         signal: expect.any(AbortSignal)
       }
     )
-    expect(loadingTemplateId.value).toBe(null) // Should reset after loading
+    expect(loadingTemplateId.value).toBe(null)
   })
 
   it.for([
@@ -464,10 +453,8 @@ describe('useTemplateWorkflows', () => {
   it('should load a template from a regular category', async () => {
     const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
 
-    // Set the store as loaded
     mockWorkflowTemplatesStore.isLoaded = true
 
-    // Load a template from the default category
     const result = await loadWorkflowTemplate('template1', 'default')
     await flushPromises()
 
@@ -546,9 +533,6 @@ describe('useTemplateWorkflows', () => {
     mockWorkflowTemplatesStore.isLoaded = true
     mockWorkflowTemplatesStore.enhancedTemplates.push(enhancedTemplate(true))
 
-    // loadGraphData resolves to the workflow it activated even if the user has
-    // since switched tabs during its asset-scan window, so the card binds to
-    // that workflow rather than whichever one is globally active now.
     mockLoadedWorkflow.value = { key: 'template-a' }
 
     await loadWorkflowTemplate('template1', 'default')
@@ -581,8 +565,6 @@ describe('useTemplateWorkflows', () => {
       'loaded-template'
     )
 
-    // The open-source template may still contain partner nodes, so the card
-    // would otherwise linger and describe the wrong template.
     await loadWorkflowTemplate('template2', 'default')
     expect(usePartnerNodesEducationStore().isCardRequested).toBe(false)
   })
@@ -709,7 +691,6 @@ describe('useTemplateWorkflows', () => {
         'default'
       )
       assert.exists(prepared)
-      // A newer selection takes the slot before this one is admitted.
       mockWorkflowTemplatesStore.startTemplateLoad('template2')
 
       expect(await loader.openPreparedWorkflowTemplate(prepared)).toBe(

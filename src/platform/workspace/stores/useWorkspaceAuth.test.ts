@@ -45,11 +45,6 @@ import {
 
 vi.mock(import('firebase/auth'), { spy: true })
 
-/**
- * Stands in for Firebase behind the store's identity entry: assigning
- * `value` moves the store's user AND fires the port, the way a real
- * auth-state event reaches both; `deliver` fires the port alone.
- */
 const portUser = (user: { uid: string } | null): User | null =>
   user &&
   ({
@@ -1110,10 +1105,6 @@ describe('useWorkspaceAuthStore', () => {
       }
     )
 
-    // A revoked or invalid session is the most actionable auth failure there is
-    // and the one the user is actually shown a toast for, and it was the only
-    // class that reported nothing: the evidence lived in a console the user's
-    // browser never sends anywhere.
     it.for([
       { failure: 'a 403', status: 403, code: 'ACCESS_DENIED', reports: 1 },
       {
@@ -1165,9 +1156,6 @@ describe('useWorkspaceAuthStore', () => {
       }
     )
 
-    // An SSO_REQUIRED the dialog handles is a sign-in prompt the user can
-    // complete, not a session they lost, so it must not land in the permanent
-    // failure stream and drown the ones that are.
     it('does not report an sso_required refusal that opened its dialog', async () => {
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: 'workspace-999'
@@ -1420,11 +1408,6 @@ describe('useWorkspaceAuthStore', () => {
       expect(workspaceToken.value).toBe('refreshed-token')
     })
 
-    // The legacy refresh path reports without going through
-    // `surfacePermanentAuthError`, so its early return on a handled
-    // `SSO_REQUIRED` does not cover it. Wherever SSO is enabled the refusal is
-    // routed to the SSO screen, which makes it a prompt rather than a lost
-    // session, and reporting it would drown the failures that are.
     it.for([
       { sso: 'enabled', ssoEnabled: true, reports: 0 },
       { sso: 'off', ssoEnabled: false, reports: 1 }
@@ -1510,7 +1493,6 @@ describe('useWorkspaceAuthStore', () => {
         'firebase-token-xyz'
       )
 
-      // Initial successful switchWorkspace establishes context.
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(mockTokenResponse))
 
       const store = useWorkspaceAuthStore()
@@ -1520,7 +1502,6 @@ describe('useWorkspaceAuthStore', () => {
       expect(currentWorkspace.value).toEqual(mockWorkspaceWithRole)
       expect(workspaceToken.value).toBe('workspace-token-abc')
 
-      // Subsequent refresh attempts all fail with 500 (TOKEN_EXCHANGE_FAILED).
       respondToFetch(
         TOKEN_URL,
         () =>
@@ -1532,16 +1513,12 @@ describe('useWorkspaceAuthStore', () => {
 
       const refreshPromise = store.refreshToken()
 
-      // Drain only the retry backoff delays; do not advance to the scheduled
-      // proactive refresh timer for the still-valid token.
       await vi.advanceTimersByTimeAsync(1500)
       await vi.advanceTimersByTimeAsync(2500)
       await vi.advanceTimersByTimeAsync(4500)
       await refreshPromise
 
-      // 1 initial switchWorkspace + 4 refresh attempts = 5 total fetch calls.
       expect(fetch).toHaveBeenCalledTimes(5)
-      // Each exponential-backoff delay includes bounded jitter.
       expect(
         vi
           .mocked(console.warn)
@@ -1558,7 +1535,6 @@ describe('useWorkspaceAuthStore', () => {
           .mock.calls.some((c) => /retrying in 4500ms/.test(String(c[0])))
       ).toBe(true)
 
-      // After the final transient failure the still-valid context is preserved.
       expect(currentWorkspace.value).toEqual(mockWorkspaceWithRole)
       expect(workspaceToken.value).toBe('workspace-token-abc')
       expect(
@@ -1577,7 +1553,6 @@ describe('useWorkspaceAuthStore', () => {
         Response.json({ ...mockTokenResponse, token: 'retry-token' })
       )
 
-      // The scheduled retry also includes bounded jitter (8000ms + 500ms).
       await vi.advanceTimersByTimeAsync(8499)
       expect(fetch).toHaveBeenCalledTimes(5)
 
@@ -1635,7 +1610,6 @@ describe('useWorkspaceAuthStore', () => {
       await store.switchWorkspace('workspace-123')
       expect(currentWorkspace.value).not.toBeNull()
 
-      // Permanent error: 401 → INVALID_FIREBASE_TOKEN.
       respondToFetch(
         TOKEN_URL,
         () =>
@@ -1647,7 +1621,6 @@ describe('useWorkspaceAuthStore', () => {
 
       await store.refreshToken()
 
-      // Initial + exactly one refresh attempt; no retries on permanent errors.
       expect(fetch).toHaveBeenCalledTimes(2)
       expect(currentWorkspace.value).toBeNull()
     })
@@ -1802,7 +1775,6 @@ describe('useWorkspaceAuthStore', () => {
 
       await store.switchWorkspace('workspace-123')
 
-      // Hang the next fetch — this is the refresh's switchWorkspace fetch.
       let resolveRefreshFetch: (value: Response) => void = () => {}
       const refreshFetchPromise = new Promise<Response>((resolve) => {
         resolveRefreshFetch = resolve
@@ -1811,7 +1783,6 @@ describe('useWorkspaceAuthStore', () => {
 
       const refreshPromise = store.refreshToken()
 
-      // User switches workspace AND its fetch resolves first.
       const newWorkspace = { ...mockWorkspace, id: 'workspace-other' }
       const newExpiry = new Date(Date.now() + 7200 * 1000).toISOString()
       vi.mocked(fetch).mockResolvedValueOnce(
@@ -1824,7 +1795,6 @@ describe('useWorkspaceAuthStore', () => {
       )
       await store.switchWorkspace('workspace-other')
 
-      // New workspace is committed at this point.
       expect(currentWorkspace.value?.id).toBe('workspace-other')
       expect(workspaceToken.value).toBe('new-workspace-token')
       expect(
@@ -1837,8 +1807,6 @@ describe('useWorkspaceAuthStore', () => {
         expectedExpiresAtMs(newExpiry)
       )
 
-      // Now resolve the stale refresh fetch — it carries an OLD-workspace
-      // token. It must not clobber the new workspace state or sessionStorage.
       const staleExpiry = new Date(Date.now() + 1800 * 1000).toISOString()
       resolveRefreshFetch(
         Response.json({
@@ -1874,7 +1842,6 @@ describe('useWorkspaceAuthStore', () => {
 
       await store.switchWorkspace('workspace-123')
 
-      // Hang the refresh fetch so it resolves after both switches below.
       let resolveRefreshFetch: (value: Response) => void = () => {}
       vi.mocked(fetch).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
@@ -1883,7 +1850,6 @@ describe('useWorkspaceAuthStore', () => {
       )
       const refreshPromise = store.refreshToken()
 
-      // Switch away to a different workspace...
       const otherExpiry = new Date(Date.now() + 7200 * 1000).toISOString()
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json({
@@ -1896,7 +1862,6 @@ describe('useWorkspaceAuthStore', () => {
       await store.switchWorkspace('workspace-other')
       expect(workspaceToken.value).toBe('other-workspace-token')
 
-      // ...and back to the original workspace.
       const backExpiry = new Date(Date.now() + 7200 * 1000).toISOString()
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json({
@@ -1908,7 +1873,6 @@ describe('useWorkspaceAuthStore', () => {
       await store.switchWorkspace('workspace-123')
       expect(workspaceToken.value).toBe('back-workspace-token')
 
-      // Stale refresh resolves with an old token — must not clobber state.
       resolveRefreshFetch(
         Response.json({ ...mockTokenResponse, token: 'stale-token' })
       )
@@ -1975,8 +1939,6 @@ describe('useWorkspaceAuthStore', () => {
       )
 
       const originalSessionStorage = globalThis.sessionStorage
-      // happy-dom Storage method spies can miss instance calls; replace the
-      // object so every setItem call deterministically throws.
       const throwingSessionStorage = {
         get length() {
           return originalSessionStorage.length
@@ -2018,7 +1980,6 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json({
           token: 'token-only',
-          // missing expires_at, workspace, role, permissions
           role: 'owner'
         })
       )
@@ -2572,10 +2533,7 @@ describe('useWorkspaceAuthStore', () => {
 
       const result = await store.remintUnifiedOnce('unified-token-1')
 
-      // Exactly one re-mint attempt — the primitive does not retry.
       expect(fetch).toHaveBeenCalledTimes(2)
-      // A permanent failure resolves to null (the caller surfaces its 401),
-      // fires the error toast keyed to the 401 code, and clears the dead session.
       expect(result).toBeNull()
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
@@ -2596,7 +2554,6 @@ describe('useWorkspaceAuthStore', () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
         'firebase-token-xyz'
       )
-      // A transient backend failure must not alarm the user or wipe the slot.
       respondToFetch(
         TOKEN_URL,
         () =>
@@ -2680,17 +2637,12 @@ describe('useWorkspaceAuthStore', () => {
       const store = useWorkspaceAuthStore()
       await store.mintAtLogin()
 
-      // Jump well past token-1's expiry plus the retention grace window without
-      // firing the scheduled refresh timer.
       vi.setSystemTime(base + 2 * 3600 * 1000)
 
-      // Re-minting the current token writes token-2 and prunes the stale entry.
       expect(await store.remintUnifiedOnce('unified-token-1')).toBe(
         'unified-token-2'
       )
 
-      // token-1's context is gone: a late 401 replay for it now fails closed
-      // instead of resolving to the fresh token off a never-evicted entry.
       expect(await store.remintUnifiedOnce('unified-token-1')).toBeNull()
     })
 
@@ -2791,7 +2743,6 @@ describe('useWorkspaceAuthStore', () => {
       store.clearWorkspaceContext()
       expect(unifiedToken.value).toBeNull()
 
-      // Timer stopped: advancing past the refresh window triggers no re-mint.
       vi.mocked(fetch).mockClear()
       await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
       expect(fetch).not.toHaveBeenCalled()
@@ -2911,7 +2862,6 @@ describe('useWorkspaceAuthStore', () => {
           'firebase-token-xyz'
         )
         const expiresInMs = 3600 * 1000
-        // The scheduled refresh is rejected with a permanent code.
         respondToFetch(
           TOKEN_URL,
           () =>
@@ -2951,13 +2901,9 @@ describe('useWorkspaceAuthStore', () => {
             surface: 'auth',
             errorType: 'failure_refreshing_unified_auth_permanent',
             tags: { failure_code: code, retry_count: 0 },
-            // The toast path owns the console line for this failure.
             logToConsole: false
           })
         )
-        // One lost session, one report. This path reports the failure itself
-        // and then surfaces it through the shared permanent handler, so that
-        // handler must not emit a second error event for the same failure.
         expect(
           vi
             .mocked(reportError)
@@ -3077,7 +3023,6 @@ describe('useWorkspaceAuthStore', () => {
         'firebase-token-xyz'
       )
       const expiresInMs = 3600 * 1000
-      // A transient backend failure must not alarm the user or wipe the slot.
       respondToFetch(
         TOKEN_URL,
         () =>
@@ -3148,7 +3093,6 @@ describe('useWorkspaceAuthStore', () => {
       })
       expect(unifiedToken.value).toBe('unified-token-1')
 
-      // The successful retry re-arms the normal proactive schedule.
       await vi.advanceTimersByTimeAsync(refreshDelay)
       expect(fetch).toHaveBeenCalledTimes(4)
     })
@@ -3234,8 +3178,6 @@ describe('useWorkspaceAuthStore', () => {
         outcome: 'retries_exhausted',
         retry_count: 3
       })
-      // A RUM action cannot raise a Sentry alert, so the moment the cookie
-      // rail dies must also reach the error tracker (FE-1595).
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
@@ -3398,8 +3340,6 @@ describe('useWorkspaceAuthStore', () => {
 
       await store.switchWorkspace('workspace-a')
 
-      // The proactive refresh fires and hangs; a workspace switch supersedes
-      // it and arms its own schedule before the stale mint resolves false.
       await vi.advanceTimersByTimeAsync(expiresInMs - 5 * 60 * 1000)
       const switchPromise = store.switchWorkspace('workspace-b')
       releaseStaleRefresh()
@@ -3408,8 +3348,6 @@ describe('useWorkspaceAuthStore', () => {
 
       expect(store.getUnifiedToken()).toBe('workspace-token-b')
 
-      // No 5s retry pending: the next mint is workspace-b's own scheduled
-      // refresh, not a stale-refresh backoff retry.
       const fetchCallsAfterSwitch = vi.mocked(fetch).mock.calls.length
       await vi.advanceTimersByTimeAsync(5000)
       expect(fetch).toHaveBeenCalledTimes(fetchCallsAfterSwitch)

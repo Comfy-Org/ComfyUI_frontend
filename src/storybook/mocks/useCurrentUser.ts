@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue'
 
-/** Storybook mock for `useCurrentUser` that presents a static signed-in user. */
 export function useCurrentUser() {
   return {
     userDisplayName: ref('Ada Lovelace'),

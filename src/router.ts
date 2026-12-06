@@ -50,13 +50,6 @@ import { installPreservedQueryTracker } from '@/platform/navigation/preservedQue
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 
-/**
- * Determine base path for the router.
- * - Electron: always root
- * - Cloud: use Vite's BASE_URL (configured at build time)
- * - Standard web (including reverse proxy subpaths): use window.location.pathname
- *   to support deployments like http://mysite.com/ComfyUI/
- */
 function getBasePath(): string {
   if (isDesktop) return '/'
   if (isCloud) return import.meta.env.BASE_URL || '/'
@@ -69,7 +62,6 @@ function trackPageView(): void {
   })
 }
 
-/** Creates the app router with its routes and navigation guards. */
 export async function createAppRouter(): Promise<Router> {
   const cloudOnboardingRoutes = isCloud
     ? (await import('./platform/cloud/onboarding/onboardingCloudRoutes'))
@@ -188,7 +180,6 @@ function installCloudAuthGuards(router: Router): void {
     }
   }
   const watchedSessions = new WeakSet<object>()
-  /** Closes the signed-in tab's dialogs and re-runs this guard on the current route, which then sends the tab to sign-in. */
   function rerouteWhenSignedOutElsewhere(): void {
     const webSession = useCloudWebSessionStore()
     if (watchedSessions.has(webSession)) return
@@ -247,7 +238,6 @@ function installCloudAuthGuards(router: Router): void {
       { immediate: true }
     )
   }
-  /** A lapsed SSO session goes back through its identity provider, once per tab per window. */
   function sendToSignIn(
     to: RouteLocationNormalized,
     query: LocationQueryRaw

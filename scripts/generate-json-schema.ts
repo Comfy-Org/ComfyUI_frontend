@@ -16,7 +16,6 @@ function toNamedJsonSchema(schema: z.ZodType, title: string) {
   }
 }
 
-// Convert both workflow schemas to JSON Schema
 const workflow04Schema = toNamedJsonSchema(zComfyWorkflow, 'ComfyWorkflow0_4')
 
 const workflow1Schema = toNamedJsonSchema(zComfyWorkflow1, 'ComfyWorkflow1_0')
@@ -25,13 +24,11 @@ const nodeDefV1Schema = toNamedJsonSchema(zComfyNodeDefV1, 'ComfyNodeDefV1')
 
 const nodeDefV2Schema = toNamedJsonSchema(zComfyNodeDefV2, 'ComfyNodeDefV2')
 
-// Create output directory if it doesn't exist
 const outputDir = './schemas'
 if (!fs.existsSync(outputDir)) {
   fs.mkdirSync(outputDir, { recursive: true })
 }
 
-// Write schemas to files
 fs.writeFileSync(
   path.join(outputDir, 'workflow-0_4.json'),
   JSON.stringify(workflow04Schema, null, 2)

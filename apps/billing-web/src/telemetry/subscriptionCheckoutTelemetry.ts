@@ -19,10 +19,6 @@ import {
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 import { trackOncePerTab } from '@/telemetry/trackOncePerTab'
 
-/**
- * What a pay press chooses: the plan the quote prices and where the customer
- * came from. An attempt read back from its operation knows only the plan.
- */
 export interface CheckoutAttempt {
   readonly tier?: SubscriptionCheckoutTier
   readonly cycle?: BillingCycle
@@ -45,7 +41,6 @@ const TIER_BY_SERVER_TIER: Record<
   ENTERPRISE: undefined
 }
 
-/** The contract's name for a plan tier the server reports; absent for one it has no name for. */
 export function checkoutTierOf(
   tier: ServerTier
 ): SubscriptionCheckoutTier | undefined {
@@ -132,7 +127,6 @@ function attemptOfOperation(
   }
 }
 
-/** Reports, once per operation, the terminal of a subscribe this tab awaited and a provider page sent back. */
 export function reportReturnedSubscriptionCheckout(
   operation: TerminalBillingOperation,
   {

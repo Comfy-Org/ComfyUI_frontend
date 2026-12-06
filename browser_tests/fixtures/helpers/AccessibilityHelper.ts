@@ -39,12 +39,10 @@ export class AccessibilityHelper {
     private readonly testInfo: TestInfo
   ) {}
 
-  /** An axe scan of the whole page for WCAG A/AA and best-practice rules. */
   makeAxeBuilder(): AxeBuilder {
     return new AxeBuilder({ page: this.page }).withTags(RULE_TAGS)
   }
 
-  /** Fails unless each rule fails on exactly the element count in `knownViolations`; an unlisted rule allows none. */
   async expectOnlyKnownViolations(
     knownViolations: KnownElementCounts,
     axeBuilder: AxeBuilder = this.makeAxeBuilder()

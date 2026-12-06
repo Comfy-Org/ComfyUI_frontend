@@ -1,11 +1,5 @@
 import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
 
-/**
- * Mock node replacement mappings for e2e tests.
- *
- * Maps fake "missing" node types (E2E_OldSampler, E2E_OldUpscaler) to real
- * core node types that are always available in the test server.
- */
 export const mockNodeReplacements: NodeReplacementResponse = {
   E2E_OldSampler: [
     {
@@ -41,10 +35,6 @@ export const mockNodeReplacements: NodeReplacementResponse = {
   ]
 }
 
-/**
- * Mirrors ComfyUI's built-in replacements whose targets use Autogrow and
- * DynamicCombo inputs, or that omit `old_widget_ids`.
- */
 export const mockDynamicInputReplacements: NodeReplacementResponse = {
   E2E_OldImageBatch: [
     {
@@ -85,7 +75,6 @@ export const mockDynamicInputReplacements: NodeReplacementResponse = {
   ]
 }
 
-/** ComfyUI's replacement for ImageBatch, a node the test server ships as deprecated. */
 export const mockDeprecatedNodeReplacements: NodeReplacementResponse = {
   ImageBatch: [
     {
@@ -95,7 +84,6 @@ export const mockDeprecatedNodeReplacements: NodeReplacementResponse = {
   ]
 }
 
-/** Subset containing only the E2E_OldSampler replacement. */
 export const mockNodeReplacementsSingle: NodeReplacementResponse = {
   E2E_OldSampler: mockNodeReplacements.E2E_OldSampler
 }

@@ -17,11 +17,8 @@ const SPOTLIGHT_EDGE_INSET = 2
 export const CARD_WIDTH = 300
 export const VIEWPORT_MARGIN = 12
 export const CARD_GAP = 16
-/** Wide enough for the cursor glyph to sit centred between card and target. */
 export const CURSOR_GAP = 40
-/** The card's travel to a new target; whatever moves that target waits it out. */
 export const CARD_GLIDE_MS = 300
-// Kept tight so the spotlight glow doesn't spill onto an adjacent clickable control.
 export const SPOTLIGHT_PAD = 4
 export type { Bounds as SpotlightRect } from '@comfyorg/shared-frontend-utils/geometry'
 
@@ -70,7 +67,6 @@ export function clampSpotlight(
   }
 }
 
-/** Under `fill-rule="evenodd"`, the hole subpath is what lets input through. */
 export function hitRegionPath(
   viewport: Viewport,
   hole: SpotlightRect | null
@@ -85,7 +81,6 @@ export function noTargetCardLeft(viewportWidth: number): number {
   return Math.max(VIEWPORT_MARGIN, (viewportWidth - CARD_WIDTH) / 2)
 }
 
-/** Floats the cursor in the gap on the card edge facing the target. */
 const CURSOR_EDGE_CLASS = {
   top: '-top-7 left-1/2 -translate-x-1/2 rotate-45',
   bottom: '-bottom-7 left-1/2 -translate-x-1/2 -rotate-[135deg]',
@@ -109,7 +104,6 @@ export function cursorEdgeClass(placement: Placement): string {
 
 const TOP_BAR_HEIGHT_VAR = '--comfy-topbar-height'
 
-/** The top bar's height, read from the theme token, plus the standard gap. */
 export function topSafeInset(): number {
   const root = document.documentElement
   const raw = getComputedStyle(root).getPropertyValue(TOP_BAR_HEIGHT_VAR).trim()

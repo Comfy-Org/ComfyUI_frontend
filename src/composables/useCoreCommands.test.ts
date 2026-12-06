@@ -348,9 +348,6 @@ describe('useCoreCommands', () => {
   })
 
   describe('PasteFromClipboardWithConnect command', () => {
-    // An unresolved key renders as its own path, and this one reads as valid
-    // English, so asserting the shipped string would pass either way. Only a
-    // value the catalog alone can supply separates a lookup from an echo.
     it('resolves its label against the catalog rather than echoing a key', () => {
       const menuLabels = 'menuLabels'
       const key = 'Paste with Connect'

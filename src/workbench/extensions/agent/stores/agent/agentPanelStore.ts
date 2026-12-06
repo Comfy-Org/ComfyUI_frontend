@@ -84,7 +84,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const isOpen = useSafeLocalStorage(OPEN_STORAGE_KEY, false, {
     writeDefaults: false
   })
-  /** Whether the panel has ever been shown to this user, on any visit. */
   const hasEverOpened = useSafeLocalStorage(DISCOVERED_STORAGE_KEY, false, {
     writeDefaults: false
   })
@@ -92,7 +91,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const heldSendGate = ref<HeldGate | null>(null)
   const view = shallowRef<AgentPanelView>({ screen: 'chat' })
   const flagsSettled = computed(() => api.serverFeatureFlagsSettled.value)
-  /** The server's `agent` feature; undefined unless its state is known. */
   const comfyAgent = computed(readComfyAgentFeature)
   const maximized = ref(false)
   const draggedWidth = ref(PANEL_MIN_WIDTH)
@@ -296,10 +294,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH)
   )
 
-  /**
-   * The rendered width. Narrowing the window clamps it; widening restores the
-   * width the user asked for, so a maximized panel never leaves the viewport.
-   */
   const width = computed(() =>
     Math.min(
       maxWidth.value,

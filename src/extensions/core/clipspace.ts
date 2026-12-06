@@ -47,7 +47,6 @@ export class ClipspaceDialog extends ComfyDialog {
   static invalidate() {
     if (ClipspaceDialog.instance) {
       const self = ClipspaceDialog.instance
-      // allow reconstruct controls when copying from non-image to image content.
       const imgSettings = self.createImgSettings()
       const children = $el('div.comfy-modal-content', [
         ...(imgSettings ? [imgSettings] : []),

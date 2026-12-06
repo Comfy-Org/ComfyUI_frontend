@@ -32,7 +32,6 @@ afterEach(() => {
 })
 
 describe('useAssetBrowser', () => {
-  // Test fixtures - minimal data focused on functionality being tested
   const createApiAsset = (overrides: Partial<AssetItem> = {}): AssetItem => ({
     id: 'test-id',
     name: 'test-asset.safetensors',
@@ -64,10 +63,8 @@ describe('useAssetBrowser', () => {
         ref([checkpointAsset, loraAsset])
       )
 
-      // Initially should show all assets
       expect(categoryFilteredAssets.value).toHaveLength(2)
 
-      // When category selected, should only show that category
       selectedNavItem.value = 'checkpoints'
       expect(categoryFilteredAssets.value).toHaveLength(1)
       expect(categoryFilteredAssets.value[0].id).toBe('checkpoint-1')
@@ -127,13 +124,11 @@ describe('useAssetBrowser', () => {
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
-      const result = filteredAssets.value[0] // Get the transformed asset from filteredAssets
+      const result = filteredAssets.value[0]
 
-      // Preserves API properties
       expect(result.id).toBe(apiAsset.id)
       expect(result.name).toBe(apiAsset.name)
 
-      // Adds display properties
       expect(result.secondaryText).toBe('test-asset.safetensors')
       expect(result.badges).toContainEqual({
         label: 'checkpoints',
@@ -301,7 +296,6 @@ describe('useAssetBrowser', () => {
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
 
-      // Intentional typo - fuzzy search should still find it
       searchQuery.value = 'chckpoint'
       await nextTick()
 
@@ -532,7 +526,6 @@ describe('useAssetBrowser', () => {
           name: 'another-my-model.safetensors',
           is_immutable: false
         }),
-        // Need a second category so typeCategories.length > 1
         createApiAsset({
           name: 'lora.safetensors',
           is_immutable: true,
@@ -542,7 +535,6 @@ describe('useAssetBrowser', () => {
 
       const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
 
-      // Selecting 'imported' nav item filters to my-models (non-immutable)
       selectedNavItem.value = 'imported'
       await nextTick()
 
@@ -567,7 +559,6 @@ describe('useAssetBrowser', () => {
 
       const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
 
-      // Selecting 'all' nav item shows all models
       selectedNavItem.value = 'all'
       await nextTick()
 
@@ -596,7 +587,6 @@ describe('useAssetBrowser', () => {
       const { selectedNavItem, updateFilters, filteredAssets } =
         useAssetBrowser(ref(assets))
 
-      // Must select a specific category for ownership filter to apply
       selectedNavItem.value = 'checkpoints'
       updateFilters({
         sortBy: 'name-asc',
@@ -634,7 +624,6 @@ describe('useAssetBrowser', () => {
       const { selectedNavItem, updateFilters, filteredAssets } =
         useAssetBrowser(ref(assets))
 
-      // Must select a specific category for ownership filter to apply
       selectedNavItem.value = 'loras'
       updateFilters({
         sortBy: 'name-asc',
@@ -662,7 +651,6 @@ describe('useAssetBrowser', () => {
           is_immutable: true,
           tags: ['models', 'checkpoints']
         }),
-        // Need a second category so typeCategories.length > 1
         createApiAsset({
           name: 'lora.safetensors',
           is_immutable: true,
@@ -673,9 +661,7 @@ describe('useAssetBrowser', () => {
       const { selectedNavItem, updateFilters, filteredAssets } =
         useAssetBrowser(ref(assets))
 
-      // Must select a specific category for ownership filter to apply
       selectedNavItem.value = 'checkpoints'
-      // Set filter bar to public-models
       updateFilters({
         sortBy: 'name-asc',
         fileFormats: [],
@@ -687,7 +673,6 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value).toHaveLength(1)
       expect(filteredAssets.value[0].is_immutable).toBe(true)
 
-      // Nav selection to 'imported' should override filter bar
       selectedNavItem.value = 'imported'
       await nextTick()
 
@@ -701,12 +686,11 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ tags: ['models', 'checkpoints'] }),
         createApiAsset({ tags: ['models', 'loras'] }),
-        createApiAsset({ tags: ['models', 'checkpoints'] }) // duplicate
+        createApiAsset({ tags: ['models', 'checkpoints'] })
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
 
-      // navItems includes quick filters plus a "By type" group
       expect(navItems.value).toEqual([
         { id: 'all', label: 'All Models', icon: 'icon-[lucide--list]' },
         {
@@ -760,7 +744,7 @@ describe('useAssetBrowser', () => {
 
     it('handles assets with no category tag', () => {
       const assets = [
-        createApiAsset({ tags: ['models'] }), // No second tag
+        createApiAsset({ tags: ['models'] }),
         createApiAsset({ tags: ['models', 'vae'] })
       ]
 
@@ -835,18 +819,14 @@ describe('useAssetBrowser', () => {
       const assets = [createApiAsset({ tags: ['models', 'checkpoints'] })]
       const { selectedNavItem, contentTitle } = useAssetBrowser(ref(assets))
 
-      // Default
       expect(contentTitle.value).toBe('All Models')
 
-      // Set specific category
       selectedNavItem.value = 'checkpoints'
       expect(contentTitle.value).toBe('Checkpoints')
 
-      // Set imported
       selectedNavItem.value = 'imported'
       expect(contentTitle.value).toBe('Imported')
 
-      // Unknown category
       selectedNavItem.value = 'unknown'
       expect(contentTitle.value).toBe('Assets')
     })
@@ -873,7 +853,6 @@ describe('useAssetBrowser', () => {
       const { selectedNavItem, updateFilters, filteredAssets } =
         useAssetBrowser(ref(assets))
 
-      // Select safetensors filter while viewing checkpoints
       selectedNavItem.value = 'checkpoints'
       updateFilters({
         sortBy: 'recent',
@@ -886,11 +865,9 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value).toHaveLength(1)
       expect(filteredAssets.value[0].id).toBe('ckpt-safetensors')
 
-      // Navigate to loras category which has no .safetensors files
       selectedNavItem.value = 'loras'
       await nextTick()
 
-      // Should show all loras, not empty (stale filter should be ignored)
       expect(filteredAssets.value).toHaveLength(2)
     })
 
@@ -913,7 +890,6 @@ describe('useAssetBrowser', () => {
       const { selectedNavItem, updateFilters, filteredAssets } =
         useAssetBrowser(ref(assets))
 
-      // Select SDXL base model filter while viewing checkpoints
       selectedNavItem.value = 'checkpoints'
       updateFilters({
         sortBy: 'recent',
@@ -926,11 +902,9 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value).toHaveLength(1)
       expect(filteredAssets.value[0].id).toBe('ckpt-sdxl')
 
-      // Navigate to loras which has no SDXL models
       selectedNavItem.value = 'loras'
       await nextTick()
 
-      // Should show all loras, not empty
       expect(filteredAssets.value).toHaveLength(1)
       expect(filteredAssets.value[0].id).toBe('lora-sd15')
     })
@@ -958,14 +932,12 @@ describe('useAssetBrowser', () => {
       const { navItems, selectedNavItem, categoryFilteredAssets } =
         useAssetBrowser(ref(assets))
 
-      // Should group all Chatterbox subfolders under single category in the type group
       const typeGroup = navItems.value[2] as { items: { id: string }[] }
       expect(typeGroup.items.map((i) => i.id)).toEqual([
         'Chatterbox',
         'OtherFolder'
       ])
 
-      // When selecting Chatterbox category, should include all models from its subfolders
       selectedNavItem.value = 'Chatterbox'
       expect(categoryFilteredAssets.value).toHaveLength(3)
       expect(categoryFilteredAssets.value.map((a) => a.id)).toEqual([
@@ -974,7 +946,6 @@ describe('useAssetBrowser', () => {
         'asset-3'
       ])
 
-      // When selecting OtherFolder category, should include only its models
       selectedNavItem.value = 'OtherFolder'
       expect(categoryFilteredAssets.value).toHaveLength(1)
       expect(categoryFilteredAssets.value[0].id).toBe('asset-4')

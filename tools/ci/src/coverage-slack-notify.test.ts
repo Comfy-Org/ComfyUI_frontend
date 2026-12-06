@@ -41,7 +41,6 @@ function sourceEntries(
   ])
 }
 
-/** A tracefile whose overall line coverage is exactly `percentage`. */
 function tracefile(percentage: number): string {
   return lcov(sourceEntries(120, 100, percentage))
 }
@@ -127,8 +126,6 @@ describe('parseLcovContent', () => {
     expect(result?.percentage).toBe(50)
   })
 
-  // E2E coverage that fails to map back to source leaves only third-party
-  // scripts behind, which are fully covered and would report as 100%.
   it('returns null when too few project files are present', () => {
     expect(
       parseLcovContent(lcov([['js.stripe.com/dahlia/stripe.js', 500, 500]]))
@@ -233,8 +230,6 @@ describe('unverified shard merges', () => {
     expect(result.stdout).toContain('64.0% → 67.0%')
   })
 
-  // The movement an unverified run appears to make can be an artifact of a
-  // shard that stopped early, not coverage the team gained or lost.
   it('says nothing when the merge is not verified whole', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64)
@@ -246,9 +241,6 @@ describe('unverified shard merges', () => {
     expect(result.stdout).toBe('')
   })
 
-  // Absence must not read as "whole": otherwise narrowing the uploaded
-  // artifact back to coverage.lcov alone would quietly restore the old
-  // behaviour of publishing non-comparable numbers.
   it('withholds E2E when the artifact carries no shard metadata', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64)
@@ -286,8 +278,6 @@ describe('unverified shard merges', () => {
   })
 })
 
-// The baseline only advances on whole merges, so a delta can span several of
-// them. The report has to say so instead of pinning it on one PR.
 describe('comparison span', () => {
   it('names the commit the baseline measured', () => {
     using fixture = notifyFixture()
@@ -308,10 +298,6 @@ describe('comparison span', () => {
     expect(result.stdout).toContain('may cover several merges')
   })
 
-  // Baselines stored before this gate existed are bare coverage.lcov files
-  // saved from any merge, whole or not. search_artifacts walks back to them,
-  // so the first run after this ships must withhold rather than publish an
-  // unvetted delta — with no span note and no milestone to dress it up.
   it('withholds a baseline that cannot prove it was whole', () => {
     using fixture = notifyFixture()
     fixture.writeCoverage(E2E_BASELINE, 64)
@@ -357,9 +343,6 @@ describe('comparison span', () => {
     expect(result.stdout).not.toContain('last whole merge')
   })
 
-  // The unit baseline is the nearest measured ancestor, which is not always
-  // the direct parent, so its delta can cover merges the named PR did not
-  // make. The workflow passes the span only in that case.
   it('names the commits a unit delta spans', () => {
     using fixture = notifyFixture()
     fixture.write(UNIT_BASELINE_TRACEFILE, tracefile(70))
@@ -373,9 +356,6 @@ describe('comparison span', () => {
     expect(result.stdout).toContain('may cover several merges')
   })
 
-  // The common case: the ancestor is the direct parent and the delta is
-  // exactly this PR, so the workflow passes the head sha and no origin.
-  // Hedging every report would make the note meaningless on those that need it.
   it('stays silent about the span when the delta is one merge', () => {
     using fixture = notifyFixture()
     fixture.write(UNIT_BASELINE_TRACEFILE, tracefile(70))

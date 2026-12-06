@@ -274,8 +274,6 @@ describe('useSettingStore', () => {
         expect(api.storeSettings).not.toHaveBeenCalled()
       })
 
-      // GraphCanvas rethrows `error` before registering any core setting, so a
-      // rejection here would leave the app unable to start.
       it('leaves the store loadable when the write fails', async () => {
         vi.mocked(api.storeSettings).mockRejectedValue(new Error('offline'))
 
@@ -397,7 +395,6 @@ describe('useSettingStore', () => {
 
   describe('getDefaultValue', () => {
     beforeEach(() => {
-      // Set up installed version for most tests
       store.settingValues['Comfy.InstalledVersion'] = '1.30.0'
     })
 
@@ -428,7 +425,6 @@ describe('useSettingStore', () => {
       store.addSetting(setting)
 
       const result = store.getDefaultValue('Comfy.Locale')
-      // installedVersion is 1.30.0, so should get 1.21.3 default
       expect(result).toBe('version-1.21.3-default')
     })
 
@@ -448,12 +444,10 @@ describe('useSettingStore', () => {
       store.addSetting(setting)
 
       const result = store.getDefaultValue('Comfy.Locale')
-      // installedVersion is 1.10.0, lower than all versioned defaults
       expect(result).toBe('regular-default')
     })
 
     it('should return regular default when no installed version (existing users)', () => {
-      // Clear installed version to simulate existing user
       delete store.settingValues['Comfy.InstalledVersion']
 
       const setting: SettingParams = {
@@ -469,7 +463,6 @@ describe('useSettingStore', () => {
       store.addSetting(setting)
 
       const result = store.getDefaultValue('Comfy.Locale')
-      // No installed version, should use backward compatibility
       expect(result).toBe('regular-default')
     })
 
@@ -529,7 +522,6 @@ describe('useSettingStore', () => {
       store.addSetting(setting)
 
       const result = store.getDefaultValue('Comfy.Locale')
-      // installedVersion is 1.10.0, should fallback to function-based regular default
       expect(result).toBe('dynamic-regular-default')
     })
 
@@ -547,19 +539,16 @@ describe('useSettingStore', () => {
       }
       store.addSetting(setting)
 
-      // Test with 1.21.5 - should get 1.21.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.21.5'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
         'version-1.21.3-default'
       )
 
-      // Test with 1.21.15 - should get 1.21.10 default
       store.settingValues['Comfy.InstalledVersion'] = '1.21.15'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
         'version-1.21.10-default'
       )
 
-      // Test with 1.21.3 exactly - should get 1.21.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.21.3'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
         'version-1.21.3-default'
@@ -579,7 +568,6 @@ describe('useSettingStore', () => {
       }
       store.addSetting(setting)
 
-      // get() should use getDefaultValue internally
       const result = store.get('Comfy.Locale')
       expect(result).toBe('version-1.21.3-default')
     })
@@ -597,13 +585,11 @@ describe('useSettingStore', () => {
       }
       store.addSetting(setting)
 
-      // Test with 1.30.0 - should get dynamic 1.21.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.30.0'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
         'dynamic-1.21.3-default'
       )
 
-      // Test with 1.50.0 - should get static 1.40.3 default
       store.settingValues['Comfy.InstalledVersion'] = '1.50.0'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
         'static-1.40.3-default'
@@ -618,13 +604,12 @@ describe('useSettingStore', () => {
         defaultValue: 'regular-default',
         defaultsByInstallVersion: {
           '1.40.3': 'version-1.40.3-default',
-          '1.21.3': 'version-1.21.3-default', // Unsorted order
+          '1.21.3': 'version-1.21.3-default',
           '1.35.0': 'version-1.35.0-default'
         }
       }
       store.addSetting(setting)
 
-      // Test with 1.37.0 - should get 1.35.0 default (highest version <= 1.37.0)
       store.settingValues['Comfy.InstalledVersion'] = '1.37.0'
       expect(store.getDefaultValue('Comfy.Locale')).toBe(
         'version-1.35.0-default'
@@ -657,7 +642,6 @@ describe('useSettingStore', () => {
         onChange: onChangeMock
       }
       store.addSetting(setting)
-      // Adding the new setting should trigger onChange
       expect(onChangeMock).toHaveBeenCalledTimes(1)
       expect(settingChangedMock).toHaveBeenCalledWith({
         id: 'Comfy.Locale',
@@ -677,7 +661,6 @@ describe('useSettingStore', () => {
       })
       expect(api.storeSetting).toHaveBeenCalledWith('Comfy.Locale', 'newvalue')
 
-      // Set a different value, it should trigger onChange
       await store.set('Comfy.Locale', 'differentvalue')
       expect(onChangeMock).toHaveBeenCalledWith('differentvalue', 'newvalue')
       expect(onChangeMock).toHaveBeenCalledTimes(3)
@@ -761,8 +744,6 @@ describe('useSettingStore', () => {
       expect(order).toEqual(['onChange', 'storeSetting'])
     })
 
-    // onChange is extension-facing, and set() persists only after awaiting it,
-    // so an unisolated failure would discard the user's change unsaved.
     it.for([
       {
         label: 'rejects',
@@ -914,7 +895,6 @@ describe('useSettingStore', () => {
         setting_id: 'Comfy.Locale'
       })
 
-      // Setting the same value again is a no-op and should not re-emit
       await store.set('Comfy.Locale', 'newvalue')
       expect(useTelemetry()?.trackSettingChanged).toHaveBeenCalledTimes(1)
     })

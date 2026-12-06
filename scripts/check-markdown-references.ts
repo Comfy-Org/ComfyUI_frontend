@@ -243,7 +243,6 @@ function proseIssues(
   return [...codeIssues, ...linkIssues]
 }
 
-/** Reports repo paths and pnpm commands in one markdown document that do not resolve. */
 export function findBrokenReferences(
   markdownPath: string,
   contents: string,
@@ -258,7 +257,6 @@ export function findBrokenReferences(
   )
 }
 
-/** Reports whether a finding's reference names one of the removed paths. */
 export function referencesRemovedPath(
   { targets, inferExtensions }: Omit<Finding, 'line' | 'message'>,
   removed: ReadonlySet<string>

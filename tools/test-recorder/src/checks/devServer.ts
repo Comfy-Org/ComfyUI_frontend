@@ -4,10 +4,6 @@ import type { CheckResult } from './types'
 
 const NAME = 'Dev server'
 
-/**
- * Vite answers 403 for /@fs paths outside its root, so asking for our own
- * index.html reveals whether this port serves this checkout.
- */
 function fsProbeUrl(baseUrl: string, projectRoot: string): string {
   const normalised = projectRoot.replace(/\\/g, '/')
   const withLeadingSlash = normalised.startsWith('/')

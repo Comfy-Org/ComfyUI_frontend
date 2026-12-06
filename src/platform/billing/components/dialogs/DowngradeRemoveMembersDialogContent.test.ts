@@ -158,13 +158,6 @@ describe('DowngradeRemoveMembersDialogContent', () => {
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
   })
 
-  // Regression guard: a drift refresh (dialogService's onConfirm handler)
-  // updates requiresReactivation/chargeCents on this already-mounted dialog
-  // in place. The typed "I understand" was an acknowledgment of the PRIOR
-  // amount, so it must not silently carry forward and leave the destructive
-  // CTA enabled for a charge the user never actually saw. A service-level
-  // test that calls onConfirm directly can't see this — it's local state on
-  // the mounted component, so it needs a mount + rerender.
   it('clears the typed confirmation and re-disables Change plan when reactivation props drift after the phrase is typed', async () => {
     const { user, rerender } = mountComponent({
       requiresReactivation: true,

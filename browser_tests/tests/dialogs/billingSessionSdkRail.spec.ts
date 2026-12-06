@@ -55,7 +55,6 @@ const STATUS_WITH_PENDING_TOPUP = {
   pending_billing_op_type: 'topup'
 } satisfies BillingStatusResponse
 
-/** Renders as 12,660 total credits, the figure `creditsTile.spec.ts` proves. */
 const FIRST_SESSION_BALANCE = {
   amount_micros: 6_000,
   currency: 'usd',
@@ -74,7 +73,6 @@ const SECOND_SESSION_BALANCE = {
 } satisfies BillingBalanceResponse
 const SECOND_SESSION_TOTAL = '6,330'
 
-/** No `action_url`: the poller backs off from 1s instead of parking at 30s. */
 const PENDING_TOPUP = {
   id: PENDING_OPERATION_ID,
   status: 'pending',
@@ -84,24 +82,20 @@ const PENDING_TOPUP = {
 interface BillingServer {
   status: BillingStatusResponse
   balance: BillingBalanceResponse
-  /** Balance responses wait on this while it is set. */
   balanceGate: Promise<void> | null
 }
 
 interface OperationPoll {
   readonly request: Request
-  /** Polls of the operation still unanswered when this one arrived. */
   readonly inFlightAtStart: number
 }
 
 interface BillingWire {
-  /** Every status and balance read, on either rail, in request order. */
   readonly reads: Request[]
   readonly polls: OperationPoll[]
 }
 
 interface BootOptions {
-  /** How long each poll is held open, so a second poller would overlap it. */
   pollHoldMs?: number
 }
 
@@ -148,8 +142,6 @@ async function bootWithRailsOn(
     }
   )
 
-  // The billing gate reads before `window.app` exists, so the handshake half
-  // of the flags is answered on connect rather than seeded after boot.
   await new FeatureFlagHelper(page).serveServerFlagsOnHandshake(RAILS_ON)
   await bootCloud(page)
   return { reads, polls }
@@ -161,7 +153,6 @@ function readsOf(reads: Request[], route: string): Request[] {
   )
 }
 
-/** Holds every balance response until the returned release is called. */
 function holdBalance(server: BillingServer): () => void {
   let release!: () => void
   server.balanceGate = new Promise((resolve) => (release = resolve))
@@ -185,16 +176,10 @@ async function openPlanAndCredits(page: Page): Promise<Locator> {
   return dialog.getByRole('main')
 }
 
-/** Status has rendered into the panel, so any status-driven "0" would have too. */
 async function expectStatusRendered(content: Locator) {
   await expect(content.getByText('Renews on Feb 20, 2099')).toBeVisible()
 }
 
-/**
- * Records every state the credits tile's total passes through, from inside
- * the page: a Playwright poll samples, and would miss a "0" shown for a frame.
- * An init script, so each reload starts its own record.
- */
 async function recordTotalCreditStates(page: Page) {
   await page.addInitScript(() => {
     const states: string[] = []
@@ -233,9 +218,6 @@ function totalCreditStates(page: Page): Promise<string[]> {
   ])
 }
 
-// Sign-out is a full navigation to /cloud/login. The static CI backend has no
-// SPA fallback for that path, so it is answered with the app shell, which
-// boots the router on the login page the way the cloud host does.
 async function signOut(page: Page) {
   const appShell = await page.request.get(APP_URL)
   const html = await appShell.text()
@@ -251,7 +233,6 @@ async function signOut(page: Page) {
 
 async function signInWithEmail(page: Page) {
   await new CloudAuthHelper(page).mockLiveEmailSignIn()
-  // Sign-in provisions the customer before routing into the app.
   await page.route('**/customers', (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({ status: 201, json: { id: 'test-customer-e2e' } })
@@ -264,10 +245,6 @@ async function signInWithEmail(page: Page) {
   await expect(page.getByTestId(TestIds.user.currentUserButton)).toBeVisible()
 }
 
-/**
- * Headless Chromium never hides a tab on its own, so the state a real
- * backgrounded tab reports is overridden and its events dispatched.
- */
 async function setTabVisibility(page: Page, visibility: 'hidden' | 'visible') {
   await page.evaluate((next) => {
     Object.defineProperty(document, 'visibilityState', {

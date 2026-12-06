@@ -27,7 +27,6 @@ export const PROJECT_ROOT = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '..'
 )
-// The cloud's own dev server pairs the gRPC port with a UI port 1000 above it.
 const TEMPORAL_UI_OFFSET = 1000
 export const USAGE = `Usage: pnpm tsx scripts/dev-agent-integration.ts [options]
 
@@ -58,7 +57,6 @@ function optionValue(args: string[], index: number, option: string): string {
   return value
 }
 
-// Whitespace separates words, quotes group, a backslash keeps the next character.
 export function splitCommandLine(value: string): string[] {
   const words: string[] = []
   let word: string | null = null
@@ -102,7 +100,6 @@ export function parseOptions(args: string[]): Options {
     catalog: '',
     cloudRepo: resolve(PROJECT_ROOT, '../cloud'),
     comfyUrl: 'http://127.0.0.1:8188',
-    // Beside the cloud stack's own doc host (8095) and Temporal (7233).
     docHostPort: 8096,
     engine: 'inline',
     frontendPort: 6207,

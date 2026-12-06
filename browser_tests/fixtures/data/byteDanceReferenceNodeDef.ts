@@ -4,10 +4,8 @@ export const BYTEDANCE_REFERENCE_NODE_TYPE = 'ByteDance2ReferenceNode'
 
 export const REFERENCE_IMAGES_PREFIX = 'model.reference_images.'
 
-/** The workflow fixture that exercises this node's autogrow input group. */
 export const AUTOGROW_REFERENCE_WORKFLOW = 'subgraphs/autogrow-reference-images'
 
-/** Id of the reference node inside `AUTOGROW_REFERENCE_WORKFLOW`. */
 export const AUTOGROW_REFERENCE_NODE_ID = '26'
 
 function ordinalNames(prefix: string, count: number): string[] {
@@ -31,12 +29,6 @@ function autogrowGroup(
   ]
 }
 
-/**
- * Trimmed copy of the `/object_info` entry the ComfyUI backend serves for the
- * Seedance reference-to-video API node: one dynamic-combo model option whose
- * reference slots are `COMFY_AUTOGROW_V3` groups. Injected into `object_info`
- * so the spec does not depend on the pinned CI backend shipping this API node.
- */
 export const byteDanceReferenceNodeDef: ComfyNodeDef = {
   name: BYTEDANCE_REFERENCE_NODE_TYPE,
   display_name: 'ByteDance Seedance 2.5 Reference to Video',

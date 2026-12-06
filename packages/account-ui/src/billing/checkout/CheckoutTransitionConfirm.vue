@@ -164,14 +164,10 @@ const {
   cancelPaymentError = null
 } = defineProps<{
   previewData: SubscriptionPreview
-  /** The plan switched to: its name and the credits one month refills. All
-   *  proration money stays driven by `previewData`. */
   plan: { readonly name: string; readonly monthlyCredits: number }
   currentPlanName: string
   copy: CheckoutCopy
   locale: string
-  /** False until the subscription status has loaded once; the confirm stays
-   *  disabled until then. */
   subscriptionLoaded: boolean
   isLoading?: boolean
   actionUrl?: string | null
@@ -181,17 +177,13 @@ const {
   quoteIsCurrent?: boolean
   isApplyingPromotionCode?: boolean
   embeddedCheckoutEnabled?: boolean
-  /** The host summarizes a payment it did not quote here in the `summary` slot. */
   summaryReplaced?: boolean
-  /** The server's `cancelable` for the pending payment; the cancel is offered only on true. */
   paymentCancelable?: boolean
   cancelingPayment?: boolean
   cancelPaymentError?: string | null
 }>()
 
 const emit = defineEmits<{
-  /** True only once the reactivation banner was shown and confirmed (checkbox
-   *  ticked when the server requires charge consent). */
   confirm: [confirmReactivation: boolean]
   back: []
   applyPromotionCode: [code: string]
@@ -260,8 +252,6 @@ const chargeDisplay = computed(
 )
 
 const reactivationConfirmed = ref(false)
-// A checked box is consent to this exact preview. A replacement preview must
-// not inherit that consent, even when its displayed charge is unchanged.
 watch(
   () => previewData,
   () => {
@@ -385,8 +375,6 @@ const discounts = computed(() =>
 )
 
 const effectiveDateLabel = computed(() => formatDate(previewData.effective_at))
-// The server's renewal date, the one the summary's renewal line shows. With
-// none, the notice leaves the renewal clause out rather than guess one.
 const nextPaymentDate = computed(() => {
   const renewsAt = resolveRenewalDate(previewData)
   return renewsAt ? formatDate(renewsAt) : undefined
@@ -403,8 +391,6 @@ const confirmTitle = computed(() =>
   isImmediate.value ? copy.confirmUpgradeTitle : copy.confirmChangeTitle
 )
 const confirmCta = computed(() => {
-  // Gated on isReactivating, like the banner and the emitted consent, so the
-  // label never promises a reactivation the click will not confirm.
   if (!isReactivating.value) {
     return isImmediate.value ? copy.confirmUpgradeCta : copy.confirmChange
   }

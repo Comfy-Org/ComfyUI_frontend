@@ -507,7 +507,7 @@ describe('BillingOperationIdentity', () => {
       hostedDestination: 'billing_web'
     }
 
-    // @ts-expect-error a hosted presentation without a destination
+    // @ts-expect-error
     const missing: BillingOperationIdentity = {
       ...core,
       presentation: 'hosted'
@@ -515,7 +515,7 @@ describe('BillingOperationIdentity', () => {
 
     expect(readDestination(hosted)).toBe('billing_web')
     expect(missing.presentation).toBe('hosted')
-    // @ts-expect-error the same gap crossing a function boundary
+    // @ts-expect-error
     expect(readDestination({ ...core, presentation: 'hosted' })).toBeUndefined()
   })
 
@@ -523,7 +523,7 @@ describe('BillingOperationIdentity', () => {
     const embedded: BillingOperationIdentity = {
       ...core,
       presentation: 'embedded',
-      // @ts-expect-error an embedded presentation is served from no origin
+      // @ts-expect-error
       hostedDestination: 'stripe'
     }
 
@@ -532,7 +532,7 @@ describe('BillingOperationIdentity', () => {
       readDestination({
         ...core,
         presentation: 'embedded',
-        // @ts-expect-error the same conflict crossing a function boundary
+        // @ts-expect-error
         hostedDestination: 'stripe'
       })
     ).toBe('stripe')

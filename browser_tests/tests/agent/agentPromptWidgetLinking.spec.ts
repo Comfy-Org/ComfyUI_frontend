@@ -4,38 +4,11 @@ import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFi
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-// Three stories of qa/user-story-test-matrix.md (in-app-agent-program), all
-// about the same slot -- a prompt widget that also accepts a wire:
-//
-//   50 "Agent says it cannot wire a text output into a prompt widget"
-//      -- regr-34 (PM-313, PM-949, PRs 16922 ...), slack-26. Pin: 18105,
-//      a draft WIP harness. Frozen area, so black-box only.
-//   51 "A text widget disappears when I connect an input to it"
-//      -- slack-27, linear-6. Expected: grey out. Actual: gone. Pin 18110.
-//      On a plain node the canvas replaces the control with the input slot
-//      row when a person wires it (subgraphPromotedWidgetExternalLink.spec),
-//      so an agent wire must land on that same row, not remove it.
-//   52 "Agent creates an incompatible connection, or refuses a compatible one"
-//      -- linear-15 (PM-1027). IMAGE-to-STRING accepted or wrongly denied.
-//      No pin. Frozen area.
-//
-// The seed's CLIPTextEncode (node 6) has exactly the input these are about:
-// `text`, typed STRING, backed by a widget. Every assertion below is on what
-// the canvas draws -- the wire, the widget row, the slot -- never on the
-// projection, the stores or a frame, so all three survive FE #18700.
-//
-// ecsWidgets.spec.ts covers connect/disconnect on the legacy canvas by
-// reading `connectionSuppressed` and `computedDisabled` off the widget.
-// Story 51's symptom is that the row is not drawn at all, on Vue nodes, which
-// those internals cannot distinguish from a correctly greyed one.
-
 const CASE = 'agent-rec-text-only-answer'
 
-// The seed's "Positive prompt" CLIPTextEncode and its widget-backed input.
 const PROMPT_NODE_ID = '6'
 const PROMPT_TEXT_SLOT = 1
 const PROMPT_WIDGET = 'text'
-// The seed's VAEDecode: an IMAGE output, for the type-mismatch case.
 const IMAGE_SOURCE_ID = 8
 
 const STRING_SOURCE_ID = 777001
@@ -208,9 +181,6 @@ test.describe(
         ])
       })
 
-      // A marker edit behind the connect: once it renders, the connect ahead
-      // of it on the same channel has been applied (or refused) too, so this
-      // is not a race against a frame that had not arrived yet.
       await test.step('let the frame land', () =>
         agentConversation.waitForPendingFrames(
           PROMPT_NODE_ID,

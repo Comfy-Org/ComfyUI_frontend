@@ -26,7 +26,6 @@ const terminalCreated = (
     autoRows: true,
     autoCols: true,
     onResize: async () => {
-      // If we aren't visible, don't resize
       if (!terminal.element?.offsetParent) return
 
       await terminalApi.resize(terminal.cols, terminal.rows)

@@ -95,7 +95,6 @@ export function createCloudAssetsFixture(assets: ReadonlyArray<Asset>) {
   })
 }
 
-/** Mocks `/api/assets` with public assets included unless `include_public=false`. */
 export function createIncludePublicAssetsFixture(
   ownAssets: ReadonlyArray<Asset>,
   publicAssets: ReadonlyArray<Asset>

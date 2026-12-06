@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 type TicketReference = {
   line: number
-  /** `null` when the first argument is not a ticket string literal. */
   ticket: string | null
 }
 
@@ -21,8 +20,6 @@ const TICKET_LITERAL = /^(['"`])(BE-\d+)\1$/
 
 const CLOSED_STATE_TYPES = new Set(['completed', 'canceled'])
 
-// `issue(id:)` is non-nullable in Linear's schema, so one unknown ticket would
-// null the whole aliased response. A filter simply omits unknown tickets.
 export const ISSUE_STATES_QUERY = `query PendingServerFacts($numbers: [Float!]) {
   issues(first: 250, filter: { team: { key: { eq: "BE" } }, number: { in: $numbers } }) {
     nodes { identifier state { type name } }
@@ -100,8 +97,6 @@ export function preflight({
         : 'No pendingServerFact call sites. Nothing to check.'
     }
   }
-  // Online runs exchange a token even with no call sites, so broken
-  // credentials surface the day they break, not the day a bridge lands.
   const { clientId, clientSecret } = readCredentials()
   if (!clientId || !clientSecret) {
     return {
@@ -190,7 +185,6 @@ async function postAndParse<T>({
   }
   const parsed = schema.safeParse(body)
   if (parsed.success) return { ok: true, value: parsed.data }
-  // A 2xx body can carry the access token, so report the schema issues rather than echoing it.
   const issues = parsed.error.issues
     .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
     .join('; ')

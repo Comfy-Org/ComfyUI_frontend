@@ -9,7 +9,6 @@ import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNod
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
 
-// Mock the layout mutations module
 vi.mock(import('@/renderer/core/layout/operations/layoutMutations'), () => ({
   useLayoutMutations: vi.fn()
 }))

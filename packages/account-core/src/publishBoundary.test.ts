@@ -9,7 +9,6 @@ const PACKAGE_JSON = join(
   'package.json'
 )
 
-/** Published from this repo alongside the core, so npm can resolve them. */
 const PUBLISHED_ALONGSIDE = ['@comfyorg/ingest-types']
 
 const INSTANCE_SHARED_WITH_CONSUMER = ['zod']

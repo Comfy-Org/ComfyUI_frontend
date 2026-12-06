@@ -7,14 +7,6 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { getNodeHelpBaseUrl } from '@/workbench/utils/nodeHelpUtil'
 
-/**
- * Composable for fetching and rendering node help content.
- * Creates independent state for each usage, allowing multiple panels
- * to show help content without interfering with each other.
- *
- * @param nodeRef - Reactive reference to the node to show help for
- * @returns Reactive help content state and rendered HTML
- */
 export function useNodeHelpContent(
   nodeRef: MaybeRefOrGetter<ComfyNodeDefImpl | null>
 ) {
@@ -36,7 +28,6 @@ export function useNodeHelpContent(
     return renderMarkdownToHtml(helpContent.value, baseUrl.value)
   })
 
-  // Watch for node changes and fetch help content
   watch(
     () => toValue(nodeRef),
     async (node) => {

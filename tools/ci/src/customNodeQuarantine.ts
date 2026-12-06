@@ -1,14 +1,3 @@
-/**
- * Reports every excluded pack and rechecks externally verifiable failures.
- *
- * Quarantine removes a pack from the population, so it is lost coverage that
- * looks like a green run. The only thing that makes it safe is this: each
- * source failure is rechecked against the live world, and a fixed entry fails.
- * Hardware exclusions cannot be rechecked on this CPU runner; they stay bold
- * in the Actions summary with the GPU-shard work needed to restore coverage.
- *
- *   pnpm custom-node-quarantine
- */
 import { execFile } from 'node:child_process'
 import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

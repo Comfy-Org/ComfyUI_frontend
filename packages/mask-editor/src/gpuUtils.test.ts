@@ -64,8 +64,8 @@ describe('clampDirtyRect', () => {
     const result = clampDirtyRect(rect, 100, 200)
     expect(result.dx).toBe(10)
     expect(result.dy).toBe(20)
-    expect(result.dw).toBe(60 - 10) // ceil(59.2)=60, dx=10
-    expect(result.dh).toBe(90 - 20) // ceil(89.9)=90, dy=20
+    expect(result.dw).toBe(60 - 10)
+    expect(result.dh).toBe(90 - 20)
   })
 })
 
@@ -96,7 +96,6 @@ describe('buildStrokePoints', () => {
       { x: 30, y: 0 }
     ]
     const result = buildStrokePoints(points, false, 10)
-    // 30px distance / 10 stepSize = 3 steps → 4 points (s=0,1,2,3)
     expect(result).toHaveLength(4)
     expect(result[0]).toMatchObject({ x: 0, y: 0 })
     expect(result[3]).toMatchObject({ x: 30, y: 0 })
@@ -108,7 +107,6 @@ describe('buildStrokePoints', () => {
       { x: 0, y: 0 },
       { x: 0.1, y: 0 }
     ]
-    // distance 0.1 < stepSize 10 → steps=1 → 2 points
     const result = buildStrokePoints(points, false, 10)
     expect(result).toHaveLength(2)
   })

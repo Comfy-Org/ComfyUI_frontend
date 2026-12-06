@@ -7,9 +7,6 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const TEXT_PREVIEW_WIDGET_NAME = '$$node-text-preview'
 
-/**
- * Composable for handling node text previews
- */
 export function useNodeProgressText() {
   const textPreviewWidget = useTextPreviewWidget()
 
@@ -22,20 +19,12 @@ export function useNodeProgressText() {
       type: 'progressText'
     })
 
-  /**
-   * Shows text preview for a node
-   * @param node The graph node to show the preview for
-   */
   function showTextPreview(node: LGraphNode, text: string) {
     const widget = findTextPreviewWidget(node) ?? addTextPreviewWidget(node)
     widget.value = text
     node.setDirtyCanvas(true)
   }
 
-  /**
-   * Removes text preview from a node
-   * @param node The graph node to remove the preview from
-   */
   function removeTextPreview(node: LGraphNode) {
     if (!node.widgets) return
 

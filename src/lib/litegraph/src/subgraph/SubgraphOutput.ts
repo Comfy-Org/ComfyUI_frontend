@@ -31,10 +31,7 @@ import { isNodeSlot, isSubgraphInput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "output" is both an output AND an input.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
- * You have "Subgraph Outputs", because they go from inside the subgraph and out, but links to them come from "node outputs".
- *
- * Functionally, however, when editing a subgraph, that "subgraph output" is the "target" or "input side" of a link.
+ * Functionally, when editing a subgraph, that "subgraph output" is the "target" or "input side" of a link.
  */
 export class SubgraphOutput extends SubgraphSlot {
   declare parent: SubgraphOutputNode
@@ -46,10 +43,8 @@ export class SubgraphOutput extends SubgraphSlot {
   ): LLink | undefined {
     const { subgraph } = this.parent
 
-    // Validate type compatibility
     if (!LiteGraph.isValidConnection(slot.type, this.type)) return
 
-    // Allow nodes to block connection
     const outputIndex = node.outputs.indexOf(slot)
     if (outputIndex === -1)
       throw new Error('Slot is not an output of the given node')
@@ -60,7 +55,6 @@ export class SubgraphOutput extends SubgraphSlot {
     )
       return
 
-    // Link should not be present, but just in case, disconnect it
     const existingLink = this.getLinks().at(0)
     if (existingLink != null) {
       subgraph.beforeChange()
@@ -88,7 +82,6 @@ export class SubgraphOutput extends SubgraphSlot {
 
     existingLink?.disconnect(subgraph, 'input')
 
-    // Set link ID in each slot
     this.linkIds[0] = link.id
 
     anchorRerouteChain(subgraph, link)
@@ -130,7 +123,6 @@ export class SubgraphOutput extends SubgraphSlot {
   }
 
   /**
-   * Checks if this slot is a valid target for a connection from the given slot.
    * For SubgraphOutput (which acts as an input inside the subgraph),
    * the fromSlot should be an output slot.
    */
@@ -149,7 +141,6 @@ export class SubgraphOutput extends SubgraphSlot {
   }
   override disconnect() {
     const { subgraph } = this.parent
-    //should never have more than one connection
     for (const linkId of this.linkIds) {
       const link = subgraph.links[linkId]
       subgraph.removeLink(linkId)

@@ -6,22 +6,6 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 
-/**
- * The sibling `agentProgressTextWidgetNotMinted` spec covers the ephemeral
- * widget while its own `serialize: false` is intact, which both the old and the
- * new precedence rule read correctly. This spec covers the one case they
- * disagree on: a live widget whose `serialize` key is PRESENT and `undefined`.
- *
- * `'serialize' in widget` is true for a present-but-undefined key, so the old
- * rule short-circuited to that `undefined`, skipped the store's registered
- * `serialize: false`, and minted a `set_widget` for a widget the document does
- * not carry. `widget?.serialize ?? stored?.serialize` treats absent and
- * present-but-undefined alike, which is what `IBaseWidget.serialize?: boolean`
- * already means.
- *
- * Carrier: frontend #20027.
- */
-
 const NODE_TYPE = 'KSampler'
 const NODE_ID = 711
 const WORKFLOW_ID = 'e7a4c6d2-0000-4000-8000-000000000080'
@@ -53,10 +37,6 @@ const nodeDef: ComfyNodeDef = {
   output_name: ['LATENT']
 }
 
-/**
- * The pinned catalog carries only the two value widgets, so an op naming
- * `$$node-text-preview` is a widget the applier has no entry for.
- */
 const catalog: WidgetCatalog = {
   types: { [NODE_TYPE]: { widget_order: ['seed', 'steps'] } }
 }
@@ -115,28 +95,18 @@ test.describe(
       })
 
       await test.step('leave the live flag present but undefined', async () => {
-        // The store keeps the `serialize: false` it was registered with; only
-        // the live widget stops stating it.
         await rig.clearLiveSerializeFlag(NODE_ID, PREVIEW_WIDGET)
       })
 
       await test.step('stream another tick through the widget', async () => {
         await rig.streamProgressText(NODE_ID, LATER_PROGRESS_TEXT)
 
-        // The widget really was written, so this test cannot pass by never
-        // exercising the command site at all.
         await expect
           .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET))
           .toBe(LATER_PROGRESS_TEXT)
       })
 
       await test.step('commit a hand edit as the settlement barrier', async () => {
-        // `opSender` sends batches in order and the host judges them in order,
-        // so once this edit's verdict is in, anything the ephemeral write
-        // minted ahead of it has already been judged and is already in
-        // `humanOpOutcomes()`. That turns "nothing was minted" from a negative
-        // assertion that passes while ops are still in flight into a positive
-        // one on the whole collection.
         await rig.editSeed(EDITED_SEED_VALUE)
       })
 

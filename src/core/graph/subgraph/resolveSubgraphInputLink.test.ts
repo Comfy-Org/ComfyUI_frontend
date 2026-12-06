@@ -123,7 +123,6 @@ describe('resolveSubgraphInputLink', () => {
       ({ targetInput }) => targetInput.name
     )
 
-    // First connected wins — consistent with SubgraphNode._resolveLinkedPromotionBySubgraphInput
     expect(result).toBe('first_input')
   })
 

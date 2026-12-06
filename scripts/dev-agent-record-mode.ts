@@ -22,11 +22,9 @@ const CLOUD_QUICKSTART =
   'start the cloud stack first: `cloud up` from the cloud checkout, or scripts/start-all.sh'
 const TEMPORAL_INSTALL =
   'brew install temporal, or: https://docs.temporal.io/cli#install'
-// Fixed so a rerun seeds nothing and the printed recorder command never moves.
 const RECORD_USER_ID = 'rec-local-user'
 const RECORD_WORKSPACE_ID = 'w-1f2e3d4c-5b6a-4798-8899-aabbccddeeff'
 
-// Neither Postgres nor Redis speaks HTTP, so a TCP connect is the whole check.
 function assertListening(portNumber: number, label: string): Promise<void> {
   return new Promise((resolveCheck, rejectCheck) => {
     const socket = createConnection({ host: '127.0.0.1', port: portNumber })
@@ -48,7 +46,6 @@ function assertListening(portNumber: number, label: string): Promise<void> {
   })
 }
 
-// Polls because the Temporal dev server binds a second or two after it starts.
 async function waitForPort(
   portNumber: number,
   label: string,
@@ -197,7 +194,6 @@ export async function recordServiceExecCommands(
   }
 }
 
-// Every value is a module constant, so the statement carries no caller input.
 async function seedIdentity(command: string): Promise<void> {
   const parts = splitCommandLine(command)
   if (parts.length === 0) throw new Error('--pg-exec must name a command')
@@ -209,7 +205,6 @@ async function seedIdentity(command: string): Promise<void> {
   await execFileAsync(parts[0], [...parts.slice(1), sql])
 }
 
-// AGENT_CRDT_MODE=on fails closed without a catalog; the doc host takes its own per request.
 async function writeCatalog(fixture: string, dataDir: string): Promise<string> {
   const parsed: unknown = JSON.parse(await readFile(fixture, 'utf8'))
   const workflow =
@@ -247,7 +242,6 @@ function recordEnv(options: Options, catalogPath: string, secret: string) {
     DOC_HOST_ENDPOINT: `http://127.0.0.1:${options.docHostPort}`,
     HEALTH_PORT: String(options.healthPort),
     REDIS_URL: `redis://127.0.0.1:${options.redisPort}/1`,
-    // AGENT_TASK_QUEUE stays at its default so the agent's own worker serves it.
     ...(options.engine === 'temporal'
       ? {
           TEMPORAL_ADDRESS: `127.0.0.1:${options.temporalPort}`,

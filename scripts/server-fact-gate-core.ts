@@ -76,9 +76,6 @@ export function changedRanges(diffText: string): Map<string, ChangedRange[]> {
   return ranges
 }
 
-// A deletion sits between new lines `after` and `after + 1`. Unwrapping a
-// pendingServerFact call deletes lines at the edges of the expression it
-// wrapped, so a deletion on either boundary of a finding counts as touching it.
 function touches(range: ChangedRange, first: number, last: number): boolean {
   return range.kind === 'added'
     ? first <= range.end && last >= range.start

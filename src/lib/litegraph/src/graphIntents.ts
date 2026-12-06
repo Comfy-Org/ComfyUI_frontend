@@ -3,26 +3,12 @@ import type {
   LGraphNode,
   LLink
 } from '@comfyorg/graph-model/entityRegistry'
-/**
- * Graph mutations announced as commands from the graph-API funnel they run
- * through (`LGraph.add/remove/_addLink/_removeLink/clear`, the widget value
- * seam), tagged with the caller's provenance. The agent's doc minter listens
- * here instead of reverse-engineering intent from store deltas.
- *
- * Provenance is a synchronous, innermost-wins scope: `LGraph.configure`
- * marks itself `load`, the CRDT applier marks its writes `agent-remote`, and
- * every other caller is `local` by default.
- */
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 export type GraphIntentSource = 'local' | 'agent-remote' | 'load'
 
-/**
- * A scalar node field written as its own register: `null` returns a flag to
- * absent. Mirrors the wire vocabulary's `set_node_field` fields.
- */
 export type NodeFieldWrite =
   | { field: 'title'; value: string }
   | { field: 'mode'; value: number }
@@ -85,7 +71,6 @@ export function withGraphIntentSource<T>(
   }
 }
 
-/** Tags only the intents raised inside `rootGraph`; another document keeps the enclosing source. */
 export function withGraphIntentSourceForRootGraph<T>(
   source: GraphIntentSource,
   rootGraph: LGraph,
@@ -113,10 +98,6 @@ function sourceFor(intent: GraphIntent): GraphIntentSource {
   return activeSource
 }
 
-/**
- * Runs `fn` with every `disconnect` intent it raises folded into `severed`
- * instead of announced: a node removal severs its links as one command.
- */
 export function collectingSeveredLinks<T>(severed: LinkId[], fn: () => T): T {
   const previous = severedLinkSink
   severedLinkSink = severed
@@ -127,11 +108,6 @@ export function collectingSeveredLinks<T>(severed: LinkId[], fn: () => T): T {
   }
 }
 
-/**
- * Announces a node field write. A node its graph does not hold yet (still
- * being constructed or configured before `graph.add`) announces nothing: the
- * `add_node` that follows carries the field.
- */
 export function emitNodeFieldWrite(
   node: LGraphNode,
   write: NodeFieldWrite

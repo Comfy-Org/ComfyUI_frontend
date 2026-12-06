@@ -3,14 +3,10 @@ import { expect } from '@playwright/test'
 import { pagedWorkflowLibraryTest as test } from '@e2e/fixtures/agentPagedWorkflowLibraryFixture'
 import { CLOUD_WORKFLOW_PAGE_SIZE } from '@e2e/fixtures/helpers/agentWorkflowChats'
 
-// PM-2742: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24817
-// Cloud lists workflows 100 per `offset` page with no cursor. A tab listed
-// after the first page must still open its chat when the user switches to it.
 for (const library of [
   {
     title: 'listed beyond the first page',
     fillerCount: CLOUD_WORKFLOW_PAGE_SIZE,
-    // Each offset page re-reads the previous page's last row.
     listOffsets: [0, CLOUD_WORKFLOW_PAGE_SIZE - 1]
   },
   { title: 'in a single-page library', fillerCount: 0, listOffsets: [0] }

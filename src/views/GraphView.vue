@@ -176,9 +176,6 @@ const templateInputGraphSync = startTemplateInputDownloadGraphSync({
         silent: true
       })
     } finally {
-      // The transfers finished even if rebinding them did not. Releasing them
-      // either way keeps a failed rebind from holding the run action behind a
-      // permanent finalizing state; the failure is reported separately.
       templateInputDownloadStore.completeGraphSync(completedInputNames)
     }
   },
@@ -244,7 +241,6 @@ const telemetry = useTelemetry()
 const authStore = useAuthStore()
 let hasTrackedLogin = false
 
-// Learn which developer-platform deployment this page booted on (FE-2434).
 if (isCloud) void useDeploymentPickAtBoot()
 
 watch(
@@ -260,14 +256,6 @@ watch(
   { immediate: true }
 )
 
-/**
- * Reports task completion telemetry to Electron analytics when tasks
- * transition from running to history.
- *
- * No `deep: true` needed — `queueStore.tasks` is a computed that spreads
- * three `shallowRef` arrays into a new array on every change, and
- * `TaskItemImpl` instances are immutable (replaced, never mutated).
- */
 if (isDesktop) {
   watch(
     () => queueStore.tasks,
@@ -311,9 +299,6 @@ watchEffect(async () => {
   if (!locale) return
   try {
     const resolved = await setActiveLocale(locale)
-    // Self-heal: a stored value from an older build (e.g. 'de') would otherwise
-    // leave the language dropdown — derived from SUPPORTED_LOCALE_OPTIONS —
-    // showing nothing selected until the user picks one manually.
     if (resolved !== locale) {
       await settingStore.set('Comfy.Locale', resolved)
     }
@@ -385,8 +370,6 @@ useEventListener(window, 'keydown', useKeybindingService().keybindHandler)
 
 const { wrapWithErrorHandling, wrapWithErrorHandlingAsync } = useErrorHandling()
 
-// Initialize version mismatch warning in setup context
-// It will be triggered automatically when the store is ready
 useFrontendVersionMismatchWarning({ immediate: true })
 
 void nextTick(() => {
@@ -398,13 +381,11 @@ void nextTick(() => {
 const onGraphReady = () => {
   graphReady.value = true
   runWhenGlobalIdle(() => {
-    // Track user login when app is ready in graph view (cloud only)
     if (isCloud && authStore.isAuthenticated && !hasTrackedLogin) {
       telemetry?.trackUserLoggedIn()
       hasTrackedLogin = true
     }
 
-    // Set up page visibility tracking (cloud only)
     if (isCloud && telemetry) {
       useEventListener(document, 'visibilitychange', () => {
         telemetry.trackPageVisibilityChanged(
@@ -415,13 +396,11 @@ const onGraphReady = () => {
       })
     }
 
-    // Set up tab count tracking (cloud only)
     if (isCloud && telemetry) {
       const tabCountChannel = new BroadcastChannel('comfyui-tab-count')
       const activeTabs = new Map<string, number>()
       const currentTabId = createUuidv4()
 
-      // Listen for heartbeats from other tabs
       tabCountChannel.onmessage = (event) => {
         if (
           event.data.type === 'heartbeat' &&
@@ -431,33 +410,27 @@ const onGraphReady = () => {
         }
       }
 
-      // 5-minute heartbeat interval
       useIntervalFn(() => {
         const now = Date.now()
 
-        // Clean up stale tabs (no heartbeat for 45 seconds)
         activeTabs.forEach((lastHeartbeat, tabId) => {
           if (now - lastHeartbeat > 45000) {
             activeTabs.delete(tabId)
           }
         })
 
-        // Broadcast our heartbeat
         tabCountChannel.postMessage({
           type: 'heartbeat',
           tabId: currentTabId
         })
 
-        // Track tab count (include current tab)
         const tabCount = activeTabs.size + 1
         telemetry.trackTabCount({ tab_count: tabCount })
       }, 60000 * 5)
 
-      // Send initial heartbeat
       tabCountChannel.postMessage({ type: 'heartbeat', tabId: currentTabId })
     }
 
-    // Shell layout snapshot, once per session (cloud only)
     if (isCloud && telemetry) {
       telemetry.trackShellLayout(
         getShellLayoutSnapshot({
@@ -468,27 +441,19 @@ const onGraphReady = () => {
       )
     }
 
-    // Setting values now available after comfyApp.setup.
-    // Load keybindings.
     wrapWithErrorHandling(useKeybindingService().registerUserKeybindings)()
 
-    // Load server config
     wrapWithErrorHandling(useServerConfigStore().loadServerConfig)(
       SERVER_CONFIG_ITEMS as ServerConfig<ServerConfigValue>[],
       settingStore.get('Comfy.Server.ServerConfigValues')
     )
 
-    // Load model folders
     void wrapWithErrorHandlingAsync(useModelStore().loadModelFolders)()
 
-    // Non-blocking load of node frequencies
     void wrapWithErrorHandlingAsync(
       useNodeFrequencyStore().loadNodeFrequencies
     )()
 
-    // Node defs now available after comfyApp.setup.
-    // Explicitly initialize nodeSearchService to avoid indexing delay when
-    // node search is triggered
     useNodeDefStore().nodeSearchService.searchNode('')
   }, 1000)
 }

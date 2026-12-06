@@ -20,10 +20,6 @@ const LIST_NODE = 136
 const SOURCE_NODE = 1185414266635890
 const LINK = 294
 
-/**
- * An image list whose `images` group grows one slot at a time, the shape behind
- * the high target slot indices in the dropped-link reports.
- */
 class TestImageList extends LGraphNode {
   constructor() {
     super('Test Image List')
@@ -72,7 +68,6 @@ function sourceNode(id: number) {
   }
 }
 
-/** The list node as the user's saved workflow holds it: the group's live slots. */
 function listNode(id: number) {
   const live = new TestImageList()
   return {

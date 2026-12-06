@@ -87,7 +87,6 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/composables/useFeatureFlags'), { spy: true })
 
-// Pins the billing family the hosted route derives; an unmapped one fails closed to the provider.
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org'
 }))
@@ -476,8 +475,6 @@ describe('useWorkspaceBilling', () => {
     })
 
     it('recovers a pending subscription reported explicitly', async () => {
-      // What the server sends today for an initial subscription or a plan
-      // change — distinct from the older servers that send no type at all.
       const actionUrl = 'https://invoice.stripe.com/sensitive-token'
       mockWorkspaceApi.getBillingStatus.mockResolvedValue({
         ...activeStatus,
@@ -525,8 +522,6 @@ describe('useWorkspaceBilling', () => {
         ...activeStatus,
         billing_status: 'pending_payment',
         pending_billing_op_id: 'op-future',
-        // A server ahead of this bundle. Unrepresentable in the current union,
-        // which is why the branch cannot be left to the type system alone.
         pending_billing_op_type: 'seat_change'
       })
 
@@ -542,8 +537,6 @@ describe('useWorkspaceBilling', () => {
           errorType: 'billing_unknown_resume_mode'
         }
       )
-      // Recovery is preserved deliberately: without it the customer has no way
-      // back to the payment page, while a wrong panel clears on reload.
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-future',
         'subscription',
@@ -1267,8 +1260,6 @@ describe('useWorkspaceBilling', () => {
       expect(tab.close).toHaveBeenCalledOnce()
     })
 
-    // Layer C is independent of Layer A: the destination decides the URL, so
-    // neither rail is asked for a portal link the customer will not open.
     it.for([
       ['the legacy client', false],
       ['the SDK rail', true]
@@ -1287,8 +1278,6 @@ describe('useWorkspaceBilling', () => {
           ok: true
         })
 
-        // The disowned-tab technique opens a blank tab before navigating it,
-        // so the hosted URL lands on the tab handle, not on the open() call.
         expect(openSpy).toHaveBeenCalledWith('', '_blank')
         const link = new URL(tab.location.href)
         expect(`${link.origin}${link.pathname}`).toBe(
@@ -1309,9 +1298,6 @@ describe('useWorkspaceBilling', () => {
       }
     )
 
-    // A pop-up blocker refuses this page, not one destination, so a refused
-    // tab ends the attempt: no further portal session is minted for a
-    // window that would be refused too, and the customer is told why.
     it.for([
       {
         name: 'the hosted tab on the legacy client',
@@ -1428,7 +1414,6 @@ describe('useWorkspaceBilling', () => {
       expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledTimes(1)
       expect(useBillingCapabilities().refresh).toHaveBeenCalledTimes(1)
 
-      // One-shot: switching tabs later must not keep refetching.
       document.dispatchEvent(new Event('visibilitychange'))
       expect(mockWorkspaceApi.getBillingStatus).toHaveBeenCalledTimes(1)
     })
@@ -1790,8 +1775,6 @@ describe('useWorkspaceBilling', () => {
 
       await expect(billing.cancelSubscription()).resolves.toBeUndefined()
       expect(billing.error.value).toBeNull()
-      // The scheduled cancellation the server already held is now what the UI
-      // shows — the point of resyncing rather than reporting a failure.
       expect(billing.subscription.value?.endDate).toBe('2026-06-01T00:00:00Z')
       expect(billing.subscription.value?.tier).toBe('CREATOR')
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
@@ -1826,8 +1809,6 @@ describe('useWorkspaceBilling', () => {
 
       const billing = setupBilling()
 
-      // The flaky network that lost the original response is the same one that
-      // can drop this read; it must not resurrect the false failure.
       await expect(billing.cancelSubscription()).resolves.toBeUndefined()
       expect(billing.error.value).toBeNull()
       expect(billing.isLoading.value).toBe(false)
@@ -1991,7 +1972,6 @@ describe('useWorkspaceBilling', () => {
 
       await expect(billing.resubscribe()).resolves.toBeUndefined()
       expect(billing.error.value).toBeNull()
-      // No scheduled cancellation left on the resynced subscription.
       expect(billing.subscription.value?.endDate).toBeNull()
       expect(billing.subscription.value?.tier).toBe('CREATOR')
       expect(billing.canAccessSubscriptionFeatures.value).toBe(true)
@@ -2023,10 +2003,6 @@ describe('useWorkspaceBilling', () => {
           'NOT_SCHEDULED_FOR_CANCELLATION'
         )
       )
-      // Staggered on purpose: the status read fails immediately, the balance
-      // read fails only after the branch has had every chance to finish.
-      // Releasing on the first rejection lets the late one write its failure
-      // into error after the branch already cleared it.
       mockWorkspaceApi.getBillingStatus.mockRejectedValue(
         new Error('status down')
       )
@@ -2149,8 +2125,6 @@ describe('useWorkspaceBilling', () => {
       const billing = setupBilling()
       await billing.initialize()
 
-      // One initial fetch only — the free-tier zero-balance reload branch
-      // must not trigger when amountMicros > 0.
       expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledTimes(1)
       expect(billing.isFreeTier.value).toBe(true)
       expect(billing.balance.value?.amountMicros).toBe(5_000_000)

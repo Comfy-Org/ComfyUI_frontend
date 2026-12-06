@@ -69,13 +69,11 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
     })
 
     test("'.' fits view to nodes", async ({ comfyPage }) => {
-      // Set scale very small so fit-view will zoom back to fit nodes
       await comfyPage.canvasOps.setScale(0.1)
       await expect
         .poll(() => comfyPage.canvasOps.getScale())
         .toBeCloseTo(0.1, 1)
 
-      // Click canvas to ensure focus is within graph-canvas-container
       await comfyPage.canvas.click({ position: { x: 400, y: 400 } })
       await comfyPage.nextFrame()
 
@@ -95,7 +93,6 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
     })
 
     test("'v' unlocks canvas", async ({ comfyPage }) => {
-      // Lock first
       await comfyPage.command.executeCommand('Comfy.Canvas.Lock')
       await expect.poll(() => comfyPage.canvasOps.isReadOnly()).toBe(true)
 
@@ -131,7 +128,6 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
       await node.click('title')
 
-      // Normal mode is ALWAYS (0)
       const getMode = () =>
         comfyPage.page.evaluate((nodeId) => {
           return window.app!.canvas.graph!.getNodeById(nodeId)!.mode
@@ -140,7 +136,6 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
       await expect.poll(() => getMode()).toBe(0)
 
       await comfyPage.keyboard.press('Control+KeyM')
-      // NEVER (2) = muted
       await expect.poll(() => getMode()).toBe(2)
 
       await comfyPage.keyboard.press('Control+KeyM')
@@ -150,15 +145,12 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
   test.describe('Mode and Panel Toggles', () => {
     test("'Alt+m' toggles app mode", async ({ comfyPage }) => {
-      // Set up linearData so app mode has something to show
       await comfyPage.appMode.enterAppModeWithInputs([])
       await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
-      // Toggle off with Alt+m
       await comfyPage.page.keyboard.press('Alt+KeyM')
       await expect(comfyPage.appMode.linearWidgets).toBeHidden()
 
-      // Toggle on again
       await comfyPage.page.keyboard.press('Alt+KeyM')
       await expect(comfyPage.appMode.linearWidgets).toBeVisible()
     })
@@ -224,15 +216,11 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
 
   test.describe('File Operations', () => {
     test("'Ctrl+s' triggers save workflow", async ({ comfyPage }) => {
-      // On a new unsaved workflow, Ctrl+s triggers Save As dialog.
-      // The dialog appearing proves the keybinding was intercepted by the app.
       await comfyPage.keyboard.press('Control+s')
 
-      // The Save As dialog should appear
       const saveDialog = comfyPage.page.getByRole('dialog')
       await expect(saveDialog).toBeVisible()
 
-      // Dismiss the dialog
       await comfyPage.keyboard.press('Escape')
     })
 
@@ -269,8 +257,6 @@ test.describe('Default Keybindings', { tag: '@keyboard' }, () => {
     }
 
     test("'Ctrl+o' triggers open workflow", async ({ comfyPage }) => {
-      // Ctrl+o calls app.ui.loadFile() which clicks a hidden file input.
-      // Detect the file input click via an event listener.
       await comfyPage.page.evaluate(() => {
         window.TestCommand = false
         const fileInputs =

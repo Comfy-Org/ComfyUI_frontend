@@ -50,8 +50,6 @@ async function expectExactEndpointRoundTrip(comfyPage: ComfyPage) {
       await output.getPosition(),
       await input.getPosition()
     )
-    // Node ids serialise as strings, so normalise before comparing rather
-    // than asserting on the current runtime type.
     await expect
       .poll(async () => {
         const link = await input.getLink()

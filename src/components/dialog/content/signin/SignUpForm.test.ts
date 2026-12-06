@@ -33,8 +33,6 @@ vi.mock<unknown>(import('@/composables/auth/useTurnstile'), () => ({
   })
 }))
 
-// The real widget loads an external Turnstile script; this stub exposes a
-// spyable reset() and lets a test drive the token/unavailable v-models.
 vi.mock<unknown>(import('./TurnstileWidget.vue'), async () => {
   const { defineComponent: defineMock } = await import('vue')
   return {

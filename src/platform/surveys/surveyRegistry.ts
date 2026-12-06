@@ -1,9 +1,5 @@
 import type { FeatureSurveyConfig } from './useSurveyEligibility'
 
-/**
- * Registry of all feature surveys.
- * Add new surveys here when targeting specific features for feedback.
- */
 export const FEATURE_SURVEYS: Record<string, FeatureSurveyConfig> = {
   'node-search': {
     featureId: 'node-search',
@@ -43,10 +39,6 @@ export function getEnabledSurveys(): FeatureSurveyConfig[] {
   )
 }
 
-/**
- * Surveys that should auto-popup via the global controller.
- * Inline-CTA surveys are excluded because their feature-site renders them.
- */
 export function getFloatingSurveys(): FeatureSurveyConfig[] {
   return getEnabledSurveys().filter(
     (config) => (config.presentation ?? 'floating') === 'floating'

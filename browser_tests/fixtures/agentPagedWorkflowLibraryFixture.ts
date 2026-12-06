@@ -32,12 +32,6 @@ const NEVER_CHATTED = {
 }
 const CHATTED_THREAD = 'b6e4d2c8-9a17-4f3e-8c5b-1d7a0e9f2b46'
 
-/**
- * A Cloud workflow library whose two open tabs are listed after
- * `fillerCount` other workflows, so with a full first page they sit on the
- * second `offset` page of `/api/workflows`. One tab has a chat; the other
- * has never been chatted in.
- */
 class PagedWorkflowLibrary {
   readonly panel: AgentPanel
   readonly topbar: Topbar
@@ -89,7 +83,6 @@ class PagedWorkflowLibrary {
     )
   }
 
-  /** Opens both saved workflows as tabs, leaving the never-chatted one active. */
   async openBothTabs(): Promise<void> {
     const sidebar = new WorkflowsSidebarTab(this.page)
     await sidebar.open()

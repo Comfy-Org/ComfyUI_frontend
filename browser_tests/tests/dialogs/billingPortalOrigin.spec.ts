@@ -16,24 +16,10 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Which billing-portal origins the outstanding-payment recovery will open.
- *
- * A plan change refused with `SUBSCRIPTION_PAYMENT_REQUIRED` hands the customer
- * to the portal session the server mints. Comfy's Stripe Billing Portal is
- * served from the configured custom domain, so the origin check has to admit it
- * — and must still refuse a look-alike host that merely starts with it, which
- * is the property a prefix or suffix match would silently lose (#19892).
- *
- * Drives a raw `page` against fully mocked endpoints, the same pattern as
- * hostedBillingDestination.spec.ts.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
-/** The custom domain production serves Billing Portal sessions from. */
 const CUSTOM_DOMAIN_PORTAL =
   'https://checkout.comfy.org/p/session?secret=e2e_portal_session'
-/** Starts with the custom domain and is not it. */
 const LOOK_ALIKE_PORTAL = 'https://checkout.comfy.org.evil.test/p/session'
 
 const PAYMENT_REQUIRED = {
@@ -68,11 +54,6 @@ const STANDARD_YEARLY_PLAN = createPlan({
   monthlyCredits: 4_200
 })
 
-/**
- * Records the destination instead of opening a tab the test would have to
- * dismiss. The handle stays truthy so the app reads the open as succeeding
- * rather than as popup-blocked.
- */
 async function recordPortalOpens(page: Page) {
   await page.addInitScript(() => {
     const opened: string[] = []
@@ -88,15 +69,9 @@ async function recordPortalOpens(page: Page) {
     ])
 }
 
-/**
- * A plan change the server refuses for an outstanding payment, with `portalUrl`
- * as the portal session it then mints.
- */
 async function setupRefusedPlanChange(page: Page, portalUrl: string) {
   const portalOpens = await recordPortalOpens(page)
   await mockCloudBoot(page, {
-    // TutorialCompleted suppresses the new-user template browser, whose modal
-    // overlay would otherwise intercept the avatar-menu click.
     features: { billing_control_enabled: true } satisfies RemoteConfig,
     settings: { 'Comfy.TutorialCompleted': true }
   })
@@ -161,8 +136,6 @@ test.describe('Billing portal origin (#19892)', { tag: '@cloud' }, () => {
 
     await changeToStandardYearly(page)
 
-    // The customer still gets the server's own guidance, which is what tells
-    // them what to do; the rejected host never reaches a tab.
     await expect(toast.withText(PAYMENT_REQUIRED.message)).toBeVisible()
     expect(await portalOpens()).toEqual([])
   })

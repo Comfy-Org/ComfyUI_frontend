@@ -171,8 +171,6 @@ const canManage = computed(() => permissions.value.canManageSubscription)
 const contactSalesVariant = computed(() =>
   kind.value === 'planEnded' ? 'inverted' : 'secondary'
 )
-// Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
-// (isUnknownTier's contract) nor lose its Reactivate path.
 const isEnterprisePlan = computed(
   () => subscription.value?.tier === 'ENTERPRISE'
 )
@@ -372,9 +370,6 @@ const outOfCreditsView = (): BannerView | null => {
   }
 }
 
-// An Enterprise contract renews through sales, not self-serve reactivation,
-// so it gets its own copy and never a Reactivate action — even where the
-// legacy rail would resolve canReactivatePlan true.
 const enterpriseEndingView = (): BannerView => ({
   muted: true,
   title: t(`${bs}.ending.enterpriseTitle`, { date: planEndDate.value }),

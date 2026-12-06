@@ -79,8 +79,6 @@ async function openPanelAndExpectNoMissingMedia(
 const test = mergeTests(comfyPageFixture, sharedWorkflowImportFixture)
 
 test.describe('Shared workflow missing media', { tag: '@cloud' }, () => {
-  // Missing media only surfaces the overlay when the Errors tab is enabled
-  // (src/stores/executionErrorStore.ts).
   test.use({
     initialUrl: `/?share=${sharedWorkflowImportScenario.shareId}`,
     initialSettings: {

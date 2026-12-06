@@ -109,15 +109,6 @@ export function appendComboInputOptions(
   ])
 }
 
-/**
- * Clones an existing node definition under a new type whose display name is
- * `displayName`, so a test can put arbitrary text on the node-search result
- * label without depending on a real node happening to contain it.
- *
- * Deep-cloned: a spread would leave the copy sharing `input`/`output` with the
- * donor, so a later mutator aimed at the clone would silently rewrite the real
- * node in the same payload.
- */
 export function addNodeWithDisplayName(
   objectInfo: ObjectInfoResponse,
   nodeType: string,

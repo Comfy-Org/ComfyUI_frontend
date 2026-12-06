@@ -49,28 +49,15 @@ function invalidate(): void {
   revision.value += 1
 }
 
-/**
- * Registers transient, graph-scoped minimap decorations. Producers own which
- * nodes are decorated and when the layer is disposed; the minimap exclusively
- * owns projection, palette, paint order, and animation scheduling.
- */
 export function registerMinimapDecorationLayer(
   id: string
 ): MinimapDecorationLayer {
   const stale = layers.get(id)
   if (stale) {
-    // Still reported: one id held twice at once is a producer bug worth seeing.
-    // But the newest registrant takes the id over, because handing it back a
-    // no-op layer left the *surviving* producer unable to paint anything for
-    // the rest of the session - the outgoing one is the replaced party, so
-    // keeping its layer kept the id claimed and the decoration dead.
     reportError(new Error(`Minimap decoration layer exists: ${id}`), {
       surface: 'graph',
       errorType: 'minimap_decoration_layer_duplicate'
     })
-    // Marking it disposed is what makes the takeover safe: the outgoing
-    // producer's own `dispose()` then returns early instead of deleting the
-    // replacement's layer, and its `replace()` calls stop mutating anything.
     stale.disposed = true
   }
 

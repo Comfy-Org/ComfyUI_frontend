@@ -18,20 +18,13 @@ import { useAuthStore } from '@/stores/authStore'
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN
 const DESKTOP_LOGIN_CODE_KEY = 'desktop_login_code'
 
-// The backend issues "dlc_" + 43 base64url chars; bounds are loose so the
-// backend stays the authority on exact code length.
 const DESKTOP_LOGIN_CODE_PATTERN = /^dlc_[A-Za-z0-9_-]{20,256}$/
 
-// Statuses that mean the desktop app must start a fresh sign-in, so the code
-// is dropped. 401 stays transient: the session may still be settling.
 const TERMINAL_REDEEM_STATUSES = new Set([400, 403, 404, 409, 410])
 
-// One delayed in-page retry, so an approved sign-in always reaches a success
-// or failure toast without ever looping within a page load.
 const MAX_REDEEM_ATTEMPTS = 2
 const RETRY_DELAY_MS = 5_000
 
-// Abort the redeem request if the backend hangs; treated as transient.
 const REDEEM_TIMEOUT_MS = 10_000
 
 interface CodeRedemptionState {
@@ -41,13 +34,8 @@ interface CodeRedemptionState {
   forceTokenRefresh: boolean
 }
 
-// Keyed by code so a different code arriving later gets its own approval and
-// attempt budget, while retries of the same code reuse both.
 const codeStates = new Map<string, CodeRedemptionState>()
 
-// Coalesces concurrent triggers into one drain; a trigger arriving mid-drain
-// (e.g. the auth watcher firing while the dialog is open) is replayed as one
-// more pass instead of being dropped.
 let draining = false
 let retriggerRequested = false
 
@@ -74,8 +62,6 @@ function getCodeState(code: string): CodeRedemptionState {
   return fresh
 }
 
-// A newer code can be stashed while an older one is mid-redemption; settling
-// the older one must not wipe it.
 function clearStashIfHolds(code: string): void {
   if (getPreservedQueryParam(NAMESPACE, DESKTOP_LOGIN_CODE_KEY) === code) {
     clearPreservedQuery(NAMESPACE)
@@ -94,14 +80,11 @@ function handleTransientFailure(
 ): void {
   console.warn(`[DesktopLoginRedemption] Redeem request failed: ${reason}`)
   if (state.attempts < MAX_REDEEM_ATTEMPTS) {
-    // attempts only increments, so this branch runs at most once per code
-    // and cannot stack retry timers.
     setTimeout(() => {
       void redeemPendingDesktopLoginCode()
     }, RETRY_DELAY_MS)
     return
   }
-  // Budget spent: drop the code and tell the user instead of failing silently.
   settle(code, state)
   reportSettledStatus('failed')
   useToast().error(t('desktopLogin.failedSummary'), {
@@ -110,9 +93,6 @@ function handleTransientFailure(
   })
 }
 
-// Explicit approval defeats device-code phishing: a lured click on a leaked
-// link must not bind the victim's session to an attacker's desktop app.
-// Approval is per code *and* account.
 async function confirmRedemption(
   state: CodeRedemptionState,
   uid: string
@@ -146,34 +126,25 @@ function settledForSsoSession(
 async function redeemCode(code: string): Promise<void> {
   const state = getCodeState(code)
   if (state.settled) {
-    // A later navigation can re-capture an already-settled code; drop it.
     clearStashIfHolds(code)
     return
   }
 
   if (settledForSsoSession(code, state)) return
 
-  // No session yet (e.g. code captured on the login page): keep the stash and
-  // let a post-login trigger redeem it.
   const user = useAuthStore().currentUser
   if (!user) return
 
-  // Mid-handoff the imminent hard reload would destroy an open dialog; keep
-  // the stash and let the reloaded app prompt on a stable route.
   if (onAuthHandoffRoute()) return
 
   desktopLoginRedemptionStatus.value = 'awaiting_approval'
   forgetShownOutcome()
   if (!(await confirmRedemption(state, user.uid))) {
-    // Declined/dismissed: drop the code without an error.
     settle(code, state)
     reportSettledStatus('declined')
     return
   }
 
-  // Approval binds the code to one account: if the session changed while the
-  // dialog was open, keep the code stashed and let the (replayed) auth-change
-  // trigger re-prompt under the now-current account.
   const approvedUser = useAuthStore().currentUser
   if (!approvedUser || approvedUser.uid !== state.approvedUserUid) {
     desktopLoginRedemptionStatus.value = 'idle'
@@ -183,8 +154,6 @@ async function redeemCode(code: string): Promise<void> {
   desktopLoginRedemptionStatus.value = 'redeeming'
   state.attempts++
 
-  // Token comes straight from the Firebase user: authStore.getIdToken()
-  // surfaces failures through a modal dialog this background flow must avoid.
   let idToken: string
   try {
     idToken = await approvedUser.getIdToken(state.forceTokenRefresh)
@@ -201,8 +170,6 @@ async function redeemCode(code: string): Promise<void> {
         Authorization: `Bearer ${idToken}`,
         'Content-Type': 'application/json'
       },
-      // TODO(@comfyorg/ingest-types): type the payload with the generated
-      // request type once the desktop-login-codes openapi addition propagates.
       body: JSON.stringify({ code }),
       signal: createTimeoutSignal(REDEEM_TIMEOUT_MS)
     })
@@ -237,7 +204,6 @@ async function redeemCode(code: string): Promise<void> {
     return
   }
 
-  // A 401 usually means a stale cached id token; mint a fresh one on retry.
   if (response.status === 401) state.forceTokenRefresh = true
   handleTransientFailure(code, state, `status ${response.status}`)
 }
@@ -335,16 +301,11 @@ function reportSettledStatus(status: DesktopLoginRedemptionStatus): void {
   desktopLoginRedemptionStatus.value = 'idle'
 }
 
-/** Shows the redemption outcome on the current approval-page visit. */
 export function claimDesktopLoginRedemptionStatus(): void {
   cancelStatusRelease()
   statusClaimed = true
 }
 
-/**
- * On an approval-page visit with nothing to approve, shows the outcome this
- * tab already showed there (the page was reloaded). False when there is none.
- */
 export function restoreShownDesktopLoginRedemptionStatus(): boolean {
   const status = readShownOutcome()
   if (!status) {
@@ -384,7 +345,6 @@ export function hasPendingDesktopLoginCode(): boolean {
 }
 
 async function redeemPendingDesktopLoginCode(): Promise<void> {
-  // Never rejects: the triggers fire-and-forget this.
   if (draining) {
     retriggerRequested = true
     return
@@ -415,8 +375,6 @@ async function redeemPendingDesktopLoginCode(): Promise<void> {
 function installAuthWatcherOnce(): void {
   if (authWatcherInstalled) return
   authWatcherInstalled = true
-  // A session can appear without a navigation (e.g. dialog-based sign-in).
-  // Installed lazily because pinia is not active when router.ts evaluates.
   watch(
     () => useAuthStore().currentUser,
     () => {
@@ -425,19 +383,6 @@ function installAuthWatcherOnce(): void {
   )
 }
 
-/**
- * Redeems desktop login codes (`?desktop_login_code=dlc_...`).
- *
- * The desktop app opens the browser with an opaque one-time code and polls
- * the cloud backend; redeeming the code from a signed-in browser session,
- * with the user's approval, releases a one-time custom token to that poll
- * and signs the desktop app in. The preserved-query tracker (configured in
- * router.ts) strips the code from the URL at capture time, so the
- * sessionStorage-backed stash is the only place it lives.
- *
- * Routes flagged `meta.defersDesktopLoginRedemption` suppress the prompt:
- * the auth handoff ends in a hard reload that only the stash survives.
- */
 export function installDesktopLoginRedemption(router: Router): void {
   activeRouter = router
   router.afterEach(() => {

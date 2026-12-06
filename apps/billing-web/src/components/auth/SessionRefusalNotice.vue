@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 
-/** Why the session was refused: the SSO step that fixes it, or the plain reason. */
 const { ssoOffered, email, signOutFailed, message } = defineProps<{
   ssoOffered: boolean
   email: string | undefined

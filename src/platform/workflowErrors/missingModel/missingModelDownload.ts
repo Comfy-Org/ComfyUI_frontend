@@ -8,9 +8,6 @@ import {
 import { useElectronDownloadStore } from '@/stores/electronDownloadStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
-// Intentionally restrictive subset of model extensions permitted for download.
-// Does not include .bin, .onnx, .gguf — see MODEL_FILE_EXTENSIONS in
-// missingModelScan.ts for the broader scanning set.
 const ALLOWED_SUFFIXES = [
   '.safetensors',
   '.sft',
@@ -85,11 +82,6 @@ export function isTrustedHuggingFaceUrl(url: string): boolean {
   }
 }
 
-/**
- * Converts a model download URL to a browsable page URL.
- * - HuggingFace: `/resolve/` → `/blob/` (file page with model info)
- * - Civitai: strips `/api/download` or `/api/v1` prefix (model page)
- */
 export function toBrowsableUrl(url: string): string {
   if (isCivitaiModelUrl(url)) {
     return url.replace('/api/download/', '/').replace('/api/v1/', '/')
@@ -124,16 +116,10 @@ function modelDownloadRoute():
   return { host: isDesktop ? 'electron' : 'browser' }
 }
 
-/**
- * Only the Electron path needs a resolved `savePath`: the desktop2 bridge takes
- * the logical directory name and decides where to write, and a browser opens
- * the URL instead.
- */
 export function modelDownloadNeedsFolderPaths(): boolean {
   return modelDownloadRoute().host === 'electron'
 }
 
-/** Whether downloads go to the Desktop 2 host, which reports their progress. */
 export function hostReportsModelDownloadProgress(): boolean {
   return (
     modelDownloadRoute().host === 'desktop2' &&
@@ -355,7 +341,6 @@ async function fetchHeadMetadata(
   signal?: AbortSignal
 ): Promise<MetadataFetchResult> {
   try {
-    // Deliberately uncredentialed HEADs prevent re-checks from clearing gating.
     const response = await fetch(url, {
       method: 'HEAD',
       ...(signal && { signal })
@@ -397,8 +382,6 @@ export async function fetchModelMetadataWithStatus(
   const cached = metadataCache.get(url)
   if (cached !== undefined) return cached
 
-  // A cancellable consumer owns its request lifecycle. Do not join a shared
-  // request that cannot be aborted with the caller's signal.
   if (signal) return fetchMetadataResult(url, signal)
 
   const existing = inflight.get(url)

@@ -50,12 +50,6 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 
 const target = new LocalDesktopTarget()
 const OBJECT_INFO_SANITY_FLOOR = 50
-// Display sinks used by the curated workflows; each is an output node whose
-// `executed` event carries a ui payload, so "the workflow ran" can be
-// upgraded to "data actually arrived at the sink". Console-style sinks
-// (WAS `Text to Console`) emit NO ui payload and stay off this list, so a
-// pack whose only sink prints to console gets execution-completed proof
-// only.
 const CURATED_SINK_TYPES = ['PreviewAny', 'DisplayAny', 'ShowText|pysssss']
 
 test.use({ initialSettings: customNodeSuiteSettings })
@@ -64,7 +58,6 @@ test.beforeEach(async ({ comfyPage }) => {
   trackSubmittedPrompts(comfyPage.page)
 })
 
-// Leave the shared backend idle so the next test starts clean (drainBackendToIdle).
 test.afterEach(async ({ comfyPage }) => {
   expect(
     await drainBackendToIdle(comfyPage.page, 10_000),
@@ -140,11 +133,6 @@ for (const entry of manifestEntries) {
           ).toEqual([])
           await expectNoVisibleErrors(comfyPage.page, 'at startup')
 
-          // Backend registration alone does not prove the pack's FRONTEND JS
-          // loaded: a wrong web dir or a loadExtensions regression leaves nodes
-          // in object_info while every JS-driven behavior silently vanishes
-          // (and this suite would then be testing vanilla nodes). Assert the
-          // pack's boot-registered extensions actually arrived in the browser.
           const ownedAutogrowCases = AUTOGROW_CASES.filter(
             ({ pack }) => pack.toLowerCase() === entry.pack.toLowerCase()
           )
@@ -217,19 +205,11 @@ for (const entry of manifestEntries) {
           await comfyPage.nextFrame()
 
           await comfyPage.expectNodeCount(entry.expectedNodes.length)
-          // Vue Nodes 2.0 mounts each node as a [data-node-id] element; assert
-          // the pack's own nodes rendered, not just any node count.
           if (vueNodesEnabled)
             for (const id of addedIds)
               await expect(comfyPage.vueNodes.getNodeLocator(id)).toBeVisible()
 
           consoleErrors.stop()
-          // Pack startup/load renders nodes but queues no prompt; a prompt-execution
-          // error here is a prior tier's async stray (isForeignExecutionNoise).
-          // Mounting a pack's nodes is one of the surfaces its ledgered noise
-          // emits on, so this tier reads the ledger like curated workflow
-          // tiers do - the environment rules in particular apply to every pack
-          // and were never reaching this gate.
           expect(
             unallowlistedErrors(
               entry.pack,
@@ -260,16 +240,9 @@ for (const entry of manifestEntries) {
         ).toEqual([])
         await expectNoVisibleErrors(comfyPage.page, 'at startup')
 
-        // Pack scripts can throw during workflow load or execution without
-        // any visible error surface; collect console + uncaught page errors
-        // across the whole run, filtered through the shared pack ledger.
         const consoleErrors = collectConsoleErrors(comfyPage.page)
         const workflow = readWorkflow(workflowRelative)
         await comfyPage.workflow.loadGraphData(workflow)
-        // A drifted fixture that dropped an expected node would silently
-        // shrink the executed-set assertion (an empty id list PASSes on
-        // execution_success alone): require every expected type to actually
-        // be present in the loaded workflow before running it.
         const expectedNodeIds: string[] = []
         for (const type of entry.expectedNodes) {
           const ids = await nodeIdsByType(comfyPage.page, [type])
@@ -284,17 +257,10 @@ for (const entry of manifestEntries) {
           timeoutMs: entry.timeoutMs
         })
 
-        // A run that executed and errored carries an ExecutionError; a run the
-        // backend rejected before executing (VALIDATION_FAIL) carries only the
-        // captured node_errors text in clientError - surface whichever exists so
-        // a red names the cause instead of printing an empty object.
         expect(
           result.outcome,
           result.clientError ?? JSON.stringify(result.error ?? {})
         ).toBe('PASS')
-        // PASS proves execution completed; the sinks prove data ARRIVED.
-        // Every display sink in the curated workflow must have emitted a ui
-        // payload through its executed event.
         const sinkIds = await nodeIdsByType(comfyPage.page, CURATED_SINK_TYPES)
         expect(
           sinkIds.length,
@@ -427,23 +393,13 @@ test('harness self-check: captures a real execution error @custom-nodes', async 
   expect(result.outcome).toBe('EXECUTION_ERROR')
   expect(result.error?.exceptionType).toBeTruthy()
   expect(result.error?.exceptionMessage).toBe('Error node was called!')
-  // Proves the event tap captures node ids from the live `executing` stream
-  // (its detail is a bare string): the failing node starts before it raises.
   expect(result.executedNodes.length).toBeGreaterThan(0)
-  // Positive control for the zero-visible-errors invariant: a real execution
-  // error MUST surface in the app's error overlay. If this fails, the
-  // expectNoVisibleErrors selectors have rotted and every clean assertion in
-  // this suite is meaningless.
   await expect(errorSurfaces(comfyPage.page).errorOverlay).toBeVisible()
 })
 
 test('collector self-check: captures uncaught page exceptions @custom-nodes', async ({
   comfyPage
 }) => {
-  // Positive control for the console collector: an uncaught async throw
-  // never reaches console.error, so this proves the pageerror listener
-  // works. If this fails, every zero-console-errors assertion in the suite
-  // is blind to the whole uncaught-exception class.
   const collected = collectConsoleErrors(comfyPage.page)
   await comfyPage.page.evaluate(() => {
     setTimeout(() => {

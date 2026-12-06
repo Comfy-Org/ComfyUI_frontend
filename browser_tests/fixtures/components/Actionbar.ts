@@ -5,7 +5,6 @@ import type { AutoQueueMode } from '@/platform/queue/stores/queueSettingsStore'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
-/** Only the card's 1px border may sit below the run progress bar. */
 const FLUSH_TOLERANCE_PX = 2
 
 async function boundingBox(locator: Locator) {
@@ -59,11 +58,6 @@ export class ComfyActionbar {
       .click()
   }
 
-  /**
-   * The run progress bar draws inside the actionbar card, so it must hug the
-   * card's bottom edge. Anything higher overlaps the Run/Cancel button row and
-   * gets painted over by it (FE-1504).
-   */
   async expectInlineProgressFlushWithCardBottom() {
     await expect
       .poll(async () => {
@@ -106,7 +100,6 @@ export class ComfyActionbar {
       .evaluate((element) => getComputedStyle(element).position === 'static')
   }
 
-  /** After the action completes, keeps observing until maxRequests or timeout. */
   async collectPromptRequestsDuring(
     action: () => Promise<void>,
     {

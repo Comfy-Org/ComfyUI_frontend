@@ -1,7 +1,3 @@
-/**
- * The full-page checkout's subscribe request: where a hosted continuation
- * sends the customer back, and the body `checkout.subscribe` posts.
- */
 import type {
   SubscribeInput,
   SubscriptionPreview
@@ -9,10 +5,6 @@ import type {
 import type { BillingEntry } from '@comfyorg/billing-contract'
 import { buildBillingEntryUrl } from '@comfyorg/billing-contract'
 
-/**
- * The full page's own URL, same request: a return from a provider's site is
- * a fresh mount that reconciles with the operation, never a result page.
- */
 export function checkoutReturnUrl(
   arrival: BillingEntry,
   workspaceId: string | undefined,

@@ -24,7 +24,6 @@ export interface AgentReplayInvocation {
 
 const DEFAULT_URL = 'http://localhost:5173'
 const CONVERSATIONS_DIR = 'browser_tests/fixtures/data/agent/conversations'
-/** Playwright matches a positional argument against the spec file path. */
 const DEFAULT_SPEC = 'agentConversation'
 
 export const AGENT_REPLAY_USAGE = `Usage: comfy-test agent-replay [--case <id>] [--spec <path>] [--url <dev server>] [--headed] [--video]
@@ -51,10 +50,6 @@ export function listReplayCases(root: string = process.cwd()): string[] {
     .sort()
 }
 
-/**
- * A spec written as a path is checked against disk, because a mistyped path
- * otherwise reaches Playwright as a filter that quietly matches nothing.
- */
 export function specExists(
   spec: string,
   root: string = process.cwd()
@@ -79,8 +74,6 @@ export function agentReplayInvocation(
       `(^|\\s)recorded ${options.caseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`
     )
   if (options.headed) args.push('--headed')
-  // Video is the only local setting this command owns; PLAYWRIGHT_LOCAL would
-  // switch it on for every run, so it is not set here.
   const env: Record<string, string> = {
     PLAYWRIGHT_TEST_URL: options.url ?? DEFAULT_URL,
     DISTRIBUTION: 'cloud'

@@ -10,7 +10,6 @@ export const usePackUpdateStatus = (
 ) => {
   const managerStore = useComfyManagerStore()
 
-  // Use toValue to unwrap the source reactively inside computeds
   const nodePack = computed(() => toValue(nodePackSource))
 
   const status = computed(() =>
@@ -26,11 +25,6 @@ export const usePackUpdateStatus = (
   const isNightlyPack = computed(() => status.value.isNightly)
   const isUpdateAvailable = computed(() => status.value.isUpdateAvailable)
 
-  /**
-   * Nightly packs can always "try update" since we cannot compare git hashes
-   * to determine if an update is actually available. This allows users to
-   * pull the latest changes from the repository.
-   */
   const canTryNightlyUpdate = computed(
     () => isInstalled.value && isEnabled.value && isNightlyPack.value
   )

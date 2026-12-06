@@ -25,8 +25,7 @@ export interface TemplateInfo {
   /**
    * Whether App Mode is this template's default view, from the workflow's own
    * `extra.linearMode`. Supplied by `templates/index.json`; absent means a node
-   * graph. Do not fall back to the `.app` filename suffix, which is wrong in
-   * both directions (see the App badge in WorkflowTemplateSelectorDialog).
+   * graph.
    */
   isApp?: boolean
   sourceModule?: string
@@ -46,7 +45,7 @@ export interface TemplateInfo {
   openSource?: boolean
   /**
    * Array of custom node package IDs required for this template (from Custom Node Registry).
-   * Templates with this field will be hidden on local installations temporarily.
+   * Templates with this field will be hidden on local installations.
    */
   requiresCustomNodes?: string[]
   /**
@@ -61,14 +60,8 @@ export interface TemplateInfo {
    * Used for popular templates sort and for "Recommended" sort boost.
    */
   usage?: number
-  /**
-   * Manage template's visibility across different distributions by specifying which distributions it should be included on.
-   * If not specified, the template will be included on all distributions.
-   */
+  /** If not specified, the template will be included on all distributions. */
   includeOnDistributions?: TemplateIncludeOnDistributionEnum[]
-  /**
-   * Logo overlays to display on the template thumbnail.
-   */
   logos?: LogoInfo[]
 }
 

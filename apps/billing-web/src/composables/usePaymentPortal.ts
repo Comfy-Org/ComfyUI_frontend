@@ -9,11 +9,9 @@ import { useBillingClient } from '@comfyorg/account-ui/billing'
 
 import { reportPortal } from '@/telemetry/portalTelemetry'
 
-/** Marks the customer's trip back from the provider's hosted portal. */
 const PORTAL_PARAM = 'portal'
 const PORTAL_RETURN = 'return'
 
-/** Sends the customer to the provider's portal and back to this page. */
 export function usePaymentPortal(target: BillingPortalTarget) {
   const route = useRoute()
   const router = useRouter()

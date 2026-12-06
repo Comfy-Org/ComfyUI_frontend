@@ -171,8 +171,6 @@ describe('getExecutionContext', () => {
       useWorkflowTemplatesStore().knownTemplateNames = new Set([
         'templates-qwen_multiangle.app'
       ])
-      // getFilenameDetails strips ".app.json" as a compound extension, yielding
-      // filename = "templates-qwen_multiangle" — the previous code would fail here.
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'templates-qwen_multiangle',
         fullFilename: 'templates-qwen_multiangle.app.json'

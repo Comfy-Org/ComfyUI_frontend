@@ -49,9 +49,6 @@ export function translateContextMenuItems(
   }
 }
 
-/**
- * Add translation for litegraph context menu.
- */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 

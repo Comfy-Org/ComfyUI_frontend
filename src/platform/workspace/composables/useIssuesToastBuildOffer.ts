@@ -14,7 +14,6 @@ export type IssuesToastBuildOffer =
   | { kind: 'switch'; buildName: string }
   | { kind: 'create' }
 
-/** The Custom Build the issues toast offers for the open workflow's missing nodes, or null; open shows the workflow deployment dialog. */
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()

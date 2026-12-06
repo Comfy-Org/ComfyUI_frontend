@@ -40,13 +40,6 @@ interface RootPresentationBucket {
   idsByOwner: Map<OwningGraphId, Set<LinkId>>
 }
 
-/**
- * Link presentation store, partitioned by root graph and keyed by link id —
- * the durable sidecar of the link topology store for non-topology link state
- * (`extra.linkPresentation` in the wire format). Entries exist only for links
- * with non-default presentation, so the store's contents are exactly the
- * serialization set.
- */
 export const useLinkPresentationStore = defineStore('linkPresentation', () => {
   const roots = reactive(new Map<RootGraphId, RootPresentationBucket>())
 
@@ -82,7 +75,6 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
     if (bucket.byId.size === 0) roots.delete(rootGraphId)
   }
 
-  /** First writer owns the entry; a different owner cannot overwrite it. */
   function patch(
     scope: GraphScope,
     linkId: LinkId,
@@ -119,7 +111,6 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
     index(target, entry, linkId)
   }
 
-  /** For stashing presentation across a transfer. */
   function take(
     scope: GraphScope,
     linkId: LinkId

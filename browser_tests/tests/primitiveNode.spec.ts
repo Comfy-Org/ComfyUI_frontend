@@ -103,9 +103,6 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     const before = await getPrimitiveComboState()
     expect(before.length).toBeGreaterThan(0)
 
-    // Simulates a stale slot-widget reference (e.g. left over from a node
-    // definition reload) by dropping every field except `name`, then
-    // confirms refreshComboInNodes() re-resolves it without losing state.
     async function staleifyPrimitiveOutputWidget() {
       return comfyPage.page.evaluate(() => {
         const primitive = window.app!.graph.nodes.find(

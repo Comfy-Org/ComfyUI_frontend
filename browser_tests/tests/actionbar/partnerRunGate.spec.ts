@@ -12,20 +12,9 @@ declare global {
   }
 }
 
-/**
- * Asset contains a single FluxProUltraImageNode (api_node: true). The
- * display-name assertion tracks the live node def; update it if the backend
- * renames the node.
- */
 const PARTNER_WORKFLOW = 'partner_api_node'
 const PARTNER_NODE_DISPLAY_NAME = 'Flux 1.1 [pro] Ultra Image'
 
-/**
- * Local/desktop-only run gating: the Run button is replaced when the graph
- * contains partner (api_node) nodes the user cannot run yet. Cloud has its
- * own subscription-driven gating covered by @cloud specs, so this spec
- * intentionally carries no @cloud tag and runs in the default local project.
- */
 test.describe('Partner nodes run gate (local, signed out)', () => {
   test('replaces Run with "Sign in to run" and opens the partner sign-in dialog', async ({
     comfyPage
@@ -74,10 +63,6 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
       page.getByTestId(TestIds.partnerNodes.signInToRunButton)
     ).toBeVisible()
 
-    // `promptQueueing` dispatches synchronously inside app.queuePrompt, right
-    // after the partner-gate check. Counting it observes the queue-attempt
-    // boundary itself, so the assertion cannot pass while a regressed request
-    // is still in flight toward /api/prompt.
     await page.evaluate(() => {
       window.__promptQueueings = 0
       window.app!.api.addEventListener('promptQueueing', () => {

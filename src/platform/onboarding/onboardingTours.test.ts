@@ -17,7 +17,7 @@ describe('CoachStep', () => {
     const landing: CoachStep = {
       kind: 'landing',
       name: 'landing',
-      // @ts-expect-error a landing renders no spotlight, so it has no target
+      // @ts-expect-error
       coachId: COACH_IDS.inputsList
     }
 

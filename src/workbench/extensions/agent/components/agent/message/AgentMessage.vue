@@ -46,8 +46,6 @@ const emit = defineEmits<{
   paywallAction: [action: AgentPaywallAction, surface: AgentPaywallSurface]
 }>()
 
-// Every thinking and tool part of the turn reads as one trace, wherever they fall
-// between the reply's text parts, so the completed turn folds into a single summary.
 const activityParts = computed<readonly ActivityPart[]>(() =>
   message.parts.filter(
     (part): part is ActivityPart =>
@@ -113,9 +111,6 @@ const composing = computed(
     )
 )
 
-// The one live row this message may show, when the trace itself is not carrying
-// the signal. Narrating and composing never overlap: narrating needs a streaming
-// thinking part, composing needs every part settled.
 const status = computed(() => {
   const narrating =
     activityParts.value.length === 0 &&

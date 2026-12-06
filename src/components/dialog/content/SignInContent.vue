@@ -6,7 +6,6 @@
       @success="onSuccess"
     />
     <template v-else>
-      <!-- Header -->
       <div class="mb-8 flex flex-col gap-4">
         <h1 class="my-0 text-2xl/normal font-medium">
           {{ isSignIn ? t('auth.login.title') : t('auth.signup.title') }}
@@ -31,7 +30,6 @@
         {{ t('auth.login.insecureContextWarning') }}
       </Message>
 
-      <!-- Form -->
       <SignInForm v-if="isSignIn" @submit="signInWithEmail" />
       <template v-else>
         <div
@@ -61,7 +59,6 @@
         <div class="grow border-t" />
       </div>
 
-      <!-- Social Login Buttons (hidden if host not whitelisted) -->
       <div class="flex flex-col gap-6">
         <Button
           v-if="desktopHostSso"
@@ -152,7 +149,6 @@
         </Message>
       </div>
 
-      <!-- Terms & Contact -->
       <p class="mt-8 text-xs text-muted-foreground">
         {{ t('auth.login.termsText') }}
         <a
@@ -282,8 +278,6 @@ const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   ) {
     onSuccess()
   } else {
-    // Signup failed while the form is still mounted: re-arm the single-use
-    // Turnstile token so the next attempt sends a fresh one.
     signUpForm.value?.resetTurnstile()
   }
 }

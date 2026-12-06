@@ -1,13 +1,5 @@
 import { cachedMeasureText } from './textMeasureCache'
 
-/**
- * Truncates text to fit within a given width using binary search for optimal performance.
- * @param ctx The canvas rendering context used for text measurement
- * @param text The text to truncate
- * @param maxWidth The maximum width the text should occupy
- * @param ellipsis The ellipsis string to append (default: "...")
- * @returns The truncated text with ellipsis if needed
- */
 export function truncateText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -27,7 +19,6 @@ export function truncateText(
     return ellipsis
   }
 
-  // Binary search for the right length
   let low = 0
   let high = text.length
   let bestFit = 0

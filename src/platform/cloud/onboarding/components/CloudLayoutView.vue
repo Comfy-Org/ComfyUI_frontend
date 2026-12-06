@@ -1,6 +1,5 @@
 <template>
   <CloudTemplate>
-    <!-- This will render the nested route components -->
     <RouterView />
   </CloudTemplate>
   <AppToaster />

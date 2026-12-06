@@ -33,7 +33,6 @@ function apiNodeDef(name: string, expr: string | null): ComfyNodeDef {
   }
 }
 
-/** Api nodes covering each published price shape, plus one OSS node. */
 export const runCostNodeDefs: Record<string, ComfyNodeDef> = {
   [PRICED_API_NODE]: apiNodeDef(
     PRICED_API_NODE,
@@ -55,6 +54,5 @@ export const runCostNodeDefs: Record<string, ComfyNodeDef> = {
   }
 }
 
-/** The run approval card's floor line for a given credits figure. */
 export const atLeastCredits = (credits: string) =>
   enMessages.agent.runApproval.estimateAtLeast.replace('{credits}', credits)

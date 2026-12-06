@@ -1,11 +1,3 @@
-/**
- * @fileoverview Job output cache for caching and managing job data
- * @module services/jobOutputCache
- *
- * Centralizes job output and detail caching with LRU eviction.
- * Provides helpers for working with previewable outputs and workflows.
- */
-
 import QuickLRU from '@alloc/quick-lru'
 
 import type {
@@ -41,10 +33,7 @@ const jobAssetsCache = new QuickLRU<string, JobOutputAsset[]>({
 const inFlightJobDetails = new Map<string, Promise<JobDetail | undefined>>()
 const inFlightJobAssets = new Map<string, Promise<JobOutputAsset[]>>()
 
-// Track latest request to dedupe stale responses
 let latestTaskRequestId: string | null = null
-
-// ===== Task Output Caching =====
 
 export function findActiveIndex(
   items: readonly AugmentedResultItem[],
@@ -53,10 +42,6 @@ export function findActiveIndex(
   return findResultIndexByUrl(items, url)
 }
 
-/**
- * Gets previewable outputs for a task, with lazy loading, caching, and request deduping.
- * Returns null if a newer request superseded this one while loading.
- */
 export async function getOutputsForTask(
   task: TaskItemImpl
 ): Promise<AugmentedResultItem[] | null> {
@@ -109,8 +94,6 @@ export function getPreviewableOutputsFromJobDetail(
   return getPreviewableOutputs(jobDetail?.outputs)
 }
 
-// ===== Job Detail Caching =====
-
 export async function getJobDetail(
   jobId: string
 ): Promise<JobDetail | undefined> {
@@ -135,14 +118,6 @@ export async function getJobDetail(
   return request
 }
 
-/**
- * Gets a job's output assets with LRU caching and in-flight request dedupe,
- * so N concurrent resolutions of the same job issue one network request.
- * Only complete, non-empty results are cached: an empty list usually means the
- * endpoint is unavailable or the assets are not yet persisted, and a truncated
- * one means a page failed mid-pagination. Caching either would pin an
- * under-resolved set until LRU eviction, long after the endpoint recovered.
- */
 export async function getJobAssets(jobId: string): Promise<JobOutputAsset[]> {
   const cached = jobAssetsCache.get(jobId)
   if (cached) return cached
@@ -168,10 +143,6 @@ export async function getJobWorkflow(
   return await extractWorkflow(detail)
 }
 
-/**
- * The API-format graph a job stores, available only for jobs that embed no
- * editor workflow. Returned unvalidated — see `extractApiPrompt`.
- */
 export async function getJobApiPrompt(jobId: string): Promise<unknown> {
   const detail = await getJobDetail(jobId)
   return extractApiPrompt(detail)

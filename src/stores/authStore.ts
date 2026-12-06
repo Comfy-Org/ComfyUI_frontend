@@ -71,13 +71,10 @@ interface WorkspaceAuthContext {
 
 export interface SocialSignInOptions {
   readonly isNewUser?: boolean
-  /** How a closed popup's late result is finished or discarded. */
   readonly popup?: PopupSignInOptions
-  /** A closed popup's late credential to finish instead of opening a popup. */
   readonly resumed?: Promise<UserCredential>
 }
 
-/** `AuthStoreError.code` for a `/customers/*` call skipped because the account has no personal workspace. */
 export const NO_PERSONAL_WORKSPACE = 'no_personal_workspace'
 
 export class AuthStoreError extends Error {
@@ -92,7 +89,6 @@ export class AuthStoreError extends Error {
   }
 }
 
-/** The account belongs to an SSO organization, so it must sign in with SSO. */
 export class SsoRequiredAuthError extends AuthStoreError {
   readonly organizationId: string | undefined
 
@@ -130,7 +126,6 @@ export const useAuthStore = defineStore('auth', () => {
   const { flags } = useFeatureFlags()
   const cloudWebSessionStore = useCloudWebSessionStore()
 
-  // State
   const loading = ref(false)
   const currentUser = ref<User | null>(null)
   const isInitialized = ref(false)
@@ -143,12 +138,10 @@ export const useAuthStore = defineStore('auth', () => {
       })
   )
 
-  // Token refresh trigger - increments when token is refreshed
   const tokenRefreshTrigger = ref(0)
 
   const buildApiUrl = (path: string) => `${getComfyApiBaseUrl()}${path}`
 
-  // Getters
   const sessionUser = computed(() => cloudWebSessionStore.signedInUser)
   const isAuthenticated = computed(
     () => isDesktopHostSignedIn() || !!currentUser.value || !!sessionUser.value
@@ -163,7 +156,6 @@ export const useAuthStore = defineStore('auth', () => {
       ? desktopHostUser.value?.id
       : (sessionUser.value?.id ?? currentUser.value?.uid)
   )
-  /** False only when SSO is on and the session says there is no personal workspace. */
   const hasPersonalWorkspace = computed(
     () =>
       !(flags.ssoEnabled && sessionUser.value?.hasPersonalWorkspace === false)
@@ -178,13 +170,11 @@ export const useAuthStore = defineStore('auth', () => {
       )
     }
   }
-  /** With SSO on, the session's user when no Firebase user signed this tab in. */
   const sessionOnlyUser = computed(() =>
     flags.ssoEnabled && currentUser.value === null
       ? sessionUser.value
       : undefined
   )
-  /** With SSO on, whether the server says the session signed in through SSO. */
   const signedInWithSso = computed(
     () =>
       flags.ssoEnabled &&
@@ -202,10 +192,6 @@ export const useAuthStore = defineStore('auth', () => {
     return shareId ? { share_id: shareId } : {}
   }
 
-  /**
-   * Drops the previous account's state when the signed-in identity changes
-   * or signs out, whichever source (Firebase or the Desktop host) changed it.
-   */
   const resetAccountState = (
     previousUserId: string | null,
     nextUserId: string | null
@@ -224,10 +210,6 @@ export const useAuthStore = defineStore('auth', () => {
       invalidateRemoteConfig()
     }
 
-    // A direct account switch (A -> B, or sign-out) must re-handshake the
-    // realtime socket so a tab stops receiving the previous account's live
-    // events. The initial connect is owned by api.init(), so only react once an
-    // identity has been recorded (`identityChanged` is false on first sign-in).
     if (isCloud && identityChanged) {
       void api.resetSocket()
     }
@@ -259,10 +241,6 @@ export const useAuthStore = defineStore('auth', () => {
       resetAccountState(previousUserId, nextUserId)
   )
 
-  // Off Cloud, nothing else loads a host account's workspaces before the
-  // account menu needs them, including a Desktop sign-in that predates this
-  // store. A store already loaded for the Firebase or API-key account is
-  // dropped first, since Desktop now owns the credential.
   watch(
     () => desktopHostUser.value?.id ?? null,
     (userId, previousUserId) => {
@@ -280,15 +258,10 @@ export const useAuthStore = defineStore('auth', () => {
     { immediate: true }
   )
 
-  /** Bumps the token-refresh trigger after the unified refresh lifecycle mints a fresh Cloud JWT. */
   const notifyTokenRefreshed = (): void => {
     tokenRefreshTrigger.value++
   }
 
-  /**
-   * While Desktop shares its session, every credential comes from Desktop;
-   * otherwise the existing Firebase / web-session / API-key paths answer.
-   */
   const preferDesktopHost =
     <T>(fromHost: () => Promise<T>, otherwise: () => Promise<T>) =>
     (): Promise<T> =>
@@ -335,12 +308,6 @@ export const useAuthStore = defineStore('auth', () => {
     return minted ?? getFirebaseIdToken()
   }
 
-  /**
-   * Awaits any in-flight unified-auth login mint for the current identity.
-   * The wait can outlast an account switch, so callers must treat a `true`
-   * result (identity changed while waiting) as stale and not read the new
-   * identity's unified token or fall back to its Firebase token.
-   */
   const awaitUnifiedMint = async (): Promise<boolean> => {
     const uid = currentUser.value?.uid
     if (uid) await mintUnifiedToken(uid).catch(() => false)
@@ -380,20 +347,11 @@ export const useAuthStore = defineStore('auth', () => {
     return useApiKeyAuthStore().getAuthHeader()
   }
 
-  /**
-   * Returns Firebase auth header for user-scoped endpoints (e.g., /customers/*).
-   * Use this for endpoints that need user identity, not workspace context.
-   */
   const headerFromToken = (token: string | undefined): AuthHeader | null =>
     token ? { Authorization: `Bearer ${token}` } : null
   const getFirebaseAuthHeader = async (): Promise<AuthHeader | null> =>
     headerFromToken(await getIdToken())
 
-  /**
-   * Returns the user-identity auth header for user-scoped endpoints
-   * (e.g., /customers/*): the Firebase token for signed-in sessions, the
-   * stored API key for API-key sessions. Never a workspace-scoped token.
-   */
   const getUserAuthHeader = async (): Promise<AuthHeader | null> =>
     currentUser.value === null && !isDesktopHostSignedIn()
       ? useApiKeyAuthStore().getAuthHeader()
@@ -416,11 +374,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /**
-   * Desktop's credential, always requested for an explicit workspace: the
-   * tab's active workspace, else the one Desktop's session reports. Desktop
-   * releases nothing on a mismatch, and with neither there is no credential.
-   */
   const desktopHostTabWorkspaceId = (): string | undefined =>
     useTeamWorkspaceStore().activeWorkspaceId ??
     desktopHostUser.value?.workspaceId
@@ -464,9 +417,6 @@ export const useAuthStore = defineStore('auth', () => {
     return { headers, workspaceId }
   }
 
-  /**
-   * Unified Cloud JWT token. See getAuthToken for the full priority order.
-   */
   const getUnifiedAuthToken = async (): Promise<string | undefined> => {
     if (await awaitUnifiedMint()) return undefined
     return useWorkspaceAuthStore().getUnifiedToken()
@@ -480,7 +430,6 @@ export const useAuthStore = defineStore('auth', () => {
     )
   }
 
-  /** The raw auth token for WebSocket connections and backend node auth: the unified Cloud JWT on Cloud, else the Firebase token. */
   const getAccountAuthToken = async ({
     forceRefresh = false
   }: AuthTokenRequest = {}): Promise<string | undefined> => {
@@ -496,10 +445,6 @@ export const useAuthStore = defineStore('auth', () => {
     return forceRefresh ? await getFreshIdToken() : await getIdToken()
   }
 
-  /**
-   * A local Firebase session resolves its workspace before its first run.
-   * False when that resolution failed.
-   */
   const resolveLocalWorkspace = async (): Promise<boolean> => {
     const teamWorkspaceStore = useTeamWorkspaceStore()
     const needsResolution =
@@ -515,7 +460,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /** The run token for the tab's active workspace off Cloud. */
   const activeWorkspaceRunToken = async (): Promise<string | undefined> => {
     const activeWorkspaceId = useTeamWorkspaceStore().activeWorkspaceId
     if (currentUser.value && !activeWorkspaceId) return undefined
@@ -547,12 +491,10 @@ export const useAuthStore = defineStore('auth', () => {
     () => desktopHostTabToken(),
     getFirebaseIdToken
   )
-  /** An ID token minted now; the cached one when minting fails. */
   const getFreshIdToken = preferDesktopHost(
     () => desktopHostTabToken(),
     getFreshFirebaseIdToken
   )
-  /** Account auth header for API requests; null when no credential is available. */
   const getAuthHeader = preferDesktopHost(
     desktopHostTabHeader,
     getAccountAuthHeader
@@ -613,8 +555,6 @@ export const useAuthStore = defineStore('auth', () => {
     payload?: Omit<CreateCustomerPayload, 'signup_source'>,
     completedCredential?: UserCredential
   ): Promise<CreateCustomerResponse> => {
-    // Pin provisioning to the completed credential: a concurrent auth switch
-    // must not let us provision (or roll back) a different account.
     const completedUser = completedCredential?.user
     if (!completedUser) assertHasPersonalWorkspace()
     const sessionIdentity = completedUser?.uid ?? currentUserIdentity()
@@ -754,9 +694,6 @@ export const useAuthStore = defineStore('auth', () => {
     return result
   }
 
-  // Provisioning is gated on a mintable ID token: getIdToken surfaces a
-  // token-mint failure (dialog + report) and the record is never attempted
-  // without the token it would need anyway.
   const provisionCustomerForSignedInUser = async (
     payload?: Omit<CreateCustomerPayload, 'signup_source'>,
     completedCredential?: UserCredential
@@ -876,7 +813,6 @@ export const useAuthStore = defineStore('auth', () => {
   const sendPasswordReset = async (email: string): Promise<void> =>
     executeAuthAction(() => firebaseIdentity.sendPasswordReset(email))
 
-  /** Update password for current user */
   const _updatePassword = async (newPassword: string): Promise<void> => {
     if (!currentUser.value) {
       throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
@@ -885,13 +821,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    // State
     loading,
     currentUser,
     isInitialized,
     tokenRefreshTrigger,
 
-    // Getters
     isAuthenticated,
     sessionUser,
     hasPersonalWorkspace,
@@ -900,7 +834,6 @@ export const useAuthStore = defineStore('auth', () => {
     userEmail,
     userId,
 
-    // Actions
     login,
     register,
     logout,

@@ -16,34 +16,23 @@ import type {
 } from '@/stores/dialogStore'
 
 interface BaseConfirmOptions {
-  /** Dialog heading */
   title: string
-  /** The main message body */
   message: string
-  /** Displayed as an unordered list immediately below the message body */
   itemList?: string[]
   hint?: string
-  /**
-   * Dialog-stack key, defaulting to the shared `global-prompt`. `showDialog`
-   * reuses an existing entry with the same key and discards the new resolver,
-   * leaving the caller's promise pending forever — a flow whose confirmation
-   * must survive an already-open shared prompt passes its own key.
-   */
   key?: string
 }
 
 export type ConfirmOptions = BaseConfirmOptions &
   (
     | {
-        /** Pre-configured dialog type */
         type: 'dirtyClose'
-        /** Override the deny button label. Defaults to `g.no`. */
+        /** Defaults to `g.no`. */
         denyLabel?: string
-        /** Override the save button label. Defaults to `g.save`. */
+        /** Defaults to `g.save`. */
         confirmLabel?: string
       }
     | {
-        /** Pre-configured dialog type */
         type?: Exclude<ConfirmationDialogType, 'dirtyClose'>
         denyLabel?: never
         confirmLabel?: never
@@ -51,7 +40,6 @@ export type ConfirmOptions = BaseConfirmOptions &
   )
 
 /**
- * Minimal interface for execution error dialogs.
  * Satisfied by both ExecutionErrorWsMessage (WebSocket) and ExecutionError (Jobs API).
  */
 export interface ExecutionErrorDialogInput {

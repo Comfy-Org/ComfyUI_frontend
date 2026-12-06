@@ -9,9 +9,6 @@ import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 const WORKFLOW_ID = 'wf-1'
 const AGENT_EVENTS_URL = 'ws://127.0.0.1:8188/api/agent/events?token=abc'
 
-// A fake `Page` whose `routeWebSocket` hands back a fake `WebSocketRoute`
-// synchronously, so `AgentFollowerHostSocket` runs against the real class
-// under test with only the Playwright transport swapped out.
 function fakeRoutedPage(): {
   page: Page
   emitClientFrame: (frame: unknown) => void

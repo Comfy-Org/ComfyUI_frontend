@@ -29,17 +29,14 @@ import type {
 } from '@/platform/assets/services/modelFileUploadApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-/** A model Comfy Cloud lacks: its folder and name. */
 export type MissingModel = CloudWorkflowGaps['models'][number]
 
-/** Why an upload stopped: the server's refusal, a cancel, or a failure. */
 export type LocalModelUploadFailure =
   | UploadFailure['reason']
   | 'accountChanged'
   | 'confirmationPending'
   | 'storagePending'
 
-/** The file chosen for a missing model, if any. */
 export type ModelPick =
   | { status: 'unchosen' }
   | { status: 'chosen'; file: File }
@@ -104,7 +101,6 @@ function reportUploadFailure(cause: unknown) {
   })
 }
 
-/** Keys a missing model the way the check names it. */
 export function modelKey({ folder, name }: MissingModel): string {
   return `${folder}/${name}`
 }
@@ -129,7 +125,6 @@ function useUploadScope() {
   return { workspaceId, owner }
 }
 
-/** Uploads the models Comfy Cloud lacks into the workspace library. */
 export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
   const { workspaceId, owner } = useUploadScope()
   const { flags } = useFeatureFlags()

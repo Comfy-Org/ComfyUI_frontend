@@ -19,11 +19,7 @@ const THREAD_ID = 'thread-title-sync-e2e'
 const TURN_ID = 'c6c9b9b0-2f31-4a63-9b00-000000000001'
 const SEEDED_AT = new Date(0).toISOString()
 
-// What the thread list already knew about this chat before its transcript
-// ever loaded - a raw preview, no computed title yet.
 const STALE_PREVIEW = 'landscape wip'
-// What the active chat derives once its real first message is known - a
-// different, better string than the seeded preview above.
 const REAL_FIRST_MESSAGE =
   'Build me a dreamy pastel landscape with a cabin in fog'
 

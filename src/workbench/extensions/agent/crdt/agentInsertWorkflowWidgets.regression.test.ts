@@ -1,29 +1,3 @@
-/**
- * PM-1580: an agent's `insert_workflow` batch (e.g. loading a template like
- * "Z Image Turbo") materialized nodes with correct positions, types and
- * links (PM-1562 fixed the links), but every inserted node rendered with no
- * widgets at all — the underlying widget values were present in the CRDT
- * document and in the widget store, but nothing on screen showed them.
- *
- * Root cause: comfy-multi-player's `insert_workflow` applier remaps every
- * node id it inserts to a derived string carrying colons for reasons that
- * have nothing to do with subgraph scoping
- * (`insert:<opId>:<scope>:node:<originalId>`, `remap.ts`'s `derivedId`).
- * Widget registration (`attachNodeToStores`/`BaseWidget.setNodeId`) always
- * keys on that full id. The node-rendering path
- * (`LGraphNode.vue`'s `widgetIds`, `processedWidgetRenderModel.ts`) reads
- * widget ids back through `stripGraphPrefix`, which used to strip
- * everything up to the LAST colon unconditionally — collapsing the derived
- * id down to its trailing numeric segment (e.g. `9`) instead of the id it
- * was actually registered under. The lookup then found nothing, so the
- * node rendered with zero widget rows.
- *
- * This test drives the real pipeline (comfy-multi-player's `insert_workflow`
- * applier → `AgentCrdtProjection` → `LiveGraphApplier` → the LiteGraph
- * graph API) and then reads widget ids back the same way the
- * Vue node component does, through `stripGraphPrefix` +
- * `widgetValueStore.getNodeWidgetIds`.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
@@ -93,7 +67,6 @@ function bindProjection(workflowId: string, graph: LGraph) {
   return deliver
 }
 
-/** What `LGraphNode.vue`'s `widgetIds` computed does, read straight from the store. */
 function renderedWidgetNames(graphId: string, nodeId: string): string[] {
   const widgetValueStore = useWidgetValueStore()
   const bareNodeId = stripGraphPrefix(nodeId)
@@ -140,8 +113,6 @@ describe('insert_workflow materializes a node whose widgets actually render', ()
     expect(node).toBeDefined()
     if (!node) return
 
-    // The materialized live id is comfy-multi-player's remapped id, which
-    // carries colons that are not a subgraph scope prefix.
     expect(String(node.id)).toContain(':')
     expect(String(node.id)).not.toMatch(/^\d+$/)
 
@@ -157,14 +128,6 @@ describe('insert_workflow materializes a node whose widgets actually render', ()
     const deliver = bindProjection('wf-collision', graph)
     deliver(Y.encodeStateAsUpdate(host), [])
 
-    // Same original node id (9), same target graph, from two independent
-    // insert_workflow ops — as could happen inserting two different
-    // templates that both number their sole SaveImage node "9" into the
-    // same workflow. Only the differing `op_id` disambiguates the derived
-    // ids; a `stripGraphPrefix` that collapsed both down to their trailing
-    // segment ("9") would collide them in this SAME graph's per-node maps,
-    // unlike the cross-graph case where separate top-level graph keys would
-    // mask the collision regardless of the fix.
     const opA = insertOp(
       {
         nodes: [{ id: 9, type: 'TestSaveImage', widgets_values: ['a'] }],

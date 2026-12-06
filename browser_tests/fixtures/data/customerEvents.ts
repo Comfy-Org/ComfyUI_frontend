@@ -1,12 +1,10 @@
 import type { BillingEventsResponse } from '@comfyorg/ingest-types'
 
-/** Badge text the Activity table renders for each mocked event. */
 export const AGENT_USAGE_EVENT_TYPE = 'Agent Usage'
 export const PARTNER_NODE_USAGE_EVENT_TYPE = 'Partner Node Usage'
 export const API_USAGE_EVENT_TYPE = 'API Usage'
 export const GPU_USAGE_EVENT_TYPE = 'GPU Usage'
 
-/** `/api/billing/events` page with whole, one-credit, sub-credit and non-numeric `charge_micro_usd`. */
 export const AGENT_USAGE_CUSTOMER_EVENTS = {
   events: [
     {

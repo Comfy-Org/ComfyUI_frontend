@@ -51,7 +51,6 @@ const EVENTS = {
 type PhaseName = keyof typeof STATES
 type EventName = keyof typeof EVENTS
 
-/** The phase each pair produces; `null` means the event is refused. */
 const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
   idle: {
     requested: 'resolving',

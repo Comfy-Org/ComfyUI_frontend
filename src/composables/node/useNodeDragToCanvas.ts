@@ -28,9 +28,6 @@ const pendingWidgetValues = shallowRef<readonly WidgetValueBinding[]>()
 const pendingSource = ref<NodeAddSource>('sidebar_drag')
 let listenersSetup = false
 
-// Firefox dragend can report stale clientX/Y and `drag` can fire with
-// (0, 0). dragover on the target reliably reports real client coords.
-// https://bugzilla.mozilla.org/show_bug.cgi?id=1773886
 function trackNativeDragPosition(e: DragEvent) {
   if (dragMode.value !== 'native') return
   if (e.clientX === 0 && e.clientY === 0) return
@@ -111,7 +108,6 @@ function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') cancelDrag()
 }
 
-// Prevent LiteGraph's empty-canvas hit-test from deselecting the placed node on pointerup.
 function blockCommitPointerDown(e: PointerEvent) {
   if (!isDragging.value || dragMode.value !== 'click') return
   if (!isOverCanvas(e.clientX, e.clientY)) return

@@ -1,6 +1,3 @@
-<!-- Reference:
-https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c683087a3e168db/app/js/functions/sb_fn.js#L149
--->
 <template>
   <LGraphNodePreview
     v-if="shouldRenderVueNodes"
@@ -23,7 +20,6 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
       </div>
       <div class="_sb_preview_badge">{{ $t('g.preview') }}</div>
 
-      <!-- Node slot I/O -->
       <div
         v-for="[slotInput, slotOutput] in zip(slotInputDefs, allOutputDefs)"
         :key="(slotInput?.name || '') + (slotOutput?.index.toString() || '')"
@@ -49,7 +45,6 @@ https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c6830
         </div>
       </div>
 
-      <!-- Node widget inputs -->
       <div
         v-for="widgetInput in widgetInputDefs"
         :key="widgetInput.name"

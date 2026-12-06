@@ -2,10 +2,6 @@ import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 
-/**
- * Extend Window interface to include electronAPI
- * @public
- */
 export type ElectronWindow = typeof window & {
   electronAPI?: ElectronAPI
 }
@@ -28,7 +24,6 @@ export function isLocalDesktopHost() {
   return !isRemote && (isDesktop || bridge !== undefined)
 }
 
-/** A browser on a self-hosted ComfyUI, outside Cloud and every Desktop shell. */
 export function isSelfHostedBrowser() {
   return !isCloud && !isDesktop && window.__comfyDesktop2 === undefined
 }

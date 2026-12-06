@@ -19,9 +19,7 @@
       @back="fileUpload.reset"
       @close="handleClose"
     />
-    <!-- Scrollable content area -->
     <div v-else class="min-h-0 flex-auto basis-0 overflow-y-auto">
-      <!-- Step 1: Enter URL -->
       <UploadModelUrlInput
         v-if="currentStep === 1"
         v-model="wizardData.url"
@@ -36,7 +34,6 @@
         />
       </UploadModelUrlInput>
 
-      <!-- Step 2: Confirm Metadata -->
       <UploadModelConfirmation
         v-else-if="currentStep === 2"
         v-model="selectedModelType"
@@ -45,7 +42,6 @@
         :upload-context="uploadContext"
       />
 
-      <!-- Step 3: Upload Progress -->
       <UploadModelProgress
         v-else-if="currentStep === 3 && uploadStatus != null"
         :result="uploadStatus"
@@ -57,7 +53,6 @@
       />
     </div>
 
-    <!-- Navigation Footer - always visible -->
     <UploadModelFooter
       v-if="fileState.status === 'idle'"
       class="shrink-0"

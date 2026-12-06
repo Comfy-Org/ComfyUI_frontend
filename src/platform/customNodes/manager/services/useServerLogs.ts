@@ -26,7 +26,7 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   } = options
 
   const logs = ref<string[]>([])
-  const isTaskStarted = ref(!ui_id) // If no ui_id, capture all logs immediately
+  const isTaskStarted = ref(!ui_id)
   let stopLogs: ReturnType<typeof useEventListener> | null = null
   let stopTaskDone: ReturnType<typeof useEventListener> | null = null
   let stopTaskStarted: ReturnType<typeof useEventListener> | null = null
@@ -38,7 +38,6 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
     event.detail.entries.map((e) => e.m).filter(messageFilter)
 
   const handleLogMessage = (event: CustomEvent<LogsWsMessage>) => {
-    // Only capture logs if this task has started
     if (!isTaskStarted.value) return
 
     if (isValidLogEvent(event)) {

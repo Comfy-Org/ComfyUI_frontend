@@ -5,8 +5,6 @@ import type { CheckResult } from './types'
 
 export async function checkPlaywright(): Promise<CheckResult> {
   try {
-    // --dry-run only prints the intended path and always exits 0, so the
-    // executable itself has to be resolved.
     const executablePath = execSync(
       'pnpm exec node -e "process.stdout.write(require(\'playwright-core\').chromium.executablePath())"',
       { encoding: 'utf-8', stdio: 'pipe' }
@@ -21,7 +19,6 @@ export async function checkPlaywright(): Promise<CheckResult> {
     console.error('Unable to resolve the chromium executable')
   }
 
-  // Browser might not be installed, try to check another way
   try {
     const result = execSync('pnpm exec playwright --version', {
       encoding: 'utf-8',

@@ -1,10 +1,3 @@
-/**
- * Test Helper Functions for Subgraph Testing
- *
- * This file contains the core utilities that all subgraph developers will use.
- * These functions provide consistent ways to create test subgraphs, nodes, and
- * verify their behavior.
- */
 import { expect } from 'vitest'
 
 import type {
@@ -175,7 +168,6 @@ interface CapturedEvent<T = unknown> {
   timestamp: number
 }
 
-/** Return type for createEventCapture with typed getEventsByType */
 export interface EventCapture<TEventMap extends object> {
   events: CapturedEvent<TEventMap[keyof TEventMap]>[]
   clear: () => void
@@ -185,24 +177,6 @@ export interface EventCapture<TEventMap extends object> {
   ) => CapturedEvent<TEventMap[K]>[]
 }
 
-/**
- * Creates a test subgraph with specified inputs, outputs, and nodes.
- * This is the primary function for creating subgraphs in tests.
- * @param options Configuration options for the subgraph
- * @returns A configured Subgraph instance
- * @example
- * ```typescript
- * // Create empty subgraph
- * const subgraph = createTestSubgraph()
- *
- * // Create subgraph with specific I/O
- * const subgraph = createTestSubgraph({
- *   inputs: [{ name: "value", type: "number" }],
- *   outputs: [{ name: "result", type: "string" }],
- *   nodeCount: 3
- * })
- * ```
- */
 export function createTestSubgraph(
   options: TestSubgraphOptions = {}
 ): Subgraph {
@@ -212,14 +186,12 @@ export function createTestSubgraph(
     )
   }
 
-  // Validate options - cannot specify both inputs array and inputCount
   if (options.inputs && options.inputCount) {
     throw new Error(
       `Cannot specify both 'inputs' array and 'inputCount'. Choose one approach.`
     )
   }
 
-  // Validate options - cannot specify both outputs array and outputCount
   if (options.outputs && options.outputCount) {
     throw new Error(
       `Cannot specify both 'outputs' array and 'outputCount'. Choose one approach.`
@@ -262,7 +234,6 @@ export function createTestSubgraph(
     widgets: []
   }
 
-  // Create the subgraph
   const subgraph = new Subgraph(rootGraph, subgraphData)
 
   if (options.inputs) {
@@ -285,7 +256,6 @@ export function createTestSubgraph(
     }
   }
 
-  // Add test nodes if requested
   if (options.nodeCount) {
     LiteGraph.registered_node_types[FIXTURE_TEST_NODE_TYPE] ??= FixtureTestNode
     for (let i = 0; i < options.nodeCount; i++) {
@@ -296,22 +266,6 @@ export function createTestSubgraph(
   return subgraph
 }
 
-/**
- * Creates a SubgraphNode instance from a subgraph definition.
- * The node is automatically added to a test parent graph.
- * @param subgraph The subgraph definition to create a node from
- * @param options Configuration options for the subgraph node
- * @returns A configured SubgraphNode instance
- * @example
- * ```typescript
- * const subgraph = createTestSubgraph({ inputs: [{ name: "value", type: "number" }] })
- * const subgraphNode = createTestSubgraphNode(subgraph, {
- *   id: 42,
- *   pos: [100, 200],
- *   size: [180, 100]
- * })
- * ```
- */
 export function createTestSubgraphNode(
   subgraph: Subgraph,
   options: TestSubgraphNodeOptions = {}
@@ -332,8 +286,6 @@ export function createTestSubgraphNode(
   }
 
   const subgraphNode = new SubgraphNode(parentGraph, subgraph, instanceData)
-  // Reserve the id: the node is not add()ed here, so without this a later
-  // parentGraph.add() would mint a duplicate id.
   const numericId = Number(subgraphNode.id)
   if (Number.isInteger(numericId) && numericId > parentGraph.state.lastNodeId) {
     parentGraph.state.lastNodeId = numericId
@@ -426,16 +378,6 @@ export function setupComplexPromotionFixture(): {
   }
 }
 
-/**
- * Creates a nested hierarchy of subgraphs for testing deep nesting scenarios.
- * @param options Configuration for the nested structure
- * @returns Object containing the root graph and all created subgraphs
- * @example
- * ```typescript
- * const nested = createNestedSubgraphs({ depth: 3, nodesPerLevel: 2 })
- * // Creates: Root -> Subgraph1 -> Subgraph2 -> Subgraph3
- * ```
- */
 export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
   const {
     depth = 2,
@@ -451,7 +393,6 @@ export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
   let currentParent = rootGraph
 
   for (let level = 0; level < depth; level++) {
-    // Create subgraph for this level
     const subgraph = createTestSubgraph({
       rootGraph,
       name: `Level ${level} Subgraph`,
@@ -470,7 +411,6 @@ export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
     currentParent.add(subgraphNode)
     subgraphNodes.push(subgraphNode)
 
-    // Next level will be nested inside this subgraph
     currentParent = subgraph
   }
 
@@ -483,20 +423,6 @@ export function createNestedSubgraphs(options: NestedSubgraphOptions = {}) {
   }
 }
 
-/**
- * Asserts that a subgraph has the expected structure.
- * This provides consistent validation across all tests.
- * @param subgraph The subgraph to validate
- * @param expected The expected structure
- * @example
- * ```typescript
- * assertSubgraphStructure(subgraph, {
- *   inputCount: 2,
- *   outputCount: 1,
- *   name: "Expected Name"
- * })
- * ```
- */
 export function assertSubgraphStructure(
   subgraph: Subgraph,
   expected: SubgraphStructureExpectation
@@ -528,21 +454,6 @@ export function assertSubgraphStructure(
   }
 }
 
-/**
- * Verifies that events were fired in the expected sequence.
- * Useful for testing event-driven behavior.
- * @param capturedEvents Array of captured events
- * @param expectedSequence Expected sequence of event types
- * @example
- * ```typescript
- * verifyEventSequence(events, [
- *   "adding-input",
- *   "input-added",
- *   "adding-output",
- *   "output-added"
- * ])
- * ```
- */
 export function verifyEventSequence<T = unknown>(
   capturedEvents: CapturedEvent<T>[],
   expectedSequence: string[]
@@ -553,7 +464,6 @@ export function verifyEventSequence<T = unknown>(
     expect(capturedEvents[i].type).toBe(element)
   }
 
-  // Verify timestamps are in order
   for (let i = 1; i < capturedEvents.length; i++) {
     expect(capturedEvents[i].timestamp).toBeGreaterThanOrEqual(
       capturedEvents[i - 1].timestamp
@@ -561,12 +471,6 @@ export function verifyEventSequence<T = unknown>(
   }
 }
 
-/**
- * Creates test subgraph data with optional overrides.
- * Useful for serialization/deserialization tests.
- * @param overrides Properties to override in the default data
- * @returns ExportedSubgraph data structure
- */
 export function createTestSubgraphData(
   overrides: Partial<ExportedSubgraph> = {}
 ): ExportedSubgraph {
@@ -607,12 +511,6 @@ export function createTestSubgraphData(
   }
 }
 
-/**
- * Creates an event capture system for testing event sequences.
- * @param eventTarget The event target to monitor
- * @param eventTypes Array of event types to capture
- * @returns Object with captured events and typed getEventsByType method
- */
 export function createEventCapture<TEventMap extends object = object>(
   eventTarget: EventTarget,
   eventTypes: Array<keyof TEventMap & string>
@@ -620,7 +518,6 @@ export function createEventCapture<TEventMap extends object = object>(
   const capturedEvents: CapturedEvent<TEventMap[keyof TEventMap]>[] = []
   const listeners: Array<() => void> = []
 
-  // Set up listeners for each event type
   for (const eventType of eventTypes) {
     const listener = (event: Event) => {
       capturedEvents.push({
@@ -640,7 +537,6 @@ export function createEventCapture<TEventMap extends object = object>(
       capturedEvents.length = 0
     },
     cleanup: () => {
-      // Remove all event listeners to prevent memory leaks
       for (const cleanup of listeners) cleanup()
     },
     getEventsByType: <K extends keyof TEventMap & string>(type: K) =>

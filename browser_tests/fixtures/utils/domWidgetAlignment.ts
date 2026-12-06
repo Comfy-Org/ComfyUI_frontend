@@ -5,8 +5,6 @@ import type {
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-// Direct DOM read of the canvas's position + pan/zoom, unlike the reactive
-// Vue-side conversion used to style `.dom-widget` overlays.
 interface CanvasTransform {
   rectLeft: number
   rectTop: number
@@ -15,8 +13,6 @@ interface CanvasTransform {
   scale: number
 }
 
-// Reimplements the projection math instead of importing
-// useCanvasPositionConversion, so it can't tautologically agree with prod.
 function toCanvasSpace(
   rect: ClientRect,
   transform: CanvasTransform
@@ -50,8 +46,6 @@ function maxRectDeviation(a: ClientRect, b: ClientRect): number {
   )
 }
 
-// The node hasn't moved in canvas space, so re-projecting its previous rect
-// through the current transform gives ground truth for where it belongs now.
 function predictClientRect(
   previousClientRect: ClientRect,
   previousTransform: CanvasTransform,
@@ -73,8 +67,6 @@ export async function snapshotDomWidget(
   widgetLocator: Locator
 ): Promise<DomWidgetSnapshot> {
   const widgetHandle = await widgetLocator.elementHandle()
-  // Single evaluate() call so both reads land in the same frame -- two
-  // separate CDP round trips can straddle a frame boundary and go stale.
   return page.evaluate((widgetEl) => {
     const rect = widgetEl.getBoundingClientRect()
     const canvasEl = window.app!.canvas.canvas
@@ -100,8 +92,6 @@ export async function snapshotDomWidget(
 
 const DEFAULT_ALIGNMENT_TOLERANCE_PX = 2
 
-// expect.poll so ordinary async re-render latency isn't mistaken for
-// misalignment -- only a deviation that persists past the timeout fails.
 export async function expectDomWidgetAlignedAfterTransformChange(
   page: Page,
   widgetLocator: Locator,
@@ -127,15 +117,11 @@ export async function expectDomWidgetAlignedAfterTransformChange(
     .toBeLessThanOrEqual(tolerancePx)
 }
 
-// Vue Nodes widgets are plain DOM children of their node (not a
-// canvas-position overlay), so CSS keeps them attached on resize for free.
 async function relativeOffset(
   nodeLocator: Locator,
   widgetLocator: Locator
 ): Promise<RelativeOffset> {
   const nodeHandle = await nodeLocator.elementHandle()
-  // Read both rects in a single evaluate() call -- see the comment in
-  // `snapshotDomWidget` for why two separate reads risk frame tearing.
   return widgetLocator.evaluate((widgetEl, nodeEl) => {
     const widgetRect = widgetEl.getBoundingClientRect()
     const nodeRect = nodeEl.getBoundingClientRect()
@@ -150,8 +136,6 @@ export async function snapshotRelativeOffset(
   return relativeOffset(nodeLocator, widgetLocator)
 }
 
-// expect.poll so ordinary async re-render latency isn't mistaken for
-// misalignment -- only a deviation that persists past the timeout fails.
 export async function expectRelativeOffsetUnchanged(
   nodeLocator: Locator,
   widgetLocator: Locator,

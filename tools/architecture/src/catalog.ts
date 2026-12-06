@@ -29,7 +29,6 @@ function ownersOf(filename: string, rules: CodeownersRule[]): string[] {
 
 type ImportEdge = readonly [from: string, to: string]
 
-/** Reads the file-to-file imports from Fallow's Graphviz DOT module graph. */
 export function importEdges(dot: string): ImportEdge[] {
   const labels = new Map(
     [...dot.matchAll(/^\s*(n\d+) \[label="([^"]+)"/gm)].map(([, id, label]) => [

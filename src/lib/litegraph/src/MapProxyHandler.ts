@@ -1,7 +1,3 @@
-/**
- * Temporary workaround until downstream consumers migrate to Map.
- * A brittle wrapper with many flaws, but should be fine for simple maps using int indexes.
- */
 export class MapProxyHandler<
   K extends number | string,
   V
@@ -38,7 +34,6 @@ export class MapProxyHandler<
   }
 
   get(target: Map<K, V>, p: string | symbol): V | undefined {
-    // Workaround does not support link IDs of "values", "entries", "constructor", etc.
     if (p in target) return Reflect.get(target, p, target)
     if (typeof p === 'symbol') return
 

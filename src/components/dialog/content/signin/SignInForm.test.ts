@@ -11,7 +11,6 @@ import { useAuthStore } from '@/stores/authStore'
 import SignInForm from './SignInForm.vue'
 vi.mock(import('firebase/auth'))
 
-// Mock the auth composables and stores
 vi.mock(import('@/composables/auth/useAuthActions'))
 
 const forgotPasswordText = enMessages.auth.login.forgotPassword

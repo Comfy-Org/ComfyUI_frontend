@@ -457,7 +457,6 @@ describe('NodeSearchContent', () => {
       await user.keyboard('{ArrowUp}')
       await waitFor(() => expect(selectedIndex()).toBe(1))
 
-      // Navigate to first, then try going above — should clamp
       await user.keyboard('{ArrowUp}')
       await waitFor(() => expect(selectedIndex()).toBe(0))
 

@@ -123,12 +123,6 @@ function shiftedNodesAndLinks(
   }
 }
 
-/**
- * As {@link shiftedNodesAndLinks}, but `in_a` carries a duplicate link: the
- * link registered first (id 3) is not the id the serialized input references
- * (id 4). Registration rejects 4, so realignment must follow
- * the rejected alias through to the registered link to correct its slot.
- */
 function duplicateDriftedNodesAndLinks(sourceId: number, targetId: number) {
   const base = shiftedNodesAndLinks(sourceId, targetId)
   const target = base.nodes[1]

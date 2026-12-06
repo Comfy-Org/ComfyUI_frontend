@@ -1,5 +1,5 @@
 import type { RumEvent } from '@datadog/browser-rum'
-// oxlint-disable-next-line no-restricted-imports -- billing web's telemetry layer owns the RUM sink that reportBillingWebError() and billing events go through
+// oxlint-disable-next-line no-restricted-imports
 import { datadogRum } from '@datadog/browser-rum'
 
 import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
@@ -24,7 +24,6 @@ interface ScrubbableView {
   referrer?: string
 }
 
-/** The fields of a RUM event this origin rewrites before it leaves the page. */
 export type ScrubbableRumEvent =
   | {
       type: 'error'
@@ -61,10 +60,6 @@ const DEPLOY_ENV_BY_BILLING_WEB_ENV: Readonly<
   test: 'test-v2'
 }
 
-/**
- * Only the three billing hosts report, each under the Cloud family it talks
- * to, so a preview or local build never lands in a deployed environment.
- */
 export function initBillingWebRum({
   hostname,
   version
@@ -89,7 +84,6 @@ function changesUnderRedaction(text: string | undefined): boolean {
   return text !== undefined && redactSensitiveText(text) !== text
 }
 
-/** RUM ignores beforeSend writes to an error's causes, so a sensitive cause can only be dropped with its error. */
 function hasSensitiveCause({ causes = [] }: ScrubbableError): boolean {
   return causes.some(
     ({ message, stack }) =>
@@ -117,10 +111,6 @@ function scrubPayload(event: ScrubbableRumEvent): void {
   }
 }
 
-/**
- * A Stripe return lands here with a client secret in the query, and element
- * text can carry the signed-in email, so neither reaches RUM.
- */
 export function billingWebRumBeforeSend(event: ScrubbableRumEvent): boolean {
   if (
     event.type === 'error' &&
@@ -147,7 +137,6 @@ export function clearRumUser(): void {
   if (datadogRum.getInitConfiguration()) datadogRum.clearUser()
 }
 
-/** Never throws: a failing reporter must not become a second failure in the billing flow. */
 export function reportBillingWebError(
   cause: unknown,
   { errorType, context }: ReportBillingWebErrorOptions

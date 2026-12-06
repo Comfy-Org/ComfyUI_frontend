@@ -26,7 +26,6 @@ const TARGET_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 const THREAD_ID = '6f4b1e2a-7c3d-4e5f-8a9b-0c1d2e3f4a5b'
 const TURN_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 
-// Regression source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/17518#discussion_r4017443654
 test(
   'does not select an unrelated saved tab for a duplicated cloud workflow name',
   { tag: ['@cloud', '@agent'] },

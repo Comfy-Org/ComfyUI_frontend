@@ -7,9 +7,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 
-/**
- * Composable for handling subgraph-related operations
- */
 export function useSubgraphOperations() {
   const { getSelectedNodes } = useSelectedLiteGraphItems()
   const canvasStore = useCanvasStore()
@@ -28,7 +25,6 @@ export function useSubgraphOperations() {
     const res = graph.convertToSubgraph(canvas.selectedItems)
     const { node } = res
     canvas.select(node)
-    // Trigger change tracking
     workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
   }
 

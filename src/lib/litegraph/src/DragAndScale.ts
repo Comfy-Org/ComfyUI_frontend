@@ -14,7 +14,6 @@ export type AnimationOptions = {
   duration?: number
   /** Relative target zoom level. 1 means the view is fit exactly on the bounding box. */
   zoom?: number
-  /** The animation easing function (curve) */
   easing?: EaseFunction
   /** CSS-pixel canvas region to fit and center the bounds within. */
   viewport?: ReadOnlyRect
@@ -24,20 +23,14 @@ export const DEFAULT_MIN_SCALE = 0.01
 export const DEFAULT_MAX_SCALE = 10
 
 export class DragAndScale {
-  /**
-   * The state of this DragAndScale instance.
-   *
-   * Implemented as a POCO that can be proxied without side-effects.
-   */
+  /** Implemented as a POCO that can be proxied without side-effects. */
   state: DragAndScaleState
   lastState: DragAndScaleState = {
     offset: [0, 0],
     scale: 0
   }
 
-  /** Maximum scale (zoom in) */
   max_scale: number
-  /** Minimum scale (zoom out) */
   min_scale: number
   enabled: boolean
   last_mouse: Point
@@ -82,10 +75,6 @@ export class DragAndScale {
     this.element = element
   }
 
-  /**
-   * Returns `true` if the current state has changed from the previous state.
-   * @returns `true` if the current state has changed from the previous state, otherwise `false`.
-   */
   private _stateHasChanged(): boolean {
     return !statesEqual(this.state, this.lastState)
   }
@@ -203,10 +192,6 @@ export class DragAndScale {
     this.changeScale(this.scale * value, zooming_center)
   }
 
-  /**
-   * Fits the view to the specified bounds.
-   * @param bounds The bounds to fit the view to, defined by a rectangle.
-   */
   fitToBounds(
     bounds: ReadOnlyRect,
     { zoom = 0.75, viewport }: { zoom?: number; viewport?: ReadOnlyRect } = {}
@@ -226,7 +211,6 @@ export class DragAndScale {
 
   /**
    * Animates the view to fit the specified bounds, calling `setDirty` after each step. Any other camera change cancels it.
-   * @param bounds The bounds to animate the view to, defined by a rectangle.
    */
   animateToBounds(
     bounds: ReadOnlyRect,
@@ -372,11 +356,6 @@ function statesEqual(a: DragAndScaleState, b: DragAndScaleState): boolean {
   )
 }
 
-/**
- * Copies the values of one state into another, preserving references.
- * @param from The state to copy values from.
- * @param to The state to copy values into.
- */
 function copyState(from: DragAndScaleState, to: DragAndScaleState): void {
   to.scale = from.scale
   to.offset[0] = from.offset[0]

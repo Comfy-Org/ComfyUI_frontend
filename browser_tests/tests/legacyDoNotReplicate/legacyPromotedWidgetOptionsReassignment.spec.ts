@@ -6,7 +6,6 @@ test.describe(
   'Legacy ecosystem promoted widget options reassignment',
   { tag: ['@vue-nodes', '@widget', '@subgraph'] },
   () => {
-    // https://comfy-org.sentry.io/issues/FRONTEND-80
     test('replacing options on a promoted subgraph widget succeeds', async ({
       comfyPage
     }) => {

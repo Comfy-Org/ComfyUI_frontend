@@ -23,7 +23,6 @@ interface ListProvider {
 }
 
 export interface RegistrySearchGateway extends NodePackSearchProvider {
-  /** Closes every provider's circuit so the next search tries them all again. */
   resetCircuits(): void
 }
 
@@ -35,10 +34,6 @@ const toListKey = (
   { pageSize, restrictSearchableAttributes }: SearchNodePacksParams
 ) => paramsToCacheKey({ query, pageSize, restrictSearchableAttributes })
 
-/**
- * Searches node packs through the first available provider, failing over on
- * errors, with a circuit breaker per provider.
- */
 export const useRegistrySearchGateway = (): RegistrySearchGateway => {
   const providers: ProviderState[] = []
   let activeProviderIndex = 0

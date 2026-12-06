@@ -1,15 +1,3 @@
-// JSONata-based pricing badge evaluation for API nodes.
-//
-// Pricing declarations are read from ComfyUI node definitions (price_badge field).
-// The Frontend evaluates these declarations locally using a JSONata engine.
-//
-// JSONata v2.x NOTE:
-// - jsonata(expression).evaluate(input) returns a Promise in JSONata 2.x.
-// - Therefore, pricing evaluation is async. This file implements:
-//   - sync getter (returns cached label / last-known label),
-//   - async evaluation + cache,
-//   - reactive tick to update UI when async evaluation completes.
-
 import {
   estimateApiNodeRunCost,
   evaluatePricingBasis,
@@ -60,7 +48,6 @@ const buildJsonataContext = (
     inputs[name] = { connected: index !== -1 && node.isInputConnected(index) }
   }
 
-  // Count connected inputs per autogrow group
   const inputGroups: Record<string, number> = {}
   for (const groupName of rule.depends_on.input_groups) {
     const prefix = groupName + '.'
@@ -84,7 +71,6 @@ const safeValueForSig = (v: unknown): string => {
   }
 }
 
-// Signature determines whether we need to re-evaluate when widgets/inputs change.
 const buildSignature = (
   ctx: JsonataEvalContext,
   rule: JsonataPricingRule
@@ -102,23 +88,10 @@ const buildSignature = (
   return parts.join('|')
 }
 
-// -----------------------------
-// Async evaluation + cache (JSONata 2.x)
-// -----------------------------
-
-// Reactive tick to force UI updates when async evaluations resolve.
-// We purposely read pricingTick.value inside getNodeDisplayPrice to create a dependency.
 const pricingTick = ref(0)
 
-// Per-node revision tracking for VueNodes mode (more efficient than global tick)
-// Uses plain Map with individual refs per node for fine-grained reactivity
-// Keys are stringified node IDs to handle both string and number ID types
 const nodeRevisions = new Map<NodeId, Ref<number>>()
 
-/**
- * Get or create a revision ref for a specific node.
- * Each node has its own independent ref, so updates to one won't trigger others.
- */
 const getNodeRevisionRef = (nodeId: NodeId): Ref<number> => {
   let rev = nodeRevisions.get(nodeId)
   if (!rev) {
@@ -128,7 +101,6 @@ const getNodeRevisionRef = (nodeId: NodeId): Ref<number> => {
   return rev
 }
 
-// WeakMaps avoid memory leaks when nodes are removed.
 type InflightEntry = { sig: string; promise: Promise<void> }
 
 const MAX_CACHED_SIGNATURES = 8
@@ -169,7 +141,6 @@ const scheduleEvaluation = (
       cacheLabel(node, sig, formatPricingResult(res))
     })
     .catch(() => {
-      // Cache empty to avoid retry-spam for same signature
       cacheLabel(node, sig, '')
     })
     .finally(() => {
@@ -177,7 +148,6 @@ const scheduleEvaluation = (
       if (cur && cur.sig === sig) inflight.delete(node)
 
       if (LiteGraph.vueNodesMode) {
-        // VueNodes mode: bump per-node revision (only this node re-renders)
         getNodeRevisionRef(node.id).value++
       }
       pricingTick.value++
@@ -201,9 +171,6 @@ const getRuleForNode = (
   return compiled ?? undefined
 }
 
-// -----------------------------
-// Helper to get price badge from node type
-// -----------------------------
 const getNodePriceBadge = (nodeType: string): PriceBadge | undefined => {
   const nodeDefStore = useNodeDefStore()
   return nodeDefStore.nodeDefsByName[nodeType]?.price_badge
@@ -300,7 +267,6 @@ const costEntryFor = async (
   }
 }
 
-/** What one run of this graph would charge for its api nodes, as a floor. */
 const estimateGraphRunCost = async (
   graph: LGraph
 ): Promise<ApiNodeCostEstimate> =>
@@ -308,9 +274,6 @@ const estimateGraphRunCost = async (
     await Promise.all(collectApiNodes(graph).map(costEntryFor))
   )
 
-// -----------------------------
-// Public composable API
-// -----------------------------
 export const useNodePricing = () => {
   const getNodeDisplayPrice = (
     node: LGraphNode,
@@ -337,10 +300,6 @@ export const useNodePricing = () => {
     return labels.at(-1) ?? ''
   }
 
-  /**
-   * Caller compatibility helper:
-   * returns union of widget dependencies + input dependencies for a node type.
-   */
   const getRelevantWidgetNames = (nodeType: string): string[] => {
     const priceBadge = getNodePriceBadge(nodeType)
     if (!priceBadge) return []
@@ -348,7 +307,6 @@ export const useNodePricing = () => {
     const dependsOn = priceBadge.depends_on
     const widgetNames = dependsOn.widgets.map((w) => w.name)
 
-    // Dedupe while preserving order
     const out: string[] = []
     for (const n of [
       ...widgetNames,
@@ -360,9 +318,6 @@ export const useNodePricing = () => {
     return out
   }
 
-  /**
-   * Check if a node type has dynamic pricing (depends on widgets, inputs, or input_groups).
-   */
   const hasDynamicPricing = (nodeType: string): boolean => {
     const priceBadge = getNodePriceBadge(nodeType)
     if (!priceBadge) return false
@@ -376,17 +331,11 @@ export const useNodePricing = () => {
     )
   }
 
-  /**
-   * Get input_groups prefixes for a node type (for watching connection changes).
-   */
   const getInputGroupPrefixes = (nodeType: string): string[] => {
     const priceBadge = getNodePriceBadge(nodeType)
     return priceBadge?.depends_on.input_groups ?? []
   }
 
-  /**
-   * Get regular input names for a node type (for watching connection changes).
-   */
   const getInputNames = (nodeType: string): string[] => {
     const priceBadge = getNodePriceBadge(nodeType)
     return priceBadge?.depends_on.inputs ?? []
@@ -399,7 +348,7 @@ export const useNodePricing = () => {
     hasDynamicPricing,
     getInputGroupPrefixes,
     getInputNames,
-    getNodeRevisionRef, // Each node has its own independent ref, so updates to one won't trigger others
-    pricingRevision: readonly(pricingTick) // reactive invalidation signal
+    getNodeRevisionRef,
+    pricingRevision: readonly(pricingTick)
   }
 }

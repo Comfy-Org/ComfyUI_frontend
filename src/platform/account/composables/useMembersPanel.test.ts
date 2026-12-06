@@ -1183,9 +1183,6 @@ describe('useMembersPanel', () => {
       expect(panel.isSalesManagedPlan.value).toBe(true)
     })
 
-    // isSalesManagedTier()'s contract: an unrecognized tier is sales-managed,
-    // so an ended unknown plan routes to Contact sales, never to the
-    // self-serve Reactivate claim.
     it('classifies an ended unrecognized tier as sales-managed too', async () => {
       mockSubscriptionStatus.value = 'ended'
       mockSubscription.value = {
@@ -1203,8 +1200,6 @@ describe('useMembersPanel', () => {
       expect(panel.isSalesManagedPlan.value).toBe(false)
     })
 
-    // The ended treatment is team-scoped: a lapsed personal subscription is
-    // the upgrade banner's state, not "Your Team plan has ended".
     it('keeps a lapsed personal plan out of the team-ended treatment', async () => {
       mockIsTeamPlan.value = false
       mockMaxSeats.value = 1
@@ -1213,10 +1208,6 @@ describe('useMembersPanel', () => {
       expect(panel.isPlanEnded.value).toBe(false)
     })
 
-    // Enterprise deliberately fails the self-serve Team classifier
-    // (enterprise_* slug, no team credit stop) — the ended treatment must
-    // not depend on it, or production loses the banner and the
-    // visible-disabled Invite for exactly the tier this exists for.
     it('keeps the ended treatment for Enterprise outside the Team classifier', async () => {
       mockIsTeamPlan.value = false
       mockSubscriptionStatus.value = 'ended'
@@ -1237,9 +1228,6 @@ describe('useMembersPanel', () => {
       expect(panel.isPlanEnded.value).toBe(true)
     })
 
-    // A stale payload can still carry the pre-reconcile shape: cancelled with
-    // access already closed. It reads as ended, never as an unexplained
-    // dead end.
     it('treats a cancelled plan whose access has closed as ended', async () => {
       mockSubscriptionStatus.value = 'canceled'
       mockCanAccessSubscriptionFeatures.value = false
@@ -1262,9 +1250,6 @@ describe('useMembersPanel', () => {
       expect(panel.isPlanEnded.value).toBe(true)
     })
 
-    // Without a team signal or a real tier there is nothing to hang the
-    // ended-team treatment on — a terminal tierless payload off the team
-    // plan is most plausibly lapsed personal, which the upgrade banner owns.
     it('keeps a tierless terminal plan off the team plan out of the treatment', async () => {
       mockIsTeamPlan.value = false
       mockSubscriptionStatus.value = 'ended'
@@ -1299,8 +1284,6 @@ describe('useMembersPanel', () => {
       }
     )
 
-    // A lapsed personal workspace is seatless and outside the ended
-    // treatment; an Invite button that can never enable must not appear.
     it('hides the invite button for a lapsed personal workspace', async () => {
       mockIsTeamPlan.value = false
       mockSubscriptionStatus.value = 'ended'

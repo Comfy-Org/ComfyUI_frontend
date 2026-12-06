@@ -108,7 +108,7 @@ describe('CreditSlider', () => {
   })
 
   it('shows the discounted price, struck original, save badge and yearly total (DES-197)', async () => {
-    renderSlider() // default $700 stop → 10% yearly discount
+    renderSlider()
     await flush()
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$630')
@@ -160,7 +160,7 @@ describe('CreditSlider', () => {
   })
 
   it('halves the discount and reads "billed monthly" when cycle=monthly (PRD)', async () => {
-    renderSlider({ cycle: 'monthly' }) // default $700 stop → 10% yearly → 5% monthly
+    renderSlider({ cycle: 'monthly' })
     await flush()
 
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$665')
@@ -237,16 +237,13 @@ describe('CreditSlider', () => {
       { usd: 50, credits: 10_550, discountPercentYearly: 0 },
       { usd: 100, credits: 21_100, discountPercentYearly: 25 }
     ]
-    // No modelValue → the model default ($700) matches no stop, so selectedIndex
-    // falls back to defaultStopIndex (here index 1 → $100).
     renderSlider({ stops, defaultStopIndex: 1 })
     await flush()
 
     const thumb = screen.getByRole('slider')
-    expect(thumb).toHaveAttribute('aria-valuemax', '1') // 2 stops → max index 1
-    expect(thumb).toHaveAttribute('aria-valuenow', '1') // default index honored
+    expect(thumb).toHaveAttribute('aria-valuemax', '1')
+    expect(thumb).toHaveAttribute('aria-valuenow', '1')
 
-    // index 1 → $100 at 25% yearly → $75 discounted, struck $100, save $25
     expect(screen.getByTestId('credit-slider-price')).toHaveTextContent('$75')
     expect(
       screen.getByTestId('credit-slider-original-price')
@@ -255,7 +252,6 @@ describe('CreditSlider', () => {
       'Save 25% ($25)'
     )
 
-    // Only the prop's labels render — none of the DES-197 defaults.
     const labels = within(screen.getByTestId('credit-slider-stops'))
     expect(labels.getByText('10.6K')).toBeInTheDocument()
     expect(labels.getByText('21.1K')).toBeInTheDocument()

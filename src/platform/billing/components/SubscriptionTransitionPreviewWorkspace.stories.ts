@@ -9,15 +9,6 @@ import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPrev
 
 type PreviewPlanInfo = PreviewSubscribeResponse['new_plan']
 
-/**
- * The reactivation-disclosure banner on the single-plan change preview: a
- * cancelled-but-not-lapsed subscription resumes silently on any plan change,
- * so the banner discloses that plus the exact charge (and, above the current
- * plan's monthly total, a consent checkbox gating the confirm button). The
- * banner reads `subscription`/`isInitialized` from `useBillingContext`, not
- * from `previewData`, so each story drives it through the Storybook stub
- * (`setBillingContextMock`) rather than props.
- */
 const meta: Meta<typeof SubscriptionTransitionPreviewWorkspace> = {
   title: 'Components/SubscriptionTransitionPreviewWorkspace',
   component: SubscriptionTransitionPreviewWorkspace,
@@ -36,8 +27,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const TODAY = '2026-08-01T00:00:00Z'
-// The date the pre-existing cancellation was set to lapse; still active until
-// then, which is what makes a plan change on this subscription a reactivation.
 const CANCEL_DATE = '2026-08-25T00:00:00Z'
 const NEXT_MONTHLY_RENEWAL = '2026-09-01T00:00:00Z'
 const NEXT_ANNUAL_RENEWAL = '2027-08-01T00:00:00Z'
@@ -102,18 +91,12 @@ function story(
   return {
     args: { previewData },
     beforeEach() {
-      // Dates render through both a local Intl formatter and vue-i18n's n(),
-      // so pin the locale rather than inherit the developer's.
       i18n.global.locale.value = 'en'
       setBillingContextMock({ subscription })
     }
   }
 }
 
-/**
- * Ordinary upgrade, subscription not cancelled — the reactivation banner
- * must not leak into a normal plan change.
- */
 export const NotCancelled: Story = story(
   {
     allowed: true,
@@ -130,10 +113,6 @@ export const NotCancelled: Story = story(
   notCancelledSubscription
 )
 
-/**
- * Cancelled, immediate upgrade — exact-cents charge ($54.54), guarding the
- * regression where this path rounded the charge shown to the user.
- */
 export const ReactivatingUpgrade: Story = story(
   {
     allowed: true,
@@ -150,10 +129,6 @@ export const ReactivatingUpgrade: Story = story(
   cancelledSubscription('CREATOR')
 )
 
-/**
- * Cancelled, scheduled downgrade — $0 today. The most important state: no
- * money moves, so the copy alone must make the reactivation unmissable.
- */
 export const ReactivatingDowngrade: Story = story(
   {
     allowed: true,
@@ -170,7 +145,6 @@ export const ReactivatingDowngrade: Story = story(
   cancelledSubscription('PRO')
 )
 
-/** Cancelled, monthly-to-annual — the full year is billed today. */
 export const ReactivatingMonthlyToAnnual: Story = story(
   {
     allowed: true,
@@ -187,10 +161,6 @@ export const ReactivatingMonthlyToAnnual: Story = story(
   cancelledSubscription('CREATOR')
 )
 
-/**
- * Cancelled, annual-to-monthly — the other cadence direction, which used to
- * wrongly show the annual copy and now has its own wording.
- */
 export const ReactivatingAnnualToMonthly: Story = story(
   {
     allowed: true,
@@ -207,10 +177,6 @@ export const ReactivatingAnnualToMonthly: Story = story(
   cancelledSubscription('CREATOR', 'ANNUAL')
 )
 
-/**
- * Cancelled, charge above the current plan's monthly total — the consent
- * checkbox renders and the confirm button stays disabled until it's ticked.
- */
 export const ReactivatingAboveThreshold: Story = story(
   {
     allowed: true,

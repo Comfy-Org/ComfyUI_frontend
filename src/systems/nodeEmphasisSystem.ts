@@ -20,19 +20,11 @@ const referencedNodeIds = computed(() => {
   return ids
 })
 
-/**
- * Emphasizes the node `source` names, without selecting it, for as long as
- * the calling scope lives. The caller stays the owner of the reference.
- */
 export function useNodeEmphasisSource(source: () => NodeId | undefined): void {
   referenceSources.add(source)
   onScopeDispose(() => referenceSources.delete(source))
 }
 
-/**
- * Whether a node of the graph `scope` is drawn emphasized: selected there,
- * or named by an emphasis source.
- */
 export function isNodeEmphasized(
   scope: GraphScope | undefined,
   nodeId: NodeId
@@ -44,16 +36,11 @@ export function isNodeEmphasized(
 }
 
 function isCanvasNodeEmphasized(node: LGraphNode): boolean {
-  // A node outside any graph keeps its own selection flag.
   return node.graph
     ? isNodeEmphasized(graphScopeOf(node.graph), node.id)
     : node.selected
 }
 
-/**
- * Installs {@link isNodeEmphasized} as the legacy canvas's emphasis query
- * and redraws that canvas when the referenced nodes change.
- */
 export function useNodeEmphasis(): void {
   const canvasStore = useCanvasStore()
   onScopeDispose(registerNodeEmphasisQuery(isCanvasNodeEmphasized))

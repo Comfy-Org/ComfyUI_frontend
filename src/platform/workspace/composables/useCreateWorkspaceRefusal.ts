@@ -10,7 +10,6 @@ const REFUSAL_KEYS = {
   unknown: 'workspaceSwitcher.cannotCreateWorkspace'
 } as const
 
-/** The notice shown in place of creating a workspace, or null when creation is allowed. */
 export function useCreateWorkspaceRefusal() {
   const { t } = useI18n()
   const { createWorkspaceRefusal, maxOwnedWorkspaces } = storeToRefs(

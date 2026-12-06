@@ -15,15 +15,6 @@ type DecodedStop = DecodedStops['stops'][number]
 type FeatureItem = NonNullable<Plan['feature_items']>[number]
 type StopPrice = TeamCreditStops['stops'][number]['monthly']
 
-/**
- * The generated zod schema coerces every int64 in the catalog to `bigint` —
- * prices, credits, seat caps, the credit-stop ladder — while the generated
- * type the pricing surfaces read them through says `number`. Each is read
- * back as a number when a number holds it exactly; one that does not fails
- * the whole projection, so a catalog is never published with a rounded price.
- * Nothing is filtered, ranked or priced here.
- */
-/** An absent grant stays absent; one a number cannot hold exactly fails the plan. */
 function projectCredits(
   raw: DecodedPlan['credits']
 ): Pick<Plan, 'credits'> | undefined {
@@ -137,10 +128,6 @@ function projectAll<T, U>(
   return projected
 }
 
-/**
- * The SDK's decoded catalog in the shape the host's plan state holds, or
- * undefined when a value in it cannot be held exactly.
- */
 export function projectBillingPlans(
   data: BillingPlansData
 ): BillingPlansResponse | undefined {

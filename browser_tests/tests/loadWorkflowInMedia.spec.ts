@@ -33,16 +33,10 @@ test.describe(
       'workflow_prompt_parameters.png',
       'workflow_itxt.png',
       'workflow.webm',
-      // Skipped due to 3d widget unstable visual result.
-      // 3d widget shows grid after fully loaded.
-      // 'workflow.glb',
       'workflow.mp4',
       'workflow.mov',
       'workflow.m4v',
       'workflow.svg'
-      // TODO: Re-enable after fixing test asset to use core nodes only
-      // Currently opens missing nodes dialog which is outside scope of AVIF loading functionality
-      // 'workflow.avif'
     ]
     const filesWithUpload = new Set(['no_workflow.webp'])
 

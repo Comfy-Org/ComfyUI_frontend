@@ -80,7 +80,6 @@ describe('ExecutableNodeDTO Creation', () => {
     expect(dto.inputs[1].type).toBe('string')
     expect(dto.inputs[1].linkId).toBeNull()
 
-    // Should be a copy, not reference
     expect(dto.inputs).not.toBe(node.inputs)
   })
 
@@ -185,7 +184,6 @@ describe('ExecutableNodeDTO Input Resolution', () => {
 
     const dto = new ExecutableNodeDTO(node, [], new Map(), undefined)
 
-    // Unconnected input should return undefined
     const resolved = dto.resolveInput(0)
     expect(resolved).toBeUndefined()
   })
@@ -197,7 +195,6 @@ describe('ExecutableNodeDTO Input Resolution', () => {
 
     const dto = new ExecutableNodeDTO(node, [], new Map(), undefined)
 
-    // Should throw SlotIndexError for non-existent input
     expect(() => dto.resolveInput(0)).toThrow('No input found for flattened id')
   })
 
@@ -208,11 +205,9 @@ describe('ExecutableNodeDTO Input Resolution', () => {
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Get the inner node and create DTO
     const innerNode = subgraph.nodes[0]
     const dto = new ExecutableNodeDTO(innerNode, ['1'], new Map(), subgraphNode)
 
-    // Should return undefined for unconnected input
     const resolved = dto.resolveInput(0)
     expect(resolved).toBeUndefined()
   })
@@ -227,7 +222,6 @@ describe('ExecutableNodeDTO Output Resolution', () => {
 
     const dto = new ExecutableNodeDTO(node, [], new Map(), undefined)
 
-    // resolveOutput requires type and visited parameters
     const resolved = dto.resolveOutput(0, 'string', new Set())
 
     expect(resolved).toBeDefined()
@@ -243,7 +237,6 @@ describe('ExecutableNodeDTO Output Resolution', () => {
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Get the inner node and create DTO
     const innerNode = subgraph.nodes[0]
     const dto = new ExecutableNodeDTO(innerNode, ['1'], new Map(), subgraphNode)
 
@@ -259,8 +252,6 @@ describe('ExecutableNodeDTO Output Resolution', () => {
 
     const dto = new ExecutableNodeDTO(node, [], new Map(), undefined)
 
-    // For regular nodes, resolveOutput returns the node itself even if no outputs
-    // This tests the current implementation behavior
     const resolved = dto.resolveOutput(0, 'string', new Set())
     expect(resolved).toBeDefined()
     expect(resolved?.node).toBe(dto)
@@ -291,7 +282,6 @@ describe('Muted node output resolution', () => {
 
     subgraphNode.mode = LGraphEventMode.NEVER
 
-    // Empty map simulates executionUtil skipping getInnerNodes() for muted nodes
     const nodesByExecutionId = new Map()
     const dto = new ExecutableNodeDTO(
       subgraphNode,
@@ -657,23 +647,20 @@ describe('ExecutableNodeDTO Memory Efficiency', () => {
 
     const dto = new ExecutableNodeDTO(node, ['1'], new Map(), undefined)
 
-    // DTO should be lightweight - only essential properties
-    expect(dto.node).toBe(node) // Reference, not copy
-    expect(dto.subgraphNodePath).toEqual(['1']) // Reference to path
-    expect(dto.inputs).toHaveLength(2) // Copied input data only
+    expect(dto.node).toBe(node)
+    expect(dto.subgraphNodePath).toEqual(['1'])
+    expect(dto.inputs).toHaveLength(2)
 
-    // Should not duplicate heavy node data
     // oxlint-disable-next-line no-prototype-builtins
-    expect(dto.hasOwnProperty('outputs')).toBe(false) // Outputs not copied
+    expect(dto.hasOwnProperty('outputs')).toBe(false)
     // oxlint-disable-next-line no-prototype-builtins
-    expect(dto.hasOwnProperty('widgets')).toBe(false) // Widgets not copied
+    expect(dto.hasOwnProperty('widgets')).toBe(false)
   })
 
   it('should drop local references without explicit disposal', () => {
     const graph = new LGraph()
     const nodes: ExecutableNodeDTO[] = []
 
-    // Create DTOs
     for (let i = 0; i < 100; i++) {
       const node = new LGraphNode(`Node ${i}`)
       node.id = toNodeId(i)
@@ -684,11 +671,8 @@ describe('ExecutableNodeDTO Memory Efficiency', () => {
 
     expect(nodes).toHaveLength(100)
 
-    // Clear references
     nodes.length = 0
 
-    // DTOs should be eligible for garbage collection
-    // (No explicit disposal needed - they're lightweight wrappers)
     expect(nodes).toHaveLength(0)
   })
 
@@ -699,12 +683,10 @@ describe('ExecutableNodeDTO Memory Efficiency', () => {
 
     const dto = new ExecutableNodeDTO(innerNode, ['1'], new Map(), subgraphNode)
 
-    // Should hold necessary references
     expect(dto.node).toBe(innerNode)
     expect(dto.subgraphNode).toBe(subgraphNode)
     expect(dto.graph).toBe(innerNode.graph)
 
-    // Should not hold heavy references that prevent GC
     // oxlint-disable-next-line no-prototype-builtins
     expect(dto.hasOwnProperty('parentGraph')).toBe(false)
     // oxlint-disable-next-line no-prototype-builtins
@@ -726,9 +708,6 @@ describe('ExecutableNodeDTO Integration', () => {
   })
 
   it('should handle nested subgraph flattening', () => {
-    // FIXME: Complex nested structure requires proper parent graph setup
-    // This test needs investigation of how resolveSubgraphIdPath works
-    // Skip for now - will implement in edge cases test file
     const nested = createNestedSubgraphs({
       depth: 2,
       nodesPerLevel: 1
@@ -758,12 +737,10 @@ describe('ExecutableNodeDTO Integration', () => {
       undefined
     )
 
-    // DTO should provide access to original node properties
     expect(Number(dto.node.id)).toBe(123)
     expect(dto.node.inputs).toHaveLength(1)
     expect(dto.node.properties.value).toBe(42)
 
-    // But DTO ID should be path-based
     expect(dto.id).toBe('parent:123')
   })
 
@@ -781,10 +758,9 @@ describe('ExecutableNodeDTO Integration', () => {
       subgraphNode
     )
 
-    // DTO provides execution context
-    expect(dto.id).toBe('99:55') // Path-based execution ID
-    expect(Number(dto.node.id)).toBe(55) // Original node ID preserved
-    expect(Number(dto.subgraphNode?.id)).toBe(99) // Subgraph context
+    expect(dto.id).toBe('99:55')
+    expect(Number(dto.node.id)).toBe(55)
+    expect(Number(dto.subgraphNode?.id)).toBe(99)
   })
 })
 
@@ -797,8 +773,6 @@ describe('ExecutableNodeDTO Scale Testing', () => {
       const node = new LGraphNode(`Node ${i}`)
       node.id = toNodeId(i)
       node.addInput('in', 'number')
-      // Bulk add, as LGraph.configure does: recomputing execution order per
-      // node is O(n^2) and unrelated to the id generation under test.
       graph.add(node, { skipComputeOrder: true })
 
       const dto = new ExecutableNodeDTO(node, ['parent'], new Map(), undefined)
@@ -817,7 +791,6 @@ describe('ExecutableNodeDTO Scale Testing', () => {
     node.id = toNodeId(999)
     graph.add(node)
 
-    // Test deterministic path generation behavior
     const testCases = [
       { depth: 1, expectedId: '1:999' },
       { depth: 3, expectedId: '1:2:3:999' },

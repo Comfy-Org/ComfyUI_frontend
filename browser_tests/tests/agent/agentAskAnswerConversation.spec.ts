@@ -41,8 +41,6 @@ const askTurnOptions: AskTurnOptions = {
 const terminalFailures = [
   {
     status: 403,
-    // The REST client deduplicates the session report for a 403. The refusal
-    // copy and retired question below verify the Ask handler itself ran.
     report: 'agent_api_auth_rejected',
     notice: enMessages.agent.runApproval.answerFailed,
     cardText: enMessages.agent.askUser.retired
@@ -153,8 +151,6 @@ test.describe(
               .toContainEqual(
                 expect.objectContaining({ error_class: 'ask_answer_failed' })
               )
-            // The handler settles the Ask synchronously after reporting. Let
-            // Vue render that update before checking the away conversation.
             await nextFrame(page)
             await expect(overlay).toBeHidden()
           })

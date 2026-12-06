@@ -1,8 +1,3 @@
-/**
- * The full-page terminals, each reached the way a customer reaches it: their
- * own Pay, a revisit after the money settled, a bank capture that is still
- * settling, a refusal, a stale plan link and a checkout that could not load.
- */
 import type { BillingOpChargeBreakdown } from '@comfyorg/ingest-types'
 import type { Locator, Page } from '@playwright/test'
 
@@ -81,7 +76,6 @@ test('a Pay that goes through names the plan and the workspace, and Close goes b
   expect(back.searchParams.get('billing_ref')).toBe('op_subscribe')
 })
 
-/** What the real Cloud answers once this plan is active: no longer pending, and not for sale again. */
 function settleOnServer(cloud: MockCloud) {
   cloud.scenario.status = {
     ...cloud.scenario.status,
@@ -157,7 +151,6 @@ test('a reload after its own Pay went through renders Already completed on every
   expect(subscribeRequests(cloud)).toHaveLength(1)
 })
 
-/** How the real preview route refuses a link: a 400 with its own code and sentence. */
 function refuseQuote(cloud: MockCloud, message: string) {
   cloud.reply('POST', '/billing/preview-subscribe', () => ({
     status: 400,
@@ -632,7 +625,6 @@ test('643-14654: a change already scheduled is named from the server, and withou
   ).toBeVisible()
 })
 
-/** The element's text as the browser laid it out, one entry per rendered line. */
 function renderedLines(locator: Locator): Promise<string[]> {
   return locator.evaluate((element) => {
     const lines: { top: number; text: string }[] = []

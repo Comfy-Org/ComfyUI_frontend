@@ -18,12 +18,6 @@ class LabelledWidgetNode extends LGraphNode {
   }
 }
 
-/**
- * `configure` adopts the payload's graph id (`_configureBase`), while `clear`
- * only drops store entries keyed by the id the graph held *before* configure.
- * Anything the graph-id-keyed stores still hold for the incoming id therefore
- * outlives the reload and is re-adopted instead of being read from the payload.
- */
 describe('LGraph.configure clears graph-scoped stores for the incoming id', () => {
   beforeEach(() => {
     LiteGraph.registerNodeType('test/LabelledWidget', LabelledWidgetNode)

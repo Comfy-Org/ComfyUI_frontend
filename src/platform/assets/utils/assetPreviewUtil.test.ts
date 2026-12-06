@@ -243,7 +243,6 @@ describe('findServerPreviewUrl', () => {
   })
 
   it('falls back to asset id when preview_id is null but set', async () => {
-    // Edge case: asset has preview_id explicitly null, no preview_url
     mockFetchEmpty()
     mockFetchEmpty()
 

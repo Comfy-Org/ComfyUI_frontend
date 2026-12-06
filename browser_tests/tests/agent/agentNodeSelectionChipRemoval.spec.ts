@@ -6,7 +6,6 @@ test.describe(
   'Agent node selection chip removal',
   { tag: ['@cloud', '@canvas', '@node', '@screenshot'] },
   () => {
-    // Source: https://linear.app/comfyorg/issue/PM-1227
     test.use({ objectInfo: 'server' })
 
     test('clears the canvas highlight when its reference chip is removed from the composer', async ({

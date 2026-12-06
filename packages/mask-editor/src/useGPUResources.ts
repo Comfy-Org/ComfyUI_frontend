@@ -22,21 +22,18 @@ import { buildStrokePoints, clampDirtyRect } from './gpuUtils'
 export function useGPUResources() {
   const store = useMaskEditorStore()
 
-  // GPU state — plain variables, not reactive, as Vue doesn't need to track them
   let maskTexture: GPUTexture | null = null
   let rgbTexture: GPUTexture | null = null
   let device: GPUDevice | null = null
   let renderer: GPUBrushRenderer | null = null
   let previewContext: GPUCanvasContext | null = null
 
-  // Readback buffers
   let readbackStorageMask: GPUBuffer | null = null
   let readbackStorageRgb: GPUBuffer | null = null
   let readbackStagingMask: GPUBuffer | null = null
   let readbackStagingRgb: GPUBuffer | null = null
   let currentBufferSize = 0
 
-  // Reactive state shared with useBrushDrawing
   const previewCanvas = ref<HTMLCanvasElement | null>(null)
   const isSavingHistory = ref(false)
   const dirtyRect = ref<DirtyRect>(resetDirtyRect())
@@ -44,8 +41,6 @@ export function useGPUResources() {
   const hasRenderer = ref(false)
 
   const isRecreatingTextures = ref(false)
-
-  // ── Watchers ────────────────────────────────────────────────────────────────
 
   watch(
     () => store.clearTrigger,
@@ -147,13 +142,10 @@ export function useGPUResources() {
     previewContext = null
     previewCanvas.value = null
     dirtyRect.value = resetDirtyRect()
-    // Device is managed by TGPU root; do not destroy it here
     // c8 ignore stop
   })
 
-  // ── Helpers ─────────────────────────────────────────────────────────────────
-
-  /* c8 ignore start — requires a live GPUDevice */
+  /* c8 ignore start */
   function createTexture(
     gpuDevice: GPUDevice,
     width: number,
@@ -204,8 +196,6 @@ export function useGPUResources() {
   }
   /* c8 ignore stop */
 
-  // ── Internal functions ───────────────────────────────────────────────────────
-
   async function initTypeGPU(): Promise<void> {
     if (store.tgpuRoot) {
       /* c8 ignore start */
@@ -214,7 +204,7 @@ export function useGPUResources() {
       /* c8 ignore stop */
     }
     try {
-      /* c8 ignore start — requires functional WebGPU hardware */
+      /* c8 ignore start */
       const root = await tgpu.init()
       store.tgpuRoot = root
       device = root.device
@@ -238,7 +228,7 @@ export function useGPUResources() {
     )
       return
 
-    /* c8 ignore start — requires live GPU device and textures */
+    /* c8 ignore start */
     const w = store.maskCanvas.width
     const h = store.maskCanvas.height
 
@@ -262,8 +252,6 @@ export function useGPUResources() {
     /* c8 ignore stop */
   }
 
-  // ── Public API ───────────────────────────────────────────────────────────────
-
   async function initGPUResources(): Promise<void> {
     await initTypeGPU()
 
@@ -284,7 +272,7 @@ export function useGPUResources() {
     const w = store.maskCanvas.width
     const h = store.maskCanvas.height
 
-    /* c8 ignore start — requires functional WebGPU hardware */
+    /* c8 ignore start */
     try {
       console.warn(`🎨 Initializing GPU resources for ${w}x${h} canvas`)
       maskTexture = createTexture(device, w, h)
@@ -307,7 +295,7 @@ export function useGPUResources() {
 
   function initPreviewCanvas(canvas: HTMLCanvasElement): void {
     if (!device) return
-    /* c8 ignore start — requires live GPUDevice and WebGPU canvas context */
+    /* c8 ignore start */
     const ctx = canvas.getContext('webgpu')
     if (!ctx) return
     ctx.configure({
@@ -323,7 +311,7 @@ export function useGPUResources() {
 
   function clearGPU(): void {
     if (!device || !maskTexture || !rgbTexture || !store.maskCanvas) return
-    /* c8 ignore start — requires live GPUDevice and textures */
+    /* c8 ignore start */
     const w = store.maskCanvas.width
     const h = store.maskCanvas.height
     const zeros = new Uint8Array(w * h * 4)
@@ -362,15 +350,13 @@ export function useGPUResources() {
     previewContext = null
     previewCanvas.value = null
     dirtyRect.value = resetDirtyRect()
-    /* c8 ignore next — tgpuRoot only exists after successful GPU init */
+    /* c8 ignore next */
     if (store.tgpuRoot) {
       store.tgpuRoot.destroy()
       store.tgpuRoot = null
     }
     device = null
   }
-
-  // ── Wrappers called by useBrushDrawing ──────────────────────────────────────
 
   function prepareStroke(): void {
     if (!renderer || !store.maskCanvas) return
@@ -386,7 +372,7 @@ export function useGPUResources() {
 
   function compositeStroke(isRgb: boolean, isErasing: boolean): void {
     if (!renderer || !maskTexture || !rgbTexture || !store.maskCanvas) return
-    /* c8 ignore start — requires live renderer */
+    /* c8 ignore start */
     const targetTex = isRgb ? rgbTexture : maskTexture
     const { size, hardness, opacity, type } = store.brushSettings
     const effectiveSize = getEffectiveBrushSize(size, hardness)
@@ -423,7 +409,7 @@ export function useGPUResources() {
     )
       throw new Error('GPU resources not ready')
 
-    /* c8 ignore start — requires live GPU device, textures and renderer */
+    /* c8 ignore start */
     const width = store.maskCanvas.width
     const height = store.maskCanvas.height
 
@@ -477,7 +463,7 @@ export function useGPUResources() {
   function gpuRender(points: Point[], skipResampling = false): void {
     if (!renderer || !maskTexture || !rgbTexture) return
 
-    /* c8 ignore start — requires live renderer */
+    /* c8 ignore start */
     const isRgb = store.activeLayer === 'rgb'
     const color = resolveColor(isRgb)
     const stepPercentage =
@@ -537,7 +523,7 @@ export function useGPUResources() {
   async function gpuDrawPoint(point: Point, opacity = 1): Promise<void> {
     if (!renderer) return
 
-    /* c8 ignore start — requires live renderer */
+    /* c8 ignore start */
     const width = store.maskCanvas!.width
     const height = store.maskCanvas!.height
     const { size, hardness } = store.brushSettings
@@ -590,9 +576,7 @@ export function useGPUResources() {
     /* c8 ignore stop */
   }
 
-  // ── Private helpers ─────────────────────────────────────────────────────────
-
-  /* c8 ignore start — only reachable after successful GPU init */
+  /* c8 ignore start */
   function resolveColor(isRgb: boolean): [number, number, number] {
     if (isRgb) {
       const c = parseToRgb(store.rgbColor)
@@ -604,20 +588,16 @@ export function useGPUResources() {
   /* c8 ignore stop */
 
   return {
-    // Lifecycle — spread into useBrushDrawing's public return
     initGPUResources,
     initPreviewCanvas,
     clearGPU,
     destroy,
-    // Rendering — called internally by useBrushDrawing
     gpuRender,
     gpuDrawPoint,
     copyGpuToCanvas,
-    // Renderer wrappers — called internally by useBrushDrawing
     prepareStroke,
     clearPreview,
     compositeStroke,
-    // Shared reactive state
     hasRenderer,
     previewCanvas,
     isSavingHistory,

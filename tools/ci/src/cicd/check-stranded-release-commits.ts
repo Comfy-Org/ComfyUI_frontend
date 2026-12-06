@@ -1,17 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * Fails when a release line has fix commits that never reached users.
- *
- * `v1.47.10` was tagged 19h before the dropdown-stacking fix was backported onto
- * `core/1.47`. The backport merged, everyone treated it as done, and ComfyUI
- * 0.29.0 then pinned the older tag — so the fix sat on the branch for a week
- * while five separate users reported the bug it had already fixed. Merged onto a
- * release branch is not the same as shipped, and nothing asserted the difference.
- *
- * Only lines that users actually consume are checked: the minor ComfyUI pins and
- * the newest minor published to PyPI. Every other release branch has stranded
- * commits by design (dead lines, unreleased work) and would be pure noise.
- */
 import { execFileSync } from 'child_process'
 import { appendFileSync } from 'fs'
 import { isMainModule } from '../isMainModule'
@@ -40,15 +27,11 @@ export interface LineInput {
   latestTag: string
   publishedVersion: string | null
   commits: Commit[]
-  /** Tag whose GitHub release triggered this run, if any; empty on the daily cron. */
   justPublishedTag?: string | null
 }
 
-// Conventional `fix:` / `fix(scope):`, plus a bare `Fix ...` / `Fixes ...` lead —
-// #14116 stranded as "Fix migration of ..." and a colon-only pattern misses it.
 const FIX_SUBJECT = /\bfix(\([^)]*\))?!?:|(?:^|\]\s*)fix(?:es|ed)?\s+\S/i
 
-/** `1.47.10` → `1.47`. Null unless the input is a full X.Y.Z. */
 export function minorLineOf(version: string): string | null {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version.trim())
   return match ? `${match[1]}.${match[2]}` : null
@@ -122,12 +105,6 @@ export function evaluateLine(input: LineInput): {
   }
 }
 
-// execFileSync, never execSync: git ref names legitimately permit `;`, `$()`,
-// backticks and `|`, so a tag name reaching a shell is arbitrary code execution.
-/**
- * A published fix that ComfyUI does not pin has still reached nobody. Only
- * same-line lag is a defect: stable intentionally trails the newest minor.
- */
 export function evaluatePin({
   pinned,
   newestOnPinnedLine
@@ -145,14 +122,6 @@ export function evaluatePin({
   }
 }
 
-/**
- * Whether a version bump already landed on the branch without being tagged.
- *
- * The release is then already in flight and needs recovering, not restarting:
- * dispatching again resolves the *next* patch and burns a version per run. On
- * 2026-08-10 core/1.48 sat at 1.48.8 with v1.48.7 as its newest tag, because
- * draft_release 403'd, and the check cut a pointless 1.48.9.
- */
 export function hasPendingBump({
   branchVersion,
   latestTag
@@ -163,11 +132,6 @@ export function hasPendingBump({
   return branchVersion !== latestTag.replace(/^v/, '')
 }
 
-/**
- * Whether to ask CI to cut a patch. Fails closed: if either the tag or the
- * branch version is unreadable we cannot prove a bump is not already pending,
- * and dispatching on that unproven assumption is what burned 1.48.8 and 1.48.9.
- */
 export function shouldRequestDispatch({
   latestTag,
   branchVersion
@@ -196,7 +160,6 @@ export function parsePinnedVersion(requirements: string): string | null {
   return match ? match[1] : null
 }
 
-/** Newest X.Y.Z on PyPI, ignoring pre-release formats. */
 export function newestStableVersion(versions: string[]): string | null {
   const stable = versions
     .filter((v) => /^\d+\.\d+\.\d+$/.test(v))
@@ -278,9 +241,6 @@ async function main(): Promise<void> {
       continue
     }
 
-    // The newest version published for *this* line. Comparing the tag against
-    // ComfyUI's pin instead would pass silently when a tag was never published,
-    // which is the release failure this check exists to catch.
     const minor = branch.replace('core/', '')
     const publishedOnLine = newestStableVersion(
       Object.keys(pypi.releases).filter((v) => minorLineOf(v) === minor)
@@ -314,9 +274,6 @@ async function main(): Promise<void> {
     console.error(`[${label}] ${finding.message}`)
   }
 
-  // Emit the line that needs a patch so CI can cut it, rather than relying on
-  // somebody reading a Slack message. Only the ComfyUI-pinned line: that is the
-  // one users install from.
   const strandedPinnedLine = allFindings.find(
     (f) => f.kind === 'stranded-commits' && f.severity === 'failure'
   )

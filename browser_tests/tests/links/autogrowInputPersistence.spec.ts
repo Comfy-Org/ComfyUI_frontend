@@ -39,19 +39,12 @@ test.describe(
     test('grown slots and their links survive a serialize round-trip', async ({
       comfyPage
     }) => {
-      // Read the starting state instead of restating it. The workflow is shared
-      // with the subgraph-unpack tests and has already gained a link once; a
-      // spec that hard-codes its contents fails the next time that happens, and
-      // the failure reads as a product regression rather than a stale
-      // expectation.
       const before = await readAutogrowInputGroup(
         comfyPage,
         AUTOGROW_REFERENCE_NODE_ID,
         REFERENCE_IMAGES_PREFIX
       )
 
-      // The invariant under test, stated as one: autogrow keeps exactly one
-      // empty slot after the connected ones.
       expect(before.connections.length).toBeGreaterThan(0)
       expect(before.slotNames).toHaveLength(before.connections.length + 1)
 
@@ -90,8 +83,6 @@ test.describe(
       const serialized = await comfyPage.workflow.getExportedWorkflow()
       await comfyPage.workflow.loadGraphData(serialized)
 
-      // The point of the test: the grown slot and its link are still there
-      // after a round trip, and the group still ends in exactly one empty slot.
       const after = await readAutogrowInputGroup(
         comfyPage,
         AUTOGROW_REFERENCE_NODE_ID,

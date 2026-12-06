@@ -8,7 +8,6 @@ const repoRoot = path.resolve(
   '../..'
 )
 
-/** Paths tracked by git that match the pathspecs and still exist, relative to the repository root. */
 export function trackedFiles(...pathspecs: string[]): string[] {
   return execFileSync('git', ['ls-files', '-z', '--', ...pathspecs], {
     cwd: repoRoot,
@@ -18,7 +17,6 @@ export function trackedFiles(...pathspecs: string[]): string[] {
     .filter((file) => file && existsSync(path.join(repoRoot, file)))
 }
 
-/** Reads a tracked file by its repository-relative path. */
 export function readTracked(relativePath: string): string {
   return readFileSync(path.join(repoRoot, relativePath), 'utf8')
 }

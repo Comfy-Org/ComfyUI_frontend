@@ -4,17 +4,6 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 export const RENAMED_LABEL = 'Renamed Widget Label'
 const WIDGET_NAME = 'text'
 
-/**
- * Apply a renamed label to the first CLIPTextEncode `text` widget and return the
- * node id.
- *
- * Writes the display `label` plus the backing `input.label` (matched by widget
- * name) directly — the channel the label persists through — because the
- * regression (#13861) is in persistence, not the rename UI. A normal-node input
- * carries no `widgetId`, so the fixed `renameWidget` now mirrors the label onto
- * `input.label` via a name-based lookup; this helper reproduces that same effect
- * so the serialize/configure round-trip is genuinely exercised.
- */
 export function renameFirstTextWidget(comfyPage: ComfyPage): Promise<NodeId> {
   return comfyPage.page.evaluate(
     ({ widgetName, label }) => {

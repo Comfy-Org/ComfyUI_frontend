@@ -15,19 +15,11 @@ import {
 } from '@e2e/fixtures/utils/workspaceMocks'
 
 interface CloudBootOptions {
-  /** Remote-config payload for `/api/features` (enables the flags under test). */
   features: RemoteConfig
-  /** Body for `/api/settings` (defaults to `{}`). */
   settings?: unknown
-  /** Exact deterministic definitions, or `'server'` to opt into the backend catalog. */
   objectInfo?: 'server' | Record<string, ComfyNodeDef>
 }
 
-/**
- * Stub the endpoints every cloud boot path mocks the same way. Callers layer
- * their own workspace, billing or flow routes on top; Playwright matches the
- * most recently registered handler first, so those overrides still win.
- */
 export async function mockCloudBootRoutes(
   page: Page,
   { features, settings = {}, objectInfo }: CloudBootOptions
@@ -65,11 +57,6 @@ export async function mockCloudBootRoutes(
   await page.route('**/releases**', (r) => r.fulfill(jsonRoute([])))
 }
 
-/**
- * Stub the core endpoints the cloud app hits on boot so a raw `page` reaches the
- * working app without falling through to the OSS devtools backend. Specs layer
- * their own feature- or flow-specific routes on top.
- */
 export async function mockCloudBoot(page: Page, options: CloudBootOptions) {
   await mockCloudBootRoutes(page, options)
   await page.route('**/api/user', (r) =>
@@ -78,22 +65,12 @@ export async function mockCloudBoot(page: Page, options: CloudBootOptions) {
   await mockWorkspace(page, workspace('personal', 'owner'), [])
 }
 
-/**
- * Pre-selects the multi-user server profile so the post-auth root guard lands
- * on the app instead of `/user-select`. Both the signed-in `bootCloud` and the
- * signed-out onboarding fixtures need it once a spec authenticates.
- */
 export async function preselectCloudUser(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('Comfy.userId', 'test-user-e2e')
   })
 }
 
-/**
- * Mock Firebase auth and pre-select the e2e user so the cloud app boots
- * signed-in. The signed-in email (`CLOUD_SELF_EMAIL`) is what the
- * original-owner gate matches against the members self-row.
- */
 export async function bootCloud(page: Page) {
   const auth = new CloudAuthHelper(page)
   await auth.mockAuth()

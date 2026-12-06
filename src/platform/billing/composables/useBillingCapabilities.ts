@@ -51,16 +51,9 @@ type CapabilityReadState =
       refreshAt: number
     }
 
-// A remaining lifetime below the floor means the client clock disagrees with
-// the server's, so it cannot pace the refetch and the fixed interval is used
-// instead; clamping it would only slow the loop. The ceiling bounds the
-// opposite skew, where a lagging clock reads expires_at as far in the future.
 const MIN_REFRESH_DELAY_MS = 5_000
 const MAX_REFRESH_DELAY_MS = 60 * 60 * 1000
 const FALLBACK_REFRESH_DELAY_MS = 60_000
-// An outage fails every visible session at once, so a flat retry interval would
-// keep them retrying in lockstep. Consecutive failures double up to this
-// ceiling, and each delay is jittered to spread the sessions apart.
 const MAX_RETRY_DELAY_MS = 5 * 60 * 1000
 
 interface ActiveCapabilityRequest {
@@ -71,12 +64,6 @@ interface ActiveCapabilityRequest {
   promise: Promise<void>
 }
 
-/**
- * The read itself, on whichever rail the tab is on. A revalidation already
- * knows the snapshot is stale — a mutation or the expiry timer said so — so it
- * bypasses the SDK's cache; the first read for a scope takes what the SDK
- * already holds, which is what the shared top-up flow read.
- */
 function readCapabilitiesResponse(
   signal: AbortSignal,
   revalidating: boolean
@@ -336,7 +323,6 @@ function useBillingCapabilitiesInternal() {
     return state.status === 'unavailable' ? state.retryAt : null
   }
 
-  /** Requires `readFailures` to already count this failure. */
   function unavailableState(
     authUid: string,
     workspaceId: string
@@ -353,8 +339,6 @@ function useBillingCapabilitiesInternal() {
     }
   }
 
-  // NaN from an unparseable timestamp fails the comparison and lands on the
-  // fixed interval.
   function nextRefreshAt(response: BillingCapabilitiesRead): number {
     const now = Date.now()
     const remaining = Date.parse(response.expires_at) - now
@@ -364,10 +348,6 @@ function useBillingCapabilitiesInternal() {
     return now + FALLBACK_REFRESH_DELAY_MS
   }
 
-  // `capabilities` is a computed, and wall-clock time is not a reactive
-  // dependency, so expiry has to be pushed rather than read lazily. The timer
-  // runs only while the document is visible: staleness is unobservable in a
-  // hidden tab, and returning to the tab is itself a visibility transition.
   function scheduleRefresh(): void {
     clearRefreshTimer()
     const refreshAt = scheduledRefreshAt(readState.value)
@@ -393,11 +373,6 @@ function useBillingCapabilitiesInternal() {
   })
 
   const stopRevisionListener = onCapabilityRevision((revision) => {
-    // A read already in flight may have loaded its data before this mutation
-    // committed, and the revision it returns cannot rule that out: the server
-    // mints that number when it serializes the response, not when it read. So
-    // the read is refetched once it settles - the dedupe below would otherwise
-    // hand back the very request that missed the mutation.
     if (activeRequest) invalidatedRequestId = activeRequest.requestId
     const state = readState.value
     if (state.status !== 'resolved' || state.response.revision === revision) {
@@ -413,7 +388,6 @@ function useBillingCapabilitiesInternal() {
     stopRevisionListener()
   })
 
-  /** Cancels the in-flight read and its timer, leaving the snapshot in place. */
   function cancelActiveRead(): void {
     clearRefreshTimer()
     latestRequestId++
@@ -442,10 +416,6 @@ function useBillingCapabilitiesInternal() {
       return activeRequest.promise
     }
 
-    // Refetching the same scope revalidates in the background, keeping the
-    // prior read - a resolved snapshot or the unavailable fallback - readable
-    // so its affordances do not blink out once per refresh. A scope change
-    // makes it wrong, not stale, so it resets.
     const currentState = readState.value
     const revalidating =
       (currentState.status === 'resolved' ||
@@ -486,9 +456,6 @@ function useBillingCapabilitiesInternal() {
         ) {
           return
         }
-        // The SDK's scope moved on under the read while the stores' did not:
-        // a switch mid-flight. It retries on the outage timer, unreported,
-        // because the next read answers for whichever scope settles.
         if (response === undefined) {
           readFailures++
           readState.value = priorSnapshot
@@ -544,9 +511,6 @@ function useBillingCapabilitiesInternal() {
         const sessionLapsed =
           error instanceof WorkspaceApiError && error.status === 401
         if (!denied) trackCapabilityReadFailed()
-        // A transient failure keeps the last good snapshot - stale, not wrong -
-        // and retries. A denial is the server answering about this actor, so it
-        // replaces the snapshot even mid-revalidation.
         const firstFailure = readFailures === 0
         if (!denied) readFailures++
         if (priorSnapshot && !denied) {
@@ -565,8 +529,6 @@ function useBillingCapabilitiesInternal() {
           !recoveryEnabledAtStart &&
           lapseRecoveryEnabled() &&
           webSession.state.phase === 'signed_in'
-        // A sustained outage retries on a timer, so reporting every attempt
-        // would emit one warning a minute for as long as the tab is open.
         if (!denied && !firstFailure) return
         reportError(error, {
           surface: 'workspace',
@@ -586,9 +548,6 @@ function useBillingCapabilitiesInternal() {
         signal?.removeEventListener('abort', abortRequest)
         if (activeRequest?.requestId === requestId) {
           activeRequest = null
-          // Deferred to here so the refetch is not deduped onto the request
-          // it replaces. It cannot loop: this one is issued after the revision
-          // that marked it, so only a further mutation can mark it in turn.
           if (refetchAfterSettle && !disposed) void fetchCapabilities()
         }
       }

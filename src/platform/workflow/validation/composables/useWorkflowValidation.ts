@@ -18,9 +18,7 @@ export function useWorkflowValidation() {
   ) {
     const { silent = false } = options
 
-    // Collect all logs in an array
     const logs: string[] = []
-    // Then validate and fix links if schema validation passed
     const linkValidation = fixBadLinks(graphData as ISerialisedGraph, {
       fix: true,
       silent,
@@ -37,7 +35,6 @@ export function useWorkflowValidation() {
       })
     }
 
-    // If links were fixed, notify the user
     if (linkValidation.fixed) {
       if (!silent) {
         toast.success(t('toastMessages.workflowLinksFixedTitle'), {
@@ -52,9 +49,6 @@ export function useWorkflowValidation() {
     return linkValidation.graph
   }
 
-  /**
-   * Validates a workflow, including link validation and schema validation
-   */
   async function validateWorkflow(
     graphData: ComfyWorkflowJSON,
     options: {
@@ -65,15 +59,11 @@ export function useWorkflowValidation() {
 
     let validatedData: ComfyWorkflowJSON | null = null
 
-    // First do schema validation
-    const validatedGraphData = await validateComfyWorkflow(
-      graphData,
-      /* onError=*/ (err) => {
-        if (!silent) {
-          toast.warning(err)
-        }
+    const validatedGraphData = await validateComfyWorkflow(graphData, (err) => {
+      if (!silent) {
+        toast.warning(err)
       }
-    )
+    })
 
     if (validatedGraphData) {
       try {
@@ -81,7 +71,6 @@ export function useWorkflowValidation() {
           silent
         }) as ComfyWorkflowJSON
       } catch (err) {
-        // Link fixer itself is throwing an error
         console.error(err)
       }
     }

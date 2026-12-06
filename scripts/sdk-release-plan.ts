@@ -4,8 +4,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gt, inc } from 'semver'
 
-// account-core keeps ingest-types external, so a schema change ships through
-// the ingest-types release alone.
 const SDK_PACKAGES = ['account-core', 'account-ui', 'billing-contract'] as const
 const INGEST_ZOD = 'packages/ingest-types/src/zod.gen.ts'
 const INGEST_IMPORT =
@@ -42,13 +40,11 @@ interface PlanOptions {
   releaseRef?: string
 }
 
-// A reviewer may raise a version on the open release PR; a refresh keeps it.
 export function releaseVersion(
   name: Package,
   current: string,
   open?: string
 ): string {
-  // ADR-RELEASES-PACKAGES-0033 holds the hand-written packages on 1.0.0-alpha.N.
   const next =
     name === 'ingest-types'
       ? inc(current, 'patch')
@@ -57,7 +53,6 @@ export function releaseVersion(
   return open && gt(open, next) ? open : next
 }
 
-// A type `Foo` stands for its schema `zFoo`.
 export function referencedSchemas(sources: readonly string[]): Set<string> {
   const names = new Set<string>()
   for (const source of sources) {
@@ -167,7 +162,6 @@ function versionCommit(
   return commit
 }
 
-// A bump whose publish failed is not a release; undefined means never published.
 function releasedCommit(
   root: string,
   name: Package,
@@ -299,8 +293,6 @@ export function planRelease({
   publishedVersions = npmVersions,
   releaseRef
 }: PlanOptions = {}): ReleaseReason[] {
-  // Its publish is still running, so npm lacking the version is not a failure
-  // yet. A failed publish is planned again on the next push.
   if (isReleaseMerge(root)) return []
   const plan: ReleaseReason[] = []
   const released = (name: Package) =>

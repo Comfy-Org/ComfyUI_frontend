@@ -263,7 +263,6 @@ export function validateCuratedCloudOverlay(
   return overlay
 }
 
-// yaml pack ids and snapshot dirnames agree only up to case and separators.
 function joinKeyOf(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
@@ -299,10 +298,6 @@ function snapshotPacksOf(snapshot: ObjectInfoSnapshot): Map<string, string[]> {
   return nodesByPack
 }
 
-// One boot-registered extension name per pack, read off the JS Cloud actually
-// serves at /extensions/. One sentinel, not the full set: the assert only has
-// to prove the pack's JS loaded, and a conditionally-registered extra would
-// red a healthy run.
 export type CloudExtensionSentinels = Partial<Record<string, string[]>>
 
 export function validateCloudExtensionSentinels(
@@ -327,9 +322,6 @@ export function validateCloudExtensionSentinels(
   return sidecar
 }
 
-// Per-pack auto-run calibration (nodes that cannot execute on pure defaults
-// against the cloud backend), carried as a sidecar so regeneration preserves
-// it. Calibrated from gate-run failure details, not authored by hand.
 export type CloudCannotRunAlone = Partial<Record<string, string[]>>
 
 export function validateCloudCannotRunAlone(
@@ -393,7 +385,6 @@ export function buildCloudManifest(
       unmatched.push(pack.name)
       continue
     }
-    // Assumes 'vanish' semantics - flip with CLOUD_DISABLED_SEMANTICS (cloudExclusions.ts).
     const disabled = new Set(Object.keys(pack.node_labels ?? {}))
     const enabled = (nodesByPack.get(dirname) ?? [])
       .filter((node) => !disabled.has(node))
@@ -403,10 +394,6 @@ export function buildCloudManifest(
         `pack ${dirname}: every snapshot node is label-disabled - nothing left to expect`
       )
     const curated = overlay[dirname]
-    // The default two sentinels are alphabetical, so a run-tier pack's load
-    // tier can end up asserting nodes its curated workflow never opens. The
-    // overlay may name the workflow's own nodes instead; they must still be
-    // nodes this env registers.
     const offEnabled = (curated?.expectedNodes ?? []).filter(
       (node) => !enabled.includes(node)
     )
@@ -441,10 +428,6 @@ export function buildCloudManifest(
         : {})
     })
   }
-  // A yaml pack with no snapshot nodes gets recorded, not thrown on: it would
-  // otherwise block every other pack's row. The snapshot cannot say WHY it is
-  // empty (the pack registers nothing, or the dirname rule broke), so the list
-  // ships in the manifest for review instead of being silently dropped.
   if (unmatched.length > packs.length)
     throw new Error(
       `${unmatched.length} yaml packs have no /object_info pack to join but only ` +

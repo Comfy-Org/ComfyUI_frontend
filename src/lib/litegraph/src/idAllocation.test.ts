@@ -50,7 +50,6 @@ describe('idAllocation', () => {
     const id = BigInt(mintNodeId(state, 'crdt-disjoint', new Set()))
 
     expect(state.lastNodeId).toBe(5)
-    // Bit 40 clear (never the agent's `2**40 | random52` range), bit 41 set.
     expect((id >> 40n) & 1n).toBe(0n)
     expect((id >> 41n) & 1n).toBe(1n)
   })
@@ -315,10 +314,6 @@ describe('idAllocation', () => {
 
   describe('matchesReservedBitConvention', () => {
     it('does not throw, and reports no match, for a fractional numeral that coerces to a value carrying neither reserved bit', () => {
-      // `AGENT_RESERVED_BIT << 2n` (bit 42) carries neither the agent's bit
-      // 40 nor this app's disjoint-floor bit 41, so a truthful integer at
-      // this value would fail the convention too — the point here is only
-      // that a fractional string never reaches the bit check at all.
       const violatingFloor = AGENT_RESERVED_BIT << 2n
       const id = toNodeId(`${violatingFloor.toString()}.0001`)
 

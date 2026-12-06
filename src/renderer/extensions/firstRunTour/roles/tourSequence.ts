@@ -9,7 +9,6 @@ export type TourStep =
   | { kind: 'run' }
   | { kind: 'result'; nodeId: NodeId; mediaKind: TourMediaKind }
 
-/** A role that did not resolve omits its step; Run targets the toolbar, not the graph. */
 export function sequenceBuilder({
   source,
   promptHost,

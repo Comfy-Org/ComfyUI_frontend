@@ -5,11 +5,6 @@ import * as Y from 'yjs'
 
 import { DocChangeCollector } from '@/workbench/extensions/agent/crdt/docChangeCollector'
 
-/**
- * A follower document that received the minted `workflow` as its catch-up
- * frame, with a collector that observed every entry arrive. `collector.take()`
- * therefore holds what the applier sees when a fresh follower catches up.
- */
 export function followedDoc(workflow: WorkflowJSON, catalog: WidgetCatalog) {
   const host = mint(workflow, catalog)
   const doc = new Y.Doc()

@@ -118,11 +118,6 @@ export type PollableOperationStatus =
   | BillingOpStatusResponse['status']
   | 'timeout'
 
-// A client-side `timeout` is this tab giving up, not the server finishing: an
-// operation awaiting bank authentication stays pending for hours. Dropping the
-// pointer there is the defect. `reconciliation_needed` does belong here — the
-// contract calls it terminal for polling, and the store stops and resolves on
-// it, so retaining the pointer would re-poll a settled operation every reload.
 const CLEARS_PENDING_POINTER: Record<PollableOperationStatus, boolean> = {
   pending: false,
   timeout: false,

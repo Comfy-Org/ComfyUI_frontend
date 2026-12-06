@@ -118,19 +118,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   })
 
-  /**
-   * History of tab activations. Most recent at the end.
-   * Tracks the order in which tabs were activated to support "go to previous" behavior.
-   * Lazily cleaned on access.
-   */
   const tabActivationHistory = ref<string[]>([])
   const MAX_HISTORY_SIZE = 32
 
-  /**
-   * Detach the workflow from the store. lightweight helper function.
-   * @param workflow The workflow to detach.
-   * @returns The index of the workflow in the openWorkflowPaths array, or -1 if the workflow was not open.
-   */
   const detachWorkflow = (workflow: ComfyWorkflow) => {
     delete workflowLookup.value[workflow.path]
     const index = openWorkflowPaths.value.indexOf(workflow.path)
@@ -142,11 +132,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return index
   }
 
-  /**
-   * Attach the workflow to the store. lightweight helper function.
-   * @param workflow The workflow to attach.
-   * @param openIndex The index to open the workflow at.
-   */
   const attachWorkflow = (workflow: ComfyWorkflow, openIndex: number = -1) => {
     workflowLookup.value[workflow.path] = workflow
 
@@ -155,15 +140,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  /**
-   * The active workflow currently being edited.
-   */
   const activeWorkflow = ref<LoadedComfyWorkflow | null>(null)
   const isActive = (workflow: ComfyWorkflow) =>
     activeWorkflow.value?.path === workflow.path
-  /**
-   * All workflows.
-   */
   const workflowLookup = ref<Record<string, ComfyWorkflow>>({})
   const workflows = computed<ComfyWorkflow[]>(() =>
     Object.values(workflowLookup.value)
@@ -171,10 +150,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const getWorkflowByPath = (path: string): ComfyWorkflow | null =>
     workflowLookup.value[path] ?? null
 
-  /**
-   * The paths of the open workflows. It is setup as a ref to allow user
-   * to reorder the workflows opened.
-   */
   const openWorkflowPaths = ref<string[]>([])
   const openWorkflowPathSet = computed(() => new Set(openWorkflowPaths.value))
   const openWorkflows = computed(() =>
@@ -191,17 +166,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const isOpen = (workflow: ComfyWorkflow) =>
     openWorkflowPathSet.value.has(workflow.path)
 
-  /**
-   * Add paths to the list of open workflow paths without loading the files
-   * or changing the active workflow.
-   *
-   * @param paths - The workflows to open, specified as:
-   *   - `left`: Workflows to be added to the left.
-   *   - `right`: Workflows to be added to the right.
-   *
-   * Invalid paths (non-strings or paths not found in `workflowLookup.value`)
-   * will be ignored. Duplicate paths are automatically removed.
-   */
   const openWorkflowsInBackground = (paths: {
     left?: string[]
     right?: string[]
@@ -221,10 +185,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     ).filter(isValidPath)
   }
 
-  /**
-   * Set the workflow as the active workflow.
-   * @param workflow The workflow to open.
-   */
   const openWorkflow = async (
     workflow: ComfyWorkflow
   ): Promise<LoadedComfyWorkflow> => {
@@ -303,9 +263,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return workflow
   }
 
-  /**
-   * Helper to create a new temporary workflow
-   */
   const createNewWorkflow = (
     path: string,
     workflowData?: ComfyWorkflowJSON
@@ -327,16 +284,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return workflow
   }
 
-  /**
-   * Create a temporary workflow, attempting to reuse an existing workflow if conditions match
-   */
   const createTemporary = (path?: string, workflowData?: ComfyWorkflowJSON) => {
     const fullPath = getUnconflictedPath(
       ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json')
     )
 
-    // Try to reuse an existing loaded workflow with the same filename
-    // that is not stored in the workflows directory
     if (path && workflowData) {
       const existingWorkflow = workflows.value.find(
         (w) => w.fullFilename === path
@@ -363,9 +315,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return createNewWorkflow(fullPath, workflowData)
   }
 
-  /**
-   * Create a new temporary workflow without attempting to reuse existing workflows
-   */
   const createNewTemporary = (
     path?: string,
     workflowData?: ComfyWorkflowJSON
@@ -397,11 +346,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  /**
-   * Get the workflow at the given index shift from the active workflow.
-   * @param shift The shift to the next workflow. Positive for next, negative for previous.
-   * @returns The next workflow or null if the shift is out of bounds.
-   */
   const openedWorkflowIndexShift = (shift: number): ComfyWorkflow | null => {
     const index = openWorkflows.value.findIndex(
       (workflow) => workflow.path === activeWorkflow.value?.path
@@ -416,35 +360,25 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return null
   }
 
-  /**
-   * Get the most recently active workflow from history (excluding current).
-   * Lazily cleans invalid paths from history.
-   * @returns The most recent valid workflow or null if none found.
-   */
   const getMostRecentWorkflow = (): ComfyWorkflow | null => {
     const currentPath = activeWorkflow.value?.path
     const validPaths: string[] = []
 
-    // Scan backwards through history
     for (let i = tabActivationHistory.value.length - 1; i >= 0; i--) {
       const path = tabActivationHistory.value[i]
 
-      // Skip current workflow
       if (path === currentPath) continue
 
-      // Check if workflow is still open
       if (openWorkflowPathSet.value.has(path)) {
         validPaths.unshift(path)
         const workflow = getWorkflowByPath(path)
         {
-          // Lazy cleanup: keep only valid paths
           tabActivationHistory.value = validPaths
           return workflow
         }
       }
     }
 
-    // Cleanup: no valid workflows found, clear history
     tabActivationHistory.value = []
     return null
   }
@@ -501,8 +435,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
           existingWorkflow.unload()
         },
-        /* exclude */ (workflow) => workflow.isTemporary,
-        /* beforeDelete */ (workflow, path) => {
+        (workflow) => workflow.isTemporary,
+        (workflow, path) => {
           if (isActive(workflow)) return false
           openWorkflowPaths.value = openWorkflowPaths.value.filter(
             (openPath) => openPath !== path
@@ -550,7 +484,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     workflows.value.filter((workflow) => workflow.isModified)
   )
 
-  /** A filesystem operation is currently in progress (e.g. save, rename, delete) */
   const isBusy = ref<boolean>(false)
   const workflowRenamed = createEventHook<ComfyWorkflow>()
   const userActivation = createEventHook<ComfyWorkflow>()
@@ -637,10 +570,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  /**
-   * Save a workflow, loading it first unless it is active.
-   * @param workflow The workflow to save.
-   */
   const saveWorkflow = async (
     workflow: ComfyWorkflow,
     options: { overwrite?: boolean } = {}
@@ -649,8 +578,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     try {
       if (!workflow.isLoaded && !isActive(workflow)) await workflow.load()
       await workflow.save(options)
-      // Synchronously detach and re-attach to force refresh the tree objects
-      // without an async gap that would cause the tab to disappear.
       const openIndex = detachWorkflow(workflow)
       attachWorkflow(workflow, openIndex)
     } finally {
@@ -663,13 +590,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     tabsRestored.value = true
   }
 
-  /** @see WorkflowStore.isSubgraphActive */
   const isSubgraphActive = ref(false)
 
-  /** @see WorkflowStore.activeSubgraph */
   const activeSubgraph = shallowRef<Raw<Subgraph>>()
 
-  /** @see WorkflowStore.updateActiveGraph */
   const updateActiveGraph = () => {
     const canvas = useApp().canvasOrUndefined
     if (!canvas) return
@@ -701,11 +625,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return childSubgraphs ? [subgraph, ...childSubgraphs] : undefined
   }
 
-  //FIXME: use existing util function
   const executionIdToCurrentId = (id: string): string | undefined => {
     const subgraph = activeSubgraph.value
 
-    // Short-circuit: ID belongs to the parent workflow / no active subgraph
     if (!id.includes(':')) {
       return !subgraph ? id : undefined
     } else if (!subgraph) {
@@ -727,12 +649,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   watch(activeWorkflow, updateActiveGraph)
 
-  /**
-   * Convert a node ID to a NodeLocatorId
-   * @param nodeId The local node ID
-   * @param subgraph The subgraph containing the node (defaults to active subgraph)
-   * @returns The NodeLocatorId
-   */
   const nodeIdToNodeLocatorId = (
     nodeId: NodeId,
     subgraph?: Subgraph
@@ -744,32 +660,15 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
     return createNodeLocatorId(targetSubgraph.id, nodeId)
   }
-  /**
-   * Convert a node to a NodeLocatorId
-   * Does not assume the node resides in  the active graph
-   * @param The actual node instance
-   * @returns The NodeLocatorId (for root graph nodes, returns the node ID as-is)
-   */
   const nodeToNodeLocatorId = (node: LGraphNode): NodeLocatorId => {
     if (isSubgraph(node.graph))
       return createNodeLocatorId(node.graph.id, node.id)
     return createNodeLocatorId(null, node.id)
   }
 
-  /**
-   * Extract the node ID from a NodeLocatorId
-   * @param locatorId The NodeLocatorId
-   * @returns The local node ID
-   */
   const nodeLocatorIdToNodeId = (locatorId: NodeLocatorId): NodeId | null =>
     parseNodeLocatorId(locatorId)?.localNodeId ?? null
 
-  /**
-   * Convert a NodeLocatorId to an execution ID for a specific context
-   * @param locatorId The NodeLocatorId
-   * @param targetSubgraph The subgraph context (defaults to active subgraph)
-   * @returns The execution ID or null if the node is not accessible from the target context
-   */
   const nodeLocatorIdToNodeExecutionId = (
     locatorId: NodeLocatorId,
     targetSubgraph?: Subgraph
@@ -779,12 +678,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
     const { subgraphUuid, localNodeId } = parsed
 
-    // If no subgraph UUID, this is a root graph node
     if (!subgraphUuid) {
       return createLeafNodeExecutionId(localNodeId)
     }
 
-    // Find the path from root to the subgraph with this UUID
     const findSubgraphPath = (
       graph: LGraph | Subgraph,
       targetUuid: string,
@@ -810,7 +707,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const path = findSubgraphPath(useApp().rootGraph, subgraphUuid)
     if (!path) return null
 
-    // If we have a target subgraph, check if the path goes through it
     if (
       targetSubgraph &&
       !path.some((_, idx) => {

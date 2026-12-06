@@ -53,7 +53,6 @@ export function boundsToEdges({
   return { left: x, top: y, right: x + width, bottom: y + height }
 }
 
-/** Clamps each edge independently, preserving zero-area results. */
 export function clipRectToBounds(
   rect: ReadOnlyRectEdges,
   bounds: ReadOnlyRectEdges
@@ -75,7 +74,6 @@ export function rectArea({
   return (right - left) * (bottom - top)
 }
 
-/** Returns only intersections with positive width and height. */
 export function intersectRects(
   a: ReadOnlyRectEdges,
   b: ReadOnlyRectEdges
@@ -84,7 +82,6 @@ export function intersectRects(
   if (rect.left < rect.right && rect.top < rect.bottom) return rect
 }
 
-/** Returns disjoint pieces of the rectangle outside the cover. */
 export function subtractRect(
   rect: RectEdges,
   cover: ReadOnlyRectEdges

@@ -131,7 +131,6 @@ export class ComfyPopup extends EventTarget {
 
     const thisRect = this.element.getBoundingClientRect()
     if (thisRect.height < 30) {
-      // Move up instead
       this.element.style.setProperty('--top', 'unset')
       this.element.style.setProperty('--bottom', rect.height + 5 + 'px')
       this.element.style.setProperty('--limit', rect.height + 5 + 'px')

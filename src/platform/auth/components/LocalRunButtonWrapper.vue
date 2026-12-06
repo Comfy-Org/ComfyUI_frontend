@@ -32,8 +32,6 @@ const { gate, partnerNodes } = usePartnerNodesRunGate()
 const { showApiNodesSignInDialog } = useAuthDialogs()
 const root = useTemplateRef<HTMLElement>('root')
 
-// Signing in swaps the focused gated button for the queue button, which would
-// otherwise drop keyboard focus to <body>.
 watch(gate, async () => {
   const hadFocus = root.value?.contains(document.activeElement)
   if (!hadFocus) return

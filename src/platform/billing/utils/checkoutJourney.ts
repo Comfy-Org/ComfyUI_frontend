@@ -15,15 +15,6 @@ import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { paymentIntentSourceForJourneyEntry } from '@/platform/billing/utils/paymentIntentSource'
 
-/**
- * One lifecycle owner for a checkout journey's frozen entry context and
- * durable resume metadata, shared by the subscription and top-up rails and
- * by both rollout arms. The journey identity and its server-assigned arm are
- * captured once at entry and preserved across reload; a later flag refresh
- * changes observed behaviour but never the frozen assignment. See
- * ADR-AUTH-BILLING-0014 for the rail-neutral attempt context this extends.
- */
-
 const CHECKOUT_JOURNEY_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const CHECKOUT_JOURNEY_STORAGE_KEY = 'comfy.checkout.journey'
 const EMBEDDED_CHECKOUT_FLAG_KEY = 'embedded_checked_enabled'
@@ -72,17 +63,6 @@ function isMappedPaymentIntentSource(
   return Object.hasOwn(PAYMENT_INTENT_ENTRY_SOURCES, value)
 }
 
-/**
- * Entry source for a journey opened with `paymentIntentSource`.
- *
- * Takes a `string` rather than a `PaymentIntentSource` because this function
- * owns the runtime hardening: its callers read the value from a Vue prop and a
- * composable argument, neither of which TypeScript enforces at runtime. Own-key
- * narrowing is what makes that safe — a bare lookup would resolve an inherited
- * `Object.prototype` member (`'constructor'`, `'toString'`) truthy, so
- * `?? fallback` would not fire and a non-`CheckoutEntrySource` value would
- * reach the record, storage and every downstream phase.
- */
 export function resolveEntrySource(
   paymentIntentSource: string | undefined,
   fallback: CheckoutEntrySource
@@ -100,15 +80,7 @@ export interface CheckoutJourneyRecord {
   workspace_id: string
   entry_flow: CheckoutEntryFlow
   entry_source: CheckoutEntrySource
-  /**
-   * The source the customer entered from, as the one source list names it.
-   * Absent on a record written before it was kept, or opened with no source.
-   */
   payment_intent_source?: PaymentIntentSource
-  /**
-   * Stable key for the intended purchase within the flow (e.g. tier:cycle).
-   * A change of intent starts a new journey rather than resuming.
-   */
   intent?: string
   assignment_status: CheckoutAssignmentStatus
   assigned_arm?: CheckoutJourneyArm
@@ -130,9 +102,7 @@ export interface StartCheckoutJourneyInput extends CheckoutJourneyIdentity {
   entrySource: CheckoutEntrySource
   paymentIntentSource?: PaymentIntentSource
   assignment: CheckoutAssignment
-  /** Stable key for the intended purchase (e.g. tier:cycle); a change starts a new journey. */
   intent?: string
-  /** Checkout UI the user actually sees, so a frozen arm can be reconciled against real experience. */
   uiMode?: CheckoutUiMode
 }
 
@@ -140,21 +110,10 @@ export type ResolveCheckoutJourneyResult =
   | {
       status: 'active'
       record: CheckoutJourneyRecord
-      /** True when an in-flight journey was recovered rather than newly created. */
       resumed: boolean
     }
-  /**
-   * Another rail owns the single journey slot with an operation still in
-   * flight. This rail gets no journey at all rather than a foreign one: its
-   * phases would otherwise be emitted under the other rail's `entry_flow`.
-   */
   | { status: 'blocked' }
 
-/**
- * Freeze the rollout arm from the server feature response used at entry. An
- * absent flag is `unavailable`, never a fabricated `control`, so an unknown
- * assignment cannot masquerade as a resolved control arm downstream.
- */
 export function resolveCheckoutAssignment(
   serverFeatures: Record<string, unknown>
 ): CheckoutAssignment {
@@ -236,12 +195,6 @@ function journeyMatchesIdentity(
   )
 }
 
-/**
- * Recover an in-flight journey for the same actor, workspace, and purchase
- * intent, or begin a new one. A changed actor/workspace or a different entry
- * flow never inherits the previous context: the stale record is discarded and
- * a fresh journey created.
- */
 export function resolveCheckoutJourney(
   input: StartCheckoutJourneyInput
 ): ResolveCheckoutJourneyResult {
@@ -272,10 +225,6 @@ export function getActiveCheckoutJourney(): CheckoutJourneyRecord | null {
   return loadCheckoutJourney()
 }
 
-/**
- * The source of the journey bound to `billingOpId`, for an operation event
- * emitted by a tab that did not start it (a poll recovered after reload).
- */
 export function getCheckoutJourneyPaymentIntentSource(
   billingOpId: string
 ): PaymentIntentSource | undefined {
@@ -295,9 +244,6 @@ export function bindOperationToCheckoutJourney(
     return null
   }
 
-  // A journey binds to exactly one operation. If it is already bound (e.g. a
-  // concurrent rail's operation is in flight), refuse to rebind so the first
-  // operation keeps ownership of the terminal clear.
   if (existing.billing_op_id !== undefined) {
     return existing.billing_op_id === billingOpId ? existing : null
   }
@@ -325,26 +271,12 @@ export function createJourneyId(): string {
     return crypto.randomUUID()
   }
 
-  // Monotonic suffix so journeys created within the same millisecond stay
-  // distinct when randomUUID is unavailable.
   fallbackJourneyIdCounter += 1
   return `journey-${Date.now()}-${fallbackJourneyIdCounter}`
 }
 
-/**
- * Session-scoped mirror so the journey stays consistent even when
- * `sessionStorage` is unavailable (private mode, quota, disabled). Reload
- * resilience still requires storage, but within a session the active journey
- * never silently vanishes and `entered` is not re-emitted.
- */
 let inMemoryJourney: CheckoutJourneyRecord | null = null
 
-/**
- * Set when a write to persistent storage failed, leaving a record there that no
- * longer reflects this session. Rehydrating it would resurrect a journey the
- * session already cleared, so persisted reads are suppressed until a write
- * succeeds.
- */
 let persistedJourneyIsStale = false
 
 function saveCheckoutJourney(record: CheckoutJourneyRecord): void {
@@ -357,9 +289,6 @@ function saveCheckoutJourney(record: CheckoutJourneyRecord): void {
 }
 
 function loadCheckoutJourney(): CheckoutJourneyRecord | null {
-  // The mirror is the source of truth within a session: it holds the latest
-  // write even when persistence failed, so a stale persisted record can never
-  // shadow it. Persisted storage is only consulted to rehydrate after reload.
   const record = inMemoryJourney ?? readPersistedJourney()
   if (!record) {
     return null
@@ -415,10 +344,6 @@ function readIdentity(
 ): PersistedJourneyIdentity | null {
   const { journey_id, entered_at, started_at_ms, actor_uid, workspace_id } =
     candidate
-  // A non-finite started_at_ms would make every expiry comparison false, so an
-  // immortal journey could be persisted by hand; an unparseable entered_at
-  // would reach telemetry as the journey's declared UTC entry time; a
-  // journey_id the billing contract refuses would stop the hosted handoff.
   return typeof journey_id === 'string' &&
     isContractIdentifier(journey_id) &&
     typeof entered_at === 'string' &&
@@ -436,11 +361,6 @@ type PersistedAssignment = Pick<
   'assignment_status' | 'assigned_arm'
 >
 
-/**
- * Enforce the assignment invariant on persisted records: resolved must carry an
- * arm, unavailable must not. A contradictory record is rejected rather than
- * replayed as a fabricated assignment.
- */
 function readAssignment(
   candidate: Record<string, unknown>
 ): PersistedAssignment | null {

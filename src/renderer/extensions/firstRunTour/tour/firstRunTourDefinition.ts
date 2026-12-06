@@ -20,13 +20,8 @@ import type { TourStep } from '@/renderer/extensions/firstRunTour/roles/tourSequ
 import { frameNode } from './cameraFraming'
 import { canvasNodeTarget } from './canvasCoachTarget'
 
-/** How far the run has got, which is all the Run step's copy has to report. */
 export type RunState = 'idle' | 'generating' | 'succeeded' | 'failed'
 
-/**
- * What the workflow does. The Upload and Prompt steps mean something different
- * in each, so it selects their copy.
- */
 type TourShape = 't2i' | 'i2v' | 'image-edit' | 'other'
 
 const COACH_ID: Record<TourStep['kind'], CoachId> = {
@@ -36,10 +31,8 @@ const COACH_ID: Record<TourStep['kind'], CoachId> = {
   result: FIRST_RUN_COACH_IDS.sink
 }
 
-/** Undoes the last registration; the tour holds one target set at a time. */
 let releaseRegistered = () => {}
 
-/** Drops the canvas targets a finished tour registered. */
 export function releaseFirstRunTargets() {
   releaseRegistered()
   releaseRegistered = () => {}
@@ -78,10 +71,6 @@ interface StepContext {
   runState: Readonly<Ref<RunState>>
 }
 
-/**
- * A step's variant is part of its name, so the engine resolves the copy from
- * `onboardingCoachmarks.firstRun.<name>` without knowing what a template is.
- */
 function toCoachStep(
   step: TourStep,
   index: number,
@@ -105,7 +94,6 @@ function toCoachStep(
       frameNode(step.nodeId, signal, { glide: index > 0 })
   }
 
-  // The run outlives the step that starts it, so Result is where it reports.
   if (step.kind === 'result')
     return {
       ...framed,
@@ -119,12 +107,6 @@ function toCoachStep(
   return { ...framed, name: `${step.kind}.${shape}` }
 }
 
-/**
- * Builds the first-run tour for a template, or for whatever is on the canvas
- * when no template id came with it. A graph the roles cannot be read off
- * leaves nothing worth guiding anyone through — "click Run" alone is not a
- * tour — so it yields no steps and the engine reports that it did not start.
- */
 export async function firstRunTourSteps(
   templateId: string | undefined,
   runState: Readonly<Ref<RunState>>

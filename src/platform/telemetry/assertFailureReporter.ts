@@ -5,12 +5,6 @@ const REPORTABLE_OCCURRENCE_COUNTS = new Set([1, 10, 100, 1000])
 
 const occurrenceCounts = new Map<string, number>()
 
-/**
- * Send an assertion failure to diagnostic error reporting.
- *
- * Invariants can fire from render loops, so only coarse recurrence thresholds
- * are reported and the number of distinct messages is capped per session.
- */
 export function reportAssertFailure(
   message: string,
   context?: Record<string, unknown>

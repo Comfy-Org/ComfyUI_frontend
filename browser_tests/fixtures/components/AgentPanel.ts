@@ -286,18 +286,7 @@ export class AgentPanel {
       .toBe(true)
   }
 
-  /**
-   * The composer attachment carrying `name`.
-   *
-   * `name` is a filename and may legitimately contain a quote or backslash, so
-   * it is escaped for the double-quoted CSS string rather than interpolated
-   * raw: unescaped, such a name yields an invalid selector or matches the
-   * wrong chip. `CSS.escape` is a DOM API and is not available here.
-   */
   attachmentChip(name: string): Locator {
-    // `/./gsu` visits every code point without putting a control character
-    // literal in the pattern, which keeps both no-control-regex and
-    // no-misused-spread satisfied.
     const escaped = name.replace(/./gsu, (char) => {
       if (char === '"' || char === '\\') return `\\${char}`
       const code = char.codePointAt(0)!
@@ -331,7 +320,6 @@ export class AgentPanel {
     )
   }
 
-  /** Drops a file on the panel without the canvas drag-and-drop harness. */
   async dispatchFileDrop(file: {
     name: string
     type: string
@@ -401,12 +389,10 @@ export class AgentPanel {
     return this.openUntilVisible(this.root, timeout)
   }
 
-  /** Opens the panel until its dock is on screen, whatever the dock draws. */
   async openDock(timeout?: number): Promise<Locator> {
     return this.openUntilVisible(this.dockedPanel, timeout)
   }
 
-  /** Clicks the entry from a known-closed state, for flows the panel never reaches. */
   async openFromClosed(): Promise<void> {
     await expect(this.openButton).toBeVisible()
     if ((await this.openButton.getAttribute('aria-pressed')) === 'true')
@@ -453,13 +439,6 @@ export class AgentPanel {
     await expect(this.root).toHaveCount(0)
   }
 
-  /**
-   * Drags the resize handle until `target` is exactly `width` wide.
-   *
-   * Defaults to the panel root, the element the Agent container queries resolve
-   * against, so a breakpoint test measures what the CSS measures. Pass
-   * `dockedPanel` to size the outer dock the user drags instead.
-   */
   async resizeTo(width: number, target: Locator = this.root): Promise<void> {
     const [panelBox, handleBox] = await Promise.all([
       target.boundingBox(),
@@ -496,13 +475,11 @@ export class AgentPanel {
       .toEqual(expected)
   }
 
-  /** Denies every turn POST with this admission denial for the rest of the test. */
   async rejectEveryTurn({
     status,
     body,
     retryAfterSeconds
   }: AgentAdmissionDenialMock): Promise<void> {
-    // Scoped to POST so the agent fixture's GET handler still serves history.
     await this.page.route('**/api/agent/threads/*/messages', async (route) => {
       if (route.request().method() !== 'POST') {
         return route.fallback()
@@ -528,7 +505,6 @@ export class AgentPanel {
     await expect(this.root).toBeVisible({ timeout: 30_000 })
   }
 
-  /** Clicks the empty bottom-left corner of the prompt area, below any text. */
   async clickBelowFirstPromptLine(): Promise<void> {
     const box = await this.composerPromptArea.boundingBox()
     if (!box) throw new Error('Composer prompt area is not visible')

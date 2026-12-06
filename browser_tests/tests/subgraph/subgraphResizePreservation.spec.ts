@@ -3,27 +3,6 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
-/**
- * Regression coverage for FE-853: promoting/demoting a widget on a subgraph
- * node — or merely opening the right-side properties panel for one — used to
- * collapse the node back to its computed minimum size, discarding whatever
- * size the user had explicitly set.
- */
-
-/**
- * These fixture workflows carry a saved pan/zoom that was not authored
- * against the default 1280x720 Playwright viewport, so nodes can load
- * partially below the fold. Panning the nodes into view keeps resize
- * handles and the subgraph-enter footer button on-screen for subsequent
- * screen-space clicks and drags.
- *
- * This deliberately pans rather than using the app's zoom-to-fit command:
- * these tests compute drag targets and pixel-space size deltas directly
- * from node.pos/node.size, which only line up with on-screen pixels when
- * the canvas scale is 1. Panning leaves scale untouched, so it also avoids
- * the 'Top' menu bar's workflow tab strip, which renders above the canvas
- * and would intercept a click at a fixed coordinate.
- */
 async function fitViewToNodes(comfyPage: ComfyPage): Promise<void> {
   await comfyPage.page.evaluate(() => {
     const canvas = window.app!.canvas
@@ -189,22 +168,11 @@ test.describe(
 
       const nodePos = await outerHost.getPosition()
       const nodeSize = await outerHost.getSize()
-      // Keep the ratio modest: resizeNode scales the existing size (not an
-      // additive delta), and a larger ratio would push the resized node's
-      // bottom edge — and the subgraph-enter footer button below it — off
-      // the bottom of the viewport, since the top-left corner stays fixed
-      // during a resize-from-corner drag.
       await comfyPage.nodeOps.resizeNode(nodePos, nodeSize, 1.4, 1.4)
       const resizedSize = await outerHost.getSize()
       expect(resizedSize.width).toBeGreaterThan(nodeSize.width)
       expect(resizedSize.height).toBeGreaterThan(nodeSize.height)
 
-      // Node 6 ('Sub 1' instance) exposes a 'value_1' widget that is itself a
-      // promotion chain three subgraphs deep (Inner 3 -> Sub 2 -> Sub 1),
-      // which Sub 0 re-promotes onto `outerHost`. The per-row toggle in the
-      // properties panel is disabled for widgets promoted this way, so
-      // demoting has to go through the same context-menu action a user would
-      // use: entering the host and un-promoting from the widget's own node.
       await comfyPage.vueNodes.enterSubgraph(String(outerHost.id))
       const sub1Instance = comfyPage.vueNodes.getNodeLocator('6')
       await comfyPage.subgraph.unpromoteWidget(sub1Instance, 'value_1')

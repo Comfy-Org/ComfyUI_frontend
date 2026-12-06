@@ -83,7 +83,7 @@ describe('ComfyActionbar', () => {
     try {
       await nextTick()
 
-      /* oxlint-disable testing-library/no-node-access -- Teleport target verification requires scoping to the container element */
+      /* oxlint-disable testing-library/no-node-access */
       expect(
         dockedProgressContainer.querySelector(
           '[data-testid="queue-inline-progress"]'
@@ -101,7 +101,7 @@ describe('ComfyActionbar', () => {
     try {
       await nextTick()
 
-      /* oxlint-disable testing-library/no-node-access -- Teleport target verification requires scoping to the container element */
+      /* oxlint-disable testing-library/no-node-access */
       expect(
         dockedProgressContainer.querySelector(
           '[data-testid="queue-inline-progress"]'

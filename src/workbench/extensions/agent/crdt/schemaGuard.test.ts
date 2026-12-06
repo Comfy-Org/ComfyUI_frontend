@@ -8,8 +8,6 @@ import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
 function docAtVersion(version: unknown): Y.Doc {
   const doc = new Y.Doc()
-  // Simulating the HOST side of the wire: a foreign writer sets meta through
-  // the raw Y api, not through this package's typed accessors.
   doc.getMap('meta').set('schema_version', version)
   return doc
 }

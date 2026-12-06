@@ -20,8 +20,6 @@ async function waitForAnimationFrame() {
 async function waitForCanvasNavigation() {
   await nextTick()
 
-  // Double frame waits for LiteGraph's internal canvas cycle. The timeout
-  // keeps focus calls from hanging while the document is backgrounded.
   await waitForAnimationFrame()
   await waitForAnimationFrame()
 }
@@ -52,7 +50,6 @@ export function useFocusNode() {
     })
   }
 
-  /* Locate and focus a node on the canvas by its execution ID. */
   async function focusNode(
     nodeId: string,
     executionIdMap?: Map<string, LGraphNode>

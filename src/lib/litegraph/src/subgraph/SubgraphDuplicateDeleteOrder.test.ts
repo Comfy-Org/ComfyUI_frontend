@@ -247,9 +247,6 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
 
     const original = instantiate(definition, rootGraph, 111)
 
-    // Simulate the clipboard's clone-and-discard: construct a clone (which
-    // runs constructor-time widget resolution while its id is still
-    // UNASSIGNED_NODE_ID), then drop it without ever calling graph.add().
     const clone = original.clone()
     expect(clone).not.toBeNull()
 
@@ -259,8 +256,6 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
       )
     ).toBeUndefined()
 
-    // A later, unrelated instance with the same promoted input name/type
-    // must not inherit anything left behind by the discarded clone.
     const unrelated = instantiate(definition, rootGraph, 555)
 
     expect(promotedValueOf(unrelated)).toBe(555)

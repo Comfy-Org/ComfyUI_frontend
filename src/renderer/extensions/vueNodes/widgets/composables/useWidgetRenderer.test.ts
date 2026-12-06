@@ -19,7 +19,6 @@ const {
 
 describe('widgetRegistry', () => {
   describe('getComponent', () => {
-    // Test number type mappings
     describe('number types', () => {
       it('should map int types to slider widget', () => {
         expect(getComponent('int')).toBe(WidgetInputNumber)
@@ -34,7 +33,6 @@ describe('widgetRegistry', () => {
       })
     })
 
-    // Test text type mappings
     describe('text types', () => {
       it('should map text variations to input text widget', () => {
         expect(getComponent('text')).toBe(WidgetInputText)
@@ -55,7 +53,6 @@ describe('widgetRegistry', () => {
       })
     })
 
-    // Test selection type mappings
     describe('selection types', () => {
       it('should map combo types to select widget', () => {
         expect(getComponent('combo')).toBe(WidgetSelect)
@@ -63,7 +60,6 @@ describe('widgetRegistry', () => {
       })
     })
 
-    // Test boolean type mappings
     describe('boolean types', () => {
       it('should map boolean types to toggle switch widget', () => {
         expect(getComponent('toggle')).toBe(WidgetToggleSwitch)
@@ -72,7 +68,6 @@ describe('widgetRegistry', () => {
       })
     })
 
-    // Test advanced widget mappings
     describe('advanced widgets', () => {
       it('should map color types to color picker widget', () => {
         expect(getComponent('color')).toBe(WidgetColorPicker)
@@ -85,7 +80,6 @@ describe('widgetRegistry', () => {
       })
     })
 
-    // Test fallback behavior
     describe('fallback behavior', () => {
       it('should return null for unknown types', () => {
         expect(getComponent('unknown')).toBe(null)

@@ -100,10 +100,6 @@ describe('mint workspace targeting', () => {
     h.resolveIdentity.mockResolvedValue(undefined)
     const controller = useSignInController(() => undefined)
 
-    // A later entry link rebinds the tab to B before anybody has signed in,
-    // then the user is restored: `mint()` must read the binding live at that
-    // moment, not whatever it was when the client (or this controller) was
-    // constructed.
     bindEntryWorkspace('ws-b')
     h.user!.value = signedInUser()
 

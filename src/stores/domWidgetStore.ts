@@ -1,6 +1,3 @@
-/**
- * Stores all DOM widgets that are used in the canvas.
- */
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref } from 'vue'
 import type { Raw } from 'vue'
@@ -9,12 +6,10 @@ import type { PositionConfig } from '@comfyorg/shared-frontend-utils/geometry'
 import type { BaseDOMWidget } from '@/types/domWidget'
 
 export interface DomWidgetState extends PositionConfig {
-  // Raw widget instance
   widget: Raw<BaseDOMWidget>
   visible: boolean
   readonly: boolean
   zIndex: number
-  /** If the widget belongs to the current graph/subgraph. */
   active: boolean
 }
 

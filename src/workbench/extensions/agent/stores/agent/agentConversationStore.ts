@@ -223,12 +223,6 @@ function isProvisional(tab: TurnTab): boolean {
   return tab.status === 'unknown' || tab.status === 'guessed'
 }
 
-/**
- * PM-1658: how long an accepted answer waits for its `agent_ask_resolved`
- * frame before the card is retired anyway. Generous, because the frame is the
- * normal release and arrives in milliseconds; it exists only so a lost frame
- * cannot leave the card disabled for the rest of the session.
- */
 const ASK_RESOLUTION_GRACE_MS = 15_000
 
 function isLoadSkillPart(part: AssistantMessage['parts'][number]): boolean {
@@ -599,11 +593,6 @@ export const useAgentConversationStore = defineStore(
     const userTags = ref(new Map<TurnId, string[]>())
     const userWorkflowReferences = ref(new Map<TurnId, WorkflowReference[]>())
     const userSkillReferences = ref(new Map<TurnId, SkillReference>())
-    /**
-     * Skill names in the last loaded history; each load replaces it, and live
-     * turns never add to it. Marks when an opened conversation needs the
-     * saved-skill catalog its references are shown against.
-     */
     const historySkillNames = shallowRef<readonly string[]>([])
     const attachmentNamesByThread = new Map<string, Map<string, string>>()
     const latestWorkflowId = ref<string>()
@@ -612,17 +601,6 @@ export const useAgentConversationStore = defineStore(
     let canvasSyncGate: (workflowId?: string) => CanvasConfirmation = () =>
       'none'
     let canvasSyncOutcomeCount: () => number = () => 0
-    // PM-1575: settled turns (agent_message_done already applied) whose
-    // transport is still holding at least one tool-call part back pending
-    // canvas catch-up. clearActive() drops the `transport` slot the moment a
-    // turn settles, same as it always has, so without this a settled
-    // transport becomes unreachable and notifyCanvasCaughtUp() below can
-    // never deliver the catch-up signal it is waiting for -- the part would
-    // then only ever settle via its own STALE_AFTER_MS fallback. A Set, not
-    // a single slot: a single slot lets turn B's settle overwrite turn A's
-    // entry while A is still holding a part, stranding A the same way. Each
-    // entry prunes itself out the first time notifyCanvasCaughtUp() finds it
-    // has nothing left pending.
     const settledActiveTransports = new Set<AgentEventTransport>()
     const backgroundTurns = shallowReactive(new Map<string, BackgroundTurn>())
     const activeBlankChatId = ref<string>(nextBlankChatId())
@@ -781,21 +759,12 @@ export const useAgentConversationStore = defineStore(
       shownApprovalIds.delete(askId)
     }
 
-    // Approval dedupe/timing belongs to one conversation: a remount of the
-    // same thread keeps it (hydrate alone must not re-arm a shown card), while
-    // leaving the thread drops the abandoned asks with it.
     function forgetAllApprovals(): void {
       approvalShownAtByAsk.clear()
       shownApprovalIds.clear()
     }
 
     function replaceActive(message: AssistantMessage): void {
-      // PM-1575: looked up by id, not the active slot's index. A turn's own
-      // transport keeps emitting after settle -- notifyCanvasCaughtUp() can
-      // still land on it while a tool-call part is held pending canvas
-      // catch-up (see settledActiveTransports below) -- and by then
-      // clearActive() has already released the active slot, even though
-      // the settled message is still sitting in `messages` at its own slot.
       const index = messages.value.findIndex((m) => m.id === message.id)
       if (index >= 0) messages.value[index] = message
     }
@@ -1906,8 +1875,6 @@ export const useAgentConversationStore = defineStore(
         return
       }
       const eventThreadId = event.data.thread_id
-      // agent_active_tab is the one event whose message_id is optional; without
-      // it the thread is the only routing key left.
       if (
         event.type === 'agent_active_tab' &&
         event.data.message_id === undefined
@@ -1915,8 +1882,6 @@ export const useAgentConversationStore = defineStore(
         ingestActiveTabEvent(event, eventThreadId)
         return
       }
-      // Unreachable for `agent_ask`: the schema makes `thread_id` required on
-      // every event except `agent_active_tab`, handled above.
       if (eventThreadId === undefined) return
       ingestBackgroundTurnEvent(event, eventThreadId)
     }
@@ -1930,17 +1895,6 @@ export const useAgentConversationStore = defineStore(
       )
     }
 
-    /**
-     * A dropped `agent_ask` is the one lost frame with no user-visible symptom:
-     * the server parks the turn waiting for an answer, the panel keeps showing
-     * whatever it last had, and nothing errors. The only report we have of this
-     * class reached us through a feedback form that happened to include a
-     * session id, so every `return` that can swallow an ask says so here.
-     *
-     * Deliberately not a `pushError`: the user cannot act on it, and a notice
-     * would replace a silent stall with a stall plus a scary message. This is
-     * for the dashboard.
-     */
     function reportUndeliverableAsk(
       event: AgentChatEvent,
       reason: 'no-live-turn' | 'settled-turn',
@@ -1983,12 +1937,6 @@ export const useAgentConversationStore = defineStore(
       activeTransport.ingest(event)
     }
 
-    // PM-1575: capture the transport before clearActive() drops the
-    // `transport` slot, so notifyCanvasCaughtUp() can still reach it while a
-    // tool-call part is held pending canvas catch-up (see
-    // settledActiveTransports above). Only kept around when it actually has
-    // something pending -- a settled transport with nothing held has no
-    // reason to stay reachable.
     function settleActiveTurn(activeTransport: AgentEventTransport): void {
       const slot = activeSlot.value
       if (slot?.threadId !== null && slot?.threadId !== undefined)
@@ -2038,7 +1986,6 @@ export const useAgentConversationStore = defineStore(
       void snapshotTurnSettled.trigger(unreconciled.turn)
     }
 
-    /** Frames may be missing: reconcile the active turn with its stored row. */
     function markActiveTurnMissedFrames(): void {
       const slot = activeSlot.value
       if (slot !== null) missedFrameTurnIds.add(slot.turnId)
@@ -2148,10 +2095,6 @@ export const useAgentConversationStore = defineStore(
       if (!slot) return
       rememberDepartedActiveTurn('no-live-turn', cause)
       slot.transport.settle()
-      // Not `settledActiveTransports`: an abort is not a natural completion
-      // whose held parts might still catch up, so flush them to `done` and
-      // cancel their timers now rather than leaving them reachable only by
-      // their own STALE_AFTER_MS fallback (or, worse, orphaned).
       slot.transport.dispose()
       syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       clearActive()
@@ -2197,10 +2140,6 @@ export const useAgentConversationStore = defineStore(
       if (resumedThreadId === null) return undefined
       const entry = latestBackgroundTurn(resumedThreadId)
       if (!entry) return undefined
-      // A live turn from the thread we are leaving must become a background
-      // turn before the selected thread resumes. A newer turn on the selected
-      // thread, however, already owns the slot; replacing it would orphan its
-      // transport, so leave the older stash routable in the background.
       const slot = activeSlot.value
       if (slot !== null && slot.origin !== 'snapshot') {
         if (slot.threadId === resumedThreadId) return undefined
@@ -2213,19 +2152,7 @@ export const useAgentConversationStore = defineStore(
       entry: BackgroundTurn,
       resumedThreadId: string
     ): void {
-      // A snapshot the stash could not be matched to installed its own live
-      // row, and this stash is about to take the slot. Ownership matching
-      // cannot close that gap alone: a multi-row turn's acknowledgement row
-      // id, its newest persisted row id, and its `turn_id` are three
-      // different values, and `pending` carries the last two while the stash
-      // carries the first. Settling what we replace is what makes the outcome
-      // independent of which of them coincide -- left alone, that row's
-      // transport is unreachable and it streams for good.
       const unmatchedSnapshotId = abortUnmatchedSnapshot()
-      // The stash keys a turn by its message_id while hydrate() re-keys the same
-      // turn by the server's turn_id; row.id bridges the two. Matching turns by
-      // identity, not by shared user text, is what stops a repeated prompt from
-      // colliding with an unrelated turn.
       const persistedMessageId = hydratedTurnIds.get(entry.messageId)
       const demotedSnapshotId = demotedSnapshotByStash.get(entry.messageId)
       const kept = messages.value.filter(
@@ -2234,8 +2161,6 @@ export const useAgentConversationStore = defineStore(
             message.id === demotedSnapshotId) &&
           message.id !== unmatchedSnapshotId
       )
-      // Called before the branch, not inside it: it pops the duplicate row and
-      // its user text whether or not this entry turns out to be settled.
       const replacedIndex = removeHydratedCopy(entry, kept)
       if (retirePersistedBackgroundTurn(entry, replacedIndex !== undefined))
         return
@@ -2278,11 +2203,6 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
-    /**
-     * Whether the hydrated transcript already shows this settled turn, so the
-     * entry has nothing left to contribute but the transport it is about to
-     * hand over.
-     */
     function persistedCopyOutlivesEntry(
       entry: BackgroundTurn,
       poppedHydratedCopy: boolean
@@ -2327,15 +2247,6 @@ export const useAgentConversationStore = defineStore(
       return latest
     }
 
-    /**
-     * `agent_active_tab` is the one event whose `message_id` is optional, so an
-     * unkeyed frame on a thread holding several live turns names no sender.
-     * Insertion order is not that identity, and the frame is not inert on the
-     * turn it lands in: `handleActiveTabEvent` closes the open text part, so
-     * the next delta starts a second one, and it clears the thinking
-     * indicator. A guess therefore fragments an unrelated live transcript and
-     * misfiles the link. Dropping costs one tabLink on a thread off screen.
-     */
     function soleLiveBackgroundTurn(
       backgroundThreadId: string
     ): BackgroundTurn | undefined {
@@ -2651,11 +2562,6 @@ export const useAgentConversationStore = defineStore(
       rememberDepartedTurn(slot.threadId, slot.turnId, reason, cause)
     }
 
-    /**
-     * The mutable message a live turn is written into, not the snapshot copy
-     * in `messages`: transports emit snapshots, so only this object carries
-     * parts applied since the last emit.
-     */
     function liveTurnMessage(turn: LiveTurn): AssistantMessage | null {
       const slot = activeSlot.value
       if (
@@ -2708,13 +2614,6 @@ export const useAgentConversationStore = defineStore(
       return stale
     }
 
-    /**
-     * Whether this turn is already showing `askId`. Turn recovery asks before
-     * re-delivering an ask off a persisted row: the card a hydrate drew is on
-     * screen without the session's ask ledger ever having seen a frame for
-     * it, and only this catches that one. Reads the mutable message, so it
-     * answers for the current moment and takes no reactive dependency.
-     */
     function isApprovalShown(turn: LiveTurn, askId: string): boolean {
       const message = liveTurnMessage(turn)
       return (
@@ -2744,12 +2643,6 @@ export const useAgentConversationStore = defineStore(
       missedFrameTurnIds.clear()
     }
 
-    // PM-1575: reset() and hydrate() both discard the active transport (if
-    // any) and every settled-but-still-holding one outright, with no
-    // background-turn stash to keep them reachable through. Without
-    // disposing them first, an orphaned STALE_AFTER_MS timer can fire later
-    // and write a stale snapshot back over transcript content hydrate() has
-    // since replaced under the same turn id.
     function disposeActiveAndSettledTransports(): void {
       activeSlot.value?.transport.dispose()
       for (const settledTransport of settledActiveTransports)
@@ -3021,25 +2914,6 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
-    /**
-     * The transcript's live turn, unless a stashed background turn already
-     * owns that same turn. The stash kept the turn's parts and never stopped
-     * receiving frames, so letting the server's snapshot take the active slot
-     * would route the rest of the stream to the wrong copy and leave
-     * `resumeBackgroundTurn` restoring an entry that never saw its own
-     * `agent_message_done` -- a turn stuck running for good.
-     *
-     * Demoted rather than merely skipped: the snapshot stays on screen when
-     * its row id differs from the stash's, and a second live-looking row is
-     * exactly what the caller is hydrating to get rid of. No lookup at resume
-     * can pair the two, since the stash is keyed by row id and the snapshot
-     * by `turn_id`; `removeHydratedCopy`'s tail branch cannot either, because
-     * a snapshot's id is always in `hydratedAssistantTurnIds`. So the pairing
-     * is recorded here, at the one point ownership is established, as
-     * `demotedSnapshotByStash`. The resume
-     * reads it to drop the snapshot and seat the stash at that same index,
-     * leaving one row where a duplicate used to render until settlement.
-     */
     function unstashedLiveTurn(
       transcript: NormalizedAgentTranscript
     ): NormalizedAgentTranscript['pending'] {
@@ -3126,12 +3000,6 @@ export const useAgentConversationStore = defineStore(
     const activeMessage = computed(() =>
       activeSlot.value === null ? null : messages.value[activeSlot.value.index]
     )
-    /**
-     * PM-1658: whether the live turn still owns this ask, i.e. whether an
-     * `agent_ask_resolved` frame for it has a transport to route through.
-     * False once a socket drop or a newer turn has detached the message the
-     * card sits on — which is when a caller has to resolve it itself.
-     */
     function activeTurnOwnsAsk(askId: string): boolean {
       return (
         activeMessage.value?.parts.some(
@@ -3189,7 +3057,6 @@ export const useAgentConversationStore = defineStore(
         settled ? [] : pendingAskIds
       )
     ])
-    /** The server's answer deadline (epoch ms) for a pending ask, when it sent one. */
     function askExpiresAtMs(askId: string): number | undefined {
       const messages = [
         ...(activeMessage.value ? [activeMessage.value] : []),

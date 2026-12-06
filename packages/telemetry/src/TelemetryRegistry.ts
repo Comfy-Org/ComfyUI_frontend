@@ -120,14 +120,6 @@ import type {
   WorkspaceTelemetryContext
 } from './types'
 
-/**
- * Registry that holds multiple telemetry providers and dispatches
- * all tracking calls to each registered provider.
- *
- * Implements TelemetryDispatcher (all methods required) while dispatching
- * to TelemetryProvider instances using optional chaining since providers
- * only implement the methods they care about.
- */
 export class TelemetryRegistry implements TelemetryDispatcher {
   private providers: TelemetryProvider[] = []
 

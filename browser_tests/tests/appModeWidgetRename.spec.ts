@@ -18,14 +18,12 @@ test.describe('App mode widget rename', { tag: ['@ui', '@subgraph'] }, () => {
     const { appMode } = comfyPage
     await setupSubgraphBuilder(comfyPage)
 
-    // Go back to inputs step where IoItems are shown
     await appMode.steps.goToInputs()
 
     const menu = appMode.select.getInputItemMenu('seed')
     await expect(menu).toBeVisible()
     await appMode.select.renameInputViaMenu('seed', 'Builder Input Seed')
 
-    // Verify in app mode after save/reload
     await appMode.footer.exitBuilder()
     const workflowName = `${new Date().getTime()} builder-input-menu`
     await saveAndReopenInAppMode(comfyPage, workflowName)
@@ -64,7 +62,6 @@ test.describe('App mode widget rename', { tag: ['@ui', '@subgraph'] }, () => {
     await expect(menu).toBeVisible()
     await appMode.select.renameWidget(menu, 'Preview Seed')
 
-    // Verify in app mode after save/reload
     await appMode.footer.exitBuilder()
     const workflowName = `${new Date().getTime()} builder-preview`
     await saveAndReopenInAppMode(comfyPage, workflowName)
@@ -77,7 +74,6 @@ test.describe('App mode widget rename', { tag: ['@ui', '@subgraph'] }, () => {
     const { appMode } = comfyPage
     await setupSubgraphBuilder(comfyPage)
 
-    // Enter app mode from builder
     await appMode.footer.exitBuilder()
     await appMode.toggleAppMode()
 
@@ -88,7 +84,6 @@ test.describe('App mode widget rename', { tag: ['@ui', '@subgraph'] }, () => {
 
     await expect(appMode.linearWidgets.getByText('App Mode Seed')).toBeVisible()
 
-    // Verify persistence after save/reload
     await appMode.toggleAppMode()
     const workflowName = `${new Date().getTime()} app-mode`
     await saveAndReopenInAppMode(comfyPage, workflowName)

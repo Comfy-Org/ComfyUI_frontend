@@ -235,7 +235,6 @@ export class WorkflowsSidebarTab extends SidebarTab {
     await this.page.keyboard.type(newName)
     await this.page.keyboard.press('Enter')
 
-    // Wait for workflow service to finish renaming
     await this.page.waitForFunction(
       () =>
         !(window.app?.extensionManager as WorkspaceStore | undefined)?.workflow
@@ -332,20 +331,16 @@ function getMediaFilterLabel(
 }
 
 export class AssetsSidebarTab extends SidebarTab {
-  // --- Tab navigation ---
   public readonly generatedTab: Locator
   public readonly importedTab: Locator
 
-  // --- Empty state ---
   public readonly emptyStateMessage: Locator
 
-  // --- Search & filter ---
   public readonly searchInput: Locator
   public readonly settingsButton: Locator
   public readonly filterButton: Locator
   public readonly filterSearchInput: Locator
 
-  // --- Filter menu (cloud-only) ---
   public readonly mediaTypeFilterMenuItem: Locator
   public readonly dateFilterMenuItem: Locator
   public readonly filterImageCheckbox: Locator
@@ -353,13 +348,11 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly filterAudioCheckbox: Locator
   public readonly filter3DCheckbox: Locator
 
-  // --- View mode ---
   public readonly listViewOption: Locator
   public readonly gridSmallOption: Locator
   public readonly gridLargeOption: Locator
   public readonly gridItems: Locator
 
-  // --- Sort options (cloud-only, shown inside settings popover) ---
   public readonly sortNewestFirst: Locator
   public readonly sortOldestFirst: Locator
   public readonly sortAToZ: Locator
@@ -367,27 +360,21 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly sortLongestFirst: Locator
   public readonly sortFastestFirst: Locator
 
-  // --- Asset cards ---
   public readonly assetCards: Locator
   public readonly selectedCards: Locator
 
-  // --- List view items ---
   public readonly listViewItems: Locator
 
-  // --- Output stacks (a job's extra outputs) ---
   public readonly stackToggles: Locator
 
-  // --- Selection footer ---
   public readonly selectionFooter: Locator
   public readonly selectionCountButton: Locator
   public readonly deselectAllButton: Locator
   public readonly deleteSelectedButton: Locator
   public readonly downloadSelectedButton: Locator
 
-  // --- Folder view ---
   public readonly backToAssetsButton: Locator
 
-  // --- Loading ---
   public readonly skeletonLoaders: Locator
 
   private readonly toast: ToastHelper
@@ -488,7 +475,6 @@ export class AssetsSidebarTab extends SidebarTab {
   }
 
   override async open({ waitForAssets = true } = {}) {
-    // Remove any toast notifications that may overlay the sidebar button
     await this.toast.closeToasts()
     await super.open()
     await this.generatedTab.waitFor({ state: 'visible' })
@@ -509,14 +495,6 @@ export class AssetsSidebarTab extends SidebarTab {
     await expect(this.generatedTab).toHaveAttribute('aria-selected', 'true')
   }
 
-  /**
-   * Expand a job's output stack and wait for its extra outputs to render.
-   *
-   * The panel groups a job's outputs into one card and hides the rest behind
-   * this control, so a nested output is unreachable until it is expanded.
-   * Resolves the children through the same path the UI uses, so a spec must
-   * also route the job's assets endpoint.
-   */
   async expandOutputStack(index = 0) {
     const before = await this.listViewItems.count()
     await this.stackToggles.nth(index).click()
@@ -525,7 +503,6 @@ export class AssetsSidebarTab extends SidebarTab {
       .toBeGreaterThan(before)
   }
 
-  /** A list row by its rendered filename, which is how a user identifies it. */
   listRowByName(name: string): Locator {
     return this.listViewItems.filter({ hasText: name })
   }
@@ -541,14 +518,8 @@ export class AssetsSidebarTab extends SidebarTab {
     ).toBeVisible()
   }
 
-  /**
-   * Dismiss the view-settings popover. Choosing a view mode leaves it open, and
-   * it overlays the asset rows, so anything that clicks a row must close it
-   * first or the click lands on the popover.
-   */
   async closeSettingsMenu() {
     if (!(await this.gridLargeOption.isVisible())) return
-    // Escape does not dismiss this popover; toggling its trigger does.
     await this.settingsButton.click()
     await expect(this.gridLargeOption).toBeHidden()
   }

@@ -21,20 +21,6 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
-/**
- * A hand-wired link on an autogrow node's spare slot survives a later agent
- * turn that reconnects a different slot in the same group.
- *
- * An autogrow group's spare slot is grown client-side
- * (`src/core/graph/widgets/dynamicWidgets.ts`) and the doc never hears about
- * it until something wires a link into it. A slot's link is tracked by array
- * INDEX in `linkStore` (`src/lib/litegraph/src/node/slotLinks.ts`), so any
- * remote apply that rewrites the node's `inputs` array from the doc's view
- * alone renames whichever slot the hand-wired link's index lands on. The
- * follower must therefore apply an agent `connect` through the node's own
- * graph API and leave slots the doc does not mention untouched.
- */
-
 const GPT_IMAGE_NODE_TYPE = 'OpenAIGPTImageNodeV2'
 const IMAGE_SOURCE_NODE_TYPE = 'TestImageSource'
 const IMAGES_GROUP = 'model.images'
@@ -53,10 +39,6 @@ const WORKFLOW_ID = '6a1c9f3e-4d2b-4a7c-8e1f-3b5d7c9a1f6b'
 const THREAD_ID = 'c3d4e5f6-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
 const MESSAGE_ID = 'a1b2c3d4-5e6f-4a1b-8c2d-3e4f5a6b7c8d'
 
-// Trimmed `/object_info` entries: a plain IMAGE source, and an API node whose
-// only input is a `COMFY_AUTOGROW_V3` group named `model.images`, mirroring
-// the real GPT Image 2.5 node's `model.images.image_N` slots (same shape as
-// `agentAutogrowSpareInputFixture.ts`).
 const imageSourceNodeDef: ComfyNodeDef = {
   name: IMAGE_SOURCE_NODE_TYPE,
   display_name: 'Test Image Source',
@@ -106,11 +88,6 @@ const catalog: WidgetCatalog = {
   }
 }
 
-// The doc's starting graph: one source wired into the autogrow node's first
-// slot (mirroring an earlier agent turn), plus two more sources the test
-// wires up later — one by hand on the live canvas, one by a second agent
-// turn — both present from the start so a `connect` op can reference them
-// without an `add_node` round trip.
 const seed: WorkflowJSON = {
   nodes: [
     {
@@ -173,15 +150,10 @@ const seed: WorkflowJSON = {
   version: 0.4
 }
 
-/** Autogrow input slots on the GPT node, in array order, with link origins. */
 async function readImageInputs(page: Page) {
   return page.evaluate((id) => {
     const node = window.app!.graph.getNodeById(id)
     if (!node) return []
-    // `getInputLink` indexes the node's FULL `inputs` array, so the index
-    // paired with it here must be that same unfiltered position, not the
-    // position within the `model.images.`-only slice (`getConnectedInputs`
-    // in `nodeInputLinks.ts` follows the same rule).
     return node.inputs.flatMap((input, index) => {
       if (!input.name.startsWith('model.images.')) return []
       const link = node.getInputLink(index)
@@ -325,15 +297,6 @@ export type AutogrowHandWiredLinkContext = Awaited<
   ReturnType<typeof setUpFixture>
 >
 
-/**
- * Sends a second real chat message and, as that turn's response, reconnects
- * the group's first slot from a second source — an agent turn that touches
- * the same node again after the user's hand-wire, over the real composer's
- * Send button. Reconnecting the always-present first slot (rather than
- * growing a new one) keeps the group's shape ordinary — connected slots
- * first, one free spare at the tail — so the case under test is the plain
- * array merge, not autogrow's own reshaping of an unusual layout.
- */
 async function sendSecondTurnAndReconnectFirstSlot(
   ctx: AutogrowHandWiredLinkContext
 ): Promise<void> {

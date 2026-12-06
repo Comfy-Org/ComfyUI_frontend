@@ -15,13 +15,11 @@ export interface LinkRenderData {
   controlPoints?: Point[]
   flow?: boolean
   disabled?: boolean
-  // Optional multi-segment support
   segments?: Array<{
     start: Point
     end: Point
     controlPoints?: Point[]
   }>
-  // Center point storage (for hit detection and menu)
   centerPos?: Point
   centerAngle?: number
 }
@@ -33,7 +31,6 @@ interface RenderStyle {
   arrowShape?: ArrowShape
   showArrows?: boolean
   lowQuality?: boolean
-  // Center marker properties
   showCenterMarker?: boolean
   centerMarkerShape?: 'circle' | 'arrow'
   highQuality?: boolean
@@ -53,24 +50,20 @@ export interface RenderContext {
     disabled?: CanvasPattern | null
   }
   animation?: {
-    time: number // Seconds for flow animation
+    time: number
   }
-  scale?: number // Canvas scale for quality adjustments
+  scale?: number
   highlightedIds?: Set<string>
 }
 
 interface DragLinkData {
-  /** Fixed end - the slot being dragged from */
   fixedPoint: Point
   fixedDirection: Direction
-  /** Moving end - follows mouse */
   dragPoint: Point
   dragDirection?: Direction
-  /** Visual properties */
   color?: string
   type?: string
   disabled?: boolean
-  /** Whether dragging from input (reverse direction) */
   fromInput?: boolean
 }
 
@@ -90,7 +83,6 @@ function seededRandom(seed: number) {
   }
 }
 
-/** Lightens RGBA pixels toward chalk dust and scales their alpha by a seeded grain. */
 export function dustWithChalk(pixels: Uint8ClampedArray) {
   const random = seededRandom(CHALK_GRAIN_SIZE)
   for (let red = 0; red < pixels.length; red += 4) {
@@ -189,10 +181,6 @@ function sampleCurve(start: Point, controls: Point[], end: Point): Point[] {
 }
 
 export class CanvasPathRenderer {
-  /**
-   * Draw a link between two points
-   * Returns a Path2D object for hit detection
-   */
   drawLink(
     ctx: CanvasRenderingContext2D,
     link: LinkRenderData,
@@ -306,7 +294,6 @@ export class CanvasPathRenderer {
     const start = link.startPoint
     const end = link.endPoint
 
-    // Build the path based on render mode
     if (context.style.mode === 'linear') {
       this.buildPolylinePath(
         path,
@@ -404,12 +391,10 @@ export class CanvasPathRenderer {
   ): void {
     path.moveTo(start.x, start.y)
 
-    // Calculate control points if not provided
     const controls =
       controlPoints || this.calculateControlPoints(start, end, startDir, endDir)
 
     if (controls.length >= 2) {
-      // Cubic bezier
       path.bezierCurveTo(
         controls[0].x,
         controls[0].y,
@@ -419,10 +404,8 @@ export class CanvasPathRenderer {
         end.y
       )
     } else if (controls.length === 1) {
-      // Quadratic bezier
       path.quadraticCurveTo(controls[0].x, controls[0].y, end.x, end.y)
     } else {
-      // Fallback to linear
       path.lineTo(end.x, end.y)
     }
   }
@@ -438,7 +421,6 @@ export class CanvasPathRenderer {
     )
     const controlDist = Math.max(30, dist * 0.25)
 
-    // Calculate control point offsets based on direction
     const startControl = this.getDirectionOffset(startDir, controlDist)
     const endControl = this.getDirectionOffset(endDir, controlDist)
 
@@ -460,17 +442,14 @@ export class CanvasPathRenderer {
   ): void {
     if (!context.style.showArrows) return
 
-    // Render arrows at 0.25 and 0.75 positions along the path (matching original)
     const positions = [0.25, 0.75]
 
     for (const t of positions) {
-      // Compute arrow position and angle
       const posA = this.computeConnectionPoint(link, t, context)
-      const posB = this.computeConnectionPoint(link, t + 0.01, context) // slightly ahead for angle
+      const posB = this.computeConnectionPoint(link, t + 0.01, context)
 
       const angle = Math.atan2(posB.y - posA.y, posB.x - posA.x)
 
-      // Draw arrow triangle (matching original shape)
       const transform = ctx.getTransform()
       ctx.translate(posA.x, posA.y)
       ctx.rotate(angle)
@@ -484,12 +463,6 @@ export class CanvasPathRenderer {
     }
   }
 
-  /**
-   * Compute a point along the link path at position t (0 to 1)
-   * For backward compatibility with original litegraph, this always uses
-   * bezier calculation with spline offsets, regardless of render mode.
-   * This ensures arrow positions match the original implementation.
-   */
   private computeConnectionPoint(
     link: LinkRenderData,
     t: number,
@@ -497,19 +470,15 @@ export class CanvasPathRenderer {
   ): Point {
     const { startPoint, endPoint, startDirection, endDirection } = link
 
-    // Match original behavior: always use bezier math with spline offsets
-    // regardless of render mode (for arrow position compatibility)
     const dist = Math.sqrt(
       Math.pow(endPoint.x - startPoint.x, 2) +
         Math.pow(endPoint.y - startPoint.y, 2)
     )
     const factor = 0.25
 
-    // Create control points with spline offsets (matching original #addSplineOffset)
     const pa = { x: startPoint.x, y: startPoint.y }
     const pb = { x: endPoint.x, y: endPoint.y }
 
-    // Apply spline offsets based on direction
     switch (startDirection) {
       case 'left':
         pa.x -= dist * factor
@@ -544,7 +513,6 @@ export class CanvasPathRenderer {
         break
     }
 
-    // Calculate bezier point (matching original computeConnectionPoint)
     const c1 = (1 - t) * (1 - t) * (1 - t)
     const c2 = 3 * ((1 - t) * (1 - t)) * t
     const c3 = 3 * (1 - t) * (t * t)
@@ -564,20 +532,16 @@ export class CanvasPathRenderer {
   ): void {
     if (!context.animation) return
 
-    // Match original implementation: render 5 moving circles along the path
     const time = context.animation.time
     const linkColor = this.determineLinkColor(link, context, false)
 
     ctx.save()
     ctx.fillStyle = linkColor
 
-    // Draw 5 circles at different positions along the path
     for (let i = 0; i < 5; ++i) {
-      // Calculate position along path (0 to 1), with time-based animation
       const f = (time + i * 0.2) % 1
       const flowPos = this.computeConnectionPoint(link, f, context)
 
-      // Draw circle at this position
       ctx.beginPath()
       ctx.arc(flowPos.x, flowPos.y, 5, 0, 2 * Math.PI)
       ctx.fill()
@@ -586,9 +550,6 @@ export class CanvasPathRenderer {
     ctx.restore()
   }
 
-  /**
-   * Utility to find a point on a bezier curve (for hit detection)
-   */
   findPointOnBezier(
     t: number,
     p0: Point,
@@ -599,17 +560,11 @@ export class CanvasPathRenderer {
     return pointOnCubic(t, p0, p1, p2, p3)
   }
 
-  /**
-   * Draw a link being dragged from a slot to the mouse position
-   * Returns a Path2D object for potential hit detection
-   */
   drawDraggingLink(
     ctx: CanvasRenderingContext2D,
     dragData: DragLinkData,
     context: RenderContext
   ): Path2D {
-    // Create LinkRenderData from drag data
-    // When dragging from input, swap the points/directions
     const linkData: LinkRenderData = dragData.fromInput
       ? {
           id: 'dragging',
@@ -636,13 +591,9 @@ export class CanvasPathRenderer {
           disabled: dragData.disabled
         }
 
-    // Use standard link drawing
     return this.drawLink(ctx, linkData, context)
   }
 
-  /**
-   * Get the opposite direction (for drag preview)
-   */
   private getOppositeDirection(direction: Direction): Direction {
     switch (direction) {
       case 'left':
@@ -659,12 +610,7 @@ export class CanvasPathRenderer {
     }
   }
 
-  /**
-   * Get the center point of a link (useful for labels, debugging)
-   */
   getLinkCenter(link: LinkRenderData): Point {
-    // For now, simple midpoint
-    // Could be enhanced to find actual curve midpoint
     return {
       x: (link.startPoint.x + link.endPoint.x) / 2,
       y: (link.startPoint.y + link.endPoint.y) / 2
@@ -761,10 +707,6 @@ export class CanvasPathRenderer {
     }
   }
 
-  /**
-   * Draw the center marker on a link (for menu interaction)
-   * Matches the original litegraph center marker rendering
-   */
   private drawCenterMarker(
     ctx: CanvasRenderingContext2D,
     link: LinkRenderData,
@@ -782,17 +724,14 @@ export class CanvasPathRenderer {
       const transform = ctx.getTransform()
       ctx.translate(link.centerPos.x, link.centerPos.y)
       ctx.rotate(link.centerAngle)
-      // The math is off, but it currently looks better in chromium (from original)
       ctx.moveTo(-3.2, -5)
       ctx.lineTo(7, 0)
       ctx.lineTo(-3.2, 5)
       ctx.setTransform(transform)
     } else {
-      // Default to circle
       ctx.arc(link.centerPos.x, link.centerPos.y, 5, 0, Math.PI * 2)
     }
 
-    // Apply disabled pattern or color
     if (link.disabled && context.patterns?.disabled) {
       const { fillStyle, globalAlpha } = ctx
       ctx.fillStyle = context.patterns.disabled

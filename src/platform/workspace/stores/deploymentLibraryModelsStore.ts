@@ -66,7 +66,6 @@ export function deploymentDownloads(folder: string, name?: string): boolean {
   )
 }
 
-/** The workspace library's model names by folder, offered after the Release's in a deployment's loader dropdowns, and apart from them the names the Build's model rules block. */
 export const useDeploymentLibraryModelsStore = defineStore(
   'deploymentLibraryModels',
   () => {
@@ -191,9 +190,6 @@ export const useDeploymentLibraryModelsStore = defineStore(
       return loaded(folder)?.status === 'ready'
     }
 
-    /**
-     * Loads the folder and calls back each time its names change, until the returned stop is called.
-     */
     function watchFolder(folder: string, onChange: () => void): () => void {
       watchedFolders.set(folder, (watchedFolders.get(folder) ?? 0) + 1)
       if (!folders.has(folder)) refresh(folder)

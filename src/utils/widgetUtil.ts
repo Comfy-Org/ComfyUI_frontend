@@ -31,27 +31,12 @@ export function getWidgetDefaultValue(
   }
 }
 
-/**
- * Renames a widget: a label-only write across the widget, its store state, and
- * its backing input slot (matched by widgetId). Never touches the widget/input
- * name or widgetId — those are the stable identity a promoted input derives from.
- *
- * @param widget The widget to rename
- * @param node The node containing the widget
- * @param newLabel The new label for the widget (empty string or undefined to clear)
- * @returns true if the rename was successful, false otherwise
- */
 export function renameWidget(
   widget: IBaseWidget,
   node: LGraphNode,
   newLabel: string
 ): boolean {
   const label = newLabel || undefined
-  // TODO(ecs-widget-label-identity): the `input.label` write below is the interim
-  // on-ramp. End-state is an ECS WidgetIdentity.label serialized field (name =
-  // identity, label = display per ADR-SUBGRAPH-PROMOTION-0009) written via WidgetHandle.setLabel — the
-  // widget entity owns its label, so the socketless/DOM-widget case (no input slot
-  // to carry input.label, e.g. CLIPTextEncode `text`) is fixed by construction.
   const input =
     (widget.widgetId &&
       node.inputs.find((inp) => inp.widgetId === widget.widgetId)) ||
@@ -64,7 +49,6 @@ export function renameWidget(
   if (widgetState) widgetState.label = label
   if (input) input.label = label
 
-  // Fires for all node types; listeners guard against non-subgraph nodes.
   node.graph?.trigger('node:slot-label:changed', {
     nodeId: node.id,
     slotType: NodeSlotType.INPUT

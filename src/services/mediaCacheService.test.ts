@@ -49,7 +49,6 @@ describe('mediaCacheService', () => {
     it('should handle URL release for non-existent cache entry', () => {
       const { releaseUrl } = useMediaCache()
 
-      // Should not throw error
       expect(() => releaseUrl('non-existent.jpg')).not.toThrow()
     })
   })

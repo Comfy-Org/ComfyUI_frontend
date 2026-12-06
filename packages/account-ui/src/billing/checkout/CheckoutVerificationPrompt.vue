@@ -13,10 +13,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * A pending 3DS verification is the only actionable step, so it leads the
- * footer and opens the bank's page in a new tab.
- */
 import CheckoutButton from './CheckoutButton.vue'
 import type { CheckoutCopy } from './checkoutCopy'
 

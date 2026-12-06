@@ -28,7 +28,6 @@ export type TemplateSortMode = TemplateBrowseSort | 'relevance'
 
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
 
-/** The title shown on the card, trimmed for stable sorting. */
 function displayTitle(template: TemplateInfo): string {
   return (
     template.localizedTitle ||
@@ -38,7 +37,6 @@ function displayTitle(template: TemplateInfo): string {
   ).trim()
 }
 
-/** A→Z by displayed title, with number-prefixed titles grouped after letters. */
 function compareAlphabetical(a: TemplateInfo, b: TemplateInfo): number {
   const titleA = displayTitle(a)
   const titleB = displayTitle(b)
@@ -51,10 +49,6 @@ function compareAlphabetical(a: TemplateInfo, b: TemplateInfo): number {
   })
 }
 
-/**
- * Checks whether a template is visible for the given set of distributions.
- * Templates without `includeOnDistributions` are visible everywhere.
- */
 function isTemplateVisibleForDistributions(
   template: TemplateInfo,
   distributions: TemplateIncludeOnDistributionEnum[]
@@ -144,7 +138,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     return ['ComfyUI', 'External or Remote API']
   })
 
-  // Compute which selected filters are actually applicable to the current scope
   const activeModels = computed(() =>
     selectedModels.value.filter((model) =>
       availableModels.value.includes(model)
@@ -207,7 +200,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   })
 
   const filteredByModels = computed(() => {
-    // Use active models instead of selected models for filtering
     if (activeModels.value.length === 0) {
       return filteredBySearch.value
     }
@@ -223,7 +215,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   })
 
   const filteredByUseCases = computed(() => {
-    // Use active use cases instead of selected use cases for filtering
     if (activeUseCases.value.length === 0) {
       return filteredByModels.value
     }
@@ -239,15 +230,11 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   })
 
   const filteredByRunsOn = computed(() => {
-    // RunsOn filters are scope-independent
     if (selectedRunsOn.value.length === 0) {
       return filteredByUseCases.value
     }
 
     return filteredByUseCases.value.filter((template) => {
-      // Use openSource field to determine where template runs
-      // openSource === false -> External/Remote API
-      // openSource !== false -> ComfyUI (includes true and undefined)
       const isExternalAPI = template.openSource === false
       const isComfyUI = template.openSource !== false
 
@@ -280,7 +267,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       case 'relevance':
         return templates
       case 'recommended':
-        // Curated: usage × 0.5 + internal × 0.3 + freshness × 0.2
         return templates.sort((a, b) => {
           const scoreA = rankingStore.computeDefaultScore(
             a.date,
@@ -345,7 +331,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   const totalCount = computed(() => visibleTemplates.value.length)
   useSearchQueryTracking('templates', searchQuery, filteredTemplates)
 
-  // Template filter tracking (debounced to avoid excessive events)
   const debouncedTrackFilterChange = debounce(() => {
     useTelemetry()?.trackTemplateFilterChanged({
       search_query: searchQuery.value || undefined,
@@ -358,11 +343,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     })
   }, 500)
 
-  // Watch for filter changes and track them
   watch(
     [searchQuery, selectedModels, selectedUseCases, selectedRunsOn, activeSort],
     () => {
-      // Only track if at least one filter is active (to avoid tracking initial state)
       const hasActiveFilters =
         searchQuery.value.trim() !== '' ||
         selectedModels.value.length > 0 ||
@@ -377,7 +360,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     { deep: true }
   )
 
-  // Persist filter changes to settings (debounced to avoid excessive saves)
   watchDebounced(
     selectedModels,
     (newValue) => {
@@ -411,7 +393,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   )
 
   return {
-    // State
     searchQuery,
     selectedModels,
     selectedUseCases,
@@ -421,15 +402,12 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     categorySort,
     hasActiveQuery,
 
-    // Computed - Active filters (actually applied)
     activeModels,
     activeUseCases,
 
-    // Computed - Inactive filters (selected but not applicable)
     inactiveModels,
     inactiveUseCases,
 
-    // Computed
     filteredTemplates,
     availableModels,
     availableUseCases,
@@ -437,7 +415,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     filteredCount,
     totalCount,
 
-    // Methods
     resetFilters,
     removeModelFilter,
     removeUseCaseFilter,

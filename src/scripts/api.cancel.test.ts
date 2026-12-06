@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
 
-// Tests for api.cancelJob and api.cancelJobs; fetchApi is stubbed.
 const okResponse = (body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), {
     status: 200

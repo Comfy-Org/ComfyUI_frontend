@@ -20,10 +20,6 @@ test.describe('Preview as Text node', () => {
       window.app!.graph.add(node)
     })
 
-    // Simulate a previous execution: backend returned text and the frontend
-    // populated the preview widget values. The next prompt submission must
-    // NOT echo those values back as inputs (which would change the cache
-    // signature and trigger a redundant re-execution).
     await comfyPage.page.evaluate(() => {
       const node = window.app!.graph.nodes.find((n) => n.type === 'PreviewAny')!
       for (const widget of node.widgets ?? []) {
@@ -237,13 +233,7 @@ test.describe('Preview as Text node', () => {
       })
 
       const malformedOutputs = [
-        [
-          'null text',
-          // The shape the Cloud backend produced when it misclassified the
-          // text as a filename and dropped it from the payload (BE-3601).
-          { text: [null] },
-          'recovered'
-        ],
+        ['null text', { text: [null] }, 'recovered'],
         ['output with no text key', {}, 'recovered again'],
         ['nullish output', null, 'recovered from nullish']
       ] as const

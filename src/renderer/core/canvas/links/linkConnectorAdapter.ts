@@ -9,39 +9,18 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
-// Keep one adapter per graph so rendering and interaction share state.
 const adapterByGraph = new WeakMap<LGraph, LinkConnectorAdapter>()
 
-/**
- * Renderer‑agnostic adapter around LiteGraph's LinkConnector.
- *
- * - Uses layoutStore for hit‑testing (nodes/reroutes).
- * - Exposes minimal, imperative APIs to begin link drags and query drop validity.
- * - Preserves existing Vue composable behavior.
- */
 export class LinkConnectorAdapter {
   constructor(
-    /** Network the links belong to (typically `app.canvas.graph`). */
     readonly network: LGraph,
     readonly linkConnector: LinkConnector
   ) {}
 
-  /**
-   * The currently rendered/dragged links, typed for consumer use.
-   * Prefer this over accessing `linkConnector.renderLinks` directly.
-   */
   get renderLinks(): ReadonlyArray<RenderLink> {
     return this.linkConnector.renderLinks
   }
 
-  // Drag helpers
-
-  /**
-   * Begin dragging from an output slot.
-   * @param nodeId Output node id
-   * @param outputIndex Output slot index
-   * @param opts Optional: moveExisting (shift), fromRerouteId
-   */
   beginFromOutput(
     nodeId: NodeId,
     outputIndex: number,
@@ -65,12 +44,6 @@ export class LinkConnectorAdapter {
     }
   }
 
-  /**
-   * Begin dragging from an input slot.
-   * @param nodeId Input node id
-   * @param inputIndex Input slot index
-   * @param opts Optional: moveExisting (when a link/floating exists), fromRerouteId
-   */
   beginFromInput(
     nodeId: NodeId,
     inputIndex: number,
@@ -103,8 +76,6 @@ export class LinkConnectorAdapter {
     }
   }
 
-  // Validation helpers
-
   isNodeValidDrop(nodeId: NodeId): boolean {
     const node = this.network.getNodeById(nodeId)
     if (!node) return false
@@ -133,16 +104,11 @@ export class LinkConnectorAdapter {
     return this.linkConnector.isRerouteValidDrop(reroute)
   }
 
-  // Drop/cancel helpers for future flows
-
-  /** Disconnects moving links (drop on canvas/no target). */
   disconnectMovingLinks(): void {
     this.linkConnector.disconnectLinks()
   }
 
-  /** Drops moving links onto the canvas (no target). */
   dropOnCanvas(event: CanvasPointerEvent): void {
-    //Add extra check for connection to subgraphInput/subgraphOutput
     if (isSubgraph(this.network)) {
       const { canvasX, canvasY } = event
       const ioNode = this.network.getIoNodeOnPos(canvasX, canvasY)
@@ -154,13 +120,11 @@ export class LinkConnectorAdapter {
     this.linkConnector.dropOnNothing(event)
   }
 
-  /** Resets connector state and clears any temporary flags. */
   reset(): void {
     this.linkConnector.reset()
   }
 }
 
-/** Convenience creator using the current app canvas graph. */
 export function createLinkConnectorAdapter(): LinkConnectorAdapter | null {
   const canvas = useCanvasStore().canvas
   const graph = canvas?.graph

@@ -4,16 +4,13 @@ const DEFAULT_RENDER_TIMEOUT_MS = 5_000
 type BudgetUse = 'none' | 'daily' | 'tester'
 
 export interface DailyBudget {
-  /** The caller's local day, for example `2026-12-01`. */
   day: string
   pushedMessageId?: string
   testerMessageId?: string
 }
 
 export interface BudgetStore {
-  /** Null when no valid record exists; throws when storage cannot be read. */
   read: () => DailyBudget | null
-  /** Throws when storage cannot be written. */
   write: (budget: DailyBudget) => void
 }
 
@@ -33,16 +30,12 @@ export interface SlotRequest {
   messageId: string
   day: string
   budget: BudgetUse
-  /** How long the claim waits for `confirmRender` before giving up. */
   renderTimeoutMs?: number
 }
 
 interface SlotClaim {
-  /** Spends the budget; false if the claim ended or the spend was not saved. */
   confirmRender: () => boolean
-  /** Frees the slot. Safe to call more than once. */
   release: () => void
-  /** Resolves when the slot is freed, by `release` or the render timeout. */
   released: Promise<'released' | 'render_timeout'>
 }
 
@@ -53,7 +46,6 @@ export type SlotResult =
       reason: 'slot_held' | 'budget_used' | 'budget_unreadable'
     }
 
-/** Reads today's budget; a record from another day counts as unspent. */
 export function readBudget(store: BudgetStore, day: string): DailyBudget {
   const stored = store.read()
   return stored?.day === day ? stored : { day }
@@ -89,7 +81,6 @@ function budgetBlock(
   }
 }
 
-/** Tries to take the slot without waiting; otherwise returns why not. */
 export function claimPushedSlot(
   locks: SlotLocks,
   store: BudgetStore,
@@ -162,7 +153,6 @@ function saveSpend(store: BudgetStore, request: SlotRequest): boolean {
   }
 }
 
-/** Holds the slot for one tab only, where Web Locks are unavailable. */
 export function createTabLocalLocks(): SlotLocks {
   const held = new Set<string>()
   return {
@@ -178,7 +168,6 @@ export function createTabLocalLocks(): SlotLocks {
   }
 }
 
-/** Budget record shared by all tabs through one storage key. */
 export function createStorageBudgetStore(
   storage: Pick<Storage, 'getItem' | 'setItem'>,
   key = 'Comfy.Messaging.DailyBudget'

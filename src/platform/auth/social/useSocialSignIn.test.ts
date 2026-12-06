@@ -23,7 +23,6 @@ function mount(isNewUser = false) {
   return { signIn, onSignedIn, unmount: () => scope.stop() }
 }
 
-/** The popup options the first sign-in handed the provider. */
 function popupOptions(
   provider: ReturnType<typeof useAuthActions>['signInWithGoogle']
 ): PopupSignInOptions {

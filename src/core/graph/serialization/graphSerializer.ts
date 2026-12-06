@@ -35,7 +35,6 @@ type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
 >
 
-/** The current `version` of serialised graph and subgraph documents. */
 export const GRAPH_SCHEMA_VERSION = 1
 
 export type SerialisedGraphDocument = SerialisableGraph & GraphDocumentParts
@@ -232,7 +231,6 @@ function writeReroutes(
   return { ...extra, reroutes: reroutes?.length ? reroutes : undefined }
 }
 
-/** Builds the current-schema workflow document for a root graph. */
 export function serializeGraphDocument(
   graph: LGraph,
   options?: GraphSerializeOptions
@@ -274,7 +272,6 @@ export function serializeGraphDocument(
   )
 }
 
-/** Builds the 0.4-schema workflow JSON for a root graph. */
 export function serializeWorkflow(
   graph: LGraph,
   options?: GraphSerializeOptions
@@ -320,7 +317,6 @@ export function serializeWorkflow(
   }
 }
 
-/** Builds the document for a subgraph definition. */
 export function serializeSubgraphDocument(
   subgraph: Subgraph
 ): SerialisedSubgraphDocument {

@@ -34,12 +34,6 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
-/**
- * Google Tag Manager telemetry provider.
- * Pushes events to the GTM dataLayer for GA4 and marketing integrations.
- *
- * Only implements events relevant to GTM/GA4 tracking.
- */
 export class GtmTelemetryProvider implements TelemetryProvider {
   private initialized = false
 
@@ -86,7 +80,6 @@ export class GtmTelemetryProvider implements TelemetryProvider {
 
     if (typeof window.gtag !== 'function') {
       function gtag() {
-        // gtag queue shape is dataLayer.push(arguments)
         // oxlint-disable-next-line prefer-rest-params
         ;(window.dataLayer as unknown[] | undefined)?.push(arguments)
       }
@@ -188,8 +181,6 @@ export class GtmTelemetryProvider implements TelemetryProvider {
   }
 
   trackWorkspaceInviteSent(metadata: WorkspaceInviteMetadata): void {
-    // GA4 names must be bare snake_case; the TelemetryEvents enum carries an
-    // `app:` prefix for Mixpanel/PostHog that dataLayer would forward verbatim.
     this.pushEvent('workspace_invite_sent', metadata)
   }
 

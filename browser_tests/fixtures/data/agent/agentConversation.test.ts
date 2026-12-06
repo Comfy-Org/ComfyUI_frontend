@@ -146,7 +146,6 @@ describe('zRecordedWsEvent', () => {
 })
 
 describe('committed recordings', () => {
-  // import.meta.url is not a file URL under vitest, so the loaders are bypassed.
   const dir = join(
     process.cwd(),
     'browser_tests/fixtures/data/agent/conversations'

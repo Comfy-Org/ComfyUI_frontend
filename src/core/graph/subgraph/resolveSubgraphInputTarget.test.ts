@@ -205,7 +205,6 @@ describe('resolveSubgraphInputTarget', () => {
   })
 
   test('three-level nesting returns immediate child target, not deepest', () => {
-    // outer → middle → inner (concrete)
     const innerSubgraph = createTestSubgraph({
       inputs: [{ name: 'seed', type: '*' }]
     })
@@ -243,7 +242,6 @@ describe('resolveSubgraphInputTarget', () => {
 
     const result = resolveSubgraphInputTarget(outerSubgraphNode, 'seed')
 
-    // Should return the immediate child (middle), not the deepest (concrete)
     expect(result).toMatchObject({
       nodeId: '902',
       widgetName: 'seed'

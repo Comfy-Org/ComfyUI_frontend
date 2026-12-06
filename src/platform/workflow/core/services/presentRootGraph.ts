@@ -5,7 +5,6 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { ComfyApp } from '@/types/comfy'
 
-/** Drop the visible graph's run errors and asset warnings, then show `graph` on the canvas when `clean`. */
 export function presentRootGraph(
   app: Pick<ComfyApp, 'activateRootGraph'>,
   graph: LGraph,

@@ -130,7 +130,6 @@ describe('focusFill', () => {
 describe('frameNode', () => {
   const runningSteps: AbortController[] = []
 
-  /** Framing a step, torn down like the engine does: by aborting its signal. */
   function frameStep(nodeId: NodeId): Promise<void> {
     const controller = new AbortController()
     runningSteps.push(controller)

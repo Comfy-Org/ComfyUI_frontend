@@ -81,8 +81,6 @@ export interface UseAttachmentOptions {
   remove: (id: string) => void
 }
 
-// A fetch upload reports no transfer progress, so the deadline is sized from a
-// floor throughput instead of being keyed off a stall.
 function uploadDeadlineMs(file: File): number {
   return (
     UPLOAD_HANDSHAKE_TIMEOUT_MS +

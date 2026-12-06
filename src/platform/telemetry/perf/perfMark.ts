@@ -1,17 +1,7 @@
-/**
- * Thin performance instrumentation primitives.
- *
- * The browser Performance API records the marks and measures for local
- * inspection. Callers retain the returned measurements for structured reports.
- * Sentry breadcrumbs are a secondary consumer so a startup error carries the
- * phase timings that preceded it.
- */
 import { addBreadcrumb } from '@sentry/vue'
 
 export interface PerfSpan {
-  /** Wall-clock ms since navigationStart when mark() was called. */
   startMs: number
-  /** Call stop() to end the span and record the measure. */
   stop(): number
 }
 
@@ -20,19 +10,6 @@ const NOOP_PERF_SPAN: PerfSpan = {
   stop: () => 0
 }
 
-/**
- * Begin a named performance span.
- *
- * Records a `performance.mark('<name>:start')`. Calling `stop()` records
- * `performance.mark('<name>:end')` + `performance.measure('<name>', ...)`,
- * adds a Sentry breadcrumb, and returns the elapsed milliseconds. Repeat
- * `stop()` calls return the first measured duration without re-recording.
- *
- * @example
- * const span = perfMark('bootstrap/object-info')
- * await this.getNodeDefs()
- * const ms = span.stop()
- */
 export function perfMark(name: string): PerfSpan {
   const startName = `${name}:start`
   const endName = `${name}:end`
@@ -62,9 +39,6 @@ export function perfMark(name: string): PerfSpan {
   }
 }
 
-/**
- * Mark a single point-in-time milestone (no duration).
- */
 export function perfPoint(name: string): void {
   try {
     performance.mark(name)
@@ -74,9 +48,6 @@ export function perfPoint(name: string): void {
   }
 }
 
-/**
- * Measure from the navigation time origin to now and return the elapsed ms.
- */
 export function perfMeasureSinceOrigin(name: string): number {
   const durationMs = performance.now()
   try {
@@ -103,8 +74,6 @@ function _measure(
 
 function _emitToSentry(name: string, durationMs: number): void {
   try {
-    // addBreadcrumb is a module-level function in @sentry/vue v10 — safe to
-    // call before Sentry.init() completes (it queues internally).
     addBreadcrumb({
       category: 'perf',
       message: name,

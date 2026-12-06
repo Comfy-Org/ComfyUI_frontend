@@ -4,11 +4,6 @@ import {
 } from '@/lib/litegraph/src/constants'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
-/**
- * Root graph with two nodes (Source, Target) connected by one valid link
- * plus two duplicate links sharing the same connection tuple.
- * Tests that configure() rejects persisted duplicates.
- */
 export const duplicateLinksRoot: SerialisableGraph = {
   id: 'dd000000-0000-4000-8000-000000000001',
   version: 1,
@@ -141,12 +136,6 @@ export const conflictingOriginLinksRoot: SerialisableGraph = {
   ]
 }
 
-/**
- * Root graph with slot-shifted duplicates. Target node has an extra input
- * (simulating widget-to-input conversion) that shifts the connected input
- * from slot 0 to slot 1. Link 1 is valid (referenced by input.link),
- * link 2 is a duplicate with the original (pre-shift) target_slot.
- */
 export const duplicateLinksSlotShift: SerialisableGraph = {
   id: 'dd000000-0000-4000-8000-000000000002',
   version: 1,
@@ -206,11 +195,6 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
   ]
 }
 
-/**
- * Root graph containing a SubgraphNode whose subgraph definition has
- * duplicate links. Tests that configure() rejects persisted duplicates inside
- * subgraph definitions during root-level configure.
- */
 export const duplicateLinksSubgraph: SerialisableGraph = {
   id: 'dd000000-0000-4000-8000-000000000003',
   version: 1,

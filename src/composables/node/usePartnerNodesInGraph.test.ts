@@ -22,8 +22,6 @@ const hoisted = vi.hoisted(() => ({
   rootGraph: undefined as { nodes: unknown[] } | undefined
 }))
 
-// Mirrors ComfyApp: reading `rootGraph` before init logs an error, so
-// consumers must gate on `isGraphReady` instead.
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     get rootGraph() {

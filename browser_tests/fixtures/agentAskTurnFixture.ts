@@ -50,7 +50,6 @@ function isAnswerTo(askId: string): (url: URL) => boolean {
   return (url) => decodeURIComponent(url.pathname) === answerPath(askId)
 }
 
-/** Node definitions a spec needs on the canvas, e.g. a priced api node. */
 export interface AskTurnOptions extends Pick<
   NonNullable<Parameters<typeof bootAgentApp>[2]>,
   'features' | 'settings'
@@ -106,7 +105,6 @@ async function startAskTurn(
     ...(objectInfo && { objectInfo })
   })
 
-  // The app bridge is available before startup has finished loading the graph.
   await page.waitForFunction(() => {
     const workspace = window.app?.extensionManager as WorkspaceStore | undefined
     return (

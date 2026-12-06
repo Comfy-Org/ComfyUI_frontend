@@ -29,7 +29,6 @@ function showTypeWhenUntitled(node: LGraphNode): void {
   node.getTitle = () => titleOf.call(node) || node.type
 }
 
-/** Shows the nodes whose type is not registered yet as waiting for their pack instead of missing; they stay placeholders and change nothing they save. */
 export function showPlaceholdersAsWaiting(graph: LGraph): void {
   forEachNode(graph, (node) => {
     if (!isPlaceholder(node) || node.badges.includes(waitingBadge)) return

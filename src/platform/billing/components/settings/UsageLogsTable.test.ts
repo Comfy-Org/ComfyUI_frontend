@@ -45,8 +45,6 @@ vi.mock(import('@/platform/billing/composables/useBillingRouting'))
 
 vi.mock(import('@/platform/billing/api/billingApi'))
 
-// The table only ever calls `readEvents`; the other five are here so the
-// factory satisfies `BillingReadRail` and the module type stays checked.
 const mockBillingReadRail = vi.hoisted(() => ({
   enabled: false,
   readStatus: vi.fn(),
@@ -814,10 +812,6 @@ describe('UsageLogsTable', () => {
       ).not.toBeInTheDocument()
     })
 
-    // The billing-mode watcher is the only thing that reloads this table, so a
-    // switch between two workspaces on the same mode leaves it mounted. A read
-    // superseded by that switch must not leave the previous workspace's events
-    // on screen.
     it('drops the rendered rows when a later read is superseded', async () => {
       const user = userEvent.setup()
       onTheRail()
@@ -841,9 +835,6 @@ describe('UsageLogsTable', () => {
       ).not.toBeInTheDocument()
     })
 
-    // The superseded branch only covers a switch that races an in-flight read.
-    // With nothing in flight, nothing reloaded this table at all and the rows
-    // of the workspace being left stayed on screen.
     it('reloads and drops the rows when the active workspace changes', async () => {
       onTheRail()
       workspaceIdentity.activeWorkspaceId = 'ws-1'

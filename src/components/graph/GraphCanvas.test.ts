@@ -79,15 +79,6 @@ vi.mock(import('@/platform/workspace/deploymentHint'), () => ({
   setDeploymentHint: vi.fn()
 }))
 
-/**
- * GraphCanvas is the only place the first-run tour is wired into startup: it
- * feeds the startup outcome to `handleStartupOutcome`, and the URL workflow
- * results to `handleUrlWorkflow`. Both composables are unit-tested on their
- * own; this file covers the seam, so deleting either call from the startup
- * sequence fails a test instead of silently disconnecting the feature. It also
- * pins the order the deep-link loaders depend on: dialogs they open must land
- * on top of the overlays `handleStartupOutcome` establishes.
- */
 const mocks = vi.hoisted(() => ({
   handleStartupOutcome: vi.fn(),
   handleUrlWorkflow: vi.fn(),
@@ -229,11 +220,6 @@ beforeEach(() => {
   vi.spyOn(api, 'getGlobalSubgraphs').mockResolvedValue({})
 })
 
-/**
- * Installs (or clears) the mock app's root graph, standing in for the
- * assignment `ComfyApp.setup()` makes. The real class exposes no setter, so the
- * mock's test-only one is reached through a cast.
- */
 function setRootGraph(graph: LGraph | undefined) {
   ;(app as unknown as { rootGraph: LGraph | undefined }).rootGraph = graph
 }
@@ -407,10 +393,10 @@ describe('GraphCanvas legacy settings bridge', () => {
     await mountGraphCanvas({
       TitleEditor: { template: '<input aria-label="Node title" />' }
     })
-    // oxlint-disable-next-line testing-library/no-node-access -- Extensions use this canvas ID.
+    // oxlint-disable-next-line testing-library/no-node-access
     const canvas = document.getElementById('graph-canvas')
     assert.exists(canvas)
-    // oxlint-disable-next-line testing-library/no-node-access -- Canvas-parent listeners are the compatibility contract under test.
+    // oxlint-disable-next-line testing-library/no-node-access
     const parent = canvas.parentElement
     assert.exists(parent)
     const receivedTouch = vi.fn()
@@ -731,9 +717,6 @@ describe('GraphCanvas widget control mode watcher', () => {
     return { graph, controlWidget }
   }
 
-  // Defensive: the app only writes `canvasStore.canvas` after `setup()` has
-  // installed the root graph, so this state is not reachable in production. The
-  // guard keeps the watcher consistent with its siblings that read the graph.
   it('defensively skips the control-widget sync when the root graph is not ready', async () => {
     await mountGraphCanvas()
 
@@ -837,8 +820,6 @@ describe('GraphCanvas selection watcher', () => {
 })
 
 describe('GraphCanvas agent dock', () => {
-  // The dock is slot content of the splitter overlay, so the overlay stub has
-  // to render that slot for the guard to be observable.
   const dockStubs = {
     LiteGraphCanvasSplitterOverlay: {
       template: '<div><slot name="agent-panel" /></div>'
@@ -863,12 +844,6 @@ describe('GraphCanvas agent dock', () => {
 
 describe('deployment model options at startup', () => {
   beforeEach(() => {
-    // These tests pin startup against the deployment lookup's backstop to the
-    // millisecond, so the fake clock must move only when a test moves it. With
-    // the suite's `shouldAdvanceTime`, a real 20ms interval also ticks it, and
-    // when that lands in the native yield after a timer fires mid-advance
-    // (the bootstrap watchdog at 30s), `advanceTimersByTimeAsync` extends its
-    // window by the same 20ms and runs the backstop early.
     vi.useFakeTimers({ shouldAdvanceTime: false })
     distribution.isCloud = true
     onTestFinished(() => {

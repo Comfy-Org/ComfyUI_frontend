@@ -1,11 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-/**
- * V2 Storage I/O - localStorage read/write with error handling.
- *
- * Handles quota management, orphan cleanup, and graceful degradation.
- */
-
 import type {
   SafeStorage,
   StorageWriteOutcome
@@ -121,7 +115,6 @@ function isStorageReadable(): boolean {
   )
 }
 
-/** @internal Test-only: do not call from production code paths. */
 export function resetStorageAvailable(): void {
   workflowStorageState = { status: 'ready', availability: 'available' }
   authStateFence = undefined
@@ -144,9 +137,6 @@ function isValidIndex(value: unknown): value is DraftIndexV2 {
   )
 }
 
-/**
- * Reads and parses the draft index from localStorage.
- */
 export function readIndex(workspaceId: string): DraftIndexV2 | null {
   if (!isStorageReadable()) return null
 
@@ -164,9 +154,6 @@ export function readIndex(workspaceId: string): DraftIndexV2 | null {
   }
 }
 
-/**
- * Writes the draft index to localStorage.
- */
 export function writeIndex(workspaceId: string, index: DraftIndexV2): boolean {
   if (!isStorageAvailable()) return false
 
@@ -174,9 +161,6 @@ export function writeIndex(workspaceId: string, index: DraftIndexV2): boolean {
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(index)))
 }
 
-/**
- * Reads a draft payload from localStorage.
- */
 export function readPayload(
   workspaceId: string,
   draftKey: string
@@ -194,9 +178,6 @@ export function readPayload(
   }
 }
 
-/**
- * Writes a draft payload to localStorage.
- */
 export function writePayload(
   workspaceId: string,
   draftKey: string,
@@ -208,26 +189,17 @@ export function writePayload(
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(payload)))
 }
 
-/**
- * Deletes a draft payload from localStorage.
- */
 export function deletePayload(workspaceId: string, draftKey: string): void {
   const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
   safeLocalStorage.removeItem(key)
 }
 
-/**
- * Deletes multiple draft payloads from localStorage.
- */
 export function deletePayloads(workspaceId: string, draftKeys: string[]): void {
   for (const draftKey of draftKeys) {
     deletePayload(workspaceId, draftKey)
   }
 }
 
-/**
- * Gets all draft payload keys for a workspace from localStorage.
- */
 export function getPayloadKeys(workspaceId: string): string[] {
   if (!isStorageReadable()) return []
 
@@ -246,7 +218,6 @@ export interface LocalStorageUsage {
   largestOtherStorageKeyBytes: number
 }
 
-/** Returns aggregate usage with draft bytes, or null when storage is unreadable. */
 export function measureLocalStorage(): LocalStorageUsage | null {
   const draftPrefixes = [
     StorageKeys.prefixes.draftIndex,
@@ -282,9 +253,6 @@ export function measureLocalStorage(): LocalStorageUsage | null {
   return usage
 }
 
-/**
- * Deletes orphan payloads that are not in the index.
- */
 export function deleteOrphanPayloads(
   workspaceId: string,
   indexKeys: Set<string>
@@ -415,11 +383,6 @@ function readSessionValue<T>(
   }
 }
 
-/**
- * Reads the active path pointer from sessionStorage.
- * Falls back to workspace-based search when clientId changes after reload,
- * then to localStorage when sessionStorage is empty (browser restart).
- */
 export function readActivePath(
   clientId: string | null,
   targetWorkspaceId?: string,
@@ -444,10 +407,6 @@ export function readActivePath(
   )
 }
 
-/**
- * Writes the active path pointer to both sessionStorage (tab-scoped)
- * and localStorage (survives browser restart).
- */
 export function writeActivePath(
   clientId: string,
   pointer: ActivePathPointer
@@ -466,7 +425,6 @@ export function writeActivePath(
   )
 }
 
-/** Inverse of {@link writeActivePath}: drops both pointers it writes. */
 export function clearActivePath(clientId: string, workspaceId: string): void {
   safeSessionStorage.removeItem(StorageKeys.activePath(clientId))
   safeLocalStorage.removeItem(StorageKeys.lastActivePath(workspaceId))
@@ -478,11 +436,6 @@ export function clearActivePath(clientId: string, workspaceId: string): void {
   )
 }
 
-/**
- * Reads the open paths pointer from sessionStorage.
- * Falls back to workspace-based search when clientId changes after reload,
- * then to localStorage when sessionStorage is empty (browser restart).
- */
 export function readOpenPaths(
   clientId: string | null,
   targetWorkspaceId?: string,
@@ -507,10 +460,6 @@ export function readOpenPaths(
   )
 }
 
-/**
- * Writes the open paths pointer to both sessionStorage (tab-scoped)
- * and localStorage (survives browser restart).
- */
 export function writeOpenPaths(
   clientId: string,
   pointer: OpenPathsPointer
@@ -733,7 +682,6 @@ export function isIdentityTransition(): boolean {
   )
 }
 
-/** Removes V1 and pre-account-scope draft keys, which cloud never reads. */
 export function clearUnscopedDraftStorage(): void {
   const { draftIndex, draftPayload } = StorageKeys.prefixes
   const scopedSegments = [

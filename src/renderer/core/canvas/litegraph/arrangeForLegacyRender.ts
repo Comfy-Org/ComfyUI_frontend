@@ -51,13 +51,6 @@ export function nodesInRenderOrder<T extends { zIndex: number }>(
   return nodes
 }
 
-/**
- * `drawConnections` normally arranges slots, but Vue-mode `drawNode` clears
- * `_widgetSlotsDirty`, so that pass is skipped after switching to legacy mode.
- * Vue DOM measurements also differ slightly from legacy slot positions.
- *
- * Delete when `getSlotPosition` is consistent across both renderers.
- */
 export function arrangeForLegacyRender(graph: LGraph): void {
   for (const node of graph._nodes) {
     if (node.flags.collapsed) continue

@@ -32,7 +32,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   }
 }))
 
-// oxlint-disable-next-line vitest/prefer-import-in-mock -- import() would mark createImageHost used and retire its knip tag
+// oxlint-disable-next-line vitest/prefer-import-in-mock
 vi.mock('@/scripts/ui/imagePreview', () => ({
   calculateImageGrid: vi.fn(() => ({
     cellWidth: 100,
@@ -52,10 +52,6 @@ import { is_all_same_aspect_ratio } from '@/utils/imageUtil'
 
 import { useImagePreviewWidget } from './useImagePreviewWidget'
 
-// TODO(PR #11394): The CanvasRenderingContext2D / LGraphNode surface is too
-// large to migrate to shoehorn fromPartial here without dragging in mountains
-// of unused properties. Leave the `as unknown as` casts in these factories;
-// migrate when the SUT is refactored to depend on a smaller render port.
 function createMockCtx(): CanvasRenderingContext2D {
   const transform = new DOMMatrix()
   return {
@@ -124,7 +120,6 @@ beforeEach(() => {
 
 describe('useImagePreviewWidget', () => {
   beforeEach(() => {
-    // clearAllMocks does not reset mockReturnValue — restore defaults explicitly
     useSettingStore().settingValues['Comfy.Node.AllowImageSizeDraw'] = false
     vi.mocked(is_all_same_aspect_ratio).mockReturnValue(true)
     mockCanvas.graph_mouse = [0, 0]
@@ -218,7 +213,6 @@ describe('useImagePreviewWidget', () => {
 
       widget.drawWidget(ctx, { width: 300 })
 
-      // Deferred render: flush microtask queue
       await vi.waitFor(() => {
         expect(ctx.drawImage).toHaveBeenCalled()
       })
@@ -265,13 +259,6 @@ describe('useImagePreviewWidget', () => {
       expect(node.imageIndex).toBe(0)
     })
 
-    // Regression lock for SUT line 109: `if (numImages === 1 && !imageIndex)`.
-    // The falsy `!imageIndex` branch is also taken when imageIndex === 0, but
-    // because the assignment is `imageIndex = 0` it is harmless today. If the
-    // SUT is later changed to `imageIndex == null` (the safer check), this
-    // test should keep passing — it pins observable behavior, not the bug.
-    // TODO: follow-up to harden SUT to `imageIndex == null`; out of scope for
-    // PR #11394 (test-only PR).
     it('keeps imageIndex at 0 for single image when index is already 0', () => {
       const constructor = useImagePreviewWidget()
       const img = createMockImage(200, 100)
@@ -423,7 +410,6 @@ describe('useImagePreviewWidget', () => {
 
       widget.drawWidget(ctx, { width: 300 })
 
-      // Non-compact mode draws stroke rects for cell borders
       expect(ctx.strokeRect).toHaveBeenCalled()
     })
 
@@ -472,7 +458,6 @@ describe('useImagePreviewWidget', () => {
     it('resets overIndex when no thumbnail is hovered', () => {
       vi.mocked(is_all_same_aspect_ratio).mockReturnValue(true)
 
-      // Place mouse far outside any cell
       mockCanvas.graph_mouse = [9999, 9999]
 
       const constructor = useImagePreviewWidget()

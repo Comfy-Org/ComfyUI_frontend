@@ -30,7 +30,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     ctx: CanvasRenderingContext2D,
     { width, showText = true }: DrawWidgetOptions
   ): void {
-    // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
 
     const { y } = this
@@ -39,9 +38,8 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     const { gradient_stops = 'rgb(14, 182, 201); rgb(0, 216, 72)' } =
       this.options
     const effective_height = this.computedHeight || this.height
-    // Draw background
     const size_modifier =
-      Math.min(this.computedHeight || this.height, this.width || 20) / 20 // TODO: replace magic numbers
+      Math.min(this.computedHeight || this.height, this.width || 20) / 20
     const arc_center = { x: width / 2, y: effective_height / 2 + y }
     ctx.lineWidth =
       (Math.min(width, effective_height) - margin * size_modifier) / 6
@@ -78,7 +76,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       ctx.closePath()
     }
 
-    // Draw knob's background
     const arc = {
       start_angle: Math.PI * 0.6,
       end_angle: Math.PI * 2.4
@@ -113,7 +110,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     let nvalue = (value - this.options.min) / range
     nvalue = clamp(nvalue, 0, 1)
 
-    // Draw value
     ctx.beginPath()
     const gradient = ctx.createConicGradient(
       arc.start_angle,
@@ -139,10 +135,8 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     ctx.stroke()
     ctx.closePath()
 
-    // Draw outline if not disabled
     if (showText && !this.computedDisabled) {
       ctx.strokeStyle = this.getOutlineColor()
-      // Draw value
       ctx.beginPath()
       ctx.strokeStyle = this.getOutlineColor()
       ctx.arc(
@@ -158,10 +152,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       ctx.closePath()
     }
 
-    // Draw marker if present
-    // TODO: TBD later when options work
-
-    // Draw text
     if (showText) {
       ctx.textAlign = 'center'
       ctx.fillStyle = this.text_color
@@ -173,7 +163,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       )
     }
 
-    // Restore original context attributes
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 
@@ -186,7 +175,6 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     if (this.options.read_only) return
     const { e } = options
     const step = getWidgetStep(this.options)
-    // Shift to move by 10% increments
     const range = this.options.max - this.options.min
     const range_10_percent = range / 10
     const range_1_percent = range / 100
@@ -199,13 +187,12 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       delta_y:
         range_1_percent > step
           ? range_1_percent - (range_1_percent % step)
-          : step // 1% increments
+          : step
     }
 
     const use_y = Math.abs(e.movementY) > Math.abs(e.movementX)
-    const delta = use_y ? -e.movementY : e.movementX // Y is inverted so that UP increases the value
+    const delta = use_y ? -e.movementY : e.movementX
     const drag_threshold = 15
-    // Calculate new value based on drag movement
     this.current_drag_offset += delta
     let adjustment = 0
     if (this.current_drag_offset > drag_threshold) {

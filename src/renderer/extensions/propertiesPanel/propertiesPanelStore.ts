@@ -14,10 +14,6 @@ export type PropertiesPanelTab =
 
 type PropertiesPanelSection = 'advanced-inputs'
 
-/**
- * Store for managing the properties panel state.
- * This panel displays properties and settings for selected nodes.
- */
 export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
   const settingStore = useSettingStore()
   const errorsTabRequestStore = useErrorsTabRequestStore()
@@ -44,7 +40,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     if (!open || tab !== 'errors') errorsTabRequestStore.clearRequests()
   })
 
-  /** Opens the panel, optionally on a tab; returns false when it cannot open. */
   function openPanel(tab?: PropertiesPanelTab): boolean {
     if (!isAvailable.value) return false
     isOpen.value = true
@@ -60,19 +55,11 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     isOpen.value = !isOpen.value
   }
 
-  /**
-   * Focus on a specific section in the properties panel.
-   * This will open the panel, switch to the parameters tab, and signal
-   * the component to expand and scroll to the section.
-   */
   function focusSection(section: PropertiesPanelSection) {
     openPanel('parameters')
     focusedSection.value = section
   }
 
-  /**
-   * Clear the focused section after it has been handled.
-   */
   function clearFocusedSection() {
     focusedSection.value = null
   }

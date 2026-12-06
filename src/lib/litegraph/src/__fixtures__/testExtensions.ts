@@ -23,14 +23,11 @@ interface LitegraphFixtures {
   reroutesComplexGraph: LGraph
 }
 
-/** LiteGraph test fixtures. Each creates an LGraph from cloned data; LGraph singletons may still share some global state. */
 export const test = baseTest.extend<LitegraphFixtures>({
   minimalGraph: async ({}, use) => {
-    // Before each test function
     const serialisable = structuredClone(minimalSerialisableGraph)
     const lGraph = new LGraph(serialisable)
 
-    // use the fixture value
     await use(lGraph)
   },
   minimalSerialisableGraph: structuredClone(minimalSerialisableGraph),

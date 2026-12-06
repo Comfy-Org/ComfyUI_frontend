@@ -16,13 +16,6 @@ export function isAuthRejectionStatus(
 const OTHER = 'other'
 type Other = typeof OTHER
 
-/**
- * Backend values are reported only when they are on these lists, and anything
- * else is `other`: the backend text is uncontrolled and can carry user,
- * workspace or key identifiers, and an open value space would make the tags
- * unbounded in cardinality. The generated ingest types describe these codes in
- * prose only, so this is the one place they are listed.
- */
 const KNOWN_AUTH_REFUSAL_CODES = [
   'UNAUTHORIZED',
   'FORBIDDEN',
@@ -34,7 +27,6 @@ const KNOWN_AUTH_REFUSAL_CODES = [
 ] as const
 const KNOWN_ACCEPTED_AUTH_METHODS = ['bearer_jwt', 'x_api_key'] as const
 
-/** Message phrases for the plain `{ error: string }` shape, which has no code. */
 const REASON_PHRASES = [
   {
     phrase: 'authentication method not allowed',
@@ -55,7 +47,6 @@ interface BackendFields {
   errorCode: AuthRefusalCode
 }
 
-/** Tags describing the backend's refusal: `backendReason`, `backendErrorType`, ... */
 export type AuthRejectionTags = {
   [K in keyof BackendFields as `backend${Capitalize<K>}`]?: BackendFields[K]
 } & { acceptedMethods?: string }
@@ -89,12 +80,6 @@ function acceptedMethodsOf(accepted: readonly string[]): string | undefined {
   return methods.length > 0 ? [...new Set(methods)].join(',') : undefined
 }
 
-/**
- * The tags that tell an auth refusal's causes apart, taken from the ingest
- * error shapes (`AuthTypeNotAllowedError`, `ErrorResponse`) or, for a body in
- * neither, from the already-extracted message. Pure and total: any input
- * yields a (possibly empty) tag set, and no value is copied from the response.
- */
 export function authRejectionTags(
   body: unknown,
   message: string

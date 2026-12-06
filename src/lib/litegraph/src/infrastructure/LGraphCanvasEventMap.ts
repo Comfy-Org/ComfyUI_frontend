@@ -14,9 +14,7 @@ import type { ConnectingLink } from '@comfyorg/graph-model/slots'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 
 export interface LGraphCanvasEventMap {
-  /** The active graph has changed. */
   'litegraph:set-graph': {
-    /** The new active graph. */
     newGraph: LGraph | Subgraph
     /** The old active graph, or `null` if there was no active graph. */
     oldGraph: LGraph | Subgraph | null | undefined
@@ -54,24 +52,20 @@ export interface LGraphCanvasEventMap {
         node: LGraphNode
       }
 
-  /** A title button on a node was clicked. */
   'litegraph:node-title-button-clicked': {
     node: LGraphNode
     button: LGraphButton
   }
 
-  /** Ghost placement mode has started or ended. */
   'litegraph:ghost-placement': {
     active: boolean
     nodeId: SerializedNodeId
   }
 
-  /** The canvas read-only state has changed. */
   'litegraph:read-only-changed': {
     readOnly: boolean
   }
 
-  /** Item dragging has started or ended. */
   'litegraph:dragging-items-changed': {
     dragging: boolean
   }

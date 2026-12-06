@@ -30,10 +30,6 @@ function comboNode() {
 
 const intSpec = (options: IntInputSpec[1]): InputSpec => ['INT', options]
 
-/**
- * Loose on purpose: `InputSpec` cannot express a group-node name override or
- * the combo-only `increment-wrap` mode.
- */
 const looseIntSpec = (options: Record<string, unknown>) =>
   ['INT', options] as InputSpec
 

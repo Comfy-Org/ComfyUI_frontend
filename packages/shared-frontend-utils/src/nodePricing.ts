@@ -9,10 +9,6 @@ import jsonata from 'jsonata'
 
 import { CREDITS_PER_USD, formatCredits } from './creditsUtil'
 
-/**
- * Determine if a number should display 1 decimal place.
- * Shows decimal only when the first decimal digit is non-zero.
- */
 const shouldShowDecimal = (value: number): boolean => {
   const rounded = Math.round(value * 10) / 10
   return rounded % 1 !== 0
@@ -31,7 +27,6 @@ type CreditFormatOptions = {
 }
 
 export const formatCreditsValue = (usd: number): string => {
-  // Use raw credits value (before rounding) to determine decimal display
   const rawCredits = usd * CREDITS_PER_USD
   return formatCredits({
     value: rawCredits,
@@ -85,9 +80,6 @@ const formatCreditsListLabel = (
   return `${makePrefix(approximate)}${value} credits${makeSuffix(suffix)}${appendNote(note)}`
 }
 
-// -----------------------------
-// JSONata pricing types
-// -----------------------------
 type PricingResult =
   | { type: 'text'; text: string }
   | { type: 'usd'; usd: number; format?: CreditFormatOptions }
@@ -99,7 +91,6 @@ type PricingResult =
     }
   | { type: 'list_usd'; usd: number[]; format?: CreditFormatOptions }
 
-/** Type guard to validate that a value is a PricingResult. */
 const isPricingResult = (value: unknown): value is PricingResult => {
   if (typeof value !== 'object' || value === null || !('type' in value)) {
     return false
@@ -128,12 +119,6 @@ const isPricingResult = (value: unknown): value is PricingResult => {
   }
 }
 
-/**
- * Widget values are normalized based on their declared type:
- * - INT/FLOAT → number (or null if not parseable)
- * - BOOLEAN → boolean (or null if not parseable)
- * - STRING/COMBO/other → string (lowercased, trimmed)
- */
 export type NormalizedWidgetValue = string | number | boolean | null
 
 export type JsonataPricingRule = {
@@ -153,13 +138,9 @@ export type CompiledJsonataPricingRule = JsonataPricingRule & {
 export type JsonataEvalContext = {
   widgets: Record<string, NormalizedWidgetValue>
   inputs: Record<string, { connected: boolean }>
-  /** Count of connected inputs per autogrow group */
   inputGroups: Record<string, number>
 }
 
-// -----------------------------
-// Normalization helpers
-// -----------------------------
 const asFiniteNumber = (v: unknown): number | null => {
   if (v === null || v === undefined) return null
 
@@ -172,14 +153,9 @@ const asFiniteNumber = (v: unknown): number | null => {
     return Number.isFinite(n) ? n : null
   }
 
-  // Do not coerce booleans/objects into numbers for pricing purposes.
   return null
 }
 
-/**
- * Normalize widget value based on its declared type.
- * Returns the value in its natural type for simpler JSONata expressions.
- */
 export const normalizeWidgetValue = (
   raw: unknown,
   declaredType: string
@@ -190,12 +166,10 @@ export const normalizeWidgetValue = (
 
   const upperType = declaredType.toUpperCase()
 
-  // Numeric types
   if (upperType === 'INT' || upperType === 'FLOAT') {
     return asFiniteNumber(raw)
   }
 
-  // Boolean type
   if (upperType === 'BOOLEAN') {
     if (typeof raw === 'boolean') return raw
     if (typeof raw === 'string') {
@@ -206,36 +180,26 @@ export const normalizeWidgetValue = (
     return null
   }
 
-  // COMBO type - preserve string/numeric values (for options like [5, "10"])
   if (upperType === 'COMBO') {
     if (typeof raw === 'number') return raw
     if (typeof raw === 'boolean') return raw
     return String(raw).trim().toLowerCase()
   }
 
-  // String/other types - return as lowercase trimmed string
   return String(raw).trim().toLowerCase()
 }
 
 type FormatPricingResultOptions = {
-  /** If true, return only the value without "credits/Run" suffix */
   valueOnly?: boolean
   defaults?: CreditFormatOptions
 }
 
-/**
- * Format a PricingResult into a display string.
- * @param result - The pricing result from JSONata evaluation
- * @param options - Formatting options
- * @returns Formatted string, e.g. "10 credits/Run" or "10" if valueOnly
- */
 export const formatPricingResult = (
   result: unknown,
   options: FormatPricingResultOptions = {}
 ): string => {
   const { valueOnly = false, defaults = {} } = options
 
-  // Handle legacy format: { usd: number } without type field
   if (
     result &&
     typeof result === 'object' &&
@@ -298,39 +262,26 @@ export const formatPricingResult = (
   }
 }
 
-// -----------------------------
-// Compile rules (non-fatal)
-// -----------------------------
 const compileRule = (rule: JsonataPricingRule): CompiledJsonataPricingRule => {
   try {
     return { ...rule, _compiled: jsonata(rule.expr) }
   } catch (e) {
-    // Do not crash app on bad expressions; just disable rule.
     console.error('[pricing/jsonata] failed to compile expr:', rule.expr, e)
     return { ...rule, _compiled: null }
   }
 }
 
-// -----------------------------
-// Rule cache (per-node-type)
-// -----------------------------
 const compiledRulesCache = new Map<
   string,
   { signature: string; rule: CompiledJsonataPricingRule }
 >()
 
-/**
- * Convert a PriceBadge from node definition to a JsonataPricingRule.
- */
 const priceBadgeToRule = (priceBadge: PriceBadge): JsonataPricingRule => ({
   engine: priceBadge.engine,
   depends_on: priceBadge.depends_on,
   expr: priceBadge.expr
 })
 
-/**
- * Get or compile a pricing rule for a node type.
- */
 export const getCompiledRuleForNodeType = (
   nodeName: string,
   priceBadge: PriceBadge | undefined
@@ -363,13 +314,9 @@ export async function evaluatePricingContext(
   }
 }
 
-/**
- * Extract default value from an input spec.
- */
 function extractDefaultFromSpec(spec: unknown[]): unknown {
   const specOptions = spec[1]
 
-  // Check for explicit default
   if (
     typeof specOptions === 'object' &&
     specOptions &&
@@ -377,7 +324,6 @@ function extractDefaultFromSpec(spec: unknown[]): unknown {
   ) {
     return specOptions.default
   }
-  // COMBO/DYNAMICCOMBO type with options array
   if (
     typeof specOptions === 'object' &&
     specOptions &&
@@ -386,7 +332,6 @@ function extractDefaultFromSpec(spec: unknown[]): unknown {
     specOptions.options.length > 0
   ) {
     const firstOption = specOptions.options[0]
-    // Dynamic combo: options are objects with 'key' property
     if (
       typeof firstOption === 'object' &&
       firstOption !== null &&
@@ -394,38 +339,28 @@ function extractDefaultFromSpec(spec: unknown[]): unknown {
     ) {
       return firstOption.key
     }
-    // Standard combo: options are primitive values
     return firstOption
   }
-  // COMBO type (old format): [["option1", "option2"], {...}]
   if (Array.isArray(spec[0]) && spec[0].length > 0) {
     return spec[0][0]
   }
   return null
 }
 
-/**
- * Evaluate pricing for a node definition using default widget values.
- * Used for NodePricingBadge where no LGraphNode instance exists.
- * Results are memoized by the pricing rule and input definitions.
- */
 export const evaluateNodeDefPricing = memoize(
   async (nodeDef: ComfyNodeDef): Promise<string> => {
     const priceBadge = nodeDef.price_badge
     if (!priceBadge?.expr) return ''
 
-    // Reuse compiled expression cache
     const rule = getCompiledRuleForNodeType(nodeDef.name, priceBadge)
     if (!rule?._compiled) return ''
 
     try {
-      // Merge all inputs for lookup
       const allInputs = {
         ...nodeDef.input?.required,
         ...nodeDef.input?.optional
       }
 
-      // Build widgets context using depends_on.widgets (matches buildJsonataContext)
       const widgets: Record<string, NormalizedWidgetValue> = {}
       for (const dep of priceBadge.depends_on.widgets) {
         const spec = allInputs[dep.name]
@@ -437,13 +372,11 @@ export const evaluateNodeDefPricing = memoize(
       }
       if (Object.values(widgets).some((value) => value === null)) return ''
 
-      // Build inputs context: assume all inputs are disconnected in preview
       const inputs: Record<string, { connected: boolean }> = {}
       for (const name of priceBadge.depends_on.inputs) {
         inputs[name] = { connected: false }
       }
 
-      // Build inputGroups context: assume 0 connected inputs in preview
       const inputGroups: Record<string, number> = {}
       for (const groupName of priceBadge.depends_on.input_groups) {
         inputGroups[groupName] = 0
@@ -465,10 +398,6 @@ export const evaluateNodeDefPricing = memoize(
 
 const PER_RUN_SUFFIX = '/Run'
 
-/**
- * What one evaluated price result contributes to a per-run total: `per-run` is
- * summable, `per-unit` carries its unit, `unpriced` contributes nothing.
- */
 export type NodeRunPrice =
   | {
       basis: 'per-run'
@@ -568,7 +497,6 @@ function isLegacyUsdResult(result: unknown): result is { usd: unknown } {
   )
 }
 
-/** Read an evaluated pricing result as a per-run cost basis, failing closed. */
 export function classifyPricingResult(result: unknown): NodeRunPrice {
   if (isLegacyUsdResult(result)) return classifyScalar(result.usd, undefined)
   if (!isPricingResult(result)) return INVALID_PRICE
@@ -585,17 +513,12 @@ export function classifyPricingResult(result: unknown): NodeRunPrice {
   }
 }
 
-/** One cost-bearing node, already evaluated against its current state. */
 export type ApiNodeCostEntry = {
   nodeType: string
   nodeId?: string | number
   price: NodeRunPrice
 }
 
-/**
- * API-node per-run cost bounds in USD and unrounded credits, excluding cloud
- * GPU/execution cost; presentable only as a floor while `isLowerBound` holds.
- */
 export type ApiNodeCostEstimate = {
   minUsd: number
   maxUsd: number
@@ -619,7 +542,6 @@ function isSummableEntry(entry: ApiNodeCostEntry): boolean {
   )
 }
 
-/** Sum the per-run entries and return what was excluded from the bounds. */
 export function estimateApiNodeRunCost(
   entries: readonly ApiNodeCostEntry[]
 ): ApiNodeCostEstimate {
@@ -673,10 +595,6 @@ export function estimateApiNodeRunCost(
   }
 }
 
-/**
- * Evaluate one node's badge and report its per-run basis; an absent or
- * uncompilable badge is `unpriced`, never free.
- */
 export async function evaluatePricingBasis(
   name: string,
   badge: PriceBadge | undefined,

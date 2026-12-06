@@ -6,7 +6,6 @@ import type { JobId } from '@comfyorg/api-client/executionTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
-/** The model file a queued job is downloading before it runs. */
 export interface JobModelDownload {
   name: string
   index: number
@@ -27,11 +26,6 @@ const zModelDownloadMessage = zModelDownloadData.pick({
   prompt_id: true
 })
 
-/**
- * Model downloads of queued Cloud jobs, by job id, from `model_download`
- * events; a job's entry ends when its file stops downloading, or the job
- * starts running or ends.
- */
 export const useJobModelDownloadStore = defineStore('jobModelDownload', () => {
   const downloads = shallowRef<ReadonlyMap<JobId, JobModelDownload>>(new Map())
   let reportedMalformed = false

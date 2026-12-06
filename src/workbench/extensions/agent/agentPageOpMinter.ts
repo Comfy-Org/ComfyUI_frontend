@@ -16,15 +16,11 @@ import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
 
 export interface AgentPanelOpMinterInputs {
   isEnabled(): boolean
-  /** Whether the bound workflow's tab is active and an identity is resolved. */
   isTargetActive(): boolean
   getGraph(): LGraph | null
-  /** Whether `workflow` is the one whose document the session is bound to. */
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
-  /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
-  /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
@@ -41,16 +37,6 @@ interface PageOpMinter {
 const minters = new WeakMap<AgentDocFrameTransport, PageOpMinter>()
 const liveMinters = new Set<PageOpMinter>()
 
-/**
- * Resolve the page's op producer for `transport`, creating it on first use, and
- * install `inputs` as the live panel's answers.
- *
- * The handle carries no `detach`: the producer's lifetime is the page, and a
- * panel close must not be able to stop it. Page teardown goes through
- * {@link destroyAgentPageOpMinters}. See
- * `docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md`
- * Stage 2.
- */
 export function retainDocOpMinterForPage(
   transport: AgentDocFrameTransport,
   inputs: AgentPanelOpMinterInputs
@@ -156,10 +142,6 @@ function releaseWithoutPropagating(
   }
 }
 
-/**
- * Detach every page-owned op producer. Page teardown and tests only — never
- * reachable from a panel close.
- */
 export function destroyAgentPageOpMinters(): void {
   for (const owner of liveMinters) {
     releaseWithoutPropagating('scope', () => owner.scope.stop())

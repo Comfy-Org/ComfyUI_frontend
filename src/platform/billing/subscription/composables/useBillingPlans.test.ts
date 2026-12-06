@@ -6,7 +6,6 @@ import { computed, nextTick } from 'vue'
 
 vi.mock(import('@/platform/billing/api/billingApi'))
 
-/** Null is the legacy client; a rail is what the SDK store would hand back. */
 const railState = vi.hoisted(() => ({
   rail: null as { readPlans: ReturnType<typeof vi.fn> } | null
 }))
@@ -672,8 +671,6 @@ describe('useBillingPlans', () => {
 
       await fetchPlans()
 
-      // The superseded read published no catalog, so it may not clear the
-      // explanation for the empty one already on screen.
       expect(plans.value).toEqual([])
       expect(error.value).toBe(reported)
       expect(railState.rail.readPlans).toHaveBeenCalledTimes(2)

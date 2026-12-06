@@ -8,8 +8,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from './missingMediaStore'
 import type { MissingMediaCandidate } from './types'
 
-// Mock dependencies
-
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     rootGraph: null

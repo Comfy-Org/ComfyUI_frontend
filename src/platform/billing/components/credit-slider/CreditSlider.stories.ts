@@ -17,9 +17,6 @@ const meta: Meta<typeof CreditSlider> = {
   decorators: [
     (story) => ({
       components: { story },
-      // Previews at the real layout width: the Figma "Team Plan" card column is
-      // 512px wide with 32px padding (DES-197), i.e. a 448px content area — the
-      // width the slider actually renders into inside PricingTableWorkspace.
       template: '<div class="w-[512px] px-8"><story /></div>'
     })
   ]
@@ -51,9 +48,6 @@ export const Disabled: Story = {
   })
 }
 
-// Sample `GET /api/billing/plans → team_credit_stops` payload (DES-197 yearly).
-// In production this comes from the API; here it shows the stops being driven
-// entirely through props rather than the hardcoded default constant.
 const apiTeamCreditStops = {
   default_stop_index: 2,
   stops: [
@@ -85,8 +79,6 @@ const apiTeamCreditStops = {
   ]
 }
 
-// Reference adapter (FE-934 will own this in the data layer): API → CreditStop[].
-// The pre-discount list price is recovered as discounted / (1 - discount).
 const mappedStops = apiTeamCreditStops.stops.map((s) => ({
   credits: s.credits,
   discountPercentYearly: s.yearly.discount_percent,

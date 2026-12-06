@@ -1051,15 +1051,6 @@ describe('clipboard reroute id integrity', () => {
   })
 })
 
-// A bulk-add path (paste, insert-workflow) calls `graph.add(node)`
-// before `node.configure(info)` sets the real position. `graph.add()`
-// synchronously fires `attachNodeLayout`, which snapshots `node._pos` into a
-// `createNode` layout operation right then — while it still holds
-// `LGraphNode`'s constructor default of `[10, 10]`, not the position the
-// paste is about to configure. Anything that mints wire ops off that layout
-// change feed (the agent CRDT layout-mint port) permanently records the
-// wrong position, even though the node visibly lands in the right place on
-// canvas once `configure()` runs.
 describe('paste-time createNode layout snapshot ordering', () => {
   it('the createNode layout snapshot carries the pasted position, not the pre-configure default', () => {
     const nodeType = 'test/pm1295-position-fingerprint'

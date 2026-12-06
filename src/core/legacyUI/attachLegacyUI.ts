@@ -15,10 +15,6 @@ type LegacyUITarget = Omit<ComfyApp, 'ui' | 'menu'> & {
 
 const detachers = new WeakMap<LegacyUITarget, () => void>()
 
-/**
- * Builds the legacy menu, dialogs, and placeholder body elements on an app,
- * replacing any earlier attachment. Returns a function that removes them.
- */
 export function attachLegacyUI(target: LegacyUITarget = useApp()): () => void {
   detachers.get(target)?.()
 

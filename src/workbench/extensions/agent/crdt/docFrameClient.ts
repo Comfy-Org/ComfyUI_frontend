@@ -7,7 +7,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
 
 export const DOC_PROTOCOL_VERSION = 1
-/** Keep this encoded-field cap aligned with cloud's `MaxDocFrameB64Len`. */
 const MAX_DOC_UPDATE_B64_LENGTH = 8 << 20
 const MAX_WORKFLOW_ID_LENGTH = 128
 const MAX_ACTOR_LENGTH = 256
@@ -32,7 +31,6 @@ export interface DocUpdate {
   lineageSeq?: number
   update: Uint8Array
   actor?: string
-  /** Accepted semantic op identities folded into this effect frame (DQ-9). */
   opIds?: string[]
 }
 
@@ -48,7 +46,6 @@ export interface DocSubscribed {
 
 export interface DocOpFailure {
   index: number
-  /** Absent when the relay cannot map the failing index to an op id. */
   op_id?: string
   code: string
   message: string
@@ -63,7 +60,6 @@ export interface DocOpsResult {
   lwwDropped?: DocOpsResultData['lww_dropped']
   code?: string
   message?: string
-  /** Validated diagnostics for the first rejected operation in a batch. */
   failed?: DocOpFailure
 }
 
@@ -83,12 +79,6 @@ interface DocAwareness {
   expiresAt?: number
 }
 
-/**
- * Host→follower lineage break: the document was re-minted, so updates from
- * before this frame do NOT compose with what comes after. Deliberately
- * payload-less — the fresh state arrives through the ordinary subscribe
- * catch-up path, never a second snapshot channel.
- */
 export interface DocReset {
   workflowId: string
   seq: number
@@ -104,20 +94,7 @@ export type ServerDocFrame =
   | { type: 'doc_reseed_result'; data: DocReseedResult }
   | { type: 'awareness'; data: DocAwareness }
 
-/** A frame as it travels the wire, before {@link parseServerDocFrame} reads it. */
 export interface DocFrameTransport {
-  /**
-   * Best-effort send. Returns `true` when the frame left the transport and
-   * `false` when the transport cannot currently carry it (socket not OPEN).
-   *
-   * It MUST NOT throw. "The socket is not connected yet" is a normal,
-   * recoverable state of a follower that mounted while `createSocket` was still
-   * awaiting its auth token — not an exception. Throwing here aborted the
-   * `watch(..., { immediate: true })` subscribe (leaving the follower
-   * permanently inert) and aborted `onBeforeUnmount` before `client.destroy()`
-   * (leaking listeners and a live projector). Callers reconcile intent against
-   * the returned boolean instead.
-   */
   send(frame: string): boolean
   addEventListener(type: string, listener: EventListener): void
   removeEventListener(type: string, listener: EventListener): void
@@ -151,8 +128,6 @@ function decodeBase64(value: string): Uint8Array | null {
   const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0
   if (value.length > MAX_DOC_UPDATE_B64_LENGTH) return null
 
-  // `atob` is permissive about missing padding, so require canonical standard
-  // base64 before decoding the untrusted wire value.
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return null
 
   if (padding === 2 && !BASE64_DOUBLE_PADDING_END.test(value)) return null
@@ -210,10 +185,6 @@ function isValidActor(value: string): boolean {
   return match !== null
 }
 
-/**
- * Attribution on effect frames is advisory, unlike awareness's actor key.
- * Preserve the load-bearing effect and omit attribution that fails grammar.
- */
 function parseAdvisoryActor(value: unknown): string | undefined {
   return typeof value === 'string' && isValidActor(value) ? value : undefined
 }
@@ -259,11 +230,6 @@ function parseBoundedString(
     : undefined
 }
 
-/**
- * The relay serialises `applied`/`skipped` with `omitempty`, so an empty list
- * arrives as an absent field. Absent means empty; present-but-malformed is a
- * protocol violation.
- */
 function parseOptionalStringArray(value: unknown): string[] | null {
   if (isAbsent(value)) return []
   return isStringArray(value) ? value : null
@@ -290,9 +256,6 @@ function parseDocOpFailure(value: unknown): DocOpFailure | null {
   }
 }
 
-// Defence in depth behind the server's identical cap. The counts are not
-// byte-identical: Go's json.Marshal HTML-escapes `<`, `>` and `&`, so the
-// server always counts >= this and is the stricter of the two.
 function encodedJsonSize(value: Record<string, unknown>): number | null {
   try {
     const encoded = JSON.stringify(value)
@@ -321,9 +284,6 @@ function parseDocReseedResult(
   }
 }
 
-// The generated contract defines an accepted ack's omitted lineage_seq as
-// lineage 0, which is what the host's omitempty encoding sends for a
-// document whose lineage began at 0.
 function parseSubscribedLineage(value: unknown): number | null {
   const parsed = zDocSubscribedData.shape.lineage_seq.safeParse(value)
   if (!parsed.success) return null
@@ -535,7 +495,6 @@ export class DocFrameClient extends EventTarget {
     }
   }
 
-  /** @returns whether the subscribe frame actually left the transport. */
   subscribe(
     workflowId: string,
     stateVector: Uint8Array,
@@ -564,7 +523,6 @@ export class DocFrameClient extends EventTarget {
     })
   }
 
-  /** @returns whether the unsubscribe frame actually left the transport. */
   unsubscribe(workflowId: string): boolean {
     return this.send('doc_unsubscribe', {
       v: DOC_PROTOCOL_VERSION,
@@ -572,7 +530,6 @@ export class DocFrameClient extends EventTarget {
     })
   }
 
-  /** @returns whether the ops frame actually left the transport. */
   sendOps(workflowId: string, tab: string, ops: readonly DocOp[]): boolean {
     return this.send('doc_ops', {
       v: DOC_PROTOCOL_VERSION,

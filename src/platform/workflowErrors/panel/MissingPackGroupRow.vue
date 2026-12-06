@@ -272,7 +272,6 @@ import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorG
 const { group, showInfoButton, highlighted } = defineProps<{
   group: MissingPackGroup
   showInfoButton: boolean
-  /** Emphasize the header row (pack containing the canvas selection). */
   highlighted?: boolean
 }>()
 

@@ -8,11 +8,6 @@ import { getPathDetails } from '@/utils/formatUtil'
 import { syncEntities } from '@/utils/syncUtil'
 import { buildTree } from '@/utils/treeUtil'
 
-/**
- * Normalizes a timestamp value that may be either a number (milliseconds)
- * or an ISO 8601 string (from Go's time.Time JSON serialization) into
- * a consistent millisecond timestamp.
- */
 function normalizeTimestamp(value: number | string): number {
   if (typeof value === 'string') {
     const ms = new Date(value).getTime()
@@ -26,12 +21,8 @@ export interface UserFileSaveOptions {
   overwrite?: boolean
 }
 
-/**
- * Represents a file in the user's data directory.
- */
 export class UserFile {
   /**
-   * Various path components.
    * Example:
    * - path: 'dir/file.txt'
    * - directory: 'dir'
@@ -53,9 +44,6 @@ export class UserFile {
      * Path relative to ComfyUI/user/ directory.
      */
     public path: string,
-    /**
-     * Last modified timestamp.
-     */
     public lastModified: number,
     /**
      * File size in bytes. -1 for temporary files.
@@ -102,9 +90,6 @@ export class UserFile {
     return this.content !== this.originalContent
   }
 
-  /**
-   * Loads the file content from the remote storage.
-   */
   async load({
     force = false
   }: { force?: boolean } = {}): Promise<LoadedUserFile> {
@@ -122,9 +107,6 @@ export class UserFile {
     return this as LoadedUserFile
   }
 
-  /**
-   * Unloads the file content from memory
-   */
   unload(): void {
     this.content = null
     this.originalContent = null
@@ -139,7 +121,6 @@ export class UserFile {
   }
 
   /**
-   * Saves the file to the remote storage.
    * @param force Whether to force the save even if the file is not modified.
    */
   async save({
@@ -155,8 +136,6 @@ export class UserFile {
       reportConflict: false
     })
 
-    // Note: Backend supports full_info=true feature after
-    // https://github.com/comfyanonymous/ComfyUI/pull/5446
     const updatedFile = (await resp.json()) as string | UserDataFullInfo
     if (typeof updatedFile === 'object') {
       this.lastModified = normalizeTimestamp(updatedFile.modified)
@@ -190,8 +169,6 @@ export class UserFile {
       )
     }
     this.updatePath(newPath)
-    // Note: Backend supports full_info=true feature after
-    // https://github.com/comfyanonymous/ComfyUI/pull/5446
     const updatedFile = (await resp.json()) as string | UserDataFullInfo
     if (typeof updatedFile === 'object') {
       this.lastModified = normalizeTimestamp(updatedFile.modified)
@@ -224,10 +201,6 @@ export const useUserFileStore = defineStore('userFile', () => {
     )
   )
 
-  /**
-   * Syncs the files in the given directory with the API.
-   * @param dir The directory to sync.
-   */
   const syncFiles = async (dir: string = '') => {
     await syncEntities(
       dir,

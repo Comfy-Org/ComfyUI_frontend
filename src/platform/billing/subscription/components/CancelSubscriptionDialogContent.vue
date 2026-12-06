@@ -264,9 +264,7 @@ async function finishWorkspaceCancel() {
   didCancelSucceed.value = true
   try {
     await fetchStatus()
-  } catch {
-    // Cancellation already succeeded; stale local subscription status should not report failure.
-  }
+  } catch {}
   isLoading.value = false
 }
 

@@ -86,10 +86,6 @@ describe('normalizeSubgraphDefinitionIds', () => {
   })
 
   it('recursively normalizes a subgraph-within-subgraph definition and hoists it to the flat result', () => {
-    // Regression for #16012: a nested subgraph definition (embedded in a
-    // parent subgraph's own `definitions.subgraphs`, e.g. from an external
-    // tool or older export) must be normalized and surfaced, not skipped
-    // because normalization only looked at the top-level array.
     const nestedChild = makeSubgraph('legacy-nested-id')
     const parent = makeSubgraph('parent', ['legacy-nested-id'])
     parent.definitions = { subgraphs: [nestedChild] }
@@ -97,23 +93,16 @@ describe('normalizeSubgraphDefinitionIds', () => {
 
     const result = normalizeSubgraphDefinitionIds([parent, root])
 
-    // Both the parent and the previously-nested child are present in the
-    // flat result.
     expect(result.subgraphs).toHaveLength(3)
     const normalizedParent = findSubgraph(result.subgraphs, 'parent')
     const normalizedChild = findSubgraph(result.subgraphs, 'legacy-nested-id')
 
-    // The nested child's legacy id was normalized to a fresh UUID.
     expect(isUuidShapedSubgraphId(normalizedChild.id)).toBe(true)
     expect(normalizedChild.id).not.toBe('legacy-nested-id')
 
-    // The parent's node referencing the nested child by its old id now
-    // references the normalized UUID.
     expect(normalizedParent.nodes).toHaveLength(1)
     expect(normalizedParent.nodes[0].type).toBe(normalizedChild.id)
 
-    // The now-redundant nested list is cleared: callers read the flat
-    // top-level result, not each definition's own nested subgraphs.
     expect(normalizedParent.definitions?.subgraphs).toBeUndefined()
   })
 
@@ -167,7 +156,6 @@ describe('normalizeSubgraphDefinitionIds', () => {
 
     const result = normalizeSubgraphDefinitionIds([parent])
 
-    // Parent plus all three nested siblings survive flattening.
     expect(result.subgraphs).toHaveLength(4)
     const names = result.subgraphs.map((sg) => sg.name)
     expect(names).toEqual(
@@ -179,8 +167,6 @@ describe('normalizeSubgraphDefinitionIds', () => {
       ])
     )
 
-    // Each sibling got its own normalized id and the parent's three nodes
-    // reference all three, not just the first.
     const normalizedParent = findSubgraph(result.subgraphs, 'parent')
     const siblingIds = [
       'legacy-sibling-a',

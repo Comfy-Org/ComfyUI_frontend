@@ -6,10 +6,6 @@ import type {
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 
-/**
- * Check if an error is an AbortError triggered by `AbortController#abort`
- * when cancelling a request.
- */
 export const isAbortError = (
   err: unknown
 ): err is DOMException & { name: 'AbortError' } =>
@@ -19,16 +15,9 @@ export const isSubgraph = (
   item: LGraph | Subgraph | undefined | null
 ): item is Subgraph => item?.isRootGraph === false
 
-/**
- * Check if an item is non-nullish.
- */
 export const isNonNullish = <T>(item: T | undefined | null): item is T =>
   item != null
 
-/**
- * Type guard to check if a node is a subgraph input/output node.
- * These nodes are essential to subgraph structure and should not be removed.
- */
 export const isSubgraphIoNode = (
   node: Omit<LGraphNode, 'constructor'> & {
     constructor?: LGraphNode['constructor']
@@ -40,9 +29,6 @@ export const isSubgraphIoNode = (
   return nodeClass === 'SubgraphInputNode' || nodeClass === 'SubgraphOutputNode'
 }
 
-/**
- * Type guard for slot objects (inputs/outputs)
- */
 export const isSlotObject = (obj: unknown): obj is INodeSlot => {
   return (
     obj !== null &&
@@ -53,10 +39,6 @@ export const isSlotObject = (obj: unknown): obj is INodeSlot => {
   )
 }
 
-/**
- * Type guard to check if a string is a valid ResultItemType
- * ResultItemType is used for asset categorization (input/output/temp)
- */
 export const isResultItemType = (
   value: string | undefined
 ): value is ResultItemType => {

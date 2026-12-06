@@ -12,8 +12,6 @@ describe('keybindingService - registerUserKeybindings', () => {
   })
 
   it('does not warn when unset binding targets a command that no longer exists', () => {
-    // A command removed from the app (e.g. ConvertSelectedNodesToGroupNode,
-    // removed in #12931) can still linger in the persisted UnsetBindings.
     useSettingStore().settingValues['Comfy.Keybinding.UnsetBindings'] = [
       {
         commandId: 'ConvertSelectedNodesToGroupNode',

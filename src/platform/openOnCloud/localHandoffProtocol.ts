@@ -88,7 +88,6 @@ export function acceptsCloudChecks(origin: string): boolean {
   }
 }
 
-/** The Cloud receiver accepts a browser handoff only from a local origin. */
 export function canHandOffToCloud(): boolean {
   return (
     !!trustedCloudHandoffOrigin() && acceptsCloudChecks(window.location.origin)

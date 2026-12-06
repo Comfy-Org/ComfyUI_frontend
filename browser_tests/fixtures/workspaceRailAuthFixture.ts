@@ -15,11 +15,6 @@ import { mockTopupQuote } from '@e2e/fixtures/utils/topupQuoteRoute'
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
 
-/**
- * Boots the local (non-Cloud) build as a logged-in unsubscribed workspace
- * owner on the workspace billing rail. See localAuthFixture for the boot
- * ordering constraints this mirrors.
- */
 export const workspaceRailAuthFixture = base.extend<{ comfyPage: ComfyPage }>({
   comfyPage: async ({ page, request }, use, testInfo) => {
     testInfo.setTimeout(45_000)

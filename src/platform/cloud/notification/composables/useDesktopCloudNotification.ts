@@ -6,7 +6,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useCloudNotificationDialog } from '@/platform/cloud/notification/composables/useCloudNotificationDialog'
 import { electronAPI } from '@/utils/envUtil'
 
-/** Shows the one-time macOS desktop cloud notification after the host component mounts. */
 export function useDesktopCloudNotification(): void {
   const settingStore = useSettingStore()
   const { showCloudNotification } = useCloudNotificationDialog()

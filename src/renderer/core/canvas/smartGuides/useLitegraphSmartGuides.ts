@@ -11,7 +11,6 @@ import { activeGuides } from './smartGuidesState'
 
 const GAP_LABEL_FONT_SIZE = 10
 
-/** Draws the active smart guides on the LiteGraph canvas while it renders the nodes itself. */
 export function useLitegraphSmartGuides() {
   const canvasStore = useCanvasStore()
   let color = ''

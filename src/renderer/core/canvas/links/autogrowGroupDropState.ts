@@ -33,7 +33,6 @@ export function setIoInputDragType(type: ISlotType | undefined) {
   if (type === undefined) setHoveredAutogrowGroup(null)
 }
 
-/** The revealed autogrow drop row under a client point, if any. */
 export function findAutogrowGroupDropRow(
   clientX: number,
   clientY: number

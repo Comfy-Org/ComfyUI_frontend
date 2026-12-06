@@ -445,9 +445,6 @@ describe('FirstRunTourNudge', () => {
 
     await user.click(screen.getByTestId('first-run-nudge-explore'))
 
-    // Both events carry it, so the funnel can be read end to end: without it
-    // a conversion from a finished tour and one from a tour that never
-    // started are indistinguishable.
     expect(useTelemetry()?.trackOnboardingTour).toHaveBeenCalledWith(
       'nudge_shown',
       {

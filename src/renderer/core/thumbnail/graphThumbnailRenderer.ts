@@ -7,10 +7,6 @@ import {
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { renderMinimapToCanvas } from '@/renderer/extensions/minimap/minimapCanvasRenderer'
 
-/**
- * Render a graph to a thumbnail data URL.
- * Used by workflow thumbnail generation.
- */
 export function createGraphThumbnail(
   graph: LGraph | null | undefined
 ): string | null {

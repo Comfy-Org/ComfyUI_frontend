@@ -30,7 +30,6 @@ import { useAuthStore } from '@/stores/authStore'
 
 const ISSUE_TIMEOUT_MS = 15_000
 
-/** The billing flow billing-web opens after the exchange, or Platform's billing page, which takes none. */
 export type BillingHandoffRequest =
   | {
       readonly intent: 'top-up'
@@ -295,7 +294,6 @@ function trackIssue(issue: HandoffIssue, scopeChanged: boolean): void {
   })
 }
 
-/** The tab a handoff opens in, reserved during the click and showing that checkout is opening. */
 export function reserveBillingHandoffTab(): BillingTab | null {
   return reserveBillingTab({
     lang: i18n.global.locale.value,
@@ -305,7 +303,6 @@ export function reserveBillingHandoffTab(): BillingTab | null {
   })
 }
 
-/** Issues a one-time billing handoff for the signed-in local account, through Desktop's bridge on Desktop; the URL works once and is never shown. */
 export async function issueLocalBillingHandoff(
   request: BillingHandoffRequest,
   signal: AbortSignal
@@ -328,7 +325,6 @@ export async function issueLocalBillingHandoff(
   }
 }
 
-/** A Platform page a handoff opens instead of its billing page; Platform reads it from the entry URL's query. */
 export type PlatformHandoffView = 'plans'
 
 function withPlatformView(
@@ -342,7 +338,6 @@ function withPlatformView(
   return url.href
 }
 
-/** Opens Platform billing, or the page `view` names, through a one-time handoff, in a tab reserved during the click; a refusal closes the tab and is shown as a toast. */
 export async function openPlatformBillingHandoff(
   view?: PlatformHandoffView
 ): Promise<void> {

@@ -36,8 +36,6 @@ const OWNER_ID = 'account-a'
 vi.mock(import('@sentry/vue'), () => ({
   addBreadcrumb: vi.fn(),
   captureException: vi.fn(),
-  // reportError() probes this; without it the probe throws, reportError
-  // swallows it, and the report silently never happens.
   isEnabled: vi.fn(() => false)
 }))
 
@@ -116,12 +114,6 @@ describe('getSurveyCompletedStatus', () => {
     await expect(getSurveyCompletedStatus()).resolves.toBe(true)
   })
 
-  // 401/403/5xx stay under the "ambiguous => treat as completed" fail-safe;
-  // 404 is the one non-ok we disambiguate, since it's the real not-completed
-  // signal. The dedicated auth layer handles re-authentication on the next API
-  // call; this function deliberately does not try to recover auth failures
-  // itself. Locking with tests so the policy can't drift back to a "throw on
-  // auth error" branch.
   test('401 → true (auth layer handles re-auth on next call)', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       mockResponse({ ok: false, status: 401 })

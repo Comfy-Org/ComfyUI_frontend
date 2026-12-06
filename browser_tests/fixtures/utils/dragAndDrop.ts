@@ -1,13 +1,5 @@
 import type { Locator } from '@playwright/test'
 
-/**
- * Drag an element from one index to another within a list of locators.
- * Uses mousedown/mousemove/mouseup to trigger the DraggableList library.
- *
- * DraggableList toggles position when the dragged item's center crosses
- * past an idle item's center. To reliably land at the target position,
- * we overshoot slightly past the target's far edge.
- */
 export async function dragByIndex(
   items: Locator,
   fromIndex: number,

@@ -7,7 +7,6 @@ import { useI18n } from 'vue-i18n'
 
 const k = 'workspacePanel.billingTab.credits'
 
-/** The Billing tab Credits card strings in the app locale. */
 export function useCreditsCardCopy() {
   const { t } = useI18n()
   return computed<CreditsCardCopy>(() => ({
@@ -38,7 +37,6 @@ export function useCreditsCardCopy() {
   }))
 }
 
-/** The credits flyout breakdown strings in the app locale. */
 export function useCreditsBreakdownCopy() {
   const { t } = useI18n()
   return computed<CreditsBreakdownCopy>(() => ({

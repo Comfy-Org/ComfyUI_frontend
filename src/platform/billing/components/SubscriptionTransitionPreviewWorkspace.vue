@@ -48,8 +48,6 @@ const {
 } = defineProps<{
   previewData: PreviewSubscribeResponse
   isLoading?: boolean
-  /** Set for a team credit-commit change: plan name + refill credits come from
-   *  the selected slider stop; all proration money stays driven by previewData. */
   teamPlan?: TeamPlanSelection | null
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null
@@ -79,8 +77,6 @@ function formatTierName(tier: string): string {
     .join(' ')
 }
 
-// Lowercasing the tier is not a catalog lookup: FOUNDERS_EDITION keys as
-// 'founder', and TEAM/ENTERPRISE/unrecognized tiers key as nothing at all.
 function tierMonthlyCredits(tier: string): number {
   const tierKey = toTierKey(tier as IngestSubscriptionTier)
   return tierKey ? (getTierCredits(tierKey) ?? 0) : 0

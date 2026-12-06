@@ -21,8 +21,6 @@ test.describe(
         'Locked Widget Target',
         'text'
       )
-      // The connected field is suppressed: only the standalone socket row
-      // carries the accessible name, with no editable control.
       await expect(lockedInput).toHaveCount(1)
       await expect(lockedInput.getByTestId('slot-dot')).toBeVisible()
       await expect(lockedInput.locator('textarea, input')).toHaveCount(0)

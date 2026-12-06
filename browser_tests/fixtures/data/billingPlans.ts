@@ -19,10 +19,6 @@ interface PlanFixtureOptions {
   deniedReason?: Plan['denied_reason']
 }
 
-/**
- * The catalog carries the grant for the whole billing period in USD cents,
- * rounded up the way the backend seeds it (4,200 credits -> 1,991 cents).
- */
 export function createPlan({
   slug,
   tier,

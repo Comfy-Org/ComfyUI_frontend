@@ -23,7 +23,6 @@ const meta: Meta<typeof AgentConsentCard> = {
   component: AgentConsentCard,
   tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
-  // The card is designed on a dark surface; default the theme toolbar to dark.
   globals: { theme: 'dark' },
   args: {
     title: enMessages.agent.consent.title,

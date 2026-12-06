@@ -408,12 +408,6 @@ describe('R-73 cross-workflow pending operations', () => {
       ops: [expect.objectContaining({ op_id: operationAId })]
     })
 
-    // R-73 regression guard: result frames carry workflowId, and the guard
-    // added alongside this test (onOpsResult in useAgentCrdtFollower.ts)
-    // drops a result whose workflowId no longer matches the subscribed
-    // workflow, so workflow B's status is never updated from workflow A's
-    // late frame, and the composable never re-emits that frame as a
-    // 'doc_ops_result' dev event.
     expect(status()).toMatchObject({
       workflowId: 'wf-b',
       lastFrameType: null
@@ -478,12 +472,6 @@ describe('R-73 cross-workflow pending operations', () => {
   })
 })
 
-/**
- * The FakeBridge's `resubscribe` is a bare vi.fn, so a test that wants the
- * post-reconnect subscribe ack must play the host's part itself: mark the
- * workflow subscribed again and forward the `doc_subscribed` ok frame the
- * bridge would have re-emitted.
- */
 function ackResubscribe(workflowId: string, lineageSeq?: number): void {
   bridge().subscribedWorkflowId = workflowId
   bridge().dispatchEvent(
@@ -493,11 +481,6 @@ function ackResubscribe(workflowId: string, lineageSeq?: number): void {
   )
 }
 
-/**
- * These pins exercise retry identity and acknowledgment within the active
- * retry budget. Post-exhaustion retention and replay belong to the separately
- * reviewed replay-policy change, not this current-behavior pin carrier.
- */
 describe('a human edit made while the document connection is down', () => {
   it('does not flush a pending batch on reconnect before the resubscribe ack', async () => {
     const { enqueue, reconnect } = mountFollower('wf-a')

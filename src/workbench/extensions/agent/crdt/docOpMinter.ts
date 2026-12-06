@@ -1,16 +1,3 @@
-/**
- * Mints the bound document's semantic operations from graph intents: the
- * commands litegraph announces at its own API funnels (`graphIntents.ts`),
- * each tagged with provenance. Only `local` intents mint; `load` and
- * `agent-remote` are skipped by that field, never inferred.
- *
- * Intents are collected synchronously and enqueued together at the end of
- * the tick, in command order. Only `add_node` reads anything at that point:
- * paste adds a node and then configures it, so the snapshot waits for the
- * command's own tick to finish. A node added and removed in one tick mints
- * nothing, and neither do the links it was wired with in between; a widget
- * write on a node whose add is still pending is already in that snapshot.
- */
 import type {
   NodeId as WireNodeId,
   PromotedHostWrite,
@@ -70,71 +57,25 @@ import {
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export interface DocOpMinterDeps {
-  /** Slice 00's product gate. */
   isEnabled(): boolean
-  /** A semantic doc is bound for the active workflow. */
   isDocBound(): boolean
-  /** Records a local edit that cannot yet enter the semantic document. */
   onUnboundLocalIntent?(): void
-  /** Records a local edit to the visible workflow while another one, or none, is bound. */
   onUnboundVisibleIntent?(rootGraph: LGraph): void
-  /** Whether `workflow` is the one whose document the panel is bound to. */
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
-  /** Receives minted semantic operations (the sender's inbox). */
   enqueue(operations: GraphOperation[]): void
-  /** The live root graph, or null when no workflow is open. */
   getGraph(): LGraph | null
-  /**
-   * The bound workflow's own stored root graph id, or null when no workflow
-   * is bound. Read from the workflow's serialized state rather than the live
-   * canvas graph, so it names the bound document's graph even while a tab
-   * switch is loading another workflow into the shared canvas graph.
-   */
   boundRootGraphId(): RootGraphId | null
-  /**
-   * The bound document's input slot names for a node, in document order, or
-   * null when the document holds no such node (its `add_node` is still in
-   * flight, or no document is subscribed).
-   */
   docInputNames(nodeId: NodeId): readonly (string | undefined)[] | null
-  /**
-   * The bound document's value for a node's widget. The dynamic-combo
-   * selection gate cannot tell a stale document from one that lacks the
-   * widget without it, so every caller supplies it.
-   */
   docWidgetValue(nodeId: NodeId, widgetName: string): unknown
-  /**
-   * The bound document's view of a node's promoted widget layout, or null
-   * when the document holds no such node.
-   */
   docPromotedWidgets(nodeId: NodeId): DocPromotedWidgets | null
-  /**
-   * False until the bound document has caught up, unless this tab already
-   * sent the root host's `add_node` into the same document. Every resubscribe
-   * (stale probe, reconnect, gap resync, ack-timeout retry) makes it false
-   * again until its catch-up lands, so a false answer holds the write (see
-   * {@link PROMOTED_WRITE_CATCH_UP_DEADLINE_MS}) rather than refusing it.
-   */
   mayWritePromotedHost(nodeId: NodeId): boolean
-  /**
-   * True while the bound workflow has no document yet (subscribe acknowledged
-   * at seq 0, nothing integrated). A promoted write still held at the
-   * deadline then stays on the canvas instead of being refused: the turn-start
-   * mint seeds from the canvas, so the edit is not lost.
-   */
   isPreMintBinding?(): boolean
-  /** Whether the bound document holds a subgraph definition by this id. */
   docHasSubgraphDefinition(definitionId: string): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
 }
 
-/**
- * How long a promoted-host write waits for the bound document to catch up
- * before it is refused: as long as the subscribe lifecycle keeps retrying.
- */
 export const PROMOTED_WRITE_CATCH_UP_DEADLINE_MS =
   SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS
-/** How often a held promoted-host write rechecks the catch-up gate. */
 export const PROMOTED_WRITE_RETRY_MS = 100
 
 type PromotedWriteRefusal =
@@ -153,7 +94,6 @@ type PromotedWriteRefusal =
     }
 
 export interface DocOpMinter {
-  /** Sends held undo/redo restore operations once the document can receive them; drops them if the binding moved. */
   deliverHeldRestores(): void
   detach(): void
 }
@@ -366,30 +306,6 @@ function promotedHostPayload(
   }
 }
 
-/**
- * Whether a live index is a safe index into the document's array.
- *
- * Two independent ways it is not, and the document answers both:
- *
- * - The array is sized for a different set of widgets. Checked against
- *   `valueCount`, the same cardinality invariant `applyHostWidgets` enforces
- *   on the way in.
- * - The promoted name sequence is different. Definition order combined with
- *   the instance's stored input mirror identifies the exact names behind the
- *   positional array, catching same-cardinality demote/promote swaps as well
- *   as `reorderSubgraphInputsByWidgetOrder` permutations.
- *
- * A document holding no array yet is sized by nothing, but it is NOT ordered
- * by nothing: the first write seeds the whole array from `host_widgets_values`
- * in live order, and a reload reads it back in the DEFINITION's order
- * (`_applyPromotedWidgetValues`). A reorder permutes the live definition
- * without minting, so the document's copy still holds the old order — seeding
- * against it would land every value on a neighbour. Only a document that
- * declares no definition at all leaves the live order unopposed.
- *
- * A refused write is dropped before enqueue so its `opaque_widgets` rejection
- * cannot abort unrelated operations in the same batch.
- */
 function documentAcceptsLiveIndex(
   doc: DocPromotedWidgets | null,
   liveNames: readonly string[]
@@ -599,12 +515,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return JSON.stringify([String(nodeId), widgetName])
   }
 
-  /**
-   * True while the document still reads what it read when the write was
-   * minted, which is the only state in which that write can still be the
-   * next one to land. A document that reflects the written value has settled
-   * it; any other value superseded it.
-   */
   function widgetWriteInFlight(pending: PendingWidgetValue): boolean {
     const documentValue = deps.docWidgetValue(
       pending.nodeId,
@@ -616,17 +526,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     )
   }
 
-  /** Drops recorded writes the document has settled or superseded. */
   function retireSettledWidgetValues(): void {
     for (const [key, pending] of pendingWidgetValues)
       if (!widgetWriteInFlight(pending)) pendingWidgetValues.delete(key)
   }
 
-  /**
-   * Whether the bound document will carry this selector value by the time the
-   * grow lands. An in-flight selector write decides it, because that write is
-   * what the document reads next; otherwise the document's own value does.
-   */
   function documentMatchesSelection(
     nodeId: NodeId,
     selection: DynamicComboSelection
@@ -886,7 +790,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onUnboundVisibleIntent?.(rootGraph)
   }
 
-  /** True when `graph` is the bound document's root graph. */
   function isMintableRootScope(
     graph: LGraph,
     action: string,
@@ -1686,9 +1589,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   const detachIntents = onGraphIntent(onIntent)
   const detachRestores = onGraphRestored(onRestore)
 
-  // The same gate also answers litegraph's mint-time question: a graph whose
-  // edits reach the doc is a graph the agent mints into too, and must mint
-  // node ids from the disjoint range (`idAllocation.ts`).
   const unregisterDocBoundProbe = registerDocBoundRootGraphProbe(() => {
     if (!deps.isEnabled() || !deps.isDocBound()) return null
     const graph = deps.getGraph()

@@ -84,8 +84,6 @@ describe('compatibility with comfyui servers that predate the override keys', ()
   })
 
   it('falls back to build-time defaults when /features omits the URL keys', async () => {
-    // An older comfyui server has /features but doesn't know about
-    // comfy_api_base_url / comfy_cloud_base_url / comfy_platform_base_url yet.
     vi.mocked(global.fetch).mockResolvedValue({
       ok: true,
       json: async () => ({

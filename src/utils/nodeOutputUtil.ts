@@ -18,7 +18,6 @@ export function isInputPreviewOutput(
   )
 }
 
-/** Merges an incremental `executed` output into a prior one, concatenating fields that are arrays on both sides. */
 export function mergeNodeOutput(
   existing: NodeExecutionOutput,
   incoming: NodeExecutionOutput

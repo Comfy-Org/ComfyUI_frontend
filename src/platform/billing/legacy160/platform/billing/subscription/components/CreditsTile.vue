@@ -282,7 +282,6 @@ import { useBillingDialogs } from '@/platform/billing/composables/useBillingDial
 import { useAutoTopUpSetupPrompt } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpSetupPrompt'
 
 const { zeroState = false, inactivePlan } = defineProps<{
-  /** Hides the plan breakdown. The total stays the server balance. */
   zeroState?: boolean
   inactivePlan?: boolean
 }>()
@@ -339,9 +338,6 @@ const isAnnualBilling = computed(
   () => subscription.value?.duration === 'ANNUAL'
 )
 
-// Paid plan with no reported duration: the allowance cycle is unknown, so no
-// total is shown rather than guessing monthly. Free has no duration by design,
-// and Founders Edition is a fixed monthly grant.
 const isDurationUnknown = computed(
   () =>
     !!subscription.value?.tier &&
@@ -446,9 +442,6 @@ const displayTotal = computed(() => {
     numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
   })
 })
-// An ended sales-managed plan retains its prepaid balance: the note beside
-// this number says the credits become spendable once the plan is restored,
-// so the amount must survive the inactive state rather than read 0.
 const retainsPrepaidWhileInactive = computed(() =>
   isSalesManagedTier(subscription.value?.tier)
 )
@@ -495,8 +488,6 @@ const showBreakdown = computed(
     !showsInactivePlanState.value &&
     !isBalanceUnavailable.value
 )
-// The monthly allowance bar is a Cloud-only presentation; Local/Desktop shows
-// only the total and additional-credit balances.
 const showBar = computed(
   () =>
     isCloud &&
@@ -528,8 +519,6 @@ const isMonthlyDepleted = computed(
     balance.value != null &&
     monthlyBonusCreditsValue.value <= 0
 )
-// Depletion needs only the remaining allowance, not its cycle, so the
-// cycle-neutral signals still work when the duration is unknown.
 const isAllowanceDepleted = computed(
   () =>
     isMonthlyDepleted.value ||

@@ -89,14 +89,7 @@ import type { ErrorReportData } from '@/utils/errorReportUtil'
 const { error, errorSources = [] } = defineProps<{
   errorSources?: RunErrorMessageSource[]
   error: Omit<ErrorReportData, 'workflow' | 'systemStats' | 'serverLogs'> & {
-    /**
-     * The type of error report to submit.
-     * @default 'unknownError'
-     */
     reportType?: string
-    /**
-     * The file name of the extension that caused the error.
-     */
     extensionFile?: string
   }
 }>()
@@ -105,9 +98,6 @@ const repoOwner = 'comfyanonymous'
 const repoName = 'ComfyUI'
 const reportContent = ref('')
 const reportOpen = ref(false)
-/**
- * Open the error report content and track telemetry.
- */
 const showReport = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'error_dialog_show_report_clicked',

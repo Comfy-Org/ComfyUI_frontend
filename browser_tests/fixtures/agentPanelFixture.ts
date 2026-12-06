@@ -61,23 +61,12 @@ function agentFeatures(agentFlag: boolean): RemoteConfig {
 }
 
 interface BootAgentAppOptions {
-  /** Extra `/api/settings` entries layered over the panel defaults. */
   settings?: Record<string, unknown>
-  /** Extra authenticated `/api/features` values layered over panel defaults. */
   features?: Partial<RemoteConfig>
   vueNodes?: boolean
-  /** Server definitions, optionally augmented with deterministic test entries. */
   objectInfo?: 'server' | Record<string, ComfyNodeDef>
-  /** Preserve existing tests by default; onboarding specs opt into the tour. */
   onboardingCompleted?: boolean
-  /**
-   * Assets the Media Assets panel serves. Defaults to empty, which is what
-   * every panel spec that does not care about assets expects; specs covering
-   * asset-to-composer flows seed it instead of re-routing `/api/assets` after
-   * boot and relying on route-precedence order.
-   */
   assets?: ListAssetsResponse
-  /** Replaces `mockBilling`'s default billing status. */
   billingStatus?: BillingStatusResponse
   beforeNavigate?: (page: Page) => Promise<void>
 }
@@ -139,15 +128,10 @@ async function mockAgentBoot(
     total: 0,
     has_more: false
   }
-  // Scoped to the list endpoint so a spec can still route `/api/assets/<id>/content`
-  // for the file itself; `**/api/assets**` would otherwise swallow it.
   await page.route('**/api/assets?**', (r) =>
     r.fulfill(jsonRoute(listedAssets))
   )
   await page.route('**/api/assets', (r) => r.fulfill(jsonRoute(listedAssets)))
-  // The bootstrapped project token makes PostHogTelemetryProvider run a real
-  // posthog.init(); route its ingest host so CI never emits live third-party
-  // traffic under the fabricated token.
   await page.route('**://t.comfy.org/**', (r) =>
     r.fulfill(jsonRoute({ status: 1 }))
   )
@@ -277,12 +261,6 @@ type AgentFixtures = {
   crdtDebugEnabled: boolean
 }
 
-/**
- * Drives a raw `page` against fully-mocked endpoints, like the cloud
- * siblings (`comfyPage` would reach the OSS devtools backend during setup
- * and its request-context settings seed bypasses page routes): boot mocks,
- * signed-in `bootCloud`, navigate, wait for the app.
- */
 export const agentTest = cloudAppFixture.extend<AgentFixtures>({
   agentFlagEnabled: [true, { option: true }],
   crdtDebugEnabled: [false, { option: true }],
@@ -358,17 +336,6 @@ export async function bootAgentApp(
   await waitForCloudApp(page)
 }
 
-/**
- * Replaces the boot tab's graph in place. Boot's own default-workflow load is
- * not awaited by {@link bootAgentApp}, so the active workflow is awaited
- * first. The follower merges a subscribe's catch-up into whatever the canvas
- * already shows; a fake host doc must therefore start from the same graph
- * the canvas holds.
- *
- * Reloading the active tab restores that tab's saved viewport, which is the
- * boot graph's, not one framing `json`; the CI boot graph parks it at the
- * origin, so the view is fitted afterwards to keep node headers clickable.
- */
 export async function loadIntoBootWorkflow(
   page: Page,
   json: ComfyWorkflowJSON

@@ -361,7 +361,6 @@ function parseDiagnostics(output: string): Diagnostic[] {
   return ruleDiagnostics
 }
 
-// The suppressions-file summary ("new violations not covered...") has no rule code.
 function isRuleDiagnostic(value: unknown): boolean {
   return typeof value === 'object' && value !== null && 'code' in value
 }

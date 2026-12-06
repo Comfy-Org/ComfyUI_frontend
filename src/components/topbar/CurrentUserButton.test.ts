@@ -37,7 +37,6 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
-// Mock the WorkspaceProfilePic component
 vi.mock<unknown>(
   import('@/platform/workspace/components/WorkspaceProfilePic.vue'),
   () => ({
@@ -65,7 +64,6 @@ const CurrentUserPopoverWorkspaceStub = defineComponent({
   }
 })
 
-// Mock the CurrentUserPopoverLegacy component
 vi.mock(import('./CurrentUserPopoverLegacy.vue'), () => ({
   default: defineComponent({
     name: 'CurrentUserPopoverLegacyMock',

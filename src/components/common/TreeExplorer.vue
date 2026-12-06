@@ -105,7 +105,6 @@ const expandedKeys = defineModel<Record<string, boolean>>('expandedKeys', {
 })
 provide(InjectKeyExpandedKeys, expandedKeys)
 const selectionKeys = defineModel<Record<string, boolean>>('selectionKeys')
-// Tracks whether the caller has set the selectionKeys model.
 const storeSelectionKeys = selectionKeys.value !== undefined
 
 function preventUnboundSelection(event: Event) {
@@ -127,11 +126,9 @@ const {
   getAddFolderMenuItem,
   handleFolderCreation,
   addFolderCommand
-} = useTreeFolderOperations<T>(
-  /* expandNode */ (node: TreeExplorerNode<T>) => {
-    expandedKeys.value = { ...expandedKeys.value, [node.key]: true }
-  }
-)
+} = useTreeFolderOperations<T>((node: TreeExplorerNode<T>) => {
+  expandedKeys.value = { ...expandedKeys.value, [node.key]: true }
+})
 
 const renderedRoot = computed<RenderedTreeExplorerNode<T>>(() => {
   const renderedRoot = fillNodeInfo(root)
@@ -322,10 +319,6 @@ const previewStyle = computed(() => {
 })
 
 defineExpose({
-  /**
-   * The command to add a folder to a node via the context menu
-   * @param targetNodeKey - The key of the node where the folder will be added under
-   */
   addFolderCommand: (targetNodeKey: string) => {
     const targetNode = findNodeByKey(renderedRoot.value, targetNodeKey)
     if (targetNode) {

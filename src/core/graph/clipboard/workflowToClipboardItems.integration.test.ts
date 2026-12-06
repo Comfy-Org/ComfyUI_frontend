@@ -95,7 +95,6 @@ describe('workflow clipboard insertion', () => {
         this.addOutput('output', '*')
       }
 
-      /** Mirrors ComfyUI nodes reordering serialized inputs to definition order. */
       override configure(info: ISerialisedNode): void {
         const byName = new Map(info.inputs?.map((input) => [input.name, input]))
         info.inputs = this.inputs.map(({ name }) => byName.get(name)!)

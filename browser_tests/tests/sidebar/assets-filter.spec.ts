@@ -3,18 +3,6 @@ import { expect } from '@playwright/test'
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 
-// The assets sidebar's attribute filter menu only renders in cloud mode
-// (`MediaAssetFilterBar.vue` gates the filter menu behind `isCloud`).
-// We tag tests `@cloud` so they run against the cloud Playwright project,
-// and register `/api/assets` route handlers as auto fixtures — Playwright
-// runs auto fixtures before the `comfyPage` fixture's internal `setup()`,
-// so the page first-loads with mocks already in place.
-//
-// Use `waitForAssets()` not `waitForAssets(MIXED_ASSETS.length)`: VirtualGrid
-// can virtualize the 3D card out of the initial render (#11635). Filtering
-// reads the full store, so the per-filter count assertions still cover the
-// behavior.
-
 const now = Date.now()
 const ages = [0, 86_400_000, 8 * 86_400_000, 40 * 86_400_000]
 const MIXED_ASSETS: Asset[] = (['images', 'video', 'audio', '3D'] as const).map(
@@ -33,8 +21,6 @@ const MIXED_ASSETS: Asset[] = (['images', 'video', 'audio', '3D'] as const).map(
   }
 )
 
-// MediaAssetCard renders the filename *without* extension via
-// getFilenameDetails(...).filename, so card-text matching uses the basename.
 const imageCardName = 'output_images-001'
 const videoCardName = 'output_video-002'
 const audioCardName = 'output_audio-003'
@@ -280,10 +266,6 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
 
     await tab.toggleMediaTypeFilter('image')
 
-    // TODO(#11635): the 3D preview card does not remount after a filter
-    // toggle restores it (only image/video/audio reappear). Image, video,
-    // and audio cover the restoration path; once #11635 is fixed, add the
-    // 3D card back to this assertion list.
     await expect(tab.getAssetCardByName(imageCardName)).toBeVisible({
       timeout: 10_000
     })

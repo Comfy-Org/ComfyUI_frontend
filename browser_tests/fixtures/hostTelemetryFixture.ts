@@ -5,24 +5,12 @@ export interface CapturedTelemetryEvent {
   properties: Record<string, unknown>
 }
 
-/**
- * A `reportError()` call as the Desktop bridge receives it.
- *
- * `properties` is the flattened tag bag `reportError` builds — the caller's
- * `tags` plus `error_type`, `surface` and `level`. Reading the report here is
- * the only way a browser spec can see it: Sentry is not initialized in E2E and
- * Datadog RUM is gated on a comfy.org hostname, so those two sinks are inert
- * and the report only pends. The bridge leg is a production path of its own
- * (`main.ts` registers the host sink whenever `window.__comfyDesktop2` exists),
- * not a hook added for tests.
- */
 export interface CapturedHostErrorReport {
   message: string
   stack?: string
   properties: Record<string, unknown>
 }
 
-/** Properties of every captured `event`, in the order the host received them. */
 export function capturedProperties(
   captured: CapturedTelemetryEvent[],
   event: string

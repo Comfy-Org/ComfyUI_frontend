@@ -152,7 +152,7 @@ describe('TransformPane', () => {
 
       const transformPane = screen.getByTestId('transform-pane')
 
-      /* oxlint-disable testing-library/prefer-user-event -- pointerDown for delegation, not a click */
+      /* oxlint-disable testing-library/prefer-user-event */
       await fireEvent.pointerDown(transformPane)
       /* oxlint-enable testing-library/prefer-user-event */
 

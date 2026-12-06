@@ -70,19 +70,15 @@ dotenvConfig()
 export class ComfyPage {
   public readonly url: string
   public readonly apiUrl: string
-  // All canvas position operations are based on default view of canvas.
   public readonly canvas: Locator
   public readonly selectionToolbox: Locator
   public readonly widgetTextBox: Locator
 
-  // Buttons
-  public readonly queueButton: Locator // Run button in Legacy UI
-  public readonly runButton: Locator // Run button (renamed "Queue" -> "Run")
+  public readonly queueButton: Locator
+  public readonly runButton: Locator
 
-  // Inputs
   public readonly workflowUploadInput: Locator
 
-  // Components
   public readonly searchBox: ComfyNodeSearchBox
   public readonly searchBoxV2: ComfyNodeSearchBoxV2
   public readonly menu: ComfyMenu
@@ -115,13 +111,10 @@ export class ComfyPage {
   public readonly modelLibrary: ModelLibraryHelper
   public readonly cloudAuth: CloudAuthHelper
 
-  /** Worker index to test user ID */
   public readonly userIds: string[] = []
 
-  /** Whether the current test runs in Vue Nodes mode (initialized from `@vue-nodes` tag). */
   public isVueNodes = false
 
-  /** Test user ID for the current context */
   get id() {
     return this.userIds[comfyPageFixture.info().parallelIndex]
   }
@@ -220,10 +213,6 @@ export class ComfyPage {
 
     if (resp.status() !== 200) {
       const body = await resp.text()
-      // Persistent backends (Comfy Desktop server user storage) keep the user
-      // across runs and do not list it via GET /api/users, so a duplicate means
-      // it already exists. Returns the username since the generated id is not
-      // retrievable here; only reached on single-user / default-resolving backends.
       if (resp.status() === 400 && body.includes('Duplicate username.'))
         return username
       throw new Error(`Failed to create user: ${body}`)
@@ -317,18 +306,10 @@ export class ComfyPage {
       await this.startInFocusMode()
   }
 
-  /**
-   * Wait for the app to finish initializing after navigation/reload:
-   * `window.app.extensionManager` is present, the app loading overlay is hidden,
-   * and one animation frame has elapsed. Shared by `setup()` and
-   * `WorkflowHelper.reloadAndWaitForApp()`.
-   */
   async waitForAppReady() {
     const readyFuseMs = 300_000
     try {
       await this.page.waitForFunction(
-        // window.app => GraphCanvas ready
-        // window.app.extensionManager => GraphView ready
         () => window.app?.extensionManager,
         null,
         { timeout: readyFuseMs }
@@ -346,14 +327,6 @@ export class ComfyPage {
     await this.nextFrame()
   }
 
-  /**
-   * Why the app is not ready, in one line, for the failure message. A bare
-   * "timeout exceeded" cannot tell a stalled sign-in from a crashed boot from
-   * a backend that never answered, which is the difference between a
-   * five-minute fix and a day of guessing - so every unready-app failure
-   * carries this. Best-effort by construction: it runs on an already-failing
-   * page, so it reports what it could not read rather than throwing over it.
-   */
   private async describeUnreadyApp(): Promise<string> {
     try {
       const state = await this.page.evaluate(
@@ -384,7 +357,7 @@ export class ComfyPage {
     }
   }
 
-  /** @deprecated Use standalone `assetPath` from `browser_tests/fixtures/utils/assetPath` directly. */
+  /** @deprecated */
   public assetPath(fileName: string) {
     return assetPath(fileName)
   }
@@ -407,21 +380,12 @@ export class ComfyPage {
     return sleep(ms)
   }
 
-  /**
-   * Attach a screenshot to the test report.
-   * By default, screenshots are only taken in non-CI environments.
-   * @param name - Name for the screenshot attachment
-   * @param options - Optional configuration
-   * @param options.runInCI - Whether to take screenshot in CI (default: false)
-   * @param options.fullPage - Whether to capture full page (default: false)
-   */
   async attachScreenshot(
     name: string,
     options: { runInCI?: boolean; fullPage?: boolean } = {}
   ) {
     const { runInCI = false, fullPage = false } = options
 
-    // Skip in CI unless explicitly requested
     if (process.env.CI && !runInCI) {
       return
     }

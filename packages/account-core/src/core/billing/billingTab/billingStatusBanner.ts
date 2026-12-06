@@ -89,7 +89,6 @@ function hasPlanEnded(
   return facts.isPlanEnded || (audience === 'personal' && facts.isPlanTerminal)
 }
 
-/** The one billing status banner for the served billing status, plan lifecycle and credit facts. */
 export function deriveBillingStatusBanner(
   facts: BillingStatusBannerFacts
 ): BillingStatusBannerKind | null {

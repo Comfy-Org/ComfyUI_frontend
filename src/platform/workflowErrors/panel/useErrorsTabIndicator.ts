@@ -22,10 +22,6 @@ interface ErrorsTabSelection {
   currentGraph: MaybeRefOrGetter<LGraph | null | undefined>
 }
 
-/**
- * Whether the errors tab has issues relevant to a selection (or to the whole
- * workflow when nothing is selected), and whether any of them block a run.
- */
 export function useErrorsTabIndicator({
   hasSelection,
   selectedNodes,

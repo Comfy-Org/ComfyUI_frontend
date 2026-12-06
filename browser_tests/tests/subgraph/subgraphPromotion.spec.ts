@@ -198,7 +198,6 @@ test.describe(
     )
 
     test.describe('Promoted Widget Reactivity', { tag: ['@vue-nodes'] }, () => {
-      // https://github.com/Comfy-Org/ComfyUI_frontend/issues/14495
       test('Promoted STRING widget edit survives a rebind of the interior link', async ({
         comfyPage
       }) => {

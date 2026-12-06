@@ -58,7 +58,6 @@ const { toastTo, mobile } = defineProps<{
 defineEmits<{ navigateOutputs: [] }>()
 defineExpose({ runButtonClick, handleDragDrop })
 
-//NOTE: due to batching, will never be greater than 2
 const pendingJobQueues = ref(0)
 const { ready: jobToastTimeout, start: resetJobToastTimeout } = useTimeout(
   8000,
@@ -115,8 +114,6 @@ const showRunErrorWarning = computed(
     toValue(overlayMessage).trim().length > 0
 )
 
-//TODO: refactor out of this file.
-//code length is small, but changes should propagate
 async function runButtonClick(e: Event) {
   try {
     pendingJobQueues.value += 1
@@ -139,7 +136,6 @@ async function runButtonClick(e: Event) {
       }
     })
   } finally {
-    //TODO: Error state indicator for failed queue?
     pendingJobQueues.value -= 1
   }
 }

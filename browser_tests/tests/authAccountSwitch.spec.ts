@@ -430,8 +430,6 @@ async function bootSignedIn(page: Page): Promise<void> {
   })
 }
 
-// Sign-out navigates to the cloud SPA's /cloud/login, which 404s on this
-// static test backend, so the navigation is fulfilled with an empty page.
 async function clickLogout(page: Page): Promise<void> {
   await page.route('**/cloud/login', (route) =>
     route.fulfill({
@@ -462,8 +460,6 @@ async function expectSignedOut(page: Page, message: string): Promise<void> {
   }).toPass({ timeout: 60_000 })
 }
 
-// Two pages in one context share Firebase's persistence, so a sign-out in
-// one tab must reach the other through the SDK and the app's reaction to it.
 test.describe('Cloud cross-tab sign-out', { tag: '@cloud' }, () => {
   test('signing out in one tab signs out its sibling', async ({ browser }) => {
     test.setTimeout(150_000)

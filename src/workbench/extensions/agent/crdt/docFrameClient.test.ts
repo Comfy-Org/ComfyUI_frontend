@@ -315,9 +315,6 @@ describe('doc frame client', () => {
   })
 
   it('keeps a seq-0 or absent-seq doc_subscribed ok ack as a valid baseline', () => {
-    // The relay's DocSubscribedFrame uses `json:"seq,omitempty"`, so a fresh
-    // (unminted) doc acked at seq 0 arrives with `seq` absent. Both shapes are
-    // valid baseline-0 acks and must not be treated as malformed.
     expect(
       parseServerDocFrame({
         type: 'doc_subscribed',

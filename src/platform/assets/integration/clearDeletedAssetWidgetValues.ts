@@ -5,7 +5,6 @@ import {
   findNodesReferencingValues
 } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
 
-/** Blanks widget values referencing deleted assets so the saved workflow drops them. */
 export function clearDeletedAssetWidgetValues(
   rootGraph: LGraph | Subgraph,
   deletedValues: ReadonlySet<string>

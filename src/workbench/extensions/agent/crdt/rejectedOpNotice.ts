@@ -14,7 +14,6 @@ import { reportLostEdit } from './reportLostEdit'
 const NOTICE_LIFE_MS = 10_000
 const NOTICE_ID = createToastId()
 
-/** Acknowledged ops the document does not show as written. */
 export interface LostEdits {
   overwritten: readonly Op[]
   unconfirmed: readonly Op[]
@@ -24,13 +23,6 @@ function rejectedOp(ops: readonly Op[], failed: DocOpFailure): Op | undefined {
   return ops.find((op) => op.op_id === failed.op_id) ?? ops[failed.index]
 }
 
-/**
- * Doc-host codes for a refused widget write. Both halves are load-bearing: the
- * applier raises `uncatalogued_widget_write` and `unknown_widget` for
- * `add_node` too, so the op the host NAMED must also be a widget write; and a
- * `set_widget` refused for an unrelated reason (`catalog_required`,
- * `malformed_op`) is not a widget-addressing failure and gets the generic copy.
- */
 const WIDGET_WRITE_REJECTION_CODES = new Set([
   'opaque_widgets',
   'uncatalogued_widget_write',
@@ -131,10 +123,6 @@ function withReason(
   )
 }
 
-/**
- * Schema §4 aborts the REMAINDER of a batch, so a rejected result can still
- * carry an applied prefix — which is what `partial` distinguishes.
- */
 function noticeKey(widgetWrite: boolean, partial: boolean): string {
   if (widgetWrite) {
     return partial

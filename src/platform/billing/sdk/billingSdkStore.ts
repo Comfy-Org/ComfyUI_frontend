@@ -1,11 +1,4 @@
 import { openBillingUrl } from '@/platform/billing/billingTab'
-/**
- * The app's single billing SDK instance and the top-up effects the poller
- * performs today, moved onto the lifecycle's state: the progress toast and —
- * for an operation this tab reattached to rather than issued — the refresh,
- * dialog routing, toast, and telemetry that the dialog performs for the
- * operations it issues itself.
- */
 import type {
   BillingOperationKind,
   BillingOperationState,
@@ -189,10 +182,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     topupViews.value.find(needsCustomerAttention)
   )
 
-  // The lifecycle already refuses anything but https on the way in
-  // (`operationLifecycle.ts` adoption, `operationState.ts` on every poll); the
-  // same predicate runs again here so the rule holds for whoever publishes a
-  // state, and so the guarantee is readable where the URL is handed out.
   const hostedActionUrl = (state: BillingOperationState): string | undefined =>
     state.phase === 'pending' ? validateActionUrl(state.actionUrl) : undefined
 
@@ -203,10 +192,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
       )[0] ?? null
   )
 
-  // The four below mirror `billingOperationStore`'s own predicates, including
-  // where it does and does not scope to the active workspace: the lifecycle
-  // keeps operations from a scope it has left, and a consumer switching rails
-  // must not find a different answer on the other side.
   const operationRecords = computed(() =>
     operations.value.flatMap((state) => projectOperationRecord(state) ?? [])
   )
@@ -240,15 +225,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     return operationRecords.value.find((record) => record.opId === opId)
   }
 
-  // A top-up the dialog issued is reported by the dialog, exactly as before;
-  // the lifecycle's events stand in for the poller's only on an operation
-  // this tab reattached to. A cancel or subscribe the caller announced with
-  // its own `started` keeps that one event: the lifecycle's `started` is
-  // dropped inside the caller's command window, and its terminal is always
-  // forwarded, since only the lifecycle holds the operation's id, category
-  // and timing. A command no caller announced — a resubscribe, a checkout
-  // that reports nothing — is reported at both ends by the lifecycle.
-  // Friction inside an operation has no other reporter, so it always goes.
   function reportTelemetry(event: BillingOperationTelemetryEvent) {
     if (isFrictionEvent(event)) {
       useTelemetry()?.trackBillingEvent(toBillingTelemetryEvent(event))
@@ -268,8 +244,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     )
   }
 
-  // Sound because the lifecycle runs one command per kind at a time and
-  // emits both of an issued operation's events before the command resolves.
   async function withCallerStart<T>(
     kind: BillingOperationKind,
     run: () => Promise<T>
@@ -398,9 +372,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     }
   }
 
-  // A subscribe this tab reattached to after a reload has no checkout left to
-  // report it, so it settles the way the poller settled it. Only a subscribe
-  // is ever reattached: the status names a pending subscription or top-up.
   async function settleResumedSubscription(state: BillingOperationState) {
     if (state.phase === 'succeeded') {
       await refreshAfterSubscriptionChange()
@@ -471,9 +442,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     )
   }
 
-  // The backend gate on these routes is independent of the client flag, so a
-  // 404 means the rail is on too early. One answer settles it for the tab:
-  // every later action goes straight to the legacy call.
   const subscriptionRouteAvailable = shallowRef(true)
 
   async function onSubscriptionRoute<T>(
@@ -496,8 +464,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     return outcome
   }
 
-  // What the poller refreshes when one of its operations succeeds, so the
-  // panels read the same state whichever rail settled the operation.
   async function refreshAfterCancel(): Promise<void> {
     await Promise.allSettled([
       refreshBilling('account'),
@@ -543,8 +509,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     return announced ? withCallerStart('subscription', run) : run()
   }
 
-  // A quote changes nothing, so it refreshes nothing; it shares the route
-  // latch because the backend gates it with the rest of them.
   async function previewSubscribe(
     input: PreviewSubscribeInput
   ): Promise<SubscriptionRailOutcome<PreviewSubscribeResponse>> {
@@ -561,8 +525,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
         await sdk.commands.openPaymentPortal({ returnUrl })
       )
     )
-    // The portal may add or remove a card and says nothing on the way back, so
-    // handing the URL out is the last moment this tab's list is known good.
     if (outcome.status === 'ok') sdk.paymentMethods.invalidate()
     return outcome
   }
@@ -575,19 +537,11 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     )
   }
 
-  /** Adopts the operation the server reports pending; true once one is adopted. */
   async function recover(): Promise<boolean> {
     const adopted = await sdk.lifecycle.recover()
     return adopted.status === 'ok' && adopted.value !== undefined
   }
 
-  /**
-   * Adopt the operation the server reports pending and resolve once it settles,
-   * for the caller that has something to decide on the outcome.
-   * `lifecycle.recover()` resolves at adoption, not at settlement, and it
-   * adopts whatever the server names — so an id other than the one asked for
-   * means the pointer this caller held is stale.
-   */
   async function recoverPendingOperation(
     opId: string
   ): Promise<BillingOperationRecordView | undefined> {
@@ -601,9 +555,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     )
   }
 
-  // The readers the commands above already refresh after a success, exposed
-  // so the panels read the state the rail settled rather than a second read
-  // through the workspace client.
   async function readStatus(
     options?: BillingStatusReadOptions
   ): Promise<BillingResult<BillingStatusResponse>> {
@@ -656,10 +607,6 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     return snapshot && [...snapshot.methods]
   }
 
-  // The one read with nothing to project: the events response carries no
-  // int64, so the decoded page already holds the numbers the host's type
-  // says it does. Only the scope and read instant the snapshot adds are
-  // dropped here.
   async function readEvents(
     options?: BillingEventsReadOptions
   ): Promise<BillingResult<BillingEventsResponse>> {

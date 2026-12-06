@@ -61,10 +61,6 @@ type MockUser = Omit<User, 'getIdToken' | 'delete'> & {
   delete: Mock
 }
 
-/**
- * The one Auth the identity module resolves for the whole file: the package
- * entry caches it on first use, so every store instance below binds to it.
- */
 const mockAuth = fromPartial<Auth>({ currentUser: null })
 
 const CUSTOMERS_URL = /\/customers$/
@@ -83,7 +79,6 @@ vi.mock(import('firebase/auth'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
-// Mock useDialogService
 vi.mock(import('@/services/dialogService'))
 vi.mock<unknown>(
   import('@/platform/distribution/types'),
@@ -152,7 +147,6 @@ describe('useAuthStore', () => {
   })
 
   it('should properly clean up error state between operations', async () => {
-    // First, cause an error
     const mockError = new Error('Invalid password')
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockRejectedValueOnce(
       mockError
@@ -160,11 +154,8 @@ describe('useAuthStore', () => {
 
     try {
       await store.login('test@example.com', 'wrong-password')
-    } catch {
-      // Error expected
-    }
+    } catch {}
 
-    // Now, succeed on next attempt
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValueOnce({
       user: mockUser
     } as Partial<UserCredential> as UserCredential)
@@ -376,7 +367,6 @@ describe('useAuthStore', () => {
     })
 
     it('should handle concurrent login attempts correctly', async () => {
-      // Set up multiple login promises
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
         mockUserCredential as Partial<UserCredential> as UserCredential
@@ -385,10 +375,8 @@ describe('useAuthStore', () => {
       const loginPromise1 = store.login('user1@example.com', 'password1')
       const loginPromise2 = store.login('user2@example.com', 'password2')
 
-      // Resolve both promises
       await Promise.all([loginPromise1, loginPromise2])
 
-      // Verify the loading state is reset
       expect(store.loading).toBe(false)
     })
 
@@ -486,7 +474,6 @@ describe('useAuthStore', () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
         user: completedUser
       } as Partial<UserCredential> as UserCredential)
-      // Auth has already switched to another user by the time provisioning runs.
       authStateCallback(switchedInUser)
 
       await store.register('completed@example.com', 'password')
@@ -505,7 +492,6 @@ describe('useAuthStore', () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
         user: mockUser
       } as Partial<UserCredential> as UserCredential)
-      // The server-side customer creation (where Turnstile is validated) fails.
       respondToFetch(CUSTOMERS_URL, () =>
         Response.json({}, { status: 403, statusText: 'Forbidden' })
       )
@@ -514,7 +500,6 @@ describe('useAuthStore', () => {
         store.register('new@example.com', 'password', 'turnstile-bad')
       ).rejects.toThrow()
 
-      // The just-created user is deleted so the email is freed for retry.
       expect(mockUser.delete).toHaveBeenCalledTimes(1)
     })
 
@@ -552,8 +537,6 @@ describe('useAuthStore', () => {
     })
 
     it('does not delete an existing user when customer creation fails during login', async () => {
-      // Regression guard: the rollback must be scoped to register only — login
-      // signs in an EXISTING user, so a customer hiccup must never delete it.
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue({
         user: mockUser
       } as Partial<UserCredential> as UserCredential)
@@ -654,7 +637,6 @@ describe('useAuthStore', () => {
 
   describe('getIdToken', () => {
     it('should return the user ID token', async () => {
-      // FIX 2: Reset the mock and set a specific return value
       mockUser.getIdToken.mockReset()
       mockUser.getIdToken.mockResolvedValue('mock-id-token')
 
@@ -665,7 +647,6 @@ describe('useAuthStore', () => {
     })
 
     it('should return null when no user is logged in', async () => {
-      // Simulate logged out state
       authStateCallback(null)
 
       const token = await store.getIdToken()
@@ -719,45 +700,32 @@ describe('useAuthStore', () => {
     })
 
     it('should return null for token after login and logout sequence', async () => {
-      // Setup mock for login
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
         mockUserCredential as Partial<UserCredential> as UserCredential
       )
 
-      // Login
       await store.login('test@example.com', 'password')
 
-      // Simulate successful auth state update after login
       authStateCallback(mockUser)
 
-      // Verify we're logged in and can get a token
       mockUser.getIdToken.mockReset()
       mockUser.getIdToken.mockResolvedValue('mock-id-token')
       expect(await store.getIdToken()).toBe('mock-id-token')
 
-      // Setup mock for logout
       vi.mocked(firebaseAuth.signOut).mockResolvedValue(undefined)
 
-      // Logout
       await store.logout()
 
-      // Simulate successful auth state update after logout
       authStateCallback(null)
 
-      // Verify token is null after logout
       const tokenAfterLogout = await store.getIdToken()
       expect(tokenAfterLogout).toBeUndefined()
     })
 
     it('should handle network errors gracefully when offline (reproduces issue #4468)', async () => {
-      // This test reproduces the issue where Firebase Auth makes network requests when offline
-      // and fails without graceful error handling, causing toast error messages
-
-      // Simulate a user with an expired token that requires network refresh
       mockUser.getIdToken.mockReset()
 
-      // Mock network failure (auth/network-request-failed error from Firebase)
       const networkError = new FirebaseError(
         firebaseAuth.AuthErrorCodes.NETWORK_REQUEST_FAILED,
         'mock error'
@@ -766,14 +734,12 @@ describe('useAuthStore', () => {
       mockUser.getIdToken.mockRejectedValue(networkError)
 
       const token = await store.getIdToken()
-      expect(token).toBeUndefined() // Should return undefined instead of throwing
+      expect(token).toBeUndefined()
     })
 
     it('should show error dialog when getIdToken fails with non-network error', async () => {
-      // This test verifies that non-network errors trigger the error dialog
       mockUser.getIdToken.mockReset()
 
-      // Mock a non-network error using actual Firebase Auth error code
       const authError = new FirebaseError(
         firebaseAuth.AuthErrorCodes.USER_DISABLED,
         'User account is disabled.'
@@ -781,7 +747,6 @@ describe('useAuthStore', () => {
 
       mockUser.getIdToken.mockRejectedValue(authError)
 
-      // Should call the error dialog instead of throwing
       const token = await store.getIdToken()
 
       expect(useDialogService().showErrorDialog).toHaveBeenCalledWith(
@@ -875,10 +840,6 @@ describe('useAuthStore', () => {
 
   describe('getAuthHeader', () => {
     it('should handle network errors gracefully when getting Firebase token (reproduces issue #4468)', async () => {
-      // This test reproduces the issue where getAuthHeader fails due to network errors
-      // when Firebase Auth tries to refresh tokens offline
-
-      // Setup user with network error on token refresh
       mockUser.getIdToken.mockReset()
       const networkError = new FirebaseError(
         firebaseAuth.AuthErrorCodes.NETWORK_REQUEST_FAILED,
@@ -887,7 +848,7 @@ describe('useAuthStore', () => {
       mockUser.getIdToken.mockRejectedValue(networkError)
 
       const authHeader = await store.getAuthHeader()
-      expect(authHeader).toBeNull() // Should fallback gracefully
+      expect(authHeader).toBeNull()
     })
   })
 
@@ -1496,13 +1457,6 @@ describe('useAuthStore', () => {
 })
 
 describe('useAuthStore in local/desktop distribution', () => {
-  // Every prior describe block above runs with isCloud: true (see the
-  // top-level mockDistributionTypes). Sign-in itself has no isCloud branch:
-  // login/loginWithGoogle/loginWithGithub call the package's identity
-  // object unconditionally. This block proves that directly instead of
-  // inferring it from the cloud-mode suite, and pins the one thing that
-  // *should* differ: the cloud-only side effects (socket reset, workspace
-  // JWT mint) must not fire when isCloud is false.
   let store: ReturnType<typeof useAuthStore>
   let authStateCallback: (user: User | null) => void
 

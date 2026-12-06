@@ -393,13 +393,11 @@ const resetOrganization = () => {
 }
 
 const root = computed(() => {
-  // Determine which nodes to use
   const nodes =
     filteredNodeDefs.value.length > 0
       ? filteredNodeDefs.value
       : nodeDefStore.visibleNodeDefs
 
-  // Use the service to organize nodes
   return nodeOrganizationService.organizeNodes(nodes, {
     groupBy: selectedGroupingId.value,
     sortBy: selectedSortingId.value
@@ -458,8 +456,6 @@ const filters: Ref<
   (SearchFilter & { filter: FuseFilterWithValue<ComfyNodeDefImpl, string> })[]
 > = ref([])
 const handleSearch = async (query: string) => {
-  // Don't apply a min length filter because it does not make sense in
-  // multi-byte languages like Chinese, Japanese, Korean, etc.
   if (query.length === 0 && !filters.value.length) {
     filteredNodeDefs.value = []
     expandedKeys.value = {}
@@ -479,7 +475,6 @@ const handleSearch = async (query: string) => {
   )
 
   await nextTick()
-  // Expand the search results tree
   if (filteredNodeDefs.value.length > 0) {
     expandNode(root.value)
   }

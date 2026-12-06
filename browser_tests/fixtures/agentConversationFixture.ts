@@ -71,7 +71,6 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 export const THREAD_ID = 'e9a2f3d1-7c44-4b2e-9a01-5f6d8c7b3a10'
-// One synthetic message id per turn; the recorded ids never reach the page.
 const turnId = (turn: number): string =>
   `0c5b1e77-2d4a-4f9e-8b63-1a2c3d4e5${turn.toString(16).padStart(3, '0')}`
 const VUE_NODES_TAG = '@vue-nodes'
@@ -80,7 +79,6 @@ const CANCEL_TIMEOUT = 10_000
 
 const SEND_LABEL = enMessages.agent.send
 const STOP_LABEL = enMessages.agent.stop
-// Matches "Worked", "Worked for 3 seconds" and "Worked for 1m 2s" (agent.worked*).
 const SUMMARY_LABEL = new RegExp(`^${enMessages.agent.worked}( for .+)?$`)
 const FAILED_GLYPH = /lucide--circle-x/
 const THINKING_GLYPH = '[class*="lucide--brain"]'
@@ -110,9 +108,6 @@ interface PanelCounts {
   summaries: number
 }
 
-// Three views of "which nodes does this tab hold" (the litegraph adapters,
-// what serialize() emits, the tracker's captured state) plus the in-page
-// observer's record of the rebuilt canvas and every removal since.
 export interface NodeLens {
   live: string[]
   serialized: string[]
@@ -131,7 +126,6 @@ async function attachJson(
   })
 }
 
-// [id, from, from_slot, to, to_slot, type], as the projection stores a link.
 const zProjectedLink = z
   .tuple([
     z.unknown(),
@@ -142,7 +136,6 @@ const zProjectedLink = z
   ])
   .rest(z.unknown())
 
-// The projected node fields the canvas assertions read.
 const zProjectedNode = z
   .object({
     id: z.union([z.string(), z.number()]),
@@ -216,11 +209,6 @@ interface ReplayResponseOptions {
   beforeFirstGraphOps?: () => Promise<void>
   beforeGraphOps?: (ops: readonly RecordedGraphOperation[]) => Promise<void>
   waitForGraphOpsDelivery?: (ops: readonly RecordedGraphOperation[]) => boolean
-  /**
-   * Apply graph ops to the host document without sending their frames, as a
-   * host does for a client that is not subscribed. The page then only sees
-   * them through a later subscribe catch-up.
-   */
   withholdGraphOpsFrames?: boolean
 }
 
@@ -234,13 +222,11 @@ export class AgentConversationHarness {
   private readonly host: HostDoc
   private readonly hostSocket: AgentFollowerHostSocket
   private readonly streams: Locator
-  // Every node id the host has held so far, seed included.
   private readonly seenIds: Set<string>
   private readonly expectations: ExpectedTurn[]
   private postedTurns = 0
   private lastAddGhosted = false
   private readonly displayNames = new Map<string, string>()
-  // Resolved when the panel cancels the turn the recording stopped.
   private readonly cancelWaiters = new Map<string, () => void>()
   private savedWorkflow: Awaited<
     ReturnType<typeof mockSavedWorkflowPersistence>
@@ -456,10 +442,6 @@ export class AgentConversationHarness {
     const { content } = this.conversation.turns[turn].request
     await this.composer.fill(content)
     await this.panel.getByRole('button', { name: SEND_LABEL }).click()
-    // Replay frames are buffered until the page has applied the ack's thread id,
-    // and canvas catch-up baselines start right before POST /messages. Waiting
-    // for the posted turn and its cleared spinner proves the ack landed before
-    // replayResponse starts emitting server/canvas frames.
     await expect.poll(() => this.postedTurns).toBeGreaterThanOrEqual(turn + 1)
     await expect(this.panel.getByText(content).first()).toBeVisible()
     await expect(this.panel.getByTestId('pending-send-spinner')).toHaveCount(0)
@@ -472,7 +454,6 @@ export class AgentConversationHarness {
     if (this.replayTiming !== 'recorded' || offset === undefined) return
 
     let remaining = offset - (Date.now() - startedAt)
-    // A timer can fire a millisecond early, so wait until the offset has really passed.
     while (remaining > 0) {
       await new Promise((resolve) => setTimeout(resolve, remaining))
       remaining = offset - (Date.now() - startedAt)
@@ -505,13 +486,11 @@ export class AgentConversationHarness {
         for (const id of Object.keys(this.host.graph().nodes))
           this.seenIds.add(id)
       }
-      // The recorded turn was stopped here, so the panel stops here too.
       if (index === this.conversation.turns[turn].cancel_after)
         await this.stopTurn(turn)
     }
   }
 
-  // Every turn in order, each judged on the panel and the canvas as it lands.
   async runTurns(options: ReplayResponseOptions = {}): Promise<void> {
     for (const turn of this.conversation.turns.keys()) {
       const before = await this.panelCounts()
@@ -547,7 +526,6 @@ export class AgentConversationHarness {
     }
   }
 
-  // Everything the recording played through the given turn (all turns by default).
   private entries(throughTurn?: number): AgentConversationTurn['response'] {
     const last = throughTurn === undefined ? undefined : throughTurn + 1
     return this.conversation.turns
@@ -555,9 +533,6 @@ export class AgentConversationHarness {
       .flatMap((turn) => turn.response)
   }
 
-  // Clicks Stop, then holds the recorded tail until the panel's cancel for this
-  // turn reaches the server: the completed conversation is reachable only
-  // through that request.
   private async stopTurn(turn: number): Promise<void> {
     const accepted = new Promise<void>((resolve) =>
       this.cancelWaiters.set(turnId(turn), resolve)
@@ -595,7 +570,6 @@ export class AgentConversationHarness {
       latest.set(`${nodeId}/${widget}`, { nodeId, widget, value })
   }
 
-  // Last write wins per widget; the rendered control shows only the final value.
   private recordedWidgetValues(throughTurn: number): RecordedWidgetValue[] {
     const graph = this.host.graph()
     const latest = new Map<string, RecordedWidgetValue>()
@@ -625,8 +599,6 @@ export class AgentConversationHarness {
     }
   }
 
-  // The renderer's link map names the endpoints no DOM surface does; the
-  // painted result is a screenshot expectation in the replay spec.
   private async renderedLinks(): Promise<RecordedLink[]> {
     const links = await this.page.evaluate(() =>
       [...window.app!.graph.links.values()].map((link) => ({
@@ -639,9 +611,6 @@ export class AgentConversationHarness {
     return links.sort(byLinkKey)
   }
 
-  // What this turn put on the panel, against the recording's explicit
-  // expectations: the complete assistant text, and the tool call rows in order
-  // as a user reads them once the turn's work summary is open.
   private async expectTurnRendered(
     turn: number,
     before: PanelCounts
@@ -705,19 +674,6 @@ export class AgentConversationHarness {
     )
   }
 
-  // What the canvas shows after the given turn, judged the way a user would
-  // (which nodes, under which titles, with which widget values, wired on
-  // both slot rows) against the workflow the production library projects.
-  //
-  // `skipTitleCheckForNodeIds` opts specific node ids out of the per-node
-  // title assertion below. It exists for callers that deliberately hold a
-  // node's live title away from the doc's own projected title (e.g. a known,
-  // unfixed "local rename doesn't survive reconcile" repro) — asserting the
-  // doc's stale title there would hard-code the very gap under test, and
-  // would keep hard-failing even once a real fix makes the live title
-  // outlive the reconcile, since this host's projection only reflects
-  // replayed ops and has no way to observe that local rename either way.
-  // Every other node, and every other caller, keeps the full contract check.
   async expectCanvasReplayed(
     throughTurn: number,
     skipTitleCheckForNodeIds: ReadonlySet<string> = new Set()
@@ -856,7 +812,6 @@ export class AgentConversationHarness {
     return parsed.data
   }
 
-  /** Every `doc_*` frame the page has sent so far, oldest first. */
   clientDocFrames(): ClientDocFrame[] {
     return this.hostSocket.clientDocFrames()
   }
@@ -872,7 +827,6 @@ export class AgentConversationHarness {
     )
   }
 
-  /** Opens an empty workflow whose first subscribe ack is held. */
   async activateEmptyWorkflowBeforeSubscribeAck(
     workflowId: string,
     name: string
@@ -881,7 +835,6 @@ export class AgentConversationHarness {
     await this.activateWorkflowBeforeSubscribeAck(workflowId, name)
   }
 
-  /** Makes an open workflow's tab active and holds its subscribe ack. */
   async activateWorkflowBeforeSubscribeAck(
     workflowId: string,
     name: string
@@ -931,7 +884,6 @@ export class AgentConversationHarness {
     })
   }
 
-  /** Returns to the recorded workflow's tab (the first) and holds its subscribe ack. */
   async activateRecordedWorkflowBeforeSubscribeAck(): Promise<void> {
     const { id, name } = this.conversation.workflow
     this.hostSocket.pauseSubscribes(id)
@@ -955,17 +907,14 @@ export class AgentConversationHarness {
     ).toBeVisible()
   }
 
-  /** The applier's verdict on every human op the host has judged so far. */
   humanOpOutcomes(): ApplyOutcome[] {
     return this.hostSocket.humanOpOutcomes()
   }
 
-  /** Node ids the host document holds right now. */
   hostNodeIds(): string[] {
     return Object.keys(this.host.graph().nodes)
   }
 
-  /** What the host document holds for one widget; undefined when it has none. */
   hostWidgetValue(nodeId: string, widget: string): unknown {
     const widgets = z
       .record(z.string(), z.unknown())
@@ -974,29 +923,14 @@ export class AgentConversationHarness {
     return widgets?.[widget]
   }
 
-  /** How many minted human ops a `hold` host has not judged yet. */
   heldHumanOpCount(): number {
     return this.hostSocket.heldClientOps().length
   }
 
-  /**
-   * Releases the oldest batch a `hold` host is sitting on, which is what a
-   * page's own edit coming back to it IS: same op ids, and the broadcast
-   * carries the client's actor rather than the host's. Holding first and
-   * releasing later is therefore a real echo arriving late, not a host write
-   * standing in for one - the distinction decides which branch
-   * `useAgentCrdtFollower` takes for the frame.
-   *
-   * Returns the number of ops released, so a caller can tell an echo that
-   * landed from one the sender had not flushed yet.
-   */
   releaseHeldHumanOps(): number {
     return this.hostSocket.releaseHeldClientOps().length
   }
 
-  // A host-side edit outside the recording, pushed as one `doc_update`. The
-  // follower applies frames in order, so a rendered effect of this edit
-  // proves every earlier frame (a catch-up included) has been applied too.
   pushHostOps(operations: RecordedGraphOperation[]): HostFrame {
     const frame = this.host.apply(operations)
     this.hostSocket.send(frame)
@@ -1008,10 +942,6 @@ export class AgentConversationHarness {
     this.hostSocket.send(frame)
   }
 
-  // A host-side delete applied to the document WITHOUT sending a frame: what
-  // the host does while this client is not subscribed. The deletion reaches
-  // the follower only in the catch-up that answers its next subscribe, which
-  // is the whole point of the close/reopen cases.
   deleteNodeOnHost(nodeId: number, removedLinkIds: number[]): void {
     this.host.apply([
       {
@@ -1027,7 +957,6 @@ export class AgentConversationHarness {
     for (const id of Object.keys(this.host.graph().nodes)) this.seenIds.add(id)
   }
 
-  /** Holds `threadId`'s transcript reads until `release` is called. */
   async holdTranscript(
     threadId: string
   ): Promise<{ requested: Promise<void>; release: () => void }> {
@@ -1047,7 +976,6 @@ export class AgentConversationHarness {
     return { requested, release }
   }
 
-  /** Serves a second workflow's document beside the recorded one. */
   serveWorkflow(workflowId: string, seed: WorkflowJSON): void {
     this.hostSocket.addWorkflow(
       workflowId,
@@ -1055,9 +983,6 @@ export class AgentConversationHarness {
     )
   }
 
-  // Rises once per follower subscribe; a tab return re-subscribes and the
-  // host answers with the catch-up frame this counter has just sent.
-  /** How many turns the page has posted to the Agent so far. */
   postedTurnCount(): number {
     return this.postedTurns
   }
@@ -1070,7 +995,6 @@ export class AgentConversationHarness {
     return this.clientDocFrames().filter((frame) => frame.type === 'doc_ops')
   }
 
-  /** Every op this client has sent so far, in frame order, as `op:node_id`. */
   humanOps(): string[] {
     return this.humanOpFrames().flatMap((frame) => frame.ops)
   }
@@ -1116,8 +1040,6 @@ export class AgentConversationHarness {
     )
   }
 
-  // The ordinary add path: the same createNode + graph.add every node type
-  // takes, whether the search box, the sidebar or a paste drives it.
   addNodeOfType(type: string, position: [number, number]): Promise<string> {
     return this.page.evaluate(
       ([nodeType, pos]) => {
@@ -1131,8 +1053,6 @@ export class AgentConversationHarness {
     )
   }
 
-  // The blueprint add path (`addNodeOnGraph` for a `SubgraphBlueprint.*` def):
-  // the blueprint's nodes and definitions pasted through `_deserializeItems`.
   addBlueprint(
     promoteText: boolean,
     position: [number, number]
@@ -1160,10 +1080,6 @@ export class AgentConversationHarness {
     )
   }
 
-  // A frontend-only node added the way a person actually adds one: the node
-  // search box, double-clicked open, typed into, Enter — not a direct
-  // LiteGraph.createNode call. The non-Agent baseline
-  // (workflowTabSwitchKeepsAddedNodes.spec.ts) covers this path too.
   async addNoteThroughSearchBox(position: Point2D): Promise<string> {
     const before = new Set(await this.graphNodeIds())
     await this.page.mouse.dblclick(position.x, position.y, { delay: 5 })
@@ -1237,8 +1153,6 @@ export class AgentConversationHarness {
     })
   }
 
-  // A snapshot of every lens this suite judges a tab switch by, attached to
-  // the test report under `phase` so a failure's evidence is easy to find.
   async attachEvidence(testInfo: TestInfo, phase: string): Promise<NodeLens> {
     const lens = await this.readNodeLens()
     await attachJson(testInfo, `${phase}-node-lens`, lens)
@@ -1260,7 +1174,6 @@ export class AgentConversationHarness {
     return lens
   }
 
-  // The page has minted `count` human batches and the host has judged each.
   async waitForHumanOps(count: number): Promise<ApplyOutcome[]> {
     await expect
       .poll(() => this.humanOpOutcomes().length)
@@ -1268,8 +1181,6 @@ export class AgentConversationHarness {
     return this.humanOpOutcomes()
   }
 
-  // A host edit pushed after everything under test; once it renders, every
-  // frame queued ahead of it (a tab-return catch-up, an op echo) has applied.
   async waitForPendingFrames(
     nodeId: string,
     widget: string,
@@ -1283,7 +1194,6 @@ export class AgentConversationHarness {
     ).toHaveValue(marker)
   }
 
-  // A recorded tab switch parks the viewport at the origin, hiding node headers above the top edge.
   async fitCanvasToGraph(): Promise<void> {
     await this.page.evaluate(() =>
       window.app!.extensionManager.command.execute('Comfy.Canvas.FitView')
@@ -1323,12 +1233,6 @@ export class AgentConversationHarness {
     return this.host.projection().nodes.map((node) => node.pos)
   }
 
-  /**
-   * The workflow node the host document holds for `nodeId`, as the library
-   * projects it — the same snapshot a catch-up, a resubscribe or an agent op
-   * that copies an existing node would carry. Undefined when the document has
-   * no such node.
-   */
   hostNode(nodeId: string): WorkflowJSON['nodes'][number] | undefined {
     return this.host
       .projection()
@@ -1363,11 +1267,6 @@ export class AgentConversationHarness {
       .click()
   }
 
-  // A reload that carries the canvas over the way the app's own persistence
-  // does: serialize what is on screen now, reload, then load that graph back
-  // into a fresh blank workflow. `reloadWithoutLocalWorkflow` deliberately
-  // drops the local workflow; this one deliberately keeps it, so a node that
-  // only exists locally is still there for the first reconcile after reload.
   async reloadWithCurrentGraph(): Promise<void> {
     const graph = await this.comfyPage.nodeOps.getSerializedGraph()
     await this.page.reload({ waitUntil: 'domcontentloaded' })
@@ -1380,12 +1279,6 @@ export class AgentConversationHarness {
       .click()
   }
 
-  // Sends one more doc_update that resyncs `widget` on `nodeId` to its
-  // current doc value — the same effect on a live widget as a stale echo,
-  // a reconnect resync, or an unrelated full-graph reconcile has whenever
-  // that frame's changed-widgets sweep happens to touch it. Lets a test
-  // race this deterministically against a live keystroke instead of
-  // waiting on the timing a real run happens to produce.
   async resyncWidget(nodeId: string, widget: string): Promise<void> {
     const value = this.hostWidgetValue(nodeId, widget)
     if (value === undefined)
@@ -1583,15 +1476,10 @@ function defaultReplayTiming(): ReplayTiming {
 
 interface ConversationFixtures {
   conversationCase: string
-  // 'recorded' replays the fixture's at_ms gaps; the default follows AGENT_REPLAY_TIMING.
   replayTiming: ReplayTiming
-  // Node definitions this case needs beyond the recorded core subset.
   extraNodeDefs: Record<string, ComfyNodeDef>
   humanOpsHost: HumanOpsHost
-  // Assets the boot mock serves for every /api/assets query, so combo widgets
-  // loaded with the seed already see them.
   bootAssets: ListAssetsResponse
-  // Opt in only for cases that assert telemetry through hostTelemetryFixture.
   telemetryEnabled: boolean
   crdtDebugEnabled: boolean
   seedPassthrough: Omit<Partial<WorkflowJSON>, 'nodes' | 'links'>
@@ -1599,7 +1487,6 @@ interface ConversationFixtures {
   agentConversation: AgentConversationHarness
 }
 
-// Wide enough to keep the whole seed graph beside the docked panel; the video follows the viewport instead of Playwright's 800px cap.
 const VIEWPORT = { width: 2560, height: 1440 }
 
 export const agentConversationTest = agentTest.extend<ConversationFixtures>({

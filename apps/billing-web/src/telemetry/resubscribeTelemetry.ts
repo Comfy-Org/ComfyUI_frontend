@@ -7,7 +7,6 @@ import type { AttemptEvents } from '@/telemetry/attemptTelemetry'
 import { createAttemptTelemetry } from '@/telemetry/attemptTelemetry'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 
-/** The entry the customer arrived by, for the source it carried. */
 type ResubscribeEntry = { readonly source?: PaymentIntentSource } | undefined
 
 const describe = (entry: ResubscribeEntry) =>

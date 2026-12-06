@@ -2,16 +2,6 @@ import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 
-// The tab is closed, the host deletes a node while nothing is subscribed, and
-// the tab is reopened from persistence — so the saved workflow on disk still
-// holds the node and only the catch-up answering the new subscribe says it is
-// gone. A deletion that does not stick here is the resurrection a user reads as
-// "the agent undid my delete".
-//
-// Extracted from FE #18277, whose code half stays parked for the remote-apply
-// pivot (Linear FE-2504, landing on FE #18700). This case passes on `main`
-// without that code, so it lands here as a plain regression pin: it is one of
-// the behaviors the pivot must not lose.
 test.describe(
   'Agent workflow closed and reopened while the host deletes a node',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -73,10 +63,6 @@ test.describe(
       })
 
       await test.step('keep the remote deletion after reconciliation', async () => {
-        // The catch-up just mutated the graph. `readNodeLens()` below is a
-        // one-shot in-page read with no auto-retry, so it needs the frame
-        // boundary the browser-test guide requires after a visual graph
-        // mutation; the locator assertion above retries on its own.
         await comfyPage.nextFrame()
         await expect(
           agentConversation.vueNodes.getNodeLocator(deletedNodeId)

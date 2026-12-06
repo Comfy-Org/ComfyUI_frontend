@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-// Mock DOM widget for testing
 const createMockDOMWidget = (id: string) => {
   const element = document.createElement('input')
   return {
@@ -56,7 +55,6 @@ describe('domWidgetStore', () => {
       store.registerWidget(widget)
       store.registerWidget(widget)
 
-      // Should still only have one entry
       const states = Array.from(store.widgetStates.values())
       expect(states.length).toBe(1)
     })
@@ -74,7 +72,6 @@ describe('domWidgetStore', () => {
     })
 
     it('should handle unregistering non-existent widget gracefully', () => {
-      // Should not throw
       expect(() => {
         store.unregisterWidget('non-existent')
       }).not.toThrow()
@@ -86,7 +83,6 @@ describe('domWidgetStore', () => {
       const widget = createMockDOMWidget('widget-1')
       store.registerWidget(widget)
 
-      // Set to inactive first
       const state = store.widgetStates.get('widget-1')!
       state.active = false
 
@@ -118,7 +114,6 @@ describe('domWidgetStore', () => {
       store.registerWidget(widget1)
       store.registerWidget(widget2)
 
-      // Deactivate widget2
       store.deactivateWidget('widget-2')
 
       expect(store.activeWidgetStates.length).toBe(1)

@@ -57,7 +57,6 @@ export const useFloatWidget = () => {
       Math.max(0, -Math.floor(Math.log10(step)))
     const enableRounding = !settingStore.get('Comfy.DisableFloatRounding')
 
-    /** Assertion {@link inputSpec.default} */
     const defaultValue = (inputSpec.default as number | undefined) ?? 0
     const widget = node.addWidget(
       widgetType,
@@ -71,7 +70,7 @@ export const useFloatWidget = () => {
           enableRounding && precision && !inputSpec.round
             ? Math.pow(10, -precision)
             : (inputSpec.round as number),
-        /** @deprecated Use step2 instead. The 10x value is a legacy implementation. */
+        /** @deprecated */
         step: step * 10.0,
         step2: step,
         precision,

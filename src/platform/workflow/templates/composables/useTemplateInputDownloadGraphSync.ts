@@ -13,12 +13,6 @@ function createTemplateInputDownloadGraphSync({
 }: TemplateInputDownloadGraphSyncDependencies) {
   const completedInputNames = new Set<string>()
   let disposed = false
-  /**
-   * Read through a call rather than the binding. The early return in
-   * `syncCurrentGraph` narrows `disposed` to `false` for the rest of that
-   * function, but the loop below resumes after an await, by which point
-   * `dispose` may have flipped it.
-   */
   const isDisposed = () => disposed
   let scheduled = false
   let rerunRequested = false
@@ -34,9 +28,6 @@ function createTemplateInputDownloadGraphSync({
     try {
       await refreshGraphBindings(matched)
     } catch (error) {
-      // Keep the names: the files are on disk, and the next sync - another
-      // completion or another template opening - is the only thing that can
-      // rebind them.
       reportError(error)
       return
     }
@@ -63,8 +54,6 @@ function createTemplateInputDownloadGraphSync({
       return inFlight
     }
 
-    // Reruns stay inside this awaited block so callers do not continue before
-    // every requested refresh attempt has settled.
     const trackedRun = (async () => {
       await flushCurrentGraph()
       while (rerunRequested && !isDisposed()) {

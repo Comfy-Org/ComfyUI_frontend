@@ -48,7 +48,6 @@ type ConversationTurn = ReturnType<
   typeof assembleConversation
 >['conversation']['turns'][number]
 
-// The recorded terminal frame for tool-1 as the audit row will describe it.
 const framesWithCall = (call: {
   tool_name?: string
   status?: string
@@ -108,13 +107,10 @@ const addNodeOp = {
   pos: [0, 0],
   node: nodePayload(10, 'KSampler')
 }
-// The same op as a recording carries it: the export drops the wire envelope.
 const { op_id: _addNodeOpId, ...addNodeOpSemantic } = addNodeOp
 
 type DraftNodes = Array<{ id: number | string; type: string }>
 
-// What the cloud caches as the draft: the host's projection after the given
-// op batches applied to the seed.
 const projected = (...batches: GraphOperation[][]) => {
   const { workflow } = seed()
   const host = new HostDoc(workflow.id, workflow.seed, workflow.catalog)

@@ -10,7 +10,6 @@ export function provideWorkspaceInvites(invites: WorkspaceInviteCommands) {
   provide(WORKSPACE_INVITES_KEY, invites)
 }
 
-/** The invite commands the billing shell built for this scope. */
 export function useWorkspaceInvites(): WorkspaceInviteCommands {
   const invites = inject(WORKSPACE_INVITES_KEY)
   if (invites === undefined) {

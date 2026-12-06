@@ -87,7 +87,6 @@ describe('ecosystem slot patterns', () => {
       }
       source.inputs.push(linkless)
 
-      // source: input 0 is a free linkless literal; output 0 is connected.
       expect(source.findInputSlotFree()).toBe(0)
     })
 

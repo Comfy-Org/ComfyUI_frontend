@@ -24,7 +24,6 @@ const EYEBROW = 'Subscribe to Pro Plan · Personal'
 const FORM_FAILED = "The payment form couldn't load"
 const SAVED_FAILED = "Your saved payment methods couldn't load"
 
-/** 553-9853's destructive red, the nearest palette step to Figma's #f87171. */
 const INVALID_RED = 'rgb(247, 89, 81)'
 
 const payButton = (page: Page) =>

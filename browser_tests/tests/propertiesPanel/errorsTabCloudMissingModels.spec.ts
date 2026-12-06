@@ -175,9 +175,6 @@ test.describe(
       await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
       await expect(errorOverlay).toBeHidden()
 
-      // Returning to the root must not resurface the installed model as
-      // missing. No re-scan runs on graph switch, and none is needed — the
-      // contract is the absence of the error, not the presence of a re-scan.
       await comfyPage.subgraph.exitViaBreadcrumb()
       await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(false)
       await expect(

@@ -26,7 +26,6 @@ type SessionAccount = { email: string; password: string }
 
 const UNIFIED_WEB_SESSION = 'unified_web_session'
 
-/** Set on responses the harness served from a local upstream. */
 export const SERVED_LOCALLY_HEADER = 'x-session-e2e-upstream'
 
 function requireEnv(

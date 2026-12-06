@@ -11,17 +11,6 @@ import type { TurnstileMode } from '@/platform/remoteConfig/types'
 
 export { useTurnstileGate } from '@comfyorg/account-ui/auth/turnstileGate'
 
-/**
- * Reactive Turnstile state for the signup form.
- * - `enabled`: render the widget
- * - `enforced`: block submit until the challenge is solved
- *
- * Binds the shared resolution rules to this app's config sources: the
- * signupTurnstileMode feature flag and the per-env sitekey. OSS / local
- * builds resolve no sitekey — the real per-env keys are tree-shaken out via
- * the __DISTRIBUTION__ build define (see config/turnstile.ts) — so the widget
- * never renders there.
- */
 export function useTurnstile() {
   const { flags } = useFeatureFlags()
   const mode = computed<TurnstileMode>(() =>

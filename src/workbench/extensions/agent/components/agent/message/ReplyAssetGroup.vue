@@ -40,7 +40,6 @@ const { assets } = defineProps<{ assets: ReplyAsset[] }>()
 
 const { t } = useI18n()
 
-/* Three rows of the four-column grid, per DES-530. */
 const COLLAPSED_COUNT = 12
 
 const visual = computed(() => assets.filter(isReplyVisualAsset))
@@ -110,7 +109,6 @@ watch(galleryIndex, (index) => {
 })
 const autoplayGalleryVideo = ref(false)
 
-// Preserve controller identity inside Vue's deeply reactive state record.
 type ThumbnailState =
   | {
       phase: 'loading'
@@ -168,17 +166,10 @@ onBeforeUnmount(() => {
   }
 })
 
-/**
- * Whether an offscreen render can resolve `url` at all. The Load3D loader
- * resolves model data through the `filename` query, so a URL without one is
- * terminally unrenderable rather than transiently failing — retrying it would
- * spend the whole budget on work that cannot succeed.
- */
 function canRenderOffscreen(url: string): boolean {
   return new URL(url, window.location.origin).searchParams.has('filename')
 }
 
-/** Whether `url`'s current entry is still the `loading` strand owned by `controller`. */
 function owns(url: string, controller: AbortController): boolean {
   const state = thumbnailState.value[url]
   return state?.phase === 'loading' && state.controller === controller

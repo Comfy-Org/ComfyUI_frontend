@@ -22,7 +22,7 @@ test.describe(
     test('Prompt Combinator multiline entries persist after reload', async ({
       comfyPage
     }) => {
-      // oxlint-disable-next-line playwright/no-skipped-test -- pack availability differs by manifest shard
+      // oxlint-disable-next-line playwright/no-skipped-test
       test.skip(
         customNodesManifest() !== 'cloud' ||
           !loadManifest().some(
@@ -74,7 +74,7 @@ second@second prompt`)
     test('VHS Load Video connects to Video Combine and persists frame_rate', async ({
       comfyPage
     }) => {
-      // oxlint-disable-next-line playwright/no-skipped-test -- pack availability differs by manifest shard
+      // oxlint-disable-next-line playwright/no-skipped-test
       test.skip(
         !loadManifest().some(({ pack }) =>
           ['ComfyUI-VideoHelperSuite', 'comfyui-videohelpersuite'].includes(
@@ -154,7 +154,7 @@ second@second prompt`)
     test('VHS Load Video API import survives a non-string filename', async ({
       comfyPage
     }) => {
-      // oxlint-disable-next-line playwright/no-skipped-test -- pack availability differs by manifest shard
+      // oxlint-disable-next-line playwright/no-skipped-test
       test.skip(
         !loadManifest().some(({ pack }) =>
           ['ComfyUI-VideoHelperSuite', 'comfyui-videohelpersuite'].includes(

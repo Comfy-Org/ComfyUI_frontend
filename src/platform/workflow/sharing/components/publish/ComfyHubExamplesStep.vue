@@ -14,7 +14,6 @@
       class="grid gap-2"
       style="grid-template-columns: repeat(auto-fill, 8rem)"
     >
-      <!-- Upload tile (hidden when max images reached) -->
       <label
         v-if="showUploadTile"
         tabindex="0"
@@ -45,7 +44,6 @@
         }}</span>
       </label>
 
-      <!-- Example images (drag to reorder) -->
       <ReorderableExampleImage
         v-for="(image, index) in exampleImages"
         :key="image.id"

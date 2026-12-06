@@ -36,12 +36,6 @@ interface FailedProjection {
   mode: ApplyMode
 }
 
-/**
- * Document node entries a projection outcome reports as added and removed.
- * Not necessarily one frame's: `applyCollected` reports a whole collected
- * batch, and the no-graph `applyFrame` path omits entries already reported
- * on an earlier pending frame (`reportedPendingNodes`).
- */
 export interface DocNodeDelta {
   added: readonly string[]
   removed: readonly string[]
@@ -102,11 +96,6 @@ function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
   return docNodeDelta({ ...changes, nodes: frameNodes })
 }
 
-/**
- * Projects a follower document onto the live graph through the graph API.
- * One collector per bound workflow records what each delivered frame changed;
- * the applier replays those changes as ordinary graph operations.
- */
 export class AgentCrdtProjection {
   private readonly targets = new Map<string, BoundTarget>()
   private readonly replacedLineages = new Set<string>()
@@ -137,11 +126,6 @@ export class AgentCrdtProjection {
     })
   }
 
-  /**
-   * Local edits on their way to the host. A frame's value for one of these
-   * registers is held back until the document holds the local value; see
-   * `LocalWidgetWrites`.
-   */
   noteLocalWrites(
     operations: readonly GraphOperation[],
     workflowId: string
@@ -151,7 +135,6 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /** The host has answered for these ops, or they will never reach it. */
   settleLocalWrites(
     operations: readonly GraphOperation[],
     workflowId: string
@@ -159,7 +142,6 @@ export class AgentCrdtProjection {
     this.localWrites.get(workflowId)?.settle(operations)
   }
 
-  /** Binding the same follower again keeps its collected, unapplied changes. */
   bind(workflowId: string, follower: FollowerDoc): void {
     if (this.targets.get(workflowId)?.follower === follower) return
     this.unbind(workflowId)
@@ -178,10 +160,6 @@ export class AgentCrdtProjection {
     this.targets.delete(workflowId)
   }
 
-  /**
-   * Applies one delivered frame's changes to the live graph. Without a graph
-   * the changes stay collected for `applyCollected` once one appears.
-   */
   applyFrame(
     update: DocUpdate & Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
   ): FrameOutcome {
@@ -206,11 +184,6 @@ export class AgentCrdtProjection {
     )
   }
 
-  /**
-   * Applies the changes collected while no graph could take them: frames
-   * delivered before the graph loaded, or while its tab was inactive.
-   * @returns the apply result for the whole collected batch.
-   */
   applyCollected(workflowId: string): FrameOutcome {
     const target = this.targets.get(workflowId)
     if (!target || !this.getGraph())
@@ -225,7 +198,6 @@ export class AgentCrdtProjection {
     )
   }
 
-  /** Replays failed frames oldest first until one fails again. */
   retryFailed(workflowId: string): {
     applied: true
     createdNodeIds: NodeId[]
@@ -260,13 +232,6 @@ export class AgentCrdtProjection {
     return (this.targets.get(workflowId)?.failedProjections.length ?? 0) > 0
   }
 
-  /**
-   * Ends the local-write holds of a rejected human batch and puts the
-   * registers it claimed back the way the document has them. Only those
-   * registers are touched: the rejection says nothing about the rest of the
-   * live graph.
-   * @returns the apply result for the rejected operations.
-   */
   revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
     this.settleLocalWrites(ops, workflowId)
     const target = this.targets.get(workflowId)
@@ -283,13 +248,6 @@ export class AgentCrdtProjection {
     )
   }
 
-  /**
-   * Explicit lineage reset (`doc_reset`): the old lineage's undelivered
-   * changes are dropped and the new lineage's first frame, which carries its
-   * whole state, replaces the graph. Nothing is cleared before that frame
-   * arrives, so a first mint of the canvas the user already sees changes
-   * nothing visible.
-   */
   replaceOnNextFrame(workflowId: string): void {
     const target = this.targets.get(workflowId)
     target?.collector.discard()
@@ -303,11 +261,6 @@ export class AgentCrdtProjection {
     return this.replacedLineages.delete(workflowId) ? 'replace' : 'merge'
   }
 
-  /**
-   * Drops a frame the graph already holds, reporting what it changed in the
-   * document. Such a frame is where the document catches up on local writes,
-   * so their holds are settled against it.
-   */
   discardPending(workflowId: string): DocNodeDelta {
     const target = this.targets.get(workflowId)
     if (!target) return EMPTY_DELTA

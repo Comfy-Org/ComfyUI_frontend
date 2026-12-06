@@ -81,20 +81,11 @@ export class SettingDialog extends BaseDialog {
     await this.waitForHidden()
   }
 
-  /**
-   * Set the value of a text setting
-   * @param id - The id of the setting
-   * @param value - The value to set
-   */
   async setStringSetting(id: string, value: string) {
     const settingInputDiv = this.root.locator(`div[id="${id}"]`)
     await settingInputDiv.locator('input').fill(value)
   }
 
-  /**
-   * Toggle the value of a boolean setting
-   * @param id - The id of the setting
-   */
   async toggleBooleanSetting(id: string) {
     await this.root.locator(`button[role="switch"][id="${id}"]`).click()
   }

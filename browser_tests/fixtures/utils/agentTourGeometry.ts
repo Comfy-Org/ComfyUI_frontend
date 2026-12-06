@@ -1,6 +1,5 @@
 import type { Locator } from '@playwright/test'
 
-/** A rect read after it settled, with how far it moved while settling. */
 export interface SettledBox {
   x: number
   y: number
@@ -9,11 +8,6 @@ export interface SettledBox {
   drift: number
 }
 
-/**
- * Reads `target`'s rect on each of the next `frames` animation frames inside the
- * page, and resolves with the last rect plus the largest offset from the first.
- * One round trip, so the sample and the frame are the same instant.
- */
 export async function settledBox(
   target: Locator,
   frames: number
@@ -50,11 +44,6 @@ export async function settledBox(
   )
 }
 
-/**
- * Whether `target` is both opaque and laid out. Playwright treats `opacity: 0`
- * as visible, so `toBeVisible()` alone passes on a card that has not been
- * placed yet and its rect is not worth sampling.
- */
 export async function isPlaced(target: Locator): Promise<boolean> {
   return target.evaluate((element) => {
     const box = element.getBoundingClientRect()

@@ -23,15 +23,11 @@ interface ShapeOption {
   value: RenderShape
 }
 
-/**
- * Composable for handling node color and shape customization
- */
 export function useNodeCustomization() {
   const { t } = useI18n()
   const canvasStore = useCanvasStore()
   const canvasRefresh = useCanvasRefresh()
 
-  // Color options
   const NO_COLOR_OPTION: ColorOption = {
     name: 'noColor',
     localizedName: t('color.noColor'),
@@ -47,7 +43,6 @@ export function useNodeCustomization() {
     }))
   ]
 
-  // Shape options
   const shapeOptions: ShapeOption[] = [
     {
       name: 'default',
@@ -102,15 +97,12 @@ export function useNodeCustomization() {
     const selectedItems = Array.from(canvasStore.selectedItems)
     if (selectedItems.length === 0) return null
 
-    // Get color from first colorable item
     const firstColorableItem = selectedItems.find((item) => isColorable(item))
     if (!firstColorableItem || !isColorable(firstColorableItem)) return null
 
-    // Get the current color option from the colorable item
     const currentColorOption = firstColorableItem.getColorOption()
     const currentBgColor = currentColorOption?.bgcolor ?? null
 
-    // Find matching color option
     return (
       colorOptions.find((option) => option.value === currentBgColor) ??
       NO_COLOR_OPTION

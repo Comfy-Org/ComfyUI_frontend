@@ -322,7 +322,6 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
     })
 
     await test.step('Stop recording surfaces the duration chip with a 1s duration', async () => {
-      // Record for 1s wall-clock so the duration display settles on 00:01.
       await comfyPage.delay(1000)
       await load3d.stopRecordingButton.click()
       await expect(load3d.recordingMenuButton).toBeVisible()
@@ -349,17 +348,10 @@ test.describe('Load3D silent 404 on missing output model', () => {
     'Does not show an error toast when the output model file is missing (404)',
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
-      // Intercept model fetch and return 404 to simulate a missing output file
-      // (e.g. shared workflow opened on a machine that never ran it)
       await comfyPage.page.route('**/view?**', (route) =>
         route.fulfill({ status: 404, body: 'Not Found' })
       )
 
-      // This workflow has a Preview3D node with Last Time Model File set,
-      // triggering the loadFolder: 'output' + silentOnNotFound: true path.
-
-      // Wait for the 404 response before asserting — gives the load attempt time
-      // to complete without using waitForTimeout
       const responsePromise = comfyPage.page.waitForResponse('**/view?**')
       await comfyPage.workflow.loadWorkflow('3d/load3d_missing_model')
       await responsePromise
@@ -374,7 +366,6 @@ test.describe('Load3D silent 404 on missing output model', () => {
     'Shows an error toast when a non-404 error occurs loading the output model',
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
-      // Intercept with a 500 to simulate a real server error (not 404) — toast must appear
       await comfyPage.page.route('**/view?**', (route) =>
         route.fulfill({ status: 500, body: 'Internal Server Error' })
       )
@@ -396,8 +387,6 @@ test.describe('Load3D initialization failure', () => {
   test('Surfaces a toast when the THREE.WebGLRenderer cannot be created', async ({
     comfyPage
   }) => {
-    // Force `new THREE.WebGLRenderer(...)` inside Load3d to throw by making
-    // WebGL getContext() calls return null.
     await comfyPage.page.evaluate(() => {
       const proto = HTMLCanvasElement.prototype as {
         getContext: (

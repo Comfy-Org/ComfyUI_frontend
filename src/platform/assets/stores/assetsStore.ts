@@ -53,9 +53,6 @@ import type { PagedList } from '@/utils/pagedList'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
-/**
- * Fetch input files from the internal API (OSS version)
- */
 async function fetchInputFilesFromAPI(): Promise<AssetItem[]> {
   const response = await fetch(api.internalURL('/files/input'), {
     headers: {
@@ -82,7 +79,6 @@ export const useAssetsStore = defineStore('assets', () => {
   const workspaceStore = useTeamWorkspaceStore()
   const toast = useToast()
 
-  // Track assets currently being deleted (for loading overlay)
   const deletingAssetIds = shallowReactive(new Set<string>())
 
   const setAssetDeleting = (assetId: string, isDeleting: boolean) => {
@@ -235,10 +231,6 @@ export const useAssetsStore = defineStore('assets', () => {
     }
   )
 
-  /**
-   * Map of asset hash filename to asset item for O(1) lookup
-   * Cloud assets use hash for the hash-based filename
-   */
   const inputAssetsByFilename = computed(() => {
     const map = new Map<string, AssetItem>()
     for (const asset of toValue(inputAssets.value.items)) {
@@ -250,33 +242,17 @@ export const useAssetsStore = defineStore('assets', () => {
     return map
   })
 
-  /**
-   * @param filename Hash-based filename (e.g., "72e786ff...efb7.png")
-   * @returns Human-readable asset name or original filename if not found
-   */
   function getInputName(filename: string): string {
     return inputAssetsByFilename.value.get(filename)?.name ?? filename
   }
 
   const MODEL_BATCH_SIZE = 500
 
-  // Defensive backstop against a server that never signals exhaustion (e.g.
-  // emits an unbounded stream of unique cursors). At MODEL_BATCH_SIZE per
-  // batch this caps a single walk at 500k assets — far beyond any real
-  // category — so it only ever trips on pathological pagination.
   const MAX_PAGINATION_BATCHES = 1000
 
   interface ModelPaginationState {
     assets: Map<string, AssetItem>
-    /**
-     * Count of assets fetched so far. Only drives the request `offset` when
-     * the backend is cursor-less (no `next_cursor` in responses).
-     */
     offset: number
-    /**
-     * Keyset cursor from the latest response's `next_cursor`. When set,
-     * subsequent batches resume with `after` instead of `offset`.
-     */
     nextCursor?: string
     hasMore: boolean
     isLoading: boolean
@@ -287,16 +263,6 @@ export const useAssetsStore = defineStore('assets', () => {
     restart?: boolean
   }
 
-  /**
-   * Model assets cached by category (e.g., 'checkpoints', 'loras')
-   * Multiple node types sharing the same category share the same cache entry.
-   * Public API accepts nodeType for backwards compatibility but translates
-   * to category internally using modelToNodeStore.getCategoryForNodeType().
-   *
-   * Runs on every distribution; whether anything fetches through it is
-   * decided by consumers via `assetService.isWidgetAssetPickerEnabled()`,
-   * which hard-gates widget surfaces to cloud.
-   */
   const getModelState = () => {
     const libraryCategory = 'library:models'
     const modelStateByCategory = ref(new Map<string, ModelPaginationState>())
@@ -420,11 +386,6 @@ export const useAssetsStore = defineStore('assets', () => {
 
     const EMPTY_ASSETS: AssetItem[] = []
 
-    /**
-     * Resolve a key to a category. Handles both nodeType and tag:xxx formats.
-     * @param key Either a nodeType (e.g., 'CheckpointLoaderSimple') or tag key (e.g., 'tag:models')
-     * @returns The category or undefined if not resolvable
-     */
     function resolveCategory(key: string): string | undefined {
       if (key.startsWith('tag:')) {
         return key
@@ -433,11 +394,6 @@ export const useAssetsStore = defineStore('assets', () => {
       return modelToNodeStore.getCategoryForNodeType(key)
     }
 
-    /**
-     * Get assets by nodeType or tag key.
-     * Translates nodeType to category internally for cache lookup.
-     * @param key Either a nodeType (e.g., 'CheckpointLoaderSimple') or tag key (e.g., 'tag:models')
-     */
     function getAssets(key: string): ModelBrowserAsset[] {
       return key === 'tag:models' && includesLibrary()
         ? mergedAssets.value
@@ -498,11 +454,6 @@ export const useAssetsStore = defineStore('assets', () => {
       return modelStateByCategory.value.has(category)
     }
 
-    /**
-     * Check if a category exists in the cache.
-     * Checks both direct category keys and tag-prefixed keys.
-     * @param category The category to check (e.g., 'checkpoints', 'loras')
-     */
     function hasCategory(category: string): boolean {
       return (
         modelStateByCategory.value.has(category) ||
@@ -671,13 +622,6 @@ export const useAssetsStore = defineStore('assets', () => {
       }
     }
 
-    /**
-     * Fetch and cache model assets for a specific node type.
-     * Translates nodeType to category internally - multiple node types
-     * sharing the same category will share the same cache entry.
-     * @param nodeType The node type to fetch assets for (e.g., 'CheckpointLoaderSimple')
-     * @param options.restart Supersede an in-flight fetch instead of joining it
-     */
     async function updateModelsForNodeType(
       nodeType: string,
       options?: ModelRefreshOptions
@@ -692,11 +636,6 @@ export const useAssetsStore = defineStore('assets', () => {
       )
     }
 
-    /**
-     * Fetch and cache model assets for a specific tag
-     * @param tag The tag to fetch assets for (e.g., 'models')
-     * @param options.restart Supersede an in-flight fetch instead of joining it
-     */
     async function updateModelsForTag(
       tag: string,
       options?: ModelRefreshOptions
@@ -715,11 +654,6 @@ export const useAssetsStore = defineStore('assets', () => {
       )
     }
 
-    /**
-     * Invalidate the cache for a specific category.
-     * Forces a refetch on next access.
-     * @param category The category to invalidate (e.g., 'checkpoints', 'loras')
-     */
     function invalidateCategory(category: string): void {
       if (category === 'tag:models') invalidateCategory(libraryCategory)
       abortByCategory.get(category)?.abort()
@@ -730,12 +664,6 @@ export const useAssetsStore = defineStore('assets', () => {
       pendingPromiseByCategory.delete(category)
     }
 
-    /**
-     * Optimistically update an asset in the cache
-     * @param assetId The asset ID to update
-     * @param updates Partial asset data to merge
-     * @param cacheKey Optional cache key to target (nodeType or 'tag:xxx')
-     */
     function updateAssetInCache(
       assetId: string,
       updates: Partial<AssetItem>,
@@ -791,12 +719,6 @@ export const useAssetsStore = defineStore('assets', () => {
       }
     }
 
-    /**
-     * Update asset tags using add/remove endpoints
-     * @param asset The asset to update (used to read current tags)
-     * @param newTags The desired tags array
-     * @param cacheKey Optional cache key to target for optimistic update
-     */
     async function updateAssetTags(
       asset: AssetItem,
       newTags: string[],
@@ -867,11 +789,6 @@ export const useAssetsStore = defineStore('assets', () => {
       }
     }
 
-    /**
-     * Invalidate model caches for a given category (e.g., 'checkpoints', 'loras')
-     * Clears the category cache and tag-based caches so next access triggers refetch
-     * @param category The model category to invalidate (e.g., 'checkpoints')
-     */
     function invalidateModelsForCategory(category: string): void {
       invalidateCategory(category)
       invalidateCategory(`tag:${category}`)
@@ -909,7 +826,6 @@ export const useAssetsStore = defineStore('assets', () => {
     invalidateModelsForCategory
   } = getModelState()
 
-  // Watch for completed downloads and refresh model caches
   whenever(
     () => assetDownloadStore.lastCompletedDownload,
     async (latestDownload) => {
@@ -951,7 +867,6 @@ export const useAssetsStore = defineStore('assets', () => {
   )
 
   return {
-    // States
     allAssets,
     flatOutputAssets,
     inputAssets,
@@ -959,16 +874,13 @@ export const useAssetsStore = defineStore('assets', () => {
     invalidateAll,
     loadOutputAsset,
 
-    // Deletion tracking
     deletingAssetIds,
     setAssetDeleting,
     isAssetDeleting,
 
-    // Input mapping helpers
     inputAssetsByFilename,
     getInputName,
 
-    // Model assets - accessors
     getAssets,
     isModelLoading,
     getError,
@@ -976,7 +888,6 @@ export const useAssetsStore = defineStore('assets', () => {
     hasAssetKey,
     hasCategory,
 
-    // Model assets - actions
     updateModelsForNodeType,
     updateModelsForTag,
     invalidateCategory,

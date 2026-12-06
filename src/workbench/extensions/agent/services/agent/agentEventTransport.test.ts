@@ -291,8 +291,6 @@ describe('agentEventTransport fixture replay', () => {
 })
 
 describe('agentEventTransport reply draft replay', () => {
-  // Recorded on a preview environment (Comfy-Org/cloud#10351): one narration
-  // round, then the resumed wait_for_job and the reply streaming as drafts.
   const events = chatEventsFor(
     'ws-turn-reply-drafts.jsonl',
     '3d3cdb02-8d48-4fdc-8ab1-d8c18b07772e'
@@ -313,7 +311,6 @@ describe('agentEventTransport reply draft replay', () => {
 
     expect(drafts.length).toBeGreaterThan(1)
     expect(textParts(message).map((p) => p.text)).toEqual([lastDraft.data.text])
-    // What streamed is the start of the answer the turn delivered.
     expect(finals[0].data.delta.startsWith(lastDraft.data.text)).toBe(true)
   })
 
@@ -617,12 +614,6 @@ describe('agentEventTransport text and tool parts', () => {
   })
 
   it('updates a persisted-then-restored tool part in place when a live frame carries a different id than the audit row', () => {
-    // The audit row's own id and the provider tool_call_id it was recorded
-    // under are deliberately DIFFERENT here (unlike 'call-1' reused for
-    // both elsewhere in this file) so this test actually exercises the
-    // mismatch: a live agent_tool_call frame keys on tool_call_id, not the
-    // audit row's id, so callId must be derived from tool_call_id or the
-    // restored part and the live update never match.
     const persistedRow: AgentMessages[number] = {
       id: 'row-1',
       thread_id: 'thread-1',
@@ -1156,8 +1147,6 @@ describe('agentEventTransport settle lifecycle', () => {
       delta('and here it is')
     ])
 
-    // The link closes the open text part, so prose streamed after it starts a
-    // new part below the card instead of being absorbed by the one above.
     expect(parts(message).map((part) => part.type)).toEqual([
       'text',
       'tabLink',
@@ -1789,11 +1778,6 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
   })
 
-  // A failed tool call never mutates anything, so there is no forthcoming
-  // doc_update for it to wait on -- gating it the same as a success would
-  // strand it at the spinner glyph until STALE_AFTER_MS (30s), and, for a
-  // turn whose other tool calls also never touch the canvas,
-  // notifyCanvasCaughtUp may never fire at all to rescue it early.
   it('settles an errored tool call immediately, even while the gate is open', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
@@ -1831,14 +1815,6 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
   })
 
-  // PM-1575 regression: most agent tools are read-only or navigational and
-  // never produce a doc_update at all (confirmed against every recorded
-  // conversation under browser_tests/fixtures/data/agent/conversations/ --
-  // e.g. agent-rec-text-only-answer's switch_tab + print_workflow turn
-  // carries no graph_ops whatsoever). Gating those the same as a real graph
-  // edit stranded them at the spinner glyph for the full STALE_AFTER_MS,
-  // since nothing ever calls notifyCanvasCaughtUp for a turn with no canvas
-  // mutation to report.
   it('settles a successful read-only tool call immediately, even while the gate is open', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
@@ -1857,14 +1833,6 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     ])
   })
 
-  // PM-1575 regression (finding #1, high): the normal ordering on a healthy
-  // doc host is the op broadcasting a doc_update WHILE the tool runs, with
-  // the success frame landing after. notifyCanvasCaughtUp() used to fire on
-  // that update while pendingCanvasSync was still empty (the terminal frame
-  // hadn't arrived yet to populate it) and be a silent no-op -- stranding
-  // the part at 'streaming' for the full STALE_AFTER_MS fallback, since
-  // nothing else would call notifyCanvasCaughtUp() again for a turn with no
-  // further doc activity. See browser_tests spec for the e2e counterpart.
   it('settles immediately when the matching doc_update already applied before the terminal frame arrives', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
@@ -1957,11 +1925,6 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     ])
   })
 
-  // PM-1575 regression (finding #6, medium): a duplicate or redelivered
-  // terminal frame for the same tool_call_id (e.g. a websocket retry) used
-  // to overwrite the pending timer's map entry without clearing the
-  // previous handle, leaving it to fire at the ORIGINAL, now-stale deadline
-  // and settle the part early against the newer timer's own bookkeeping.
   it('does not settle early from an orphaned timer left by a redelivered terminal frame', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
@@ -2284,11 +2247,6 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     })
   })
 
-  // PM-1575 (findings #4/#5): a transport torn down for a reason other than
-  // natural completion (abort, drop, reset, hydrate) must flush anything it
-  // is still holding and cancel its timers, rather than leaving a part
-  // stranded at 'streaming' or an orphaned timer that can fire later against
-  // a message object the store has since discarded or replaced.
   it('dispose flushes held parts to done and cancels their timers', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
@@ -2531,21 +2489,10 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
   })
 })
 
-// PM-1575 (finding #8, low): CANVAS_MUTATING_TOOLS is a hand-maintained set
-// against an unconstrained `tool_name: z.string()` -- a renamed or newly
-// added mutating tool would silently take the "settle immediately" branch
-// and reintroduce the materialization-lag bug with no type or test failure.
-// This pins every tool name actually seen in the recorded conversation
-// fixtures against a hand-reviewed expectation, so a new, unreviewed name
-// fails CI instead of silently defaulting to "not canvas-mutating".
 describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
   const CONVERSATION_FIXTURES_DIR =
     'browser_tests/fixtures/data/agent/conversations'
 
-  // Reviewed against every fixture under CONVERSATION_FIXTURES_DIR as of
-  // this test's authorship. A name appearing in a NEW or updated fixture
-  // that is not in this list fails the test below, forcing a reviewer to
-  // decide whether CANVAS_MUTATING_TOOLS needs it before updating this list.
   const REVIEWED_TOOL_NAMES = new Set([
     'add_node',
     'apply_ops',

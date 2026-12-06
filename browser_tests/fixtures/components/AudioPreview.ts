@@ -22,9 +22,6 @@ export class AudioPreview {
   }
 }
 
-/*
- * Generates a buffer of a 20 second wav file for testing with
- */
 export function getWav() {
   const header = 'UklGRixxAgBXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQBxAgA='
   const notes = [8 / 9, 1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 0]

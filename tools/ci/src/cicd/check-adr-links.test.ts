@@ -14,7 +14,6 @@ const GIT_ENV = {
 
 const adrPath = (fileName: string): string => `docs/adr/${fileName}`
 
-// The script scans via `git grep`, so fixtures need a hermetic throwaway repo.
 function tempGitRepo(): { dir: string; git: (...args: string[]) => string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adr-links-'))
   temporaryDirectories.push(dir)

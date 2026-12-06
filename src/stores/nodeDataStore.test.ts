@@ -245,7 +245,6 @@ describe('nodeDataStore registration via LGraph', () => {
       'third'
     ])
 
-    // A pure permutation — the case that rules out index-based keying.
     lgraphNode.inputs = [...lgraphNode.inputs].reverse()
     expect(state?.inputs.map((i) => i.name)).toEqual([
       'third',

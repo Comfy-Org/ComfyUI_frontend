@@ -4,8 +4,6 @@ import { getTurnstileSiteKey } from '@/config/turnstile'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA'
-// __USE_PROD_CONFIG__ is false under vitest (see vitest.setup.ts), so the
-// build-time fallback resolves to the staging sitekey.
 const STAGING_TURNSTILE_SITE_KEY = '0x4AAAAAADnYY4_Q0qxHZ5a7'
 
 describe('getTurnstileSiteKey', () => {

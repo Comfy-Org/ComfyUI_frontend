@@ -6,7 +6,6 @@ import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const ATTACHMENT_COUNT = 25
 
-// Regression: https://linear.app/comfyorg/issue/FE-3202
 test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
   test('keeps a visible send path and a reachable chip list after attaching dozens of images', async ({
     agentPanel,
@@ -43,8 +42,6 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
     await agentPanel.scrollAssetsToEnd()
     await expect(agentPanel.attachmentChips.last()).toBeInViewport({ ratio: 1 })
     await expect(agentPanel.sendButton).toBeEnabled()
-    // ratio: 1 rather than the default ratio: 0 — a Send button clipped down to
-    // a sliver is the FE-3202 symptom, and it satisfies ratio: 0.
     await expect(agentPanel.sendButton).toBeInViewport({ ratio: 1 })
 
     await agentPanel.composerAssetSection.hover()
@@ -61,8 +58,6 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
     ).toBeInViewport({ ratio: 1 })
     await expect(agentPanel.sendButton).toBeInViewport({ ratio: 1 })
 
-    // Click, not Enter: the keyboard path posts even when the button has been
-    // pushed out of reach, so only a real click proves Send is usable.
     await agentPanel.sendButton.click()
     await expect.poll(() => postedMessages.length).toBe(1)
 

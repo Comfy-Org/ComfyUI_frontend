@@ -64,8 +64,6 @@ export const CREATOR: Member = {
   is_original_owner: true
 }
 
-// Identity must match the CloudAuthHelper mock user so this row counts as
-// "(You)".
 export const VIEWER: Member = {
   id: 'u-me',
   name: 'E2E Test User',

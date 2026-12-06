@@ -5,11 +5,6 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 
-/**
- * Extract & Promisify Litegraph.createNode to allow for positioning
- * @param canvas
- * @param name
- */
 export async function createNode(
   canvas: LGraphCanvas,
   name: string

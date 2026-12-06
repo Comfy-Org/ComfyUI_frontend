@@ -21,11 +21,8 @@ import type {
 } from '@/types/workflowMenuItem'
 
 interface WorkflowActionsMenuOptions {
-  /** Whether this is the root workflow level. Defaults to true. */
   isRoot?: boolean
-  /** Whether to include the delete workflow action. Defaults to true. */
   includeDelete?: boolean
-  /** Override the workflow to operate on. If not provided, uses activeWorkflow. */
   workflow?: Ref<ComfyWorkflow | null> | ComputedRef<ComfyWorkflow | null>
 }
 
@@ -60,7 +57,6 @@ export function useWorkflowActionsMenu(
     () => workflow?.value ?? workflowStore.activeWorkflow
   )
 
-  /** Switch to the target workflow tab if it's not already active */
   const ensureWorkflowActive = async (wf: ComfyWorkflow | null) => {
     if (!wf || wf === workflowStore.activeWorkflow) return true
     return await workflowService.openWorkflow(wf, { initiator: 'user' })

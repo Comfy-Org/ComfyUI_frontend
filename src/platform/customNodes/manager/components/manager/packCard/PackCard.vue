@@ -8,12 +8,10 @@
       )
     "
   >
-    <!-- Banner -->
     <div class="w-full rounded-t-lg">
       <PackBanner :node-pack="nodePack" />
     </div>
 
-    <!-- Content -->
     <div class="flex min-h-0 flex-1 flex-col rounded-lg">
       <div class="size-full px-3 py-2">
         <div class="flex size-full flex-col gap-y-1">
@@ -59,7 +57,6 @@
       </div>
     </div>
 
-    <!-- Footer -->
     <div class="border-t">
       <PackCardFooter :node-pack="nodePack" :is-installing="isInstalling" />
     </div>

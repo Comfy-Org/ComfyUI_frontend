@@ -1,4 +1,3 @@
-// TODO: Fix these tests after migration
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -123,7 +122,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       const movingLink = new MovingOutputLink(subgraph, link)
 
-      // Verify the method exists
       expect(typeof movingLink.canConnectToSubgraphInput).toBe('function')
     })
 
@@ -142,7 +140,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       targetNode.addInput('string_in', 'string')
       subgraph.add(targetNode)
 
-      // Create valid link (number -> number)
       const validLink = new LLink(
         toLinkId(1),
         'number',
@@ -154,7 +151,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       subgraph.links.set(validLink.id, validLink)
       const validMovingLink = new MovingOutputLink(subgraph, validLink)
 
-      // Create invalid link (string -> number)
       const invalidLink = new LLink(
         toLinkId(2),
         'string',
@@ -168,7 +164,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       const numberInput = subgraph.inputs[0]
 
-      // Test validation
       expect(validMovingLink.canConnectToSubgraphInput(numberInput)).toBe(true)
       expect(invalidMovingLink.canConnectToSubgraphInput(numberInput)).toBe(
         false
@@ -201,14 +196,12 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       const wildcardInput = subgraph.inputs[0]
 
-      // Wildcard should accept any type
       expect(movingLink.canConnectToSubgraphInput(wildcardInput)).toBe(true)
     })
   })
 
   describe('ToOutputRenderLink validation', () => {
     it('should implement canConnectToSubgraphInput method', () => {
-      // Create a minimal valid setup
       const subgraph = createTestSubgraph()
       const node = new LGraphNode('TestNode')
       node.id = toNodeId(1)
@@ -218,7 +211,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       const slot = node.inputs[0] as NodeInputSlot
       const renderLink = new ToOutputRenderLink(subgraph, node, slot)
 
-      // Verify the method exists
       expect(typeof renderLink.canConnectToSubgraphInput).toBe('function')
     })
   })
@@ -237,7 +229,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       targetNode.addInput('string_in', 'string')
       subgraph.add(targetNode)
 
-      // Create an invalid link (string output -> string input, but subgraph expects number)
       const link = new LLink(
         toLinkId(1),
         'string',
@@ -249,26 +240,18 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       subgraph.links.set(link.id, link)
       const movingLink = new MovingOutputLink(subgraph, link)
 
-      // Mock console.warn to verify it's called
-
-      // Add the link to the connector
       connector.renderLinks.push(movingLink)
       connector.state.connectingTo = 'output'
 
-      // Create mock event
       const mockEvent: MockPointerEvent = createMockCanvasPointerEvent(100, 100)
 
-      // Mock the getSlotInPosition to return the subgraph input
       const mockGetSlotInPosition = vi.fn().mockReturnValue(subgraph.inputs[0])
       subgraph.inputNode.getSlotInPosition = mockGetSlotInPosition
 
-      // Spy on connectToSubgraphInput to ensure it's NOT called
       const connectSpy = vi.spyOn(movingLink, 'connectToSubgraphInput')
 
-      // Drop on the SubgraphInputNode
       connector.dropOnIoNode(subgraph.inputNode, mockEvent)
 
-      // Verify that the invalid connection was skipped
       expect(console.warn).toHaveBeenCalledWith(
         'Invalid connection type',
         'string',
@@ -291,7 +274,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       targetNode.addInput('number_in', 'number')
       subgraph.add(targetNode)
 
-      // Create a valid link (number -> number)
       const link = new LLink(
         toLinkId(1),
         'number',
@@ -303,24 +285,18 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       subgraph.links.set(link.id, link)
       const movingLink = new MovingOutputLink(subgraph, link)
 
-      // Add the link to the connector
       connector.renderLinks.push(movingLink)
       connector.state.connectingTo = 'output'
 
-      // Create mock event
       const mockEvent: MockPointerEvent = createMockCanvasPointerEvent(100, 100)
 
-      // Mock the getSlotInPosition to return the subgraph input
       const mockGetSlotInPosition = vi.fn().mockReturnValue(subgraph.inputs[0])
       subgraph.inputNode.getSlotInPosition = mockGetSlotInPosition
 
-      // Spy on connectToSubgraphInput to ensure it IS called
       const connectSpy = vi.spyOn(movingLink, 'connectToSubgraphInput')
 
-      // Drop on the SubgraphInputNode
       connector.dropOnIoNode(subgraph.inputNode, mockEvent)
 
-      // Verify that the valid connection was made
       expect(connectSpy).toHaveBeenCalledWith(
         subgraph.inputs[0],
         connector.events
@@ -396,7 +372,6 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       targetNode.addInput('string_in', 'string')
       subgraph.add(targetNode)
 
-      // Create valid and invalid links
       const validLink = new LLink(
         toLinkId(1),
         'number',
@@ -421,17 +396,14 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       const subgraphInput = subgraph.inputs[0]
 
-      // Test with only invalid link
       connector.renderLinks.length = 0
       connector.renderLinks.push(invalidMovingLink)
       expect(connector.isSubgraphInputValidDrop(subgraphInput)).toBe(false)
 
-      // Test with valid link
       connector.renderLinks.length = 0
       connector.renderLinks.push(validMovingLink)
       expect(connector.isSubgraphInputValidDrop(subgraphInput)).toBe(true)
 
-      // Test with mixed links
       connector.renderLinks.length = 0
       connector.renderLinks.push(invalidMovingLink, validMovingLink)
       expect(connector.isSubgraphInputValidDrop(subgraphInput)).toBe(true)
@@ -442,17 +414,14 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         inputs: [{ name: 'number_input', type: 'number' }]
       })
 
-      // Create a mock render link without the method
       const mockLink: Partial<MockRenderLink> = {
         fromSlot: createMockNodeInputSlot({ type: 'number' })
-        // No canConnectToSubgraphInput method
       }
 
       connector.renderLinks.push(mockLink as MockRenderLink)
 
       const subgraphInput = subgraph.inputs[0]
 
-      // Should return false as the link doesn't have the method
       expect(connector.isSubgraphInputValidDrop(subgraphInput)).toBe(false)
     })
   })

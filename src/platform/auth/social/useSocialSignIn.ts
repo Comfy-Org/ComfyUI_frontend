@@ -9,12 +9,6 @@ type SocialSignIn = (
   options?: SocialSignInOptions
 ) => Promise<UserCredential | undefined>
 
-/**
- * Google and GitHub sign-in for a page or dialog. A popup the visitor closes
- * fails at once like any other failure; if its result still arrives, it
- * finishes as a sign-in of its own, but only while this scope is alive and no
- * newer sign-in has started from it.
- */
 export function useSocialSignIn(options: {
   isNewUser: () => boolean | undefined
   onSignedIn: () => void | Promise<void>
@@ -26,7 +20,6 @@ export function useSocialSignIn(options: {
   })
   let latest = 0
 
-  /** `undefined` from the provider means useAuthActions already toasted the failure. */
   async function signInWith(
     provider: SocialSignIn,
     resumed?: Promise<UserCredential>

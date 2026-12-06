@@ -22,12 +22,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The password rule list both hosts show while a new password is typed:
- * every rule, the unmet ones marked. Unstyled: copy is host-translated and
- * the look comes through the class props; when to show the list (dirty +
- * focused) stays with the host.
- */
 import { computed } from 'vue'
 
 import type { PasswordRule } from '@comfyorg/account-core/signInSchemas'
@@ -42,7 +36,6 @@ const { password, copy, rootClass, listClass, unmetClass } = defineProps<{
   copy: PasswordRulesCopy
   rootClass?: string
   listClass?: string
-  /** Applied to a rule the password does not yet satisfy. */
   unmetClass?: string
 }>()
 

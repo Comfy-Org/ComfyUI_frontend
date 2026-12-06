@@ -10,7 +10,6 @@ export function useWorkflowAutoSave() {
   const settingStore = useSettingStore()
   const workflowService = useWorkflowService()
 
-  // Use computed refs to cache autosave settings
   const autoSaveSetting = computed(() =>
     settingStore.get('Comfy.Workflow.AutoSave')
   )
@@ -58,17 +57,14 @@ export function useWorkflowAutoSave() {
     }
   }
 
-  // Watch for autosave setting changes
   watch(
     autoSaveSetting,
     (newSetting) => {
-      // Clear any existing timeout when settings change
       if (autoSaveTimeout) {
         clearTimeout(autoSaveTimeout)
         autoSaveTimeout = null
       }
 
-      // If there's an active modified workflow and autosave is enabled, schedule a save
       if (
         newSetting === 'after delay' &&
         workflowStore.activeWorkflow?.isModified
@@ -79,7 +75,6 @@ export function useWorkflowAutoSave() {
     { immediate: true }
   )
 
-  // Listen for graph changes and schedule autosave when they occur
   const onGraphChanged = () => {
     scheduleAutoSave()
   }

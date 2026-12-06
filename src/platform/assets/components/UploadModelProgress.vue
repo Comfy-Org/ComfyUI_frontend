@@ -7,7 +7,6 @@
       )
     "
   >
-    <!-- Processing State (202 async download in progress) -->
     <div v-if="result === 'processing'" class="flex flex-col gap-2">
       <p class="m-0 font-bold">
         {{ $t('assetBrowser.processingModel') }}
@@ -36,7 +35,6 @@
       </div>
     </div>
 
-    <!-- Success State -->
     <div v-else-if="result === 'success'" class="flex flex-col gap-2">
       <p class="m-0 font-bold">
         {{ $t('assetBrowser.modelUploaded') }}
@@ -65,7 +63,6 @@
       </div>
     </div>
 
-    <!-- Error State -->
     <div
       v-else-if="result === 'error'"
       class="flex flex-1 flex-col items-center justify-center gap-6"

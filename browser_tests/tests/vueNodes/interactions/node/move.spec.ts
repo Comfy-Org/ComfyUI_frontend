@@ -101,7 +101,6 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
   }) => {
     const headerPos = await getLoadCheckpointHeaderPos(comfyPage)
 
-    // Move 50px — well beyond the 3px drag threshold
     await comfyPage.page.mouse.move(headerPos.x, headerPos.y)
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(headerPos.x + 50, headerPos.y + 50, {
@@ -271,7 +270,6 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await clickNodeTitleWithMeta('Empty Latent Image')
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(3)
 
-      // Re-fetch drag source after clicks in case the header reflowed.
       const headerPos = await getHeaderPos(comfyPage, 'Load Checkpoint')
 
       await comfyPage.page.mouse.move(headerPos.x, headerPos.y)
@@ -293,18 +291,13 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     const ksamplerAfter = await getHeaderPos(comfyPage, 'KSampler')
     const latentAfter = await getHeaderPos(comfyPage, 'Empty Latent Image')
 
-    // All three nodes should have moved together by the same delta.
-    // We don't assert the exact screen delta equals the dragged pixel delta,
-    // because canvas scaling and snap-to-grid can introduce offsets.
     const checkpointDelta = deltaBetween(checkpointBefore, checkpointAfter)
     const ksamplerDelta = deltaBetween(ksamplerBefore, ksamplerAfter)
     const latentDelta = deltaBetween(latentBefore, latentAfter)
 
-    // Confirm an actual drag happened (not zero movement).
     expect(Math.abs(checkpointDelta.x)).toBeGreaterThan(10)
     expect(Math.abs(checkpointDelta.y)).toBeGreaterThan(10)
 
-    // Confirm all selected nodes moved by the same delta.
     expectSameDelta(checkpointDelta, ksamplerDelta)
     expectSameDelta(checkpointDelta, latentDelta)
 
@@ -405,7 +398,6 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     '@mobile should allow moving nodes by dragging on touch devices',
     { tag: '@screenshot' },
     async ({ comfyPage }) => {
-      // Disable minimap (gets in way of the node on small screens)
       await comfyPage.settings.setSetting('Comfy.Minimap.Visible', false)
 
       const [node] = await comfyPage.nodeOps.getNodeRefsByTitle('Save Image')

@@ -45,7 +45,6 @@ export type ErrorReportOutcome =
   | { status: 'ready'; report: AgentErrorReport }
   | { status: 'timed_out' }
 
-/** Runs a report producer, giving up once `timeoutMs` passes without a result. */
 export function produceErrorReport(
   produce: AgentErrorReportProducer,
   timeoutMs = REPORT_TIMEOUT_MS

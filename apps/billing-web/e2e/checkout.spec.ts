@@ -1,9 +1,3 @@
-/**
- * `page.route` fulfils every request in this suite without a CORS preflight
- * the browser would otherwise send, so it cannot catch a Cloud allow-list
- * gap (e.g. `Idempotency-Key` missing from `Access-Control-Allow-Headers`)
- * — that is covered by the live test plan, not here.
- */
 import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
 
 import type { MockCloud } from './fixtures/cloud'
@@ -23,10 +17,7 @@ import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
 
 const test = base.extend<{ stripeFake: void }>({
-  // Depends on `cloud` so this route is added after its catch-all `abort`,
-  // which Playwright would otherwise match first for js.stripe.com too.
   stripeFake: [
-    // `cloud` is requested only to run after it in the fixture graph.
     async ({ context, cloud }, use) => {
       void cloud
       await installFakeStripe(context)
@@ -38,13 +29,8 @@ const test = base.extend<{ stripeFake: void }>({
 
 const CHECKOUT = entryPath('checkout', { plan: 'pro_monthly' })
 
-// Above the 8 s poll backoff cap, well below the 30 s parked cadence.
 const FAST_BACKOFF_DEADLINE_MS = 15_000
 
-/**
- * The only scenarios in this fixture set that collect a card: a payment
- * method configured, and no saved method standing in for the card form.
- */
 function withEmbeddedPaymentMethod(cloud: MockCloud): void {
   cloud.scenario.preview = {
     ...cloud.scenario.preview,
@@ -60,7 +46,6 @@ async function fakeStripeCalls(
   return page.evaluate(`window.__e2eFakeStripe.${key}`)
 }
 
-/** Every argument `handleNextAction` was actually called with. */
 async function fakeStripeNextActionCalls(page: {
   evaluate: (script: string) => Promise<unknown>
 }): Promise<unknown> {
@@ -91,9 +76,6 @@ test('submitting payment carries the idempotency key and plan, and settles as su
     (request) => request.path === '/billing/subscribe'
   )
   expect(subscribe?.idempotencyKey).toBeTruthy()
-  // The exact id the fake's createConfirmationToken resolved: proves the
-  // token StripePaymentForm minted is the one that actually reached the
-  // server, not just that some value was sent.
   expect(subscribe?.body).toMatchObject({
     plan_slug: 'pro_monthly',
     confirmation_token: 'ctok_e2e_fake'
@@ -134,8 +116,6 @@ test('a scheduled plan change confirms against the saved payment method, no card
   expect(subscribe?.body).toMatchObject({ plan_slug: 'pro_monthly' })
   expect(subscribe?.body).not.toHaveProperty('confirmation_token')
 
-  // The fake only installs itself once the app requests js.stripe.com, so
-  // its absence proves Stripe.js was never loaded for this path.
   expect(await page.evaluate('window.__e2eFakeStripe')).toBeUndefined()
 })
 
@@ -269,9 +249,6 @@ test('a 3DS challenge is driven by the fake and settles as success', async ({
 
   expect(await fakeStripeCalls(page, 'confirmationTokens')).toBe(1)
   expect(await fakeStripeCalls(page, 'nextActions')).toBe(1)
-  // The client secret the challenge port actually handed to Stripe's
-  // handleNextAction, matching stripeChallengePort.ts's call shape — proves
-  // the poll's own secret drove the challenge, not a stale or wrong one.
   expect(await fakeStripeNextActionCalls(page)).toEqual([
     { clientSecret: 'seti_e2e_secret' }
   ])
@@ -376,9 +353,6 @@ test('reloading on the result page while pending recovers it and shows the settl
     page.getByRole('region', { name: 'Payment complete' })
   ).toHaveCount(0)
 
-  // The server settles it in the background; a real backend would also stop
-  // reporting it pending, which is what routes the reload through the tab's
-  // own pointer instead of the (still-cleared) status endpoint.
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: undefined,

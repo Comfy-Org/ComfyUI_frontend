@@ -65,7 +65,6 @@ function siblingValue(name: string): unknown {
   return widgetValueStore.getWidget(toWidgetId(graphId, node.id, name))?.value
 }
 
-// Python round() ties to even; Math.round ties up.
 function roundHalfToEven(value: number): number {
   const floor = Math.floor(value)
   if (value - floor !== 0.5) return Math.round(value)

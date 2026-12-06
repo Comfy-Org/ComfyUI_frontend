@@ -357,21 +357,12 @@ describe('OAuthConsentView', () => {
   it('renders title, subtitle, and scope checklist', () => {
     renderConsent()
 
-    // Title is "<client> wants access". Subtitle is "Sign in to <resource>
-    // to continue". Both are short and avoid repeating any brand name twice.
     expect(screen.getByText('Comfy Desktop wants access')).toBeVisible()
     expect(screen.getByText('Sign in to Comfy Cloud to continue')).toBeVisible()
-    // Permissions and the redirect notice sit under the "Details" group.
     expect(screen.getByText('Details')).toBeVisible()
     expect(screen.getByText('Permissions')).toBeVisible()
-    // Known scopes render their human-readable labels. We deliberately
-    // avoid MCP jargon ("tools", "metadata") — the user thinks in
-    // ComfyUI vocabulary (workflows), and the consent UI doesn't show
-    // an enumerated tool list, so the label shouldn't promise one.
     expect(screen.getByText('View available workflow tools')).toBeVisible()
     expect(screen.getByText('Run workflows on your behalf')).toBeVisible()
-    // Unknown scopes fall back to the raw scope string so a new resource
-    // doesn't require a frontend release just to render its consent page.
     expect(screen.getByText('mcp:unknown:test')).toBeVisible()
   })
 
@@ -447,8 +438,6 @@ describe('OAuthConsentView', () => {
 
   it('renders the registered redirect URI verbatim', () => {
     renderConsent()
-    // Verbatim render — the user must be able to read the loopback URL
-    // and verify it's the localhost callback their CLI is listening on.
     expect(screen.getByText('http://127.0.0.1:50632/cb')).toBeVisible()
     expect(screen.getByText("You'll be redirected to")).toBeVisible()
   })
@@ -457,8 +446,6 @@ describe('OAuthConsentView', () => {
     const user = userEvent.setup()
     renderConsent({ workspaces: [challenge.workspaces[0]] })
 
-    // Single-workspace path: Allow is enabled and submission carries the
-    // sole workspace_id.
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith({

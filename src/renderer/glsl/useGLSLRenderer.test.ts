@@ -9,13 +9,11 @@ vi.mock(import('@/renderer/glsl/glslUtils'), () => ({
 }))
 
 interface MockGL {
-  // Constants referenced in test assertions
   TEXTURE0: number
   TRIANGLES: number
   FRAMEBUFFER: number
   UNPACK_FLIP_Y_WEBGL: number
 
-  // GL methods
   createShader: ReturnType<typeof vi.fn>
   shaderSource: ReturnType<typeof vi.fn>
   compileShader: ReturnType<typeof vi.fn>
@@ -720,7 +718,6 @@ describe('useGLSLRenderer', () => {
       renderer = useGLSLRenderer(config)
       renderer.init(128, 128)
       renderer.compileFragment(validSource)
-      // 2 built-in (u_resolution, u_pass) + 2 + 1 + 1 + 1 + 1 = 8
       expect(mockGL.getUniformLocation).toHaveBeenCalledTimes(8)
     })
 
@@ -728,7 +725,6 @@ describe('useGLSLRenderer', () => {
       renderer = useGLSLRenderer()
       renderer.init(128, 128)
       renderer.compileFragment(validSource)
-      // 2 built-in + 5 inputs + 20 floats + 20 ints + 10 bools + 4 curves = 61
       expect(mockGL.getUniformLocation).toHaveBeenCalledTimes(61)
     })
   })

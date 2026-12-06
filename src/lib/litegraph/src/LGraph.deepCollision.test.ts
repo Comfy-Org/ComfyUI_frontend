@@ -20,32 +20,12 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { registerTestSubgraphNodeTypes } from './subgraph/__fixtures__/subgraphHelpers'
 
-/**
- * Characterises a workflow assembled from several copies of the same subgraph
- * definition, where node, link, reroute and group IDs collide simultaneously
- * across the root graph and three nested/shared definitions.
- *
- * Program context: invariant I4 (no ambiguous entity ownership across graphs);
- * QA-3. `LGraph.test.ts` already covers node-ID remapping and the reference
- * patching that follows it (links, promoted widgets, proxyWidgets), so this
- * file only adds what those tests do not reach: identity-preserving reference
- * remapping under a *simultaneous* collision, the scoping rule for the three
- * non-node ID spaces, and idempotence of the whole normalisation under a
- * second save/load.
- *
- * Normalisation is value-idempotent but not byte-stable on the first re-save:
- * every ID and reference is reproduced exactly, while the root `extra` object's
- * key order flips once and then settles. The last two tests pin both halves.
- */
-
 const ROOT_ID = 'cc000000-0000-4000-8000-000000000000'
 const DEF_A = '11111111-1111-4111-8111-111111111111'
 const DEF_B = '22222222-2222-4222-8222-222222222222'
 const DEF_C = '33333333-3333-4333-8333-333333333333'
 
-/** Every scope below claims node 7 and node 8; A and B also claim node 9. */
 const COLLIDING_NODE_IDS = [7, 8]
-/** Every scope below claims link 1, reroute 1 and group 1. */
 const COLLIDING_ENTITY_ID = 1
 
 class DummyNode extends LGraphNode {
@@ -58,10 +38,6 @@ class DummyNode extends LGraphNode {
   }
 }
 
-/**
- * `title` records which scope and which original ID a node came from, so a
- * remapped reference can be traced back to the entity it used to name.
- */
 function sourceNode(scope: string): ISerialisedNode {
   return {
     id: 7,
@@ -177,11 +153,6 @@ function definition(
   }
 }
 
-/**
- * Root graph holding two instances of definition A plus one of B. A and B each
- * nest C, so C is shared. Root, A, B and C all claim nodes 7/8, link 1,
- * reroute 1 and group 1.
- */
 function collidingWorkflow(): SerialisableGraph {
   return {
     id: ROOT_ID,
@@ -249,7 +220,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     expect(allIds).toHaveLength(13)
     expect(new Set(allIds).size).toBe(allIds.length)
 
-    // Root keeps the IDs it declared; the definitions are the ones that move.
     const rootIds = graph.nodes.map((node) => Number(node.id))
     expect(rootIds).toEqual(expect.arrayContaining(COLLIDING_NODE_IDS))
 
@@ -283,8 +253,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       )
     }
 
-    // A host node's legacy proxyWidgets must follow its own definition's
-    // remap, not another definition's.
     for (const host of graph.nodes) {
       const definitionId = host.type
       const subgraph = graph.subgraphs.get(definitionId)
@@ -301,10 +269,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
   })
 
   it('remints link, reroute and group ids so no id collides across scopes, because all scopes share the root graph store', () => {
-    // The dedicated stores are keyed by root graph id, so ids colliding across
-    // scopes are identity collisions the stores refuse to merge: the later
-    // registration remints a fresh id (see ADR-CRDT-LAYOUT-0003). Each scope still owns
-    // exactly one link, reroute and group, and every reference is patched.
     const graph = configureColliding()
     const scopes = scopesOf(graph)
 
@@ -324,8 +288,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     expect(new Set(groupIds.flat()).size).toBe(scopes.length)
 
     for (const { graph: scope } of scopes) {
-      // The reroute survives normalisation attached to its own scope's link,
-      // rather than being dropped as broken.
       const [linkId] = [...scope.links.keys()]
       const [rerouteId] = [...scope.reroutes.keys()]
       const reroute = scope.reroutes.get(rerouteId)!
@@ -334,10 +296,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
   })
 
   it('normalisation is value-idempotent: the second save reproduces every id, reference and entity of the first', () => {
-    // Release each instance's store entities (graph.clear()) before loading
-    // the same root graph id again: two live claimants of one root id are an
-    // identity collision the store resolves by reminting (ADR-CRDT-LAYOUT-0003), which is
-    // correct in the app (one live graph per id) but would skew this harness.
     const graph = configureColliding()
     const first = graph.serialize()
     graph.clear()
@@ -357,9 +315,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
 
     expect(JSON.stringify(second)).not.toEqual(JSON.stringify(first))
 
-    // The whole difference is the key order of root `extra`. `_configureBase`
-    // deletes `extra.linkExtensions` on load, so `serialize` re-appends it
-    // after `extra.reroutes` instead of before it.
     expect(first.extra).toBeDefined()
     expect(second.extra).toBeDefined()
     expect(Object.keys(first.extra ?? {})).toEqual([
@@ -375,7 +330,6 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       JSON.stringify({ ...data, extra: {} })
     expect(withoutExtra(second)).toEqual(withoutExtra(first))
 
-    // A fixed point is reached at the second save.
     expect(JSON.stringify(third)).toEqual(JSON.stringify(second))
   })
 })

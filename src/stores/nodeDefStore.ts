@@ -77,10 +77,6 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
 }
 
 interface BuildNodeDefTreeOptions {
-  /**
-   * Custom function to extract the tree path from a node definition.
-   * If not provided, uses the default path based on nodeDef.nodePath.
-   */
   pathExtractor?: (nodeDef: ComfyNodeDefImpl) => string[]
 }
 
@@ -109,39 +105,16 @@ export function createDummyFolderNodeDef(folderPath: string): ComfyNodeDefImpl {
   })
 }
 
-/**
- * Defines a filter for node definitions in the node library.
- * Filters are applied in a single pass to determine node visibility.
- */
 export interface NodeDefFilter {
-  /**
-   * Unique identifier for the filter.
-   * Convention: Use dot notation like 'core.deprecated' or 'extension.myfilter'
-   */
   id: string
 
-  /**
-   * Display name for the filter (used in UI/debugging).
-   */
   name: string
 
-  /**
-   * Optional description explaining what the filter does.
-   */
   description?: string
 
-  /**
-   * The filter function that returns true if the node should be visible.
-   * @param nodeDef - The node definition to evaluate
-   * @returns true if the node should be visible, false to hide it
-   */
   predicate: (nodeDef: ComfyNodeDefImpl) => boolean
 }
 
-/**
- * The selector widget a dynamic-combo child input hangs off, and the widget's
- * value that selected it.
- */
 export interface DynamicComboSelection {
   widget: string
   value: unknown
@@ -163,9 +136,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   const showDevOnly = computed(() => settingStore.get('Comfy.DevMode'))
   const nodeDefFilters = ref<NodeDefFilter[]>([])
 
-  // Update skip_list on all registered node types when dev mode changes
-  // This ensures LiteGraph's getNodeTypesCategories/getNodeTypesInCategory
-  // correctly filter dev-only nodes from the right-click context menu
   watchEffect(() => {
     const devModeEnabled = showDevOnly.value
     for (const nodeType of Object.values(LiteGraph.registered_node_types)) {
@@ -185,7 +155,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   function removeBlueprintNodeDef(name: string) {
     blueprintNodeDefs.value.delete(name)
   }
-  // Blueprints first for discoverability in the node library sidebar
   const nodeDefs = computed(() => [
     ...blueprintNodeDefs.value.values(),
     ...Object.values(nodeDefsByName.value)
@@ -280,8 +249,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
         })
       )
     }
-    // A subgraph node's widget is a promoted input named after its slot; resolve
-    // the interior source and read its real spec instead of fabricating one.
     const input = node.inputs.find((i) => i.name === widgetName)
     if (!input) return undefined
     const source = promotedInputSource(node, input)
@@ -315,27 +282,15 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     return { widget, value: getValue(widget) }
   }
 
-  /**
-   * Registers a node definition filter.
-   * @param filter - The filter to register
-   */
   function registerNodeDefFilter(filter: NodeDefFilter) {
     nodeDefFilters.value = [...nodeDefFilters.value, filter]
   }
 
-  /**
-   * Unregisters a node definition filter by ID.
-   * @param id - The ID of the filter to remove
-   */
   function unregisterNodeDefFilter(id: string) {
     nodeDefFilters.value = nodeDefFilters.value.filter((f) => f.id !== id)
   }
 
-  /**
-   * Register the core node definition filters.
-   */
   function registerCoreNodeDefFilters() {
-    // Deprecated nodes filter
     registerNodeDefFilter({
       id: 'core.deprecated',
       name: t('nodeFilters.hideDeprecated'),
@@ -343,7 +298,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       predicate: (nodeDef) => showDeprecated.value || !nodeDef.deprecated
     })
 
-    // Experimental nodes filter
     registerNodeDefFilter({
       id: 'core.experimental',
       name: t('nodeFilters.hideExperimental'),
@@ -351,7 +305,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       predicate: (nodeDef) => showExperimental.value || !nodeDef.experimental
     })
 
-    // Dev-only nodes filter
     registerNodeDefFilter({
       id: 'core.dev_only',
       name: t('nodeFilters.hideDevOnly'),
@@ -359,14 +312,11 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       predicate: (nodeDef) => showDevOnly.value || !nodeDef.dev_only
     })
 
-    // Subgraph nodes filter
-    // Filter out litegraph typed subgraphs, saved blueprints are added in separately
     registerNodeDefFilter({
       id: 'core.subgraph',
       name: t('nodeFilters.hideSubgraph'),
       description: t('nodeFilters.hideSubgraphDescription'),
       predicate: (nodeDef) => {
-        // Hide subgraph nodes (identified by category='subgraph' and python_module='nodes')
         return !(
           nodeDef.category === 'subgraph' && nodeDef.python_module === 'nodes'
         )
@@ -374,7 +324,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     })
   }
 
-  // Register core filters on store initialization
   registerCoreNodeDefFilters()
 
   const nodeFrequencyStore = useNodeFrequencyStore()

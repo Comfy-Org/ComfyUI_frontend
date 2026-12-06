@@ -53,18 +53,14 @@ import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 export interface DrawWidgetOptions {
   /** The width of the node where this widget will be displayed. */
   width: number
-  /** Synonym for "low quality". */
   showText?: boolean
   /** Transient image source for preview widgets rendered on behalf of another node (e.g. subgraph promotion). */
   previewImages?: HTMLImageElement[]
 }
 
 interface DrawTruncatingTextOptions extends DrawWidgetOptions {
-  /** The canvas context to draw the text on. */
   ctx: CanvasRenderingContext2D
-  /** The amount of padding to add to the left of the text. */
   leftPadding?: number
-  /** The amount of padding to add to the right of the text. */
   rightPadding?: number
 }
 
@@ -91,12 +87,6 @@ function isPlainDataWrite(
   )
 }
 
-/**
- * Extensions sometimes assign a widget's own options facade back to itself
- * (e.g. `widget.options = widget.options || {}`). Unwrap any shim proxy to its
- * plain target so `_rawOptions` never aliases a proxy, which would make the
- * hidden-mirror write in the `hidden` setter recurse through the set trap.
- */
 function unwrapOptionsShim<TOptions extends object>(
   options: TOptions | undefined
 ): TOptions | undefined {
@@ -124,7 +114,6 @@ export interface WidgetEventOptions {
   canvas: LGraphCanvas
 }
 
-/** A value write from code rather than a pointer event may lack the event and the canvas. */
 export type WidgetValueOptions = Pick<WidgetEventOptions, 'node'> &
   Partial<Pick<WidgetEventOptions, 'e' | 'canvas'>>
 
@@ -141,11 +130,8 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   static margin = 15
   /** From widget edge to tip of arrow button */
   static arrowMargin = 6
-  /** Arrow button width */
   static arrowWidth = 10
-  /** Absolute minimum display width of widget values */
   static minValueWidth = 42
-  /** Minimum gap between label and value */
   static labelValueGap = 5
 
   declare computedHeight?: number
@@ -153,7 +139,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   computeLayoutSize?(node: LGraphNode): WidgetLayoutSize
 
   private _node: LGraphNode
-  /** The node that this widget belongs to. */
   get node() {
     return this._node
   }
@@ -382,10 +367,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   }
   set hidden(value: boolean | undefined) {
     applyLegacyHiddenWrite(this._visibility, value ?? false)
-    // Hidden writes made while the widget type itself forces hiding (e.g.
-    // 'converted-widget') are conversion bookkeeping, not registration
-    // intent; keep them out of rawOptions so restoring the type recovers
-    // the registration-time hidden state.
     if (!isLegacyWidgetHidingType(this._type)) {
       this._rawOptions.hidden = value
     }
@@ -557,20 +538,14 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   constructor(widget: TWidget & { node: LGraphNode })
   constructor(widget: TWidget, node: LGraphNode)
   constructor(widget: TWidget & { node: LGraphNode }, node?: LGraphNode) {
-    // Private fields
     this._node = node ?? widget.node
 
     this._visibility = deriveWidgetVisibility(widget)
 
-    // The set and get functions for DOM widget values are hacked on to the options object;
-    // attempting to set value before options will throw.
-    // https://github.com/Comfy-Org/ComfyUI_frontend/blob/df86da3d672628a452baed3df3347a52c0c8d378/src/scripts/domWidget.ts#L125
     this.name = widget.name
     this.installOptionsShim(widget.options)
     this.setWidgetType(widget.type)
 
-    // `node` has no setter - Object.assign will throw.
-    // TODO: Resolve this workaround. Ref: https://github.com/Comfy-Org/litegraph.js/issues/1022
     const { label, hidden, disabled, value } = widget
     const safeValues = { ...widget } as unknown as Record<string, unknown>
     for (const key of [
@@ -645,7 +620,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     return this.label || this.name
   }
 
-  // TODO: Resolve this workaround. Ref: https://github.com/Comfy-Org/litegraph.js/issues/1022
   get _displayValue(): string {
     return this.computedDisabled ? '' : String(this.value)
   }
@@ -654,13 +628,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     return this.y + this.height * 0.7
   }
 
-  /**
-   * Draws the widget
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   * @remarks Not naming this `draw` as `draw` conflicts with the `draw` method in
-   * custom widgets.
-   */
   abstract drawWidget(
     ctx: CanvasRenderingContext2D,
     options: DrawWidgetOptions
@@ -669,8 +636,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   /**
    * Draws the standard widget shape - elongated capsule. The path of the widget shape is not
    * cleared, and may be used for further drawing.
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
    * @remarks Leaves {@link ctx} dirty.
    */
   protected drawWidgetShape(
@@ -694,12 +659,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     if (showText && !this.computedDisabled) ctx.stroke()
   }
 
-  /**
-   * Draws a placeholder for widgets that only have a Vue implementation.
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   * @param label The label to display (e.g., "ImageCrop", "BoundingBox")
-   */
   protected drawVueOnlyWarning(
     ctx: CanvasRenderingContext2D,
     { width }: DrawWidgetOptions,
@@ -732,7 +691,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   /**
    * Draws only the widget's name for a row whose control is suppressed by an
    * upstream connection. The connected input slot dot is drawn separately by
-   * slot rendering. Called from LGraphNode via toConcreteWidget.
+   * slot rendering.
    */
   drawSuppressedRowLabel(
     ctx: CanvasRenderingContext2D,
@@ -750,10 +709,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     drawTextInArea({ ctx, text: this.displayName, area, align: 'left' })
   }
 
-  /**
-   * A shared routine for drawing a label and value as text, truncated
-   * if they exceed the available width.
-   */
   protected drawTruncatingText({
     ctx,
     width,
@@ -763,7 +718,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const { height, y } = this
     const { margin } = BaseWidget
 
-    // Measure label and value
     const { displayName, _displayValue } = this
     const labelWidth = cachedMeasureText(ctx, displayName)
     const valueWidth = cachedMeasureText(ctx, _displayValue)
@@ -779,20 +733,16 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     ctx.fillStyle = this.secondary_text_color
 
     if (requiredWidth <= totalWidth) {
-      // Draw label & value normally
       drawTextInArea({ ctx, text: displayName, area, align: 'left' })
     } else if (litegraph().truncateWidgetTextEvenly) {
-      // Label + value will not fit - scale evenly to fit
       const scale = (totalWidth - gap) / (requiredWidth - gap)
       area.width = labelWidth * scale
 
       drawTextInArea({ ctx, text: displayName, area, align: 'left' })
 
-      // Move the area to the right to render the value
       area.right = x + totalWidth
       area.setWidthRightAnchored(valueWidth * scale)
     } else if (litegraph().truncateWidgetValuesFirst) {
-      // Label + value will not fit - use legacy scaling of value first
       const cappedLabelWidth = Math.min(labelWidth, totalWidth)
 
       area.width = cappedLabelWidth
@@ -803,7 +753,6 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
         Math.max(totalWidth - gap - cappedLabelWidth, 0)
       )
     } else {
-      // Label + value will not fit - scale label first
       const cappedValueWidth = Math.min(valueWidth, totalWidth)
 
       area.width = Math.max(totalWidth - gap - cappedValueWidth, 0)
@@ -816,23 +765,10 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     drawTextInArea({ ctx, text: _displayValue, area, align: 'right' })
   }
 
-  /**
-   * Handles the click event for the widget
-   * @param options The options for handling the click event
-   */
   abstract onClick(options: WidgetEventOptions): void
 
-  /**
-   * Handles the drag event for the widget
-   * @param options The options for handling the drag event
-   */
   onDrag?(options: WidgetEventOptions): void
 
-  /**
-   * Sets the value of the widget
-   * @param value The value to set
-   * @param options The options for setting the value
-   */
   setValue(
     value: TWidget['value'],
     { e, node, canvas }: WidgetValueOptions = { node: this.node }

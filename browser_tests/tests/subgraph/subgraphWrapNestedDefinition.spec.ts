@@ -15,8 +15,6 @@ test.describe(
       { name: 'subgraph 3', nodes: 3, links: 6 }
     ]
 
-    // The wrapper's 4th link is the boundary link feeding Save Image's
-    // filename_prefix widget, which conversion promotes to a wrapper input.
     const NESTED_DEFINITIONS_AFTER_WRAP = [
       { name: 'New Subgraph', nodes: 3, links: 4 },
       ...NESTED_DEFINITIONS_INTACT

@@ -11,5 +11,4 @@ class RecordedPath2D implements Pick<
   arc(): void {}
 }
 
-/** Spied stand-in for Path2D, which happy-dom does not implement. */
 export const StubPath2D = vi.mockObject(RecordedPath2D, { spy: true })

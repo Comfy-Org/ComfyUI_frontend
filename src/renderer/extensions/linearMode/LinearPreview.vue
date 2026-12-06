@@ -96,7 +96,6 @@ async function loadWorkflow(item: AssetItem | undefined) {
     return useApp().loadGraphData(workflow, true, true, null, {
       initiator: 'user'
     })
-  //update graph to new version, set old to top of undo queue
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
   if (!changeTracker)
     return useApp().loadGraphData(workflow, true, true, null, {

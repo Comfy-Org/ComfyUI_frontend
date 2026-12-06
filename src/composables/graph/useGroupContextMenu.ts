@@ -22,10 +22,6 @@ function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
   return reroute || link || stack ? undefined : group
 }
 
-/**
- * Routes Nodes 2.0 group right-clicks to Vue while nodes, reroutes,
- * background, and legacy mode stay on litegraph.
- */
 export function useGroupContextMenu() {
   const original = LGraphCanvas.prototype.processContextMenu
 

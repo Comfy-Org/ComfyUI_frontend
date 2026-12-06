@@ -20,10 +20,6 @@ const GAVE_UP_REPORT = {
   tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
 }
 
-/**
- * The `resubscribe` double models the bridge: a successful send re-dispatches
- * `doc_subscribe_sent`, which the composable routes back into the lifecycle.
- */
 function wire(reconnectTransport?: () => void) {
   let workflowId: string | null = WORKFLOW_ID
   const onGaveUp = vi.fn()
@@ -106,9 +102,6 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
   })
 
   it('a confirm disarms the ack timer and hands the channel to the recency probe', () => {
-    // A bare resubscribe double (not `wire()`'s auto-chaining one) isolates
-    // the catch-up-grace-probe/recency-probe handoff from the ack-timeout
-    // retry cascade, which has its own dedicated tests above.
     const resubscribe = vi.fn()
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
@@ -119,8 +112,6 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     vi.advanceTimersByTime(1000)
     lifecycle.onSubscribeConfirmed()
 
-    // A confirm arms the catch-up grace probe, not the ack timer it just
-    // disarmed (which would otherwise fire at t=15000).
     vi.advanceTimersByTime(SUBSCRIBE_CATCHUP_GRACE_MS - 1)
     expect(resubscribe).not.toHaveBeenCalled()
 
@@ -130,9 +121,6 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
       { kind: 'catchup_probe', detail: { workflowId: WORKFLOW_ID } }
     ])
 
-    // The grace probe hands off to the full-budget recency probe: the next
-    // resubscribe is STALE_AFTER_MS later (confirming the disarmed ack timer
-    // never fired at t=15000 either), not another grace interval away.
     vi.advanceTimersByTime(STALE_AFTER_MS - 1)
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
@@ -164,9 +152,6 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
   })
 
   it('PM-1405: an acked-but-contentless resubscribe gets one fast probe per gap, then the full budget', () => {
-    // Unlike `wire()`'s bare resubscribe double (which never answers), this
-    // mock models Christian's reported backend state: the resubscribe is
-    // acknowledged every time but never delivers a doc_update.
     const onGaveUp = vi.fn()
     const resubscribe = vi.fn(() => {
       lifecycle.onSubscribeSent(WORKFLOW_ID)
@@ -178,23 +163,15 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
       onGaveUp
     )
 
-    // The initial subscribe also confirms with no catch-up content, arming
-    // this gap episode's one fast probe.
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeConfirmed()
 
     vi.advanceTimersByTime(SUBSCRIBE_CATCHUP_GRACE_MS - 1)
     expect(resubscribe).not.toHaveBeenCalled()
 
-    // The fast probe fires and resubscribes; the ack-without-content comes
-    // straight back through the mock.
     vi.advanceTimersByTime(1)
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
-    // Bug: that ack re-armed another SUBSCRIBE_CATCHUP_GRACE_MS probe here,
-    // so a second resubscribe would already have fired by this point. Fix:
-    // the episode already spent its one fast shot, so this probe waits the
-    // full STALE_AFTER_MS instead.
     vi.advanceTimersByTime(STALE_AFTER_MS - 1)
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
@@ -833,8 +810,6 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     vi.mocked(recordDevEvent).mockClear()
 
-    // A duplicate/redelivered doc_subscribed refusal frame for the same,
-    // already-latched attempt must not double the toast/telemetry.
     lifecycle.onSubscribeRefused('schema_version_mismatch')
 
     expect(onGaveUp).toHaveBeenCalledTimes(1)
@@ -845,10 +820,7 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
   it('giving up permanently cancels an already-armed retryable backoff', () => {
     const { lifecycle, resubscribe } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)
-    // Schedules a 500 ms retryable backoff.
     lifecycle.onSubscribeRefused('doc_not_found')
-    // A later permanent refusal must cancel that still-armed timer, not let
-    // it fire a resubscribe after the channel has been given up on.
     lifecycle.onSubscribeRefused('schema_version_mismatch')
 
     vi.advanceTimersByTime(10 * SUBSCRIBE_ACK_TIMEOUT_MS)
@@ -932,14 +904,10 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(onGaveUp).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledTimes(1)
 
-    // The reconnect recovers this time: the doc-host confirms the subscribe.
     lifecycle.onReconnected()
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeConfirmed()
 
-    // A later, independent permanent refusal for the SAME workflow is a new
-    // failure episode, not a duplicate of the one already reported - it
-    // must notify again rather than being suppressed by the stale marker.
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeRefused('schema_version_mismatch')
 
@@ -949,19 +917,12 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
 
   it('a stale permanent refusal answering a superseded attempt does not undo a confirm that already won', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
-    // Attempt 1 leaves the transport and gets no answer within the ack
-    // budget, so the timeout fires a second attempt while attempt 1 is
-    // still outstanding at the doc-host.
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
-    // Attempt 2 confirms first - the channel is healthy again.
     lifecycle.onSubscribeConfirmed()
 
-    // Attempt 1's answer finally lands, refusing permanently. It cannot be
-    // answering attempt 2 (which already confirmed), so it must be
-    // attempt 1's stale answer - it must not undo the confirmed channel.
     const notified = lifecycle.onSubscribeRefused('schema_version_mismatch')
 
     expect(notified).toBe(false)
@@ -974,7 +935,6 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       }
     ])
 
-    // A genuinely new failure after a fresh send still latches normally.
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     const notifiedAgain = lifecycle.onSubscribeRefused(
       'schema_version_mismatch'

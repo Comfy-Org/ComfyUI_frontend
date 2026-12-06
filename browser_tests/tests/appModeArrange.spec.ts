@@ -51,8 +51,6 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
     const { appMode } = comfyPage
 
     await appMode.enterBuilder()
-    // From a non-select step (preview/arrange), the popover surfaces a
-    // "Switch to Outputs" shortcut alongside cancel.
     await appMode.steps.goToPreview()
 
     await appMode.footer.saveAsButton.click()

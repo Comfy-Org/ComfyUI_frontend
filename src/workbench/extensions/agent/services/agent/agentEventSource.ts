@@ -8,7 +8,6 @@ export interface AgentEventSocket extends AgentEventSource {
   onStatus(listener: (live: boolean) => void): () => void
 }
 
-/** Why a socket could not be established, for the telemetry the caller sends. */
 export type AgentSocketFailure = 'auth_read' | 'socket_construct'
 
 function refusalWithoutCredential(error: unknown): Error {
@@ -106,19 +105,9 @@ export function createAgentEventSource({
     connecting = true
     const generation = connectGeneration
     const auth = await readAuth()
-    // A stale read must leave the latch alone: `disconnect()` already cleared it and
-    // bumped the generation, so by now it belongs to a newer `connect()`.
     if (generation !== connectGeneration) return
-    // Released here rather than in `readAuth`, because everything from this point to
-    // `open()` is synchronous. Clearing it before this continuation ran left a window
-    // in which a `subscribe()` could start a second read in the same generation; both
-    // would reach `open()`, and the second would overwrite `socket` without closing
-    // the first, leaving an orphan whose handlers all bail on `socket !== current`.
     connecting = false
     if (listeners.size === 0) return
-    // A credential that cannot be read right now — a rejected refresh, or a
-    // token the provider has not minted yet — is retried on the backoff rather
-    // than leaving the source dead until something else calls `reconnect()`.
     if (!auth.ok) reportFailureOnce(auth.error, 'auth_read')
     if (!auth.ok || auth.params === null) {
       notifyStatus(false)
@@ -162,9 +151,6 @@ export function createAgentEventSource({
     })
     current.addEventListener('close', () => {
       if (socket !== current) return
-      // Only a connection that lasted clears the backoff. A server that
-      // accepts the upgrade, writes a frame and hangs up must not reset it, or
-      // the panel reconnects in a tight loop that never widens.
       if (openedAt !== null && Date.now() - openedAt >= maxReconnectDelayMs) {
         failedConnects = 0
         endFailureRun()
@@ -178,8 +164,6 @@ export function createAgentEventSource({
   function disconnect(): void {
     connectGeneration++
     endFailureRun()
-    // An auth read that never settles would otherwise latch `connecting` and
-    // make every later `connect()` — `reconnect()` included — a no-op.
     connecting = false
     reconnectTimer.stop()
     const current = socket

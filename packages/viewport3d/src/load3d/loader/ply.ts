@@ -1,8 +1,4 @@
 import type { Vector3 } from '@comfyorg/shared-frontend-utils/geometry'
-/**
- * PLY (Polygon File Format) decoder
- * Parses ASCII PLY files and extracts vertex positions and colors
- */
 interface PLYHeader {
   vertexCount: number
   hasColor: boolean
@@ -127,10 +123,6 @@ function parsePLYVertices(lines: string[], header: PLYHeader): PLYData {
   }
 }
 
-/**
- * Parse ASCII PLY data from an ArrayBuffer
- * Returns positions and colors as typed arrays
- */
 export function parseASCIIPLY(arrayBuffer: ArrayBuffer): PLYData | null {
   const text = new TextDecoder().decode(arrayBuffer)
   const lines = text.split('\n')
@@ -141,9 +133,6 @@ export function parseASCIIPLY(arrayBuffer: ArrayBuffer): PLYData | null {
   return parsePLYVertices(lines, header)
 }
 
-/**
- * Check if PLY data is in ASCII format
- */
 export function isPLYAsciiFormat(arrayBuffer: ArrayBuffer): boolean {
   const header = new TextDecoder().decode(arrayBuffer.slice(0, 500))
   return header.includes('format ascii')

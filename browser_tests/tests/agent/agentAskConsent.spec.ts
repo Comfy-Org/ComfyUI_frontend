@@ -17,15 +17,6 @@ import {
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
-// The consent contract this suite pins (fire-2, PM-1494 / PM-1450, slack-18):
-// a run_approval ask blocks the run on the user's explicit answer. The server
-// holds the run; the panel's whole job is to show the card, send exactly the
-// answer the user picked, and never answer on its own. Three independent
-// 2026-09-21 reports ("Ask mode doesn't ask to run the workflow") came from
-// the server-side gate being disabled while the picker still said Ask — so
-// this suite also guards the client half: no code path may self-approve a
-// spend, whatever the stored preference claims.
-
 test.describe(
   'Agent run approval consent',
   { tag: ['@cloud', '@agent'] },

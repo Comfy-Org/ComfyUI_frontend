@@ -47,8 +47,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 
 const appModeStore = useAppModeStore()
-// Node selection mode keeps the canvas clear of everything but the graph and
-// its own banner, so this popup steps aside for the duration and returns after.
 const canvasStore = useCanvasStore()
 const settingStore = useSettingStore()
 const dontShowAgain = ref(false)

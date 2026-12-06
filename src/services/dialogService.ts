@@ -126,9 +126,6 @@ function formatDialogError(error: Error): string {
   }
 }
 
-// dialogStore.showDialog raises an existing dialog with the same key instead of
-// wiring the new caller's callbacks, so a second concurrent caller on that key
-// would never settle. Serialize FIFO per key; distinct keys stay concurrent.
 const promptTails = new Map<string, Promise<unknown>>()
 
 export function enqueuePrompt<T>(
@@ -207,11 +204,6 @@ export const useDialogService = (): CoreDialogService => {
     }
   }
 
-  /**
-   * Show a error dialog to the user when an error occurs.
-   * @param error The error to show
-   * @param options The options for the dialog
-   */
   function showErrorDialog(
     error: unknown,
     options: {
@@ -294,11 +286,6 @@ export const useDialogService = (): CoreDialogService => {
     })
   }
 
-  /**
-   * @returns `true` if the user confirms the dialog,
-   * `false` if denied (e.g. no in yes/no/cancel), or
-   * `null` if the dialog is cancelled or closed
-   */
   async function confirm({
     title,
     message,
@@ -335,17 +322,6 @@ export const useDialogService = (): CoreDialogService => {
     return enqueuePrompt<boolean | null>(key, show)
   }
 
-  /**
-   * Shows a dialog from a third party extension.
-   * @param options - The dialog options.
-   * @param options.key - The dialog key.
-   * @param options.title - The dialog title.
-   * @param options.headerComponent - The dialog header component.
-   * @param options.footerComponent - The dialog footer component.
-   * @param options.component - The dialog component.
-   * @param options.props - The dialog props.
-   * @returns The dialog instance and a function to close the dialog.
-   */
   function showExtensionDialog(options: ShowDialogOptions & { key: string }) {
     return {
       dialog: dialogStore.showExtensionDialog(options),

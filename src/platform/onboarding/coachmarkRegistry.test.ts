@@ -65,12 +65,10 @@ describe('waitForTarget', () => {
     clearCoachmarks()
   })
 
-  /** Lets the poll sample once, and the resulting promise settle. */
   async function runPoll() {
     await vi.advanceTimersByTimeAsync(PLACEMENT_POLL_MS)
   }
 
-  /** Timers beyond the caller's own timeout, i.e. a poll still scheduled. */
   function pollScheduled() {
     return vi.getTimerCount() > 1
   }

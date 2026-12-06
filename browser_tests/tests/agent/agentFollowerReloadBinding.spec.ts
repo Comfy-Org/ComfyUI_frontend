@@ -6,8 +6,6 @@ import type { ModelFolderInfo } from '@comfyorg/api-client/types'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-// Explicit reattachment after navigation, not automatic restoration of the old
-// page-session binding. See https://github.com/Comfy-Org/ComfyUI_frontend/pull/16849
 test.describe(
   'Agent saved-workflow reattachment',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -75,8 +73,6 @@ test.describe(
         .poll(() => agentConversation.subscribeCount())
         .toBeGreaterThan(before)
 
-      // This value was never saved or recorded. Only the post-reload live
-      // subscription can deliver it; a stale local canvas cannot satisfy it.
       agentConversation.pushHostOps([
         {
           op: 'set_widget',

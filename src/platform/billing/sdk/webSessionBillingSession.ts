@@ -54,11 +54,6 @@ function sessionResult(result: SessionTokenResult): SessionResult | undefined {
   }
 }
 
-/**
- * The billing SDK's session on a tab signed in on the web session: tokens
- * come from the session mint, and the scope from the session user and the
- * selected workspace, which are known before anything is minted.
- */
 export function createWebSessionBillingSession(
   requests: WebSessionRequests
 ): WebSessionBillingSession {

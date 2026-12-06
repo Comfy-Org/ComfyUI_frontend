@@ -92,12 +92,6 @@ describe('useWorkflowPacks', () => {
     )
   })
 
-  // The crash guard alone is not enough: letting the fetch through on an
-  // unready graph resolves an empty pack-ID list and flips `isReady` to true,
-  // which is terminal. The manager-tab trigger only fires while `!isReady` and
-  // the missing-node trigger only fires when the active workflow changes, so a
-  // readiness flip here leaves the Workflow and Missing tabs permanently empty
-  // for the workflow that lost the race.
   it('skips the registry fetch and stays unready when the root graph is not ready yet', async () => {
     const { startFetchWorkflowPacks, isReady, isLoading } = useWorkflowPacks()
     await startFetchWorkflowPacks()
@@ -192,7 +186,7 @@ describe('useWorkflowPacks', () => {
     ).mockRejectedValue(new Error('registry down'))
 
     const graph = installEmptyRootGraph()
-    await nextTick() // let `useEventListener` attach to the new graph.events
+    await nextTick()
     graph.nodes.push(
       createMockLGraphNode({ type: 'UnregisteredNode', properties: {} })
     )

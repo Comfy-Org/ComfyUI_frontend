@@ -60,8 +60,6 @@ test.describe(
         })
     })
 
-    // The restart report and ComfyUI's reconnect travel on different sockets,
-    // so the page must recover in either order.
     for (const reportFirst of [true, false]) {
       test(`refreshes node definitions and reloads the active workflow when ${
         reportFirst ? 'the restart report' : 'the ComfyUI reconnect'

@@ -100,9 +100,7 @@ describe('useErrorHandling', () => {
         })
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn((error) => error === testError),
-          recover: vi.fn(async () => {
-            // Recovery succeeds, does nothing
-          })
+          recover: vi.fn(async () => {})
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
@@ -182,9 +180,7 @@ describe('useErrorHandling', () => {
         const customErrorHandler = vi.fn()
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn(async () => {
-            // Recovery succeeds
-          })
+          recover: vi.fn(async () => {})
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
@@ -238,9 +234,7 @@ describe('useErrorHandling', () => {
 
         const strategy2: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn(async () => {
-            // Recovery succeeds
-          })
+          recover: vi.fn(async () => {})
         }
 
         const strategy3: ErrorRecoveryStrategy = {
@@ -263,7 +257,6 @@ describe('useErrorHandling', () => {
         expect(strategy2.shouldHandle).toHaveBeenCalledWith(testError)
         expect(strategy2.recover).toHaveBeenCalled()
 
-        // Strategy 3 should not be checked because strategy 2 handled it
         expect(strategy3.shouldHandle).not.toHaveBeenCalled()
         expect(strategy3.recover).not.toHaveBeenCalled()
       })
@@ -301,9 +294,7 @@ describe('useErrorHandling', () => {
         })
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn(async () => {
-            // Recovery succeeds
-          })
+          recover: vi.fn(async () => {})
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(

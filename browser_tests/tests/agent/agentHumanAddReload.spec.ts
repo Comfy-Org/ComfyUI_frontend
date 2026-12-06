@@ -2,10 +2,6 @@ import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 
-// A node the user added by hand, whose `add_node` the host has received but
-// not acknowledged, must survive the catch-up that answers the first subscribe
-// after a reload. The catch-up merges what the document holds into the canvas;
-// it is not authority over nodes the document has never heard of.
 test.describe(
   'Human-added node survives reload before host acknowledgement',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -54,11 +50,6 @@ test.describe(
         await expect
           .poll(() => agentConversation.subscribeCount())
           .toBeGreaterThan(subscribeCount)
-        // `subscribeCount()` rises in the mock host the instant it sends, so
-        // on its own it would let the assertions below run against a canvas
-        // the catch-up has not reached yet. A host widget edit lands after
-        // the catch-up in frame order, so seeing its value on the canvas
-        // proves the client applied both.
         await agentConversation.waitForPendingFrames(
           '6',
           'text',

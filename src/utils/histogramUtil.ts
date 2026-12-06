@@ -1,8 +1,3 @@
-/**
- * Convert a histogram (arbitrary number of bins) into an SVG path string.
- * Applies square-root scaling and normalizes using the 99.5th percentile
- * to avoid outlier spikes.
- */
 export function histogramToPath(histogram: Uint32Array): string {
   const len = histogram.length
   if (len === 0) return ''

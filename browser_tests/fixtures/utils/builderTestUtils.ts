@@ -12,22 +12,6 @@ interface BuilderSetupResult {
   widgetNames: string[]
 }
 
-/**
- * Enter builder on the default workflow and select I/O.
- *
- * Loads the default workflow, optionally transforms it (e.g. convert a node
- * to subgraph), then enters builder mode and selects inputs + outputs.
- *
- * @param comfyPage - The page fixture.
- * @param prepareGraph - Optional callback to transform the graph before
- *   entering builder. Receives the KSampler node ref and returns the
- *   input node title and widget names to select.
- *   Defaults to KSampler with its first widget.
- *   Mutually exclusive with widgetNames.
- * @param widgetNames - Widget names to select from the KSampler node.
- *   Only used when prepareGraph is not provided.
- *   Mutually exclusive with prepareGraph.
- */
 export async function setupBuilder(
   comfyPage: ComfyPage,
   prepareGraph?: (ksampler: NodeReference) => Promise<BuilderSetupResult>,
@@ -54,9 +38,6 @@ export async function setupBuilder(
   await appMode.select.selectOutputNode('Save Image')
 }
 
-/**
- * Convert the KSampler to a subgraph, then enter builder with I/O selected.
- */
 export async function setupSubgraphBuilder(
   comfyPage: ComfyPage
 ): Promise<void> {
@@ -72,10 +53,6 @@ export async function setupSubgraphBuilder(
   })
 }
 
-/**
- * Open the save-as dialog, fill name + view type, click save,
- * and wait for the success dialog.
- */
 export async function builderSaveAs(
   appMode: AppModeHelper,
   workflowName: string,
@@ -87,11 +64,6 @@ export async function builderSaveAs(
   await comfyExpect(appMode.saveAs.successMessage).toBeVisible()
 }
 
-/**
- * Load a different workflow, then reopen the named one from the sidebar.
- * Caller must ensure the page is in graph mode (not builder or app mode)
- * before calling.
- */
 export async function openWorkflowFromSidebar(
   comfyPage: ComfyPage,
   name: string
@@ -111,7 +83,6 @@ export async function openWorkflowFromSidebar(
     .toContain(name)
 }
 
-/** Save the workflow, reopen it, and enter app mode. */
 export async function saveAndReopenInAppMode(
   comfyPage: ComfyPage,
   workflowName: string

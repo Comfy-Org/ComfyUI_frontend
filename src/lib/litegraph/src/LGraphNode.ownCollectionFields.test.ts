@@ -4,7 +4,6 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 const COLLECTIONS = ['inputs', 'outputs', 'widgets'] as const
 
-/** `node.hasOwnProperty(key)`, without tripping no-prototype-builtins. */
 function hasOwn(node: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(node, key)
 }

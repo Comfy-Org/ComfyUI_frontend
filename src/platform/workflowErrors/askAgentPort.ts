@@ -17,7 +17,6 @@ export interface AskAgentOptions {
 
 export interface AskAgentPort {
   canAskAgent: Readonly<Ref<boolean>>
-  /** Attaches an Ask agent context; `beforeAttach` runs after consent and can cancel by resolving false. */
   askAgentAboutIssues(
     context: AgentErrorContext,
     options?: AskAgentOptions

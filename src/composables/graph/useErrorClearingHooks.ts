@@ -1,10 +1,3 @@
-/**
- * Installs per-node error-clearing callbacks (onConnectionsChange,
- * onWidgetChanged) on all current and future nodes in a graph.
- *
- * Decoupled from the Vue rendering lifecycle so that error auto-clearing
- * works in legacy canvas mode as well.
- */
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import { createPromotionErrorReconciler } from '@/core/graph/subgraph/createPromotionErrorReconciler'
@@ -204,8 +197,6 @@ function getActiveExecutionId(node: LGraphNode): string | null {
   return execId
 }
 
-/** Scan a single node and add confirmed missing model/media to stores.
- *  For subgraph containers, also scans all active interior nodes. */
 function scanAndAddNodeErrors(node: LGraphNode): void {
   scanNodeErrorTargets(node, scanSingleNodeErrors)
 }
@@ -236,9 +227,6 @@ function scanSingleNodeModelsAndTypes(
   if (confirmedModels.length) {
     useMissingModelStore().addMissingModels(confirmedModels)
   }
-  // Cloud scans return isMissing: undefined for asset-browser-supported
-  // widgets until async verification resolves. Without this, realtime
-  // add/un-bypass paths would silently drop those candidates.
   const pendingModels = modelCandidates.filter((c) => c.isMissing === undefined)
   if (pendingModels.length) {
     const verification = verifyAndAddPendingModels(pendingModels, signal)
@@ -282,8 +270,6 @@ function scanSingleNodeMedia(
   if (confirmedMedia.length) {
     useMissingMediaStore().addMissingMedia(confirmedMedia)
   }
-  // Cloud media scans return pending for asset verification. OSS scans only
-  // return pending for generated output media.
   const pendingMedia = mediaCandidates.filter((c) => c.isMissing === undefined)
   if (pendingMedia.length) {
     const verification = verifyAndAddPendingMedia(pendingMedia, signal)
@@ -292,12 +278,6 @@ function scanSingleNodeMedia(
   }
 }
 
-/**
- * True when the candidate's node still exists in the current root graph
- * and is active. Filters out late verification results for nodes that
- * have been bypassed, deleted, or belong to a workflow that is no
- * longer current — any of which would reintroduce stale errors.
- */
 function isModelCandidateStillMissingAndActive(
   candidate: MissingModelCandidate
 ): boolean {
@@ -502,8 +482,6 @@ function handleNodeModeChange(
 
   if (wasInactive === isNowInactive) return
 
-  // Find the node by local ID in the graph that fired the event,
-  // then compute its execution ID relative to the root graph.
   const node = localGraph.getNodeById(nodeId)
   if (!node) return
 
@@ -533,8 +511,6 @@ function scanAncestorSubgraphHosts(execId: string): void {
   }
 }
 
-/** Remove all missing asset errors for a node and, if it's a subgraph
- *  container, for all interior nodes (prefix match on execution ID). */
 function removeNodeErrors(node: LGraphNode, execId: string): void {
   const modelStore = useMissingModelStore()
   const mediaStore = useMissingMediaStore()
@@ -546,9 +522,6 @@ function removeNodeErrors(node: LGraphNode, execId: string): void {
   nodesStore.removeMissingNodesByNodeId(execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
 
-  // For subgraph containers, also remove errors from interior nodes.
-  // The trailing colon in the prefix is load-bearing: it prevents sibling
-  // IDs sharing a numeric prefix (e.g. "705" vs "70") from being matched.
   if (node.isSubgraphNode()) {
     const prefix = `${execId}:`
     modelStore.removeMissingModelsByPrefix(prefix)
@@ -576,10 +549,6 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
   let disposed = false
   let pendingOutOfScopeDrop = false
 
-  /**
-   * Coalesces `dropOutOfScopeMissingMedia` across a burst of removals, which
-   * would otherwise re-walk every candidate's topology once per removed node.
-   */
   const scheduleDropOutOfScopeMissingMedia = (): void => {
     if (pendingOutOfScopeDrop) return
     pendingOutOfScopeDrop = true
@@ -616,16 +585,9 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
     scheduleAddedNodeScan(node, pendingScans)
   }
 
-  // `node:before-removed` covers both single removals and graph.clear();
-  // `node:removed` fires only from LGraph.remove.
   const onNodeRemoved = ({ detail: { node } }: NodeBeforeRemovedEvent) => {
     if (disposed) return
     for (const scan of pendingScans.get(node) ?? []) scan.cancel()
-    // Derive the execution ID from the graph the hook is installed on plus
-    // node.id. For subgraph interior nodes this yields the full
-    // "parentId:...:nodeId" path that matches how missing asset errors are
-    // keyed; without this, removal falls back to the local ID and misses
-    // subgraph entries.
     const execId = getRemovedNodeExecutionId(graph, node.id)
     removeNodeErrors(node, execId)
     scheduleDropOutOfScopeMissingMedia()

@@ -4,10 +4,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 
-/**
- * Returns {selectedNodeCount, selectedGroupCount, selectedItemCount}
- * from the canvas in the browser.
- */
 async function getSelectionCounts(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() => {
     const canvas = window.app!.canvas
@@ -39,7 +35,6 @@ test.describe('Group Select Children', { tag: ['@canvas', '@node'] }, () => {
     await comfyPage.canvas.click({ position: outerPos })
     await comfyPage.nextFrame()
 
-    // Outer Group + Inner Group + 1 node = 3 items
     await expect
       .poll(() => getSelectionCounts(comfyPage))
       .toMatchObject({
@@ -80,7 +75,6 @@ test.describe('Group Select Children', { tag: ['@canvas', '@node'] }, () => {
     )
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 
-    // Select the outer group (cascades to children)
     const outerPos = await getGroupTitlePosition(comfyPage, 'Outer Group')
     await comfyPage.canvas.click({ position: outerPos })
     await comfyPage.nextFrame()
@@ -89,7 +83,6 @@ test.describe('Group Select Children', { tag: ['@canvas', '@node'] }, () => {
       .poll(() => getSelectionCounts(comfyPage))
       .toMatchObject({ selectedItemCount: 3 })
 
-    // Deselect all via page.evaluate to avoid UI overlay interception
     await comfyPage.page.evaluate(() => {
       window.app!.canvas.deselectAll()
     })

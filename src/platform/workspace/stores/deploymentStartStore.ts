@@ -51,10 +51,6 @@ function isUnanswered(err: unknown): boolean {
   )
 }
 
-/**
- * The Starts this page asked for: each lasts until the listing after it lands,
- * and a refusal lasts while the listing says the deployment can still start.
- */
 export const useDeploymentStartStore = defineStore('deploymentStart', () => {
   const pickStore = useDeploymentPickStore()
   const workspaceStore = useTeamWorkspaceStore()

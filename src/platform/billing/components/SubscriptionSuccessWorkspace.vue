@@ -64,10 +64,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The cloud app's binding of the shared success step, plus the team invite
- * that follows a multi-seat upgrade (ADR BILLING-WEB-0038).
- */
 import { CheckoutSuccess } from '@comfyorg/account-ui/billing/checkout'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -94,8 +90,6 @@ const {
   previewData?: PreviewSubscribeResponse | null
   teamPlan?: TeamPlanSelection | null
   billingCycle?: BillingCycle
-  /** Applied promotion feedback (Figma 5379-30077 S3). Display-ready strings;
-   *  the backend does not supply this yet — see the promo validation ask. */
   promoApplied?: {
     code: string
     renewalAmount: string

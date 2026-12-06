@@ -14,7 +14,6 @@ const PLATFORM_LINK_SOURCE = {
   cloud: 'comfy_cloud'
 } as const satisfies Record<Distribution, string>
 
-/** The place in the app a link to Platform sits, sent as `utm_content`. */
 export type PlatformLinkSurface =
   | 'api-key-form'
   | 'custom-deployment-card'
@@ -26,12 +25,10 @@ export type PlatformLinkSurface =
   | 'sign-in-dialog'
   | 'switch-deployment-card'
 
-/** `rel` for a link to Platform: only the Cloud build sends its origin as the referrer. */
 export function platformLinkRel(): 'noopener' | 'noopener noreferrer' {
   return __DISTRIBUTION__ === 'cloud' ? 'noopener' : 'noopener noreferrer'
 }
 
-/** `window.open` features for a link to Platform, with the same referrer rule as `platformLinkRel`. */
 export function platformLinkWindowFeatures(): string {
   return platformLinkRel().replace(' ', ',')
 }
@@ -47,7 +44,6 @@ function tagged(url: URL, surface?: PlatformLinkSurface): URL {
   return url
 }
 
-/** A Platform URL built elsewhere, tagged with this build and `surface`; returned unchanged when it is not a URL. */
 export function tagPlatformUrl(
   href: string,
   surface?: PlatformLinkSurface
@@ -62,7 +58,6 @@ function inActiveWorkspace(url: URL): string {
   return withWorkspaceLink(url, workspaceId).href
 }
 
-/** A platform URL for `path`, tagged with this build, that opens in the cloud app's active workspace, when there is one, and carries `correlationId` when given. */
 export function platformLink(
   path: `/${string}`,
   correlationId?: string
@@ -72,7 +67,6 @@ export function platformLink(
   return inActiveWorkspace(url)
 }
 
-/** `platformLink` for a link that sits on `surface`. */
 export function platformSurfaceLink(
   path: `/${string}`,
   surface: PlatformLinkSurface

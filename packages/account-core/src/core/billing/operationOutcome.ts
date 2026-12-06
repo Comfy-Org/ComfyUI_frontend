@@ -14,7 +14,6 @@ export function operationOutcomeRoute(operationId: string): string {
   return `${operationRoute(operationId)}/outcome`
 }
 
-/** One read of how an operation ended: Cloud's answer, its refusal, or no usable answer. */
 export type OperationOutcomeRead =
   | {
       readonly kind: 'outcome'
@@ -25,7 +24,6 @@ export type OperationOutcomeRead =
 
 export interface OperationOutcomeReadOptions {
   readonly operationId: string
-  /** A scoped-session bearer. It goes to this route only, without cookies. */
   readonly token: string
   readonly resolveUrl: (route: string) => string
   readonly fetchImpl?: typeof fetch
@@ -35,7 +33,6 @@ export interface OperationOutcomeReadOptions {
 
 const REFUSALS: readonly BillingErrorCode[] = ['ACCESS_DENIED', 'NOT_FOUND']
 
-/** Reads how one operation ended with a scoped-session bearer alone, which Cloud honours for a while after that session expires. */
 export async function readOperationOutcome(
   options: OperationOutcomeReadOptions
 ): Promise<OperationOutcomeRead> {

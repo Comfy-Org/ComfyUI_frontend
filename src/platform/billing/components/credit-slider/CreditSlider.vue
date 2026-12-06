@@ -22,37 +22,15 @@ const {
 } = defineProps<{
   disabled?: boolean
   class?: HTMLAttributes['class']
-  /**
-   * The fixed credit stops the slider snaps to. Must be non-empty. Defaults to
-   * the hardcoded DES-197 set; pass the backend-sourced stops once the contract
-   * lands — map `GET /api/billing/plans → team_credit_stops.stops` to
-   * `CreditStop[]` (credits, the pre-discount `usd`, and `discountPercentYearly`).
-   */
   stops?: readonly CreditStop[]
-  /**
-   * Stop selected when the bound value matches none (e.g. first render).
-   * Maps to `team_credit_stops.default_stop_index`. Defaults to DES-197 ($700).
-   */
   defaultStopIndex?: number
-  /**
-   * Billing cycle. Yearly applies the full `discountPercentYearly`; monthly
-   * applies half of it (PRD: GA Team Billing — "for monthly the discount is
-   * halved": yearly 0/5/10/15/20% → monthly 0/2.5/5/7.5/10%).
-   */
   cycle?: 'monthly' | 'yearly'
 }>()
 
 const emit = defineEmits<{
-  /** Fired when the selected stop changes, with the full derived payload. */
   change: [stop: { index: number; usd: number; credits: number }]
 }>()
 
-/**
- * v-model carries the selected USD value (one of the `stops`). The literal
- * default keeps `defineModel` statically analyzable; when custom `stops` are
- * passed without a matching v-model, `selectedIndex` falls back to
- * `defaultStopIndex`, so the displayed stop is still correct.
- */
 const usd = defineModel<number>({
   default: TEAM_PLAN_CREDIT_STOPS[DEFAULT_TEAM_PLAN_STOP_INDEX].usd
 })
@@ -60,19 +38,11 @@ const usd = defineModel<number>({
 const selectedIndex = computed(() => {
   const i = stops.findIndex((stop) => stop.usd === usd.value)
   if (i !== -1) return i
-  // Fall back to the default stop, clamped into range: a backend-driven `stops`
-  // array can be shorter than expected (or `defaultStopIndex` out of bounds), so
-  // clamping keeps `current` defined and the price computeds below from reading
-  // `undefined.usd` at runtime. (`stops` is required to be non-empty.)
   return Math.min(Math.max(defaultStopIndex, 0), Math.max(stops.length - 1, 0))
 })
 
 const current = computed<CreditStop>(() => stops[selectedIndex.value])
 
-// The discount applies to the monthly figure. Yearly uses the full
-// `discountPercentYearly`; monthly halves it (PRD: GA Team Billing). The card
-// shows the discounted monthly price, the struck pre-discount price, the
-// saving, and — for yearly — the annual total.
 const effectiveDiscountPercent = computed(() =>
   cycle === 'monthly'
     ? current.value.discountPercentYearly / 2
@@ -90,11 +60,6 @@ const displayBilledYearly = computed(
   () => current.value.periodChargeUsd?.yearly ?? displayMonthly.value * 12
 )
 
-/**
- * Bridge the discrete stop index (0..n-1) to the reka-ui slider's `number[]`
- * model. Driving the slider in index space with `step = 1` guarantees the
- * thumb can only land on the fixed stops — never a value in between.
- */
 const sliderModel = computed<number[]>({
   get: () => [selectedIndex.value],
   set: ([index]) => {
@@ -119,7 +84,6 @@ const { t } = useI18n()
 
 <template>
   <div :class="cn('flex w-full flex-col gap-3', rootClass)">
-    <!-- Price: discounted monthly + struck pre-discount + save badge -->
     <div class="flex flex-col gap-2">
       <div
         class="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap"
@@ -144,9 +108,6 @@ const { t } = useI18n()
             {{ t('subscription.usdPerMonth') }}
           </span>
         </span>
-        <!-- Save badge: outlined primary pill. On wide layouts it's pushed to
-             the right of the price; when the column narrows (mobile) it wraps
-             and aligns left under the price instead (DES QA). -->
         <span
           v-if="hasDiscount"
           data-testid="credit-slider-save"
@@ -174,7 +135,6 @@ const { t } = useI18n()
       </p>
     </div>
 
-    <!-- Discrete slider: snaps to the 5 fixed DES-197 stops -->
     <Slider
       v-model="sliderModel"
       :min="0"
@@ -185,7 +145,6 @@ const { t } = useI18n()
       thumb-class="bg-foreground"
     />
 
-    <!-- Credit stop labels; the selected stop is emphasized -->
     <ol
       data-testid="credit-slider-stops"
       class="m-0 flex list-none justify-between p-0"

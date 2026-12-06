@@ -27,8 +27,6 @@ const unavailable = defineModel<boolean>('unavailable', { default: false })
 
 const { t } = useI18n()
 const themeStore = useThemeStore()
-// The palette setting can settle after this dialog mounts; the shared widget
-// reads `theme` once its loader resolves, so a computed keeps that timing.
 const theme = computed(() => themeStore.colorScheme)
 
 const widget = ref<InstanceType<typeof SharedTurnstileWidget>>()

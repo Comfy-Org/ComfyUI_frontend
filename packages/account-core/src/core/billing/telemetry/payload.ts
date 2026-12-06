@@ -96,7 +96,6 @@ export function getBillingTelemetryEventPayload(event: BillingTelemetryEvent) {
   return payload
 }
 
-/** Only the cloud build registers the sinks that call this; the desktop host sink claims no surface. */
 export function getCloudAppBillingTelemetryEventPayload(
   event: BillingTelemetryEvent
 ): BillingTelemetryPayload & { billing_surface: BillingSurface } {
@@ -106,7 +105,6 @@ export function getCloudAppBillingTelemetryEventPayload(
   }
 }
 
-/** The payload billing web reports: the same allowlist, claiming the billing web surface. */
 export function getBillingWebTelemetryEventPayload(
   event: BillingTelemetryEvent
 ): BillingTelemetryPayload & { billing_surface: BillingSurface } {

@@ -357,8 +357,6 @@ describe('reportError', () => {
     expect(addError).toHaveBeenCalledOnce()
   })
 
-  // The bridge gets the same message and stack Sentry does; what it never gets
-  // is the free-form `context`, or a tag that is not a defined primitive.
   it('keeps context and non-primitive tags out of the Desktop payload', async () => {
     sentryLive(false)
     datadogLive(false)

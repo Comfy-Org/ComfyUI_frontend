@@ -25,16 +25,10 @@ describe('toTierKey', () => {
     expect(toTierKey('ENTERPRISE')).toBeNull()
   })
 
-  // The tier arrives as unvalidated JSON from the backend, so a value outside
-  // the union is reachable at runtime even though the type forbids it. It must
-  // return null rather than failing, which is what keeps a backend-side tier
-  // addition from breaking the frontend.
   it('returns null for a tier the frontend does not know', () => {
     expect(toTierKey('SOME_FUTURE_TIER' as IngestSubscriptionTier)).toBeNull()
   })
 
-  // hasOwnProperty rather than `in`: these are inherited from Object.prototype,
-  // so `in` would return a function or object where a TierKey is expected.
   it.for(['constructor', 'toString', '__proto__', 'valueOf'])(
     'returns null for the inherited property %s',
     (key) => {
@@ -42,8 +36,6 @@ describe('toTierKey', () => {
     }
   )
 
-  // tier is unvalidated backend JSON, so a non-string is reachable. These must
-  // return null rather than coercing to a property key or throwing.
   it.for([[['FREE']], [{}], [null], [undefined], [42]])(
     'returns null for the non-string value %s',
     ([value]) => {
@@ -53,8 +45,6 @@ describe('toTierKey', () => {
 })
 
 describe('hasActivePaidPlan', () => {
-  // Deliberately not keyed off toTierKey: workspace-level tiers map to no
-  // catalog key yet are paid plans, so a null key must not read as unpaid.
   it('treats catalog, workspace-level, and unrecognised tiers as paid', () => {
     expect(hasActivePaidPlan('PRO')).toBe(true)
     expect(hasActivePaidPlan('TEAM')).toBe(true)

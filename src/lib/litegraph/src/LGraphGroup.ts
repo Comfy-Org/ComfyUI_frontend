@@ -61,9 +61,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
   static defaultColour = '#335'
   /**
    * Background luminance (0-255) below which the title text is lightened for
-   * readability. Most colours keep title text in the same family as the
-   * background even at low contrast; only very dark/black-ish backgrounds
-   * are adjusted.
+   * readability.
    */
   static darkBgLuminanceThreshold = 80
 
@@ -106,9 +104,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     return this.graph ? graphScopeOf(this.graph) : undefined
   }
 
-  /** Background colour last used to compute {@link _titleTextColor} */
   _lastTitleBgColor?: string
-  /** Title text colour, cached until the background colour changes */
   _titleTextColor: string = LGraphGroup.defaultColour
 
   readonly _pos: Point = createMutationView(this.bounds.pos, {
@@ -189,7 +185,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     )
   }
 
-  /** @inheritdoc {@link IColorable.setColorOption} */
   setColorOption(colorOption: ColorOption | null): void {
     if (colorOption == null) {
       this.color = undefined
@@ -198,7 +193,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     }
   }
 
-  /** @inheritdoc {@link IColorable.getColorOption} */
   getColorOption(): ColorOption | null {
     return (
       Object.values(canvasClass.node_colors).find(
@@ -315,11 +309,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     }
   }
 
-  /**
-   * Draws the group on the canvas
-   * @param graphCanvas
-   * @param ctx
-   */
   draw(graphCanvas: LGraphCanvas, ctx: CanvasRenderingContext2D): void {
     const { padding, resizeLength, defaultColour, darkBgLuminanceThreshold } =
       LGraphGroup
@@ -337,7 +326,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
           : color
     }
 
-    // Titlebar
     ctx.globalAlpha = 0.25 * graphCanvas.editor_alpha
     ctx.fillStyle = color
     ctx.strokeStyle = color
@@ -345,7 +333,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     ctx.rect(x + 0.5, y + 0.5, width, LiteGraph.NODE_TITLE_HEIGHT)
     ctx.fill()
 
-    // Group background, border
     ctx.fillStyle = color
     ctx.strokeStyle = color
     ctx.beginPath()
@@ -354,14 +341,12 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     ctx.globalAlpha = graphCanvas.editor_alpha
     ctx.stroke()
 
-    // Resize marker
     ctx.beginPath()
     ctx.moveTo(x + width, y + height)
     ctx.lineTo(x + width - resizeLength, y + height)
     ctx.lineTo(x + width, y + height - resizeLength)
     ctx.fill()
 
-    // Title
     ctx.font = `${font_size}px ${LiteGraph.GROUP_FONT}`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
@@ -400,7 +385,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     }
   }
 
-  /** @inheritdoc */
   snapToGrid(snapTo: number): boolean {
     if (this.pinned || !snapTo) return false
 
@@ -414,9 +398,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
 
   /**
    * Recomputes which items (nodes, reroutes, nested groups) are inside this group.
-   * Recursively processes nested groups to ensure their children are also computed.
    * @param maxDepth Maximum recursion depth for nested groups. Use 1 to skip nested group computation.
-   * @param visited Set of already visited group IDs to prevent redundant computation.
    */
   recomputeInsideNodes(
     maxDepth: number = 100,
@@ -432,7 +414,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this._nodes.length = 0
     children.clear()
 
-    // Move nodes we overlap the centre point of
     for (const node of nodes) {
       if (containsCentre(this._bounding, node.boundingRect)) {
         this._nodes.push(node)
@@ -440,12 +421,10 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       }
     }
 
-    // Move reroutes we overlap the centre point of
     for (const reroute of reroutes.values()) {
       if (isPointInRect(reroute.pos, this._bounding)) children.add(reroute)
     }
 
-    // Move groups we wholly contain and recursively compute their children
     const containedGroups: LGraphGroup[] = []
     for (const group of groups) {
       if (group !== this && containsRect(this._bounding, group._bounding)) {
@@ -472,7 +451,6 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
    *
    * When {@link LiteGraph.alwaysSnapToGrid} is enabled, the group is then
    * expanded so that all four of its borders line up with the grid.
-   * @param objects All objects that should be inside the group
    * @param padding Value in graph units to add to all sides of the group.  Default: 10
    */
   resizeTo(objects: Iterable<Positionable>, padding: number = 10): void {
@@ -491,16 +469,12 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       : undefined
     if (snapTo) expandRectToGrid(fittedBounds, snapTo)
 
-    // Deliberately unclamped, as before: a group fitted to its contents may be
-    // narrower than LGraphGroup.minWidth.
     const [x, y, width, height] = fittedBounds
     this.setBounds(x, y, width, height)
   }
 
   /**
    * Add nodes to the group and adjust the group's position and size accordingly
-   * @param nodes The nodes to add to the group
-   * @param padding The padding around the group
    */
   addNodes(nodes: LGraphNode[], padding: number = 10): void {
     if (nodes.length === 0) return

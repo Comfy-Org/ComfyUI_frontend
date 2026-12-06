@@ -89,8 +89,6 @@ test.describe('Node Templates', { tag: ['@canvas'] }, () => {
     defineNodeTemplatesTests('litegraph')
   })
 
-  // Import/Export are dialog-only flows unaffected by node rendering mode;
-  // run once outside the Vue/Litegraph matrix.
   test.describe('Dialog import/export', () => {
     test('Export downloads a JSON file containing the saved template', async ({
       comfyPage,

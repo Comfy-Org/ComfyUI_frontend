@@ -18,7 +18,6 @@ import {
 import { FollowerDoc } from './followerDoc'
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
-/** A document update after the follower bridge has classified its provenance. */
 export interface ClassifiedDocUpdate extends DocUpdate {
   catchUp: boolean
 }
@@ -51,75 +50,18 @@ function trySend(send: () => boolean): boolean {
   }
 }
 
-/**
- * Bridges server doc frames to the follower's semantic {@link FollowerDoc} and
- * re-dispatches them. It does NOT touch the layout store: the semantic doc is
- * applied to the domain stores by the ECS follower adapter. It never merges the
- * semantic update into layoutStore: semantic and layout state remain separate
- * Y.Docs.
- *
- * Subscription is modelled as INTENT reconciled against transport REALITY, and
- * teardown is failure-tolerant; see the two id fields and {@link destroy}.
- */
 export class LayoutFollowerBridge extends EventTarget {
-  /**
-   * Reassigned only on a lineage break — an explicit `doc_reset`
-   * ({@link onDocReset}) or a subscribe to a DIFFERENT workflow
-   * ({@link subscribe}) — because folding one document's history into another
-   * merges two unrelated lineages: the next subscribe would carry the old
-   * doc's state vector, the host would compute a nonsense delta against it,
-   * and both workflows' nodes would land on one canvas (FEB-5).
-   */
   private followerDoc = new FollowerDoc()
-  /**
-   * The workflow whose lineage {@link followerDoc} holds — the id passed to
-   * the most recent {@link subscribe}. Unlike {@link desiredWorkflowId} it
-   * survives {@link unsubscribe}, because detaching does not empty the doc:
-   * a later subscribe to a DIFFERENT workflow must still re-mint it.
-   */
   private lineageWorkflowId: string | null = null
   private lineageSeq: number | null = null
-  /**
-   * Subscription INTENT — the workflow the app wants followed. Set
-   * synchronously by the caller; independent of whether any frame has left the
-   * transport yet.
-   */
   private desiredWorkflowId: string | null = null
-  /**
-   * Subscription REALITY — the workflow a `doc_subscribe` frame actually left
-   * the transport for. Only this gates inbound updates.
-   *
-   * Splitting the two is the fix for the "panel mounted before the socket
-   * opened" trap: the old single `workflowId` field was set BEFORE the send,
-   * so a send that could not go out still latched the field and the
-   * `if (this.workflowId === workflowId) return` guard blocked every retry —
-   * permanently, because `api` only dispatches `reconnected` on a RE-connect,
-   * never on the first successful open.
-   */
   private sentWorkflowId: string | null = null
-  /**
-   * The most recent KA-11 read-gate failure, while the merged doc is still
-   * unreadable. Cleared by a lineage break ({@link dropDocForNewLineage}) or
-   * by a later same-lineage frame that merges and leaves the doc readable
-   * again — see {@link onDocUpdate}.
-   */
   private schemaError: FollowerSchemaError | null = null
   private lastSeq: number | null = null
   private attemptFirstSeq: number | null = null
   private attemptLastSeq: number | null = null
   private integratedSeq: number | null = null
   private ackSeq: number | null = null
-  /**
-   * Armed by the ack, disarmed by the first applied frame whose seq equals
-   * {@link ackSeq}. The relay joins the fanout BEFORE it acks, so a live frame
-   * N+1 can reach the follower ahead of `doc_subscribed(seq=N)` and the
-   * catch-up `doc_update(seq=N)`. The catch-up is the only frame carrying what
-   * this follower's state vector lacked; if the stale check judged it against
-   * the already-applied N+1 it would be dropped and the hole would never show
-   * up as a gap. While armed, exactly one frame at seq == ackSeq bypasses the
-   * stale check (Yjs integration is idempotent, so a true duplicate is
-   * harmless). It never moves {@link lastSeq} backwards.
-   */
   private catchUpPending = false
   private pendingReseedWorkflowId: string | null = null
   private reseedToken: { workflowId: string; expectedSeq: number } | null = null
@@ -134,12 +76,10 @@ export class LayoutFollowerBridge extends EventTarget {
     client.addEventListener('doc_reseed_result', this.onDocReseedResult)
   }
 
-  /** The semantic doc this bridge currently follows. */
   get follower(): FollowerDoc {
     return this.followerDoc
   }
 
-  /** The workflow a subscribe frame actually went out for, if any. */
   get subscribedWorkflowId(): string | null {
     return this.sentWorkflowId
   }
@@ -148,12 +88,10 @@ export class LayoutFollowerBridge extends EventTarget {
     return this.lineageSeq
   }
 
-  /** The higher of the last applied doc seq and the current subscribe's ack. */
   get lastSequence(): number {
     return Math.max(this.lastSeq ?? 0, this.ackSeq ?? 0)
   }
 
-  /** True from a subscribe until its catch-up, if any, has been integrated. */
   get isCatchingUp(): boolean {
     return (
       this.sentWorkflowId !== null &&
@@ -170,13 +108,6 @@ export class LayoutFollowerBridge extends EventTarget {
     )
   }
 
-  /**
-   * True while the current subscribe was acknowledged at seq 0 and no
-   * document frame has been applied in this lineage: the workflow has no
-   * document yet. Documents mint only at agent turn start, and that mint
-   * seeds from the canvas. A frame applied before the acknowledgement means
-   * a document exists, so this stays false and the normal refusal applies.
-   */
   get isPreMintBaseline(): boolean {
     return (
       this.ackSeq === 0 &&
@@ -186,12 +117,10 @@ export class LayoutFollowerBridge extends EventTarget {
     )
   }
 
-  /** The KA-11 read-gate failure that closed this bridge's read path, if any. */
   get lastSchemaError(): FollowerSchemaError | null {
     return this.schemaError
   }
 
-  /** True while intent and reality disagree — i.e. a retry is still owed. */
   get hasPendingSubscribe(): boolean {
     return (
       this.desiredWorkflowId !== null &&
@@ -199,16 +128,6 @@ export class LayoutFollowerBridge extends EventTarget {
     )
   }
 
-  /**
-   * Follow a workflow. Subscribing to a DIFFERENT workflow than the one this
-   * bridge's doc holds is a lineage break (FEB-5): the doc is re-minted so
-   * the subscribe carries an empty state vector, and `follower_replaced` is
-   * dispatched — unconditionally, even when the send could not leave a closed
-   * socket — so consumers rebind their observers to the new doc rather than
-   * staying attached to the destroyed one. Re-subscribing to the SAME
-   * workflow keeps the doc: that is the same-lineage catch-up path
-   * (ADR-GRAPH-DOCUMENT-0024), where the state vector makes the delta cheap.
-   */
   subscribe(workflowId: string, knownLineageSeq: number | null = null): void {
     const lineage = this.lineageWorkflowId
     if (this.desiredWorkflowId !== workflowId) {
@@ -230,7 +149,6 @@ export class LayoutFollowerBridge extends EventTarget {
     this.reconcile()
   }
 
-  /** Drive intent at the transport. Idempotent and safe to call at any time. */
   reconcile(): boolean {
     const desired = this.desiredWorkflowId
     if (this.sentWorkflowId !== null && this.sentWorkflowId !== desired) {
@@ -315,12 +233,6 @@ export class LayoutFollowerBridge extends EventTarget {
     trySend(() => this.client.sendOps(workflowId, tab, ops))
   }
 
-  /**
-   * Release everything this bridge owns. Teardown is failure-tolerant: the
-   * unsubscribe is best-effort and can never prevent the listener detach or the
-   * Y.Doc destroy, because a bridge that survives its composable keeps applying
-   * remote updates through an adapter still wired to the live stores.
-   */
   destroy(): void {
     try {
       this.unsubscribe()
@@ -454,11 +366,6 @@ export class LayoutFollowerBridge extends EventTarget {
     }
   }
 
-  /**
-   * Lineage break (`doc_reset`): dispatch while the old doc is still readable,
-   * then replace it exactly once and pull the new lineage from an empty vector.
-   * `follower_replaced` lets consumers rebind Yjs observers after replacement.
-   */
   private readonly onDocReset: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
     const reset = event.detail as DocReset

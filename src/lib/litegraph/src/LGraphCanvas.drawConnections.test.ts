@@ -119,12 +119,10 @@ describe('drawConnections', () => {
 
     createTestLink(graph, sourceNode, 0, targetNode, 0)
 
-    // Before drawConnections, input.pos should not be set
     expect(input.pos).toBeUndefined()
 
     canvas.drawConnections(createMockCtx())
 
-    // After drawConnections, input.pos should be set to the widget row
     expect(input.pos).toBeDefined()
     expect(input.pos![1]).toBeGreaterThan(0)
 
@@ -165,7 +163,6 @@ describe('drawConnections', () => {
 
     createTestLink(graph, sourceNode, 0, targetNode, 0)
 
-    // Pre-arrange so input.pos is already set
     targetNode._setConcreteSlots()
     targetNode.arrange()
     expect(input.pos).toBeDefined()
@@ -598,13 +595,10 @@ describe('drawConnections', () => {
     targetNode.pos = [300, 100]
     targetNode.size = [200, 120]
 
-    // Widget has a display name that differs from the slot's widget.name
-    // (simulates a renamed subgraph label)
     const widget = targetNode.addWidget('text', 'renamed_label', '', null)
     const input = targetNode.addInput('renamed_label', 'STRING')
     input.widget = { name: 'original_name' }
 
-    // Bind the widget as the slot's _widget (preferred over name-map lookup)
     input._widget = widget
 
     graph.add(targetNode)

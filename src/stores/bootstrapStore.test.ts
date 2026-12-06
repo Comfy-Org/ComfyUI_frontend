@@ -214,11 +214,9 @@ describe('bootstrapStore', () => {
         const settingStore = useSettingStore()
         void store.startStoreBootstrap()
 
-        // First wait times out with Firebase still not initialized.
         await vi.advanceTimersByTimeAsync(16_001)
         expect(settingStore.isReady).toBe(false)
 
-        // Firebase resolves during the retry backoff.
         useAuthStore().isInitialized = true
         await vi.advanceTimersByTimeAsync(3_001)
 
@@ -236,7 +234,6 @@ describe('bootstrapStore', () => {
         const settingStore = useSettingStore()
         void store.startStoreBootstrap()
 
-        // Firebase never resolves through the initial wait, the backoff, or the retry.
         await vi.advanceTimersByTimeAsync(16_000 + 3_000 + 16_001)
 
         expect(mockReportError).toHaveBeenCalledOnce()

@@ -4,7 +4,6 @@ import type { BillingContext } from '@/platform/billing/composables/types'
 
 type Subscription = BillingContext['subscription']['value']
 
-/** The billing state a story wants the stub to report. */
 export interface BillingContextMockState {
   subscription: Subscription
   canAccessSubscriptionFeatures: boolean
@@ -31,24 +30,10 @@ const defaultState: BillingContextMockState = {
 
 const state = ref<BillingContextMockState>({ ...defaultState })
 
-/** Drives the stub from a story's `beforeEach`. */
 export function setBillingContextMock(next: Partial<BillingContextMockState>) {
   state.value = { ...defaultState, ...next }
 }
 
-/**
- * Storybook mock for `useBillingContext`.
- *
- * The real facade lazily instantiates the legacy billing adapter, which
- * resolves the identity module's Firebase while remote config is unloaded and
- * throws in Storybook. This stub lets billing components — e.g.
- * UnifiedPricingTable, BillingStatusBanner — render without any network or
- * auth. It defaults to the unsubscribed state; call `setBillingContextMock` to
- * drive a specific one.
- *
- * Typed against `BillingContext` so the stub stays in lockstep with the real
- * composable's return shape: drifted or removed keys fail to compile.
- */
 export function useBillingContext(): BillingContext {
   return {
     type: computed(() => 'workspace' as const),

@@ -60,7 +60,6 @@ export const ServiceErrorMessage: Story = {
   render: renderAtMinimumWidth
 }
 
-// The default presentation. No `message`, so its own body key renders.
 export const Unavailable: Story = {
   args: { presentation: { kind: 'unavailable' } },
   render: renderAtMinimumWidth

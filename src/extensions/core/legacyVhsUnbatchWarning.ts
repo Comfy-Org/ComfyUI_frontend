@@ -9,8 +9,6 @@ let warned = false
 export const legacyVhsUnbatchWarningExtension: ComfyExtension = {
   name: 'Comfy.LegacyVhsUnbatchWarning',
   beforeRegisterNodeDef(_nodeType, nodeData) {
-    // Cloud pins the pack version server-side, so users cannot act on the
-    // "update from the Manager" advice and every session would report it.
     if (isCloud) return
     if (warned || nodeData.name !== 'VHS_Unbatch') return
     if (nodeData.output?.[0] !== '*') return

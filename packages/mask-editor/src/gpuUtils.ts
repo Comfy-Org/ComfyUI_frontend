@@ -4,12 +4,6 @@ import type {
   Extents as DirtyRect
 } from '@comfyorg/shared-frontend-utils/geometry'
 
-/**
- * Computes the clamped dirty-rect coordinates for a putImageData call.
- *
- * Returns the full canvas dimensions when the dirty rect is uninitialised
- * (Infinity sentinels) or the resulting area has zero/negative size.
- */
 export function clampDirtyRect(
   rect: DirtyRect,
   canvasWidth: number,

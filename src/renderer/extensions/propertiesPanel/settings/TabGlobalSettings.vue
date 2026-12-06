@@ -23,7 +23,6 @@ const { t } = useI18n()
 const settingStore = useSettingStore()
 const settingsDialog = useSettingsDialog()
 
-// NODES settings
 const showAdvancedParameters = computed({
   get: () => settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   set: (value) =>
@@ -40,7 +39,6 @@ const nodes2Enabled = computed({
   set: (value) => settingStore.set('Comfy.VueNodes.Enabled', value)
 })
 
-// CANVAS settings
 const gridSpacing = computed({
   get: () => settingStore.get('Comfy.SnapToGrid.GridSize'),
   set: (value) => settingStore.set('Comfy.SnapToGrid.GridSize', value)
@@ -51,7 +49,6 @@ const snapToGrid = computed({
   set: (value) => settingStore.set('pysssss.SnapToGrid', value)
 })
 
-// CONNECTION LINKS settings
 const linkShape = computed({
   get: () => settingStore.get('Comfy.Graph.LinkMarkers'),
   set: (value) => settingStore.set('Comfy.Graph.LinkMarkers', value)
@@ -92,7 +89,6 @@ function openFullSettings() {
 
 <template>
   <div class="flex flex-col border-t">
-    <!-- NODES Section -->
     <PropertiesAccordionItem class="border-b">
       <template #label>
         {{ t('rightSidePanel.globalSettings.nodes') }}
@@ -116,7 +112,6 @@ function openFullSettings() {
       </div>
     </PropertiesAccordionItem>
 
-    <!-- CANVAS Section -->
     <PropertiesAccordionItem class="border-b">
       <template #label>
         {{ t('rightSidePanel.globalSettings.canvas') }}
@@ -159,7 +154,6 @@ function openFullSettings() {
       </div>
     </PropertiesAccordionItem>
 
-    <!-- CONNECTION LINKS Section -->
     <PropertiesAccordionItem class="border-b">
       <template #label>
         {{ t('rightSidePanel.globalSettings.connectionLinks') }}
@@ -183,7 +177,6 @@ function openFullSettings() {
       </div>
     </PropertiesAccordionItem>
 
-    <!-- View all settings button -->
     <div class="flex items-center justify-center border-b p-4">
       <Button
         variant="muted-textonly"

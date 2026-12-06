@@ -39,10 +39,6 @@ export type {
   AgentThreadSummary
 }
 
-/**
- * The 202 from the answer route. A backend that predates the committed-answer
- * body sends only `status`, so `selected` is optional here.
- */
 export const zAgentAnswerReceipt = zAgentAnswerAccepted.partial({
   selected: true
 })
@@ -106,10 +102,6 @@ export type AgentRunModeValue = AgentRunModePreference['mode']
 
 const SKILL_NAME_MAX = 256
 
-/**
- * Display-only, so an over-long name is clamped. Rejecting it would drop
- * the live frame or the whole persisted transcript.
- */
 const zSkillName = z
   .string()
   .transform((skill) => Array.from(skill).slice(0, SKILL_NAME_MAX).join(''))
@@ -119,36 +111,10 @@ const zDownloadName = zGeneratedAgentToolCallData.shape.download
   .refine((name) => name === undefined || !/\p{Cc}/u.test(name))
   .catch(undefined)
 
-/**
- * One entry of a persisted assistant row's `content.tool_calls` (see
- * `agentTranscript.ts`'s `parseToolCallEntry`), the reload-path counterpart
- * to the live WebSocket's `zAgentToolCallData` above. Sourced from the
- * generated `ToolCallSummary` schema (Comfy-Org/cloud#10360), but relaxed:
- * the generated schema requires `tool_call_id`, narrows `status` to the
- * closed `'success' | 'error'` wire vocabulary, and requires `duration_ms`
- * to be an integer, which is only true for rows persisted after that
- * backend change landed. Real historical rows can still carry a bare `id`
- * with no `tool_call_id`, a `status` of `'ok'` (an older success alias —
- * see `toolCallOk` in `agentTranscript.ts`), or a non-finite/negative
- * `duration_ms`. `parseToolCallEntry` picks only the fields it actually
- * reads from this, so an unrelated field (e.g. a strict
- * `started_at`/`finished_at` datetime) never gates the entry.
- */
 export const zPersistedToolCallSummary = zToolCallSummary.extend({
   id: z.string(),
-  // `.nullish()`, matching `zSkillName` above: a Go pointer field serialized
-  // without `omitempty` sends an explicit `null` rather than omitting the
-  // key, and `.optional()` alone rejects that, failing this entry's
-  // `safeParse` and dropping the whole tool-call row.
   tool_call_id: z.string().nullish(),
   status: z.string().nullish(),
-  // `z.custom`, not `z.number()`: Zod 4's `z.number()` also rejects
-  // `Infinity`/`-Infinity` (Zod 3 only rejected `NaN`), which would fail
-  // this entry's `safeParse` and drop the whole tool-call row over a bad
-  // `duration_ms` alone. `NaN` stays rejected here, matching the
-  // pre-existing Zod 3 behavior; `parseDurationMs` in `agentTranscript.ts`
-  // already does the real finite/non-negative check and omits the field
-  // for `Infinity`/`-Infinity` instead of failing the whole entry.
   duration_ms: z
     .custom<number>((val) => typeof val === 'number' && !Number.isNaN(val))
     .nullish(),
@@ -156,40 +122,13 @@ export const zPersistedToolCallSummary = zToolCallSummary.extend({
 })
 export type PersistedToolCallSummary = z.infer<typeof zPersistedToolCallSummary>
 
-/**
- * One persisted `content.thinking` entry: a model round's thinking text,
- * anchored to that round's first tool call, `truncated` where it was cut.
- */
 export const zPersistedThinkingEntry = zAgentThinkingEntry
   .pick({ text: true, truncated: true })
   .extend({ tool_call_id: z.string().nullish() })
 export type PersistedThinkingEntry = z.infer<typeof zPersistedThinkingEntry>
 
-/**
- * The message-parse boundary's `content.tool_calls` field is deliberately
- * `z.array(z.unknown())`, not the stricter `zPersistedToolCallSummary`
- * above: `agentRestClient.ts`'s `request()` calls `.parse()` (throws) on
- * the whole `AgentMessages` array, so a single non-conforming historical
- * tool-call row must never fail the entire conversation-history load.
- * `agentTranscript.ts`'s `parseToolCallEntry` runs its own `safeParse`
- * per entry and degrades just that one row instead.
- *
- * The generated `AgentMessage.content` schema also keeps a
- * `[key: string]: unknown` index signature on its TS type but no matching
- * `.passthrough()` on its zod schema — the `.passthrough()` below re-widens
- * it so a persisted row's other `content` fields (`text`, `attachments`,
- * `attachment_refs`, `workflow_references`, ...; see `agentTranscript.ts`)
- * keep parsing.
- */
 const zAgentMessageContent = z
   .object({
-    // `z.unknown()`, not `z.array(z.unknown())`: a Go nil slice persisted
-    // without `omitempty` sends `tool_calls: null`, and any other historical
-    // row could carry a non-array value here too. `zAgentMessages.parse()`
-    // throws on the whole history for a schema mismatch, so this field must
-    // accept anything; `agentTranscript.ts`'s `parseToolCalls` already
-    // guards with `Array.isArray` and degrades just that one row's tool
-    // calls instead.
     tool_calls: z.unknown().optional()
   })
   .passthrough()
@@ -232,41 +171,14 @@ export const zLoopbackOnlyRefusal = zGeneratedAgentError
   })
   .passthrough()
 
-/**
- * The 403 body the agent service returns when it will not serve the turn's
- * `workflow_id` to the caller's workspace, whether the row is gone or belongs
- * elsewhere. The message is the only discriminator on the wire: a 403 refusing
- * the thread or the message carries the same shape with a different subject.
- */
 export const zDisownedWorkflowError = z.object({
   error: z.literal('workflow not found or access denied')
 })
 
-/**
- * The 403 body the local agent server returns when the request's credential
- * no longer owns the agent process - the signed-in account changed and
- * nobody has handed ownership to the new one yet
- * (`services/agent/local/internal/server/authority.go`, `bindOwner`).
- * `POST /agent/owner`, carrying the new credential as auth and the previous
- * owner's in the body, moves ownership so the refused request can be
- * retried (BE-25360).
- */
 export const zCredentialNotOwnerError = z.object({
   code: z.literal('credential_not_owner')
 })
 
-/**
- * The 409 body the agent service returns when the thread already has a turn in
- * progress (`rejectTurnInProgress` in `services/agent/server/agent_handler.go`).
- * `type` is the discriminator — a 409 from the cancel or answer endpoints
- * carries no `type` at all — and the two ids name the turn that holds the
- * thread, so the client can re-attach to it instead of reporting a dead end.
- *
- * Both ids are optional on the wire: the server resolves them best-effort and
- * documents that a lookup failure "still yields the 409, just without the id".
- * A conflict with no ids is still a conflict, so the discriminator alone has to
- * be enough to recognise one.
- */
 export const zTurnInProgressError = z
   .object({
     type: z.literal('TURN_IN_PROGRESS'),
@@ -323,8 +235,6 @@ const zAgentMessageDeltaData = z
   })
   .passthrough()
 
-// The whole answer so far while the model is still writing it: each draft
-// replaces the last, and an empty text withdraws it.
 const zAgentMessageDraftData = z
   .object({
     text: z.string(),

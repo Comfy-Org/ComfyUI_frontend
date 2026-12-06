@@ -287,7 +287,6 @@ describe('resolveOutputAssetItems', () => {
     expect(mocks.getPreviewableOutputsFromJobDetail).toHaveBeenCalledWith(
       jobDetail
     )
-    // Outputs are reversed so the most recent appears first
     expect(results.map((asset) => asset.name)).toEqual([
       'preview.png',
       'full.png'
@@ -389,13 +388,6 @@ describe('resolveOutputAssetItems', () => {
     expect(results[0].display_name).toBeUndefined()
   })
 
-  /**
-   * Two output records that share the composite
-   * `<nodeId>-<subfolder>-<filename>` key produce colliding AssetItem ids,
-   * which makes Vue's keyed v-for in VirtualGrid reuse one DOM node and
-   * visibly duplicate the asset on scroll. A resolved job's asset list
-   * must contain each composite key at most once.
-   */
   it('deduplicates outputs that share the same composite output key', async () => {
     const first = createOutput({
       filename: 'ComfyUI_00001_.png',
@@ -545,9 +537,6 @@ describe('resolveOutputAssetItems', () => {
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
 
-      // useOutputStacks rebuilds getOutputKey(nodeId, subfolder, filename) from
-      // this pair, so adopting the endpoint's disagreeing node_id would name an
-      // output that does not exist.
       expect(asset.user_metadata).toEqual(
         expect.objectContaining({
           jobId: 'job-cloud',
@@ -631,8 +620,6 @@ describe('resolveOutputAssetItems', () => {
 
       const results = await resolveOutputAssetItems(metadata)
 
-      // Same filename and same node_id on both sides: nothing left to pair on,
-      // so both keep their unique synthesized ids.
       expect(results.map((asset) => asset.id)).toEqual([
         `job-dup-${getOutputKey({
           nodeId: '1',

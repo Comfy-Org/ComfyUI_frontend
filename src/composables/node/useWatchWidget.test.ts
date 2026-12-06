@@ -5,7 +5,6 @@ import { useComputedWithWidgetWatch } from '@/composables/node/useWatchWidget'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
-// Mock useChainCallback
 vi.mock<unknown>(import('@/composables/functional/useChainCallback'), () => ({
   useChainCallback: vi.fn((original, newCallback) => {
     return function (this: unknown, ...args: unknown[]) {
@@ -54,10 +53,8 @@ describe('useComputedWithWidgetWatch', () => {
       return width * height
     })
 
-    // Initial value should be computed correctly
     expect(computedValue.value).toBe(20000)
 
-    // Change widget value and trigger callback
     const widthWidget = mockNode.widgets?.find((w) => w.name === 'width')
     if (widthWidget && widthWidget.callback) {
       widthWidget.value = 150
@@ -66,7 +63,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     await nextTick()
 
-    // Computed should update
     expect(computedValue.value).toBe(30000)
   })
 
@@ -87,7 +83,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     expect(computedValue.value).toBe('100-200-50')
 
-    // Change observed widget
     const widthWidget = mockNode.widgets?.find((w) => w.name === 'width')
     if (widthWidget && widthWidget.callback) {
       widthWidget.value = 150
@@ -97,11 +92,9 @@ describe('useComputedWithWidgetWatch', () => {
     await nextTick()
     expect(computedValue.value).toBe('150-200-50')
 
-    // Change non-observed widget - should not trigger update
     const depthWidget = mockNode.widgets?.find((w) => w.name === 'depth')
     if (depthWidget) {
       depthWidget.value = 75
-      // Depth widget callback should not have been modified
       expect(depthWidget.callback).toBeUndefined()
     }
   })
@@ -115,7 +108,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     computedWithWidgetWatch(() => mockNode.widgets?.[0]?.value || 0)
 
-    // Change widget value
     const widget = mockNode.widgets?.[0]
     if (widget && widget.callback) {
       widget.value = 20
@@ -124,7 +116,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     await nextTick()
 
-    // Canvas redraw should have been triggered
     expect(mockNode.graph?.setDirtyCanvas).toHaveBeenCalledWith(true, true)
   })
 
@@ -137,7 +128,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     computedWithWidgetWatch(() => mockNode.widgets?.[0]?.value || 0)
 
-    // Change widget value
     const widget = mockNode.widgets?.[0]
     if (widget && widget.callback) {
       widget.value = 20
@@ -146,7 +136,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     await nextTick()
 
-    // Canvas redraw should not have been triggered
     expect(mockNode.graph?.setDirtyCanvas).not.toHaveBeenCalled()
   })
 
@@ -169,7 +158,6 @@ describe('useComputedWithWidgetWatch', () => {
     const computedWithWidgetWatch = useComputedWithWidgetWatch(mockNode)
     computedWithWidgetWatch(() => mockNode.widgets?.[0]?.value || 0)
 
-    // Trigger widget callback
     const widget = mockNode.widgets?.[0]
     if (widget && widget.callback) {
       widget.callback(widget.value)
@@ -177,7 +165,6 @@ describe('useComputedWithWidgetWatch', () => {
 
     await nextTick()
 
-    // Both existing callback and our callback should have been called
     expect(existingCallback).toHaveBeenCalled()
   })
 })

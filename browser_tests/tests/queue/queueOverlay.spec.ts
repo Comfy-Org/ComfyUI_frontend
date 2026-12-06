@@ -68,7 +68,6 @@ test.describe('Queue overlay', () => {
     const toggle = comfyPage.page.getByTestId(TestIds.queue.overlayToggle)
     await toggle.click()
 
-    // Expanded overlay should show job items
     await expect(comfyPage.page.locator('[data-job-id]').first()).toBeVisible()
   })
 

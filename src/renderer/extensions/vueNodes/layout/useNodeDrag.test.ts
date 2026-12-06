@@ -17,8 +17,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@/utils/uuid'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 
-// TODO: Simplify test setup — use real layoutStore + createTestingPinia instead
-// of manually mocking every dependency. See https://github.com/Comfy-Org/ComfyUI_frontend/issues/10765
 const ROOT_GRAPH_ID = vi.hoisted<UUID>(() => 'root-graph')
 
 const testState = vi.hoisted(() => {
@@ -498,10 +496,6 @@ describe('useNodeDrag auto-pan', () => {
 })
 
 describe('useNodeDrag non-node positionables', () => {
-  /**
-   * Models just the Positionable contract the drag path uses. Real LGraphGroup
-   * would be preferable; see the harness TODO at the top of this file.
-   */
   function selectedGroupAt(x: number, y: number) {
     const pos: [number, number] = [x, y]
     const group = {

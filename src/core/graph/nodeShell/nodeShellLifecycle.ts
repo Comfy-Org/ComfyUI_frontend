@@ -85,11 +85,6 @@ function reportWidgetRefusal(
   })
 }
 
-/**
- * Registers a node's shell state and its widget bindings with the app
- * stores. Call once the node has a valid id and graph reference. Retries
- * with a freshly minted id on a registration collision.
- */
 export function attachNodeToStores(
   graph: LGraph | Subgraph,
   node: LGraphNode,
@@ -118,11 +113,6 @@ export function attachNodeToStores(
   )
 }
 
-/**
- * Whether a detached node's widget values leave the store with it. A node that
- * may come back — undo of a deletion — keeps its values and drops only its
- * ordering; a node whose whole graph is going away takes its values along.
- */
 type WidgetDetachMode = 'keep-values' | 'discard-values'
 
 function releaseNodePreviewExposures(
@@ -137,10 +127,6 @@ function releaseNodePreviewExposures(
   previewExposureStore.setExposures(rootGraphId, hostNodeLocator, [])
 }
 
-/**
- * The inverse of {@link attachNodeToStores}: drops the node's shell state, the
- * widget order it registered, and the preview exposures it hosts.
- */
 export function detachNodeFromStores(
   graph: Pick<LGraph, 'rootGraph'>,
   node: LGraphNode,
@@ -155,13 +141,6 @@ export function detachNodeFromStores(
   releaseNodePreviewExposures(rootGraphId, node)
 }
 
-/**
- * Detaches every node a graph owns, including those inside the subgraph
- * definitions it holds. Used when a graph's nodes leave the stores without a
- * whole-bucket wipe: subgraph-definition removal, and clearing a graph that
- * shares its bucket with other graphs. The graph is going away, so its nodes'
- * widget values go with it — the same reach as the wipe a root graph performs.
- */
 export function detachAllNodesFromStores(
   graph: Pick<LGraph, '_nodes' | '_subgraphs' | 'rootGraph'>
 ): void {

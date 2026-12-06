@@ -3,12 +3,10 @@ import type { CapabilitiesSnapshot } from '@comfyorg/account-core/billing'
 
 import type { AutoTopUpStatusLabel } from './autoTopUpCardView'
 
-/** The member's auto top-up view as served on the capabilities read. */
 export type AutoTopUpMemberView = NonNullable<
   CapabilitiesSnapshot['autoTopUpMemberView']
 >
 
-/** Host-translated strings for the auto top-up member block; `body` is the line when no status is served. */
 export interface AutoTopUpMemberBlockCopy {
   readonly title: string
   readonly body: string
@@ -107,7 +105,6 @@ const LINES: Record<
   onHold: ({ copy }) => copy.onHold
 }
 
-/** The status and line for a served member view; null keeps the status-less block. */
 export function autoTopUpMemberView(
   view: AutoTopUpMemberView | null | undefined,
   copy: AutoTopUpMemberBlockCopy,

@@ -24,7 +24,6 @@ function installOpenRecorder() {
   }
 }
 
-/** Records each `window.open` destination on `<html data-opened-url>` instead of opening a tab. */
 export async function recordOpenedUrl(page: Page): Promise<void> {
   await page.addInitScript(installOpenRecorder)
 }

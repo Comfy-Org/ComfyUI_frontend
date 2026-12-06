@@ -58,11 +58,8 @@ const AgentConsentCard = defineAsyncComponent(
 )
 
 export interface ConsentOfferHooks {
-  /** Asked right before the card mounts, after every await that precedes it. */
   canShow?: () => boolean
-  /** Told when the user turns the card down rather than accepting it. */
   onExit?: (exit: 'declined' | 'dismissed') => void
-  /** Kept with a signed-out Agree so the chip comes back after a sign-in reload. */
   errorContext?: AgentErrorContext
 }
 

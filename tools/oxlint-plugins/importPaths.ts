@@ -179,8 +179,6 @@ function isDirectory(file: string): boolean {
   }
 }
 
-// A specifier such as `../ui` may name either `ui.ts` or the `ui/` directory;
-// only the file form tells how many parent segments the import really needs.
 function resolveModuleFile(resolved: string): string | undefined {
   if (isFile(resolved)) return resolved
   const withExtension = MODULE_EXTENSIONS.map(

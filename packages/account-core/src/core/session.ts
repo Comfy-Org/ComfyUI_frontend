@@ -1,22 +1,3 @@
-/**
- * The workspace session: a short-lived JWT minted from the signed-in
- * identity, which is what actually authorizes runs and balance reads.
- *
- * The exchange contract, response schema, and error taxonomy are extracted
- * from the cloud app's production implementation of this same POST
- * /auth/token call (`requestToken` in
- * src/platform/workspace/stores/workspaceAuthStore.ts) — keep the two in
- * step. Only the freshness strategy differs: valid-on-read (callers await
- * `ensureFresh` at the moment they need a token; it never resolves with
- * less than `freshMarginMs` of validity) rather than a proactive refresh
- * timer, because background tabs throttle timers and this package's callers
- * can await. A host that needs proactive refresh wraps this client with its
- * own scheduler.
- *
- * The credential cache sits behind the host's storage adapter keyed to the
- * signed-in uid, so a token survives a reload but can never be served to a
- * different signed-in user.
- */
 import type { CredentialStorage } from './credentialCache'
 import {
   DEFAULT_FRESH_MARGIN_MS,
@@ -68,12 +49,6 @@ export { isPermanentSessionError } from './sessionContracts'
 export type { CredentialStorage } from './credentialCache'
 export { isCredentialFresh } from './credentialCache'
 
-/**
- * The session error codes, keys only. Hosts own the copy (the cloud app's
- * workspaceAuth.errors.*); the package ships the vocabulary so a host can
- * narrow an arbitrary error code to one it has a line for. Exhaustive by
- * type: a new SessionErrorCode is a compile error until it is listed here.
- */
 export const SESSION_ERROR_CODES: Readonly<Record<SessionErrorCode, true>> = {
   NOT_AUTHENTICATED: true,
   INVALID_FIREBASE_TOKEN: true,
@@ -90,14 +65,7 @@ export interface SessionRequestOptions {
   readonly now?: () => number
   readonly signal?: AbortSignal
   readonly timeoutMs?: number
-  /** Mint for this workspace instead of the server-resolved personal one. */
   readonly workspaceId?: string
-  /**
-   * On a transient remint failure, keep the currently published credential
-   * instead of committing the error — for hosts whose still-valid token
-   * must survive a failed proactive or reactive refresh. Permanent
-   * failures always commit.
-   */
   readonly preserveCredentialOnTransientFailure?: boolean
 }
 
@@ -106,18 +74,9 @@ export interface SessionClientOptions extends SessionRequestOptions {
   readonly storage: CredentialStorage
   readonly freshMarginMs?: number
   readonly refreshScheduler?: RefreshSchedulerOptions
-  /**
-   * When false, an identity event sets the user and publishes without
-   * starting a warm-up mint — for hosts that drive every mint explicitly.
-   */
   readonly autoMint?: boolean
 }
 
-/**
- * `pending` is the initial phase, before the identity has delivered even
- * once, so a host can tell "Firebase has not answered yet" (pending) from
- * "nobody is signed in" (a delivered null) without wrapping the port.
- */
 export type SessionSnapshot<TUser extends AccountUser = AccountUser> =
   | {
       readonly phase: 'pending'
@@ -147,67 +106,26 @@ export type SessionSnapshot<TUser extends AccountUser = AccountUser> =
     }
 
 export interface SessionClient<TUser extends AccountUser = AccountUser> {
-  /**
-   * Detaches the constructed identity; the persisted credential stays until
-   * `clearStoredCredential`. Not terminal: an explicit-user mint issued after
-   * `dispose()` still commits and can re-arm the scheduler and cross-tab
-   * lease, so dispose and then stop calling the client.
-   */
   dispose: () => void
   getSnapshot: () => SessionSnapshot<TUser>
   subscribe: (
     listener: (snapshot: SessionSnapshot<TUser>) => void
   ) => () => void
-  /** The current credential's token, uid-guarded and withheld once expired (zero margin); no `freshMarginMs` or proactive-refresh promise. */
   getToken: () => string | undefined
-  /**
-   * The valid-on-read entry point: resolves with a session that has more
-   * than `freshMarginMs` of validity, minting inside the call when the
-   * cache cannot promise that. Resolves undefined when nobody is signed in,
-   * when the identity changed while the mint was in flight, or when a
-   * concurrent mint for a different target superseded this call.
-   *
-   * Concurrent callers for one user share one in-flight mint, which runs
-   * with the first caller's `timeoutMs`; a later caller's own `signal`
-   * still releases that caller (with a transient failure) without
-   * cancelling the shared mint.
-   *
-   * An explicit-user call made before the identity port has ever fired
-   * (the popup path) resolves with the result, and the credential is
-   * cached — but the snapshot and getToken() stay signed-out until the
-   * port delivers that user, since the snapshot's user is the port's.
-   */
   ensureFresh: (
     requestedUser?: AccountUser,
     options?: SessionRequestOptions
   ) => Promise<SessionResult | undefined>
-  /** A mint that ignores the cache — for the one 401-retry a read allows. */
   remint: (
     requestedUser?: AccountUser,
     options?: SessionRequestOptions
   ) => Promise<SessionResult | undefined>
-  /**
-   * Fail closed on a host scope change: drop the published credential,
-   * cancel scheduled work, and invalidate in-flight mints. The identity
-   * stays, because it belongs to the port, so a targeted re-mint can
-   * follow at once. Identity changes fail closed through the port itself.
-   */
   invalidate: () => void
-  /**
-   * Drops only the persisted copy of the credential. The published session
-   * stays live; a host that must end it disposes or invalidates as well.
-   */
   clearStoredCredential: () => void
 }
 
 const DEFAULT_MINT_TIMEOUT_MS = 15_000
 
-/**
- * The status→code mapping from `requestToken`: 401/403/404 are permanent
- * failures with their own codes; everything else — 5xx, network failure,
- * abort, unparseable body — collapses to TOKEN_EXCHANGE_FAILED, matching
- * production's default branch.
- */
 export function createSessionClient<TUser extends AccountUser = AccountUser>(
   clientOptions: SessionClientOptions,
   identity?: AccountIdentity<TUser>
@@ -245,9 +163,6 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     listeners.forEach((listener) => listener(snapshot))
   }
 
-  // The exchange echoes the requested workspace on success (a non-member 404s),
-  // so a scope mismatch is a backend regression to fail closed on — shared by
-  // the direct commit and the scheduled-refresh commit.
   function targetMismatch(
     session: AccountCredential,
     target: string | undefined
@@ -257,18 +172,12 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
       : undefined
   }
 
-  /**
-   * The package's thin wrapper over the pure exchange: resolves the host's
-   * transport/timeout/clock defaults and sends the personal-workspace body.
-   */
   function mint(
     user: AccountUser,
     options: SessionRequestOptions
   ): Promise<SessionResult> {
     const workspaceId = options.workspaceId ?? clientOptions.workspaceId
     if (workspaceId === '') {
-      // An explicit empty id is an invalid selection, not personal; fail
-      // closed instead of silently minting a personal-scoped session.
       return Promise.resolve({ status: 'error', code: 'WORKSPACE_NOT_FOUND' })
     }
     return exchangeToken(user, {
@@ -428,8 +337,6 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     const startedSignedOut = state.user === null
     const requestedTarget = options.workspaceId ?? clientOptions.workspaceId
     const { mintId, response, joined } = core(user, options)
-    // A caller that joined an in-flight mint still gets its own signal
-    // honored: the shared mint runs on, this caller stops waiting for it.
     let result: SessionResult
     try {
       result = options.signal
@@ -492,8 +399,6 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     const unsubscribe = port.onUserChanged((next) => {
       if (!active) return
       commit({ type: 'identity-changed', user: next })
-      // A listener may dispose the client or deliver a newer user inside
-      // that publish; either makes state.user no longer this delivery's.
       if (next && autoMint && state.user === next) {
         void refreshWith(ensureCore, next)
       }
@@ -515,8 +420,6 @@ export function createSessionClient<TUser extends AccountUser = AccountUser>(
     getSnapshot,
     subscribe(listener) {
       listeners.add(listener)
-      // The immediate replay runs host code; if it throws, drop the listener
-      // so a failed subscribe leaves nothing behind to publish to.
       try {
         listener(getSnapshot())
       } catch (error) {

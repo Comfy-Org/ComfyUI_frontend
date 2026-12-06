@@ -10,23 +10,16 @@ import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
 interface ShowOptions {
-  /** ComfyUI node type for context (e.g., 'CheckpointLoaderSimple') */
   nodeType: string
-  /** Widget input name (e.g., 'ckpt_name') */
   inputName: string
-  /** Current selected asset value */
   currentValue?: string
-  /** The node widget the browser picks a model for */
   pickingFor?: AssetPickTarget
   onAssetSelected?: (asset: AssetItem) => void
 }
 
 interface BrowseOptions {
-  /** Asset type tag to filter by (e.g., 'models') */
   assetType: string
-  /** Custom modal title (optional) */
   title?: string
-  /** Called when asset selected */
   onAssetSelected?: (asset: AssetItem) => void
 }
 

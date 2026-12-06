@@ -28,7 +28,6 @@ function onNextInteraction(callback: () => void) {
   }
 }
 
-/** Reloads for a switch; `onStay` runs on the next interaction if it stays. */
 export function reloadForDeploymentSwitch(onStay: () => void): void {
   markSwitchLanding()
   onNextInteraction(() => {
@@ -38,7 +37,6 @@ export function reloadForDeploymentSwitch(onStay: () => void): void {
   window.location.reload()
 }
 
-/** True once, on the first boot after a deployment switch reloaded this tab. */
 export function takeDeploymentSwitchLanding(): boolean {
   const landed = safeSessionStorage.getItem(SWITCH_LANDING_KEY) !== null
   return safeSessionStorage.remove(SWITCH_LANDING_KEY).ok && landed

@@ -4,7 +4,6 @@ import type {
   PlanRowState
 } from '@comfyorg/account-core/billing'
 
-/** Host-translated strings for the plan row; dates arrive already formatted. */
 export interface PlanRowCopy {
   readonly noPlanTitle: string
   readonly unknownTitle: string
@@ -31,7 +30,6 @@ export interface PlanRowText {
   line: string
 }
 
-/** The plan row's title and status line for a served plan state. */
 export function planRowText(
   state: PlanRowState,
   copy: PlanRowCopy,

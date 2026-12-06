@@ -8,8 +8,6 @@ import type { DrawWidgetOptions } from './BaseWidget'
 
 /**
  * Wraps a legacy POJO custom widget, so that all widgets may be called via the same internal interface.
- *
- * Support will eventually be removed.
  * @remarks Expect this class to undergo breaking changes without warning.
  */
 export class LegacyWidget<TWidget extends IBaseWidget = IBaseWidget>

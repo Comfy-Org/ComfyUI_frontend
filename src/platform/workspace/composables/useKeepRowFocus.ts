@@ -12,10 +12,6 @@ function focusedRow() {
   return row && menu && value ? { row, menu, value } : null
 }
 
-/**
- * Puts focus back on the same menu row, matched by its `data-focus-row`,
- * when a change to `source` re-renders the rows.
- */
 export function useKeepRowFocus(source: WatchSource) {
   watch(
     source,

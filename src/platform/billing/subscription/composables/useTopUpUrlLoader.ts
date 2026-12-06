@@ -19,10 +19,6 @@ import { useBillingDialogs } from '@/platform/billing/composables/useBillingDial
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.TOPUP
 const OUT_OF_CREDITS = 'out_of_credits'
 
-/**
- * Carries an out-of-credits top-up across a workspace switch's page reload,
- * so the next boot opens it in the workspace the switch landed in.
- */
 export function setOutOfCreditsTopUpResume(resume: boolean): void {
   if (resume)
     capturePreservedQuery(NAMESPACE, { topup: OUT_OF_CREDITS }, ['topup'])
@@ -31,7 +27,6 @@ export function setOutOfCreditsTopUpResume(resume: boolean): void {
 
 type TopUpLinkAction = 'none' | 'strip' | 'refuse' | 'open'
 
-/** What a `?topup=` value asks for, given whether its workspace link was refused. */
 export function topUpLinkAction({
   param,
   workspaceLinkRefused
@@ -44,15 +39,6 @@ export function topUpLinkAction({
   return workspaceLinkRefused ? 'refuse' : 'open'
 }
 
-/**
- * Opens the credit top-up dialog from a `?topup=1` deep link, to send existing
- * paid users straight to buying more credits (lifecycle emails).
- *
- * Gated to users who can top up; an ineligible user is a silent no-op with the
- * param stripped. Fails closed when the link's `?workspace=` was refused, so a
- * purchase never credits a workspace the link did not name. Survives the login
- * redirect via the preserved-query system, like the pricing URL loader.
- */
 export function useTopUpUrlLoader() {
   const route = useRoute()
   const router = useRouter()
@@ -83,7 +69,6 @@ export function useTopUpUrlLoader() {
     })
   }
 
-  /** Reads `?topup=`, strips it, and opens the dialog when the gate allows. */
   async function loadTopUpFromUrl({ workspaceLinkRefused = false } = {}) {
     hydratePreservedQuery(NAMESPACE)
     const query =

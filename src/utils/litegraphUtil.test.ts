@@ -58,10 +58,8 @@ describe('resolveNode', () => {
     rootGraph._subgraphs.set(subgraph.id, subgraph)
     const subgraphNode = subgraph._nodes[0]
 
-    // Node should NOT be found directly on root graph
     expect(rootGraph.getNodeById(subgraphNode.id)).toBeFalsy()
 
-    // But resolveNode should find it via subgraph search
     expect(resolveNode(subgraphNode.id, rootGraph)).toBe(subgraphNode)
   })
 
@@ -72,11 +70,9 @@ describe('resolveNode', () => {
     const rootNode = new LGraphNode('RootNode')
     rootGraph.add(rootNode)
 
-    // Add a different node to the subgraph
     const sgNode = new LGraphNode('SubgraphNode')
     subgraph.add(sgNode)
 
-    // resolveNode should return the root graph node first
     expect(resolveNode(rootNode.id, rootGraph)).toBe(rootNode)
   })
 
@@ -85,7 +81,6 @@ describe('resolveNode', () => {
     const rootGraph = sg1.rootGraph
     const sg2 = createTestSubgraph({ name: 'SG2', nodeCount: 1 })
 
-    // Put sg2 under the same root graph
     rootGraph._subgraphs.set(sg2.id, sg2)
 
     const targetNode = sg2._nodes[0]

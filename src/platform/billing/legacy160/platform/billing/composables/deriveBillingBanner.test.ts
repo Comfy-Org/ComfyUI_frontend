@@ -92,7 +92,6 @@ describe('deriveBillingBanner', () => {
       isCancelled: true,
       endDate: '2026-08-01T00:00:00Z'
     }
-    // usePlanEnded leaves personal plans out; only the terminal test applies.
     const terminal: Partial<BillingBannerInputs> = {
       isPlanTerminal: true,
       canAccessSubscriptionFeatures: false
@@ -415,8 +414,6 @@ describe('deriveBillingBanner', () => {
     })
 
     it('shows nothing for a passed end date once access is gone', () => {
-      // The window is unbounded below by design; this is the upstream gate
-      // that keeps a stale payload from pinning a perpetual past-date banner.
       expect(
         derive(
           {
@@ -466,8 +463,6 @@ describe('deriveBillingBanner', () => {
     })
 
     it('reverts cleanly when a webhook outage clears the end date', () => {
-      // cancel_at can disappear between polls; nothing latches, so the same
-      // inputs minus the cancellation must derive back to no banner.
       expect(
         derive(
           { ...enterprise, isCancelled: true, endDate: daysFromNow(10) },

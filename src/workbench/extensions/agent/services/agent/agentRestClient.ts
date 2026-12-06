@@ -76,36 +76,11 @@ import type {
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const LIST_PAGE_SIZE = 100
-/** Upper bound on pages one listing walk requests, whatever the server claims. */
 const MAX_LIST_PAGES = 100
 const POST_MESSAGE_TIMEOUT_MS = 60_000
 
-/**
- * PM-1658: tightens `fetchApi`'s shared 60s header deadline for the one
- * request an ask card's Submit waits on, since the card is held disabled
- * from the click until this settles. A quarter of it, rather than merely lower, so that
- * the caller's single re-drive still fits inside the 60s the card used to be
- * able to wait. Goes through `timeoutMs` rather than a raw signal so a timeout
- * still raises fetchApi's own telemetry.
- */
 const ANSWER_ASK_TIMEOUT_MS = 15_000
 
-/**
- * The agent client's operation vocabulary, used as the telemetry identity of a
- * failing call (PM-1802).
- *
- * This is deliberately a closed union chosen at the call site rather than
- * anything derived from the request path. Agent routes embed thread, message
- * and ask ids, and `/workflows` carries a pagination cursor, so a path-derived
- * tag would both leak user-scoped identifiers into Sentry/Datadog and have
- * unbounded cardinality. Normalizing a path back down is a regex that can be
- * got wrong later; naming the operation cannot, because adding a call site
- * without extending this union is a type error. One name per
- * method-and-endpoint pair, so the method never has to be a second tag.
- *
- * Deliberately not exported: every call site is in this file, and the dead-code
- * audit gate rejects a type export with no consumers.
- */
 type AgentApiOperation =
   | 'answer_thread_ask'
   | 'cancel_thread_message'
@@ -132,15 +107,6 @@ type AgentApiOperation =
 type ReportedAuthScheme = AuthScheme | 'unreported'
 type ReportedAuthCredential = AuthCredential | 'unreported'
 
-/**
- * The reported message for an auth rejection, constant by construction.
- *
- * The backend's own text is what `AgentApiError` carries to the caller, but it
- * is not the Sentry message: it is uncontrolled and varies enough to fragment
- * issue grouping across what is one failure mode. Status, operation, auth
- * scheme, credential kind and an allowlisted classification of the backend's
- * refusal ride as tags.
- */
 const AUTH_REJECTED_MESSAGE = 'Agent API request rejected by authentication'
 
 interface AuthRejection {
@@ -196,7 +162,6 @@ export class AgentApiError extends Error {
   readonly status: number
   readonly body: unknown
   readonly retryAfterSeconds?: number
-  /** The {@link AgentApiOperation} that raised this error. */
   readonly operation?: string
 
   constructor(
@@ -278,14 +243,6 @@ export function isNetworkFeaturesError(error: unknown): boolean {
   return true
 }
 
-/**
- * The handoff this request attempted (`POST /agent/owner`, triggered by a
- * `credential_not_owner` refusal) was itself refused. The previous account's
- * credential is no longer one Cloud accepts - e.g. a page reload lost it, or
- * a Firebase token aged out - so no retry can recover the original request;
- * `services/agent/ARCHITECTURE.md`'s owner-binding section names a ComfyUI
- * restart as the only remaining route (BE-25360).
- */
 export class AgentOwnerHandoffFailedError extends Error {
   constructor(cause: unknown) {
     super('Agent ownership handoff was refused; restart ComfyUI to continue', {
@@ -323,7 +280,6 @@ function paginationFailure<Item>(
 
 export type ThreadListing =
   | { status: 'complete'; threads: AgentThreadSummary[] }
-  /** Paging stopped early; carries the distinct threads it did reach. */
   | {
       status: 'incomplete'
       reason: PaginationStopReason
@@ -332,10 +288,8 @@ export type ThreadListing =
   | { status: 'failed'; cause: unknown }
   | { status: 'aborted' }
 
-/** One cloud workflow row, as `GET /api/workflows/{id}` returns it. */
 export type CloudWorkflowRecord = WorkflowResponse
 
-/** A workflow index and whether pagination reached its last page. */
 export interface CloudWorkflowListing {
   entries: CloudWorkflowEntry[]
   complete: boolean
@@ -346,15 +300,6 @@ export type OpenTabsSnapshot = Pick<
   'open_tabs' | 'current_tab'
 >
 
-/**
- * The client's live canvas, sent so the agent works on what the user sees.
- *
- * Content-only, and deliberately asymmetric with the `GET /api/agent/draft`
- * snapshot, which still returns a version: `workflow_draft.version` is a
- * projection-cache snapshot counter, not a concurrency token, so there is
- * nothing on the request side for a version to reconcile against. The turn
- * endpoint's schema has no such field.
- */
 export type DraftSnapshot = Required<
   NonNullable<AgentPostMessageRequest['draft']>
 >
@@ -363,28 +308,12 @@ export interface PostMessageInput {
   content: string
   workflowId?: string
   selection?: Record<string, unknown>
-  /** Plain canvas selection, sent apart from the tagged `selection`. */
   canvasSelection?: Record<string, unknown>
   attachments?: string[]
   workflowReferences?: AgentPostMessageRequest['workflow_references']
   tabs?: OpenTabsSnapshot
   draft?: DraftSnapshot
-  /**
-   * The turn's target tab has no cloud id yet (a fresh, unsaved tab) - see
-   * AgentPostMessageRequest['current_tab_unbound']. Tells the server this is
-   * a selected-but-unbound tab rather than no tab at all, so it mints a
-   * workflow for it instead of falling back to the thread's previous one and
-   * presenting the turn to the model as having no workflow selected.
-   */
   currentTabUnbound?: boolean
-  /**
-   * The uuid this send already reports on its own `app:agent_message_sent`
-   * event. Sent so the server can echo it onto `agent_turn_started`, which is
-   * the only way to tell which message started which turn - `turn_id` is minted
-   * server-side after the request arrives, so it cannot be on the client event.
-   * Optional: when absent the correlation is unknown for that turn, which is a
-   * gap in the funnel read, never a failed send.
-   */
   clientMessageId?: string
   modelSelection?: AgentModelSelection
 }
@@ -395,12 +324,6 @@ type PostMessageBody = AgentPostMessageRequest & {
   canvas_selection?: Record<string, unknown>
 }
 
-/**
- * Drops keys whose value is `undefined` so an absent optional is omitted from the
- * JSON body rather than sent as an explicit null-ish key. `false` and `0` are
- * values and survive - `current_tab_unbound: false` is a meaningful signal, so
- * this filters on `undefined` exactly, never on falsiness.
- */
 function withoutUndefined<T extends object>(fields: T): T {
   return Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined)
@@ -537,8 +460,6 @@ function namesRealCalendarDate(
   instant: number
 ): boolean {
   const { year, month, day, second } = fields
-  // Subtract the represented leap second before validating the source date so
-  // `23:59:60` rolling into the next day remains valid.
   const utc = new Date(instant - (second === 60 ? 1000 : 0))
   return (
     utc.getUTCFullYear() === year &&
@@ -547,12 +468,6 @@ function namesRealCalendarDate(
   )
 }
 
-/**
- * The four-digit year an RFC 850 two-digit year stands for. RFC 9110 requires a
- * timestamp that would read as more than 50 years in the future to be taken as
- * the most recent past year with those last two digits, which is a rolling
- * window rather than the fixed pivot `Date.parse` applies.
- */
 function expandTwoDigitYear(
   twoDigit: number,
   month: number,
@@ -629,32 +544,12 @@ function httpDateFields(value: string): HttpDateFields | undefined {
   return undefined
 }
 
-/**
- * The instant an RFC 9110 `HTTP-date` names, or `undefined` when the value is
- * not one of the three formats that grammar allows (IMF-fixdate, RFC 850,
- * asctime) or names no real date.
- *
- * The components are read and checked here rather than handed to `Date.parse`,
- * which accepts far more than the grammar - an ISO-8601 local timestamp such as
- * `2099-12-31T00:00:00` among them - and whose handling of these pre-ISO
- * formats is implementation-defined: V8 rolls `29 Feb 2023` forward to March 1,
- * reads `24:00:00` as the next day, and applies a fixed two-digit-year pivot
- * rather than the rolling one RFC 9110 mandates. Calendar and time fields are
- * validated, and all three formats name a UTC instant (asctime carries no zone
- * but is defined as UTC), so the result no longer varies with the engine or the
- * host zone.
- *
- * Deliberately lenient about `day-name`: RFC 9110 asks recipients to be robust,
- * so a weekday that disagrees with the date is ignored rather than rejected.
- */
 function parseHttpDate(value: string): number | undefined {
   const fields = httpDateFields(value)
   if (fields === undefined) return undefined
   if (!hasValidHttpDateFields(fields)) return undefined
   const { year, month, day, hour, minute, second } = fields
   const instant = httpDateInstant(year, month, day, hour, minute, second)
-  // `Date.UTC` rolls an impossible day into the next month (`31 Nov`, `29 Feb`
-  // outside a leap year), so the round-trip is what proves the date exists.
   return namesRealCalendarDate(fields, instant) ? instant : undefined
 }
 
@@ -689,12 +584,6 @@ function getNextPageCursor(
   return { ok: true, cursor }
 }
 
-/**
- * A later page of the Cloud workflow list failed. Keep the pages already read
- * (as an incomplete listing) only when the failure is transient - a network
- * error or a 5xx. An auth rejection, rate limit or unreadable page fails the
- * whole listing, exactly as it would on the first page.
- */
 function retainWorkflowPagesAfterFailure(cause: unknown): boolean {
   const transient =
     cause instanceof AgentApiError
@@ -710,22 +599,12 @@ function retainWorkflowPagesAfterFailure(cause: unknown): boolean {
 
 type OffsetPage<Item> = { items: Item[]; total: number }
 
-/**
- * Cloud pages its workflow list by `offset` with no snapshot and orders it by
- * `create_time` alone, so a workflow created or deleted between two requests
- * shifts every later row, and no requestable sort is stable. Each offset page
- * therefore re-reads the last row of the page before it. The walk stays
- * certain only while that row is still first, the total is unchanged and
- * every other row is new; anything else is reported as `offset_shifted`, so
- * a skipped workflow is never presented as a complete listing.
- */
 function createOffsetWalk<Item>(idOf: (item: Item) => string) {
   const seenIds = new Set<string>()
   let anchorId: string | undefined
   let total: number | undefined
 
   return {
-    /** Returns the page's new rows, or `undefined` when the list shifted. */
     accept({ items, total: pageTotal }: OffsetPage<Item>): Item[] | undefined {
       if (total !== undefined && pageTotal !== total) return undefined
       total = pageTotal
@@ -742,7 +621,6 @@ function createOffsetWalk<Item>(idOf: (item: Item) => string) {
       if (rows.length > 0) anchorId = idOf(rows[rows.length - 1])
       return rows
     },
-    /** Query for the next page: one row of overlap with the rows read so far. */
     nextQuery(): string | undefined {
       return anchorId === undefined ? undefined : `&offset=${seenIds.size - 1}`
     }
@@ -750,19 +628,11 @@ function createOffsetWalk<Item>(idOf: (item: Item) => string) {
 }
 
 type PageStep<Item> = {
-  /** Rows this page adds to the listing. */
   rows: Item[]
-  /** Query for the next page; absent when the walk ends here. */
   query?: string
-  /** Why the walk ended before the server's last page. */
   stopReason?: PaginationStopReason
 }
 
-/**
- * Decides, page by page, how a listing walk continues: by cursor when the
- * server sends one on its first page, otherwise by offset when an
- * `offsetIdOf` is given, and never past {@link MAX_LIST_PAGES}.
- */
 function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
   const seenCursors = new Set<string>()
   let offsetWalk: ReturnType<typeof createOffsetWalk<Item>> | undefined
@@ -829,10 +699,6 @@ export function createAgentRestClient() {
     const retryAfterSeconds = parseRetryAfter(
       response.headers.get('Retry-After')
     )
-    // PM-1802: a prior auth-rejection alert (AgentApiError: authentication
-    // method not allowed) arrived with no failing endpoint and no record of
-    // which auth path was taken, so it couldn't be diagnosed. Reporting both
-    // here means the next occurrence can be.
     const apiError = rememberAgentRequestFailure(
       new AgentApiError(
         message,
@@ -857,20 +723,11 @@ export function createAgentRestClient() {
         diagnostics: describeAgentRequestFailure(apiError)
       })
     ) {
-      // Callers still receive the backend text for the UI, but their generic
-      // catch boundaries must not emit it as a second, separately-grouped
-      // report after the complete bounded diagnostic above.
       markErrorReported(apiError)
     }
     return apiError
   }
 
-  /**
-   * Retries `operation` once through a handoff to the new account, when the
-   * refusal is `credential_not_owner` and a previous account's credential was
-   * captured for this switch. Returns `undefined` when none of that applies,
-   * so the caller falls through to `apiError` unchanged (BE-25360).
-   */
   async function tryOwnerHandoffRetry(
     apiError: AgentApiError,
     operation: AgentApiOperation,
@@ -896,7 +753,6 @@ export function createAgentRestClient() {
       : { ok: false, cause: new AgentOwnerHandoffFailedError(handoff.cause) }
   }
 
-  /** The 204 the handoff route answers with on success never carries a JSON body. */
   function parseResponseBody<T>(
     response: Response,
     schema: z.ZodType<T>,
@@ -930,11 +786,6 @@ export function createAgentRestClient() {
     operation: AgentApiOperation,
     route: string,
     init: Parameters<typeof api.fetchApi>[1],
-    /**
-     * False only on the retried call after a successful handoff, and on the
-     * handoff call itself - both must surface their own refusal rather than
-     * recursing again (BE-25360).
-     */
     allowOwnerHandoff = true
   ): Promise<RequestResult<Response>> {
     let authScheme: ReportedAuthScheme = 'unreported'
@@ -1072,9 +923,7 @@ export function createAgentRestClient() {
       offsetIdOf
     }: {
       signal?: AbortSignal
-      /** Whether a failed later page keeps the pages already read. */
       retainItemsOnFailure?: (cause: unknown, byOffset: boolean) => boolean
-      /** Lets the walk follow `offset` when the server sends no cursor. */
       offsetIdOf?: (item: Item) => string
     } = {}
   ): Promise<
@@ -1133,10 +982,6 @@ export function createAgentRestClient() {
       current_tab_unbound: req.currentTabUnbound,
       client_message_id: req.clientMessageId,
       model_selection: req.modelSelection,
-      // Not `client_message_id`'s sibling: this is THIS TAB's ComfyUI socket
-      // id, which local agent runs are submitted under so their execution
-      // events reach this canvas (PM-1875). Read ambiently rather than taken
-      // from `req` because it belongs to the socket, not to the message.
       client_id: api.clientId,
       client_version: CLIENT_VERSION
     })
@@ -1295,7 +1140,6 @@ export function createAgentRestClient() {
       (page) => page.data,
       {
         signal: options.signal,
-        // The local cursor walk keeps failing whole, as it always has.
         retainItemsOnFailure: (cause, byOffset) =>
           byOffset && retainWorkflowPagesAfterFailure(cause),
         offsetIdOf: (workflow) => workflow.id

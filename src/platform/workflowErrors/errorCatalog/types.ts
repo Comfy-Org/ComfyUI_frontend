@@ -9,17 +9,11 @@ export type { NodeValidationError }
 
 export interface ResolvedErrorMessage {
   catalogId?: string
-  /** Category/title for the error panel. */
   displayTitle?: string
-  /** Message for grouped panel/overlay display. */
   displayMessage?: string
-  /** Detail copy for expanded panel rows. */
   displayDetails?: string
-  /** Short item label for rows/actions, e.g. "KSampler - model". */
   displayItemLabel?: string
-  /** Title for single-error overlays/toasts. */
   toastTitle?: string
-  /** Message for single-error overlays/toasts. */
   toastMessage?: string
 }
 
@@ -58,12 +52,7 @@ export type MissingErrorMessageSource =
       nodeTypes: MissingNodeType[]
       count: number
       isCloud: boolean
-      /**
-       * The deployment the editor runs on (FE-2434), named instead of Cloud;
-       * absent on Comfy Cloud and outside Cloud.
-       */
       deploymentLabel?: string
-      /** The Build that deployment runs, named in its place when it has a name. */
       buildLabel?: string
     }
   | {
@@ -77,12 +66,7 @@ export type MissingErrorMessageSource =
       groups: MissingModelGroup[]
       count: number
       isCloud: boolean
-      /**
-       * The deployment the editor runs on (FE-2434), named instead of Cloud;
-       * absent on Comfy Cloud and outside Cloud.
-       */
       deploymentLabel?: string
-      /** The Build that deployment runs, named in its place when it has a name. */
       buildLabel?: string
     }
   | {

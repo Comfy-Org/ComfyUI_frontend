@@ -178,14 +178,11 @@ const unifiedDotsClass = computed((): string =>
   )
 )
 
-// Get the actual index of an input slot in the node's inputs array
-// (accounting for filtered widget slots)
 function getActualInputIndex(input: INodeSlot, filteredIndex: number): number {
   const actualIndex = nodeData.inputs.findIndex((i) => i === input)
   return actualIndex !== -1 ? actualIndex : filteredIndex
 }
 
-// Error boundary implementation
 const renderError = ref<string | null>(null)
 const { toastErrorHandler } = useErrorHandling()
 

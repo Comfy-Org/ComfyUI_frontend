@@ -28,8 +28,6 @@ const saveNodeTypes = new Set([
   'SaveLatent'
 ])
 
-// Use widget values and dates in output filenames
-
 export const saveImageExtraOutputExtension: ComfyExtension = {
   name: 'Comfy.SaveImageExtraOutput',
   async beforeRegisterNodeDef(
@@ -38,7 +36,6 @@ export const saveImageExtraOutputExtension: ComfyExtension = {
   ) {
     if (saveNodeTypes.has(nodeData.name)) {
       const onNodeCreated = nodeType.prototype.onNodeCreated
-      // When the SaveImage node is created we want to override the serialization of the output name widget to run our S&R
       nodeType.prototype.onNodeCreated = function () {
         const r = onNodeCreated?.call(this)
 
@@ -55,7 +52,6 @@ export const saveImageExtraOutputExtension: ComfyExtension = {
         return r
       }
     } else {
-      // When any other node is created add a property to alias the node
       const onNodeCreated = nodeType.prototype.onNodeCreated
       nodeType.prototype.onNodeCreated = function () {
         const r = onNodeCreated?.call(this)

@@ -117,11 +117,9 @@ export function getBoundaryLinks(
     if (visited.has(item)) continue
     visited.add(item)
 
-    // Nodes
     if (item instanceof LGraphNode) {
       const node = item
 
-      // Inputs
       for (const [inputIndex] of node.inputs.entries()) {
         addFloatingLinks(slotFloatingLinks(graph, 'input', node.id, inputIndex))
 
@@ -134,7 +132,6 @@ export function getBoundaryLinks(
           continue
         }
 
-        // Output end of this link is outside the items set
         const { link, outputNode } = resolved
         if (outputNode) {
           if (!items.has(outputNode)) {
@@ -143,12 +140,10 @@ export function getBoundaryLinks(
             internalLinks.push(link)
           }
         } else if (link.origin_id === SUBGRAPH_INPUT_ID) {
-          // Subgraph input node - always boundary
           boundaryInputLinks.push(link)
         }
       }
 
-      // Outputs
       for (const [outputIndex] of node.outputs.entries()) {
         addFloatingLinks(
           slotFloatingLinks(graph, 'output', node.id, outputIndex)
@@ -160,33 +155,22 @@ export function getBoundaryLinks(
         const many = LLink.resolveMany(linkIds, graph)
         for (const { link, inputNode } of many) {
           if (
-            // Subgraph output node
             link.target_id === SUBGRAPH_OUTPUT_ID ||
-            // Input end of this link is outside the items set
             (inputNode && !items.has(inputNode))
           ) {
             boundaryOutputLinks.push(link)
           }
-          // Internal links are discovered on input side.
         }
       }
     } else if (item instanceof Reroute) {
-      // Reroutes
       const reroute = item
 
-      // TODO: This reroute should be on one side of the boundary.  We should mark the reroute that is on each side of the boundary.
-      // TODO: This could occur any number of times on a link; each time should be marked as a separate boundary.
-      // TODO: e.g. A link with 3 reroutes, the first and last reroute are in `items`, but the middle reroute is not. This will be two "in" and two "out" boundaries.
       const results = LLink.resolveMany(reroute.linkIds, graph)
       for (const { link } of results) {
         const reroutes = LLink.getReroutes(graph, link)
         const reroutesOutside = reroutes.filter(
           (reroute) => !items.has(reroute)
         )
-
-        // for (const reroute of reroutes) {
-        //   // TODO: Do the checks here.
-        // }
 
         const { inputNode, outputNode } = link.resolve(graph)
 
@@ -209,10 +193,6 @@ export function getBoundaryLinks(
     boundaryOutputLinks
   }
 
-  /**
-   * Adds any floating links that cross the boundary.
-   * @param floatingLinks The floating links to check
-   */
   function addFloatingLinks(floatingLinks: LLink[]): void {
     for (const link of floatingLinks) {
       const crossesBoundary = LLink.getReroutes(graph, link).some(
@@ -232,7 +212,6 @@ export function isSlotInRange(slot: number, slotCount: number): boolean {
   return Number.isInteger(slot) && slot >= 0 && slot < slotCount
 }
 
-/** Whether either end of an inner link names a node or slot that does not exist. */
 export function isUnresolvableSubgraphLink(
   subgraph: Subgraph,
   link: LLink
@@ -262,18 +241,12 @@ export function findUnresolvableSubgraphLink(
   }
 }
 
-/**
- * Groups resolved connections by output object. If the output is nullish, the connection will be in its own group.
- * @param resolvedConnections The resolved connections to group
- * @returns A map of grouped connections.
- */
 export function groupResolvedByOutput(
   resolvedConnections: ResolvedConnection[]
 ): Map<SubgraphIO | INodeOutputSlot | object, ResolvedConnection[]> {
   const groupedByOutput: ReturnType<typeof groupResolvedByOutput> = new Map()
 
   for (const resolved of resolvedConnections) {
-    // Force no group (unique object) if output is undefined; corruption or an error has occurred
     const groupBy = resolved.subgraphInput ?? resolved.output ?? {}
     const group = groupedByOutput.get(groupBy)
     if (group) {
@@ -313,16 +286,13 @@ export function mapSubgraphInputsAndLinks(
   links: SerialisableLLink[],
   reroutes: Map<RerouteId, Reroute>
 ): SubgraphIO[] {
-  // Group matching links
   const groupedByOutput = groupResolvedByOutput(resolvedInputLinks)
 
-  // Create one input for each output (outside subgraph)
   const inputs: SubgraphIO[] = []
 
   for (const [, connections] of groupedByOutput) {
     const inputLinks: SerialisableLLink[] = []
 
-    // Create serialised links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
       const { link, input } = resolved
       if (!input) continue
@@ -337,11 +307,9 @@ export function mapSubgraphInputsAndLinks(
       inputLinks.push(linkData)
     }
 
-    // Use first input link
     const { input } = connections[0]
     if (!input) continue
 
-    // Subgraph input slot
     const {
       color_off,
       color_on,
@@ -384,18 +352,11 @@ export function mapSubgraphInputsAndLinks(
   return inputs
 }
 
-/**
- * Clones the output slots, and updates existing links, when converting items to a subgraph.
- * @param resolvedOutputLinks The resolved output links.
- * @param links The links to add to the subgraph.
- * @returns The subgraph output slots.
- */
 export function mapSubgraphOutputsAndLinks(
   resolvedOutputLinks: ResolvedConnection[],
   links: SerialisableLLink[],
   reroutes: Map<RerouteId, Reroute>
 ): SubgraphIO[] {
-  // Group matching links
   const groupedByOutput = groupResolvedByOutput(resolvedOutputLinks)
 
   const outputs: SubgraphIO[] = []
@@ -403,7 +364,6 @@ export function mapSubgraphOutputsAndLinks(
   for (const [, connections] of groupedByOutput) {
     const outputLinks: SerialisableLLink[] = []
 
-    // Create serialised links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
       const { link, output } = resolved
       if (!output) continue
@@ -417,11 +377,9 @@ export function mapSubgraphOutputsAndLinks(
       outputLinks.push(linkData)
     }
 
-    // Use first output link
     const { output } = connections[0]
     if (!output) continue
 
-    // Subgraph output slot
     const {
       color_off,
       color_on,
@@ -463,11 +421,6 @@ export function mapSubgraphOutputsAndLinks(
   return outputs
 }
 
-/**
- * Collects all subgraph IDs used directly in a single graph (non-recursive).
- * @param graph The graph to check for subgraph nodes
- * @returns Set of subgraph IDs used in this graph
- */
 export function getDirectSubgraphIds(graph: GraphOrSubgraph): Set<SubgraphId> {
   const subgraphIds = new Set<SubgraphId>()
 
@@ -480,12 +433,6 @@ export function getDirectSubgraphIds(graph: GraphOrSubgraph): Set<SubgraphId> {
   return subgraphIds
 }
 
-/**
- * Collects all subgraph IDs referenced in a graph hierarchy using BFS.
- * @param rootGraph The graph to start from
- * @param subgraphRegistry Map of all available subgraphs
- * @returns Set of all subgraph IDs found
- */
 export function findUsedSubgraphIds(
   rootGraph: GraphOrSubgraph,
   subgraphRegistry: Map<SubgraphId, GraphOrSubgraph>
@@ -608,10 +555,6 @@ function widgetlessFirst(
   return [...widgetless, ...withWidgets]
 }
 
-/**
- * Reorders the subgraph's inputs, keeping widgetless inputs before widget
- * inputs; every instance follows on `inputs-reordered`.
- */
 export function reorderSubgraphInputs(
   subgraph: Subgraph,
   orderedIndices: readonly number[]
@@ -646,16 +589,10 @@ export function reorderSubgraphInputs(
   return true
 }
 
-/** Moves widgetless inputs before widget inputs, keeping each group's order. */
 export function sortWidgetlessInputsFirst(subgraph: Subgraph): void {
   reorderSubgraphInputs(subgraph, [...subgraph.inputs.keys()])
 }
 
-/**
- * Keeps the subgraph's inputs widgetless-first whenever `input` gains or loses
- * a link; an input whose link gives it its first widget joins the end of the
- * widget inputs.
- */
 export function sortInputsWhenRelinked(input: SubgraphInput): void {
   const { subgraph } = input.parent
   const controller = new AbortController()
@@ -685,7 +622,6 @@ export function sortInputsWhenRelinked(input: SubgraphInput): void {
   )
 }
 
-/** Reorders the subgraph's outputs; every instance follows on `outputs-reordered`. */
 export function reorderSubgraphOutputs(
   subgraph: Subgraph,
   orderedIndices: readonly number[]

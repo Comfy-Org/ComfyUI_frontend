@@ -34,11 +34,7 @@ import { useWorkspaceUrlLoader } from '@/platform/workspace/composables/useWorks
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 interface UrlActionStep {
-  /** What the loader does, for the failure log — not shown to the customer. */
   readonly failureMessage: string
-  /** `true` means a reload is already in flight: the loop must stop, since
-   * `location.reload()` doesn't halt the current script and a later step's
-   * own URL cleanup could otherwise land on the still-live page. */
   readonly run: () => Promise<boolean | void> | boolean | void
 }
 
@@ -57,24 +53,6 @@ type UrlActionLoaders = {
   localHandoffUrlLoader: ReturnType<typeof useLocalHandoffUrlLoader> | null
 }
 
-/**
- * Every param a loader below consumes, stripped centrally as a backstop. Most
- * loaders fire their own cleanup replace without waiting for it, so with two
- * deep links in one URL the later navigation can cancel the earlier one and
- * leave its param behind; this sweep removes whatever survived once every
- * loader has had its turn. The Stripe ones are already gone from the address
- * bar by then, but only through `history.replaceState`, which leaves the
- * router's own query holding them — so a replace built from that query would
- * hand them back. `workspace` is included too: its own strip catches a
- * rejected `router.replace` and returns normally, so a failed strip needs
- * this backstop rather than leaving the link live with no retry. A
- * successful switch reloads the page and stops the loop before this step
- * runs, so it never re-strips a live workspace switch. `deployment` likewise:
- * the deployment link keeps both params only across its own switch reload,
- * which also stops the loop first. `workflows` is opened at boot, which keeps
- * it (and its preserved-query stash) beside a deployment link for the boot
- * after the pick's reload; a link that did not reload ends here, stash too.
- */
 const HANDLED_PARAMS = [
   'workspace',
   'deployment',
@@ -270,13 +248,6 @@ function buildUrlActionSteps(
   ]
 }
 
-/**
- * Runs each step in order; one loader's failure never blocks the rest. Stops
- * immediately when a step reports a reload already in flight — no further
- * step's URL cleanup should run on a page that's about to be torn down.
- * Returns whether a reload is in flight, so the caller can skip work that
- * would otherwise run against the workspace the app is switching away from.
- */
 async function runUrlActionSteps(steps: UrlActionStep[]): Promise<boolean> {
   for (const step of steps) {
     try {
@@ -288,15 +259,6 @@ async function runUrlActionSteps(steps: UrlActionStep[]): Promise<boolean> {
   return false
 }
 
-/**
- * Reopens a checkout that was interrupted by a redirect payment. Called from
- * `onMounted`, not during workspace init, so the first-run and Templates
- * overlays are already settled and the recovered dialog is reachable.
- * Deliberately not awaited: the resume only settles once the recovered
- * operation reaches a terminal status, which for an abandoned checkout can
- * take hours, and the boot chain (emit('ready'), the tour, telemetry) must
- * not wait on it.
- */
 function schedulePendingCheckoutRecovery(
   subscriptionDialog: ReturnType<typeof useSubscriptionDialog> | null
 ) {
@@ -312,18 +274,10 @@ function schedulePendingCheckoutRecovery(
   )
 }
 
-/** Calls a composable only on the cloud distribution; `null` off it. */
 function useIfCloud<T>(create: () => T): T | null {
   return isCloud ? create() : null
 }
 
-/**
- * Aggregates the query-param "deep link" loaders the cloud app checks on mount
- * (`?deployment`, `?workspace`, `?workflowId`, `?invite`, `?create_workspace`, `?pricing`,
- * `?topup`, `?settings`, `?assets`), then recovers an interrupted checkout. The loaders
- * are instantiated in setup so their `useRoute`/`useRouter` resolve; call
- * `runUrlActionLoaders()` from `onMounted` once the app is ready.
- */
 export function useUrlActionLoaders() {
   const router = useRouter()
 
@@ -361,10 +315,6 @@ export function useUrlActionLoaders() {
 
   async function runUrlActionLoaders() {
     const reloading = await runUrlActionSteps(steps)
-    // A switch reload is already in flight: activeWorkspaceId and its auth
-    // context are already stale, so starting recovery here could adopt or
-    // poll the old workspace's pending checkout. The next boot, once the
-    // reload lands, gets a clean pass at it.
     if (reloading) return
     schedulePendingCheckoutRecovery(subscriptionDialog)
   }

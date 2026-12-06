@@ -4,25 +4,12 @@ import type { Locator, Mouse } from '@playwright/test'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { Position } from '@e2e/fixtures/types'
 
-/**
- * Used for drag and drop ops
- * @see
- * - {@link Mouse.down}
- * - {@link Mouse.move}
- * - {@link Mouse.up}
- */
 interface DragOptions {
   button?: 'left' | 'right' | 'middle'
   clickCount?: number
   steps?: number
 }
 
-/**
- * Wraps mouse drag and drop to work with a canvas-based app.
- *
- * Requires the next frame animated before and after all steps, giving the
- * canvas time to render the changes before screenshots are taken.
- */
 export class ComfyMouse implements Omit<Mouse, 'move'> {
   static defaultSteps = 5
   static defaultOptions: DragOptions = { steps: ComfyMouse.defaultSteps }
@@ -37,7 +24,6 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
     await this.comfyPage.nextFrame()
   }
 
-  /** Drags from current location to a new location and hovers there (no pointerup event) */
   async drag(to: Position, options = ComfyMouse.defaultOptions) {
     const { steps, ...downOptions } = options
 
@@ -95,7 +81,6 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
     )
   }
 
-  /** @see {@link Mouse.move} */
   async move(to: Position, options = ComfyMouse.defaultOptions) {
     await this.mouse.move(to.x, to.y, options)
     await this.nextFrame()
@@ -114,7 +99,6 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
     )
   }
 
-  /** Clicks the center of an element without Playwright's actionability checks. */
   async clickCenter(target: Locator, options?: Parameters<Mouse['click']>[2]) {
     const box = await target.boundingBox()
     if (!box) throw new Error('element should have layout')
@@ -132,7 +116,6 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
     return release
   }
 
-  //#region Pass-through
   async click(...args: Parameters<Mouse['click']>) {
     return await this.mouse.click(...args)
   }
@@ -152,5 +135,4 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
   async wheel(...args: Parameters<Mouse['wheel']>) {
     return await this.mouse.wheel(...args)
   }
-  //#endregion Pass-through
 }

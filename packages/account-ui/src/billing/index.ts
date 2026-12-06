@@ -1,10 +1,3 @@
-/**
- * The billing view layer: composables and an unstyled component over the
- * framework-free core in `@comfyorg/account-core/billing`. A host builds the core
- * once, provides it, renders what these expose, and disposes it when the
- * session scope ends; routing, windows, dialogs, the payment provider's SDK,
- * and styling all stay with the host.
- */
 export type { BillingClient } from './billingClient'
 export {
   BILLING_CLIENT_KEY,

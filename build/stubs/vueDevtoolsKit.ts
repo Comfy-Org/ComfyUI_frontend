@@ -1,4 +1,3 @@
-/** Inert stand-in for `@vue/devtools-kit`; see vueDevtoolsKitStub. */
 export function setupDevToolsPlugin(): void {}
 
 export function addCustomTab(): void {}

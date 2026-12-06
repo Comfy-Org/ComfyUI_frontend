@@ -8,7 +8,6 @@
         {{ $t('cloudOnboarding.authTimeout.message') }}
       </p>
 
-      <!-- Troubleshooting Section -->
       <div class="mb-4 rounded-sm bg-secondary px-3 py-2 text-left text-sm">
         <h3 class="mb-2 font-semibold text-foreground">
           {{ $t('cloudOnboarding.authTimeout.troubleshooting') }}
@@ -25,7 +24,6 @@
         </ul>
       </div>
 
-      <!-- Technical Details (Collapsible) -->
       <div v-if="errorMessage" class="mb-4 text-left text-muted-foreground">
         <Button
           size="lg"
@@ -49,7 +47,6 @@
         </div>
       </div>
 
-      <!-- Helpful Links -->
       <p class="mb-5 text-sm text-gray-600">
         {{ $t('cloudOnboarding.authTimeout.helpText') }}
         <a

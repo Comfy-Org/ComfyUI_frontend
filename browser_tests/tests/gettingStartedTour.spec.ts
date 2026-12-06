@@ -38,11 +38,9 @@ const UNFINISHED_NUDGE_TITLE = firstRun.nudge.noTour.title
 const CARD_TESTID_PREFIX = 'getting-started-card-'
 const NUDGE_MAX_GAP = CURSOR_GAP + 8
 
-/** The prompt id the tour's run is queued under, so WS events can address it. */
 const TOUR_JOB_ID = 'first-run-tour-prompt'
 const LINKED_TEMPLATE_ID: SupportedTemplateId = 'image_z_image_turbo'
 
-/** A prompt the queue accepts, so the walk does not depend on the backend's models. */
 const QUEUED_PROMPT: PromptResponse = {
   prompt_id: TOUR_JOB_ID,
   number: 1,
@@ -98,17 +96,12 @@ function isPinned(id: string): id is SupportedTemplateId {
   return Object.hasOwn(TOUR_ROLE_PINS, id)
 }
 
-/** How many steps the card says the tour has, once it says anything. */
 async function tourLength(card: Locator): Promise<number> {
   await expect(card).toContainText(/Step \d+ of \d+/)
   const label = await card.textContent()
   return Number(/Step \d+ of (\d+)/.exec(label ?? '')?.[1])
 }
 
-/**
- * The grid backfills whichever curated templates a backend does not serve, so
- * the walk tours a card that is actually on screen rather than a fixed id.
- */
 async function firstPinnedTemplateOnScreen(
   page: Page
 ): Promise<SupportedTemplateId> {
@@ -138,7 +131,6 @@ async function firstPinnedTemplateOnScreen(
 
 const DRAG_BY = { x: 120, y: 80 }
 
-/** The node the spotlight is framing, by the id on its Vue element. */
 async function spotlitNodeId(page: Page, spotlight: Locator): Promise<string> {
   let nodeId: string | null = null
 
@@ -166,7 +158,6 @@ async function spotlitNodeId(page: Page, spotlight: Locator): Promise<string> {
   return nodeId!
 }
 
-/** Waits until an element's position stops changing between frames. */
 async function settled(element: Locator) {
   let previous: number | null = null
 
@@ -183,7 +174,6 @@ async function settled(element: Locator) {
     .toBe(true)
 }
 
-/** Where the spotlight sits relative to the node it frames. */
 async function framing(node: Locator, spotlight: Locator) {
   let seen: { node: Position; offset: Position } | null = null
 
@@ -212,10 +202,6 @@ async function framing(node: Locator, spotlight: Locator) {
   return seen!
 }
 
-/**
- * The walk the review asked for: a fresh user reaches Getting Started, picks a
- * template, and the tour guides them through to a result.
- */
 test.describe(
   'First-run tour',
   {
@@ -244,12 +230,6 @@ test.describe(
       )
     })
 
-    /**
-     * The shared half of the walk: a fresh user reaches Getting Started, picks a
-     * pinned template, and the tour guides them to Run — where the funded and
-     * paywalled branches part. The run is queued under a known id, so whoever
-     * goes on to click Run can address it over the websocket.
-     */
     async function tourToRunStep(page: Page) {
       const screen = page.getByRole('dialog', { name: GETTING_STARTED_TITLE })
       const spotlight = page.getByTestId('coach-spotlight')
@@ -307,7 +287,6 @@ test.describe(
       return { spotlight, card, totalSteps }
     }
 
-    /** Clicks Run and waits for the Result step to admit the run is in flight. */
     async function runFromTourStep(
       page: Page,
       card: Locator,
@@ -333,7 +312,6 @@ test.describe(
     wstest(
       'guides a first-run user from a template to a finished result',
       async ({ comfyPage, getWebSocket }) => {
-        // A template load, three camera flights and a queued run do not fit the default budget.
         test.slow()
         const { page } = comfyPage
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
@@ -484,14 +462,6 @@ test.describe(
         await expect(page.getByTestId('coach-card')).toContainText('Step 1 of')
       })
 
-      /**
-       * The tour holds a node's layout ref for the whole tour, while the node's
-       * own component holds the same ref only while it is mounted. Whatever
-       * unmounts the node -- here a renderer toggle -- must not leave the
-       * spotlight watching a ref the store has stopped notifying, or the
-       * highlight sits on empty canvas while the user drags the node it is
-       * meant to be pointing at.
-       */
       test('keeps the spotlight on its node after the node remounts', async ({
         comfyPage,
         comfyMouse,
@@ -505,7 +475,6 @@ test.describe(
           comfyPage.vueNodes.getNodeLocator(nodeId)
         )
 
-        // A pan moves every node, so a second node tells a drag from a pan.
         const otherId = (
           await comfyPage.vueNodes.nodes.evaluateAll((nodes) =>
             nodes.map((node) => node.getAttribute('data-node-id') ?? '')
@@ -517,7 +486,6 @@ test.describe(
         ).toBeDefined()
         const other = comfyPage.vueNodes.getNodeLocator(otherId!)
 
-        // The node component unmounts and comes back; the tour never let go.
         await comfyPage.command.executeCommand('Experimental.ToggleVueNodes')
         await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
         await comfyPage.command.executeCommand('Experimental.ToggleVueNodes')

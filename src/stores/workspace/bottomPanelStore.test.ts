@@ -43,15 +43,12 @@ describe('useBottomPanelStore', () => {
 
     store.registerBottomPanelTab(tab)
 
-    // Panel should be hidden initially
     expect(store.activePanel).toBeNull()
 
-    // Toggle should show panel
     store.togglePanel('shortcuts')
     expect(store.activePanel).toBe('shortcuts')
     expect(store.bottomPanelVisible).toBe(true)
 
-    // Toggle again should hide panel
     store.togglePanel('shortcuts')
     expect(store.activePanel).toBeNull()
     expect(store.bottomPanelVisible).toBe(false)
@@ -79,12 +76,10 @@ describe('useBottomPanelStore', () => {
     store.registerBottomPanelTab(terminalTab)
     store.registerBottomPanelTab(shortcutsTab)
 
-    // Show terminal panel
     store.togglePanel('terminal')
     expect(store.activePanel).toBe('terminal')
     expect(store.activeBottomPanelTab?.id).toBe('terminal-tab')
 
-    // Switch to shortcuts panel
     store.togglePanel('shortcuts')
     expect(store.activePanel).toBe('shortcuts')
     expect(store.activeBottomPanelTab?.id).toBe('shortcuts-tab')
@@ -102,12 +97,10 @@ describe('useBottomPanelStore', () => {
 
     store.registerBottomPanelTab(tab)
 
-    // Toggle specific tab should show it
     store.toggleBottomPanelTab('specific-tab')
     expect(store.activePanel).toBe('shortcuts')
     expect(store.panels.shortcuts.activeTabId).toBe('specific-tab')
 
-    // Toggle same tab again should hide panel
     store.toggleBottomPanelTab('specific-tab')
     expect(store.activePanel).toBeNull()
   })

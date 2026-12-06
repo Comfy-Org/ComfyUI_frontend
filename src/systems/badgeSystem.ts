@@ -24,24 +24,17 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 import type { UUID } from '@/utils/uuid'
 
-/** The badge-relevant projection of a node's definition. */
 interface NodeDefBadgeSources {
   isCoreNode: boolean
   lifecycleText: string
   sourceText: string
 }
 
-/** How a node participates in credits pricing, decided by the gatherer. */
 type PricingBadgeSources =
   | { kind: 'none' }
   | { kind: 'api-node'; label: string }
   | { kind: 'subgraph'; apiNodeCount: number; singleLabel: string }
 
-/**
- * The domain state a node's badges are computed from. Plain data so
- * {@link computeBadges} stays pure — {@link nodeBadges}' computed
- * gathers these from the live stores.
- */
 export interface BadgeSources {
   nodeId: NodeId
   nodeDef: NodeDefBadgeSources | null
@@ -64,7 +57,6 @@ function badgeTextVisible(
   )
 }
 
-/** Projects a node's core and credits badge rows from their sources. */
 export function computeBadges(sources: BadgeSources): BadgeData[] {
   const { nodeId, nodeDef, badgeModes, colors, pricing } = sources
   const corePartsByPart: Record<CoreBadgePart, [NodeBadgeMode, string]> = {
@@ -120,11 +112,6 @@ function computeCreditsText(pricing: PricingBadgeSources): string {
 
 const CREDITS_BASE_BG_COLOR = '#8D6932'
 
-/**
- * Reads the pricing-relevant store state so the calling computed re-runs
- * when a price revision, priced widget value, or priced input connection
- * changes.
- */
 function touchPricingSources(graphId: UUID, node: LGraphNode): void {
   const pricing = useNodePricing()
   const nodeId = node.id
@@ -150,7 +137,6 @@ function touchPricingSources(graphId: UUID, node: LGraphNode): void {
   })
 }
 
-/** Promoted widget values on the wrapper override the inner node's own. */
 function collectPromotedOverrides(
   wrapper: SubgraphNode,
   innerNode: LGraphNode
@@ -233,16 +219,9 @@ function gatherSources(node: LGraphNode): BadgeSources {
 
 const badgeComputeds = new WeakMap<LGraphNode, ComputedRef<BadgeData[]>>()
 
-/**
- * A node's derived badge rows, memoized per node instance and recomputed
- * when a source changes. Entries die with their nodes; there is no
- * registration or teardown.
- */
 export function nodeBadges(node: LGraphNode): readonly BadgeData[] {
   let rows = badgeComputeds.get(node)
   if (!rows) {
-    // Instantiate source stores outside the computed: a store's first
-    // instantiation mutates pinia.state and would invalidate it.
     useSettingStore()
     useNodeDefStore()
     useThemeStore()
@@ -264,10 +243,6 @@ interface CreditsBadgeEntry {
 
 const creditsComputeds = new WeakMap<LGraph, ComputedRef<CreditsBadgeEntry[]>>()
 
-/**
- * The credits rows of every unique non-wrapper node under a root graph,
- * memoized per graph instance like {@link nodeBadges}.
- */
 export function graphCreditsBadges(
   rootGraph: LGraph
 ): readonly CreditsBadgeEntry[] {
@@ -286,7 +261,6 @@ export function graphCreditsBadges(
   return entries.value
 }
 
-/** Installs {@link nodeBadges} as the legacy canvas's badge row source. */
 export function installNodeBadges(): () => void {
   return registerBadgeRowsProvider(nodeBadges)
 }

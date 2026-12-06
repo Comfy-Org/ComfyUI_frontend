@@ -171,17 +171,15 @@ describe('searchTemplates', () => {
 
   it('matches a CJK term inside an unspaced CJK title', () => {
     const index = buildIndex([
-      buildTemplate({ name: 'zh_upscale', title: '图像放大' }), // "image upscale"
-      buildTemplate({ name: 'zh_video', title: '视频补帧' }) // "video interpolation"
+      buildTemplate({ name: 'zh_upscale', title: '图像放大' }),
+      buildTemplate({ name: 'zh_video', title: '视频补帧' })
     ])
-    // 放大 = "upscale"
     expect(searchTemplates(index, '放大')).toContain('zh_upscale')
     expect(searchTemplates(index, '放大')).not.toContain('zh_video')
   })
 
   it('matches a single CJK character that ends an unspaced run', () => {
     const index = buildIndex([buildTemplate({ name: 'zh', title: '图像放大' })])
-    // 大 is only the trailing half of the last bigram; the unigram reaches it.
     expect(searchTemplates(index, '大')).toContain('zh')
   })
 
@@ -303,8 +301,6 @@ describe('rankByRelevanceThenUsage', () => {
     ({ id, score, usage, searchRank }) as unknown as SearchResult
 
   it('produces a stable order for an intransitive cluster', () => {
-    // These scores and usages cycle under a pairwise relative-band compare
-    // (A>B, B>C, but A<C), which makes Array.sort input-order-dependent.
     const a = hit('a', 0.93, 100)
     const b = hit('b', 0.965, 50)
     const c = hit('c', 1.0, 1)

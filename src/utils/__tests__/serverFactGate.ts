@@ -15,11 +15,6 @@ interface ServerFactGate<T> {
 
 const FACT_VALUES = [true, false] as const
 
-/**
- * Orthogonality check for ADR-API-SERVER-FACTS-0042: a gate renders one
- * server fact. Every perturbation of a non-fact input must leave `read()`
- * unchanged for either fact value, and flipping the fact must change it.
- */
 export function describeServerFactGate<T>({
   name,
   fact,

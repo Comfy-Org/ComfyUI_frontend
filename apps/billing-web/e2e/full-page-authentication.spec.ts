@@ -1,8 +1,3 @@
-/**
- * Everything between Pay and a terminal on the full page: the two submit
- * phases, the 3DS challenge and its refusal, a reload while the bank is
- * still waiting, and a method that finishes paying on its own site.
- */
 import type { Page } from '@playwright/test'
 
 import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
@@ -50,7 +45,6 @@ const completeVerification = (page: Page) =>
 const cancelPayment = (page: Page) =>
   page.getByRole('button', { name: 'Cancel payment' })
 
-/** The operation as the mocked Cloud reports it; a spec moves it on. */
 function scriptOperation(cloud: MockCloud) {
   const state = { reply: challengeRequiredOperation(OPERATION, CLIENT_SECRET) }
   cloud.reply('GET', `/billing/ops/${OPERATION}`, () => ({
@@ -66,7 +60,6 @@ const processing = (): BillingOpStatusResponse => ({
   authentication_state: 'processing'
 })
 
-/** The bank asks for a challenge the server has not handed this page yet. */
 const awaitingChallenge = (): BillingOpStatusResponse => {
   const { payment_intent_client_secret: _, ...operation } =
     challengeRequiredOperation(OPERATION, CLIENT_SECRET)
@@ -79,14 +72,12 @@ function holdChallenge(page: Page) {
   })
 }
 
-/** Settles the held challenge the way Stripe would, with the intent's status. */
 function releaseChallenge(page: Page, intentStatus: string) {
   return page.evaluate(
     `window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: '${intentStatus}' } })`
   )
 }
 
-/** Empty until the first challenge, since the fake only loads with the card form. */
 const nextActionCalls = (page: Page): Promise<unknown> =>
   page.evaluate('window.__e2eFakeStripe?.nextActionCalls ?? []')
 
@@ -101,7 +92,6 @@ const cancelRequests = (cloud: MockCloud) =>
 const elementUnmounts = (page: Page): Promise<unknown> =>
   page.evaluate('window.__e2eFakeStripe.unmounts')
 
-/** The operation as the server reads it back once a cancel discarded it. */
 const canceledOperation = (): BillingOpStatusResponse => {
   const now = new Date().toISOString()
   return {
@@ -115,7 +105,6 @@ const canceledOperation = (): BillingOpStatusResponse => {
   }
 }
 
-/** Pay with a new card into Phase A, before Stripe's challenge window opens. */
 async function payIntoPhaseA(
   page: Page,
   signIn: (path: string) => Promise<void>,
@@ -648,7 +637,6 @@ test('786-16314: a payment the server will not cancel hides Cancel payment and s
   ).toBeHidden()
 })
 
-/** Answers the first cancel as still settling and the next as canceled. */
 function cancelSettlingOnce(
   cloud: MockCloud,
   moveOperation: (reply: BillingOpStatusResponse) => void

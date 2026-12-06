@@ -153,7 +153,6 @@ describe('reduceDeploymentPick', () => {
       goneDefaultDeploymentId: null,
       buildsVisible: true
     })
-    // A refused switch then returns to the newer listing, not the old one.
     expect(reduceDeploymentPick(landed, { type: 'switchFailed' })).toEqual({
       ...ready,
       pickedDeploymentId: null,
@@ -214,7 +213,6 @@ describe('reduceDeploymentPick', () => {
         { type: 'defaultChanged', defaultDeploymentId: null }
       )
     ).toEqual(ready)
-    // A refusal that landed meanwhile still hides it.
     const hidden: DeploymentPickState = { phase: 'hidden' }
     expect(
       reduceDeploymentPick(hidden, {

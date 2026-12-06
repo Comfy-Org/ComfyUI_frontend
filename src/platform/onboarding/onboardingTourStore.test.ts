@@ -93,7 +93,6 @@ beforeEach(() => {
 })
 
 describe('onboardingTourStore', () => {
-  // Removed in teardown even when a test throws before its own cleanup.
   const appendedTargets: HTMLElement[] = []
   const restoreOnEnter: (() => void)[] = []
 
@@ -106,7 +105,6 @@ describe('onboardingTourStore', () => {
     setViewport({ width: 1024, height: 768 })
   })
 
-  /** Register one laid-out element for a coach id, so its step resolves at once. */
   function mountTarget(id: CoachId): HTMLElement {
     const el = document.createElement('div')
     el.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
@@ -220,7 +218,6 @@ describe('onboardingTourStore', () => {
     store.skip()
     expect(seenTours()).toContain('appMode')
 
-    // A deliberate dismissal reports the user as the skip reason.
     const skipped = trackOnboardingTour.mock.calls.find(
       ([stage]) => stage === 'skipped'
     )
@@ -258,7 +255,6 @@ describe('onboardingTourStore', () => {
       store.replayTour('appMode')
       await vi.advanceTimersByTimeAsync(0)
       store.next()
-      // The deferred target (inputs list) is never registered; exhaust the wait.
       await vi.advanceTimersByTimeAsync(8000)
 
       expect(
@@ -295,7 +291,6 @@ describe('onboardingTourStore', () => {
       store.replayTour('appMode')
       await nextTick()
 
-      // Capped so a stuck tour fails instead of hanging.
       for (let i = 0; i < 12 && !seenTours().includes('appMode'); i++) {
         store.next()
         await nextTick()
@@ -346,12 +341,9 @@ describe('onboardingTourStore', () => {
     await vi.advanceTimersByTimeAsync(0)
     store.next()
     expect(store.waitingForTarget).toBe(true)
-    // The deferred target (inputs list) is never registered; exhaust the wait.
     await vi.advanceTimersByTimeAsync(8000)
     expect(seenTours()).not.toContain('appMode')
 
-    // The skipped event reports the timed-out step, not the prior landing,
-    // and attributes the skip to the timeout rather than the user.
     const skipped = trackOnboardingTour.mock.calls.find(
       ([stage]) => stage === 'skipped'
     )
@@ -468,7 +460,6 @@ describe('onboardingTourStore', () => {
     store.replayTour('appMode')
     await nextTick()
 
-    // Capped so a stuck tour fails instead of hanging.
     for (let i = 0; i < 12 && !seenTours().includes('appMode'); i++) {
       store.next()
       await nextTick()
@@ -491,12 +482,10 @@ describe('onboardingTourStore', () => {
     await nextTick()
 
     expect(store.countedStepsTotal).toBe(4)
-    // Advance landing -> inputs -> run -> outputs, then onto the assets step.
     for (let i = 0; i < 4; i++) {
       store.next()
       await nextTick()
     }
-    // The assets step defers on its panel; the tab auto-opens while it waits.
     expect(store.waitingForTarget).toBe(true)
     expect(useSidebarTabStore().activeSidebarTabId).toBe('assets')
 
@@ -566,7 +555,6 @@ describe('onboardingTourStore', () => {
     store.replayTour('appMode')
     await nextTick()
 
-    // The landing's `primary` entry overrides only the primary label.
     expect(store.step?.kind).toBe('landing')
     expect(store.primaryLabel).toBe('Start tutorial')
     expect(store.skipLabel).toBe('Skip')
@@ -592,7 +580,6 @@ describe('onboardingTourStore', () => {
     store.replayTour('appMode')
     await nextTick()
 
-    // The landing isn't numbered, so the four spotlight steps carry the count.
     const started = trackOnboardingTour.mock.calls.find(
       ([stage]) => stage === 'started'
     )

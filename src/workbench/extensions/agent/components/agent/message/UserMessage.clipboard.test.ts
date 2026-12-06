@@ -27,7 +27,6 @@ vi.mock(import('./ReplyAssetGroup.vue'), () => ({
 
 setupInlinePromptEditorDom()
 
-// jsdom lacks ClipboardItem; user-event provides the clipboard itself.
 class TestClipboardItem {
   constructor(
     private readonly data: Record<

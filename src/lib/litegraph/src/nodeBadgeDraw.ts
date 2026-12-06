@@ -71,10 +71,6 @@ type BadgeRowsProvider = typeof badgeRows
 let rowsProvider: BadgeRowsProvider | undefined
 let rowsProviderRegistration: symbol | undefined
 
-/**
- * Installs the app-layer badge derivation. A seam so litegraph never
- * imports the derivation's store/pricing dependency graph.
- */
 export function registerBadgeRowsProvider(
   provider: BadgeRowsProvider
 ): () => void {
@@ -99,11 +95,6 @@ const drawCache = new WeakMap<
   { rows: readonly BadgeData[]; badges: LGraphBadge[] }
 >()
 
-/**
- * The legacy canvas draw objects for a node's badge rows. The store
- * replaces a node's rows array wholesale per write, so array identity
- * doubles as the rebuild key.
- */
 export function badgeDrawObjects(
   node: LGraphNode,
   rows: readonly BadgeData[]

@@ -6,8 +6,6 @@ import { coachmarkElements } from './coachmarkRegistry'
 import type { CoachId } from './onboardingTours'
 import { vCoachmark } from './vCoachmark'
 
-// Mounts a host element carrying `v-coachmark`, so the directive runs through
-// Vue's real mount/update/unmount lifecycle rather than hand-called hooks.
 function mountHost(initial: CoachId | null) {
   const coachId = ref<CoachId | null>(initial)
   const rev = ref(0)
@@ -21,8 +19,6 @@ function mountHost(initial: CoachId | null) {
   return {
     ...render(Host),
     coachId,
-    // Forces a re-render without touching the bound id, to exercise the
-    // no-op-update guard.
     rerender: () => {
       rev.value++
       return nextTick()

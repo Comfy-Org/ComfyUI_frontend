@@ -19,11 +19,6 @@ function credentialValue(header: AuthHeader): string {
 
 let lastAgentCredential: string | null = null
 
-/**
- * The most recent credential a local (non-cloud) agent request actually
- * attached, kept so an account switch can snapshot the outgoing account's
- * value before anything else overwrites it. See `agentOwnerHandoff.ts`.
- */
 export function peekLastAgentCredential(): string | null {
   return lastAgentCredential
 }
@@ -47,7 +42,6 @@ async function agentAuthHeader(): Promise<AuthHeader | null> {
   }
 }
 
-/** Returns the credential for Agent-owned Global Settings rows. */
 export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
   try {
     if (isCloud) return await useAuthStore().getWorkspaceAuthHeader()
@@ -57,7 +51,6 @@ export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
   }
 }
 
-/** Which credential source Agent-owned Global Settings rows read from now. */
 export type AgentCredentialRail =
   | 'desktop_host'
   | 'web_session'
@@ -65,10 +58,6 @@ export type AgentCredentialRail =
   | 'workspace_token'
   | 'signed_out'
 
-/**
- * Names the source `agentSettingsAuthHeader` asks, so a missing credential can
- * be reported with the rail that produced nothing.
- */
 export function agentSettingsCredentialRail(): AgentCredentialRail {
   if (isDesktopHostSignedIn()) return 'desktop_host'
   if (isCloud) return 'workspace_token'

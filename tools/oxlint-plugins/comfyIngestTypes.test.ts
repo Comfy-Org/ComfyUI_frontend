@@ -3,14 +3,9 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-// Run Oxlint's Node entrypoint directly; the .bin shim is a .cmd file on Windows
-// and cannot be spawned as a bare executable.
 const oxlintEntry = path.resolve('node_modules/oxlint/bin/oxlint')
 const repoConfig = path.resolve('.oxlintrc.json')
 
-// Probes are written into the trees `pnpm lint` actually lints and are checked
-// through the repo's own .oxlintrc.json, so a scoping or severity regression
-// fails here rather than passing against a bespoke config nothing else uses.
 const PROBE_DIR = '__ingest_type_probes__'
 const tsProbeDir = path.resolve('src', PROBE_DIR)
 const vueProbeDir = path.resolve('src/platform', PROBE_DIR)
@@ -31,8 +26,6 @@ interface OxlintDiagnostic {
 
 const RULE_CODE = 'comfy(no-duplicate-ingest-type)'
 
-// `--format` is pinned: Oxlint picks its renderer from the environment, using a
-// compact one-line format when it detects an agent CLI and a graphical one in CI.
 function lint(targets: string[]): Finding[] {
   let stdout: string
   let failure: string | undefined
@@ -43,7 +36,6 @@ function lint(targets: string[]): Finding[] {
       { cwd: path.resolve('.'), encoding: 'utf8' }
     )
   } catch (err) {
-    // Non-zero exit is expected: the rule reports at error severity.
     const failed = err as {
       stdout?: string
       stderr?: string
@@ -61,8 +53,6 @@ function lint(targets: string[]): Finding[] {
   } catch {
     diagnostics = undefined
   }
-  // An unreadable report must fail loudly. Yielding zero findings instead would
-  // turn every "reports ..." case below into a silent pass of the negatives.
   if (diagnostics === undefined) {
     throw new Error(
       `Could not read Oxlint's JSON report (${failure ?? 'exit 0'}). stdout: ${stdout.slice(0, 400)}`
@@ -303,9 +293,6 @@ describe('comfy/no-duplicate-ingest-type', () => {
     expect(reported('Probe.vue')).toContain('Plan')
   })
 
-  // browser_tests carries its own overrides block with its own jsPlugins list.
-  // Root jsPlugins merge into it rather than being replaced, and fixtures are a
-  // likely home for hand-built payloads, so pin that the rule reaches them.
   it('covers browser_tests fixtures, which have their own overrides block', () => {
     expect(reported(path.join(PROBE_DIR, 'probe.ts'))).toContain('Plan')
   })

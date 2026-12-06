@@ -78,12 +78,6 @@ export const hydratePreservedQuery = (namespace: string) => {
   }
 }
 
-/**
- * By default each capture replaces the namespace stash with the values present
- * in the given query. With `merge`, values are merged into the existing stash
- * and a key supplied with an empty value clears its stashed entry — for
- * namespaces where the stash, not the URL, is the surviving carrier.
- */
 export const capturePreservedQuery = (
   namespace: string,
   query: LocationQuery,

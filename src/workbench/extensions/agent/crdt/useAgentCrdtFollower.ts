@@ -153,17 +153,6 @@ interface SubscribeRefusalOutcome {
   code?: string
 }
 
-// PM-1604 / BE-11437: a subscribe refusal carries a `code` that is either
-// retryable (the lifecycle keeps retrying on its own) or one of
-// `PERMANENT_SUBSCRIBE_REFUSAL_CODES`, which the lifecycle won't recover
-// from by itself — surface those to the person via `onSyncError`, except
-// `unsupported`, which the lifecycle already declines to notify (a
-// deployment with the doc surface off shouldn't toast every user). The
-// caller notifies only after its own held-ops cleanup, matching
-// `onDocReset`'s cleanup-before-notify order, so a throw from consumer code
-// reaching into the toast store can't strand an in-flight op batch. `code`
-// rides along so the presentation layer can pick accurate copy instead of
-// collapsing every permanent code to the same message.
 function handleSubscribeRefusal(
   detail: { code?: unknown; message?: unknown } | null,
   lifecycle: AgentCrdtDocLifecycle
@@ -243,19 +232,6 @@ interface AgentCrdtFollowerEvents {
     workflowId: string
     lineageSeq: number
   }) => void
-  /**
-   * PM-1604 / BE-11437: the doc-host classified a resync refusal as
-   * permanent (one of `PERMANENT_SUBSCRIBE_REFUSAL_CODES`) — the lifecycle
-   * has already stopped retrying it, so this is the one chance to tell the
-   * person their canvas is out of sync instead of leaving them to notice a
-   * channel that silently stopped updating. Not fired for `unsupported`
-   * (the doc surface is off for this deployment; every user hits it, so it
-   * latches silently) or for a refusal that repeats on reconnect for a
-   * workflow already notified. `code` is the doc-host's permanent refusal
-   * code (e.g. `schema_version_mismatch`, `catalog_mismatch`) so the
-   * presentation layer can choose accurate localized copy instead of a
-   * single message for every permanent reason.
-   */
   onSyncError?: (message?: string, code?: string) => void
 }
 
@@ -283,10 +259,6 @@ function notifyLineageConfirmed(
   })
 }
 
-// Nothing is re-thrown: an error escaping onBeforeUnmount reaches Vue's
-// logError, which re-throws in dev/test builds (this app registers no
-// app.config.errorHandler) and aborts the rest of unmountComponent - leaving
-// this composable's watch alive to rebind against destroyed objects.
 function runFollowerTeardown(cleanups: readonly (() => void)[]): void {
   for (const cleanup of cleanups) {
     try {
@@ -309,14 +281,8 @@ export interface AgentCrdtFollowerOptions {
   transport: AgentDocFrameTransport
   diagnosticsEnabled?: () => boolean
   userId?: () => string | null
-  /** Whether the current authenticated actor may mint and send operations. */
   identityReady?: () => boolean
   isTargetActive?: Ref<boolean>
-  /**
-   * Live graph the document is applied to. Reactive reads inside the getter
-   * are tracked, so a `null` → graph flip syncs the graph from the document
-   * without waiting for the next remote frame.
-   */
   getGraph?: () => LGraph | null
   events?: AgentCrdtFollowerEvents
   applierDeps?: AgentCrdtApplierDeps
@@ -496,9 +462,6 @@ function trackDocumentEdgeAfterSessionCreationReturns(
   })
 }
 
-/**
- * Hold the follower session for the page. Never release it on panel teardown.
- */
 export function retainAgentFollowerSessionsForPage(
   transport: AgentDocFrameTransport
 ): void {
@@ -513,7 +476,6 @@ export function retainAgentFollowerSessionsForPage(
   })
 }
 
-/** Drop every page claim and dispose the sessions. Page teardown and tests. */
 export function destroyAgentFollowerSessions(): void {
   for (const owner of liveOwners) {
     owner.pageLease = null
@@ -537,7 +499,6 @@ export function retainedAgentFollowerSessionRef(
   return ownerFor(transport).pageSession
 }
 
-/** Document ids a follower session is currently held for, across owners. */
 export function heldAgentFollowerDocumentIds(): readonly string[] {
   return [...liveOwners].flatMap((owner) => [
     ...owner.registry.heldDocumentIds()
@@ -717,9 +678,6 @@ function startAgentCrdtFollower(
   )
   const tabId = createUuidv4()
   const ownActor = (): string => `human:${userId() ?? 'anonymous'}:${tabId}`
-  // Doc node ids whose human delete the host has applied but whose effect
-  // frame has not yet removed them from the doc. Kept pending for the
-  // reconcile so the result-to-effect window cannot resurrect them.
   const confirmedDeletes = new Set<string>()
   const rejectedOpNotifier = createRejectedOpNotifier()
   const sentAddsByDoc = new WeakMap<typeof bridge.follower.doc, Set<string>>()
@@ -1150,13 +1108,6 @@ function startAgentCrdtFollower(
   }
   const isCurrentWorkflow = (workflowId: unknown): workflowId is string =>
     isTargetActive.value && workflowId === subscribedWorkflowId.value
-  /**
-   * The host echoes this tab's own ops back as a `doc_update`. The graph
-   * already holds that edit (the intent was minted from it), so the frame is
-   * merged into the doc and never re-applied. Catch-up frames are exempt:
-   * they can carry this actor as the last writer while replaying state the
-   * graph has not seen.
-   */
   const isOwnEcho = (update: ClassifiedDocUpdate): boolean =>
     !update.catchUp && update.actor === ownActor()
   const applyFrame = (update: ClassifiedDocUpdate): FrameOutcome => {
@@ -1411,11 +1362,6 @@ function startAgentCrdtFollower(
     )
   }
   const onFollowerReplaced: EventListener = (event) => {
-    // Gate on this composable's own INTENT, not the bridge's send REALITY
-    // (`bridge.subscribedWorkflowId`): a doc replacement while the socket is
-    // down leaves reality null, but the adapter must still be rebound to the
-    // new doc — otherwise it keeps observing the destroyed one and goes deaf
-    // when the socket recovers and updates land in the replacement.
     if (!(event instanceof CustomEvent)) return
     const detail = event.detail as { workflowId?: unknown } | null
     const workflowId = detail?.workflowId
@@ -1523,16 +1469,7 @@ function startAgentCrdtFollower(
   bridge.addEventListener('doc_reseed_result', onReseedResult)
   const stopTransportStatus = transport.onSocketStatus(onSocketStatus)
 
-  // FE-1902 (poc-3): distinguish the mount-time null (in-memory doc id died
-  // with the previous mount — rebind from sessionStorage) from a later null
-  // (a REAL detach, e.g. new chat — drop the persisted id too).
   let initialBind = true
-  // Readiness only. The other ordering -- graph ready first, target activated
-  // second -- cannot be caught here: `getGraph` does not change when activity
-  // flips, and even if this watcher also took `isTargetActive` as a source it
-  // was created before the binding watcher below, so it would run first and
-  // still see no subscribed workflow. Activation therefore applies what was
-  // collected at the bind site instead, once the binding actually exists.
   watch(getGraph, (graph) => {
     const bound = subscribedWorkflowId.value
     if (graph && bound !== null && isTargetActive.value) {
@@ -1657,8 +1594,6 @@ function startAgentCrdtFollower(
   )
 
   onScopeDispose(() => {
-    // Teardown must be total. Anything that survives would apply every later
-    // update twice after a remount.
     runFollowerTeardown([
       () => lifecycle.destroy(),
       () => waitingEdits.destroy(),

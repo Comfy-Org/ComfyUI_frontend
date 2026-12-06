@@ -80,8 +80,6 @@ describe('post-slack-coverage-report.sh', () => {
     })
   })
 
-  // A repository variable cannot be set from a PR, so an unset one has to keep
-  // reports flowing to the old channel rather than fail the run.
   it('falls back to the deprecated channel and says so', () => {
     using fixture = slackFixture()
 
@@ -94,9 +92,6 @@ describe('post-slack-coverage-report.sh', () => {
     )
   })
 
-  // Every row is an HTTP 200 that did not deliver anything. Reading the status
-  // code alone would call each of them a success and let the caller advance the
-  // E2E baseline past a report nobody saw.
   it.for<[response: string, reported: string]>([
     ['{"ok":false,"error":"channel_not_found"}', 'channel_not_found'],
     ['{"ok":false,"error":"not_in_channel"}', 'not_in_channel'],

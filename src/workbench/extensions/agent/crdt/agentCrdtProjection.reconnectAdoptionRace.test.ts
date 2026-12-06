@@ -12,18 +12,6 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 
-/**
- * A hand-wired link on an autogrow node's spare slot must survive the CRDT
- * follower applying that same connect — the exact op the mint port sends
- * when the user wires the slot by hand — and a later same-session
- * `loadGraphData()` reload while the follower stays bound to the same doc.
- *
- * Regression for the gap `agentAutogrowHandWiredLinkSurvivesSend.spec.ts`
- * left as a follow-up: the echo of the hand-wire displaces the slot's local,
- * optimistic link with the doc-confirmed one, and that displacement used to
- * leave the slot reading back disconnected.
- */
-
 const GROUP = 'model.images'
 const WORKFLOW_ID = 'wf-a'
 
@@ -36,7 +24,6 @@ class TestSource extends LGraphNode {
   }
 }
 
-/** Mirrors the real GPT Image node's `model.images.image_N` autogrow group. */
 class TestAutogrowSink extends LGraphNode {
   static override title = 'Test Autogrow Sink'
   constructor() {
@@ -73,7 +60,6 @@ function createRegisteredNode(type: string): LGraphNode {
   return node
 }
 
-/** Autogrow input slots on the sink, in array order, with link origins. */
 function readSinkSlots(graph: LGraph, sinkId: NodeId) {
   const sink = graph.getNodeById(sinkId)
   if (!sink) return null
@@ -83,9 +69,6 @@ function readSinkSlots(graph: LGraph, sinkId: NodeId) {
   }))
 }
 
-/** Forces `app.configuringGraph`, as `LGraph.prototype.configure` does for
- * the duration of every real `configure()` call once `app.setup()` has
- * installed its wrapper — never installed in this unit test's isolation. */
 function withConfiguringGraph<T>(fn: () => T): T {
   Object.defineProperty(app, 'configuringGraph', {
     get: () => true,
@@ -116,10 +99,6 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
     graph.add(sourceHand)
     sourceHand.pos = [0, 200]
 
-    // The doc's starting graph: one source wired into the autogrow node's
-    // first slot (an earlier agent turn), the hand-wire source present but
-    // unconnected so the later `connect` op can reference it without an
-    // `add_node` round trip.
     const host = mint(
       {
         nodes: [
@@ -161,8 +140,6 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
         })
       ).toMatchObject({ applied: true })
     }
-    /** The host applies real ops and the follower applies the echo, as
-     * `AgentFollowerHostSocket` does in the Playwright fixture. */
     const hostApplies = (ops: object[]): void => {
       const before = Y.encodeStateVector(host)
       const opId = `op-${++seq}`
@@ -190,9 +167,6 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
       ).toMatchObject({ applied: true })
     }
 
-    // First agent turn: materializing the seeded connect grows the group's
-    // free spare slot (`the autogrow group offers a free slot after the
-    // first connect`, mirroring `agentAutogrowHandWiredLinkFixture.ts`).
     deliver()
     expect(readSinkSlots(graph, sink.id)).toEqual([
       { name: GROUP, origin: null },
@@ -200,10 +174,6 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
       { name: `${GROUP}.image_2`, origin: null }
     ])
 
-    // The user hand-wires the free slot directly on the live canvas — the
-    // same runtime path a UI drag-connect takes — and, as the real mint
-    // port does for every connect regardless of how it was made, that
-    // connect is also sent to, and accepted by, the host doc.
     const freeIndex = sink.inputs.findIndex(
       (input, index) =>
         input.name.startsWith(`${GROUP}.`) && !sink.isInputConnected(index)
@@ -222,9 +192,6 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
       }
     ])
 
-    // The point of the fix: the mint port's own echo of the hand-wire —
-    // which displaces the slot's local, optimistic link with the doc's
-    // confirmed one — must not leave the slot reading back disconnected.
     const afterHandWire = readSinkSlots(graph, sink.id)
     expect(afterHandWire).toEqual([
       { name: GROUP, origin: null },
@@ -233,9 +200,6 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
       { name: `${GROUP}.image_3`, origin: null }
     ])
 
-    // A same-session reload (`window.app.loadGraphData()`) while the
-    // follower stays subscribed/live rebuilds the graph from its own
-    // serialization; no follower pass runs over it afterwards.
     const serialized = structuredClone(graph.serialize())
     withConfiguringGraph(() => graph.configure(serialized))
 

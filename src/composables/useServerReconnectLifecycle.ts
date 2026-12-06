@@ -6,7 +6,6 @@ import { useReconnectQueueRefresh } from '@/platform/queue/runtime/useReconnectQ
 import { api } from '@/scripts/api'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-/** Runs every app behaviour for a ComfyUI `/ws` disconnect and reconnect until the calling scope is disposed. */
 export function useServerReconnectLifecycle(): void {
   const { onReconnecting, onReconnected, onRevokedSocketEnded } =
     useReconnectingNotification()
