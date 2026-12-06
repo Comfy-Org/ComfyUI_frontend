@@ -15,6 +15,7 @@ const mockRenderer = vi.hoisted(() => ({
   clearPreview: vi.fn(),
   compositeStroke: vi.fn(),
   destroy: vi.fn(),
+  prepareReadback: vi.fn(),
   prepareStroke: vi.fn(),
   renderStrokeToAccumulator: vi.fn()
 }))
@@ -312,10 +313,19 @@ type MaskTextureWrite = {
 }
 
 async function uploadInitialMask(alpha: number): Promise<{
+  finishReadback: () => void
   maskPixels: Uint8ClampedArray
   maskTexture: object
+  resources: ReturnType<typeof setup>
   writes: MaskTextureWrite[]
 }> {
+  vi.stubGlobal('GPUBufferUsage', {
+    COPY_DST: 0x0008,
+    COPY_SRC: 0x0004,
+    MAP_READ: 0x0001,
+    STORAGE: 0x0080
+  })
+  vi.stubGlobal('GPUMapMode', { READ: 0x0001 })
   vi.stubGlobal('GPUTextureUsage', {
     COPY_DST: 0x0002,
     COPY_SRC: 0x0001,
@@ -339,12 +349,27 @@ async function uploadInitialMask(alpha: number): Promise<{
   const writes: MaskTextureWrite[] = []
   const maskTexture = { createView: vi.fn(), destroy: vi.fn() }
   const rgbTexture = { createView: vi.fn(), destroy: vi.fn() }
+  let finishReadback = () => {}
+  const readbackFinished = new Promise<void>((resolve) => {
+    finishReadback = resolve
+  })
   const device = {
+    createBuffer: vi.fn(() => ({
+      destroy: vi.fn(),
+      getMappedRange: vi.fn(() => filledMaskPixels(0, 0, 0, 255).buffer),
+      mapAsync: vi.fn(() => readbackFinished),
+      unmap: vi.fn()
+    })),
+    createCommandEncoder: vi.fn(() => ({
+      copyBufferToBuffer: vi.fn(),
+      finish: vi.fn()
+    })),
     createTexture: vi
       .fn()
       .mockReturnValueOnce(maskTexture)
       .mockReturnValueOnce(rgbTexture),
     queue: {
+      submit: vi.fn(),
       writeTexture: vi.fn(
         (destination: { texture: object }, data: BufferSource) => {
           writes.push({
@@ -381,7 +406,7 @@ async function uploadInitialMask(alpha: number): Promise<{
 
   const resources = setup()
   await resources.initGPUResources()
-  return { maskPixels, maskTexture, writes }
+  return { finishReadback, maskPixels, maskTexture, resources, writes }
 }
 
 function maskUploads(
@@ -438,5 +463,28 @@ describe('mask blend GPU texture', () => {
     expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(
       Array.from(maskPixels)
     )
+  })
+
+  it('defers the recolour upload until a pending GPU readback finishes', async () => {
+    const { finishReadback, maskPixels, maskTexture, resources, writes } =
+      await uploadInitialMask(255)
+    const uploadsBefore = maskUploads(writes, maskTexture).length
+
+    const readback = resources.copyGpuToCanvas()
+    mockStore.maskBlendMode = MaskBlendMode.White
+    await useCanvasManager().updateMaskColor()
+    await nextTick()
+
+    expect(maskUploads(writes, maskTexture)).toHaveLength(uploadsBefore)
+
+    finishReadback()
+    const { maskData } = await readback
+
+    const white = repeatedChannels(255, 255, 255, 255)
+    const uploaded = maskUploads(writes, maskTexture)
+    expect(uploaded).toHaveLength(uploadsBefore + 1)
+    expect(Array.from(maskData.data)).toEqual(white)
+    expect(Array.from(maskPixels)).toEqual(white)
+    expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(white)
   })
 })
