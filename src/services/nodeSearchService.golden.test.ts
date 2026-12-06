@@ -41,14 +41,16 @@ const GOLDEN_QUERIES: { query: string; top: string[] }[] = [
   { query: 'resize', top: ['ResizeImageMaskNode', 'ResizeAndPadImage'] }
 ]
 
-const KNOWN_GAPS: { query: string; top: string[] }[] = [
+const KNOWN_GAPS: { query: string; above: string; below: string }[] = [
   {
     query: 'gpt image',
-    top: ['OpenAIGPTImageNodeV3', 'OpenAIGPTImageNodeV2']
+    above: 'OpenAIGPTImageNodeV3',
+    below: 'OpenAIGPTImageNodeV2'
   },
   {
     query: 'openai gpt image',
-    top: ['OpenAIGPTImageNodeV3', 'OpenAIGPTImageNodeV2']
+    above: 'OpenAIGPTImageNodeV3',
+    below: 'OpenAIGPTImageNodeV2'
   }
 ]
 
@@ -85,14 +87,25 @@ describe('node search golden queries', () => {
     expect(results.slice(0, top.length)).toEqual(top)
   })
 
-  it.fails.for(KNOWN_GAPS)(
-    'known gap: ranks "$query" as expected',
-    ({ query, top }) => {
+  it.for(KNOWN_GAPS)(
+    'finds both nodes of known gap "$query"',
+    ({ query, above, below }) => {
       const results = createService()
         .searchNode(query)
         .map((node) => node.name)
 
-      expect(results.slice(0, top.length)).toEqual(top)
+      expect(results).toEqual(expect.arrayContaining([above, below]))
+    }
+  )
+
+  it.fails.for(KNOWN_GAPS)(
+    'known gap: ranks $above above $below for "$query"',
+    ({ query, above, below }) => {
+      const results = createService()
+        .searchNode(query)
+        .map((node) => node.name)
+
+      expect(results.indexOf(above)).toBeLessThan(results.indexOf(below))
     }
   )
 })
