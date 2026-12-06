@@ -26,6 +26,19 @@ function shownSplash(): HTMLElement | null {
   return document.getElementById('splash-loader')
 }
 
+function addApp(): HTMLElement {
+  const app = document.createElement('div')
+  app.id = 'vue-app'
+  document.body.append(app)
+  return app
+}
+
+function preferReducedMotion() {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({
+    matches: true
+  } as MediaQueryList)
+}
+
 beforeEach(() => {
   releaseSplash()
 })
@@ -46,15 +59,50 @@ describe('the loading logo held for the landing', () => {
     }
   )
 
-  it('removes the logo and the hold on release after a hold', () => {
+  it('fades the logo out over the app and then removes it on release after a hold', () => {
+    const splash = addSplash()
+    const app = addApp()
+    vi.mocked(isSignedOutPreview).mockReturnValue(true)
+    holdSplashForLanding()
+
+    releaseSplash()
+
+    expect(splashHeldForLanding()).toBe(false)
+    expect(splash.classList.contains('splash-leaving')).toBe(true)
+    expect(app.classList.contains('app-reveal')).toBe(true)
+
+    vi.advanceTimersByTime(200)
+
+    expect(shownSplash()).toBeNull()
+    expect(app.classList.contains('app-reveal')).toBe(false)
+  })
+
+  it('removes the logo at once with no fade when the visitor asks for less motion', () => {
+    preferReducedMotion()
     addSplash()
+    const app = addApp()
     vi.mocked(isSignedOutPreview).mockReturnValue(true)
     holdSplashForLanding()
 
     releaseSplash()
 
     expect(shownSplash()).toBeNull()
-    expect(splashHeldForLanding()).toBe(false)
+    expect(app.classList.contains('app-reveal')).toBe(false)
+  })
+
+  it('keeps the logo up when the hold is asked for again while it fades out', () => {
+    const splash = addSplash()
+    const app = addApp()
+    vi.mocked(isSignedOutPreview).mockReturnValue(true)
+    holdSplashForLanding()
+    releaseSplash()
+
+    holdSplashForLanding()
+    vi.advanceTimersByTime(200)
+
+    expect(shownSplash()).toBe(splash)
+    expect(splash.classList.contains('splash-leaving')).toBe(false)
+    expect(app.classList.contains('app-reveal')).toBe(false)
   })
 
   it('leaves the logo in place on release when this boot did not hold it', () => {
@@ -71,12 +119,15 @@ describe('the loading logo held for the landing', () => {
     vi.mocked(isSignedOutPreview).mockReturnValue(true)
     holdSplashForLanding()
     releaseSplash()
+    vi.advanceTimersByTime(200)
+    expect(shownSplash()).toBeNull()
     vi.mocked(isSignedOutPreview).mockReturnValue(false)
     vi.mocked(guestReturnPending).mockReturnValue(true)
 
     expect(holdSplashForLanding()).toBe(true)
 
     expect(shownSplash()).toBe(splash)
+    expect(splash.classList.contains('splash-leaving')).toBe(false)
   })
 
   it('takes the logo down on its own when the landing never says it settled', () => {
@@ -88,8 +139,9 @@ describe('the loading logo held for the landing', () => {
     expect(shownSplash()).not.toBeNull()
 
     vi.advanceTimersByTime(1_000)
-    expect(shownSplash()).toBeNull()
     expect(splashHeldForLanding()).toBe(false)
+    vi.advanceTimersByTime(200)
+    expect(shownSplash()).toBeNull()
   })
 
   it('keeps the first time limit when the hold is asked for again', () => {
@@ -99,7 +151,7 @@ describe('the loading logo held for the landing', () => {
     vi.advanceTimersByTime(7_000)
 
     expect(holdSplashForLanding()).toBe(true)
-    vi.advanceTimersByTime(1_000)
+    vi.advanceTimersByTime(1_200)
 
     expect(shownSplash()).toBeNull()
   })
