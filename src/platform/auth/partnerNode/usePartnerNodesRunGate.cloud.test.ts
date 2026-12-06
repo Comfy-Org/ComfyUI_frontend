@@ -15,7 +15,7 @@ vi.mock(import('@/composables/node/usePartnerNodesInGraph'), () => ({
   scanPartnerNodesInGraph: () => scanPartnerNodes()
 }))
 
-describe('usePartnerNodesRunGate on cloud', () => {
+describe('usePartnerNodesRunGate on cloud, where CloudRunButtonWrapper gates instead', () => {
   it('stays inert and never scans the graph', () => {
     const scope = effectScope()
     const { gate, partnerNodes } = scope.run(() => usePartnerNodesRunGate())!

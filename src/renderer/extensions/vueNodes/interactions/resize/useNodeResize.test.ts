@@ -209,7 +209,7 @@ describe('useNodeResize', () => {
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
       expect(payload.size.height).toBe(150)
-      expect(payload.position!.y).toBe(450)
+      expect(payload.position!.y).toBe(200 + 400 - 150)
     })
   })
 
@@ -258,7 +258,7 @@ describe('useNodeResize', () => {
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
       expect(payload.size.height).toBe(150)
-      expect(payload.position!.y).toBe(450)
+      expect(payload.position!.y).toBe(200 + 400 - 150)
     })
   })
 
@@ -315,7 +315,10 @@ describe('useNodeResize', () => {
 
       simulateMove(0, -300)
       const secondPayload = cb.mock.calls.at(-1)![0]
-      expect(secondPayload.size.height).toBe(280)
+      expect(
+        secondPayload.size.height,
+        'a later move clamps to the re-measured minimum, not the one captured at drag start'
+      ).toBe(280)
     })
 
     it('also re-measures for N corners and updates the y-position clamp', async () => {
@@ -331,14 +334,14 @@ describe('useNodeResize', () => {
       simulateMove(0, 500)
       const firstPayload = cb.mock.calls.at(-1)![0]
       expect(firstPayload.size.height).toBe(150)
-      expect(firstPayload.position!.y).toBe(450)
+      expect(firstPayload.position!.y).toBe(200 + 400 - 150)
 
       currentMinHeight = 220
 
       simulateMove(0, 500)
       const secondPayload = cb.mock.calls.at(-1)![0]
       expect(secondPayload.size.height).toBe(220)
-      expect(secondPayload.position!.y).toBe(380)
+      expect(secondPayload.position!.y).toBe(200 + 400 - 220)
     })
 
     it('stops responding to pointermove after pointerup', async () => {
@@ -435,6 +438,9 @@ describe('useNodeResize', () => {
     })
 
     it('measures with the candidate width applied (responsive breakpoint frame)', async () => {
+      const breakpointWidth = 350
+      const narrowContentHeight = 280
+      const wideContentHeight = 150
       const breakpointAwareElement = (() => {
         const element = document.createElement('div')
         element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
@@ -443,7 +449,10 @@ describe('useNodeResize', () => {
           if (nodeHeight === '0px') {
             const widthVar = element.style.getPropertyValue('--node-width')
             const probedWidth = parseFloat(widthVar) || 300
-            const minH = probedWidth < 350 ? 280 : 150
+            const minH =
+              probedWidth < breakpointWidth
+                ? narrowContentHeight
+                : wideContentHeight
             return { width: probedWidth, height: minH } as DOMRect
           }
           return { width: 300, height: 400 } as DOMRect
@@ -459,7 +468,10 @@ describe('useNodeResize', () => {
 
       simulateMove(-60, -300)
       const payload = cb.mock.calls.at(-1)![0]
-      expect(payload.size.height).toBe(280)
+      expect(
+        payload.size.height,
+        'the probe measures at the candidate width 340, below the breakpoint, not the applied 400'
+      ).toBe(narrowContentHeight)
     })
 
     it('restores --node-width after probing (does not clobber state)', async () => {

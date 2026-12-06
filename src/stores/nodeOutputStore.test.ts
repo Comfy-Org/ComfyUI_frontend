@@ -561,7 +561,10 @@ describe('nodeOutputStore restoreOutputs', () => {
       widgetOutput
     )
 
-    expect(store.nodeOutputs['3']).toStrictEqual(widgetOutput)
+    expect(
+      store.nodeOutputs['3'],
+      'restoreOutputs leaves app.nodeOutputs and the reactive ref sharing one object, so a raw write landing before the proxy write would make Vue skip the update'
+    ).toStrictEqual(widgetOutput)
     expect(app.nodeOutputs['3']).toStrictEqual(widgetOutput)
   })
 })

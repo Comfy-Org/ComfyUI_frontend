@@ -1274,11 +1274,12 @@ describe('useNodeReplacement', () => {
     })
 
     it('should transfer ConditioningAverage widget value with real workflow data', () => {
+      const typeKeepingTrailingSpaceThroughSanitize = 'ConditioningAverage '
       const link = createMockLink(4, 7, 0, 13, 0)
       const outLink = createMockLink(6, 13, 0, 20, 0)
       const placeholder = createPlaceholderNode(
         13,
-        'ConditioningAverage ',
+        typeKeepingTrailingSpaceThroughSanitize,
         [
           { name: 'conditioning_to', link: 4 },
           { name: 'conditioning_from', link: null }
@@ -1305,9 +1306,9 @@ describe('useNodeReplacement', () => {
 
       const { replaceNodesInPlace } = useNodeReplacement()
       replaceNodesInPlace([
-        makeMissingNodeType('ConditioningAverage ', {
+        makeMissingNodeType(typeKeepingTrailingSpaceThroughSanitize, {
           new_node_id: 'ConditioningAverage',
-          old_node_id: 'ConditioningAverage ',
+          old_node_id: typeKeepingTrailingSpaceThroughSanitize,
           old_widget_ids: null,
           input_mapping: null,
           output_mapping: null
@@ -1540,7 +1541,10 @@ describe('useNodeReplacement', () => {
       ])
 
       const predicate = capturedPredicate()
-      expect(predicate(node)).toBe(true)
+      expect(
+        predicate(node),
+        'only the sanitizeNodeName fallback matches the &-stripped live type'
+      ).toBe(true)
     })
   })
 

@@ -661,11 +661,13 @@ describe('missingModelStore', () => {
       store.removeMissingModelsByPrefix('65:70:')
 
       expect(
-        store.selectedLibraryModel['only-interior.safetensors']
+        store.selectedLibraryModel['only-interior.safetensors'],
+        'a name removed everywhere loses its interaction state'
       ).toBeUndefined()
-      expect(store.selectedLibraryModel['shared.safetensors']).toBe(
-        'shared-replacement'
-      )
+      expect(
+        store.selectedLibraryModel['shared.safetensors'],
+        'a name still referenced by 65:80:5 keeps its interaction state'
+      ).toBe('shared-replacement')
     })
   })
 

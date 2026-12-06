@@ -204,7 +204,7 @@ export function reportWorkflowStateAnomaly(
   })
 }
 
-function readUsableDraft(
+function readUsableDraftDiscardingUnusable(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow
 ): { state: ComfyWorkflowJSON; content: string } | null {
@@ -410,7 +410,7 @@ export class ComfyWorkflow extends UserFile {
       const runtime = workflowRuntime()
       const draft =
         !force && runtime.isDraftPersistenceEnabled()
-          ? readUsableDraft(runtime, this)
+          ? readUsableDraftDiscardingUnusable(runtime, this)
           : null
 
       await super.load({ force })

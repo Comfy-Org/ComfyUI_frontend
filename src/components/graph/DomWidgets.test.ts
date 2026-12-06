@@ -174,7 +174,10 @@ describe('DomWidgets positioning', () => {
     canvas.ds.offset[1] = 60
     drawFrame(canvas)
 
-    expect(widgetState.pos).not.toBe(posAfterFirstFrame)
+    expect(
+      widgetState.pos,
+      'ds.offset is not reactive, so a pan reaches the watcher only through a new pos array'
+    ).not.toBe(posAfterFirstFrame)
   })
 
   it('skips pos reassignment when viewport and canvas-space pos are both stable', () => {

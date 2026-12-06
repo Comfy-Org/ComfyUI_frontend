@@ -43,12 +43,12 @@ beforeEach(() => {
 const { rerouteNodeExtension } = await import('./rerouteNode')
 
 async function applyNodeDefHooks(
-  prepare?: (nodeType: typeof LGraphNode) => void
+  installHooksForTheExtensionToChain?: (nodeType: typeof LGraphNode) => void
 ) {
   class TestNodeType extends LGraphNode {
     static override nodeData: LGraphNode['constructor']['nodeData']
   }
-  prepare?.(TestNodeType)
+  installHooksForTheExtensionToChain?.(TestNodeType)
   await widgetInputsExtension.beforeRegisterNodeDef?.(
     TestNodeType,
     fromPartial<ComfyNodeDef>({}),

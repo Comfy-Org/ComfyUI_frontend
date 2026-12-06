@@ -12,7 +12,7 @@ type ExecutionStatusKey =
   | 'processingVideo'
   | 'training'
 
-const statusMap: Record<string, ExecutionStatusKey> = {
+const statusByUnconventionalNodeType: Record<string, ExecutionStatusKey> = {
   'Video Slice': 'processingVideo',
   GetVideoComponents: 'processingVideo',
   CreateVideo: 'processingVideo',
@@ -46,7 +46,8 @@ export function getExecutionStatusMessage(
     return customMessage.trim()
   }
 
-  if (nodeType in statusMap) return t(`execution.${statusMap[nodeType]}`)
+  if (nodeType in statusByUnconventionalNodeType)
+    return t(`execution.${statusByUnconventionalNodeType[nodeType]}`)
 
   for (const [pattern, key] of identifierRules) {
     if (pattern.test(nodeType)) return t(`execution.${key}`)

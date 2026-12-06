@@ -273,7 +273,8 @@ export const useAssetExportStore = defineStore('assetExport', () => {
       pollingTaskIds.add(exp.taskId)
       try {
         const result = await taskService.getTask(exp.taskId)
-        if (exports.value.get(exp.taskId) !== exp) return
+        const exportStillTracked = exports.value.get(exp.taskId) === exp
+        if (!exportStillTracked) return
         if (!result.ok) {
           if (result.error instanceof TaskNotFoundError) {
             handleMissingExportTask(exp)

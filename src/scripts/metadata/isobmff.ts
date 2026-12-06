@@ -103,7 +103,7 @@ const parseKeysBox = (
   keysBoxEnd: number
 ): Map<number, string> => {
   const keysMap = new Map<number, string>()
-  let pos = keysBoxStart + 4
+  let pos = keysBoxStart + SIZES.VERSION
   if (pos + 4 > keysBoxEnd) return keysMap
 
   const entryCount = readUint32(data, pos)

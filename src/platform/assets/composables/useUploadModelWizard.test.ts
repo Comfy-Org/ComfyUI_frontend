@@ -701,7 +701,10 @@ describe('useUploadModelWizard', () => {
     const uploadArg = vi.mocked(assetService.uploadAssetAsync).mock.calls[0][0]
     expect(uploadArg.tags).toEqual(['models', 'model_type:checkpoints'])
     expect(uploadArg.user_metadata?.model_type).toBe('checkpoints')
-    expect(wizard.uploadTypeMismatch.value).toBeNull()
+    expect(
+      wizard.uploadTypeMismatch.value,
+      'the namespaced model_type tag must not trip the required-type guard'
+    ).toBeNull()
   })
 
   it('returns the synced asset filename for sync imports', async () => {

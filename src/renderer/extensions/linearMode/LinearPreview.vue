@@ -20,6 +20,8 @@ import OutputHistory from '@/renderer/extensions/linearMode/OutputHistory.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
 import { useApp } from '@/scripts/appInstance'
+import type { WorkflowChangeTracker } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -101,6 +103,13 @@ async function loadWorkflow(item: AssetItem | undefined) {
     return useApp().loadGraphData(workflow, true, true, null, {
       initiator: 'user'
     })
+  await replaceGraphKeepingOldOnUndo(changeTracker, workflow)
+}
+
+async function replaceGraphKeepingOldOnUndo(
+  changeTracker: WorkflowChangeTracker,
+  workflow: ComfyWorkflowJSON
+) {
   changeTracker.redoQueue = []
   await changeTracker.updateState([workflow], changeTracker.undoQueue)
 }

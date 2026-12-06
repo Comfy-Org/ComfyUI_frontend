@@ -80,6 +80,10 @@ interface BuildNodeDefTreeOptions {
   pathExtractor?: (nodeDef: ComfyNodeDefImpl) => string[]
 }
 
+function isLitegraphTypedSubgraphNodeDef(nodeDef: ComfyNodeDefImpl): boolean {
+  return nodeDef.category === 'subgraph' && nodeDef.python_module === 'nodes'
+}
+
 export function buildNodeDefTree(
   nodeDefs: ComfyNodeDefImpl[],
   options: BuildNodeDefTreeOptions = {}
@@ -316,11 +320,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
       id: 'core.subgraph',
       name: t('nodeFilters.hideSubgraph'),
       description: t('nodeFilters.hideSubgraphDescription'),
-      predicate: (nodeDef) => {
-        return !(
-          nodeDef.category === 'subgraph' && nodeDef.python_module === 'nodes'
-        )
-      }
+      predicate: (nodeDef) => !isLitegraphTypedSubgraphNodeDef(nodeDef)
     })
   }
 

@@ -33,9 +33,10 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
       name: 'missing-host.png',
       isMissing: true
     })
-    expect(result[0].promotedSources).toEqual([
-      { executionId: '65:42', widgetName: 'image' }
-    ])
+    expect(
+      result[0].promotedSources,
+      'validation errors stay on the interior node, so the candidate carries the source the host widget name hides'
+    ).toEqual([{ executionId: '65:42', widgetName: 'image' }])
   })
 
   it('does not report a promoted host when its leaf source is bypassed', () => {
@@ -99,7 +100,10 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
     const link = upstream.connect(0, host, 0)
     if (!link) throw new Error('Expected a link into the promoted host input')
 
-    expect(scanAllMediaCandidates(rootGraph)).toEqual([])
+    expect(
+      scanAllMediaCandidates(rootGraph),
+      'upstream owns the value, so neither the host nor the interior widget is editable'
+    ).toEqual([])
   })
 
   it('treats a promoted value seeded from leaf options as present on its host', () => {

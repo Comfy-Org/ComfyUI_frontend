@@ -262,11 +262,10 @@ describe('useTemplateFiltering', () => {
 
     const { sortBy, filteredTemplates } = useTemplateFiltering(templates)
 
-    expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'alpha-starter',
-      'beta-pro',
-      'zeta-extended'
-    ])
+    expect(
+      filteredTemplates.value.map((template) => template.name),
+      'newest is the default sort'
+    ).toEqual(['alpha-starter', 'beta-pro', 'zeta-extended'])
 
     sortBy.value = 'alphabetical'
     await nextTick()
@@ -728,7 +727,10 @@ describe('useTemplateFiltering', () => {
       const { filteredTemplates } = await searchFor(templates, 'zzzznomatch')
       expect(filteredTemplates.value).toEqual([])
 
-      expect(defaultRankingStore.largestUsageScore).toBe(0)
+      expect(
+        defaultRankingStore.largestUsageScore,
+        'an empty result must give 0, not -Infinity, or usage-normalized scores break'
+      ).toBe(0)
     })
   })
 

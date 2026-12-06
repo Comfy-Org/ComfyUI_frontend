@@ -958,10 +958,10 @@ describe('ComfyApp', () => {
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
-      expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
-        'workflow-load',
-        7
-      )
+      expect(
+        useSubgraphNavigationStore().updateHash,
+        'the URL is repaired even on the handled-failure path'
+      ).toHaveBeenCalledWith('workflow-load', 7)
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
         expect.objectContaining({ message: 'bad workflow json' })
@@ -1885,7 +1885,8 @@ describe('ComfyApp', () => {
       await expect(
         app.loadGraphData(createWorkflowGraphData(), false, true, null, {
           workflowNavigationId: 14
-        })
+        }),
+        'the rejected load left no loading depth open, so the next load completes'
       ).resolves.toBe(true)
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'afterConfigureGraph',
@@ -4337,7 +4338,10 @@ describe('ComfyApp', () => {
 
       expect(updateQueue).toHaveBeenCalledOnce()
       expect(queuePrompt).toHaveBeenCalledTimes(2)
-      expect(mockCanvas.draw).toHaveBeenCalledOnce()
+      expect(
+        mockCanvas.draw,
+        'queuePrompt resolves with the queue UI refresh still pending, after one redraw'
+      ).toHaveBeenCalledOnce()
 
       resolveUpdate()
     })
@@ -6105,7 +6109,10 @@ describe('ComfyApp', () => {
 
         expect(graph.nodes.every((n) => !String(n.id).includes(':'))).toBe(true)
         expect(graph.getNodeById(toNodeId('194_45'))?.type).toBe(targetType)
-        expect(graph.getNodeById(toNodeId('194_45_'))?.type).toBe(sourceType)
+        expect(
+          graph.getNodeById(toNodeId('194_45_'))?.type,
+          '194_45 is already taken by a literal id, so the remap appends a suffix'
+        ).toBe(sourceType)
         expect(graph.links.size).toBe(2)
         expect(missingNodesStore.missingNodesError?.nodeTypes).toEqual([
           expect.objectContaining({

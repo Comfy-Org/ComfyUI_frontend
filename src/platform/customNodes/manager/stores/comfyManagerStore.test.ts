@@ -1415,7 +1415,10 @@ describe('useComfyManagerStore', () => {
       await store.refreshInstalledList()
 
       expect(store.installedPacks['test-pack']).toBeDefined()
-      expect(store.installedPacks['test-pack'].ver).toBe('1.1.0')
+      expect(
+        store.installedPacks['test-pack'].ver,
+        'the later of two keys that normalize to the same id wins'
+      ).toBe('1.1.0')
     })
 
     it('preserves version information for disabled packs', async () => {

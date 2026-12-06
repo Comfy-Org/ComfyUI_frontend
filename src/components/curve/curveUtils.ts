@@ -59,6 +59,27 @@ export function createInterpolator(
     : createMonotoneInterpolator(points)
 }
 
+function limitSlopesSoCurveNeverOvershoots(
+  slopes: number[],
+  deltas: number[]
+): void {
+  for (let i = 0; i < deltas.length; i++) {
+    if (deltas[i] === 0) {
+      slopes[i] = 0
+      slopes[i + 1] = 0
+    } else {
+      const alpha = slopes[i] / deltas[i]
+      const beta = slopes[i + 1] / deltas[i]
+      const s = alpha * alpha + beta * beta
+      if (s > 9) {
+        const t = 3 / Math.sqrt(s)
+        slopes[i] = t * alpha * deltas[i]
+        slopes[i + 1] = t * beta * deltas[i]
+      }
+    }
+  }
+}
+
 export function createMonotoneInterpolator(
   points: CurvePoint[]
 ): (x: number) => number {
@@ -87,21 +108,7 @@ export function createMonotoneInterpolator(
   }
   slopes.push(deltas[n - 2] ?? 0)
 
-  for (let i = 0; i < n - 1; i++) {
-    if (deltas[i] === 0) {
-      slopes[i] = 0
-      slopes[i + 1] = 0
-    } else {
-      const alpha = slopes[i] / deltas[i]
-      const beta = slopes[i + 1] / deltas[i]
-      const s = alpha * alpha + beta * beta
-      if (s > 9) {
-        const t = 3 / Math.sqrt(s)
-        slopes[i] = t * alpha * deltas[i]
-        slopes[i + 1] = t * beta * deltas[i]
-      }
-    }
-  }
+  limitSlopesSoCurveNeverOvershoots(slopes, deltas)
 
   return (x: number): number => {
     if (x <= xs[0]) return ys[0]

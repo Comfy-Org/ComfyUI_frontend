@@ -83,7 +83,7 @@ describe('compatibility with comfyui servers that predate the override keys', ()
     useRemoteConfigStore().acceptConfig({}, false)
   })
 
-  it('falls back to build-time defaults when /features omits the URL keys', async () => {
+  it('falls back to build-time defaults when an older server omits the URL keys from /features', async () => {
     vi.mocked(global.fetch).mockResolvedValue({
       ok: true,
       json: async () => ({

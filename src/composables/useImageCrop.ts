@@ -37,7 +37,7 @@ const HANDLE_SIZE = 8
 const CORNER_HIT_SIZE = 16
 const CORNER_DOT_CLASS =
   "after:pointer-events-none after:absolute after:left-1/2 after:top-1/2 after:size-[9px] after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-white/80 after:content-['']"
-const MIN_CROP_SIZE = 16
+const MIN_CROP_SIZE_SOURCE_PX = 16
 const CROP_BOX_BORDER = 1
 
 export function imageCropLoadingAfterUrlChange(
@@ -182,10 +182,10 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     if (cropY.value + newHeight > naturalHeight.value) {
       newHeight = naturalHeight.value - cropY.value
       const newWidth = Math.round(newHeight * ratio)
-      cropWidth.value = Math.max(MIN_CROP_SIZE, newWidth)
+      cropWidth.value = Math.max(MIN_CROP_SIZE_SOURCE_PX, newWidth)
     }
 
-    cropHeight.value = Math.max(MIN_CROP_SIZE, newHeight)
+    cropHeight.value = Math.max(MIN_CROP_SIZE_SOURCE_PX, newHeight)
   }
 
   useResizeObserver(containerEl, () => {
@@ -489,7 +489,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     let newHeight = resizeStartCropHeight.value
 
     if (affectsLeft) {
-      const maxDeltaX = resizeStartCropWidth.value - MIN_CROP_SIZE
+      const maxDeltaX = resizeStartCropWidth.value - MIN_CROP_SIZE_SOURCE_PX
       const minDeltaX = -resizeStartCropX.value
       const clampedDeltaX = Math.max(minDeltaX, Math.min(maxDeltaX, deltaX))
       newX = resizeStartCropX.value + clampedDeltaX
@@ -497,13 +497,13 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     } else if (affectsRight) {
       const maxWidth = naturalWidth.value - resizeStartCropX.value
       newWidth = Math.max(
-        MIN_CROP_SIZE,
+        MIN_CROP_SIZE_SOURCE_PX,
         Math.min(maxWidth, resizeStartCropWidth.value + deltaX)
       )
     }
 
     if (affectsTop) {
-      const maxDeltaY = resizeStartCropHeight.value - MIN_CROP_SIZE
+      const maxDeltaY = resizeStartCropHeight.value - MIN_CROP_SIZE_SOURCE_PX
       const minDeltaY = -resizeStartCropY.value
       const clampedDeltaY = Math.max(minDeltaY, Math.min(maxDeltaY, deltaY))
       newY = resizeStartCropY.value + clampedDeltaY
@@ -511,7 +511,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     } else if (affectsBottom) {
       const maxHeight = naturalHeight.value - resizeStartCropY.value
       newHeight = Math.max(
-        MIN_CROP_SIZE,
+        MIN_CROP_SIZE_SOURCE_PX,
         Math.min(maxHeight, resizeStartCropHeight.value + deltaY)
       )
     }
@@ -546,12 +546,12 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     let newWidth = Math.round(resizeStartCropWidth.value + widthDelta)
     let newHeight = Math.round(newWidth / ratio)
 
-    if (newWidth < MIN_CROP_SIZE) {
-      newWidth = MIN_CROP_SIZE
+    if (newWidth < MIN_CROP_SIZE_SOURCE_PX) {
+      newWidth = MIN_CROP_SIZE_SOURCE_PX
       newHeight = Math.round(newWidth / ratio)
     }
-    if (newHeight < MIN_CROP_SIZE) {
-      newHeight = MIN_CROP_SIZE
+    if (newHeight < MIN_CROP_SIZE_SOURCE_PX) {
+      newHeight = MIN_CROP_SIZE_SOURCE_PX
       newWidth = Math.round(newHeight * ratio)
     }
 
@@ -586,8 +586,8 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
 
     cropX.value = Math.round(newX)
     cropY.value = Math.round(newY)
-    cropWidth.value = Math.max(MIN_CROP_SIZE, newWidth)
-    cropHeight.value = Math.max(MIN_CROP_SIZE, newHeight)
+    cropWidth.value = Math.max(MIN_CROP_SIZE_SOURCE_PX, newWidth)
+    cropHeight.value = Math.max(MIN_CROP_SIZE_SOURCE_PX, newHeight)
   }
 
   const handleResizeEnd = (e: PointerEvent) => {

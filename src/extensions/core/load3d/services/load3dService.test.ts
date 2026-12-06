@@ -31,11 +31,11 @@ vi.mock(import('three/examples/jsm/utils/SkeletonUtils'), () => ({
   clone: skeletonCloneMock
 }))
 
-const createdNodes = new Set<LGraphNode>()
+const nodesToDrainFromServiceSingleton = new Set<LGraphNode>()
 
 function makeNode(id: number | string): LGraphNode {
   const node = createMockLGraphNode({ id })
-  createdNodes.add(node)
+  nodesToDrainFromServiceSingleton.add(node)
   return node
 }
 
@@ -58,8 +58,8 @@ describe('load3dService', () => {
   beforeEach(() => {
     nodeMap.clear()
     const svc = useLoad3dService()
-    for (const node of createdNodes) svc.removeViewer(node)
-    createdNodes.clear()
+    for (const node of nodesToDrainFromServiceSingleton) svc.removeViewer(node)
+    nodesToDrainFromServiceSingleton.clear()
   })
 
   describe('singleton', () => {
@@ -69,7 +69,7 @@ describe('load3dService', () => {
   })
 
   describe('getLoad3d (sync)', () => {
-    it('returns null when the load3d module has not been loaded yet', () => {
+    it('returns null for a node with no load3d entry, since vi.mock keeps the module eagerly loaded', () => {
       const node = makeNode('missing')
       expect(useLoad3dService().getLoad3d(node)).toBeNull()
     })
@@ -661,11 +661,13 @@ describe('load3dService', () => {
       state.modelManager.materialMode = 'wireframe'
       skeletonCloneMock.mockReturnValue(sourceModel.clone(true))
       let applied = false
-      vi.mocked(target.setMaterialMode).mockImplementation((mode) => {
-        if (mode === state.modelManager.materialMode) return
-        state.modelManager.materialMode = mode
-        applied = true
-      })
+      vi.mocked(target.setMaterialMode).mockImplementation(
+        function skipUnchangedModeLikeSceneModelManager(mode) {
+          if (mode === state.modelManager.materialMode) return
+          state.modelManager.materialMode = mode
+          applied = true
+        }
+      )
 
       await copyLoad3dState(source, target)
 
@@ -878,7 +880,7 @@ describe('load3dService', () => {
         id: 'bg-source',
         properties: { 'Scene Config': { backgroundImage: '3d/bg.png' } }
       })
-      createdNodes.add(node)
+      nodesToDrainFromServiceSingleton.add(node)
       const source = makeSource({ backgroundInfo: { type: 'image' } })
       nodeMap.set(node, source)
       await useLoad3dService().getLoad3dAsync(node)

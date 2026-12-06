@@ -67,10 +67,10 @@ export function extractFilenameFromContentDisposition(
 ): string | null {
   if (!header) return null
 
-  const extendedMatch = header.match(/filename\*=UTF-8''([^;]+)/i)
-  if (extendedMatch?.[1]) {
+  const rfc5987ExtendedMatch = header.match(/filename\*=UTF-8''([^;]+)/i)
+  if (rfc5987ExtendedMatch?.[1]) {
     try {
-      return decodeURIComponent(extendedMatch[1])
+      return decodeURIComponent(rfc5987ExtendedMatch[1])
     } catch {}
   }
 

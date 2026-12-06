@@ -17,7 +17,7 @@ vi.mock(import('@/config/turnstile'), () => ({
 const mockedDevOverride = vi.mocked(getDevOverride)
 const mockedSiteKey = vi.mocked(getTurnstileSiteKey)
 
-describe('useTurnstile', () => {
+describe("useTurnstile, binding the account-core rules to this app's config sources", () => {
   beforeEach(() => {
     mockedDevOverride.mockReturnValue(undefined)
     vi.mocked(api.getServerFeature).mockReturnValue('off')

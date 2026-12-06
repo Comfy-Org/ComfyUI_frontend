@@ -23,6 +23,9 @@ describe('getAgentPanelOpen', () => {
       throw new DOMException('denied', 'SecurityError')
     })
 
-    expect(getAgentPanelOpen()).toBe(false)
+    expect(
+      getAgentPanelOpen(),
+      'storage holds true, so false proves the getItem throw was caught'
+    ).toBe(false)
   })
 })

@@ -161,9 +161,9 @@ function legacyProgressEvent(
 type TrackedRow = {
   model: ModelWithUrl
   state: TemplateModelDownloadState
-  activeAttempt?: number
-  job?: { attempt: number; jobId: string }
-  endedJobs?: ReadonlySet<string>
+  attemptReportingActivity?: number
+  jobClaimingAttempt?: { attempt: number; jobId: string }
+  jobsEndedByTerminalEvent?: ReadonlySet<string>
 }
 
 export function useTemplateModelRowDownloads({
@@ -229,10 +229,11 @@ export function useTemplateModelRowDownloads({
     if (jobId !== undefined && !acceptsJob(identity, event, jobId)) return
     if (event.type === 'started' || event.type === 'progress') {
       const row = rows.get(identity)
-      if (row) rows.set(identity, { ...row, activeAttempt: event.attempt })
+      if (row)
+        rows.set(identity, { ...row, attemptReportingActivity: event.attempt })
     } else if (
       event.attempt > 1 &&
-      rows.get(identity)?.activeAttempt !== event.attempt
+      rows.get(identity)?.attemptReportingActivity !== event.attempt
     ) {
       return
     }
@@ -241,7 +242,9 @@ export function useTemplateModelRowDownloads({
   }
 
   function claimantOf(row: TrackedRow, attempt: number): string | undefined {
-    return row.job?.attempt === attempt ? row.job.jobId : undefined
+    return row.jobClaimingAttempt?.attempt === attempt
+      ? row.jobClaimingAttempt.jobId
+      : undefined
   }
 
   function acceptsTerminal(
@@ -253,7 +256,10 @@ export function useTemplateModelRowDownloads({
     if (claimantOf(row, attempt) !== jobId) return false
     rows.set(identity, {
       ...row,
-      endedJobs: new Set([...(row.endedJobs ?? []), jobId])
+      jobsEndedByTerminalEvent: new Set([
+        ...(row.jobsEndedByTerminalEvent ?? []),
+        jobId
+      ])
     })
     return true
   }
@@ -266,9 +272,9 @@ export function useTemplateModelRowDownloads({
   ): boolean {
     const claimant = claimantOf(row, attempt)
     if (claimant !== undefined) return claimant === jobId
-    if (row.endedJobs?.has(jobId)) return false
+    if (row.jobsEndedByTerminalEvent?.has(jobId)) return false
 
-    rows.set(identity, { ...row, job: { attempt, jobId } })
+    rows.set(identity, { ...row, jobClaimingAttempt: { attempt, jobId } })
     return true
   }
 

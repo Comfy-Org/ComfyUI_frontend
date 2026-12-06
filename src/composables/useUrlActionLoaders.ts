@@ -34,7 +34,7 @@ import { useWorkspaceUrlLoader } from '@/platform/workspace/composables/useWorks
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 interface UrlActionStep {
-  readonly failureMessage: string
+  readonly failureLogMessage: string
   readonly run: () => Promise<boolean | void> | boolean | void
 }
 
@@ -76,7 +76,7 @@ function deploymentLinkSteps(
   if (!loader) return []
   return [
     {
-      failureMessage: 'Failed to open deployment from URL:',
+      failureLogMessage: 'Failed to open deployment from URL:',
       run: () => loader.loadDeploymentFromUrl()
     }
   ]
@@ -88,7 +88,7 @@ function workflowLinkSteps(
   if (!loader) return []
   return [
     {
-      failureMessage: 'Failed to open the linked workflow from URL:',
+      failureLogMessage: 'Failed to open the linked workflow from URL:',
       run: async () => {
         await loader.openWorkflowLinkFromUrl(true)
       }
@@ -117,7 +117,7 @@ function sweepStep(
   router: ReturnType<typeof useRouter>
 ): UrlActionStep {
   return {
-    failureMessage: 'Failed to clear handled deep-link params from the URL:',
+    failureLogMessage: 'Failed to clear handled deep-link params from the URL:',
     run: async () => {
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
       forgetPaymentLinkWorkspace()
@@ -143,7 +143,7 @@ function rememberPaymentLinkStep(
   router: ReturnType<typeof useRouter>
 ): UrlActionStep {
   return {
-    failureMessage: 'Failed to remember the workspace a payment link names:',
+    failureLogMessage: 'Failed to remember the workspace a payment link names:',
     run: () => {
       const query = PAYMENT_LINK_NAMESPACES.reduce<LocationQueryRaw>(
         (merged, namespace) => {
@@ -162,8 +162,8 @@ function deferredToNewerLink(
   steps: UrlActionStep[]
 ): UrlActionStep[] {
   if (!loader) return steps
-  return steps.map(({ failureMessage, run }) => ({
-    failureMessage,
+  return steps.map(({ failureLogMessage, run }) => ({
+    failureLogMessage,
     run: () => (loader.hasLinkInFlight() ? undefined : run())
   }))
 }
@@ -184,7 +184,7 @@ function buildUrlActionSteps(
   if (loaders.workspaceUrlLoader) {
     const loader = loaders.workspaceUrlLoader
     steps.push({
-      failureMessage: 'Failed to load workspace from URL:',
+      failureLogMessage: 'Failed to load workspace from URL:',
       run: () => loader.loadWorkspaceFromUrl()
     })
   }
@@ -194,49 +194,49 @@ function buildUrlActionSteps(
   if (loaders.inviteUrlLoader) {
     const loader = loaders.inviteUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to load invite from URL:',
+      failureLogMessage: 'Failed to load invite from URL:',
       run: () => loader.loadInviteFromUrl()
     })
   }
   if (loaders.createWorkspaceUrlLoader) {
     const loader = loaders.createWorkspaceUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to load create workspace from URL:',
+      failureLogMessage: 'Failed to load create workspace from URL:',
       run: () => loader.loadCreateWorkspaceFromUrl()
     })
   }
   if (loaders.pricingTableUrlLoader) {
     const loader = loaders.pricingTableUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to load pricing table from URL:',
+      failureLogMessage: 'Failed to load pricing table from URL:',
       run: () => loader.loadPricingTableFromUrl(paymentLinkGate())
     })
   }
   if (loaders.topUpUrlLoader) {
     const loader = loaders.topUpUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to load top-up dialog from URL:',
+      failureLogMessage: 'Failed to load top-up dialog from URL:',
       run: () => loader.loadTopUpFromUrl(paymentLinkGate())
     })
   }
   if (loaders.settingsUrlLoader) {
     const loader = loaders.settingsUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to load settings panel from URL:',
+      failureLogMessage: 'Failed to load settings panel from URL:',
       run: () => loader.loadSettingsFromUrl()
     })
   }
   if (loaders.assetsUrlLoader) {
     const loader = loaders.assetsUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to open assets panel from URL:',
+      failureLogMessage: 'Failed to open assets panel from URL:',
       run: () => loader.loadAssetsFromUrl()
     })
   }
   if (loaders.localHandoffUrlLoader) {
     const loader = loaders.localHandoffUrlLoader
     laterSteps.push({
-      failureMessage: 'Failed to open the workflow handed over from local:',
+      failureLogMessage: 'Failed to open the workflow handed over from local:',
       run: () => loader.loadLocalHandoffFromUrl()
     })
   }
@@ -253,7 +253,7 @@ async function runUrlActionSteps(steps: UrlActionStep[]): Promise<boolean> {
     try {
       if (await step.run()) return true
     } catch (error) {
-      console.error(`[UrlActionLoaders] ${step.failureMessage}`, error)
+      console.error(`[UrlActionLoaders] ${step.failureLogMessage}`, error)
     }
   }
   return false

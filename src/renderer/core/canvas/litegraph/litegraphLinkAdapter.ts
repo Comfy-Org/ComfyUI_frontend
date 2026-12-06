@@ -41,6 +41,8 @@ export interface LinkRenderContext {
   disabledPattern?: CanvasPattern | null
 }
 
+const LITEGRAPH_MIN_SCALE_FOR_LINK_ARROWS = 0.6
+
 export class LitegraphLinkAdapter {
   private readonly pathRenderer = new CanvasPathRenderer()
   private readonly pathContexts = new WeakMap<
@@ -87,7 +89,7 @@ export class LitegraphLinkAdapter {
     context: LinkRenderContext
   ): PathRenderContext {
     const shouldShowArrows =
-      context.scale >= 0.6 &&
+      context.scale >= LITEGRAPH_MIN_SCALE_FOR_LINK_ARROWS &&
       context.highQualityRender &&
       context.renderConnectionArrows
 
@@ -174,6 +176,9 @@ export class LitegraphLinkAdapter {
         break
       case LinkDirection.DOWN:
         point.y += distance
+        break
+      case LinkDirection.CENTER:
+      case LinkDirection.NONE:
         break
     }
   }
@@ -367,13 +372,13 @@ export class LitegraphLinkAdapter {
       }
     }
 
-    const padding = 20
+    const lineWidthAndHitTolerancePadding = 20
 
     return {
-      x: minX - padding,
-      y: minY - padding,
-      width: maxX - minX + 2 * padding,
-      height: maxY - minY + 2 * padding
+      x: minX - lineWidthAndHitTolerancePadding,
+      y: minY - lineWidthAndHitTolerancePadding,
+      width: maxX - minX + 2 * lineWidthAndHitTolerancePadding,
+      height: maxY - minY + 2 * lineWidthAndHitTolerancePadding
     }
   }
 }

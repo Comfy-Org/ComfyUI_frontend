@@ -105,10 +105,10 @@ const expandedKeys = defineModel<Record<string, boolean>>('expandedKeys', {
 })
 provide(InjectKeyExpandedKeys, expandedKeys)
 const selectionKeys = defineModel<Record<string, boolean>>('selectionKeys')
-const storeSelectionKeys = selectionKeys.value !== undefined
+const callerBindsSelectionKeys = selectionKeys.value !== undefined
 
 function preventUnboundSelection(event: Event) {
-  if (!storeSelectionKeys) event.preventDefault()
+  if (!callerBindsSelectionKeys) event.preventDefault()
 }
 
 const { root, class: className } = defineProps<{
@@ -126,9 +126,11 @@ const {
   getAddFolderMenuItem,
   handleFolderCreation,
   addFolderCommand
-} = useTreeFolderOperations<T>((node: TreeExplorerNode<T>) => {
+} = useTreeFolderOperations<T>(expandNode)
+
+function expandNode(node: TreeExplorerNode<T>) {
   expandedKeys.value = { ...expandedKeys.value, [node.key]: true }
-})
+}
 
 const renderedRoot = computed<RenderedTreeExplorerNode<T>>(() => {
   const renderedRoot = fillNodeInfo(root)

@@ -174,7 +174,7 @@ describe('DescriptionTabPanel', () => {
       expect(screen.queryByText('javascript:alert(1)')).toBeNull()
     })
 
-    it('does not bind a javascript: license URL as a clickable href', () => {
+    it('renders a license text field as plain text even when it looks like a javascript: URL', () => {
       renderComponent({
         nodePack: createNodePack({
           license: JSON.stringify({ text: 'javascript:alert(1)' })

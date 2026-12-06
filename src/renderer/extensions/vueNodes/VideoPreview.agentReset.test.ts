@@ -63,7 +63,7 @@ function buildLiveGraph() {
   return { graph, node }
 }
 
-function videoUrlFor(nodeId: string | number): string {
+function stableVideoUrlFor(nodeId: string | number): string {
   return `/api/view?filename=clip-${nodeId}.mp4&type=output`
 }
 
@@ -74,7 +74,7 @@ function videoItemFor(nodeId: string | number): AugmentedResultItem {
     type: 'output',
     mediaType: 'video',
     nodeId,
-    previewUrl: videoUrlFor(nodeId)
+    previewUrl: stableVideoUrlFor(nodeId)
   }
 }
 
@@ -184,7 +184,7 @@ describe('a node video element survives an agent lineage reset', () => {
     expect(graph.getNodeById(node.id)).toBe(node)
     expect(canvas.recordIds()).toEqual([String(node.id)])
     expect(canvas.videoFor(node.id)).toBe(playing)
-    expect(playing.getAttribute('src')).toBe(videoUrlFor(node.id))
+    expect(playing.getAttribute('src')).toBe(stableVideoUrlFor(node.id))
   })
 
   it('keeps the video element even when the replacement recreates the node', async () => {
@@ -209,7 +209,7 @@ describe('a node video element survives an agent lineage reset', () => {
 
     expect(graph.getNodeById(node.id)).not.toBe(node)
     expect(canvas.videoFor(node.id)).toBe(playing)
-    expect(playing.getAttribute('src')).toBe(videoUrlFor(node.id))
+    expect(playing.getAttribute('src')).toBe(stableVideoUrlFor(node.id))
   })
 
   it('loses the video element when the id leaves the store for a render', async () => {

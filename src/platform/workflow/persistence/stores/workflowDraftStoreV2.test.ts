@@ -971,7 +971,10 @@ describe('workflowDraftStoreV2', () => {
 
       store.reset()
 
-      expect(store.getDraft('workflows/test.json')).not.toBeNull()
+      expect(
+        store.getDraft('workflows/test.json'),
+        'the draft still loads from localStorage'
+      ).not.toBeNull()
     })
 
     it('clears the quota report budget for the current workspace', () => {

@@ -83,13 +83,13 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
   }
 
   function installProgressListener(
-    defer?: (download: ElectronDownload) => boolean
+    claimForLater?: (download: ElectronDownload) => boolean
   ) {
     if (!DownloadManager || isProgressListenerInstalled) return
 
     isProgressListenerInstalled = true
     DownloadManager.onDownloadProgress((data) => {
-      if (defer?.(data)) return
+      if (claimForLater?.(data)) return
       applyProgress(data)
     })
   }

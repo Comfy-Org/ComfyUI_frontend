@@ -1302,8 +1302,9 @@ export const useExecutionStore = defineStore('execution', () => {
     if (pending === undefined || !workflow) return
     pendingWorkflowStatusByJobId.delete(jobId)
     queuedJobs.value[jobId].executionStartedAt = pending.executionStartedAt
-    if (pending.status === 'running' && workflowStatus.value.has(workflow))
-      return
+    const isStaleRunningOverAppliedStatus =
+      pending.status === 'running' && workflowStatus.value.has(workflow)
+    if (isStaleRunningOverAppliedStatus) return
     if (pending.showStatus !== false) {
       applyWorkflowStatus(workflow, pending.status)
     }

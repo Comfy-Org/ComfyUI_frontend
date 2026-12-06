@@ -87,7 +87,7 @@ describe('workflow clipboard insertion', () => {
   it('re-points input links when configure reorders serialized inputs', () => {
     const nodeType = 'test/workflow-clipboard-reordered-inputs'
 
-    class ReorderingNode extends LGraphNode {
+    class ReordersInputsToDefinitionOrderLikeComfyNodes extends LGraphNode {
       constructor() {
         super('Reordering')
         this.addInput('model', '*')
@@ -102,7 +102,10 @@ describe('workflow clipboard insertion', () => {
       }
     }
 
-    LiteGraph.registerNodeType(nodeType, ReorderingNode)
+    LiteGraph.registerNodeType(
+      nodeType,
+      ReordersInputsToDefinitionOrderLikeComfyNodes
+    )
 
     const graph = new LGraph()
     createCanvas(graph)._deserializeItems(reorderedInputsWorkflow(nodeType), {

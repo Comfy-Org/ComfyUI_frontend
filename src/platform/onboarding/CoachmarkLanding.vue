@@ -6,7 +6,7 @@
         data-testid="coach-landing"
         class="w-200 max-w-[calc(100vw-2.5rem)] overflow-hidden bg-secondary p-0 shadow-2xl md:h-fit md:min-h-100 md:max-w-200 md:flex-row"
         @pointer-down-outside.prevent
-        @open-auto-focus="onOpenAutoFocus"
+        @open-auto-focus="focusStartButtonInsteadOfClose"
       >
         <DialogClose :aria-label="$t('g.close')" as-child>
           <Button
@@ -99,7 +99,7 @@ useEventListener(document, 'keydown', (e) => {
 
 const startButtonRef = useTemplateRef('startButtonRef')
 
-function onOpenAutoFocus(event: Event) {
+function focusStartButtonInsteadOfClose(event: Event) {
   event.preventDefault()
   const el = startButtonRef.value?.$el as HTMLButtonElement | undefined
   el?.focus()

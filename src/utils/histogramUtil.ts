@@ -1,3 +1,5 @@
+const OUTLIER_SPIKE_PERCENTILE = 0.995
+
 export function histogramToPath(histogram: Uint32Array): string {
   const len = histogram.length
   if (len === 0) return ''
@@ -6,7 +8,7 @@ export function histogramToPath(histogram: Uint32Array): string {
   for (let i = 0; i < len; i++) sqrtValues[i] = Math.sqrt(histogram[i])
 
   const sorted = Array.from(sqrtValues).sort((a, b) => a - b)
-  const max = sorted[Math.floor((len - 1) * 0.995)]
+  const max = sorted[Math.floor((len - 1) * OUTLIER_SPIKE_PERCENTILE)]
   if (max === 0) return ''
 
   const invMax = 1 / max

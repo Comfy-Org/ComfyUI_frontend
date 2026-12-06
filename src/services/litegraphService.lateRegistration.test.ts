@@ -53,7 +53,7 @@ function serialisedNode(id: number, type: string): ISerialisedNode {
   }
 }
 
-const workflow = (): SerialisableGraph => ({
+const workflowThatAlsoUsesTheLateType = (): SerialisableGraph => ({
   id: GRAPH_ID,
   version: 1,
   revision: 0,
@@ -78,12 +78,16 @@ const workflow = (): SerialisableGraph => ({
 
 function loadedSession() {
   const graph = new LGraph()
-  graph.configure(workflow())
+  graph.configure(workflowThatAlsoUsesTheLateType())
   return graph
 }
 
 function installLateDefinition() {
   return useLitegraphService().registerNodeDef(LATE, nodeDef(LATE))
+}
+
+function flushDeferredLayoutNotifications() {
+  return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 async function operationsAddedBy(
@@ -95,7 +99,7 @@ async function operationsAddedBy(
   })
   try {
     await action()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushDeferredLayoutNotifications()
   } finally {
     unsubscribe()
   }
@@ -145,7 +149,10 @@ describe('registering a node definition while a graph is already loaded', () => 
     const control = await operationsAddedBy(() => {
       graph.nodes[0].pos = [500, 500]
     })
-    expect(control.map((operation) => operation.type)).toEqual(['moveNode'])
+    expect(
+      control.map((operation) => operation.type),
+      'the change channel is live, so an empty diff below is an observation'
+    ).toEqual(['moveNode'])
 
     const entitiesBefore = layoutEntities(graph)
     const operations = await operationsAddedBy(installLateDefinition)
@@ -244,7 +251,7 @@ describe('a node whose type was unknown when the graph loaded', () => {
     const graph = loadedSession()
 
     await installLateDefinition()
-    graph.configure(workflow())
+    graph.configure(workflowThatAlsoUsesTheLateType())
 
     const reloaded = graph.getNodeById(toNodeId(3))
     expect(reloaded!.has_errors).toBeFalsy()

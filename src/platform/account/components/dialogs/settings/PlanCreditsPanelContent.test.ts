@@ -18,18 +18,18 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 const refreshSpy = vi.fn(() => Promise.resolve())
 
-const permission = vi.hoisted(() => ({
+const revocableBillingPermission = vi.hoisted(() => ({
   canManage: null as unknown as Ref<boolean>
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingUI'),
   async () => {
     const { computed, ref } = await import('vue')
-    permission.canManage = ref(true)
+    revocableBillingPermission.canManage = ref(true)
     return {
       useBillingUI: () => ({
         permissions: computed(() => ({
-          canManageSubscription: permission.canManage.value
+          canManageSubscription: revocableBillingPermission.canManage.value
         }))
       })
     }
@@ -69,7 +69,7 @@ function renderPanel({ cloud = true } = {}) {
 }
 
 beforeEach(() => {
-  permission.canManage.value = true
+  revocableBillingPermission.canManage.value = true
 })
 
 describe('PlanCreditsPanelContent', () => {
@@ -120,7 +120,7 @@ describe('PlanCreditsPanelContent', () => {
   })
 
   it('hides Invoices from members who cannot manage billing', () => {
-    permission.canManage.value = false
+    revocableBillingPermission.canManage.value = false
     renderPanel()
 
     expect(screen.queryByRole('button', { name: 'Invoices' })).toBeNull()
@@ -132,7 +132,7 @@ describe('PlanCreditsPanelContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Invoices' }))
     expect(screen.getByRole('region', { name: 'Invoices' })).toBeTruthy()
 
-    permission.canManage.value = false
+    revocableBillingPermission.canManage.value = false
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Invoices' })).toBeNull()
     )

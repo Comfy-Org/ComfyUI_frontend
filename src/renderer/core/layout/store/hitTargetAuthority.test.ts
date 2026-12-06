@@ -73,14 +73,18 @@ function dragGroup(canvas: LGraphCanvas, group: LGraphGroup) {
 
 function expectAuthoritiesAgree(graph: LGraph, node: LGraphNode) {
   expect(
-    layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.bounds
+    layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.bounds,
+    'layout store bounds match the litegraph node geometry'
   ).toEqual({
     x: node.pos[0],
     y: node.pos[1],
     width: node.size[0],
     height: node.size[1]
   })
-  expect(graph.getNodeOnPos(node.pos[0] + 5, node.pos[1] + 5)).toBe(node)
+  expect(
+    graph.getNodeOnPos(node.pos[0] + 5, node.pos[1] + 5),
+    'a hit test inside the litegraph node lands on it'
+  ).toBe(node)
 }
 
 describe('hit targets across renderer modes and state reloads (I2)', () => {

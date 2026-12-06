@@ -119,7 +119,7 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       const { output } = await graphToPrompt(rootGraph)
       const promptInputs = output[`${host.id}:${comboNode.id}`].inputs
 
-      expect(promptInputs.index).toBe(3)
+      expect(promptInputs.index, 'four is index 3 of the options').toBe(3)
     } finally {
       appWithRootGraph.rootGraphInternal = previousRootGraph
     }
@@ -146,7 +146,7 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       const { output } = await graphToPrompt(rootGraph)
       const promptInputs = output[comboNode.id].inputs
 
-      expect(promptInputs.index).toBe(1)
+      expect(promptInputs.index, 'two is index 1 of the options').toBe(1)
     } finally {
       appWithRootGraph.rootGraphInternal = previousRootGraph
     }

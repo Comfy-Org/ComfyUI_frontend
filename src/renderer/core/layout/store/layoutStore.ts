@@ -70,6 +70,8 @@ import type {
 } from '@/renderer/core/layout/utils/mappers'
 import { SpatialIndexManager } from '@/renderer/core/spatial/SpatialIndex'
 
+const MIN_LINK_SEARCH_HALF_SIZE = 10
+
 function collectEventKeys(
   events: readonly Y.YEvent<Y.AbstractType<unknown>>[]
 ): Set<string> {
@@ -549,8 +551,8 @@ class LayoutStoreImpl {
     ctx?: CanvasRenderingContext2D,
     dpr = readBrowserDpr()
   ): { linkId: LinkId; rerouteId: RerouteId | null } | null {
-    const hitWidth = ctx?.lineWidth ?? 10
-    const halfSize = Math.max(10, hitWidth)
+    const hitWidth = ctx?.lineWidth ?? MIN_LINK_SEARCH_HALF_SIZE
+    const halfSize = Math.max(MIN_LINK_SEARCH_HALF_SIZE, hitWidth)
 
     const searchArea = {
       x: point.x - halfSize,
@@ -611,12 +613,12 @@ class LayoutStoreImpl {
   }
 
   queryRerouteAtPoint(rootGraphId: UUID, point: Point): RerouteLayout | null {
-    const maxRadius = 20
+    const maxExpectedRerouteRadius = 20
     const searchArea = {
-      x: point.x - maxRadius,
-      y: point.y - maxRadius,
-      width: maxRadius * 2,
-      height: maxRadius * 2
+      x: point.x - maxExpectedRerouteRadius,
+      y: point.y - maxExpectedRerouteRadius,
+      width: maxExpectedRerouteRadius * 2,
+      height: maxExpectedRerouteRadius * 2
     }
     const candidateRerouteKeys = this.rerouteSpatialIndex.query(searchArea)
 

@@ -350,7 +350,10 @@ describe('InviteMemberDialogContent', () => {
           name: 'workspacePanel.inviteLinks.copied'
         })
       ).toBeInTheDocument()
-      expect(copyLinkButtons()).toHaveLength(1)
+      expect(
+        copyLinkButtons(),
+        'the other row keeps its Copy link label'
+      ).toHaveLength(1)
     })
 
     it('Copy all links writes tab-separated email/url pairs', async () => {
@@ -380,7 +383,10 @@ describe('InviteMemberDialogContent', () => {
 
       await waitFor(() => expect(copyLinkButtons()).toHaveLength(1))
       expect(screen.getByText('c@d.com')).toBeInTheDocument()
-      expect(copyAllButton()).toBeInTheDocument()
+      expect(
+        copyAllButton(),
+        'a single copyable row still keeps the Copy all footer action'
+      ).toBeInTheDocument()
     })
 
     it('keeps the copy affordance when the clipboard write fails', async () => {
@@ -494,36 +500,41 @@ describe('InviteMemberDialogContent', () => {
       expect(copyLinkButtons()).toHaveLength(0)
     })
 
-    it('ignores a token from a different invite with the same address', async () => {
-      mockInviteListAfterSend([
-        { ...pendingInviteFor('a@b.com', 'tok-elsewhere'), id: 'inv-unrelated' }
-      ])
-      const { user } = renderDialog()
+    describe('with an invite id that does not follow from its email, so only the id-keyed join passes', () => {
+      it('ignores a token from a different invite with the same address', async () => {
+        mockInviteListAfterSend([
+          {
+            ...pendingInviteFor('a@b.com', 'tok-elsewhere'),
+            id: 'inv-unrelated'
+          }
+        ])
+        const { user } = renderDialog()
 
-      await inviteAndConfirm(user, 'a@b.com{Enter}')
+        await inviteAndConfirm(user, 'a@b.com{Enter}')
 
-      expect(
-        await screen.findByText(
-          'workspacePanel.inviteMemberDialog.invitedMessage'
+        expect(
+          await screen.findByText(
+            'workspacePanel.inviteMemberDialog.invitedMessage'
+          )
+        ).toBeInTheDocument()
+        expect(copyLinkButtons()).toHaveLength(0)
+      })
+
+      it('takes the token from the matching id when the stored address differs', async () => {
+        mockInviteListAfterSend([
+          { ...pendingInviteFor('a@b.com', 'tok-a'), email: 'A@B.com' }
+        ])
+        const { user } = renderDialog()
+
+        await inviteAndConfirm(user, 'a@b.com{Enter}')
+
+        await waitFor(() => expect(copyLinkButtons()).toHaveLength(1))
+        await user.click(copyLinkButtons()[0])
+
+        expect(await navigator.clipboard.readText()).toBe(
+          buildInviteLink('tok-a')
         )
-      ).toBeInTheDocument()
-      expect(copyLinkButtons()).toHaveLength(0)
-    })
-
-    it('takes the token from the matching id when the stored address differs', async () => {
-      mockInviteListAfterSend([
-        { ...pendingInviteFor('a@b.com', 'tok-a'), email: 'A@B.com' }
-      ])
-      const { user } = renderDialog()
-
-      await inviteAndConfirm(user, 'a@b.com{Enter}')
-
-      await waitFor(() => expect(copyLinkButtons()).toHaveLength(1))
-      await user.click(copyLinkButtons()[0])
-
-      expect(await navigator.clipboard.readText()).toBe(
-        buildInviteLink('tok-a')
-      )
+      })
     })
   })
 
