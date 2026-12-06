@@ -45,7 +45,11 @@ import {
   initDefaultWorkflow,
   resetDefaultWorkflowForTesting
 } from '@/platform/workflow/core/services/defaultWorkflowService'
-import { defaultGraph, defaultGraphJSON } from '@/scripts/defaultGraph'
+import {
+  defaultGraph,
+  defaultGraphJSON,
+  blankGraph
+} from '@/scripts/defaultGraph'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -893,6 +897,115 @@ describe('useWorkflowStore', () => {
       expect(loadedWorkflow.activeState).toEqual(defaultGraph)
       expect(loadedWorkflow.initialState).toEqual(defaultGraph)
       expect(loadedWorkflow.isModified).toBe(false)
+    })
+
+    describe('reusing an untouched empty tab', () => {
+      const openBlankTab = async (name: string) => {
+        const blank = await store.createNewTemporary(name, blankGraph).load()
+        await store.openWorkflow(blank)
+        return blank
+      }
+
+      const storedGraph = () =>
+        vi
+          .mocked(api.getUserData)
+          .mockImplementation(
+            async () => new Response(defaultGraphJSON, { status: 200 })
+          )
+
+      const openTabs = () =>
+        store.openWorkflows.map((workflow: ComfyWorkflow) => workflow.path)
+
+      it('replaces the only untouched empty tab with the opened workflow', async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const target = store.getWorkflowByPath('workflows/a.json')!
+        storedGraph()
+        const blank = await openBlankTab('blank.json')
+        expect(openTabs()).toEqual([blank.path])
+
+        await store.openWorkflow(target)
+
+        expect(openTabs()).toEqual(['workflows/a.json'])
+        expect(store.activeWorkflow?.path).toBe('workflows/a.json')
+        expect(store.getWorkflowByPath(blank.path)).toBeNull()
+      })
+
+      it('replaces an empty tab that was never loaded', async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const target = store.getWorkflowByPath('workflows/a.json')!
+        storedGraph()
+        const blank = store.createNewTemporary('unloaded.json', blankGraph)
+        store.openWorkflowsInBackground({ right: [blank.path] })
+        expect(blank.isLoaded).toBe(false)
+
+        await store.openWorkflow(target)
+
+        expect(openTabs()).toEqual(['workflows/a.json'])
+      })
+
+      it('keeps the tab when it is marked modified', async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const target = store.getWorkflowByPath('workflows/a.json')!
+        storedGraph()
+        const blank = await openBlankTab('modified.json')
+        blank.isModified = true
+
+        await store.openWorkflow(target)
+
+        expect(openTabs()).toEqual([blank.path, 'workflows/a.json'])
+      })
+
+      it('keeps the tab when it holds nodes', async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const target = store.getWorkflowByPath('workflows/a.json')!
+        storedGraph()
+        const filled = await store
+          .createNewTemporary('filled.json', defaultGraph)
+          .load()
+        await store.openWorkflow(filled)
+
+        await store.openWorkflow(target)
+
+        expect(openTabs()).toEqual([filled.path, 'workflows/a.json'])
+      })
+
+      it('keeps the empty tab when another tab is also open', async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const target = store.getWorkflowByPath('workflows/a.json')!
+        storedGraph()
+        const other = await store
+          .createNewTemporary('other.json', defaultGraph)
+          .load()
+        await store.openWorkflow(other)
+        const blank = await openBlankTab('second.json')
+        expect(openTabs()).toEqual([other.path, blank.path])
+
+        await store.openWorkflow(target)
+
+        expect(openTabs()).toEqual([other.path, blank.path, 'workflows/a.json'])
+      })
+
+      it('keeps the tab when the opened workflow is that tab', async () => {
+        const blank = await openBlankTab('same.json')
+        store.activeWorkflow = null
+
+        await store.openWorkflow(blank)
+
+        expect(openTabs()).toEqual([blank.path])
+        expect(store.getWorkflowByPath(blank.path)).not.toBeNull()
+      })
+
+      it('keeps the empty tab when the open fails', async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const target = store.getWorkflowByPath('workflows/a.json')!
+        const blank = await openBlankTab('throws.json')
+        vi.mocked(api.getUserData).mockRejectedValue(new Error('open failed'))
+
+        await expect(store.openWorkflow(target)).rejects.toThrow('open failed')
+
+        expect(openTabs()).toEqual([blank.path])
+        expect(store.activeWorkflow?.path).toBe(blank.path)
+      })
     })
   })
 
