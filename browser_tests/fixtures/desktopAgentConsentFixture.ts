@@ -95,6 +95,7 @@ export const desktopAgentConsentTest = mergeTests(
         electronAPI,
         __comfyDesktop2: {
           isRemote: () => false,
+          shouldAutoOpenAgent: () => true,
           Auth: auth
         }
       })
