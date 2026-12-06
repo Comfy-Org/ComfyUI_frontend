@@ -1157,6 +1157,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   _key_callback?(e: KeyboardEvent): void
   bgctx?: CanvasRenderingContext2D | null
   is_rendering?: boolean
+  private renderLoopGeneration = 0
+  private cancelPendingRenderFrame?: () => void
   /** @deprecated Panels */
   block_click?: boolean
   /** @deprecated Panels */
@@ -2598,7 +2600,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   startRendering(): void {
     if (this.is_rendering) return
 
+    this.cancelPendingRenderFrame?.()
+    this.cancelPendingRenderFrame = undefined
     this.is_rendering = true
+    const generation = ++this.renderLoopGeneration
+    const isCurrentLoop = () =>
+      generation === this.renderLoopGeneration && this.is_rendering
     let isFirstFrame = true
     let failedFrames = 0
     const reportedFailures = new Set<unknown>()
@@ -2624,6 +2631,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const recoverFromFailedFrame = (cause: unknown) => {
       failedFrames++
       reportFrameFailure(cause)
+      if (!isCurrentLoop()) return
       const { dpr, overlayCanvas } = this
       for (const canvas of new Set([
         this.canvas,
@@ -2637,8 +2645,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         canvas.getContext('2d')?.setTransform(scale, 0, 0, scale, 0, 0)
       }
       this.setDirty(true, true)
-      if (failedFrames < MAX_FAILED_FRAMES) return
-      this.is_rendering = false
+      if (failedFrames < MAX_FAILED_FRAMES || !isCurrentLoop()) return
+      this.stopRendering()
       reportError(cause, {
         errorType: 'error_rendering_canvas_stopped',
         surface: 'graph',
@@ -2647,36 +2655,42 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       })
     }
 
-    function renderFrame(this: LGraphCanvas) {
+    const renderFrame = () => {
+      if (!isCurrentLoop()) return
+      this.cancelPendingRenderFrame = undefined
+
       if (!this.pause_rendering) {
         try {
           runCanvasFramePhase(this, 'update', this._maximumFrameGap)
           layoutStore.flushPendingChanges()
+          if (!isCurrentLoop()) return
           const drawsSomething = this.dirty_canvas || this.dirty_bgcanvas
           this.draw()
           if (drawsSomething) failedFrames = 0
         } catch (cause) {
-          recoverFromFailedFrame(cause)
+          if (isCurrentLoop()) recoverFromFailedFrame(cause)
+          else reportFrameFailure(cause)
         }
       }
 
-      const window = this.getCanvasWindow()
-      if (this.is_rendering) {
-        if (this._maximumFrameGap > 0) {
-          const gap =
-            this._maximumFrameGap - (LiteGraph.getTime() - this.last_draw_time)
-          setTimeout(renderFrame.bind(this), Math.max(1, gap))
-        } else {
-          window.requestAnimationFrame(renderFrame.bind(this))
-        }
+      if (!isCurrentLoop()) return
+      if (this._maximumFrameGap > 0) {
+        const gap =
+          this._maximumFrameGap - (LiteGraph.getTime() - this.last_draw_time)
+        const timeout = setTimeout(renderFrame, Math.max(1, gap))
+        this.cancelPendingRenderFrame = () => clearTimeout(timeout)
+      } else {
+        const window = this.getCanvasWindow()
+        const frame = window.requestAnimationFrame(renderFrame)
+        this.cancelPendingRenderFrame = () => window.cancelAnimationFrame(frame)
       }
       isFirstFrame = false
     }
 
     try {
-      renderFrame.call(this)
+      renderFrame()
     } catch (cause) {
-      this.is_rendering = false
+      if (isCurrentLoop()) this.stopRendering()
       reportFrameFailure(cause)
     }
   }
@@ -2687,13 +2701,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    */
   stopRendering(): void {
     this.is_rendering = false
-    /*
-    if(this.rendering_timer_id)
-    {
-        clearInterval(this.rendering_timer_id);
-        this.rendering_timer_id = null;
-    }
-    */
+    this.renderLoopGeneration++
+    this.cancelPendingRenderFrame?.()
+    this.cancelPendingRenderFrame = undefined
   }
 
   /* LiteGraphCanvas input */

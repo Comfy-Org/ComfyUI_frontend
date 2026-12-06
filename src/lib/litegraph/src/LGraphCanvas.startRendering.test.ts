@@ -327,4 +327,64 @@ describe('LGraphCanvas.startRendering', () => {
     expect(requestAnimationFrame).toHaveBeenCalledOnce()
     expect(reportError).not.toHaveBeenCalled()
   })
+
+  it('cancels the queued frame and ignores it if it was already dispatched', () => {
+    const { frames, requestAnimationFrame } = captureFrames()
+    const cancel = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => {})
+    const draw = vi
+      .spyOn(LGraphCanvas.prototype, 'draw')
+      .mockImplementation(() => {})
+    const canvas = createCanvas()
+    const obsoleteFrame = frames[0]
+
+    canvas.stopRendering()
+    canvas.startRendering()
+    obsoleteFrame(0)
+
+    expect(draw).toHaveBeenCalledTimes(2)
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(2)
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  it('retires the old timeout when a capped renderer restarts', () => {
+    vi.spyOn(LiteGraph, 'getTime').mockImplementation(() => Date.now())
+    const canvas = new LGraphCanvas(createTestCanvasElement(), new LGraph(), {
+      skip_events: true,
+      skip_render: true
+    })
+    const draw = vi.spyOn(canvas, 'draw').mockImplementation(() => {
+      canvas.last_draw_time = Date.now()
+    })
+    canvas.maximumFps = 20
+    canvas.startRendering()
+    canvas.stopRendering()
+    canvas.startRendering()
+
+    vi.advanceTimersByTime(50)
+
+    expect(draw).toHaveBeenCalledTimes(3)
+    canvas.stopRendering()
+    vi.advanceTimersByTime(50)
+    expect(draw).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps one loop when a draw callback restarts rendering', () => {
+    const { requestAnimationFrame } = captureFrames()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), new LGraph(), {
+      skip_events: true,
+      skip_render: true
+    })
+    vi.spyOn(canvas, 'draw')
+      .mockImplementation(() => {})
+      .mockImplementationOnce(() => {
+        canvas.stopRendering()
+        canvas.startRendering()
+      })
+
+    canvas.startRendering()
+
+    expect(requestAnimationFrame).toHaveBeenCalledOnce()
+  })
 })
