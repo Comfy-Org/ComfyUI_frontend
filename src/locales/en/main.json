@@ -4219,6 +4219,8 @@
         "resendInvite": "Resend invite",
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
+        "makeWorkspaceAdmin": "Make Workspace admin",
+        "removeWorkspaceAdmin": "Remove Workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4347,6 +4349,17 @@
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
+    },
+    "workspaceAdminDialog": {
+      "grantTitle": "Make {name} a Workspace admin?",
+      "grantMessage": "Workspace admins can see the outputs in every project and create projects. They can't change billing or roles, or act on an owner or another Workspace admin.",
+      "grantConfirm": "Make Workspace admin",
+      "revokeTitle": "Remove {name} as Workspace admin?",
+      "revokeMessage": "They'll become an ordinary member and keep only the access their project roles give them.",
+      "revokeConfirm": "Remove Workspace admin",
+      "grantSuccess": "Workspace admin added",
+      "revokeSuccess": "Workspace admin removed",
+      "error": "Failed to update Workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4503,6 +4516,7 @@
     "personal": "Personal",
     "roleOwner": "Owner",
     "roleMember": "Member",
+    "roleWorkspaceAdmin": "Workspace admin",
     "createWorkspace": "Create a workspace",
     "maxWorkspacesReached": "You can only own {max} workspace. Delete it to create a new one. | You can only own {max} workspaces. Delete one to create a new one.",
     "managedByOrganization": "Your organization manages your workspaces, so you can't create one.",
