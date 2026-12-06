@@ -341,7 +341,7 @@ describe('PostHogTelemetryProvider', () => {
     })
   })
 
-  describe('platform axes (client / deployment)', () => {
+  describe('platform axes (client / deployment / frontend_version)', () => {
     afterEach(() => {
       delete window.__comfyDesktop2
     })
@@ -359,7 +359,8 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'web',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__
       })
     })
 
@@ -380,7 +381,8 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'desktop',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__
       })
     })
   })
@@ -505,7 +507,8 @@ describe('PostHogTelemetryProvider', () => {
             source_app: 'desktop',
             desktop_device_id: 'previous-device',
             client: 'web',
-            deployment: 'cloud'
+            deployment: 'cloud',
+            frontend_version: __COMFYUI_FRONTEND_VERSION__
           }
         }
       ])
@@ -2277,6 +2280,7 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.properties).toEqual({
         client: 'web',
         deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
         source_app: 'desktop',
         desktop_device_id: 'device-abc'
       })
