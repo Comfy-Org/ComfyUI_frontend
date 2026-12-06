@@ -18,10 +18,10 @@ import {
   observeNodeId,
   observeRerouteId
 } from '@/lib/litegraph/src/idAllocation'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 describe('idAllocation', () => {
@@ -31,6 +31,23 @@ describe('idAllocation', () => {
     expect(collectReservedNodeIds(emptyGraph, null)).toEqual(new Set())
     expect(collectReservedGroupIds(emptyGraph, null)).toEqual(new Set())
     expect(collectReservedLinkIds(emptyGraph, null)).toEqual(new Set())
+  })
+
+  it('keeps the ids a graph already holds when serialized floating links are null', () => {
+    const graph = new LGraph()
+    graph.links.set(
+      toLinkId(7),
+      new LLink(
+        toLinkId(7),
+        '*',
+        UNASSIGNED_NODE_ID,
+        -1,
+        UNASSIGNED_NODE_ID,
+        -1
+      )
+    )
+
+    expect(collectReservedLinkIds(graph, null)).toEqual(new Set([7]))
   })
 
   it('mints increasing ids for each entity kind', () => {
