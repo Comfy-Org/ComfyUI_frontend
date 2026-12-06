@@ -6,6 +6,8 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
+import { associateHistoryOutputs, createHistoryOutputRequests } from './historyOutputRequests'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
 
@@ -142,6 +144,30 @@ describe('useOutputStacks', () => {
 
     expect(isStackExpanded(parent)).toBe(false)
     expect(assetItems.value.map((item) => item.asset.id)).toEqual([parent.id])
+  })
+
+  it('requires complete descriptors for a history stack and retries an empty load', async () => {
+    const parent = createAsset()
+    const metadata = getOutputAssetMetadata(parent.user_metadata)!
+    associateHistoryOutputs(
+      metadata,
+      createHistoryOutputRequests()('job-1', [], true)
+    )
+    const child = createAsset({ id: 'child', name: 'child.png' })
+    vi.mocked(resolveOutputAssetItems)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([child])
+    const stacks = useOutputStacks({ assets: ref([parent]) })
+
+    await stacks.toggleStack(parent)
+    expect(stacks.isStackExpanded(parent)).toBe(false)
+    expect(resolveOutputAssetItems).toHaveBeenLastCalledWith(
+      metadata,
+      expect.objectContaining({ requireComplete: true })
+    )
+    await stacks.toggleStack(parent)
+    expect(stacks.isStackExpanded(parent)).toBe(true)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(2)
   })
 
   it('does not expand when resolving children throws', async () => {

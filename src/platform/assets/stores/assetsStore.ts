@@ -36,7 +36,10 @@ import {
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { mapResolvedHistoryAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { useCloudHistoryResolutions } from '@/platform/assets/composables/useCloudHistoryResolutions'
+import { getHistoryOutputSource } from '@/platform/assets/composables/historyOutputRequests'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
@@ -124,31 +127,53 @@ export const useAssetsStore = defineStore('assets', () => {
 
   function useHistoryAssets(): [PagedList<AssetItem>, PagedList<AssetItem>] {
     const history = useJobOutputHistory()
-    const resolvedAssetsCache = ref<Partial<Record<string, AssetItem[]>>>({})
-    watch(
-      () => toValue(history.items),
-      (items, previousItems) => {
-        const currentAssetsCache = resolvedAssetsCache.value
-        const currentIds = new Set(items.map(({ id }) => id))
-        for (const jobId of Object.keys(currentAssetsCache)) {
-          if (!currentIds.has(jobId)) delete currentAssetsCache[jobId]
+    if (!isCloud) {
+      const mapped = new WeakMap<
+        AssetItem,
+        {
+          outputs: AugmentedResultItem[]
+          assets: AssetItem[]
         }
-        for (const asset of items) {
+      >()
+      watch(
+        () => toValue(history.items),
+        (items) => {
+          for (const asset of items) {
+            const metadata = getOutputAssetMetadata(asset.user_metadata)
+            const source = metadata && getHistoryOutputSource(metadata)
+            if (source && !source.outputs.value) void source.load(true)
+          }
+        },
+        { immediate: true }
+      )
+      onScopeDispose(() => {
+        for (const asset of toValue(history.items)) {
           const metadata = getOutputAssetMetadata(asset.user_metadata)
-          const jobId = metadata?.jobId
-          if (!jobId || previousItems?.includes(asset)) continue
-          void resolveOutputAssetItems(metadata, {
-            createdAt: asset.created_at,
-            fallbackItems: currentAssetsCache[jobId]
-          }).then((assets) => {
-            if (toValue(history.items).includes(asset)) {
-              currentAssetsCache[jobId] = assets
-            }
-          })
+          if (metadata) getHistoryOutputSource(metadata)?.cancelPrefetch()
         }
-      },
-      { immediate: true }
-    )
+      })
+      return [
+        history,
+        new WrappedList(history, (items) =>
+          items.flatMap((asset) => {
+            const metadata = getOutputAssetMetadata(asset.user_metadata)
+            const outputs =
+              metadata && getHistoryOutputSource(metadata)?.outputs.value
+            if (!metadata || !outputs) return [asset]
+            const cached = mapped.get(asset)
+            if (cached?.outputs === outputs) return cached.assets
+            const children = mapResolvedHistoryAssetItems(
+              asset,
+              metadata,
+              outputs
+            )
+            mapped.set(asset, { outputs, assets: children })
+            return children
+          })
+        )
+      ]
+    }
+    const resolvedAssetsCache = useCloudHistoryResolutions(history)
     const flatOutputs = new WrappedList(history, (items) =>
       items.flatMap((asset) => {
         const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId

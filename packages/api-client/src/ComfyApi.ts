@@ -20,7 +20,7 @@ import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
 import axios from 'axios'
 import { get } from 'es-toolkit/compat'
 import { trimEnd } from 'es-toolkit'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import { combineAbortSignals } from './abortSignal'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
@@ -60,7 +60,8 @@ import type {
   ProgressTextWsMessage,
   ProgressWsMessage,
   StatusWsMessage,
-  StatusWsMessageStatus
+  StatusWsMessageStatus,
+  TaskOutput
 } from './executionTypes'
 import type {
   ModelFolderInfo,
@@ -94,6 +95,7 @@ import {
   fetchJobAssets,
   fetchHeldJobs,
   fetchJobDetail,
+  fetchJobOutputDescriptors,
   fetchQueue
 } from './jobs/fetchJobs'
 import { resumeHeldJobs } from './resumeHeldJobs'
@@ -1717,6 +1719,54 @@ export class ComfyApi extends EventTarget {
     signal?: AbortSignal
   ): Promise<JobDetail | undefined> {
     return fetchJobDetail(this.fetchApi.bind(this), jobId, signal)
+  }
+
+  private waitForServerFeatureFlags(signal?: AbortSignal): Promise<void> {
+    if (this.serverFeatureFlagsSettled.value || signal?.aborted) {
+      return Promise.resolve()
+    }
+    return new Promise((resolve) => {
+      const finish = () => {
+        stop()
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', finish)
+        resolve()
+      }
+      const stop = watch(this.serverFeatureFlagsSettled, (settled) => {
+        if (settled) finish()
+      })
+      const timer = setTimeout(finish, SERVER_FEATURE_FLAGS_TIMEOUT_MS)
+      signal?.addEventListener('abort', finish, { once: true })
+    })
+  }
+
+  async getJobOutputDescriptors(
+    jobId: string,
+    signal?: AbortSignal,
+    revision?: string
+  ): Promise<TaskOutput | undefined> {
+    if (
+      !this.ports.isCloud &&
+      !revision &&
+      this.socket &&
+      !this.serverFeatureFlagsSettled.value
+    ) {
+      await this.waitForServerFeatureFlags(signal)
+    }
+    if (signal?.aborted) return undefined
+    if (
+      !this.ports.isCloud &&
+      (revision || this.getServerFeature('job_output_descriptors') === true)
+    ) {
+      return fetchJobOutputDescriptors(
+        this.fetchApi.bind(this),
+        jobId,
+        signal,
+        revision
+      )
+    }
+    const detail = await this.getJobDetail(jobId, signal)
+    return detail?.outputs
   }
 
   /**
