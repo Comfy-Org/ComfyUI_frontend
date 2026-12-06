@@ -57,6 +57,17 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - `sessionContracts.ts` is dependency-neutral so no module reads a top-level binding before it initializes.
 - Each client sees only its own storage; signing out in one tab leaves another tab's session live until the server revokes it and the next re-mint returns 401.
 - The live credential is authoritative and storage is recovery state; candidates (memory, then storage) are checked for exact uid and target and the first fresh one wins. Expiry never decides, because a rejected token can outlive its shorter-lived replacement. A target-less read never adopts a team session.
+- An absent workspace target means the server-resolved personal workspace everywhere in account-core (the credential cache's `target`, the billing transport's `workspaceId`, `RequestAuthInput.workspaceId`, `SessionRequestOptions.workspaceId`); an explicit empty id fails closed with `WORKSPACE_NOT_FOUND` and never mints a personal session.
+- The exchange (`exchange.ts`) owns no state, storage or identity: the caller passes the body (empty for the personal workspace, `{ workspace_id }` for one), an abort signal and a timeout.
+- The exchange maps 401, 403 and 404 to their own permanent codes; everything else (5xx, network failure, abort, timeout, unparseable body) is `TOKEN_EXCHANGE_FAILED`, because a request that produced no usable credential is one failure bucket.
+- On a `SessionFailure`, `httpStatus` is set only when a response arrived; `reason` is diagnostic only and keeps `TOKEN_EXCHANGE_FAILED` handling; `detail` is non-identifying (schema paths or `expires_in_ms=<n>[,clock_skew_ms=<n>]`).
+- `SESSION_ERROR_CODES` lists the codes as keys only, because hosts own the copy (the cloud app's `workspaceAuth.errors.*`); it is exhaustive by type, so a new `SessionErrorCode` fails to compile until listed.
+- `preserveCredentialOnTransientFailure` keeps the published credential when a re-mint fails transiently, while permanent failures always commit; `autoMint: false` publishes an identity event without a warm-up mint, for hosts that drive every mint.
+- The snapshot's `pending` phase means the identity has not delivered once, so a host can tell "Firebase has not answered" from a delivered signed-out null.
+- `getToken` returns the current uid's token only until expiry, with zero margin and no refresh; `remint` ignores the cache and exists for the single 401 retry a read allows.
+- `invalidate` fails closed on a host scope change: it drops the published credential, cancels scheduled work and invalidates in-flight mints but keeps the port's identity, so a targeted re-mint can follow. `clearStoredCredential` drops only the persisted copy; ending the session also needs dispose or invalidate.
+- Published time fields (`AccountCredential.expiresAt`, `WebSession.expiresAt` and `absoluteExpiresAt`, the OAuth token result's `expiresAt`) are epoch milliseconds.
+- `clockSkewMs` is local time minus the response's `Date`, and 0 when absent, within tolerance or implausible. A `Deadline` counts down on both wall and monotonic clocks and the smaller remainder wins, so neither a reset wall clock nor a paused monotonic one extends it; when the clocks diverge, a cached token is not served.
 
 ## Refresh scheduler and cross-tab refresh
 
@@ -66,10 +77,20 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - The lease is keyed by the server-resolved workspace, because a personal `{}` mint resolves to a workspace the target string cannot name. (see ADR-AUTHENTICATION-0079)
 - A leadership grant is honoured only for the coordination generation that requested it; a grant that lands after the request was abandoned returns at once, releasing the lock to the next tab.
 - Promotion re-arms the schedule unconditionally; a latch skips the redundant re-arm when the grant fires synchronously.
-- Every committed mint is published once a coordination key exists (leadership gates adoption, not publication), so reactive re-mints reach siblings; adoption never republishes, and the monotonic-expiry check prevents loops.
+- Every committed mint is published once a coordination key exists (leadership gates adoption, not publication), so reactive re-mints reach siblings; adoption is itself a commit that supersedes any in-flight mint of this tab's own, never republishes, and the monotonic-expiry check prevents loops.
 - Followers wait past the leader's refresh point by bounded random jitter, never less than one retry interval, so a token already inside the buffer cannot re-mint in a loop.
 - A leader whose chain died releases the lease and re-queues as a follower; cross-tab setup or publication failures never propagate past a committed credential, and the tab falls back to leading itself.
 - The cross-tab port resolves to undefined unless Web Locks and `BroadcastChannel` exist and a probe channel constructs. Subscribe and publish share one channel per key, because a channel never delivers to itself.
+- `CrossTabRefreshPort.requestLeadership` queues for the key's lease: `onAcquired` fires if and when this tab leads, and the returned function abandons the request or releases leadership. `onCredential` messages crossed a serialization boundary and are unvalidated, so the client parses them.
+- `crossTab.followerJitterMs` (default 15 s) bounds the follower's random hold. `onCredentialAdopted` fires when this tab commits a sibling's credential, because hosts that react to rotations (cookie refresh, extension hooks) did not perform this one. `onScheduledOutcome` reports only scheduled attempts, and a permanent failure or expiry carries the committed failure.
+
+## Lazy identity and bounded operations
+
+- A `LazyIdentity` has a single owner calling `activate()` and `deactivate()`, because a second consumer would share and tear down the same activation. `activate` resolves once the loaded identity delivers its current user, or at once when `deactivate` interrupts it, so the caller re-checks its liveness after the await; `deactivate` signs subscribers out only if a signed-in user was delivered.
+- A load with no source (`createUnavailableIdentity`) or a failed load still delivers signed-out, so no subscriber waits in `pending` forever; a failed load rejects even when a listener throws on that delivery, and the listener error is logged.
+- `createBoundedOperation` owns work that outlives an await: `capture()` snapshots a generation, the work re-checks `live()` after every await, and `abandon()` bumps the generation, so a stale sign-in, mint or fetch never publishes.
+- `useGenerationGuard` abandons on scope dispose only inside a component `setup` or active effect scope, because `onScopeDispose` does nothing at module scope; module singletons use `createBoundedOperation` directly.
+- A `LifecycleScope` is a detached effect scope a module singleton owns: `start` installs once and latches, `stop` disposes and reopens the latch, and on the server `start` is a no-op that does not latch. A synchronous throw from `setup` disposes the scope, reopens the latch and rethrows; asynchronous failures are the setup's to catch and `stop`.
 
 ## SSO and web-session precedence
 
@@ -82,20 +103,28 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 
 ## Web session client (`account-core`)
 
-- `sessionTokenMint` mints a workspace token at `POST /auth/token` for services that cannot read the cookie, reused per (session user, workspace) until near expiry; nothing in the mint retries or signs out.
-- A cookie session authorizes ingest directly; every other service takes a Bearer workspace token.
+- `webSession` only sends and classifies requests to `/api/auth/session*`; retries, boot rules and sign-out belong to callers, and the identity proof is an opaque caller string so no provider leaks in. A failure to produce the proof in `createWebSession` propagates as the provider's error. `revokeAllWebSessions` is `ok` only on a body the contract recognises, because the caller then tells the user every device is signed out.
+- `apiBaseUrl` is the ingest API root including `/api`, while `cloudBaseUrl` and the OAuth `issuer` are the bare Cloud origin. `timeoutMs` caps each request including the body read, surfaces as `SESSION_UNAVAILABLE`, and has no default.
+- `sessionTokenMint` mints a workspace token at `POST /auth/token` for services that cannot read the cookie, reused per (session user, workspace) until `refreshBufferMs` (default 60 s) remains; nothing in the mint retries or signs out.
+- `sessionTokenMint` sends nothing until a 429's `retryAfterMs` passes; `mint` and `remint` never throw, while `getWorkspaceToken` rejects with a `SessionTokenError` for `createRequestAuthorizer`. A 404 means the workspace is unknown, deleted or not the user's, which share one remedy and one code.
+- A cookie session authorizes ingest directly; every other service takes a Bearer workspace token. `getInstallId` supplies the Desktop per-installation id sent as `X-Comfy-Install-Id`, and returns null on plain web.
+- The web-session user is the principal behind the shared `__Host-comfy_session` cookie; an absent `hasPersonalWorkspace` reads as true. `expiresAt` is the sliding idle expiry and `absoluteExpiresAt` the hard cap.
+- `webSessionIdentity` boots from `GET /auth/session`, follows the server's answer and keeps no record of past sessions. `getProof` returning null means the remembered login is unusable, while a throw is transient. A signed-out tab treats only a sibling's sign-in as news.
+- `createWebSessionIdentity` is inert until `boot()`, which is a no-op unless idle. `subscribe` delivers the current state at once, then every change. `signedIn` is only for an interactive sign-in, never a token refresh. `refresh` reads as a heartbeat would and reads nothing unless signed in as `expectedUserId`. An answer started under an older `getEpoch` is stale, and `onAccountChanged` is where the host drops pending actions and user-scoped state.
 - Web-session sign-out sends no CSRF token, because it must work against a dead session.
 - `webSessionIdentity` adopts a sibling tab's heartbeat answer because every tab reads the same host-only cookie; per-tab session scoping would require removing this. After a newer sign-in owns the cookie, an older sign-out path must not delete it.
 - `webSessionFlag`: a site with no sign-in of its own reads `web_session_probe` from the anonymous `/api/features` only to decide whether to ask; the answer is the credentialed `unified_web_session` (cloud#10689). The anonymous read is a plain GET with no cookie or custom header so it triggers no CORS preflight; every failure reads as `false`.
 - `SESSION_UNAVAILABLE` is the only transient web-session code, so an outage never reads as a sign-out.
 - `ssoRequired`: the organization an `sso_required` refusal names outranks the one the email domain would discover, because a workspace accepts only its own organization's SSO.
+- Ingest answers `sso_required` (403) on every route, anonymous ones included, for an account or workspace an SSO organization holds when the credential is not an SSO sign-in; `account_outside_organization` (403) means the account is off the organization's verified domains and no sign-in admits it.
 
 ## Local web sign-in and partner-node tokens
 
 - `localWeb` sign-in works only on loopback hosts whose origin Cloud allows to read `/oauth/token`; `[::1]` is a registered redirect without a CORS origin and is excluded.
 - Identity read from access-token claims is informational; Cloud verifies the signature on every request.
 - Local-web tokens persist in origin storage, as Firebase does on that origin, so reloads and new tabs stay signed in.
-- The Cloud OAuth server rotates refresh tokens on every success and revokes the family on replay, so `oauthPkce` callers keep only the returned refresh token.
+- `oauthPkce` implements authorization code with PKCE (RFC 7636, S256 only) for a public browser client and holds no state; the caller keeps the verifier and `state` across the redirect and owns token storage. Token failures are `invalid_grant` (sign in again), `rejected` (any other OAuth error) or `unavailable` (network failure, timeout, non-OAuth response).
+- The Cloud OAuth server rotates refresh tokens on every success and revokes the family on replay, so `oauthPkce` callers keep only the returned refresh token. `revokeRefreshToken` (RFC 7009) is sent with `keepalive` so it survives the page closing.
 - Revoking with a sign-in credential ends every partner-node session of that login, including ones minted by earlier page loads; a partner-node token revokes only its own session.
 - The local run gate never gates on the transient logged-out state before Firebase resolves and a stored API key validates; `partnerRunGateBlocksAutoQueue` is synchronous and unthrottled because every auto-queue path consults it.
 
@@ -103,13 +132,35 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 
 - The entry is the only place the package touches the Firebase SDK; `importGuard.test.ts` keeps `./core` free of it. Provider scopes and `select_account` match the cloud app. (see ADR-AUTHENTICATION-0080)
 - The package initializes a named app so it never contends with another script's default app; an existing app under that name must be the same project, compared on session-selecting fields excluding `appId`.
-- Host persistence goes through `initializeAuth`, so a conflicting initialization fails with `auth/already-initialized` instead of silently winning.
+- Host `persistence` goes to `initializeAuth` as is (Firebase's default when omitted), so a conflicting initialization fails with `auth/already-initialized` instead of silently winning.
+- A host that passes its own `Auth` gets no second app or persistence store, and may set `watchPopupSignIn` only if it created that `Auth` with `watchedPopupRedirectResolver`. When only the popup watch asked for `initializeAuth`, an existing `Auth` for the app is reused unwatched rather than failing sign-in.
+- The host's `options` thunk runs before the existing-app lookup, so its unloaded-remote-config guard runs even when an app is reused.
 - Firebase options, the Stripe key and PostHog settings come from the Cloud app's `/api/features` at runtime; one fetch per origin and timeout is shared, and a document with neither Firebase nor Stripe config is evicted like a failed fetch because the cache cannot tell the two apart.
+- `/api/features` is unauthenticated and cross-origin-readable; every read resolves `undefined` on any problem and never throws. `stripePublishableKey` is absent rather than empty, and `webSessionProbe` and `ssoEnabled` are present only for a literal `true`. `fetchFirebaseConfig` and `fetchStripePublishableKey` each make their own request, so a host needing two fields uses `fetchCloudFeatures` or the shared `resolve*` functions.
+- The runtime Firebase config parser and the build-time reader share one required-field rule (everything Firebase Auth needs is required, other fields carried through), so they change together.
+- `resolveFirebaseIdentity` forces `Auth` to resolve at once so a config the SDK rejects surfaces there as `undefined`; it never rejects. It is memoized per `appName`/`cloudBaseUrl` pair, and an unsuccessful settle evicts its entry so a transient failure does not wedge sign-in; callers hold the promise, so eviction orphans none.
+- `onUserChanged` fires with the restored user (or null) once Firebase settles, then on every change, and is what the session core binds to; `currentUser()` is null until `initialize()` or a subscribing or sign-in call has resolved `Auth`.
 - Password reset for an unknown email resolves as sent, and `authErrorMessage` collapses user-not-found and wrong-password, because a distinct failure would be an email-enumeration oracle.
+
+## Popup sign-in watch
+
+- On a watched identity a popup the visitor closes rejects at once with `auth/popup-closed-by-user`, the error Firebase raises 8 to 10 s later, so a host's usual handling applies. A late result is finished only when `onResumed` is given, no other sign-in started since, the signed-in user is unchanged and `keepLateResult` does not return false; otherwise it is discarded before Firebase exchanges it, so no account is signed in or created. A late failure goes to Firebase to report, because the host already heard the close.
+- A discarded late result is acknowledged to Firebase's event manager, so the handler page stops, but never delivered.
+- The user at sign-in start is read after the session restore, so a restore landing after the popup opened is not taken for someone else signing in; that read stays off the sign-in path, and if it fails late results stay discarded.
+- `watchedPopupRedirectResolver` is one resolver per page, so an `Auth` created again for the same app gets the same one. It is Firebase's own resolver when that cannot be extended, and the watch reports nothing when it cannot see results, because a closed window then proves nothing.
+- `popupWatchSdkContract.test.ts` pins the Firebase Auth browser-build internals the watch depends on; a Firebase upgrade that changes one fails there, and the watch is rechecked against the auth emulator before it ships.
 
 ## Sign-in helpers (`account-core`)
 
 - Errors are classified structurally, not with `instanceof FirebaseError`, so the module needs no Firebase dependency.
+- A dismissed or blocked popup is an outcome to warn about and retry on a fresh gesture, never an app fault. An unauthorized domain (`auth/unauthorized-domain` or an unauthorized continue URI) cannot work until Firebase configuration changes, so the host says so instead of offering a retry.
+- `AuthErrorCopy` is built by each host from its own i18n and carries the `generic` and `signupBlocked` fallbacks, because the package ships no strings; the host interpolates its domain and support address into unauthorized-domain copy.
+- `createScriptLoader` shares one in-flight load between concurrent callers and resets on failure so a later caller can retry. A script tag already in the page may have fired `load` or `error` before the loader attached, so the loader polls for the global under the same timeout and never removes a tag it did not insert.
+- `customerProvisioningRequest` is the `POST /customers` both hosts send: `signupSource` names the host for backend attribution, and the Turnstile token rides along only on email sign-up, where the server validates it. It sets body and headers only; a host that wants a bound passes its own `signal`.
+- `AuthSchemaMessageKey` is the exact set of keys the schemas emit, so a host wires every one. `PASSWORD_RULES` is the one password policy, shared by the schema and the sign-up checklist. `createAuthSchemas` resolves messages when built, so a locale switch rebuilds the schemas.
+- `PasswordRules` and `SocialAuthButtons` are shared and presentational so both hosts show the same rules and providers: copy is host-translated, styling comes through class props, and when to show the rules and what a social click does (popup, provisioning) stay with the host.
+- Enterprise SSO helpers own no copy. `discoverSso` never throws: a network failure, timeout, unexpected status or unreadable body is `unavailable`, so a caller falls back to its usual sign-in. Discover is bounded (default 5 s) because a sign-in waits on it, and an empty `baseUrl` means same-origin. `required: false` marks an organization in optional mode, where only the SSO entry sends its people to SSO.
+- `ssoStartUrl` is for a full-page navigation, never a fetch, because ingest answers with a redirect to the identity provider. `appOrigin` is the calling app's origin when it is not Cloud's (billing-web, platform): a `returnTo` on it is sent whole, and ingest returns there only for an https origin it trusts with the web session. An `?sso_error=` code this build predates reads as a generic sign-in failure.
 - A blocked sign-up is detected from `error.message` containing `signup_blocked`, because `beforeUserCreated` rejections collapse to `auth/internal-error`; the token is a cross-repository contract with the backend blocking function.
 - Email sign-up deletes the just-created Firebase user (one retried delete) if customer provisioning fails, or every retry fails "email already in use"; a cleanup failure never masks the original error.
 - Social sign-in always runs customer find-or-create and never rolls back, because the user's first touch may be this host and the account may be long-standing.

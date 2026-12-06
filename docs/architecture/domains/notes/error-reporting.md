@@ -10,7 +10,13 @@ Constraints that code in the `error-reporting` domain must keep. Edit this file 
 - `isFirstPartyResource`: resource load errors are reported only for same-origin URLs, because ad-blocked third-party tags were the largest Sentry group and merged with real failures. Unparseable URLs are still reported; losing `t.comfy.org` (PostHog proxy) failures is accepted.
 - Resource errors reach a sink only on cloud, where `reportError` also logs; on desktop they only log, and the `localhost` distribution installs no resource-error listener.
 - Reporters prefix their console line with `REPORTED_ERROR_PREFIX` so `isRumErrorNoise` drops the console copy of a failure RUM already received through `reportError`.
+- URLs sent to telemetry keep only origin and path (`stripUrlQuery`), because a query string or fragment can carry a client secret or an email address.
 - `redactSensitiveText` anchors its email regex on the character before the address so a long run of address characters is scanned once, not from every offset.
+
+## Datadog RUM
+
+- Every Comfy web surface reports to one Datadog RUM application (`COMFY_RUM_APPLICATION`) and distinguishes itself only by its own `service`.
+- `DeployEnv` values (`prod-v2`, `stg-v2`, `test-v2`) name the backend family a RUM session reports under, as Datadog dashboards and backend engineers name it, so they are not renamed to frontend terms.
 
 ## Sentry
 

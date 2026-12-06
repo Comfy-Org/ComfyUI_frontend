@@ -13,7 +13,7 @@ Constraints that code in the `workflow-templates` domain must keep. Edit this fi
 ## Search index and tokenizing
 
 - `templateSearch.ts` keeps the tokenizer and field list as module constants used at both index and query time, because MiniSearch serialises the index but not the search options.
-- Localized strings are indexed so a match explains a visible result.
+- The localized title and description the template card shows are indexed instead of the raw English strings, so a match explains a visible result.
 - Templates are deduplicated by name before indexing, because custom-node templates are named by file and can collide, and a duplicate id makes MiniSearch throw and leaves search showing everything.
 - CJK detection is by script extension so spaced scripts such as Korean use the word tokenizer; unspaced CJK runs emit unigrams and bigrams so any substring matches, and pure-CJK runs emit no whole-word token.
 - Fuzziness is off for terms of three characters or fewer and for terms with digits, and 20% otherwise, so `upscale` cannot match `scale`.

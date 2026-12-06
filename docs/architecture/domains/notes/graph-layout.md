@@ -28,6 +28,7 @@ Constraints that code in the `graph-layout` domain must keep. Edit this file wit
 - Bulk-add paths (paste, insert workflow) call `graph.add(node)` before `node.configure(info)`, and `attachNodeLayout` snapshots `node._pos` into a `createNode` operation synchronously. That snapshot must carry the pasted position, not the constructor default `[10, 10]`, or consumers of the layout change feed (such as the agent CRDT layout-mint port) record the wrong position permanently.
 - Legacy LiteGraph node drags write to `layoutStore` every frame, because registration is renderer-independent, so legacy-drag perf includes layout store cost.
 - `SetGroupBoundsOperation` carries position and size together as one rectangle, so the two are never written apart.
+- `setGap` respaces ordered boxes to a whole-unit gap, anchored on the side away from the dragged handle.
 - `OperationMeta.opId` is set only when a remote CRDT follower applies an operation, and carries the originating semantic op's id. Locally originated operations leave it undefined.
 
 ## Transform container

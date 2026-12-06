@@ -22,8 +22,10 @@ Constraints that code in the `workspace` domain must keep. Edit this file with t
 - An API-key credential's single workspace may omit role, which fails closed to member.
 - Teleporting the members panel controls into the header blurs focus and aborts IME composition, so focus is restored after the move.
 
-## Workspace links (`useWorkspaceUrlLoader`)
+## Workspace links (`workspace` query parameter)
 
+- The `workspace` query parameter is the one deep-link contract every surface (the cloud app, comfy.org, the billing SDK's entry URL) reads and writes; `POST /api/auth/token` still takes `{ workspace_id }`. A destination applies the link before loading workspace-scoped content by minting for the named id and letting the server decide membership. A payment or billing destination fails closed on a link it cannot honour, including an empty `workspace=`, and never acts on another workspace; a navigation destination may fall back to its active workspace but shows which one it landed on. The parameter survives the sign-in redirect like any other.
+- Workspace ids in links use the `@comfyorg/billing-contract` identifier charset (`[A-Za-z0-9_-]{1,128}`), so no path separator, query delimiter or percent escape survives; the two change together.
 - A repeated or bare `?workspace` value is invalid.
 - A deployment link's workspace switch is recorded once; if it did not land, it is never tried again.
 

@@ -14,6 +14,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - The fetch guard rejects only absolute http(s) URLs; other schemes such as `data:` reach the real fetch.
 - With happy-dom subresource loading disabled, an element such as `<script src>` errors synchronously; any asynchronous behaviour there means scripts are reaching the network again. Code that depends on fetching subresources cannot be unit-tested as is.
 - The guard tests in `src/vitestSetup.test.ts` stay, and any new happy-dom loading path is checked against the guard.
+- `respondToFetch` (`@comfyorg/test-utils/fetch`) layers routes on the shared `fetch` mock from `vitest.network.setup.ts`: the newest route is checked first, unmatched requests fall through to earlier routes and finally the guard, and the handler runs per call so each call can build a fresh `Response`.
 
 ## Unit test doubles and happy-dom limits
 
@@ -26,6 +27,18 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - billing-web view tests use the scripted `BillingClient` in `apps/billing-web/src/test/fakeBillingClient.ts`, because the hosted surfaces only project what the composables expose and `@comfyorg/account-ui` covers the composables against a real core; the fake publishes the operations a command or recovery produces to lifecycle subscribers as the real lifecycle does.
 - `useSubscriptionOperationView`'s workspace-scoping case runs on the SDK rail only, because `billingOperationStore`'s legacy predicates (`isSettingUp`, `subscriptionActionOperation`) filter by workspace inside computeds over its `operations` map, so a legacy row would assert the value it assigned; the store's own suite covers them.
 - The workflow templates catalogue is GCS-hosted and not vendored, so `insert_workflow` tests build literal graphs representative of it.
+- happy-dom ships `BroadcastChannel` with a null `navigator.locks`, so cross-tab feature detection (`crossTabRefresh`) treats either gap as absent.
+- THREE's `Material.needsUpdate` is a write-only setter that reads back undefined, so tests assert the observable change, such as the swapped `map`, not the flag.
+
+## Account and billing unit fixtures
+
+- The shared account-core fixtures (`sessionFakes.ts`, `billingTestFixtures.ts`) hold only the contract every suite uses; a suite keeps its own payloads and the session transitions it drives.
+- The billing `SessionFake` implements only `getSnapshot` and `subscribe`, the two members a reader may reach for; every other member is undefined at runtime so a reader reaching past them fails its test.
+- The scope fence, shared request and publish rules every billing reader inherits from `createScopedReader` are proved once in `scopedReader.test.ts`, and each reader's suite proves only what it adds; skeleton-only behaviour (dispose guard, request sharing and release) is proved with one reader standing in for all.
+- `ENUMERATION_ORACLE` in `@comfyorg/account-core/testing` is the account-enumeration wording (CWE-204) host auth copy is asserted never to match; it lives in one place so host suites cannot drift.
+- `createFakeWebSessionEndpoint` serves ingest's session routes as the real endpoint does: POST with a bearer proof signs the user in, DELETE and revoke-all leave the cookie revoked, and revoke-all serves only the cookie path, which needs the CSRF token and `X-Comfy-Client`.
+- The Turnstile script tests route `createElement`, `querySelector` and `appendChild` through a fake script, because a real external script fails asynchronously in the DOM environment and `load` could not be driven deterministically.
+- The account-ui billing harness runs the real billing core (readers, lifecycle, commands) over a scripted transport, so composable tests exercise the shipped API; its `SAVED_CARDS` puts the default card second, so picking the default cannot pass by picking the first.
 
 ## Litegraph test harness (`src/lib/litegraph/test/`)
 

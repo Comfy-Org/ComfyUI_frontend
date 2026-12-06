@@ -35,6 +35,7 @@ Constraints that code in the `settings` domain must keep. Edit this file with th
 - Header collapse uses separate collapse and expand thresholds, because collapsing grows the scroller and can clamp `scrollTop`, which would flip-flop with one threshold; it resets on panel change and unmount so a reopen does not start collapsed.
 - `useSettingsUrlLoader` strips `?settings=` in a single replace whatever its value and resolves only after the replace settles, so the next URL loader reads a clean query.
 - If that `router.replace` rejects, the error is logged and the loader still resolves; if it resolves with a navigation failure, such as another navigation cancelling it, nothing is logged. Either way `settings` can remain in the query.
+- A setting's `sortOrder` orders it within its group: higher values appear first, and a setting without one counts as 0.
 
 ## Form controls
 

@@ -26,6 +26,7 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 
 ## Node output previews
 
+- `zOutputs` uses `.passthrough()` because custom nodes can output arbitrary keys (ADR-NODE-OUTPUTS-0007).
 - `nodeOutputStore` stashes the previews of open but inactive workflows by path, and the stash owns the object URL's retain. A `b_preview` frame cannot be fetched again, so switching tabs must never revoke a preview that is still needed.
 - When a workflow comes back, `nodeOutputStore` releases a stashed preview if its locator no longer resolves in the graph, or if a live preview already holds that locator.
 - `replaceNodeOutputImages` drops `animated`, `video` and similar metadata, which describes the images it arrived with.

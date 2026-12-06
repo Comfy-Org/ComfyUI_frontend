@@ -34,6 +34,7 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 - Nonnumeric legacy ids (`"named"`, `"57:3"`) predate the reserved-bit conventions and return `false` instead of throwing; `isReservedBitRangeNodeId` tells callers whether the convention applies at all.
 - `isExactIntegerLiteral` checks the id's source digits, not `Number(id)`, because `Number('4398046511104.0001')` rounds to an integer.
 - Callers convert the validated safe integer from `safeIntegerValueOf` to `BigInt`, never `BigInt(id)`, because `BigInt` rejects exponent-form strings such as `'2e12'` that `Number` accepts.
+- `lastGroupId` in serialisable graph state is a counter, not an id, so it is branded only where a group is constructed.
 - Subgraphs share the root graph's id state; assigning `Subgraph.state` is a no-op. `LGraph.configure` keeps the maximum of the existing and loaded counters so ids never collide across root and subgraphs.
 - `unpackSubgraph` adds nodes with an unassigned id so `LGraph.add` chooses the mint mode; a preassigned sequential id would bypass disjoint selection in a doc-bound root and, through the observe path, advance `state.lastNodeId` to a disjoint value.
 

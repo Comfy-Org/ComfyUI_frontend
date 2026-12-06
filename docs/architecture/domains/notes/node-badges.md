@@ -8,3 +8,8 @@ Constraints that code in the `node-badges` domain must keep. Edit this file with
 - Price results are signalled reactively through a shared `pricingTick` read inside `getNodeDisplayPrice`, bumped after every evaluation; Vue nodes mode also bumps a per-node revision ref, but the shared tick still invalidates every computed that calls the getter. Consumers must read through the getter, because reading the cache directly misses updates.
 - A failed price evaluation caches an empty label for its signature so it is not retried on every read.
 - A price label can be stale between a widget change and its evaluation landing.
+- Each name in a price badge's `depends_on.input_groups` reaches the JSONata expression as `g.<groupName>`, the count of connected inputs in that autogrow group (`reference_videos` counts `reference_videos.character1` and its siblings).
+
+## Cost estimates
+
+- `ApiNodeCostEstimate` covers API-node per-run cost only, in USD and unrounded credits, excluding cloud GPU/execution cost; while `isLowerBound` holds it is presented only as a floor ("from X").

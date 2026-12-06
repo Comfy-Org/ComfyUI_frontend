@@ -50,6 +50,7 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 
 ## Extension-removed controls
 
+- An input with `control_after_generate: true` gets a linked widget that chooses the control-after-generate mode; a string value names the initial mode directly.
 - rgthree `Seed (rgthree)` and the efficiency-nodes KSamplers remove the frontend value control in `onNodeCreated`, so a seed widget may have no `control_after_generate` companion.
 
 ## Browser pickers

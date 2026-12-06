@@ -8,6 +8,10 @@ Constraints that code in the `node-definition` domain must keep. Edit this file 
 - Numeric inputs accept a list default, because many node authors pass lists through INT/FLOAT inputs.
 - `input.hidden` is accepted as an arbitrary record; the frontend does not use it, but custom nodes pass values through it.
 - `zAutogrowOptions` makes `template.min` optional although the backend declares it mandatory with a minimum of 1.
+- The `rawLink` and `lazy` input options are backend-only; the frontend accepts them but never acts on them.
+- `input_order` lists input names per category (`required`, `optional`, ...), because key order in the serialised JSON is not a reliable widget order.
+- `fallbackWidgetsValuesNames` is an ordered list of widget names used only when migrating a workflow without `widgets_values_named`, for nodes whose widget order changed after `widgets_values_named` was introduced.
+- Running a node whose definition has `api_node: true` requires login to a Comfy Org account.
 - `zDynamicComboSpecV2` leaves `options` unvalidated so one malformed option does not discard its siblings; consumers validate each with `zDynamicComboOption`.
 
 ## V1 to V2 migration

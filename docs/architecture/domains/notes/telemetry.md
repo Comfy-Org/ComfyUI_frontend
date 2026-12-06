@@ -6,9 +6,15 @@ Constraints that code in the `telemetry` domain must keep. Edit this file with t
 
 - Providers wait on `whenStoresReady()` because their SDK imports can resolve before `main.ts` installs Pinia.
 - `installNodeAddedTelemetry` skips bulk additions during workflow load because `workflow_imported` covers them. `withNodeAddSource` is synchronous because `onNodeAdded` fires synchronously inside `graph.add()`.
-- `getExecutionContext` takes template names from `fullFilename` minus `.json` so `.app` suffixes match `knownTemplateNames` (see ADR-WORKFLOW-MANAGEMENT-0095).
+- `getExecutionContext` takes template names from `fullFilename` minus `.json` so `.app` suffixes match `knownTemplateNames` (see ADR-WORKFLOW-MANAGEMENT-0095); the `template_*` fields are set only when `is_template` is true.
 - Desktop host identity: the renderer reports `pending` before Firebase resolves; Desktop's main process arbitrates across partitions.
 - Search queries are truncated to cap PII, while `query_length` keeps the full length.
+- `useTelemetry()` returns null in OSS builds, where no registry is installed, so callers use optional chaining (`useTelemetry()?.trackAuth(...)`) and every tracking call is a no-op there.
+- `COMFY_POSTHOG_OPTIONS` holds the PostHog settings every Comfy web surface shares; each surface adds its own token, API host and `before_send`.
+- `posthogProjectToken` from `/api/features` is the Cloud app's own PostHog project, so every Comfy surface reports into one project.
+- `billing.operation.*` events are emitted by the billing operation lifecycle for every observed `billing_op_id`, whichever presentation settled it.
+- SSO telemetry carries ids and enums only, never an email, a name or an organization name; `flowId` joins one attempt's steps across the identity-provider redirect, and the `redirect` presentation is never followed by `sso_continue_clicked`.
+- `ssoFlowStore` keeps the attempt in session storage across the redirect and falls back to memory for the page when storage fails, so telemetry never fails a sign-in.
 
 ## Event field semantics (`packages/telemetry/src/types.ts`)
 
