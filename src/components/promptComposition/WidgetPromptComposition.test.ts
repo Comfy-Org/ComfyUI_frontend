@@ -1,4 +1,11 @@
-import { render, screen, within } from '@testing-library/vue'
+import {
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
@@ -31,6 +38,52 @@ function renderWidget(initial = '{"text":"cup","variables":[]}') {
 }
 
 describe('prompt composition widget recovery', () => {
+  it.for([
+    { browser: 'Chromium and Firefox', event: { isComposing: true } },
+    { browser: 'Safari', event: { keyCode: 229 } }
+  ])(
+    'keeps Expand open when Escape cancels composition in $browser',
+    async ({ event }) => {
+      renderWidget()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: 'Expand' }))
+      const editor = within(screen.getByRole('dialog')).getByRole('textbox', {
+        name: 'Prompt'
+      })
+      const escape = createEvent.keyDown(editor, { key: 'Escape', ...event })
+      editor.dispatchEvent(escape)
+      await nextTick()
+      expect(escape.defaultPrevented).toBe(true)
+      expect(screen.getByRole('dialog')).toBeVisible()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+  )
+
+  it('preserves an unaffected selection when the document changes elsewhere', async () => {
+    const { value } = renderWidget(
+      '{"text":"a portrait at dusk","variables":[]}'
+    )
+    const editor = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Prompt'
+    })
+    editor.setSelectionRange(2, 10, 'backward')
+    await fireEvent.select(editor)
+    value.value = '{"text":"a portrait at dawn","variables":[]}'
+    await waitFor(() => expect(editor).toHaveValue('a portrait at dawn'))
+    expect([
+      editor.selectionStart,
+      editor.selectionEnd,
+      editor.selectionDirection
+    ]).toEqual([2, 10, 'backward'])
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Make variable' }))
+    expect(screen.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
+      'portrait'
+    )
+  })
+
   it('keeps repair and redo available when modal undo restores invalid JSON', async () => {
     renderWidget('broken')
     const user = userEvent.setup()

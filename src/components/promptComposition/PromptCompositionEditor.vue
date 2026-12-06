@@ -6,14 +6,18 @@ import PropertiesAccordionItem from '@comfyorg/design-system/accordion/Propertie
 import Button from '@comfyorg/design-system/button/Button'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { cn } from '@comfyorg/tailwind-utils'
+
+import { useTextareaView } from '@/composables/useTextareaView'
 
 import PromptLocalVariables from './PromptLocalVariables.vue'
 import PromptReferences from './PromptReferences.vue'
 import PromptSampleOutput from './PromptSampleOutput.vue'
-import type { PromptVariableSample } from './promptComposition'
+import type { PromptCompositionDocument } from './promptComposition'
 import { previewPromptSamples, promptReferences } from './promptComposition'
+import { promptHistoryAction, promptTextareaClass } from './promptEditorUi'
 
-const draft = defineModel<{ text: string; variables: PromptVariableSample[] }>({
+const draft = defineModel<PromptCompositionDocument>({
   required: true
 })
 const {
@@ -38,11 +42,25 @@ const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables)
 )
 
-watch(() => draft.value.text, rememberSelection, { flush: 'post' })
+const { isComposing } = useTextareaView(textareaElement, () => draft.value.text)
+
+watch(
+  () => draft.value.text,
+  async () => {
+    await nextTick()
+    rememberSelection()
+  },
+  { flush: 'post' }
+)
+
+function textareaElement(): HTMLTextAreaElement | undefined {
+  const element: unknown = editor.value?.$el
+  return element instanceof HTMLTextAreaElement ? element : undefined
+}
 
 function rememberSelection() {
-  const element: unknown = editor.value?.$el
-  if (element instanceof HTMLTextAreaElement)
+  const element = textareaElement()
+  if (element)
     selection.value = {
       start: element.selectionStart,
       end: element.selectionEnd
@@ -56,8 +74,8 @@ function updateText(value: string | number | undefined) {
 
 async function insert(variableId: string) {
   if (readOnly) return
-  const element: unknown = editor.value?.$el
-  if (!(element instanceof HTMLTextAreaElement)) return
+  const element = textareaElement()
+  if (!element) return
   const { start, end } = selection.value
   const value = `[[${variableId}]]`
   updateText(
@@ -95,22 +113,18 @@ async function makeVariable() {
     ]
   }
   await nextTick()
-  selection.value = { start: start + token.length, end: start + token.length }
+  textareaElement()?.setSelectionRange(
+    start + token.length,
+    start + token.length
+  )
+  rememberSelection()
   variableEditor.value?.focusVariable(variableId)
 }
 
 function onHistoryKey(event: KeyboardEvent) {
-  if (
-    readOnly ||
-    event.isComposing ||
-    !(event.ctrlKey || event.metaKey) ||
-    event.key.toLowerCase() !== 'z'
-  )
-    return
-  event.preventDefault()
-  event.stopPropagation()
-  if (event.shiftKey) emit('redo')
-  else emit('undo')
+  const action = promptHistoryAction(event, { readOnly })
+  if (action === 'redo') emit('redo')
+  else if (action === 'undo') emit('undo')
 }
 </script>
 
@@ -129,7 +143,9 @@ function onHistoryKey(event: KeyboardEvent) {
       :readonly="readOnly"
       :aria-label="t('promptComposition.template')"
       :aria-describedby="`${id}-help`"
-      class="min-h-40 resize-y rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input font-mono text-(length:--comfy-textarea-font-size) leading-normal focus-visible:ring"
+      :class="cn(promptTextareaClass, 'min-h-40')"
+      @compositionstart="isComposing = true"
+      @compositionend="isComposing = false"
       @update:model-value="updateText"
       @select="rememberSelection"
       @keyup="rememberSelection"

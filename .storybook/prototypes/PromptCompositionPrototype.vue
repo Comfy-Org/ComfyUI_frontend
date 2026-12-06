@@ -4,16 +4,9 @@ import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
-import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
-import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
-import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
-import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
-import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
+import PromptCompositionDialog from '../../src/components/promptComposition/PromptCompositionDialog.vue'
 import PromptCompositionEditor from '../../src/components/promptComposition/PromptCompositionEditor.vue'
 import type { PromptVariableSample } from '../../src/components/promptComposition/promptComposition'
 import { previewPromptSamples } from '../../src/components/promptComposition/promptComposition'
@@ -68,27 +61,15 @@ const preview = computed(() =>
       {{ t('promptComposition.disclaimer') }}
     </p>
   </section>
-  <Dialog v-model:open="open">
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogContent size="lg" class="max-h-[90dvh] overflow-auto">
-        <DialogHeader>
-          <DialogTitle>{{ t('promptComposition.title') }}</DialogTitle>
-          <DialogClose :aria-label="t('promptComposition.close')" />
-        </DialogHeader>
-        <DialogDescription class="sr-only">{{
-          t('promptComposition.insertHelp')
-        }}</DialogDescription>
-        <PromptCompositionEditor
-          v-model="draft"
-          :read-only="readOnly"
-          :can-undo="canUndo"
-          :can-redo="canRedo"
-          class="p-5"
-          @undo="undo"
-          @redo="redo"
-        />
-      </DialogContent>
-    </DialogPortal>
-  </Dialog>
+  <PromptCompositionDialog v-model:open="open">
+    <PromptCompositionEditor
+      v-model="draft"
+      :read-only="readOnly"
+      :can-undo="canUndo"
+      :can-redo="canRedo"
+      class="p-5"
+      @undo="undo"
+      @redo="redo"
+    />
+  </PromptCompositionDialog>
 </template>

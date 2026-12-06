@@ -1,10 +1,7 @@
+import { uniqBy } from 'es-toolkit'
 import { z } from 'zod'
 
-export interface PromptVariableSample {
-  id: string
-  label: string
-  value: string
-}
+const localReferencePattern = /\[\[([^[\]\n]+)\]\]/g
 
 const documentSchema = z.object({
   text: z.string(),
@@ -26,6 +23,8 @@ const documentSchema = z.object({
 })
 
 export type PromptCompositionDocument = z.infer<typeof documentSchema>
+export type PromptVariableSample =
+  PromptCompositionDocument['variables'][number]
 
 export function parsePromptComposition(
   value: string
@@ -43,9 +42,12 @@ export function parsePromptComposition(
 type PromptReferenceType = 'STRING' | 'IMAGE' | 'VIDEO' | 'AUDIO'
 
 export function promptReferences(text: string, { mediaSyntax = false } = {}) {
-  const pattern = /\[\[([^[\]\n]+)\]\]|<(Picture|Video|Audio) [1-9]\d*>/g
-  return [...text.matchAll(pattern)]
-    .flatMap((match) => {
+  const pattern = new RegExp(
+    `${localReferencePattern.source}|<(Picture|Video|Audio) [1-9]\\d*>`,
+    'g'
+  )
+  return uniqBy(
+    [...text.matchAll(pattern)].flatMap((match) => {
       if (!match[1] && !mediaSyntax) return []
       const type: PromptReferenceType = match[1]
         ? 'STRING'
@@ -55,11 +57,9 @@ export function promptReferences(text: string, { mediaSyntax = false } = {}) {
             ? 'VIDEO'
             : 'AUDIO'
       return [{ token: match[0], variableId: match[1], type }]
-    })
-    .filter(
-      (reference, index, all) =>
-        all.findIndex((other) => other.token === reference.token) === index
-    )
+    }),
+    (reference) => reference.token
+  )
 }
 
 export function previewPromptSamples(
@@ -75,7 +75,7 @@ export function previewPromptSamples(
   return {
     status: 'ready' as const,
     text: text.replace(
-      /\[\[([^[\]\n]+)\]\]/g,
+      localReferencePattern,
       (token: string, id: string) => byId.get(id)?.value ?? token
     )
   }

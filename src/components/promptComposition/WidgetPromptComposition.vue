@@ -5,23 +5,17 @@ import { computed, nextTick, ref } from 'vue'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import Button from '@comfyorg/design-system/button/Button'
-import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
-import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
-import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
-import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
-import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
-import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
+import PromptCompositionDialog from './PromptCompositionDialog.vue'
 import PromptCompositionEditor from './PromptCompositionEditor.vue'
 import { parsePromptComposition } from './promptComposition'
 import type { PromptCompositionDocument } from './promptComposition'
+import { promptHistoryAction } from './promptEditorUi'
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId
@@ -54,17 +48,9 @@ function updateDocument(value: PromptCompositionDocument) {
 }
 
 function onRecoveryHistoryKey(event: KeyboardEvent) {
-  if (
-    readOnly.value ||
-    event.isComposing ||
-    !(event.ctrlKey || event.metaKey) ||
-    event.key.toLowerCase() !== 'z'
-  )
-    return
-  event.preventDefault()
-  event.stopPropagation()
-  if (event.shiftKey) redo()
-  else undo()
+  const action = promptHistoryAction(event, { readOnly: readOnly.value })
+  if (action === 'redo') redo()
+  else if (action === 'undo') undo()
 }
 </script>
 
@@ -126,35 +112,19 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
       @redo="redo"
     />
     <ReuseRecovery v-else />
-    <Dialog v-model:open="open">
-      <DialogPortal>
-        <DialogOverlay />
-        <DialogContent
-          size="lg"
-          class="max-h-[90dvh] overflow-auto"
-          @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
-        >
-          <DialogHeader
-            ><DialogTitle>{{ $t('promptComposition.title') }}</DialogTitle
-            ><DialogClose :aria-label="$t('promptComposition.close')"
-          /></DialogHeader>
-          <DialogDescription class="sr-only">{{
-            $t('promptComposition.insertHelp')
-          }}</DialogDescription>
-          <PromptCompositionEditor
-            v-if="draft"
-            :model-value="draft"
-            :read-only="readOnly"
-            :can-undo
-            :can-redo
-            class="p-5"
-            @update:model-value="updateDocument"
-            @undo="undo"
-            @redo="redo"
-          />
-          <ReuseRecovery v-else class="p-5" />
-        </DialogContent>
-      </DialogPortal>
-    </Dialog>
+    <PromptCompositionDialog v-model:open="open">
+      <PromptCompositionEditor
+        v-if="draft"
+        :model-value="draft"
+        :read-only="readOnly"
+        :can-undo
+        :can-redo
+        class="p-5"
+        @update:model-value="updateDocument"
+        @undo="undo"
+        @redo="redo"
+      />
+      <ReuseRecovery v-else class="p-5" />
+    </PromptCompositionDialog>
   </div>
 </template>

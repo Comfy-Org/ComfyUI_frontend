@@ -5,9 +5,11 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { cn } from '@comfyorg/tailwind-utils'
 
 import { getSlotColor } from '@/constants/slotColors'
 import type { PromptVariableSample } from './promptComposition'
+import { promptTextareaClass } from './promptEditorUi'
 
 const variables = defineModel<PromptVariableSample[]>({ required: true })
 const { readOnly = false } = defineProps<{ readOnly?: boolean }>()
@@ -82,7 +84,7 @@ defineExpose({ focusVariable })
           :id="`${id}-${variable.id}-value`"
           :model-value="variable.value"
           :readonly="readOnly"
-          class="min-h-24 resize-y rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input font-mono text-(length:--comfy-textarea-font-size) leading-normal focus-visible:ring"
+          :class="cn(promptTextareaClass, 'min-h-24')"
           @update:model-value="updateVariable(variable.id, 'value', $event)"
         />
       </div>
