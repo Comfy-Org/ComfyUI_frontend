@@ -19,6 +19,7 @@ import {
   setLinkVisibilityMode
 } from '@/composables/graph/linkVisibilityMode'
 import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
+import { convertSetGetNodesToNamedLinks } from '@/core/graph/namedOutputs/setGetMigration'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
@@ -575,6 +576,18 @@ export function useCoreCommands(): ComfyCommand[] {
             canvas.graph,
             getSelectedNodesShallow()
           )
+      }
+    },
+    {
+      id: 'Comfy.Canvas.ConvertSetGetNodesToNamedLinks',
+      icon: 'icon-[lucide--tag]',
+      label: 'Convert Set/Get Nodes to Named Links',
+      versionAdded: '1.62.0',
+      mutatesGraph: true,
+      function: () => {
+        const { canvas } = useApp()
+        if (canvas.graph)
+          convertSetGetNodesToNamedLinks(canvas, canvas.graph.rootGraph)
       }
     },
     {
