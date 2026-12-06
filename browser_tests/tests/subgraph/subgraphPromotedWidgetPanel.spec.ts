@@ -57,31 +57,32 @@ test.describe(
         const hiddenSection = comfyPage.page.getByTestId(
           TestIds.subgraphEditor.hiddenSection
         )
-
-        const stringAItem = shownSection
-          .getByTestId(TestIds.subgraphEditor.widgetItem)
-          .filter({
+        const rowIn = (section: Locator, label: RegExp) =>
+          section.getByTestId(TestIds.subgraphEditor.widgetItem).filter({
             has: comfyPage.page
               .getByTestId(TestIds.subgraphEditor.widgetLabel)
-              .filter({ hasText: 'string_a' })
+              .filter({ hasText: label })
           })
-        await expect(stringAItem).toBeVisible()
+
+        await expect(
+          rowIn(shownSection, /^\s*string_a\s*$/).getByTestId(
+            TestIds.subgraphEditor.widgetToggle
+          ),
+          'an input fed by an upstream cable cannot be hidden'
+        ).toBeDisabled()
+
+        const valueItem = rowIn(shownSection, /^\s*value\s*$/)
+        await expect(valueItem).toBeVisible()
 
         await test.step('Hide the linked input', async () => {
-          await stringAItem
+          await valueItem
             .getByTestId(TestIds.subgraphEditor.widgetToggle)
             .click()
 
-          await expect(stringAItem).toBeHidden()
+          await expect(valueItem).toBeHidden()
         })
 
-        const hiddenRow = hiddenSection
-          .getByTestId(TestIds.subgraphEditor.widgetItem)
-          .filter({
-            has: comfyPage.page
-              .getByTestId(TestIds.subgraphEditor.widgetLabel)
-              .filter({ hasText: 'string_a' })
-          })
+        const hiddenRow = rowIn(hiddenSection, /^\s*value\s*$/)
         await expect(
           hiddenRow,
           'hidden input is listed in the hidden section'
@@ -93,11 +94,7 @@ test.describe(
             .click()
 
           await expect(
-            shownSection.getByTestId(TestIds.subgraphEditor.widgetItem).filter({
-              has: comfyPage.page
-                .getByTestId(TestIds.subgraphEditor.widgetLabel)
-                .filter({ hasText: 'string_a' })
-            }),
+            rowIn(shownSection, /^\s*value\s*$/),
             'showing restores the input to the shown list'
           ).toBeVisible()
         })
