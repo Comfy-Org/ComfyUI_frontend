@@ -1,0 +1,133 @@
+{
+  "src/core/billing/balanceWatch.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/billingTab/billingStatusBanner.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/billingTab/creditBanner.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/core/billing/capabilities.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 7
+    }
+  },
+  "src/core/billing/challengeDriver.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/core/billing/contracts/topupCheckout.contract.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/credits.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "src/core/billing/events.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/operationLifecycle.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/operationPointer.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/core/billing/operationPolicy.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/operationState.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "src/core/billing/paymentMethods.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "src/core/billing/subscriptionCommands.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/billing/topup.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/core/billing/transport.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/importGuard.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "src/core/requestAuth.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/core/session.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/core/sessionTokenMint.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/core/webSessionIdentity.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/firebase/configSource.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/firebase/index.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 8
+    }
+  },
+  "src/firebaseAuthError.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/signInSchemas.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  }
+}
