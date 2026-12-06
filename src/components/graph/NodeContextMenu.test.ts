@@ -19,7 +19,10 @@ import {
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
+import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import NodeContextMenu from './NodeContextMenu.vue'
 
@@ -94,6 +97,83 @@ describe('NodeContextMenu', () => {
       screen.getAllByRole('menuitem', { name: 'Copier' })[0]
     )
     expect(node.title).toBe('Extension executed')
+  })
+
+  it('hides every link leaving the right-clicked output slot', async () => {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const source = new LGraphNode('Source')
+    source.addOutput('out', 'MODEL')
+    graph.add(source)
+    const links = ['First', 'Second'].map((title) => {
+      const target = new LGraphNode(title)
+      target.addInput('in', 'MODEL')
+      graph.add(target)
+      return createTestLink(graph, source, 0, target, 0)
+    })
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(source)
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      {
+        nodeId: source.id,
+        slot: { graphId: graph.id, direction: 'output', index: 0 }
+      }
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Hide Links' })
+    )
+
+    const store = useLinkPresentationStore()
+    expect(
+      links.map(
+        (link) => store.getPresentation(graphScopeOf(graph), link.id)?.hidden
+      )
+    ).toEqual([true, true])
+  })
+
+  it('offers no slot action when the graph changed since the slot was right-clicked', async () => {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const source = new LGraphNode('Source')
+    source.addOutput('out', 'MODEL')
+    graph.add(source)
+    const target = new LGraphNode('Target')
+    target.addInput('in', 'MODEL')
+    graph.add(target)
+    createTestLink(graph, source, 0, target, 0)
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(source)
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      {
+        nodeId: source.id,
+        slot: {
+          graphId: '00000000-0000-4000-8000-000000000000',
+          direction: 'output',
+          index: 0
+        }
+      }
+    )
+    await screen.findByRole('menu')
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'Hide Links' })
+    ).not.toBeInTheDocument()
   })
 
   it('opens through the registered instance', async () => {

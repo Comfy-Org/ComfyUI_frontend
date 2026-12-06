@@ -101,6 +101,7 @@ const resetStores = () => {
   isJobInitializingMock = useExecutionStore().isJobInitializing
   const queueStore = useQueueStore()
   queueStore.pendingTasks = []
+  queueStore.heldTasks = []
   queueStore.runningTasks = []
   queueStore.historyTasks = []
 
@@ -277,6 +278,29 @@ describe('useJobList', () => {
     await flush()
 
     expect(instance.hasFailedJobs.value).toBe(false)
+    expect(instance.selectedJobTab.value).toBe('All')
+  })
+
+  it('shows only held jobs on the On hold tab and leaves it when none remain', async () => {
+    useQueueStore().heldTasks = [
+      createTask({ id: 'held', priority: 2, status: 'held_budget' })
+    ]
+    useQueueStore().historyTasks = [
+      createTask({ id: 'c', priority: 1, status: 'completed' })
+    ]
+
+    const instance = initComposable()
+    await flush()
+    expect(instance.hasHeldJobs.value).toBe(true)
+
+    instance.selectedJobTab.value = 'OnHold'
+    await flush()
+    expect(instance.filteredTasks.value.map((t) => t.jobId)).toEqual(['held'])
+
+    useQueueStore().heldTasks = []
+    await flush()
+
+    expect(instance.hasHeldJobs.value).toBe(false)
     expect(instance.selectedJobTab.value).toBe('All')
   })
 

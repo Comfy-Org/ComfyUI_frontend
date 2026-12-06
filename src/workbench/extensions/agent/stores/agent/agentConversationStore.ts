@@ -57,6 +57,10 @@ import {
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
 import { createUndeliverableAskReporter } from '@/workbench/extensions/agent/services/agent/undeliverableAskReporter'
 import type {
+  TurnDepartureCause,
+  UndeliverableAskContext
+} from '@/workbench/extensions/agent/services/agent/undeliverableAskReporter'
+import type {
   NormalizedAgentTranscript,
   UserAttachment
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
@@ -684,7 +688,13 @@ export const useAgentConversationStore = defineStore(
     const shownApprovalIds = new Set<string>()
     const reportedTurnCredits = new Map<TurnId, number>()
     const undeliverableAskReporter = createUndeliverableAskReporter()
-    const departedTurns = new Map<string, 'no-live-turn' | 'settled-turn'>()
+    const departedTurns = new Map<
+      string,
+      {
+        reason: 'no-live-turn' | 'settled-turn'
+        departure: NonNullable<UndeliverableAskContext['departure']>
+      }
+    >()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
 
     function setTurnTabResolver(resolve: () => TurnTab): void {
@@ -773,6 +783,7 @@ export const useAgentConversationStore = defineStore(
       shownAt: number
     ): boolean {
       if (shownApprovalIds.has(askId)) return false
+      undeliverableAskReporter.shown(askId)
       shownApprovalIds.add(askId)
       approvalShownAtByAsk.set(askId, { shownAt, turnId })
       return true
@@ -847,7 +858,10 @@ export const useAgentConversationStore = defineStore(
     }
 
     function setThreadId(id: string | null): void {
-      if (id !== threadId.value) forgetAllApprovals()
+      if (id !== threadId.value) {
+        forgetAllApprovals()
+        latestWorkflowId.value = undefined
+      }
       threadId.value = id
     }
 
@@ -1998,10 +2012,11 @@ export const useAgentConversationStore = defineStore(
      */
     function reportUndeliverableAsk(
       event: AgentChatEvent,
-      reason: 'no-live-turn' | 'settled-turn'
+      reason: 'no-live-turn' | 'settled-turn',
+      departure: UndeliverableAskContext['departure']
     ): void {
       if (event.type !== 'agent_ask') return
-      reportUndeliverableAskData(event.data, reason)
+      reportUndeliverableAskData(event.data, reason, { departure })
     }
 
     function reportUndeliverableAskData(
@@ -2010,9 +2025,12 @@ export const useAgentConversationStore = defineStore(
         | 'no-live-turn'
         | 'settled-turn'
         | 'unknown-kind'
-        | 'unrendered-kind'
+        | 'unrendered-kind',
+      { departure }: UndeliverableAskContext = {}
     ): void {
       undeliverableAskReporter.report(data, reason, {
+        departure,
+        alreadyShown: shownApprovalIds.has(data.ask_id),
         hasActiveTurn: activeTurnId.value !== null,
         backgroundTurnCount: backgroundTurns.size,
         activeThreadId: threadId.value,
@@ -2047,7 +2065,7 @@ export const useAgentConversationStore = defineStore(
           threadId: slot.threadId,
           messageId: slot.turnId
         })
-      rememberDepartedActiveTurn('settled-turn')
+      rememberDepartedActiveTurn('settled-turn', 'settled')
       activeTransport.settle()
       if (slot) syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
       const restoredFromSnapshot = recordUnreconciledSnapshotTurn()
@@ -2135,11 +2153,12 @@ export const useAgentConversationStore = defineStore(
           ? undefined
           : backgroundTurns.get(eventMessageId)
       if (!entry || entry.threadId !== eventThreadId) {
-        const reason =
+        const departed =
           eventMessageId === undefined
             ? undefined
             : departedTurns.get(departedTurnKey(eventThreadId, eventMessageId))
-        if (reason) reportUndeliverableAsk(event, reason)
+        if (departed)
+          reportUndeliverableAsk(event, departed.reason, departed.departure)
         return
       }
       if (event.type === 'agent_message_done') {
@@ -2193,10 +2212,10 @@ export const useAgentConversationStore = defineStore(
         entry.transport.notifyCanvasCaughtUp(evidence)
     }
 
-    function abortActiveTurn(): void {
+    function abortActiveTurn(cause: TurnDepartureCause = 'abort'): void {
       const slot = activeSlot.value
       if (!slot) return
-      rememberDepartedActiveTurn('no-live-turn')
+      rememberDepartedActiveTurn('no-live-turn', cause)
       slot.transport.settle()
       // Not `settledActiveTransports`: an abort is not a natural completion
       // whose held parts might still catch up, so flush them to `done` and
@@ -2354,7 +2373,12 @@ export const useAgentConversationStore = defineStore(
     }
 
     function retireBackgroundTurn(entry: BackgroundTurn): void {
-      rememberDepartedTurn(entry.threadId, entry.messageId, 'settled-turn')
+      rememberDepartedTurn(
+        entry.threadId,
+        entry.messageId,
+        'settled-turn',
+        'settled'
+      )
       entry.transport.dispose()
       revokeUnownedBlobPreviews(
         entry.attachments,
@@ -2506,7 +2530,12 @@ export const useAgentConversationStore = defineStore(
     function settleBackgroundTurn(turnId: string): TurnId | null {
       const entry = backgroundTurns.get(turnId)
       if (entry) {
-        rememberDepartedTurn(entry.threadId, entry.messageId, 'settled-turn')
+        rememberDepartedTurn(
+          entry.threadId,
+          entry.messageId,
+          'settled-turn',
+          'settled'
+        )
         entry.transport.settle()
         entry.transport.dispose()
         syncKnownTurnMessage(entry.threadId, entry.messageId, entry.message)
@@ -2520,13 +2549,16 @@ export const useAgentConversationStore = defineStore(
       return null
     }
 
-    function dropBackgroundTurns(): void {
+    function dropBackgroundTurns(
+      cause: TurnDepartureCause = 'background-dropped'
+    ): void {
       const discarded = Array.from(backgroundTurns.values())
       for (const entry of discarded) {
         rememberDepartedTurn(
           entry.threadId,
           entry.messageId,
-          entry.settled ? 'settled-turn' : 'no-live-turn'
+          entry.settled ? 'settled-turn' : 'no-live-turn',
+          cause
         )
         entry.transport.settle()
         entry.transport.dispose()
@@ -2543,7 +2575,8 @@ export const useAgentConversationStore = defineStore(
         rememberDepartedTurn(
           entry.threadId,
           entry.messageId,
-          entry.settled ? 'settled-turn' : 'no-live-turn'
+          entry.settled ? 'settled-turn' : 'no-live-turn',
+          'thread-dropped'
         )
         entry.transport.settle()
         entry.transport.dispose()
@@ -2566,7 +2599,8 @@ export const useAgentConversationStore = defineStore(
     }
 
     function dropTurnsForThread(targetThreadId: string): string[] {
-      if (activeSlot.value?.threadId === targetThreadId) abortActiveTurn()
+      if (activeSlot.value?.threadId === targetThreadId)
+        abortActiveTurn('thread-dropped')
       dropBackgroundTurnsForThread(targetThreadId)
       const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
       discardAskState(targetThreadId)
@@ -2629,7 +2663,7 @@ export const useAgentConversationStore = defineStore(
           persistedParts,
           missedFrameTurnIds.has(slot.turnId)
         )
-        rememberDepartedActiveTurn('settled-turn')
+        rememberDepartedActiveTurn('settled-turn', 'settled')
         slot.transport.settle()
         slot.transport.dispose()
         syncKnownTurnMessage(turn.threadId, turn.messageId, slot.message)
@@ -2663,22 +2697,27 @@ export const useAgentConversationStore = defineStore(
     function rememberDepartedTurn(
       departedThreadId: string,
       messageId: TurnId,
-      reason: 'no-live-turn' | 'settled-turn'
+      reason: 'no-live-turn' | 'settled-turn',
+      cause: TurnDepartureCause
     ): void {
       const key = departedTurnKey(departedThreadId, messageId)
       departedTurns.delete(key)
-      departedTurns.set(key, reason)
+      departedTurns.set(key, {
+        reason,
+        departure: { by: cause, at: Date.now() }
+      })
       if (departedTurns.size <= MAX_DEPARTED_TURNS) return
       const oldestKey = departedTurns.keys().next().value
       if (oldestKey !== undefined) departedTurns.delete(oldestKey)
     }
 
     function rememberDepartedActiveTurn(
-      reason: 'no-live-turn' | 'settled-turn'
+      reason: 'no-live-turn' | 'settled-turn',
+      cause: TurnDepartureCause
     ): void {
       const slot = activeSlot.value
       if (slot === null || slot.threadId === null) return
-      rememberDepartedTurn(slot.threadId, slot.turnId, reason)
+      rememberDepartedTurn(slot.threadId, slot.turnId, reason, cause)
     }
 
     /**
@@ -2968,7 +3007,7 @@ export const useAgentConversationStore = defineStore(
       options?: { skipSnapshotTurns?: ReadonlySet<TurnId> }
     ): void {
       const replacedSlot = activeSlot.value
-      if (replacedSlot) rememberDepartedActiveTurn('no-live-turn')
+      if (replacedSlot) rememberDepartedActiveTurn('no-live-turn', 'hydrate')
       unreconciledSnapshotTurns.clear()
       displayedTurnServerIds.clear()
       disposeActiveAndSettledTransports()
@@ -3317,6 +3356,15 @@ export const useAgentConversationStore = defineStore(
       return replaced
     }
 
+    function recordThreadWorkflow(
+      targetThreadId: string,
+      workflowId: string
+    ): void {
+      const known = knownChats.get(targetThreadId)
+      if (known) known.latestWorkflowId = workflowId
+      if (threadId.value === targetThreadId) latestWorkflowId.value = workflowId
+    }
+
     function recordAcceptedTurn(input: {
       threadId: string
       turnId: TurnId
@@ -3329,36 +3377,39 @@ export const useAgentConversationStore = defineStore(
       workflowReferences?: WorkflowReference[]
     }): void {
       let known = knownChats.get(input.threadId)
-      if (!known && !input.createdHere) return
-      known ??= {
-        createdHere: true,
-        fetchedFromServer: false,
-        version: 0,
-        baseHistory: [],
-        latestWorkflowId: input.workflowId,
-        localTurns: []
+      if (known || input.createdHere) {
+        known ??= {
+          createdHere: true,
+          fetchedFromServer: false,
+          version: 0,
+          baseHistory: [],
+          latestWorkflowId: input.workflowId,
+          localTurns: []
+        }
+        known.version += 1
+        if (input.workflowId !== undefined)
+          known.latestWorkflowId = input.workflowId
+        const prompt = parseSkillReferenceText(
+          input.text,
+          input.workflowReferences
+        )
+        const replaced = upsertLocalTurn(known, {
+          turnId: input.turnId,
+          clientMessageId: input.clientMessageId,
+          userText: prompt.text,
+          attachments: input.attachments,
+          tags: input.tags,
+          workflowReferences: input.workflowReferences?.length
+            ? prompt.workflowReferences
+            : undefined,
+          skillReference: prompt.skillReference,
+          message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
+        })
+        touchKnownChatEntry(input.threadId, known)
+        if (replaced) revokeDetachedPreviews([replaced])
       }
-      known.version += 1
-      if (input.workflowId !== undefined)
-        known.latestWorkflowId = input.workflowId
-      const prompt = parseSkillReferenceText(
-        input.text,
-        input.workflowReferences
-      )
-      const replaced = upsertLocalTurn(known, {
-        turnId: input.turnId,
-        clientMessageId: input.clientMessageId,
-        userText: prompt.text,
-        attachments: input.attachments,
-        tags: input.tags,
-        workflowReferences: input.workflowReferences?.length
-          ? prompt.workflowReferences
-          : undefined,
-        skillReference: prompt.skillReference,
-        message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
-      })
-      touchKnownChatEntry(input.threadId, known)
-      if (replaced) revokeDetachedPreviews([replaced])
+      if (threadId.value === input.threadId && input.workflowId !== undefined)
+        latestWorkflowId.value = input.workflowId
     }
 
     function syncKnownTurnMessage(
@@ -3837,8 +3888,10 @@ export const useAgentConversationStore = defineStore(
         skipSnapshotTurns: skipSnapshotTurnsOf(id, known.localTurns)
       })
       recordDisplayedTurnAliases(serverTurnToLocal)
-      latestWorkflowId.value ??= known.latestWorkflowId
-      known.latestWorkflowId = latestWorkflowId.value ?? known.latestWorkflowId
+      const resolvedWorkflowId =
+        latestWorkflowId.value ?? known.latestWorkflowId
+      known.latestWorkflowId = resolvedWorkflowId
+      latestWorkflowId.value = resolvedWorkflowId
       return overlayLocalTurnsOnScreen(id, known, aligned, settledServerTurns)
     }
 
@@ -4036,6 +4089,7 @@ export const useAgentConversationStore = defineStore(
       hasApprovalShown,
       reset,
       hydrate,
+      recordThreadWorkflow,
       recordAcceptedTurn,
       bumpKnownChatVersion,
       knownChatVersion,
