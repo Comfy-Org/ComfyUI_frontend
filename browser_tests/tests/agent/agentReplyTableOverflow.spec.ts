@@ -87,10 +87,20 @@ for (const { container, linePrefix, proseScope } of containers) {
             name: 'Scrollable table'
           })
 
+          const copyButton = reply.getByRole('button', { name: 'Copy table' })
+          const expandButton = reply.getByRole('button', {
+            name: 'Expand table'
+          })
+
           await test.step('Reach and scroll the table with the keyboard', async () => {
+            await expect(expandButton).toBeVisible()
             const proseBefore = await prose.boundingBox()
             const composerBefore = await agentPanel.composer.boundingBox()
             await reply.getByRole('link', { name: 'Workflow settings' }).focus()
+            await page.keyboard.press('Tab')
+            await expect(copyButton).toBeFocused()
+            await page.keyboard.press('Tab')
+            await expect(expandButton).toBeFocused()
             await page.keyboard.press('Tab')
             await expect(tableScroll).toBeFocused()
             await page.keyboard.press('ArrowRight')
@@ -126,6 +136,27 @@ for (const { container, linePrefix, proseScope } of containers) {
             socket.send(JSON.stringify(MESSAGE_DONE_EVENT))
           })
 
+          await test.step('Expand shows every column at once and Escape closes it', async () => {
+            await expandButton.click()
+            const dialog = page.getByRole('dialog', { name: 'Table' })
+            await expect(dialog).toBeVisible()
+            const expandedTable = dialog.getByRole('table')
+            await expect(
+              expandedTable.getByRole('cell', { name: 'Preview' })
+            ).toBeInViewport()
+            await expect
+              .poll(() =>
+                dialog
+                  .getByRole('region', { name: 'Scrollable table' })
+                  .evaluate(
+                    (element) => element.scrollWidth - element.clientWidth
+                  )
+              )
+              .toBe(0)
+            await page.keyboard.press('Escape')
+            await expect(dialog).toBeHidden()
+          })
+
           await test.step('Fit all columns in the wider panel', async () => {
             await agentPanel.resizeTo(700)
             await expect
@@ -138,6 +169,7 @@ for (const { container, linePrefix, proseScope } of containers) {
             await expect(
               reply.getByRole('cell', { name: 'Preview' })
             ).toBeInViewport()
+            await expect(expandButton).toBeHidden()
           })
         }
       )

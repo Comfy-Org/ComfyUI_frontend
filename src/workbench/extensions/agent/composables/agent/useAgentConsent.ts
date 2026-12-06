@@ -18,6 +18,7 @@ import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
 import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import {
   clearPendingSignInAccept,
@@ -262,6 +263,7 @@ export function useAgentConsent() {
           onReject: () => {
             if (settled) return
             markIntroductionResponded()
+            endAutomaticActivationVisits()
             reportOutcome('rejected')
             onExit?.('declined')
             closeWith(false)

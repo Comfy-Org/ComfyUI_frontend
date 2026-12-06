@@ -721,6 +721,30 @@ export const zAgentThreadSummary = z.object({
  * The `data` of an agent_tool_call WebSocket event: one tool invocation's lifecycle. Mirrors `$defs.agent_tool_call.data` in services/agent/api/agent_events.schema.json, which also states the presence rules: the document correlation fields appear only on a terminal (success or error) frame, workflow_id and op_ids appear together, doc_seq and doc_lineage_seq appear together and only with both of them, and job_id and job_workflow_id appear together only on a terminal run frame when a job was submitted. This schema leaves those rules out on purpose. A oneOf over closed variants could express them, but it would turn the generated frontend type into a union the consumer cannot extend field by field. The producer enforces them instead: the Publisher omits incomplete correlation, and TestToolCallEmissionsSatisfyBothContracts validates every emitted shape against the canonical schema. Consumers treat correlation as advisory and use it only when workflow_id and op_ids are both present on a terminal frame. TestToolCallFrameMatchesContract holds the two definitions to the same fields and constraints.
  */
 export const zAgentToolCallData = z.object({
+  compare_pairs: z
+    .array(
+      z.object({
+        after: z.object({
+          filename: z.string().min(1).max(512),
+          node_id: z.string().min(1).max(512),
+          subfolder: z.string().max(512),
+          type: z.enum(['input', 'output', 'temp'])
+        }),
+        align: z.enum(['exact', 'cover']),
+        before: z.object({
+          filename: z.string().min(1).max(512),
+          subfolder: z.string().max(512),
+          type: z.enum(['input', 'output', 'temp'])
+        }),
+        job_id: z.string().min(1).max(128),
+        job_started_at: z.iso.datetime(),
+        kind: z.enum(['upscale', 'edit']),
+        v: z.literal(1)
+      })
+    )
+    .min(1)
+    .max(16)
+    .optional(),
   doc_lineage_seq: z.int().gte(1).optional(),
   doc_seq: z.int().gte(1).optional(),
   download: z
@@ -2097,6 +2121,10 @@ export const zBudgetWriteResult = z.object({
  */
 export const zBulkRevokeApiKeysResponse = z.object({
   revoked_count: z.int().gte(0)
+})
+
+export const zCccAccountNames = z.object({
+  names: z.record(z.string(), z.string())
 })
 
 export const zCccActivityPageRef = z.object({
@@ -4878,6 +4906,14 @@ export const zPreviousPlan = z.object({
 })
 
 /**
+ * What `PATCH /api/projects/{id}` would let the caller change, by the same checks it makes. Render each as received. Not mutation authorization: the PATCH still checks. Both are false on the default project and on a frozen project.
+ */
+export const zProjectCapabilities = z.object({
+  can_change_run_on: z.boolean(),
+  can_edit: z.boolean()
+})
+
+/**
  * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
  */
 export const zProjectMemberCapabilities = z.object({
@@ -4953,14 +4989,15 @@ export const zProjectQuota = z.object({
 })
 
 /**
- * A person's role in one project. A Runner runs existing workflows. A Builder also creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows. A Project admin also manages the project, its members and its deployments.
  */
-export const zProjectRole = z.enum(['runner', 'builder', 'project_admin'])
+export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
 
 /**
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export const zProject = z.object({
+  capabilities: zProjectCapabilities,
   create_time: z.iso.datetime(),
   created_by_user_id: z.string().optional(),
   description: z.string().optional(),
@@ -6386,10 +6423,53 @@ export const zBillingPlansResponse = z.object({
 })
 
 /**
+ * The template catalog cache of local ComfyUI, for support.
+ */
+export const zTemplateCatalogStatus = z.object({
+  catalog_url: z.string(),
+  comfyui_version: z.string(),
+  lists: z.array(
+    z.object({
+      etag: z.string().nullable(),
+      fetched_at: z.number(),
+      last_error: z.string().nullable(),
+      locale: z.string(),
+      snapshot_id: z.string(),
+      source: z.enum(['catalog', 'cache']),
+      templates: z.int()
+    })
+  )
+})
+
+/**
  * One persisted tool call attached to an assistant message's content.tool_calls (services/agent/internal/persist.ToolCallSummary), so a chat reload can render the tool-call history a turn produced. Display data only — raw arguments/results are never projected here. The optional produced_asset field is a strict exception containing only the server-recorded id/hash from a successful asset-producing media call. Only terminal rows (status ok/error) are ever surfaced; a row a dead turn left in pending/running has no wire-status mapping and is dropped rather than shown as a perpetual-progress chip.
  * This object is projected at read time by services/agent/internal/persist.ToolCallsForThread from agent_tool_calls; it is never stored in agent_messages.content, so there is no legacy persisted shape. Because of that projection the contract holds for every row ever served: tool_call_id is always present (it falls back to id for rows written before the column existed), status is always one of the enum values (the audit-table word "ok" is translated by ToolCallWireStatus), and duration_ms is always an integer when present. Clients (the frontend's zPersistedToolCallSummary) must not relax these fields to parse "historical" rows — a row that fails this schema is a server bug (BE-20134).
  */
 export const zToolCallSummary = z.object({
+  compare_pairs: z
+    .array(
+      z.object({
+        after: z.object({
+          filename: z.string().min(1).max(512),
+          node_id: z.string().min(1).max(512),
+          subfolder: z.string().max(512),
+          type: z.enum(['input', 'output', 'temp'])
+        }),
+        align: z.enum(['exact', 'cover']),
+        before: z.object({
+          filename: z.string().min(1).max(512),
+          subfolder: z.string().max(512),
+          type: z.enum(['input', 'output', 'temp'])
+        }),
+        job_id: z.string().min(1).max(128),
+        job_started_at: z.iso.datetime(),
+        kind: z.enum(['upscale', 'edit']),
+        v: z.literal(1)
+      })
+    )
+    .min(1)
+    .max(16)
+    .optional(),
   duration_ms: z.int().optional(),
   error_code: z.string().optional(),
   finished_at: z.iso.datetime().optional(),
@@ -7248,6 +7328,7 @@ export const zWorkspaceDeploymentList = z.object({
  */
 export const zWorkspaceMemberCapabilities = z.object({
   can_change_role: z.boolean(),
+  can_grant_workspace_admin: z.boolean().optional(),
   can_remove: z.boolean(),
   can_set_credit_limit: z.boolean()
 })
@@ -7808,7 +7889,7 @@ export const zListAssetsQuery = z.object({
     .optional()
     .default('created_at'),
   order: z.enum(['asc', 'desc']).optional().default('desc'),
-  include_public: z.boolean().optional().default(true),
+  include_public: z.boolean().optional().default(false),
   workspace_library: z.boolean().optional().default(false),
   hash: z.string().optional(),
   after: z.string().optional(),
@@ -7867,7 +7948,7 @@ export const zGetAssetByIdResponse = zAsset
 export const zUpdateAssetBody = z.object({
   mime_type: z.string().optional(),
   name: z.string().optional(),
-  preview_id: z.uuid().optional(),
+  preview_id: z.uuid().nullish(),
   user_metadata: z.record(z.string(), z.unknown()).optional()
 })
 
@@ -8052,7 +8133,7 @@ export const zGetAssetTagHistogramQuery = z.object({
   name_contains: z.string().optional(),
   metadata_filter: z.string().optional(),
   limit: z.int().gte(1).lte(1000).optional().default(100),
-  include_public: z.boolean().optional().default(true)
+  include_public: z.boolean().optional().default(false)
 })
 
 /**
@@ -8684,6 +8765,8 @@ export const zGetFeaturesResponse = z.object({
   sso_enabled: z.boolean().optional(),
   stripe_publishable_key: z.string().optional(),
   supports_preview_metadata: z.boolean().optional(),
+  template_catalog: z.boolean().optional(),
+  unified_platform_enabled: z.boolean().optional(),
   web_session_probe: z.boolean().optional()
 })
 
@@ -9262,7 +9345,7 @@ export const zListTagsQuery = z.object({
   offset: z.int().gte(0).optional().default(0),
   order: z.enum(['count_desc', 'name_asc']).optional().default('count_desc'),
   include_zero: z.boolean().optional().default(false),
-  include_public: z.boolean().optional().default(true)
+  include_public: z.boolean().optional().default(false)
 })
 
 /**
@@ -9303,6 +9386,16 @@ export const zGetTaskPath = z.object({
  * Success - Task details retrieved
  */
 export const zGetTaskResponse = zTaskResponse
+
+/**
+ * The cache after the check
+ */
+export const zRefreshTemplateCatalogResponse = zTemplateCatalogStatus
+
+/**
+ * The template catalog cache
+ */
+export const zGetTemplateCatalogStatusResponse = zTemplateCatalogStatus
 
 export const zUploadImageBody = z.object({
   image: z.string(),
@@ -9454,6 +9547,15 @@ export const zGetUsersInfoResponse = z.object({
   migrated: z.boolean(),
   storage: z.string()
 })
+
+export const zGetCccAccountNamesQuery = z.object({
+  ids: z.string().min(1).max(13000)
+})
+
+/**
+ * Names of the requested accounts that have one; private no-store
+ */
+export const zGetCccAccountNamesResponse = zCccAccountNames
 
 export const zGetCccActivityQuery = z.object({
   kind: z
@@ -10718,7 +10820,8 @@ export const zListWorkspaceDeploymentsPath = z.object({
 })
 
 export const zListWorkspaceDeploymentsQuery = z.object({
-  started_deployment_id: z.array(z.string()).optional()
+  started_deployment_id: z.array(z.string()).optional(),
+  refused_deployment_id: z.array(z.string()).optional()
 })
 
 /**
