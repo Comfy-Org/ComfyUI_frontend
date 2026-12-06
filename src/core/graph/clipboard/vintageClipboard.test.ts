@@ -1,6 +1,7 @@
 import { assert, expect, it, onTestFinished, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -131,6 +132,59 @@ it('keeps template links when the receiving graph refuses a foreign subgraph', (
       target: graph.getNodeById(target_id)?.title
     }))
   ).toEqual([{ source: 'Source', target: 'Target' }])
+})
+
+it('connects each link by slot name when its node definition reordered both ends', () => {
+  const type = 'test/vintage-definition-slots'
+  class DefinitionSlotsNode extends LGraphNode {
+    constructor() {
+      super('Definition Slots Node')
+      this.addInput('first', '*')
+      this.addInput('second', '*')
+      this.addOutput('first', '*')
+      this.addOutput('second', '*')
+    }
+
+    override configure(info: ISerialisedNode): void {
+      super.configure({ ...info, inputs: undefined, outputs: undefined })
+    }
+  }
+  LiteGraph.registerNodeType(type, DefinitionSlotsNode)
+  const savedNode = (x: number) => ({
+    type,
+    pos: [x, 0],
+    inputs: [
+      { name: 'second', type: '*', link: null },
+      { name: 'first', type: '*', link: null }
+    ],
+    outputs: [
+      { name: 'second', type: '*', links: null },
+      { name: 'first', type: '*', links: null }
+    ]
+  })
+  const { graph, canvas, member } = setup()
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, ...savedNode(0) },
+        { ...member, ...savedNode(200) }
+      ],
+      links: [[0, 0, 1, 0, '*']]
+    }),
+    canvas
+  )
+  const target = graph.nodes[1]
+
+  expect(
+    target.inputs.map(({ link }) => {
+      const pasted = link == null ? undefined : graph.links.get(link)
+      return (
+        pasted &&
+        graph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot].name
+      )
+    })
+  ).toEqual([undefined, 'second'])
 })
 
 it('configures detached template nodes before attachment and preserves relative placement', () => {

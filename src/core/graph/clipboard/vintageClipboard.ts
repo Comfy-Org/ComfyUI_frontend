@@ -15,6 +15,21 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
+import { liveSlotByName } from './graphTransfer'
+
+function topLeftPosition(
+  nodes: readonly { pos?: Readonly<Vector2> }[],
+  fallback: Readonly<Vector2>
+): Vector2 {
+  const topLeft: Vector2 = [Infinity, Infinity]
+  for (const { pos = fallback } of nodes) {
+    if (topLeft[0] > pos[0]) topLeft[0] = pos[0]
+    if (topLeft[1] > pos[1]) topLeft[1] = pos[1]
+  }
+  return Number.isFinite(topLeft[0]) && Number.isFinite(topLeft[1])
+    ? topLeft
+    : [fallback[0], fallback[1]]
+}
 
 const vintageClipboard = z.object({
   nodes: z.array(zComfyNode),
@@ -38,10 +53,7 @@ function createOrdinaryTemplate(
   graph: LGraph,
   position: Readonly<Vector2>
 ) {
-  const topLeft = nodes.reduce(
-    ([left, top], { pos }) => [Math.min(left, pos[0]), Math.min(top, pos[1])],
-    [Infinity, Infinity]
-  )
+  const topLeft = topLeftPosition(nodes, position)
   const created = nodes.map((info) => {
     const node = LiteGraph.createNode(info.type, undefined, {
       targetGraph: graph
@@ -58,7 +70,22 @@ function createOrdinaryTemplate(
   for (const [origin, originSlot, target, targetSlot] of links) {
     const outNode = origin != null ? created[origin] : undefined
     const inNode = created[target]
-    if (outNode && inNode) outNode.connect(originSlot, inNode, targetSlot)
+    if (outNode && inNode)
+      outNode.connect(
+        liveSlotByName(
+          outNode.outputs,
+          origin != null
+            ? nodes[origin]?.outputs?.[originSlot]?.name
+            : undefined,
+          originSlot
+        ),
+        inNode,
+        liveSlotByName(
+          inNode.inputs,
+          nodes[target]?.inputs?.[targetSlot]?.name,
+          targetSlot
+        )
+      )
     else console.warn('Warning, nodes missing on pasting')
   }
   return created.filter((node) => node !== undefined)

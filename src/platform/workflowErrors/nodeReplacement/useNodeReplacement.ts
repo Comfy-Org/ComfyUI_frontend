@@ -27,7 +27,7 @@ import type {
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { sanitizeNodeName } from '@/scripts/app'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useWidgetComponents } from '@/stores/widgetComponents'
@@ -56,7 +56,8 @@ function findMatchingType(
   const nodeType = node.type
   for (const selected of selectedTypes) {
     if (typeof selected !== 'object' || !selected.isReplaceable) continue
-    if (sanitizeNodeName(selected.type) === nodeType) return selected
+    if (stripUnsafeNodeNameCharacters(selected.type) === nodeType)
+      return selected
   }
   return undefined
 }
@@ -526,7 +527,7 @@ export function useNodeReplacement() {
     const targetTypes = new Set([
       ...selectedTypes.map((t) => (typeof t === 'string' ? t : t.type)),
       ...selectedTypes.map((t) =>
-        sanitizeNodeName(typeof t === 'string' ? t : t.type)
+        stripUnsafeNodeNameCharacters(typeof t === 'string' ? t : t.type)
       )
     ])
 
