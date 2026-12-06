@@ -78,7 +78,7 @@ describe('prompt composition widget recovery', () => {
     ]).toEqual([2, 10, 'backward'])
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: 'Make variable' }))
+      .click(screen.getByRole('button', { name: 'Add variable' }))
     expect(screen.getByRole('textbox', { name: 'Subject value' })).toHaveValue(
       'portrait'
     )
@@ -93,7 +93,8 @@ describe('prompt composition widget recovery', () => {
     await user.paste('{"text":"cup","variables":[]}')
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const dialog = within(screen.getByRole('dialog'))
-    await user.click(dialog.getByRole('button', { name: 'Undo' }))
+    await user.click(dialog.getByRole('textbox', { name: 'Prompt' }))
+    await user.keyboard('{Control>}z{/Control}')
     expect(
       dialog.getByRole('textbox', { name: 'Prompt document JSON' })
     ).toBeVisible()

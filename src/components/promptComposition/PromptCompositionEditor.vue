@@ -4,7 +4,6 @@ import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -29,15 +28,8 @@ import {
 const draft = defineModel<PromptCompositionDocument>({
   required: true
 })
-const {
-  readOnly = false,
-  canUndo = false,
-  canRedo = false,
-  teleported = false
-} = defineProps<{
+const { readOnly = false, teleported = false } = defineProps<{
   readOnly?: boolean
-  canUndo?: boolean
-  canRedo?: boolean
   teleported?: boolean
 }>()
 const emit = defineEmits<{ undo: []; redo: [] }>()
@@ -148,8 +140,8 @@ async function insert(variableId: string) {
   rememberSelection()
 }
 
-async function makeVariable() {
-  if (readOnly || selection.value.start === selection.value.end) return
+async function addVariable() {
+  if (readOnly) return
   const { start, end } = selection.value
   const usedIds = new Set([
     ...draft.value.variables.map((variable) => variable.id),
@@ -261,26 +253,6 @@ function onHistoryKey(event: KeyboardEvent) {
       :providers="completions"
       :teleported
     />
-    <div class="flex flex-wrap items-center gap-2">
-      <Button
-        variant="secondary"
-        :disabled="readOnly || selection.start === selection.end"
-        @click="makeVariable"
-        >{{ t('promptComposition.makeVariable') }}</Button
-      >
-      <Button
-        variant="textonly"
-        :disabled="readOnly || !canUndo"
-        @click="emit('undo')"
-        >{{ t('promptComposition.undo') }}</Button
-      >
-      <Button
-        variant="textonly"
-        :disabled="readOnly || !canRedo"
-        @click="emit('redo')"
-        >{{ t('promptComposition.redo') }}</Button
-      >
-    </div>
     <PromptReferences
       :tokens
       :variables="draft.variables"
@@ -288,6 +260,7 @@ function onHistoryKey(event: KeyboardEvent) {
       :read-only="readOnly"
       @activate="variableEditor?.focusVariable($event)"
       @create="createVariable"
+      @add="addVariable"
     />
     <PromptLocalVariables
       ref="variableEditor"

@@ -24,6 +24,7 @@ const {
 const emit = defineEmits<{
   activate: [variableId: string]
   create: [variableId: string]
+  add: []
 }>()
 const { t } = useI18n()
 
@@ -58,7 +59,12 @@ const references = computed(() =>
         variables.find((variable) => variable.id === token.variableId)?.label ??
         token.text,
       issue: describeIssue(token),
-      color: promptTokenColors[token.kind],
+      marker: token.issue
+        ? 'icon-[lucide--circle-alert] size-3.5 text-destructive'
+        : 'size-2 shrink-0 rounded-full',
+      markerStyle: token.issue
+        ? undefined
+        : { backgroundColor: promptTokenColors[token.kind] },
       activatable: !!token.variableId && !token.issue,
       creatable: token.issue === 'missingVariable'
     }
@@ -68,7 +74,7 @@ const references = computed(() =>
 
 <template>
   <div
-    v-if="references.length"
+    v-if="references.length || !readOnly"
     class="flex flex-wrap items-center gap-2"
     :aria-label="t('promptComposition.references')"
   >
@@ -81,14 +87,8 @@ const references = computed(() =>
       >
         <template #icon>
           <i
-            v-if="reference.issue"
-            class="icon-[lucide--circle-alert] size-3.5 text-destructive"
-            aria-hidden="true"
-          />
-          <span
-            v-else
-            class="size-2 shrink-0 rounded-full"
-            :style="{ backgroundColor: reference.color }"
+            :class="reference.marker"
+            :style="reference.markerStyle"
             aria-hidden="true"
           />
         </template>
@@ -108,5 +108,17 @@ const references = computed(() =>
         >{{ t('promptComposition.create') }}</Button
       >
     </template>
+    <Tag
+      v-if="!readOnly"
+      label=""
+      shape="rounded"
+      interactive
+      :aria-label="t('promptComposition.addVariable')"
+      @click="emit('add')"
+    >
+      <template #icon>
+        <i class="icon-[lucide--plus] size-3.5" aria-hidden="true" />
+      </template>
+    </Tag>
   </div>
 </template>

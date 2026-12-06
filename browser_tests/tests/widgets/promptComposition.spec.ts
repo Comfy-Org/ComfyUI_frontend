@@ -37,9 +37,9 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       ).toBeVisible()
       await prompt.press('Enter')
       await expect(prompt).toHaveValue('A [[subject_id]]')
-      await node.getByRole('button', { name: 'Undo', exact: true }).click()
+      await prompt.press('ControlOrMeta+z')
       await expect(prompt).toHaveValue('A [[Sub')
-      await node.getByRole('button', { name: 'Redo', exact: true }).click()
+      await prompt.press('ControlOrMeta+Shift+z')
       await expect(prompt).toHaveValue('A [[subject_id]]')
     })
 
@@ -123,7 +123,9 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     await test.step('Undo removal and return to the same node document', async () => {
-      await dialog.getByRole('button', { name: 'Undo', exact: true }).click()
+      await dialog
+        .getByRole('textbox', { name: 'Prompt', exact: true })
+        .press('ControlOrMeta+z')
       await expect(
         dialog.getByRole('textbox', { name: 'Brand value' })
       ).toHaveValue('cobalt')
@@ -155,7 +157,9 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     await test.step('Undo the repair without losing the recovery editor', async () => {
-      await dialog.getByRole('button', { name: 'Undo', exact: true }).click()
+      await dialog
+        .getByRole('textbox', { name: 'Prompt', exact: true })
+        .press('ControlOrMeta+z')
       await expect(
         dialog.getByRole('textbox', { name: 'Prompt document JSON' })
       ).toHaveValue('broken')
@@ -189,16 +193,16 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     await test.step('Convert a phrase and undo it as one action', async () => {
       await prompt.fill('A ceramic cup')
       await prompt.press('ControlOrMeta+a')
-      await node.getByRole('button', { name: 'Make variable' }).click()
+      await node.getByRole('button', { name: 'Add variable' }).click()
       await expect(
         node.getByRole('textbox', { name: 'Subject value' })
       ).toHaveValue('A ceramic cup')
-      await node.getByRole('button', { name: 'Undo', exact: true }).click()
+      await prompt.press('ControlOrMeta+z')
       await expect(prompt).toHaveValue('A ceramic cup')
       await expect(
         node.getByRole('region', { name: 'Local variables' })
       ).toHaveCount(0)
-      await node.getByRole('button', { name: 'Redo', exact: true }).click()
+      await prompt.press('ControlOrMeta+Shift+z')
       await expect(prompt).toHaveValue('[[variable_1]]')
     })
 

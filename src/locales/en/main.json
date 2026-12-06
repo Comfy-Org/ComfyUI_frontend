@@ -4693,7 +4693,7 @@
     "title": "Edit prompt",
     "expand": "Expand",
     "close": "Close editor",
-    "makeVariable": "Make variable",
+    "addVariable": "Add variable",
     "newVariable": "Subject",
     "insertAgain": "Insert again",
     "removeVariable": "Remove variable",

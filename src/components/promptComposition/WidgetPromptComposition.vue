@@ -106,8 +106,6 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
       teleported
       :model-value="draft"
       :read-only="readOnly"
-      :can-undo
-      :can-redo
       @update:model-value="updateDocument"
       @undo="undo"
       @redo="redo"
@@ -118,8 +116,6 @@ function onRecoveryHistoryKey(event: KeyboardEvent) {
         v-if="draft"
         :model-value="draft"
         :read-only="readOnly"
-        :can-undo
-        :can-redo
         class="p-5"
         @update:model-value="updateDocument"
         @undo="undo"
