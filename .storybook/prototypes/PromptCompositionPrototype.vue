@@ -4,13 +4,21 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
+import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
+import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
+import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Input from '@comfyorg/design-system/input/Input'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { getSlotColor } from '@/constants/slotColors'
 
 import PromptSampleOutput from './PromptSampleOutput.vue'
 import type { PromptVariableSample } from './promptComposition'
-import { previewPromptSamples } from './promptComposition'
+import { previewPromptSamples, promptReferences } from './promptComposition'
 
 const {
   initialText,
@@ -25,12 +33,12 @@ const {
 const { t } = useI18n()
 const id = useId()
 const editor = useTemplateRef('editor')
+const open = ref(false)
+const mediaSyntax = ref(false)
+const selection = ref({ start: 0, end: 0 })
 const draft = ref({
   text: initialText,
-  variables: initialVariables.map((variable) => ({
-    ...variable,
-    values: [...variable.values]
-  }))
+  variables: initialVariables.map((variable) => ({ ...variable }))
 })
 const { undo, redo, canUndo, canRedo } = useRefHistory(draft, {
   deep: true,
@@ -39,44 +47,79 @@ const { undo, redo, canUndo, canRedo } = useRefHistory(draft, {
 const preview = computed(() =>
   previewPromptSamples(draft.value.text, draft.value.variables)
 )
-const profile = ref('plain')
-const profiles = computed(() => [
-  { value: 'plain', name: t('promptComposition.plain') },
-  { value: 'picture', name: t('promptComposition.pictureProfile') },
-  { value: 'api', name: t('promptComposition.apiProfile') }
-])
-const reference = computed(() =>
-  profile.value === 'api' ? '@Image1' : '<Picture 1>'
+const references = computed(() =>
+  promptReferences(draft.value.text, mediaSyntax.value).map((reference) => ({
+    ...reference,
+    label:
+      draft.value.variables.find(
+        (variable) => variable.id === reference.variableId
+      )?.label ?? reference.variableId
+  }))
 )
+
+function referenceStyle(
+  type: ReturnType<typeof promptReferences>[number]['type']
+) {
+  const color = getSlotColor(type, 'var(--muted-foreground)')
+  return {
+    borderColor: color,
+    backgroundColor: `color-mix(in srgb, ${color} 12%, var(--background))`
+  }
+}
+
+function rememberSelection() {
+  const element: unknown = editor.value?.$el
+  if (element instanceof HTMLTextAreaElement)
+    selection.value = {
+      start: element.selectionStart,
+      end: element.selectionEnd
+    }
+}
 
 async function insert(value: string) {
   if (readOnly) return
   const element: unknown = editor.value?.$el
   if (!(element instanceof HTMLTextAreaElement)) return
-  const start = element.selectionStart
+  const { start, end } = selection.value
   draft.value.text =
-    draft.value.text.slice(0, start) +
-    value +
-    draft.value.text.slice(element.selectionEnd)
+    draft.value.text.slice(0, start) + value + draft.value.text.slice(end)
   await nextTick()
   element.focus()
   element.setSelectionRange(start + value.length, start + value.length)
+  rememberSelection()
 }
 
-function updateValues(
-  variable: PromptVariableSample,
-  value: string | number | undefined
-) {
-  variable.values = String(value ?? '').split('\n')
+async function makeVariable() {
+  if (readOnly || selection.value.start === selection.value.end) return
+  const { start, end } = selection.value
+  let number = 1
+  while (
+    draft.value.variables.some(
+      (variable) => variable.id === `variable_${number}`
+    )
+  )
+    number++
+  const variableId = `variable_${number}`
+  const token = `[[${variableId}]]`
+  draft.value = {
+    text:
+      draft.value.text.slice(0, start) + token + draft.value.text.slice(end),
+    variables: [
+      ...draft.value.variables,
+      {
+        id: variableId,
+        label: t('promptComposition.newVariable'),
+        value: draft.value.text.slice(start, end)
+      }
+    ]
+  }
+  selection.value = { start: start + token.length, end: start + token.length }
+  await focusVariable(variableId)
 }
 
-function toggleSample(variable: PromptVariableSample) {
-  variable.values = variable.values.length
-    ? []
-    : [
-        ...(initialVariables.find((sample) => sample.id === variable.id)
-          ?.values ?? [])
-      ]
+async function focusVariable(variableId: string) {
+  await nextTick()
+  document.getElementById(`${id}-${variableId}-value`)?.focus()
 }
 
 function onHistoryKey(event: KeyboardEvent) {
@@ -95,181 +138,173 @@ function onHistoryKey(event: KeyboardEvent) {
 
 <template>
   <section
-    class="mx-auto max-w-5xl rounded-xl border border-border bg-background text-foreground"
-    @keydown="onHistoryKey"
+    class="mx-auto max-w-xl space-y-3 rounded-xl border border-border bg-background p-5 text-foreground"
   >
-    <header
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4"
-    >
-      <div>
-        <h1 class="text-lg font-semibold">
-          {{ t('promptComposition.title') }}
-        </h1>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{ t('promptComposition.subtitle') }}
-        </p>
-      </div>
-      <div class="flex gap-2">
-        <Button
-          variant="secondary"
-          :disabled="readOnly || !canUndo"
-          @click="undo()"
-          >{{ t('promptComposition.undo') }}</Button
-        >
-        <Button
-          variant="secondary"
-          :disabled="readOnly || !canRedo"
-          @click="redo()"
-          >{{ t('promptComposition.redo') }}</Button
-        >
-      </div>
-    </header>
-    <p
-      class="border-b border-border bg-secondary px-6 py-3 text-sm text-muted-foreground"
-    >
+    <div class="flex items-center justify-between gap-3">
+      <label :for="`${id}-compact`" class="font-medium">{{
+        t('promptComposition.template')
+      }}</label>
+      <Button variant="secondary" @click="open = true">
+        <i class="icon-[lucide--expand]" aria-hidden="true" />{{
+          t('promptComposition.expand')
+        }}
+      </Button>
+    </div>
+    <Textarea
+      :id="`${id}-compact`"
+      :model-value="preview.status === 'ready' ? preview.text : draft.text"
+      :readonly="readOnly || draft.variables.length > 0"
+      class="min-h-36 leading-7"
+      @update:model-value="draft.text = String($event)"
+    />
+    <p class="text-xs text-muted-foreground">
       {{ t('promptComposition.disclaimer') }}
     </p>
-    <div class="grid md:grid-cols-5">
-      <div class="flex flex-col gap-4 p-6 md:col-span-3">
-        <label :for="`${id}-prompt`" class="font-medium">{{
-          t('promptComposition.template')
-        }}</label>
-        <Textarea
-          :id="`${id}-prompt`"
-          ref="editor"
-          v-model="draft.text"
-          :readonly="readOnly"
-          :aria-describedby="`${id}-help`"
-          class="min-h-56 resize-y leading-7"
-        />
-        <div class="flex flex-wrap gap-2">
-          <Button
-            v-for="variable in draft.variables"
-            :key="variable.id"
-            variant="secondary"
-            :disabled="readOnly"
-            @click="insert(`[[${variable.id}]]`)"
-          >
-            <i class="icon-[lucide--plus]" aria-hidden="true" />
-            {{ variable.label }}
-          </Button>
-        </div>
-        <p :id="`${id}-help`" class="text-sm text-muted-foreground">
-          {{ t('promptComposition.insertHelp') }}
-        </p>
-        <div class="mt-auto space-y-3 border-t border-border pt-4">
-          <label :for="`${id}-profile`" class="text-sm font-medium">{{
-            t('promptComposition.syntax')
-          }}</label>
-          <SingleSelect
-            :id="`${id}-profile`"
-            v-model="profile"
-            :options="profiles"
-            :accessible-label="t('promptComposition.syntax')"
-            :disabled="readOnly"
-          />
-          <Button
-            v-if="profile !== 'plain'"
-            variant="secondary"
-            :disabled="readOnly"
-            @click="insert(reference)"
-            >{{
-              t(
-                'promptComposition.insertReference',
-                { reference },
-                { escapeParameter: false }
-              )
-            }}</Button
-          >
-          <p class="text-sm text-muted-foreground">
-            {{ t('promptComposition.syntaxHelp') }}
-          </p>
-        </div>
-      </div>
-      <aside
-        class="space-y-5 border-t border-border p-6 md:col-span-2 md:border-t-0 md:border-l"
-        :aria-label="t('promptComposition.variables')"
+  </section>
+  <Dialog v-model:open="open">
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogContent
+        size="lg"
+        class="max-h-[90dvh] overflow-auto"
+        @keydown="onHistoryKey"
       >
-        <h2 class="font-medium">{{ t('promptComposition.variables') }}</h2>
-        <div
-          v-for="variable in draft.variables"
-          :key="variable.id"
-          class="space-y-2"
-        >
-          <div class="flex items-center justify-between gap-2 text-sm">
-            <label :for="`${id}-${variable.id}-label`">{{
-              t('promptComposition.variableLabel')
-            }}</label>
-            <span class="text-muted-foreground">{{
-              t(`promptComposition.${variable.source}`)
-            }}</span>
-          </div>
-          <Input
-            :id="`${id}-${variable.id}-label`"
-            v-model="variable.label"
-            :readonly="readOnly"
-          />
-          <p class="text-xs text-muted-foreground">
-            {{
-              t(
-                'promptComposition.identity',
-                { token: `[[${variable.id}]]` },
-                { escapeParameter: false }
-              )
-            }}
-          </p>
+        <DialogHeader>
+          <DialogTitle>{{ t('promptComposition.title') }}</DialogTitle>
+          <DialogClose :aria-label="t('promptComposition.close')" />
+        </DialogHeader>
+        <div class="space-y-4 p-5">
+          <DialogDescription>{{
+            t('promptComposition.insertHelp')
+          }}</DialogDescription>
           <Textarea
-            :model-value="variable.values.join('\n')"
-            :aria-label="
-              t(
-                'promptComposition.values',
-                { name: variable.label },
-                { escapeParameter: false }
-              )
-            "
-            :readonly="readOnly || variable.source === 'graph'"
-            class="min-h-24"
-            @update:model-value="updateValues(variable, $event)"
+            :id="`${id}-prompt`"
+            ref="editor"
+            v-model="draft.text"
+            :readonly="readOnly"
+            :aria-label="t('promptComposition.template')"
+            class="min-h-56 resize-y leading-7"
+            @select="rememberSelection"
+            @keyup="rememberSelection"
+            @click="rememberSelection"
           />
           <div class="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
-              :disabled="readOnly"
-              :aria-pressed="variable.mode === 'cycle'"
-              :aria-label="
-                t(
-                  'promptComposition.cycleFor',
-                  { name: variable.label },
-                  { escapeParameter: false }
-                )
-              "
-              @click="
-                variable.mode = variable.mode === 'hold' ? 'cycle' : 'hold'
-              "
+              :disabled="readOnly || selection.start === selection.end"
+              @click="makeVariable"
+              >{{ t('promptComposition.makeVariable') }}</Button
             >
-              {{ t(`promptComposition.${variable.mode}`) }}
-            </Button>
             <Button
-              v-if="variable.source === 'graph'"
               variant="textonly"
-              :disabled="readOnly"
-              @click="toggleSample(variable)"
-              >{{
-                variable.values.length
-                  ? t('promptComposition.disconnect')
-                  : t('promptComposition.restore')
-              }}</Button
+              :disabled="readOnly || !canUndo"
+              @click="undo()"
+              >{{ t('promptComposition.undo') }}</Button
+            >
+            <Button
+              variant="textonly"
+              :disabled="readOnly || !canRedo"
+              @click="redo()"
+              >{{ t('promptComposition.redo') }}</Button
             >
           </div>
-          <p
-            v-if="variable.source === 'snapshot'"
-            class="text-xs text-muted-foreground"
+          <div
+            v-if="references.length"
+            class="flex flex-wrap gap-2"
+            :aria-label="t('promptComposition.references')"
           >
-            {{ t('promptComposition.snapshotHelp') }}
-          </p>
+            <template v-for="reference in references" :key="reference.token">
+              <Button
+                v-if="reference.variableId"
+                variant="secondary"
+                class="border-l-4"
+                :style="referenceStyle(reference.type)"
+                @click="focusVariable(reference.variableId)"
+              >
+                <i class="icon-[lucide--text]" aria-hidden="true" />
+                {{ reference.label }}
+                <span class="text-xs text-muted-foreground">{{
+                  t('promptComposition.localText')
+                }}</span>
+              </Button>
+              <span
+                v-else
+                class="inline-flex items-center gap-2 rounded-md border-l-4 px-3 py-2 text-sm"
+                :style="referenceStyle(reference.type)"
+              >
+                {{ reference.token }}
+                <span class="text-xs text-muted-foreground">{{
+                  t(`promptComposition.${reference.type}`)
+                }}</span>
+              </span>
+            </template>
+          </div>
+          <section
+            v-if="draft.variables.length"
+            :aria-label="t('promptComposition.variables')"
+            class="space-y-4 border-t border-border pt-4"
+          >
+            <h2 class="font-medium">{{ t('promptComposition.variables') }}</h2>
+            <div
+              v-for="variable in draft.variables"
+              :key="variable.id"
+              class="grid gap-3 rounded-lg border-l-4 p-3 sm:grid-cols-3"
+              :style="referenceStyle('STRING')"
+            >
+              <div class="space-y-2">
+                <label :for="`${id}-${variable.id}-label`" class="text-sm">{{
+                  t('promptComposition.variableLabel')
+                }}</label>
+                <Input
+                  :id="`${id}-${variable.id}-label`"
+                  v-model="variable.label"
+                  :readonly="readOnly"
+                />
+                <Button
+                  variant="textonly"
+                  :disabled="readOnly"
+                  @click="insert(`[[${variable.id}]]`)"
+                  >{{ t('promptComposition.insertAgain') }}</Button
+                >
+              </div>
+              <div class="space-y-2 sm:col-span-2">
+                <label :for="`${id}-${variable.id}-value`" class="text-sm">{{
+                  t(
+                    'promptComposition.values',
+                    { name: variable.label },
+                    { escapeParameter: false }
+                  )
+                }}</label>
+                <Textarea
+                  :id="`${id}-${variable.id}-value`"
+                  v-model="variable.value"
+                  :readonly="readOnly"
+                  class="min-h-24"
+                />
+              </div>
+            </div>
+          </section>
+          <details class="border-t border-border pt-3">
+            <summary class="cursor-pointer py-2 text-sm">
+              {{ t('promptComposition.syntax') }}
+            </summary>
+            <label class="my-3 flex items-center gap-2 text-sm"
+              ><input v-model="mediaSyntax" type="checkbox" />{{
+                t('promptComposition.mediaSyntax')
+              }}</label
+            >
+            <p class="text-sm text-muted-foreground">
+              {{ t('promptComposition.syntaxHelp') }}
+            </p>
+          </details>
+          <details class="border-t border-border pt-3">
+            <summary class="cursor-pointer py-2 text-sm">
+              {{ t('promptComposition.preview') }}
+            </summary>
+            <PromptSampleOutput :preview class="mt-3" />
+          </details>
         </div>
-      </aside>
-    </div>
-    <PromptSampleOutput :preview />
-  </section>
+      </DialogContent>
+    </DialogPortal>
+  </Dialog>
 </template>

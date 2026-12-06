@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, within } from 'storybook/test'
 
 import PromptCompositionPrototype from './PromptCompositionPrototype.vue'
 
@@ -10,23 +11,8 @@ const meta: Meta<typeof PromptCompositionPrototype> = {
   args: {
     readOnly: false,
     initialText:
-      'A studio photograph of [[subject]], [[lighting]].\nKeep the brand palette and leave room for the headline.',
-    initialVariables: [
-      {
-        id: 'subject',
-        label: 'Product',
-        source: 'graph',
-        values: ['a ceramic cup', 'a glass vase', 'a linen tote'],
-        mode: 'hold'
-      },
-      {
-        id: 'lighting',
-        label: 'Lighting',
-        source: 'snapshot',
-        values: ['soft window light', 'warm evening light'],
-        mode: 'hold'
-      }
-    ]
+      'A studio photograph of a ceramic cup.\nSoft window light, with room for a headline.',
+    initialVariables: []
   }
 }
 
@@ -34,3 +20,24 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+
+export const WithReferences: Story = {
+  args: {
+    initialText:
+      'Replace the subject in <Video 1> with [[subject]] from <Picture 1>.\nKeep the original camera movement and <Audio 1>.',
+    initialVariables: [
+      {
+        id: 'subject',
+        label: 'Subject',
+        value: 'a person wearing a blue jacket'
+      }
+    ]
+  },
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Expand' }))
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.click(page.getByText('Syntax options'))
+    await userEvent.click(page.getByRole('checkbox'))
+    await expect(page.getByText('Video syntax')).toBeVisible()
+  }
+}
