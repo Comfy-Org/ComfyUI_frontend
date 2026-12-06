@@ -167,7 +167,7 @@ export class LinkVisibilityHelper {
 
   async shiftDragOutputBadge(
     from: { nodeId: NodeId; slot: number },
-    to: { nodeId: NodeId; slotName: string }
+    to: { nodeId: NodeId; slot: string | number }
   ): Promise<void> {
     const [x, y] = await this.outputBadgeRowClientPoint(
       from.nodeId,
@@ -176,7 +176,7 @@ export class LinkVisibilityHelper {
     )
     await this.comfyPage.canvasOps.shiftDrag(
       { x, y },
-      await this.slotClientPoint(to.nodeId, 'output', to.slotName)
+      await this.slotClientPoint(to.nodeId, 'output', to.slot)
     )
     await this.parkPointer()
   }
@@ -187,30 +187,43 @@ export class LinkVisibilityHelper {
     ).getSlot(slotName)
   }
 
+  private vueSlotDot(
+    nodeId: NodeId,
+    direction: 'input' | 'output',
+    slot: string | number
+  ): Locator {
+    return typeof slot === 'number'
+      ? this.comfyPage.page.locator(
+          `[data-slot-key="${nodeId}-${direction === 'input' ? 'in' : 'out'}-${slot}"]`
+        )
+      : this.vueSlot(nodeId, slot).getByTestId('slot-dot')
+  }
+
   private async slotClientPoint(
     nodeId: NodeId,
     direction: 'input' | 'output',
-    slotName: string
+    slot: string | number
   ): Promise<Position> {
     if (this.comfyPage.isVueNodes) {
-      const box = await this.vueSlot(nodeId, slotName)
-        .getByTestId('slot-dot')
-        .boundingBox()
-      if (!box) throw new Error(`Slot ${nodeId}:${slotName} is not visible`)
+      const box = await this.vueSlotDot(nodeId, direction, slot).boundingBox()
+      if (!box) throw new Error(`Slot ${nodeId}:${slot} is not visible`)
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }
     const [x, y] = await this.comfyPage.page.evaluate(
-      ([nodeId, isInput, slotName]) => {
+      ([nodeId, isInput, slotOrName]) => {
         const node = window.app!.graph.getNodeById(nodeId)
         const slots = isInput ? node?.inputs : node?.outputs
-        const slot = slots?.findIndex(({ name }) => name === slotName) ?? -1
-        if (!node || slot < 0)
-          throw new Error(`Slot ${nodeId}:${slotName} was not found`)
+        const slot =
+          typeof slotOrName === 'number'
+            ? slotOrName
+            : (slots?.findIndex(({ name }) => name === slotOrName) ?? -1)
+        if (!node || !slots?.[slot])
+          throw new Error(`Slot ${nodeId}:${slotOrName} was not found`)
         return window.app!.canvasPosToClientPos(
           node.getConnectionPos(isInput, slot)
         )
       },
-      [nodeId, direction === 'input', slotName] as const
+      [nodeId, direction === 'input', slot] as const
     )
     return { x, y }
   }
@@ -329,6 +342,18 @@ export class LinkVisibilityHelper {
     const [x, y] = await this.outputBadgeRowClientPoint(nodeId, slot, row)
     await this.comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
     await this.promptInput.waitFor({ state: 'visible' })
+  }
+
+  async duplicateNode(nodeId: NodeId, at: Point): Promise<void> {
+    const { comfyPage } = this
+    if (comfyPage.isVueNodes)
+      await comfyPage.vueNodes.selectNode(String(nodeId))
+    else await (await comfyPage.nodeOps.getNodeRefById(nodeId)).click('title')
+    await comfyPage.clipboard.copy()
+    const [x, y] = await this.graphPointToClient(at)
+    await comfyPage.page.mouse.move(x, y)
+    await comfyPage.clipboard.paste()
+    await comfyPage.nextFrame()
   }
 
   async parkPointer(): Promise<void> {

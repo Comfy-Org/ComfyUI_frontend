@@ -472,7 +472,7 @@ describe('useNodeReplacement', () => {
       expect(inputLink(graph, newNode.id, 0)).toBe(link)
     })
 
-    it('should transfer output connections and output names using output_mapping', () => {
+    it('should transfer output connections and output names using output_mapping, dropping the names of unmapped outputs', () => {
       const graph = createReplacementGraph()
       const placeholder = addSlottedNode(
         graph,
@@ -483,7 +483,9 @@ describe('useNodeReplacement', () => {
       const target = addSlottedNode(graph, 'Target', ['image'])
       const link = createTestLink(graph, placeholder, 1, target, 0)
       markPlaceholder(placeholder)
-      useOutputNameStore().set(outputKeys(graph, placeholder)[1], [
+      const [unmappedKey, imageKey] = outputKeys(graph, placeholder)
+      useOutputNameStore().set(unmappedKey, [{ name: 'lost', label: 'lost' }])
+      useOutputNameStore().set(imageKey, [
         { name: 'picture', label: 'picture' }
       ])
       const newNode = createSlottedNode(
@@ -512,9 +514,9 @@ describe('useNodeReplacement', () => {
       expect(link.origin_slot).toBe(0)
       expect(graph.getNodeById(placeholder.id)).toBe(newNode)
       expect(outputLinks(graph, newNode.id, 0)).toEqual([link])
-      expect(useOutputNameStore().get(outputKeys(graph, newNode)[0])).toEqual([
-        { name: 'picture', label: 'picture' }
-      ])
+      expect(newNode.serialize().properties?.outputNames).toEqual({
+        [newNode.outputs[0].name]: [{ name: 'picture', label: 'picture' }]
+      })
     })
 
     it('removes unmapped links without removing mapped links', () => {

@@ -206,6 +206,23 @@ describe('named outputs', () => {
     })
   })
 
+  it('keeps names and getters when Rename Slot changes the output label', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['CLIP'], 'Loader')
+    const target = createTestNode(graph, ['CLIP'], [], 'Encode')
+    const output = { node: source, slot: 0 }
+    const host = createHost()
+    setOutputName(host, graph, output, 'clip')
+    connectWithHiddenLink(host, graph, output, { node: target, slot: 0 })
+
+    source.outputs[0].label = 'text encoder'
+
+    expect(nameOf(graph, source)).toBe('clip')
+    expect(
+      pickerLabels(graph, createTestNode(graph, ['CLIP']), 'input')
+    ).toEqual([`clip (Loader #${source.id})`])
+  })
+
   it('keeps names with the subgraph node outputs when the subgraph reorders its outputs', () => {
     const subgraph = createTestSubgraph({
       outputs: [
@@ -428,6 +445,26 @@ describe('named outputs', () => {
         useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
       )
     ).toBe(false)
+  })
+
+  it('resolves names only within their own graph, so a subgraph neither sees nor collides with the names of its parent', () => {
+    const subgraph = createTestSubgraph()
+    const graph = subgraph.rootGraph
+    const host = createHost()
+    const outer = createTestNode(graph, [], ['CLIP'], 'Outer')
+    const inner = createTestNode(subgraph, [], ['CLIP'], 'Inner')
+    setOutputName(host, graph, { node: outer, slot: 0 }, 'clip')
+    setOutputName(host, subgraph, { node: inner, slot: 0 }, 'clip')
+
+    expect(
+      pickerLabels(subgraph, createTestNode(subgraph, ['CLIP']), 'input')
+    ).toEqual([`clip (Inner #${inner.id})`])
+    expect(
+      pickerLabels(graph, createTestNode(graph, ['CLIP']), 'input')
+    ).toEqual([`clip (Outer #${outer.id})`])
+    expect(inner.serialize().properties?.outputNames).toEqual({
+      output_0: [{ name: 'clip', label: 'clip' }]
+    })
   })
 
   it('names the outputs of labelled hidden links saved before output names, only on the first load', () => {

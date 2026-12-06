@@ -1,5 +1,5 @@
 {
-  "last_node_id": 7,
+  "last_node_id": 8,
   "last_link_id": 1,
   "nodes": [
     {
@@ -233,6 +233,33 @@
         "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": ["text, watermark"]
+    },
+    {
+      "id": 8,
+      "type": "Reroute",
+      "pos": [1000, 420],
+      "size": [75, 26],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "",
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "properties": {
+        "showOutputText": false,
+        "horizontal": false
+      }
     }
   ],
   "links": [[1, 1, 1, 4, 0, "CLIP"]],
