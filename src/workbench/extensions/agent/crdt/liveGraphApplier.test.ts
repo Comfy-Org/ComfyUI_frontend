@@ -52,7 +52,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { followedDoc } from './__fixtures__/followedDoc'
-import { attachDocOpMinter } from './docOpMinter'
+import { attachDocOpMinter, wireNodeSnapshot } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import {
   LiveGraphApplier,
@@ -3566,6 +3566,44 @@ describe('LiveGraphApplier', () => {
     applier.applyChanges(doc, collector.take(), CONTEXT)
 
     expect(host.isInputHidden('steps')).toBe(true)
+  })
+
+  it("never applies another client's Hide from the document, and never sends its own", () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }]
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: Number(host.id), type: host.type, widgets_values: [20] }],
+        links: []
+      },
+      CATALOG
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    if (!docNode) throw new Error('host was not seeded')
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    doc.transact(() => docNode.set('properties', { hiddenInputs: ['steps'] }))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(host.isInputHidden('steps')).toBe(false)
+
+    host.hideInput('steps')
+    expect(host.serialize().properties?.hiddenInputs).toEqual(['steps'])
+    expect(wireNodeSnapshot(host)?.properties).not.toHaveProperty(
+      'hiddenInputs'
+    )
   })
 
   it('routes a promoted host widget once and treats deferred callback writes as local', async () => {

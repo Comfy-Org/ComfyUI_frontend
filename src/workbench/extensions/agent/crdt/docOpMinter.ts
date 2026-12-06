@@ -58,7 +58,10 @@ import {
 import { SUBSCRIBE_ACK_MAX_TIMEOUTS } from './agentCrdtDocLifecycle'
 import type { GraphOperation } from './graphOperations'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
-import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
+import {
+  omitClientLocalProperties,
+  omitDocumentBookkeeping
+} from './omitDocumentBookkeeping'
 import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import { promotedHostInputs } from './promotedHostInputs'
 import { reportLostEdit } from './reportLostEdit'
@@ -258,7 +261,10 @@ export function wireNodeSnapshot(
     flags: { ghost: _ghost, ...flags },
     ...rest
   } = wireSerialized
-  const snapshot = { ...rest, flags } satisfies WorkflowNode
+  const snapshot = omitClientLocalProperties({
+    ...rest,
+    flags
+  }) satisfies WorkflowNode
   if (!named || node.isSubgraphNode()) return snapshot
   const values = replicatedWidgetValues(node, named)
   const form = provenWidgetValuesForm(node, values, serialized)

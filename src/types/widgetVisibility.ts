@@ -138,7 +138,13 @@ export function isWidgetVisibleOnSurface(
 ): boolean {
   const { surfaces, suppression } = visibility
   if (suppression.byExtension || suppression.byConnection) return false
+  if (suppression.byUser) return false
   return isTierVisible(surfaces[surface], view)
+}
+
+/** Whether the user hid this widget on its node (subgraph Hide input). */
+export function isUserHidden(visibility: WidgetVisibilityComponent): boolean {
+  return visibility.suppression.byUser === true
 }
 
 /**
@@ -151,10 +157,9 @@ export function occupiesCanvasRow(
   view: { showAdvanced: boolean }
 ): boolean {
   if (visibility.suppression.byExtension) return false
-  return (
-    visibility.suppression.byConnection ||
-    isTierVisible(visibility.surfaces.canvas, view)
-  )
+  if (visibility.suppression.byConnection) return true
+  if (visibility.suppression.byUser) return false
+  return isTierVisible(visibility.surfaces.canvas, view)
 }
 
 function isNeverShown(surfaces: WidgetSurfaces): boolean {
@@ -165,7 +170,11 @@ function isNeverShown(surfaces: WidgetSurfaces): boolean {
   )
 }
 
-/** Legacy `widget.hidden` read: suppressed, or statically hidden everywhere. */
+/**
+ * Legacy `widget.hidden` read: suppressed, or statically hidden everywhere.
+ * A user Hide (`byUser`) is deliberately not part of it, so extension code
+ * reading or writing `widget.hidden` never sees or undoes the user's choice.
+ */
 export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
   return (
     visibility.suppression.byExtension ||
@@ -215,17 +224,6 @@ export function setWidgetAdvanced(
   for (const surface of surfaces) {
     if (widgetSurfaces[surface] === from) widgetSurfaces[surface] = to
   }
-}
-
-/** Reads shown surfaces as advanced without changing stored visibility or suppression. */
-export function withUserHiddenOverride(
-  visibility: WidgetVisibilityComponent
-): WidgetVisibilityComponent {
-  const surfaces = { ...visibility.surfaces }
-  for (const surface of WIDGET_SURFACES) {
-    if (surfaces[surface] === 'shown') surfaces[surface] = 'advanced'
-  }
-  return { surfaces, suppression: visibility.suppression }
 }
 
 /**

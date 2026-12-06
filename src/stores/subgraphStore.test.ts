@@ -24,6 +24,7 @@ import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
@@ -185,6 +186,33 @@ describe('useSubgraphStore', () => {
     expect(saved.definitions?.subgraphs).toEqual([
       expect.objectContaining({ id: subgraph.id })
     ])
+  })
+
+  it("publishes without the instance's Hide", async () => {
+    selectSubgraphNodeToPublish()
+    const original = SubgraphNode.prototype.serializeFromStoreState
+    vi.spyOn(
+      SubgraphNode.prototype,
+      'serializeFromStoreState'
+    ).mockImplementation(function (this: SubgraphNode, state) {
+      const serialized = original.call(this, state)
+      serialized.properties = {
+        ...serialized.properties,
+        hiddenInputs: ['seed']
+      }
+      return serialized
+    })
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(mockGraph)
+    )
+
+    await store.publishSubgraph()
+
+    const saved = zComfyWorkflow.parse(
+      JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1]))
+    )
+    expect(saved.nodes[0].properties).not.toHaveProperty('hiddenInputs')
   })
 
   it('does not publish when existing filenames cannot be checked', async () => {

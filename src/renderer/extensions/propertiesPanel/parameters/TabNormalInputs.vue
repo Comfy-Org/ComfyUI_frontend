@@ -5,13 +5,13 @@ import { useI18n } from 'vue-i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  computedSectionDataList,
-  effectiveWidgetVisibility
-} from './widgetSections'
+import { deriveWidgetVisibility, isUserHidden } from '@/types/widgetVisibility'
+
+import { computedSectionDataList } from './widgetSections'
 import type { NodeWidgetsListList } from './widgetSections'
 import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
+import HiddenInputsSections from './HiddenInputsSections.vue'
 import SectionWidgets from './SectionWidgets.vue'
 
 const { nodes, mustShowNodeTitle } = defineProps<{
@@ -35,10 +35,11 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
       const { widgets = [] } = node
       const advancedWidgets = widgets
         .filter((w) => {
-          const visibility = effectiveWidgetVisibility(node, w)
+          const visibility = w.visibility ?? deriveWidgetVisibility(w)
           return (
             !visibility.suppression.byExtension &&
             !visibility.suppression.byConnection &&
+            !isUserHidden(visibility) &&
             visibility.surfaces.panel === 'advanced'
           )
         })
@@ -167,4 +168,9 @@ const advancedLabel = computed(() => {
       class="border-b"
     />
   </template>
+  <HiddenInputsSections
+    v-if="!isSearching"
+    :nodes
+    :show-locate-button="isMultipleNodesSelected"
+  />
 </template>

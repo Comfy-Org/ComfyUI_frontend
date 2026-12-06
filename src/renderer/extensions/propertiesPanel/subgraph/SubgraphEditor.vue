@@ -30,6 +30,11 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  canHideHostInput,
+  hideHostInput,
+  showHostInput
+} from './userHiddenInputs'
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import { useLitegraphService } from '@/services/litegraphService'
 import {
@@ -303,22 +308,18 @@ function nodeWidgets(n: LGraphNode): WidgetItem[] {
 }
 
 function canToggleHidden(row: PromotedRow): boolean {
-  return row.hidden || row.input.widgetId != null
+  const subgraphNode = activeNode.value
+  if (!subgraphNode) return false
+  return row.hidden || canHideHostInput(subgraphNode, row.input)
 }
 
 function togglePromotedRowHidden(row: PromotedRow) {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return
   if (!canToggleHidden(row)) return
-  if (row.hidden) {
-    subgraphNode.showInput(row.input.name)
-    refreshPromotedRows()
-    refreshActiveNodeRendering()
-    return
-  }
-  subgraphNode.hideInput(row.input.name)
+  if (row.hidden) showHostInput(subgraphNode, row.input.name)
+  else hideHostInput(subgraphNode, row.input.name)
   refreshPromotedRows()
-  subgraphNode.setDirtyCanvas(true, true)
 }
 
 function demoteRow(row: ActiveRow) {
@@ -363,21 +364,16 @@ function showAll() {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return
   const hiddenRows = filteredHiddenPromoted.value
-  for (const row of hiddenRows) subgraphNode.showInput(row.input.name)
-  if (hiddenRows.length > 0) {
-    refreshPromotedRows()
-    refreshActiveNodeRendering()
-  }
+  for (const row of hiddenRows) showHostInput(subgraphNode, row.input.name)
+  if (hiddenRows.length > 0) refreshPromotedRows()
   for (const item of filteredCandidates.value) {
     promoteCandidate(item)
   }
 }
 function hideAll() {
-  const shownRows = [
-    ...filteredActivePromoted.value,
-    ...filteredActivePreviews.value
-  ]
-  for (const row of shownRows) {
+  // Demotes every promoted row, hidden ones included: Hide all removes the
+  // inputs from the definition, and a removed input takes its Hide with it.
+  for (const row of filteredActive.value) {
     if (String(row.node.id) === '-1') continue
     demoteRow(row)
   }

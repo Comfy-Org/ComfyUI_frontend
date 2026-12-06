@@ -205,18 +205,19 @@ test.describe(
           menuBox.x
         )
 
-        const moreButtons = panel.getByTestId(
-          TestIds.subgraphEditor.widgetActionsMenuButton
+        const hideButtons = panel.getByTestId(
+          TestIds.subgraphEditor.widgetActionsHideInputButton
         )
-        await expect(moreButtons.first()).toBeVisible()
-        const widgetCountBeforeHide = await moreButtons.count()
+        const hideCountBefore = await hideButtons.count()
 
         await test.step('Hide the linked input', async () => {
           await hideInputButton.click()
 
-          await expect
-            .poll(() => moreButtons.count())
-            .toBeLessThan(widgetCountBeforeHide)
+          await expect(hideButtons).toHaveCount(hideCountBefore - 1)
+          await expect(
+            panel.getByText('Hidden on this node'),
+            'hidden input moves to its own section, not Advanced Inputs'
+          ).toBeVisible()
         })
       })
     })

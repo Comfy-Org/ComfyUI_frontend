@@ -67,6 +67,7 @@ const i18n = createI18n({
         inputs: 'Inputs',
         inputsNone: 'None',
         advancedInputs: 'Advanced Inputs',
+        hiddenOnThisNode: 'Hidden on this node',
         showInput: 'Show input',
         hideInput: 'Hide input',
         addFavorite: 'Favorite',
@@ -207,33 +208,51 @@ describe('TabSubgraphInputs', () => {
     )
   })
 
-  it('does not expose a panel-suppressed promotion as a control in Advanced Inputs', async () => {
-    const { host, sourceNode } = buildHostWithPromotedSeed()
-    sourceNode.addWidget('number', 'steps', 20, () => {})
-    const id = widgetId(host.rootGraph.id, host.id, 'seed')
-    useWidgetValueStore().updateOptions(id, { hideInPanel: true })
-    host.hideInput('seed')
-
-    render(TabSubgraphInputs, {
-      props: { node: host },
-      global: {
-        plugins: [i18n],
-        stubs: { CollapseToggleButton: true }
+  it.for([
+    {
+      reason: 'hideInPanel',
+      suppress: (id: WidgetId) => {
+        useWidgetValueStore().updateOptions(id, { hideInPanel: true })
       }
-    })
+    },
+    {
+      reason: 'extension-suppressed',
+      suppress: (id: WidgetId) => {
+        const visibility = useWidgetValueStore().getWidgetVisibility(id)
+        if (!visibility) throw new Error('Expected host visibility')
+        visibility.suppression.byExtension = true
+      }
+    }
+  ])(
+    'does not list a $reason hidden promotion as a control',
+    async ({ suppress }) => {
+      const { host, sourceNode } = buildHostWithPromotedSeed()
+      sourceNode.addWidget('number', 'steps', 20, () => {})
+      const id = widgetId(host.rootGraph.id, host.id, 'seed')
+      host.hideInput('seed')
+      suppress(id)
 
-    await userEvent.click(screen.getByText('Advanced Inputs'))
+      render(TabSubgraphInputs, {
+        props: { node: host },
+        global: {
+          plugins: [i18n],
+          stubs: { CollapseToggleButton: true }
+        }
+      })
 
-    expect(screen.getByRole('button', { name: 'steps' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'seed' })
-    ).not.toBeInTheDocument()
-  })
+      await userEvent.click(screen.getByText('Advanced Inputs'))
+
+      expect(screen.getByRole('button', { name: 'steps' })).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'seed' })
+      ).not.toBeInTheDocument()
+    }
+  )
 
   it('keeps Show input for a hidden promotion after an upstream cable connects', async () => {
     const { host } = buildHostWithPromotedSeed()
     host.hideInput('seed')
-    const graph = host.graph as LGraph
+    const graph = host.rootGraph
     const outerSource = new LGraphNode('Outer Source')
     outerSource.addOutput('seed', 'INT')
     graph.add(outerSource)
@@ -254,8 +273,12 @@ describe('TabSubgraphInputs', () => {
     })
 
     const user = userEvent.setup()
-    await user.click(await screen.findByText('Advanced Inputs'))
-    await user.click(await screen.findByTestId('widget-actions-menu-button'))
+    const hiddenSection = await screen.findByTestId(
+      'subgraph-hidden-inputs-section'
+    )
+    await user.click(
+      within(hiddenSection).getByTestId('widget-actions-menu-button')
+    )
     const menu = await screen.findByRole('menu')
     await user.click(within(menu).getByRole('menuitem', { name: /Show input/ }))
 
@@ -360,7 +383,8 @@ describe('TabSubgraphInputs', () => {
     const user = userEvent.setup()
     await user.click(screen.getByTestId('widget-actions-hide-input-button'))
 
-    await user.click(await screen.findByText('Advanced Inputs'))
+    expect(await screen.findByText('Hidden on this node')).toBeInTheDocument()
+    expect(screen.queryByText('Advanced Inputs')).not.toBeInTheDocument()
     expect(
       screen.queryByTestId('widget-actions-hide-input-button')
     ).not.toBeInTheDocument()
@@ -375,7 +399,7 @@ describe('TabSubgraphInputs', () => {
     expect(
       await screen.findByTestId('widget-actions-hide-input-button')
     ).toBeInTheDocument()
-    expect(screen.queryByText('Advanced Inputs')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hidden on this node')).not.toBeInTheDocument()
     expect(outerHost.isInputHidden('seed')).toBe(false)
     expect(store.getWidget(outerId)?.value).toBe(7)
     expect(store.getWidget(innerId)?.value).toBe(13)

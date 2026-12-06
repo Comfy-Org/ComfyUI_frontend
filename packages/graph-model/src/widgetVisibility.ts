@@ -9,6 +9,12 @@ export type WidgetSurfaces = Record<WidgetSurface, WidgetSurfaceTier>
 export interface WidgetSuppression {
   byExtension: boolean
   byConnection: boolean
+  /**
+   * A user hid this input on this node instance (subgraph Hide input). Unlike
+   * an author-advanced tier, no "show advanced" view brings it back; only the
+   * user's Show clears it. Absent means not hidden.
+   */
+  byUser?: boolean
 }
 
 export interface WidgetVisibilityComponent {

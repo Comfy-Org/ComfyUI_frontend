@@ -79,7 +79,10 @@ import type {
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { placementOffset } from './batchPlacement'
-import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
+import {
+  CLIENT_LOCAL_NODE_PROPERTIES,
+  omitDocumentBookkeeping
+} from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 
@@ -2857,6 +2860,7 @@ function applyProperties(
   properties: ISerialisedNode['properties']
 ): void {
   for (const [key, value] of Object.entries(properties ?? {})) {
+    if (CLIENT_LOCAL_NODE_PROPERTIES.has(key)) continue
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
 }

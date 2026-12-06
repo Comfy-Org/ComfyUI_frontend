@@ -16,6 +16,7 @@ import {
   invalidatesConfirmedSubscribe
 } from './docFrameCodes'
 import { FollowerDoc } from './followerDoc'
+import { omitClientLocalWorkflowProperties } from './omitDocumentBookkeeping'
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
 /** A document update after the follower bridge has classified its provenance. */
@@ -290,7 +291,8 @@ export class LayoutFollowerBridge extends EventTarget {
       return false
     }
     this.reseedToken = null
-    if (!trySend(() => this.client.reseed(workflowId, expectedSeq, workflow)))
+    const seed = omitClientLocalWorkflowProperties(workflow)
+    if (!trySend(() => this.client.reseed(workflowId, expectedSeq, seed)))
       return false
     this.pendingReseedWorkflowId = workflowId
     return true

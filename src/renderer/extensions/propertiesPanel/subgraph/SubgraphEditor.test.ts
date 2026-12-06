@@ -263,7 +263,7 @@ describe('SubgraphEditor', () => {
     expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(0)
   })
 
-  it('"Hide all" leaves inputs already in Hidden untouched', async () => {
+  it('"Hide all" demotes hidden inputs too, and their Hide goes with them', async () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
     const firstNode = new LGraphNode('FirstNode')
@@ -287,8 +287,8 @@ describe('SubgraphEditor', () => {
     await userEvent.click(within(shown).getByText('Hide all'))
 
     const remaining = host.inputs.filter((input) => input.widgetId)
-    expect(remaining.map((input) => input.name)).toEqual(['first'])
-    expect(host.isInputHidden('first')).toBe(true)
+    expect(remaining).toEqual([])
+    expect(host.isInputHidden('first')).toBe(false)
   })
 
   it('restores a hidden promotion with Show all without discarding its edit', async () => {

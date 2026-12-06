@@ -5709,6 +5709,7 @@
     "removeFavorite": "Unfavorite",
     "showInput": "Show input",
     "hideInput": "Hide input",
+    "hiddenOnThisNode": "Hidden on this node",
     "locateNode": "Locate node on canvas",
     "locateNodeFor": "Locate {item}",
     "favorites": "FAVORITED INPUTS",

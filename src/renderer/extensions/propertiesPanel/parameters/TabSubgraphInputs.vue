@@ -17,6 +17,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import {
   deriveWidgetVisibility,
+  isWidgetHiddenInPanel,
   isWidgetVisibleOnSurface
 } from '@/types/widgetVisibility'
 
@@ -37,17 +38,22 @@ const { focusedSection } = storeToRefs(propertiesPanelStore)
 const searchQuery = ref('')
 
 const advancedInputsCollapsed = ref(true)
+const hiddenInputsCollapsed = ref(false)
 const firstSectionCollapsed = ref(false)
 const isAllCollapsed = computed({
   get() {
     const hasAdvanced = advancedInputsWidgets.value.length > 0
-    return hasAdvanced
-      ? firstSectionCollapsed.value && advancedInputsCollapsed.value
-      : firstSectionCollapsed.value
+    const hasHidden = hiddenInputsWidgets.value.length > 0
+    return (
+      firstSectionCollapsed.value &&
+      (!hasAdvanced || advancedInputsCollapsed.value) &&
+      (!hasHidden || hiddenInputsCollapsed.value)
+    )
   },
   set(collapse: boolean) {
     firstSectionCollapsed.value = collapse
     advancedInputsCollapsed.value = collapse
+    hiddenInputsCollapsed.value = collapse
   }
 })
 const advancedInputsSectionRef = useTemplateRef('advancedInputsSectionRef')
@@ -96,13 +102,18 @@ function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
   )
 }
 
+/**
+ * A user-hidden input is listed with Show unless something else (an extension
+ * or `hideInPanel`) would keep it out of the panel anyway; unlike
+ * {@link isPromotedWidgetVisibleInPanel} it ignores the Hide and the cable.
+ */
 function isRestorableInPanel(widget: IBaseWidget): boolean {
   const visibility = widget.widgetId
     ? widgetValueStore.getWidgetVisibility(widget.widgetId)
     : undefined
-  if (!visibility) return true
   return (
-    !visibility.suppression.byExtension && visibility.surfaces.panel !== 'never'
+    !visibility ||
+    (!visibility.suppression.byExtension && !isWidgetHiddenInPanel(visibility))
   )
 }
 
@@ -113,8 +124,15 @@ function isHiddenPromotedWidget(widget: IBaseWidget): boolean {
 const widgetsList = computed((): NodeWidgetsList => {
   void promotionVersion.value
   return promotedInputWidgets(node)
-    .filter((widget) => !isHiddenPromotedWidget(widget))
     .filter(isPromotedWidgetVisibleInPanel)
+    .map((widget) => ({ node, widget }))
+})
+
+const hiddenInputsWidgets = computed((): NodeWidgetsList => {
+  void promotionVersion.value
+  return promotedInputWidgets(node)
+    .filter(isHiddenPromotedWidget)
+    .filter(isRestorableInPanel)
     .map((widget) => ({ node, widget }))
 })
 
@@ -135,21 +153,13 @@ const advancedInputsWidgets = computed((): NodeWidgetsList => {
       .map((widget) => ({ node: interiorNode, widget }))
   })
 
-  const hiddenHostWidgets = promotedInputWidgets(node)
-    .filter(isHiddenPromotedWidget)
-    .filter(isRestorableInPanel)
-    .map((widget) => ({ node, widget }))
-
-  return [
-    ...hiddenHostWidgets,
-    ...allInteriorWidgets.filter(
-      ({ node: interiorNode, widget }) =>
-        !isWidgetPromotedOnSubgraphNode(node, {
-          sourceNodeId: interiorNode.id,
-          sourceWidgetName: widget.name
-        })
-    )
-  ]
+  return allInteriorWidgets.filter(
+    ({ node: interiorNode, widget }) =>
+      !isWidgetPromotedOnSubgraphNode(node, {
+        sourceNodeId: interiorNode.id,
+        sourceWidgetName: widget.name
+      })
+  )
 })
 
 const searchedWidgetsList = shallowRef<NodeWidgetsList>(widgetsList.value)
@@ -189,7 +199,10 @@ const label = computed(() => {
       v-model="isAllCollapsed"
       :expand-label="$t('g.expandAll')"
       :collapse-label="$t('g.collapseAll')"
-      :show="!isSearching && advancedInputsWidgets.length > 0"
+      :show="
+        !isSearching &&
+        (advancedInputsWidgets.length > 0 || hiddenInputsWidgets.length > 0)
+      "
     />
   </PanelSearchHeader>
   <SectionWidgets
@@ -215,6 +228,16 @@ const label = computed(() => {
       </div>
     </template>
   </SectionWidgets>
+  <SectionWidgets
+    v-if="hiddenInputsWidgets.length > 0"
+    v-model:collapse="hiddenInputsCollapsed"
+    data-testid="subgraph-hidden-inputs-section"
+    :label="t('rightSidePanel.hiddenOnThisNode')"
+    :node
+    :host="node"
+    :widgets="hiddenInputsWidgets"
+    class="border-b"
+  />
   <SectionWidgets
     v-if="advancedInputsWidgets.length > 0"
     ref="advancedInputsSectionRef"

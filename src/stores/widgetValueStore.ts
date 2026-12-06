@@ -335,6 +335,9 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       return existing.state
     }
 
+    // A type change re-creates the entry; a user Hide is a choice about the
+    // input, not the widget type, so it carries over.
+    const keepsUserHide = existing?.visibility.suppression.byUser === true
     if (existing) components.remove(widgetId)
     const state: WidgetState = {
       ...init,
@@ -347,7 +350,9 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       render: { ...renderState },
       visibility: {
         surfaces: { ...visibility.surfaces },
-        suppression: { ...visibility.suppression }
+        suppression: keepsUserHide
+          ? { ...visibility.suppression, byUser: true }
+          : { ...visibility.suppression }
       }
     })
     appendNodeWidgetOrder(widgetId)

@@ -35,10 +35,7 @@ import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import {
-  isWidgetVisibleOnSurface,
-  withUserHiddenOverride
-} from '@/types/widgetVisibility'
+import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -148,7 +145,6 @@ function resolveWidgetIds(
 
 interface WidgetProcessingContext {
   nodeData: NodeState
-  hostNode: LGraphNode | null
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
@@ -158,26 +154,6 @@ interface WidgetProcessingContext {
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
-}
-
-function isWidgetVisibleOnHost(
-  storedVisibility: WidgetVisibilityComponent | undefined,
-  slotInfo: WidgetSlotMetadata | undefined,
-  showAdvanced: boolean,
-  hiddenByUser: boolean
-): boolean {
-  if (hiddenByUser && storedVisibility) {
-    return isWidgetVisible(
-      withUserHiddenOverride(storedVisibility),
-      showAdvanced,
-      slotInfo?.linked
-    )
-  }
-  return isWidgetVisible(
-    storedVisibility,
-    showAdvanced,
-    slotInfo?.linked || slotInfo?.promoted
-  )
 }
 
 function resolveWidgetComponent(
@@ -223,9 +199,6 @@ function processWidget(
     ctx.widgetValueStore.getWidgetRenderState(id) ?? {}
   const errorTarget = widgetErrorTarget(id, renderState)
   const visibility = ctx.widgetValueStore.getWidgetVisibility(id)
-  const host = ctx.hostNode
-  const hiddenByUser =
-    !!host && host.isSubgraphNode() && host.isInputHidden(name)
 
   const tooltipText = computed(() =>
     ctx.ui.getTooltipText(
@@ -272,11 +245,10 @@ function processWidget(
         ? true
         : widgetState.options.disabled,
     spec: widgetSpec(id, renderState, ctx.nodeData.type),
-    visible: isWidgetVisibleOnHost(
+    visible: isWidgetVisible(
       visibility,
-      slotInfo,
       ctx.showAdvanced,
-      hiddenByUser
+      slotInfo?.linked || slotInfo?.promoted
     ),
     suppressedByConnection: visibility?.suppression.byConnection ?? false,
     updateHandler: (next) => setWidgetValue(id, next),
@@ -323,7 +295,6 @@ export function computeProcessedWidgets({
   )
   const ctx: WidgetProcessingContext = {
     nodeData,
-    hostNode,
     showAdvanced,
     slotMetadata,
     nodeExecId,

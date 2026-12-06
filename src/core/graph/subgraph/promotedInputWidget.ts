@@ -85,6 +85,11 @@ export function promotedInputWidget(input: INodeInputSlot): IBaseWidget | null {
     set value(next) {
       store.setValue(id, next)
     },
+    // The host entry's visibility, so a user Hide (suppression.byUser) reads
+    // the same here as on the canvas and the Vue node.
+    get visibility() {
+      return store.getWidgetVisibility(id)
+    },
     // Canvas edits operate on a transient concrete widget (toConcreteWidget),
     // so the value setter above is never invoked; BaseWidget.setValue writes its
     // own local state and then calls this callback, which is the only bridge

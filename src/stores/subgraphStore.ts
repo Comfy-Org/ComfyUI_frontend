@@ -329,6 +329,15 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     )
     subgraphCache[name] = workflow
   }
+  /**
+   * A subgraph input Hide (`hiddenInputs`) is one instance's view choice, so
+   * a library item starts with every input shown.
+   */
+  function withoutInstanceHide<T extends { properties?: object }>(node: T): T {
+    if (!node.properties || !('hiddenInputs' in node.properties)) return node
+    const { hiddenInputs: _instanceOnly, ...properties } = node.properties
+    return { ...node, properties }
+  }
   async function publishSubgraph(providedName?: string) {
     const canvas = canvasStore.getCanvas()
     const subgraphNode = [...canvas.selectedItems][0]
@@ -349,7 +358,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       revision: 0,
       last_node_id: subgraphNode.id,
       last_link_id: 0,
-      nodes,
+      nodes: nodes.map(withoutInstanceHide),
       links: [] as never[],
       version: 0.4,
       definitions: { subgraphs }
