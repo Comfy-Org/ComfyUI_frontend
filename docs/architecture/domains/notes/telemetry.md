@@ -21,6 +21,7 @@ Constraints that code in the `telemetry` domain must keep. Edit this file with t
 - `AgentGraphProjectionMetadata.stage`: on `applied_deferred` and batched `applied`, counts are the whole batch's and must not be attributed to one `op_id`; `discarded` reports zero counts on purpose.
 - Agent request failures: `request_path` and `request_error` come from closed sets and cannot carry ids; an absent `request_error` means "not instrumented here", never "no status". `manage_subscription_button` is probable, not certain, cancel intent.
 - `LinkDedupDropMetadata` fires only when a dropped duplicate link had a different origin, and it is cloud's only signal that a load lost a link. `NamedValuesShadowDiffMismatchMetadata` is diagnostic; its legacy side is a shadow computation never applied.
+- The `topup` funnel has no `timeout` stage; the poller reports a timed-out top-up as `failed` with `failure_category: 'poll_timeout'`.
 - Changing any field above changes the meaning of existing dashboards; update the analyses with the code.
 
 ## Once-per-tab events

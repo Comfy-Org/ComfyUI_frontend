@@ -23,6 +23,9 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - Tests cancel `target="_blank"` anchor navigation in the capture phase and let the click propagate, because happy-dom loads the page in a detached frame with its own fetcher that bypasses the network guard and any `window.open` spy.
 - happy-dom reports `animationName: 'none'` for the shimmer shorthand, so the animation contract is asserted in Playwright with an explicit reduced-motion preference.
 - `import.meta.url` is not a file URL under Vitest, so tests that read fixtures from disk (such as the agent recording loader test) resolve from `process.cwd()`.
+- billing-web view tests use the scripted `BillingClient` in `apps/billing-web/src/test/fakeBillingClient.ts`, because the hosted surfaces only project what the composables expose and `@comfyorg/account-ui` covers the composables against a real core; the fake publishes the operations a command or recovery produces to lifecycle subscribers as the real lifecycle does.
+- `useSubscriptionOperationView`'s workspace-scoping case runs on the SDK rail only, because `billingOperationStore`'s legacy predicates (`isSettingUp`, `subscriptionActionOperation`) filter by workspace inside computeds over its `operations` map, so a legacy row would assert the value it assigned; the store's own suite covers them.
+- The workflow templates catalogue is GCS-hosted and not vendored, so `insert_workflow` tests build literal graphs representative of it.
 
 ## Litegraph test harness (`src/lib/litegraph/test/`)
 
@@ -36,10 +39,15 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - A failed-configure fixture uses a reroute whose link does not exist; a completed load discards it, so its presence marks how far the load got.
 - Vitest `toBe` uses `Object.is`, so `-0` and `0` differ; take `Math.abs` before a modulo check on negative values.
 - `legacyMenuCompat` diffs menu items by reference using a set, so base menu items are cached objects and unchanged items compare equal.
+- `createTestSubgraph` never registers the subgraph on the root graph, and `serialize()` emits only definitions in `graph.subgraphs`, so fixtures add it there. A node built with `new` has no `type` (only `createNode` stamps it), and `@comfyorg/comfy-multi-player` drops nodes whose serialized `type` is empty.
 
 ## Clean-room extension fixtures
 
 - Extension compatibility fixtures such as `rgthreeLifecycleCompatFixture` are clean-room models built from the extension's observable public behaviour and contain no copied extension code, so they carry no third-party licence obligations; reviewers reject fixtures that copy extension source.
+
+## Storybook snapshots
+
+- Only story exports are snapshotted, so a component that must stay legible in the light theme has a light story export (`globals: { theme: 'light' }`); the toolbar theme global alone gets no visual coverage.
 
 ## Playwright routing and init scripts
 

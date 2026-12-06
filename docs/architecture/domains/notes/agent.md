@@ -44,6 +44,9 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Reattachment of a binding after navigation is explicit (PR #16849), never an automatic restore.
 - Server-minted documents fill the canvas through the CRDT follower; activation and server-side minting never load, save or adopt the canvas directly.
 - `rememberedWorkflowId` is page-scoped so a resumed turn keeps its binding across a panel remount, and is cleared when no thread survives.
+- `boundWorkflowId` is the CRDT follower's subscribe target: set on turn ack or an active-tab switch, cleared by `newChat` and `loadThread`.
+- `reportedWorkflowBind` is the workflow last reported for the current thread, so the ack does not re-report a transition a selection already committed; `pendingWorkflowBind` holds a target selection committed before its thread exists until the ack that binds it.
+- `adopted` receives `turnId` only while the accepted turn still runs, so a result workflow the originating tab does not show (an attached workflow imported as its own draft) can open as that turn's tab; a turn stopped on acceptance omits it.
 - `bindWorkflow()` can land between `sendMessage`'s `prepare()` and the POST ack, through a late `agent_active_tab` frame, `loadThread`, or an overlapping send, so a binding captured before `prepare()` is stale when the ack's `workflow_id` is compared.
 
 ## Turn attribution
@@ -126,6 +129,8 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Closing the Agent panel or choosing Skip on the consent card answers the startup offer for the account/workspace scope it happened in, so a held or late offer for that scope stays closed. On the same page, another scope that resolves later still gets its own offer. A launch that starts after the answer prepares no startup offer for any scope, because the answer also ends automatic opens (see Automatic panel opens); closing the panel before a late startup offer arrives counts as the answer for that launch.
 - A startup-offer answer given while the scope is resolving belongs to the next scope that resolves, not every later one.
 - Dismissing the consent card without a decision is not an answer: the card is not shown again in that scope on the same page, but no introduction response is saved, so a later eligible launch can offer it again.
+- `ConsentOfferHooks.canShow` is asked right before the card mounts, after every preceding await. `errorContext` is kept with a signed-out Agree so the chip comes back after the sign-in reload.
+- `agentConsentStore`'s `ensureScope` and `load` raise the same missing-auth message, so the failure reason comes from which call was in flight, not from the error.
 - The consent dialog closes through `closeDialog`, which fires `onClose` once; `closeWith` settles the accepted outcome before closing, so its own close does not also record a dismissal.
 
 ## Composer attachment intake
@@ -140,6 +145,10 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `uploadDeadlineMs` is a handshake allowance plus size over a floor throughput, not a stall timer, because `fetch` uploads report no progress.
 - Rehydrated attachments take labels, previews and `kind` from the persisted media kind (`attachment_refs`), because a library asset can be attached under a bare content hash with no extension. Preview and media URLs are not rehydrated; `ref` resolves the file.
 - The composer's chip selector escapes quotes and backslashes in filenames; the control-character branch stays for CSS-string conformance although Chromium accepts raw control characters.
+
+## Prompt references
+
+- Skill and workflow reference `textOffset` values are UTF-16 code-unit offsets into the prompt text, excluding reference tokens. `SkillReference.workflowIndex` counts the workflow references before the skill, so order holds at equal offsets.
 
 ## Paywall
 
@@ -159,6 +168,8 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `client_message_id` on `app:agent_message_sent` must equal the value posted with the turn, which the server echoes onto `agent_turn_started`; a mismatch makes the funnel join return zero rows with no other failure, so a test asserts the wire key.
 - Starter-prompt events report both `prompt_count` and `visible_prompt_count`, so a narrow panel can be told apart from a smaller prompt set.
 - Only empty-state chips pass `starterPrompt` to `useComposer.insert`; a new suggestion affordance needs its own origin contract rather than joining the starter-prompt population.
+- `promptOrigin` and `starterPrompt` in `agentComposerStore` share one submission and retry-restore lifecycle, so they never disagree about whether a draft came from a chip.
+- Starter prompt slot ids (`STARTER_PROMPT_IDS`) are index-aligned with the prompt and icon tables, indices past the table are `unregistered`, and an id identifies copy only together with the displayed-label hash and source locale.
 - After a bfcache restore (same frozen heap), the next `pagehide` must not re-report a panel-open interval already reported.
 - The free-use notice dismissal key is per account, because a browser-wide key would hide the notice from the next account while still reporting it as exposed, diluting the experiment arm.
 
@@ -173,7 +184,8 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Chat history rename (`ChatHistoryScreen`) commits on blur, matching `LayerPanel.vue`, because discarding lost typed input on any tab or window switch.
 - The rename editor takes focus on every mount, so a row that regroups mid-rename gets focus back, but selects all only on first open, so a remount does not wipe typed text. Reka UI's close focus-restore is blocked only when a rename just started; otherwise Escape or outside-click returns focus to the trigger.
 - The onboarding coach's device-wide "seen" flag predates per-scope consent; `adoptSharedOnboardingFlag` moves it onto the current scope once and deletes it, only for a scope that had already accepted consent when it loaded.
-- Tour replay while App Mode defers the coach clears the persisted flag (`resetCoach`), so the request persists and the tour waits for the coach to mount.
+- Tour replay while App Mode defers the coach clears the persisted flag (`resetCoach`), so the request persists and the tour waits for the coach to mount. `resetCoach` is for when no tour is live; a mounted tour uses `restart()` so it reacts without a remount.
+- `useCanvasSelection`'s `onNodesAdded` fires for user additions (canvas tracking or a mention), never for draft restoration.
 - The coach's shown event is reported off `visible`, the condition the card renders on, so a tour waiting for its target is not counted as seen.
 - The agent tab opens at the template's viewport (`offset [0,0]`, `scale 1`) so the follower's first nodes are on screen.
 - Adoption and tab activation set the turn spinner; the status watch only re-arms it after the stash/resume of a panel remount, where those setters do not run.
@@ -186,12 +198,14 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 ## CRDT follower composition and lifetime
 
 - The composition root injects the renderer-owned layout port into the follower; follower core under `crdt/` does not import renderer or LiteGraph values.
-- The op producer and follower sessions live for the page (`retainDocOpMinterForPage`, `retainAgentFollowerSessionsForPage`); a panel close cannot stop them.
+- The op producer and follower sessions live for the page (`retainDocOpMinterForPage`, `retainAgentFollowerSessionsForPage`); a panel close cannot stop them, and only page teardown and tests call `destroyAgentPageOpMinters` and `destroyAgentPageSession`.
+- `FollowerSessionLease.release` is idempotent: a repeat release never decrements the holder count twice.
+- `useAgentCrdtFollower` reads its `getGraph` option reactively, so a `null` to graph flip syncs the graph from the document without waiting for a remote frame.
 - `AgentPanelRoot.vue` creates a single follower and drives it with the reactive bound workflow; frames for a workflow the follower has left are counted and dropped.
 - The background subscription is suspended while the bound tab is inactive. Reopening catches up only after `activeState` hydrates the stores and applies only the changes collected while inactive, never a full-snapshot replay.
 - Collected changes are applied when the active binding is established, because activation does not change graph identity and does not re-trigger the readiness watcher.
 - `boundRootGraphId` reads the bound workflow's serialized root id, which `beforeLoadNewGraph` persists before the shared graph is rewritten.
-- Follower teardown runs every cleanup step and never re-throws, because Vue re-throws in dev and aborts unmount. `LayoutFollowerBridge` teardown always detaches listeners and destroys its doc even if unsubscribe fails.
+- Follower teardown is total, because a surviving listener applies every later update twice after a remount; it runs every cleanup step and never re-throws, because Vue re-throws in dev and aborts unmount. `LayoutFollowerBridge` teardown always detaches listeners and destroys its doc even if unsubscribe fails.
 - `api` dispatches `reconnected` only on a reconnect, so on the first socket open the composition root calls `reconcile()` on socket activity; otherwise a subscribe attempted before the socket opened is lost.
 
 ## CRDT subscription lifecycle (`AgentCrdtDocLifecycle`)
@@ -227,6 +241,12 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `appliedLive` excludes catch-up frames, because a canvas-sync baseline would otherwise read the catch-up as its own update. Outcome counters are disjoint and counted where each outcome is decided.
 - The client parser never filters a `doc_ops` batch member by member: a malformed or deferred entry such as `reset_doc` travels in place to `applyOps`, which produces the real abort-remainder verdict, or the whole frame is rejected as `invalid_frame`.
 
+## CRDT follower status (`agentCrdtStatus`)
+
+- `outcomes.applied` counts frames that passed the composable's filter and a bound adapter session applied; `skipped`, frames received but not applied (inactive target, workflow mismatch, or no bound session); `errored`, merged docs that failed the KA-11 read gate (`schema_error`); `dropped`, stale or duplicate frames the bridge discarded before they became `doc_update` (`doc_stale`).
+- `updatesApplied` mirrors `bridge.follower.updatesApplied` (Yjs merges, reset on `doc_reset` and `follower_replaced`) and is not interchangeable with the monotonic `outcomes.applied`.
+- `canvasStaleCause` is the edge that most recently made the canvas stale and is null exactly when `canvasMayBeStale` is false; `projection_failed` is reported only when no sync edge holds.
+
 ## Doc relay and applier wire facts
 
 - Relay or applier changes to any fact in this section break the follower and sender. Conformance tests run against the pinned comfy-multi-player so a pin bump surfaces them.
@@ -245,6 +265,8 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 ## CRDT projection onto the live graph
 
 - Y observers fire synchronously in `applyRemoteUpdate`, so each frame sees its own changes (`DocChangeCollector`); changes stay collected until a graph exists.
+- `DocChangeCollector` ignores nested `Y.Array` events on a node other than its opaque widgets array, so an in-place splice of a node's `inputs` is not projected; replacing the whole node map is.
+- A `DocNodeDelta` is not necessarily one frame's: `applyCollected` reports a whole batch, and the no-graph `applyFrame` path omits entries already reported on an earlier pending frame.
 - Remote provenance covers only the synchronous graph operation; callback work queued past it is a separate local edit.
 - Only title, mode, flags, properties and similar fields sync; slots follow links and layout stays local. `flags.ghost` is never document state, and an inbound `add_node` with `ghost: true` still produces a selectable node.
 - `LocalWidgetWrites` holds a frame's value for a register with an in-flight local write until the document shows the local value or the write settles. Only the latest local value per register counts, interior (`path`) writes are not tracked, and a dropped own-echo frame settles holds against the document.
@@ -265,7 +287,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Subgraph-definition readers never throw and never reshape, because they run inside the frame reconcile where one unreadable value stalls every node. Shared types are read with `toJSON()` because `structuredClone` throws on Y types, and readers never call `Y.Doc.getMap`, which creates the type as a side effect.
 - Document root ids are passed to id dedupe before subgraph definitions register. `namedValuesRestore` is set only around definition configure, `__proto__` keys are filtered, and order registers keep first occurrences like LiteGraph.
 - `promotedNames` is `undefined` when there is no definition and `null` when it is unreadable, which fails closed.
-- The definition, not the opaque array, owns the promoted surface. cmp's `applyPromotedHostWrite` deletes the empty `widgets` map and sets `__widgets_opaque` in one transaction, which the follower treats as an opaque promoted write.
+- The definition, not the opaque array, owns the promoted surface. cmp mints a host serialized with `widgets_values: []` with an empty named `widgets` map, and its first promoted write (`applyPromotedHostWrite`) deletes that map and sets `__widgets_opaque` in one transaction, which the follower treats as an opaque promoted write.
 - A longer opaque array is reported as drift and the current value kept; a shorter one keeps the current value; a Y.Array edited in place is still re-read; a malformed opaque payload is skipped. Drift is reported once per session, not per frame.
 - Initial load registers subgraph host widgets under promoted names, never positional keys.
 - cmp writes host slots only as `grow` claims them, so a missing declared slot keeps its live link and is not synthesized as `link: null`; a link retargeted onto an undeclared slot is removed live.
@@ -297,6 +319,8 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - Promoted host writes wait for catch-up (deadline = the ack timeout budget) instead of being refused. In a pre-mint binding a write still held at the deadline stays on the canvas, because the turn-start mint seeds from it.
 - A live index into a promoted array is accepted only if the document's count and promoted-name order agree; with no array yet, the definition order applies. Refused writes are dropped before enqueue so one rejection cannot abort the batch.
 - A widget write is in flight while the document still reads its pre-write value, and an in-flight selector write decides dynamic-combo grow.
+- Every minter caller supplies `docWidgetValue`, because without it the dynamic-combo selection gate cannot tell a stale document from one that lacks the widget.
+- `deliverHeldRestores` sends held undo/redo restores once the document can receive them and drops them if the binding moved.
 - Any new op that addresses slots or widgets translates live positions to document positions before minting.
 - Tests that mint wire ops use `baseVersion >= 1`, so the baseVersion-0 stamp-ordering quirk cannot pass for the bug a test targets.
 
@@ -311,6 +335,9 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - A batch is bound to its workflow id at enqueue and the bound workflow is re-read before every send; an unbound batch settles `unconfirmed` if transmitted, `undeliverable` otherwise. While the tab is inactive the sender parks instead, so a queued delete reaches the same workflow on return.
 - `abortIfUnbound` settles only when the binding has changed, so callers with an earlier unbind signal (a refused resubscribe, a retarget) call it at once. A credential refusal calls it after the bridge clears its sent workflow and before `transport.reconnect()` re-binds the same id; `bridge.resubscribe()` re-binds synchronously when its subscribe goes out.
 - `abortAll` runs on `doc_reset`, because the draft that caused the reset already carries the ops.
+- `abortOps` settles every unsettled batch carrying one of the ids but keeps the Lamport cursors, because later queued batches were minted above them.
+- After a batch is resent, a `skipped` op may be a lost first send.
+- The sender's failure-report budget (`createReportBudget`) re-arms its window by elapsed time, not by a success.
 - A Lamport cursor is kept per workflow and reset only by that document's reset, because the observed sequence reads 0 between subscribe and ack.
 
 ## CRDT widget form on the agent wire
