@@ -2,22 +2,31 @@
   <WidgetSelectDropdown
     v-if="isDropdownUIWidget"
     v-model="modelValue"
-    :widget
-    :node-type="widget.nodeType ?? nodeType"
-    :asset-kind="assetKind"
-    :allow-upload="allowUpload"
-    :upload-folder="uploadFolder"
-    :upload-subfolder="uploadSubfolder"
-    :is-asset-mode="isAssetMode"
-    :default-layout-mode="defaultLayoutMode"
+    :widget-id
+    :display-label
+    :node-type
+    :asset-kind
+    :allow-upload
+    :upload-folder
+    :upload-subfolder
+    :is-asset-mode
+    :default-layout-mode
   />
   <WidgetWithControl
-    v-else-if="widget.controlWidget"
+    v-else-if="widgetControl(widgetId)"
     v-model="modelValue"
     :component="WidgetSelectDefault"
-    :widget="widget as SelectControlWidget"
+    :widget-id
+    :display-label
+    :filename-summary
   />
-  <WidgetSelectDefault v-else v-model="modelValue" :widget />
+  <WidgetSelectDefault
+    v-else
+    v-model="modelValue"
+    :widget-id
+    :display-label
+    :filename-summary
+  />
 </template>
 
 <script setup lang="ts">
@@ -28,95 +37,42 @@ import WidgetSelectDefault from '@/renderer/extensions/vueNodes/widgets/componen
 import WidgetSelectDropdown from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelectDropdown.vue'
 import WidgetWithControl from '@/renderer/extensions/vueNodes/widgets/components/WidgetWithControl.vue'
 import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
-import type { ResultItemType } from '@/schemas/resultItemTypeSchema'
-import { isComboInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import type { ComboInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import type {
-  SimplifiedControlWidget,
-  SimplifiedWidget,
-  WidgetValue
-} from '@/types/simplifiedWidget'
-import type { AssetKind } from '@/types/widgetTypes'
+import {
+  widgetControl,
+  widgetName,
+  widgetSpec,
+  widgetType
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { parseComboSpecDescriptor } from '@/renderer/extensions/vueNodes/widgets/utils/comboSpecDescriptor'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-type SelectControlWidget = SimplifiedControlWidget<WidgetValue>
-
-const props = defineProps<{
-  widget: SimplifiedWidget<string | undefined>
+const { widgetId, displayLabel, nodeType } = defineProps<{
+  widgetId: WidgetId
+  displayLabel?: string
   nodeType?: string
 }>()
 
 const modelValue = defineModel<WidgetValue>()
+const filenameSummary = computed(() =>
+  assetService.isAssetBrowserEligible(nodeType ?? '', widgetName(widgetId))
+)
 
 const comboSpec = computed<ComboInputSpec | undefined>(() => {
-  if (props.widget.spec && isComboInputSpec(props.widget.spec)) {
-    return props.widget.spec
-  }
-  return undefined
+  const spec = widgetSpec(widgetId)
+  return spec && isComboInputSpec(spec) ? spec : undefined
 })
 
-const specDescriptor = computed<{
-  kind: AssetKind
-  allowUpload: boolean
-  folder: ResultItemType | undefined
-  subfolder: string | undefined
-}>(() => {
-  const spec = comboSpec.value
-  if (!spec) {
-    return {
-      kind: 'unknown',
-      allowUpload: false,
-      folder: undefined,
-      subfolder: undefined
-    }
-  }
-
-  const {
-    image_upload,
-    animated_image_upload,
-    video_upload,
-    image_folder,
-    audio_upload,
-    mesh_upload,
-    upload_subfolder
-  } = spec
-
-  let kind: AssetKind = 'unknown'
-  if (video_upload) {
-    kind = 'video'
-  } else if (image_upload || animated_image_upload) {
-    kind = 'image'
-  } else if (audio_upload) {
-    kind = 'audio'
-  } else if (mesh_upload) {
-    kind = 'mesh'
-  }
-
-  // TODO: add support for models (checkpoints, VAE, LoRAs, etc.) -- get widgetType from spec
-
-  const allowUpload =
-    image_upload === true ||
-    animated_image_upload === true ||
-    video_upload === true ||
-    audio_upload === true ||
-    mesh_upload === true
-
-  const folder = mesh_upload ? 'input' : image_folder
-
-  return {
-    kind,
-    allowUpload,
-    folder,
-    subfolder: upload_subfolder
-  }
-})
+const specDescriptor = computed(() => parseComboSpecDescriptor(comboSpec.value))
 
 const isAssetMode = computed(
   () =>
-    assetService.shouldUseWidgetAssetPicker(
-      props.nodeType,
-      props.widget.name
-    ) ||
-    (assetService.isWidgetAssetPickerEnabled() && props.widget.type === 'asset')
+    assetService.shouldUseWidgetAssetPicker(nodeType, widgetName(widgetId)) ||
+    (assetService.isWidgetAssetPickerEnabled() &&
+      widgetType(widgetId) === 'asset')
 )
 
 const assetKind = computed(() => specDescriptor.value.kind)

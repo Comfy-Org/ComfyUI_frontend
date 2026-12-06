@@ -4,7 +4,8 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
+import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 
 type ChangeTrackerDebugState = {
   changeCount: number
@@ -20,7 +21,6 @@ async function getChangeTrackerDebugState(comfyPage: ComfyPage) {
   return await comfyPage.page.evaluate(() => {
     type ChangeTrackerClassLike = {
       graphEqual: (left: unknown, right: unknown) => boolean
-      isLoadingGraph: boolean
     }
 
     type ChangeTrackerLike = {
@@ -28,6 +28,7 @@ async function getChangeTrackerDebugState(comfyPage: ComfyPage) {
       activeState: unknown
       changeCount: number
       constructor: ChangeTrackerClassLike
+      isLoadingGraph: boolean
       redoQueue: unknown[]
       undoQueue: unknown[]
     }
@@ -54,7 +55,7 @@ async function getChangeTrackerDebugState(comfyPage: ComfyPage) {
         tracker.activeState,
         currentState
       ),
-      isLoadingGraph: tracker.constructor.isLoadingGraph,
+      isLoadingGraph: tracker.isLoadingGraph,
       isModified: workflow.isModified,
       redoQueueSize: tracker.redoQueue.length,
       restoringState: tracker._restoringState,
@@ -446,19 +447,62 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
   })
 
   test(
+    'Undo after a redo and a canvas click removes the redone link',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('vueNodes/simple-triple')
+      await fitToViewInstant(comfyPage)
+      const samplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
+      const vaeNode = await comfyPage.nodeOps.getNodeRefByType('VAEDecode')
+      const vaeInput = await vaeNode.getInput(0)
+
+      await comfyPage.vueNodes
+        .getOutputSlotConnectionDot(String(samplerNode.id), 0)
+        .dragTo(
+          comfyPage.vueNodes.getInputSlotConnectionDot(String(vaeNode.id), 0)
+        )
+      await vaeInput.expectLinkCount(1)
+      await comfyPage.canvasOps.clickEmptySpace()
+      await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+
+      await comfyPage.keyboard.undo()
+      await vaeInput.expectLinkCount(0)
+      await comfyPage.keyboard.redo()
+      await vaeInput.expectLinkCount(1)
+      await expect
+        .poll(() => getChangeTrackerDebugState(comfyPage))
+        .toMatchObject({
+          isLoadingGraph: false,
+          redoQueueSize: 0,
+          restoringState: false,
+          undoQueueSize: 1
+        })
+
+      await comfyPage.canvas.click({
+        position: DefaultGraphPositions.emptyCanvasClick
+      })
+      await comfyPage.keyboard.undo()
+
+      await vaeInput.expectLinkCount(0)
+    }
+  )
+
+  test(
     'Tracks convert to subgraph as undo step',
     { tag: ['@vue-nodes', '@subgraph'] },
     async ({ comfyPage }) => {
       await comfyPage.settings.setSetting('Comfy.Canvas.SelectionToolbox', true)
 
       const node = await comfyPage.vueNodes.getFixtureByTitle('Empty Latent')
-      const width = comfyPage.vueNodes.getWidgetByName('Empty Latent', 'width')
-      const { input } = comfyPage.vueNodes.getInputNumberControls(width)
+      const input = comfyPage.vueNodes.getWidgetByName('Empty Latent', 'width')
 
       await input.fill('40')
       await node.title.click()
-      await comfyPage.page
-        .getByTestId(TestIds.selectionToolbox.convertSubgraph)
+      await comfyPage.selectionToolbox
+        .getByRole('button', {
+          name: 'Convert Selection to Subgraph',
+          exact: true
+        })
         .click()
       await expect(input).toBeHidden()
 

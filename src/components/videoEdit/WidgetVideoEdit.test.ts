@@ -3,27 +3,38 @@ import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PropType, Ref } from 'vue'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import type { MediaSrcStatus } from '@/composables/media/useRetryableMediaSrc'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
 import type {
   VideoEditFeature,
   VideoEditValue
-} from '@/lib/litegraph/src/types/widgets'
-import type { Bounds } from '@/renderer/core/layout/types'
-import { toNodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+} from '@comfyorg/graph-model/widgets'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetVideoEdit from './WidgetVideoEdit.vue'
 
-const hostNode = { id: 'host' }
-const locatorNode = { id: 'inner' }
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: { widgetHistory: { undo: 'Undo', redo: 'Redo' } } }
+})
 
 const mocks = vi.hoisted(() => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports
   const { ref: createRef } = require('vue')
   const mocks: {
-    getNodeByLocatorId: ReturnType<typeof vi.fn>
     resolvedSource: unknown
     sourceStatus: Ref<MediaSrcStatus>
     filmstripLoading: Ref<boolean>
@@ -31,7 +42,6 @@ const mocks = vi.hoisted(() => {
     onError: ReturnType<typeof vi.fn>
     retry: ReturnType<typeof vi.fn>
   } = {
-    getNodeByLocatorId: vi.fn(),
     resolvedSource: undefined,
     sourceStatus: createRef('loading'),
     filmstripLoading: createRef(false),
@@ -42,19 +52,10 @@ const mocks = vi.hoisted(() => {
   return mocks
 })
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    rootGraph: {},
-    canvas: { graph: { getNodeById: () => hostNode } }
-  }
-}))
-
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  getNodeByLocatorId: mocks.getNodeByLocatorId
-}))
+vi.mock(import('@/scripts/app'))
 
 vi.mock<unknown>(import('@/composables/video/useVideoSourceUrl'), () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports
   const { ref: createRef } = require('vue')
   return {
     useVideoSourceUrl: (node: { value: unknown }) => {
@@ -70,7 +71,7 @@ vi.mock<unknown>(import('@/composables/video/useVideoSourceUrl'), () => {
 })
 
 vi.mock<unknown>(import('@/composables/video/useVideoFilmstrip'), () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // oxlint-disable-next-line typescript/no-require-imports
   const { ref: createRef } = require('vue')
   return {
     DEFAULT_VIDEO_FPS: 20,
@@ -113,11 +114,20 @@ const PanelStub = defineComponent({
     'update:endFrame',
     'update:cropBounds',
     'retry',
-    'loadError'
+    'loadError',
+    'editEnd'
   ],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     recorded.props = props
     return () => [
+      h('button', {
+        'data-testid': 'emit-trim-start-edit',
+        onClick: () => {
+          emit('update:startFrame', props.startFrame + 10)
+          emit('editEnd', 'trim:start')
+        }
+      }),
+      slots.history?.(),
       h('button', {
         'data-testid': 'emit-start-frame',
         onClick: () => emit('update:startFrame', 10)
@@ -134,27 +144,27 @@ const PanelStub = defineComponent({
   }
 })
 
-function createWidget(
-  options: Record<string, unknown> = {},
-  extra: Record<string, unknown> = {}
-): SimplifiedWidget<VideoEditValue> {
-  return {
+function createWidget(options: Record<string, unknown> = {}): WidgetId {
+  return registerTestWidget({
     name: 'edit',
     type: 'videoedit',
     value: {},
-    options,
-    ...extra
-  }
+    options
+  })
 }
 
-function renderWidget(widget = createWidget()) {
-  const modelValue = ref<VideoEditValue>({})
+function renderWidget(
+  widgetId = createWidget(),
+  initial: VideoEditValue = {},
+  nodeId: NodeId = toNodeId('node-1')
+) {
+  const modelValue = ref<VideoEditValue>(initial)
   const Host = defineComponent({
     setup() {
       return () =>
         h(WidgetVideoEdit, {
-          widget,
-          nodeId: toNodeId('node-1'),
+          widgetId,
+          nodeId,
           modelValue: modelValue.value,
           'onUpdate:modelValue': (value: VideoEditValue) => {
             modelValue.value = value
@@ -164,14 +174,101 @@ function renderWidget(widget = createWidget()) {
   })
   render(Host, {
     global: {
+      plugins: [i18n],
       stubs: { VideoEditPanel: PanelStub }
     }
   })
   return { modelValue }
 }
 
+describe('WidgetVideoEdit node history', () => {
+  beforeEach(() => {
+    mocks.sourceStatus.value = 'loading'
+    mocks.filmstripLoading.value = false
+    mocks.filmstripError.value = null
+  })
+
+  async function settle() {
+    await nextTick()
+    await nextTick()
+  }
+
+  it('undoes and redoes a panel edit', async () => {
+    const { modelValue } = renderWidget()
+    await settle()
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('emit-trim-start-edit'))
+    const edited = modelValue.value
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(modelValue.value).toEqual({})
+
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(modelValue.value).toEqual(edited)
+  })
+
+  it('undoes consecutive edits to one field as a single step', async () => {
+    const { modelValue } = renderWidget()
+    await settle()
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('emit-trim-start-edit'))
+    await user.click(screen.getByTestId('emit-trim-start-edit'))
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(modelValue.value).toEqual({})
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('does not record the sanitizing write made on mount', async () => {
+    const { modelValue } = renderWidget(createWidget(), {
+      trim: { start_time: -5, duration: 0 }
+    })
+    await settle()
+    const sanitized = modelValue.value
+    expect(sanitized).toEqual({ trim: { start_time: 0, duration: 0 } })
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('emit-trim-start-edit'))
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(modelValue.value).toEqual(sanitized)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+})
+
+function addHostNode(): LGraphNode {
+  const node = new LGraphNode('VideoEdit')
+  app.rootGraph.add(node)
+  return node
+}
+
+function addEditWidget(node: LGraphNode): WidgetId {
+  node.addWidget('videoedit', 'edit', {}, () => {})
+  const graph = node.graph
+  if (!graph) throw new Error('Expected the node to be in a graph')
+  return widgetId(graph.rootGraph.id, node.id, 'edit')
+}
+
+function registerOrphanEditWidget(): WidgetId {
+  const id = widgetId(app.rootGraph.id, toNodeId(42), 'edit')
+  useWidgetValueStore().registerWidget(id, {
+    type: 'videoedit',
+    value: {},
+    options: {}
+  })
+  return id
+}
+
+function addPromotedSourceSubgraph() {
+  const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
+  app.rootGraph.subgraphs.set(subgraph.id, subgraph)
+  return subgraph
+}
+
 describe('WidgetVideoEdit', () => {
   beforeEach(() => {
+    useCanvasStore().currentGraph = app.rootGraph
     recorded.props = undefined
     mocks.resolvedSource = undefined
     mocks.sourceStatus.value = 'loading'
@@ -181,28 +278,31 @@ describe('WidgetVideoEdit', () => {
     mocks.retry.mockClear()
   })
 
-  it('resolves the source from the host node when no locator is present', () => {
-    renderWidget()
+  it('resolves the source from the host node that owns the widget', () => {
+    const host = addHostNode()
 
-    expect(mocks.getNodeByLocatorId).not.toHaveBeenCalled()
-    expect(mocks.resolvedSource).toBe(hostNode)
+    renderWidget(addEditWidget(host), {}, host.id)
+
+    expect(mocks.resolvedSource).toBe(host)
   })
 
   it('resolves a promoted widget through its node locator id', () => {
-    mocks.getNodeByLocatorId.mockReturnValue(locatorNode)
+    const host = addHostNode()
+    const subgraph = addPromotedSourceSubgraph()
+    const inner = new LGraphNode('inner')
+    subgraph.add(inner)
 
-    renderWidget(createWidget({}, { nodeLocatorId: 'sub:42' }))
+    renderWidget(addEditWidget(inner), {}, host.id)
 
-    expect(mocks.getNodeByLocatorId).toHaveBeenCalledWith({}, 'sub:42')
-    expect(mocks.resolvedSource).toBe(locatorNode)
+    expect(mocks.resolvedSource).toBe(inner)
   })
 
   it('falls back to the host node when the locator resolves to nothing', () => {
-    mocks.getNodeByLocatorId.mockReturnValue(null)
+    const host = addHostNode()
 
-    renderWidget(createWidget({}, { nodeLocatorId: 'sub:42' }))
+    renderWidget(registerOrphanEditWidget(), {}, host.id)
 
-    expect(mocks.resolvedSource).toBe(hostNode)
+    expect(mocks.resolvedSource).toBe(host)
   })
 
   it('defaults to both features when the widget options omit them', () => {

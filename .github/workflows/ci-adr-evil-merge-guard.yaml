@@ -22,4 +22,4 @@ jobs:
           if [ -z "$base" ]; then
             base="${{ github.event.before }}"
           fi
-          ./scripts/cicd/check-adr-evil-merge.sh "$base" HEAD
+          ./tools/ci/src/cicd/check-adr-evil-merge.sh "$base" HEAD

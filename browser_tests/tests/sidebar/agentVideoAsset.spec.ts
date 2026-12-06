@@ -43,9 +43,17 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
           contentType: 'video/mp4'
         })
     )
+    await comfyPage.page.route(
+      /\/api\/view\?(.*&)?filename=blake3%3A2{64}(&.*)?$/,
+      async (route) =>
+        await route.fulfill({
+          path: assetPath('workflowInMedia/workflow.mp4'),
+          contentType: 'video/mp4'
+        })
+    )
   })
 
-  test('plays the video from its own content URL, not a black tile', async ({
+  test('plays the video from its content hash, not a black tile', async ({
     comfyPage
   }) => {
     const tab = comfyPage.menu.assetsTab
@@ -58,7 +66,9 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
     await expect(video).toBeVisible()
     await expect
       .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentSrc))
-      .toContain(`/api/assets/${AGENT_VIDEO_ASSET.id}/content`)
+      .toContain(
+        `/api/view?filename=${encodeURIComponent(AGENT_VIDEO_ASSET.hash ?? '')}`
+      )
     await expect
       .poll(() => video.evaluate((el: HTMLVideoElement) => el.videoWidth))
       .toBeGreaterThan(0)
@@ -73,10 +83,6 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
   test('dragging the video asset onto the canvas opens its embedded workflow', async ({
     comfyPage
   }) => {
-    // Expected to fail until #18111 lands: the drag publishes the card's job
-    // id, so the drop fetches the 404 body instead of the MP4.
-    test.fail()
-
     const tab = comfyPage.menu.assetsTab
     await tab.open()
     const card = tab.getAssetCardByName('agent_generated_video')
@@ -92,6 +98,6 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
 
     const getTabName = () => comfyPage.menu.topbar.getActiveTabName()
     await expect.poll(getTabName).toContain('agent_generated_video')
-    await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(2)
+    await comfyPage.expectNodeCount(2)
   })
 })

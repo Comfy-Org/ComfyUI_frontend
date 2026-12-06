@@ -1,0 +1,290 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  claimPushedSlot,
+  createStorageBudgetStore,
+  createTabLocalLocks,
+  readBudget
+} from './pushedSlot'
+import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
+
+const DAY = '2026-12-01'
+
+/** One origin-wide lock manager shared by every "tab" in a test. */
+function sharedLocks(): SlotLocks {
+  return createTabLocalLocks()
+}
+
+function memoryStore(initial: DailyBudget | null = null): BudgetStore {
+  let value = initial
+  return {
+    read: () => value,
+    write: (next) => {
+      value = next
+    }
+  }
+}
+
+async function claimed(promise: ReturnType<typeof claimPushedSlot>) {
+  const result = await promise
+  if (!result.claimed) throw new Error(`expected a claim, got ${result.reason}`)
+  return result.claim
+}
+
+describe('claimPushedSlot', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  it('lets only one tab hold the slot', async () => {
+    const locks = sharedLocks()
+    const store = memoryStore()
+    const tabA = await claimed(
+      claimPushedSlot(locks, store, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+
+    const tabB = await claimPushedSlot(locks, store, {
+      messageId: 'nps',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(tabB).toEqual({ claimed: false, reason: 'slot_held' })
+
+    tabA.release()
+    await tabA.released
+    const later = await claimPushedSlot(locks, store, {
+      messageId: 'critical',
+      day: DAY,
+      budget: 'none'
+    })
+    expect(later.claimed).toBe(true)
+  })
+
+  it('spends the daily push only when the render is confirmed', async () => {
+    const locks = sharedLocks()
+    const store = memoryStore()
+    const claim = await claimed(
+      claimPushedSlot(locks, store, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+    expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
+
+    expect(claim.confirmRender()).toBe(true)
+    expect(readBudget(store, DAY)).toEqual({
+      day: DAY,
+      pushedMessageId: 'whatsnew'
+    })
+    expect(claim.confirmRender()).toBe(false)
+  })
+
+  it('stops a second tab that decided from a stale budget', async () => {
+    const locks = sharedLocks()
+    const store = memoryStore()
+    const first = await claimed(
+      claimPushedSlot(locks, store, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+    first.confirmRender()
+    first.release()
+    await first.released
+
+    const second = await claimPushedSlot(locks, store, {
+      messageId: 'nps',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(second).toEqual({ claimed: false, reason: 'budget_used' })
+  })
+
+  it('keeps the tester allowance separate from the daily push', async () => {
+    const locks = sharedLocks()
+    const store = memoryStore({ day: DAY, pushedMessageId: 'whatsnew' })
+    const claim = await claimed(
+      claimPushedSlot(locks, store, {
+        messageId: 'nightly-survey',
+        day: DAY,
+        budget: 'tester'
+      })
+    )
+    claim.confirmRender()
+    expect(readBudget(store, DAY)).toEqual({
+      day: DAY,
+      pushedMessageId: 'whatsnew',
+      testerMessageId: 'nightly-survey'
+    })
+  })
+
+  it('lets budget-exempt messages claim after the push is spent', async () => {
+    const store = memoryStore({ day: DAY, pushedMessageId: 'whatsnew' })
+    const result = await claimPushedSlot(sharedLocks(), store, {
+      messageId: 'critical',
+      day: DAY,
+      budget: 'none'
+    })
+    expect(result.claimed).toBe(true)
+  })
+
+  it('treats a budget from another day as unspent', async () => {
+    const store = memoryStore({ day: '2026-11-30', pushedMessageId: 'old' })
+    const result = await claimPushedSlot(sharedLocks(), store, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(result.claimed).toBe(true)
+  })
+
+  it('frees the slot without spending when the render never happens', async () => {
+    const locks = sharedLocks()
+    const store = memoryStore()
+    const claim = await claimed(
+      claimPushedSlot(locks, store, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: 1_000
+      })
+    )
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await expect(claim.released).resolves.toBe('render_timeout')
+    expect(claim.confirmRender()).toBe(false)
+    expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
+
+    const next = await claimPushedSlot(locks, store, {
+      messageId: 'nps',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(next.claimed).toBe(true)
+  })
+
+  it('holds the slot while a rendered message stays open', async () => {
+    const locks = sharedLocks()
+    const store = memoryStore()
+    const claim = await claimed(
+      claimPushedSlot(locks, store, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: 1_000
+      })
+    )
+    claim.confirmRender()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    const other = await claimPushedSlot(locks, store, {
+      messageId: 'critical',
+      day: DAY,
+      budget: 'none'
+    })
+    expect(other).toEqual({ claimed: false, reason: 'slot_held' })
+  })
+})
+
+describe('claimPushedSlot with failing storage', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  const unreadable: BudgetStore = {
+    read: () => {
+      throw new Error('storage blocked')
+    },
+    write: () => {}
+  }
+
+  it('refuses a budget-using claim when the budget cannot be read', async () => {
+    const result = await claimPushedSlot(sharedLocks(), unreadable, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(result).toEqual({ claimed: false, reason: 'budget_unreadable' })
+  })
+
+  it('still lets a budget-exempt message claim and confirm', async () => {
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), unreadable, {
+        messageId: 'critical',
+        day: DAY,
+        budget: 'none'
+      })
+    )
+    expect(claim.confirmRender()).toBe(true)
+  })
+
+  it('leaves the claim unconfirmed when the spend cannot be saved', async () => {
+    let failWrite = true
+    const store = memoryStore()
+    const flaky: BudgetStore = {
+      read: store.read,
+      write: (budget) => {
+        if (failWrite) throw new Error('quota')
+        store.write(budget)
+      }
+    }
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), flaky, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+    expect(claim.confirmRender()).toBe(false)
+    expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
+
+    failWrite = false
+    expect(claim.confirmRender()).toBe(true)
+    expect(readBudget(store, DAY).pushedMessageId).toBe('whatsnew')
+  })
+})
+
+describe('createStorageBudgetStore', () => {
+  function fakeStorage(seed: Record<string, string> = {}) {
+    const data = new Map(Object.entries(seed))
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value)
+      }
+    }
+  }
+
+  it('round-trips the budget', () => {
+    const store = createStorageBudgetStore(fakeStorage())
+    store.write({ day: DAY, pushedMessageId: 'whatsnew' })
+    expect(store.read()).toEqual({ day: DAY, pushedMessageId: 'whatsnew' })
+  })
+
+  it('throws when storage cannot be read', () => {
+    const store = createStorageBudgetStore({
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {}
+    })
+    expect(() => store.read()).toThrow('blocked')
+  })
+
+  it.for([
+    ['not json', '{'],
+    ['wrong shape', JSON.stringify({ day: 3 })],
+    ['null', 'null']
+  ])('reads %s as no record', ([, raw]) => {
+    const store = createStorageBudgetStore(
+      fakeStorage({ 'Comfy.Messaging.DailyBudget': raw })
+    )
+    expect(store.read()).toBeNull()
+  })
+})
