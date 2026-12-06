@@ -3886,7 +3886,6 @@ describe('LiveGraphApplier', () => {
       onTestFinished(() => host.destroy())
       applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
       Y.applyUpdate(host, Y.encodeStateAsUpdate(doc))
-      // Another writer adds link 2, which this follower has not received.
       linksMap(host).set('2', [2, 3, 0, 4, 0, 'IMAGE'])
 
       const minted: GraphOperation[] = []
