@@ -360,6 +360,39 @@ describe('placeSupersededBelowReplacements', () => {
     }
   })
 
+  it('does not push a superseded node past the limit when its replacement is cut', () => {
+    const defs = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        superseded_by: 'CurrentNode'
+      },
+      { name: 'LegacyNodeHelper', display_name: 'Legacy Node Helper' },
+      { name: 'CurrentNode', display_name: 'Legacy Node Current Version' }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'nodes',
+        category: 'test',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+
+    expect(names(service.searchNode('legacy node', [], { limit: 2 }))).toEqual([
+      'LegacyNode',
+      'LegacyNodeHelper'
+    ])
+    expect(names(service.searchNode('legacy node'))).toEqual([
+      'LegacyNodeHelper',
+      'CurrentNode',
+      'LegacyNode'
+    ])
+  })
+
   it('does not demote a superseded node when filters remove its replacement', () => {
     const defs = [
       {

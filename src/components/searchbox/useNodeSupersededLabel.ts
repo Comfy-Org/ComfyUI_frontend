@@ -20,10 +20,9 @@ export function useNodeSupersededLabel(
     const def = toValue(nodeDef)
     if (!def.superseded_by) return undefined
 
-    const { nodeDefsByName } = nodeDefStore
-    const replacementName = Object.hasOwn(nodeDefsByName, def.superseded_by)
-      ? nodeDefsByName[def.superseded_by].display_name
-      : def.superseded_by
+    const replacement: Partial<ComfyNodeDefImpl> =
+      nodeDefStore.nodeDefsByName[def.superseded_by] ?? {}
+    const replacementName = replacement.display_name ?? def.superseded_by
     const sunset = def.sunset_date
       ? parseSunsetDate(def.sunset_date)
       : undefined

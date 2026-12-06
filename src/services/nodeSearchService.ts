@@ -122,31 +122,36 @@ export class NodeSearchService {
     const wildcard = matchWildcards ? '*' : undefined
     const matchedNodes = this.nodeFuseSearch.search(query)
 
-    const results = placeSupersededBelowReplacements(
-      matchedNodes.filter((node) => {
-        return filters.every((filterAndValue) => {
-          const { filterDef, value } = filterAndValue
-          return filterDef.matches(node, value)
-        })
+    const exactMatches = matchedNodes.filter((node) => {
+      return filters.every((filterAndValue) => {
+        const { filterDef, value } = filterAndValue
+        return filterDef.matches(node, value)
       })
-    )
+    })
+    const wildcardMatches: ComfyNodeDefImpl[] = []
     if (matchWildcards) {
-      const alreadyValid = new Set(results.map((result) => result.name))
-      results.push(
-        ...placeSupersededBelowReplacements(
-          matchedNodes
-            .filter((node) => !alreadyValid.has(node.name))
-            .filter((node) => {
-              return filters.every((filterAndValue) => {
-                const { filterDef, value } = filterAndValue
-                return filterDef.matches(node, value, { wildcard })
-              })
+      const alreadyValid = new Set(exactMatches.map((result) => result.name))
+      wildcardMatches.push(
+        ...matchedNodes
+          .filter((node) => !alreadyValid.has(node.name))
+          .filter((node) => {
+            return filters.every((filterAndValue) => {
+              const { filterDef, value } = filterAndValue
+              return filterDef.matches(node, value, { wildcard })
             })
-        )
+          })
       )
     }
 
-    return options?.limit ? results.slice(0, options.limit) : results
+    const limit = options?.limit
+    const limitedExact = limit ? exactMatches.slice(0, limit) : exactMatches
+    const limitedWildcard = limit
+      ? wildcardMatches.slice(0, Math.max(0, limit - limitedExact.length))
+      : wildcardMatches
+    return [
+      ...placeSupersededBelowReplacements(limitedExact),
+      ...placeSupersededBelowReplacements(limitedWildcard)
+    ]
   }
 
   get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {
