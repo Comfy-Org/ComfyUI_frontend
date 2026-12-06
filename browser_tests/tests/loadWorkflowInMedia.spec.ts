@@ -1,16 +1,16 @@
 import { expect } from '@playwright/test'
 
+import {
+  workflowJsonFixture,
+  workflowMediaUrl
+} from '@e2e/fixtures/data/workflowMediaDrop'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
   setComboInputOptions
 } from '@e2e/fixtures/utils/objectInfo'
-import { assetPath } from '@e2e/fixtures/utils/paths'
+import { assetPath, metadataFixturePath } from '@e2e/fixtures/utils/paths'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-
-const workflowMediaUrl =
-  'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png?filename=url-drop-workflow.png'
-const workflowJsonUrl = 'https://workflow-drop.example.com/workflow.json'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -90,27 +90,34 @@ test.describe(
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
         .toMatch(/(^|\/)url-drop-workflow\.json$/)
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+      await comfyPage.expectNodeCount(1)
+    })
+
+    test('names a URL-dropped Opus workflow without the media extension', async ({
+      comfyPage
+    }) => {
+      const opusUrl = 'https://workflow-drop.example.com/with_metadata.opus'
+      await comfyPage.page.route(opusUrl, (route) =>
+        route.fulfill({
+          path: metadataFixturePath('with_metadata.opus'),
+          contentType: 'audio/ogg'
+        })
+      )
+
+      await comfyPage.dragDrop.dragAndDropURL(opusUrl)
+
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)with_metadata\.json$/)
+      await comfyPage.expectNodeCount(1)
     })
 
     test('keeps same-name URL imports in separate workflows', async ({
       comfyPage
     }) => {
-      const sourceGraphId = '2019a65c-908a-42ea-9d38-09799ee35f5a'
+      const workflowJsonUrl = 'https://workflow-drop.example.com/workflow.json'
       await comfyPage.page.route(workflowJsonUrl, (route) =>
-        route.fulfill({
-          json: {
-            id: sourceGraphId,
-            version: 0.4,
-            last_node_id: 0,
-            last_link_id: 0,
-            nodes: [],
-            links: [],
-            extra: {
-              linearData: { inputs: [[`${sourceGraphId}:3:seed`, 'seed']] }
-            }
-          }
-        })
+        route.fulfill({ json: workflowJsonFixture })
       )
       await comfyPage.dragDrop.dragAndDropURL(workflowJsonUrl)
       await expect
@@ -125,7 +132,7 @@ test.describe(
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
         .toMatch(/(^|\/)workflow \(2\)\.json$/)
-      expect(await comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
+      await comfyPage.expectNodeCount(0)
       const secondGraphId = await comfyPage.page.evaluate(
         () => window.app!.rootGraph.id
       )
@@ -140,7 +147,7 @@ test.describe(
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
         .toMatch(/(^|\/)workflow\.json$/)
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+      await comfyPage.expectNodeCount(1)
     })
 
     test.describe('Image without workflow', () => {
