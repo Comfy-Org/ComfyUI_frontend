@@ -4,6 +4,58 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
+  test.describe('Generate Text', () => {
+    test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test('hides trailing zeros on Generate Text once the setting is on', async ({
+      comfyPage
+    }) => {
+      const temperature = comfyPage.vueNodes.getInputNumberControls(
+        comfyPage.vueNodes.getWidgetRowByLabel('Generate Text', 'temperature')
+      ).input
+      const topP = comfyPage.vueNodes.getInputNumberControls(
+        comfyPage.vueNodes.getWidgetRowByLabel('Generate Text', 'top_p')
+      ).input
+
+      await test.step('Add a Generate Text node', async () => {
+        await comfyPage.nodeOps.clearGraph()
+        const { searchBoxV2 } = comfyPage
+        await searchBoxV2.openByDoubleClickCanvas({ x: 260, y: 120 })
+        await searchBoxV2.input.fill('Generate Text')
+        await searchBoxV2.results
+          .filter({ hasText: 'Generate Text' })
+          .first()
+          .click()
+        await expect(searchBoxV2.dialog).toBeHidden()
+        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        await node.centerOnNode()
+        await expect(temperature).toHaveValue('0.700000')
+        await expect(topP).toHaveValue('0.95')
+      })
+
+      await test.step('Turn on Hide trailing zeros in float widgets', async () => {
+        await comfyPage.settingDialog.open()
+        await comfyPage.settingDialog.searchBox.fill('trailing zeros')
+        await comfyPage.settingDialog.toggleBooleanSetting(
+          'Comfy.TrimFloatTrailingZeros'
+        )
+        await expect
+          .poll(() =>
+            comfyPage.settings.getSetting('Comfy.TrimFloatTrailingZeros')
+          )
+          .toBe(true)
+        await comfyPage.settingDialog.close()
+      })
+
+      await test.step('Temperature shows 0.7 with no padding', async () => {
+        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        await node.centerOnNode()
+        await expect(temperature).toHaveValue('0.7')
+        await expect(topP).toHaveValue('0.95')
+      })
+    })
+  })
+
   for (const type of ['slider', 'gradientslider'] as const) {
     test(`${type} retains a usable drag range`, async ({
       comfyPage,
