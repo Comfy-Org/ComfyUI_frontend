@@ -1,4 +1,4 @@
-import type { Request, WebSocketRoute } from '@playwright/test'
+import type { Page, Request, WebSocketRoute } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
 
 import type { NodeError } from '@comfyorg/api-client/types'
@@ -41,6 +41,42 @@ export const REPORT_UNAVAILABLE =
   'The full error report could not be attached. The agent will get the error summary only.'
 const SYNTHETIC_MESSAGE = `Synthetic sampler failure token=${SYNTHETIC_SECRET}`
 export const OVERSIZED_MESSAGE = `Synthetic sampler failure ${'x'.repeat(2_200_000)}`
+
+export function readPendingErrorReport(page: Page) {
+  return page.evaluate(() => {
+    const composer = document
+      .getElementById('vue-app')
+      ?.__vue_app__?.config.globalProperties.$pinia._s.get('agentComposer')
+    if (!composer) throw new Error('Agent composer store is not mounted')
+    const pending = composer.attachments.find(
+      (attachment: { uploading?: boolean }) => attachment.uploading
+    )
+    const chipId = composer.errorChipId
+    if (!pending || !chipId) throw new Error('Expected a pending error report')
+    return { attachmentId: pending.id as string, chipId: chipId as string }
+  })
+}
+
+export function readCompletedErrorReport(
+  page: Page,
+  { attachmentId, chipId }: { attachmentId: string; chipId: string }
+) {
+  return page.evaluate(
+    ({ attachmentId, chipId }) => {
+      const composer = document
+        .getElementById('vue-app')
+        ?.__vue_app__?.config.globalProperties.$pinia._s.get('agentComposer')
+      if (!composer) throw new Error('Agent composer store is not mounted')
+      const attachment = composer
+        .attachmentsOwning(attachmentId)
+        ?.find((attachment: { id: string }) => attachment.id === attachmentId)
+      return !attachment?.uploading && attachment?.errorReportChipId === chipId
+        ? (attachment.ref as string)
+        : null
+    },
+    { attachmentId, chipId }
+  )
+}
 
 type ErrorReportFixtures = {
   uploads: Request[]

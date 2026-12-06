@@ -7,7 +7,9 @@ import {
   SUMMARY_LINE,
   UPLOADED_REPORT,
   VALIDATION_DETAILS,
-  VALIDATION_INLINE_DETAILS
+  VALIDATION_INLINE_DETAILS,
+  readCompletedErrorReport,
+  readPendingErrorReport
 } from '@e2e/fixtures/agentErrorReportFixture'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 
@@ -52,12 +54,13 @@ test.describe(
         try {
           await askAgentFromErrorsTab()
           await uploadRequest
+          const pendingReport = await readPendingErrorReport(page)
           await comfyPage.workflow.newBlankWorkflow()
           await expect(page.getByTestId('error-reference-chip')).toHaveCount(0)
-          const uploadResponse = page.waitForResponse('**/api/upload/image')
           releaseUpload()
-          await uploadResponse
-          await comfyPage.nextFrame()
+          await expect
+            .poll(() => readCompletedErrorReport(page, pendingReport))
+            .toBe(UPLOADED_REPORT)
         } finally {
           releaseUpload()
         }
