@@ -80,7 +80,7 @@ describe('QuadTree', () => {
 
     it('should find nodes within query bounds', () => {
       const results = quadTree.query({ x: 0, y: 0, width: 250, height: 250 })
-      expect(results.length).toBe(9)
+      expect(results.length, 'a 3x3 block of the grid').toBe(9)
     })
 
     it('should return empty array for out-of-bounds query', () => {
@@ -95,7 +95,7 @@ describe('QuadTree', () => {
 
     it('should handle partial overlaps', () => {
       const results = quadTree.query({ x: 25, y: 25, width: 100, height: 100 })
-      expect(results.length).toBe(4)
+      expect(results.length, 'the 2x2 block the query overlaps').toBe(4)
     })
 
     it('should handle large query areas efficiently', () => {
@@ -217,7 +217,9 @@ describe('QuadTree', () => {
 
       expect(queryTime).toBeLessThan(2)
       expect(results.length).toBeGreaterThan(0)
-      expect(results.length).toBeLessThan(1000)
+      expect(results.length, 'nodes outside the query are culled').toBeLessThan(
+        1000
+      )
     })
   })
 

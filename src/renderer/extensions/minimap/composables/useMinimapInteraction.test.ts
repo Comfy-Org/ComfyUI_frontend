@@ -142,14 +142,17 @@ describe('useMinimapInteraction', () => {
 
     interaction.handlePointerMove(moveEvent)
 
-    expect(centerViewOnMock).toHaveBeenCalledTimes(2)
+    expect(
+      centerViewOnMock,
+      'once on pointer down, once on move'
+    ).toHaveBeenCalledTimes(2)
 
-    const x = 200 - 100
-    const y = 150 - 50
+    const xInContainer = 200 - 100
+    const yInContainer = 150 - 50
     const offsetX = (250 - 500 * 0.5) / 2
     const offsetY = (200 - 400 * 0.5) / 2
-    const worldX = (x - offsetX) / 0.5 + 0
-    const worldY = (y - offsetY) / 0.5 + 0
+    const worldX = (xInContainer - offsetX) / 0.5 + 0
+    const worldY = (yInContainer - offsetY) / 0.5 + 0
 
     expect(centerViewOnMock).toHaveBeenLastCalledWith(worldX, worldY)
   })
@@ -266,7 +269,10 @@ describe('useMinimapInteraction', () => {
 
     interaction.handleWheel(wheelEvent)
 
-    expect(mockCanvas.ds.scale).toBe(0.011)
+    expect(
+      mockCanvas.ds.scale,
+      'zooming out at the minimum scale leaves it unchanged'
+    ).toBe(0.011)
     expect(centerViewOnMock).not.toHaveBeenCalled()
   })
 

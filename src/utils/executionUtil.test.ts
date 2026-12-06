@@ -104,7 +104,10 @@ describe('graphToPrompt widget serialization', () => {
     })
     widget.value = null
 
-    expect(await promptInputs(graph, node)).not.toHaveProperty('prompt')
+    expect(
+      await promptInputs(graph, node),
+      'the prompt filters on options.serialize, not on nullness'
+    ).not.toHaveProperty('prompt')
   })
 
   it('omits a widget whose options.serialize is false, keeping its siblings', async () => {

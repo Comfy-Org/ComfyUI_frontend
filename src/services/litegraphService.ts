@@ -453,11 +453,11 @@ export const useLitegraphService = () => {
 
   function setInitialSize(node: LGraphNode) {
     const s = node.computeSize()
-    const pad =
+    const padWidthForWidgetValues =
       node.widgets?.length &&
       !useSettingStore().get('LiteGraph.Node.DefaultPadding')
     const minSize = getMinSize(node)
-    s[0] = Math.max(minSize.width, s[0] + (pad ? 60 : 0))
+    s[0] = Math.max(minSize.width, s[0] + (padWidthForWidgetValues ? 60 : 0))
     s[1] = Math.max(minSize.height, s[1])
     node.setSize(s)
   }

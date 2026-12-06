@@ -107,7 +107,10 @@ describe('useAssetExportStore polling', () => {
     expect(store.finishedExports[0].status).toBe('cancelled')
 
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(api.fetchApi).toHaveBeenCalledTimes(1)
+    expect(
+      api.fetchApi,
+      'a cancelled export is finished, so it is not polled again'
+    ).toHaveBeenCalledTimes(1)
 
     store.clearFinishedExports()
     expect(store.hasExports).toBe(false)

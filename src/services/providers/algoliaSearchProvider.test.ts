@@ -47,6 +47,9 @@ const packHit = (id: string) => ({
   comfy_nodes: []
 })
 
+const noPackHits = { hits: [] }
+const noQuerySuggestions = { hits: [] }
+
 describe('useAlgoliaSearchProvider', () => {
   let mockSearchClient: MockSearchClient
 
@@ -106,7 +109,7 @@ describe('useAlgoliaSearchProvider', () => {
               }
             ]
           },
-          { hits: [] }
+          noQuerySuggestions
         ]
       }
 
@@ -174,7 +177,7 @@ describe('useAlgoliaSearchProvider', () => {
     it('should include query suggestions when query is long enough', async () => {
       const mockAlgoliaResults = {
         results: [
-          { hits: [] },
+          noPackHits,
           {
             hits: [
               { query: 'test query', popularity: 10 },

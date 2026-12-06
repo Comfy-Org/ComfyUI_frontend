@@ -3,6 +3,12 @@ import { ref } from 'vue'
 
 import { searchRankBoost } from '@comfyorg/shared-frontend-utils/templateRanking'
 
+const NEUTRAL_FRESHNESS_WITHOUT_DATE = 0.5
+
+function signedUnitToUnitInterval(value: number): number {
+  return (value + 1) / 2
+}
+
 export const useTemplateRankingStore = defineStore('templateRanking', () => {
   const largestUsageScore = ref<number>()
 
@@ -12,10 +18,10 @@ export const useTemplateRankingStore = defineStore('templateRanking', () => {
   }
 
   const computeFreshness = (dateStr: string | undefined): number => {
-    if (!dateStr) return 0.5
+    if (!dateStr) return NEUTRAL_FRESHNESS_WITHOUT_DATE
 
     const date = new Date(dateStr)
-    if (isNaN(date.getTime())) return 0.5
+    if (isNaN(date.getTime())) return NEUTRAL_FRESHNESS_WITHOUT_DATE
 
     const daysSinceAdded = (Date.now() - date.getTime()) / (1000 * 60 * 60 * 24)
     return Math.max(0.1, 1.0 / (1 + daysSinceAdded / 90))
@@ -26,7 +32,7 @@ export const useTemplateRankingStore = defineStore('templateRanking', () => {
     searchRank: number | undefined,
     usage: number = 0
   ): number => {
-    const curation = (searchRankBoost(searchRank) + 1) / 2
+    const curation = signedUnitToUnitInterval(searchRankBoost(searchRank))
     const freshness = computeFreshness(dateStr)
 
     return normalizeUsageScore(usage) * 0.5 + curation * 0.3 + freshness * 0.2

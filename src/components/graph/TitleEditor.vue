@@ -58,14 +58,23 @@ const onEdit = (newValue: string) => {
     const trimmedTitle = newValue.trim()
     titleEditorStore.titleEditorTarget.title = trimmedTitle
 
-    const target = titleEditorStore.titleEditorTarget
-    if (target instanceof LGraphNode && target.isSubgraphNode?.()) {
-      target.subgraph.name = trimmedTitle
-    }
+    syncSubgraphNameShownInBreadcrumb(
+      titleEditorStore.titleEditorTarget,
+      trimmedTitle
+    )
 
     useApp().canvas.setDirty(true, true)
   }
   closeEditor()
+}
+
+function syncSubgraphNameShownInBreadcrumb(
+  target: LGraphNode | LGraphGroup,
+  title: string
+) {
+  if (target instanceof LGraphNode && target.isSubgraphNode?.()) {
+    target.subgraph.name = title
+  }
 }
 
 function closeEditor() {
@@ -131,8 +140,8 @@ const canvasEventHandler = (event: LiteGraphCanvasEvent) => {
     const [_, y] = node.pos
 
     const e = event.detail.originalEvent
-    const relativeY = e.canvasY - y
-    if (relativeY <= 0) {
+    const isOnTitleBarAboveNodePos = e.canvasY - y <= 0
+    if (isOnTitleBarAboveNodePos) {
       titleEditorStore.titleEditorTarget = node
     }
   }

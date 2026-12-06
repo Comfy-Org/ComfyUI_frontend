@@ -22,7 +22,7 @@ function register(nodeData: Partial<ComfyNodeDef>) {
   )
 }
 
-it('stays silent on Cloud, where the deployment pins the pack version', async () => {
+it('stays silent on Cloud, where the deployment pins the pack version, before the once-per-page-load warning is spent', async () => {
   distribution.isCloud = true
   await register({ name: 'VHS_Unbatch', output: ['*'] })
   expect(useToast().toasts).toEqual([])

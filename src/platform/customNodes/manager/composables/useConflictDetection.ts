@@ -36,7 +36,7 @@ export function useConflictDetection() {
 
   const {
     startFetchInstalled,
-    installedPacks,
+    installedPacks: installedRegistryPacks,
     installedPacksWithVersions,
     isReady: installedPacksReady
   } = useInstalledPacks()
@@ -100,7 +100,10 @@ export function useConflictDetection() {
     try {
       await startFetchInstalled()
 
-      if (!installedPacksReady.value || installedPacks.value.length === 0) {
+      if (
+        !installedPacksReady.value ||
+        installedRegistryPacks.value.length === 0
+      ) {
         console.warn(
           '[ConflictDetection] No installed packages available from useInstalledPacks'
         )
@@ -157,7 +160,7 @@ export function useConflictDetection() {
         const versionData = versionDataMap.get(installedPackVersion.id)
         const isEnabled = managerStore.isPackEnabled(installedPackVersion.id)
 
-        const packInfo = find(installedPacks.value, {
+        const packInfo = find(installedRegistryPacks.value, {
           id: installedPackVersion.id
         })
 

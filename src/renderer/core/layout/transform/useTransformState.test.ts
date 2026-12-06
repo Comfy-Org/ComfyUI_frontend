@@ -92,7 +92,7 @@ describe('useTransformState', () => {
     })
 
     describe('screenToCanvas', () => {
-      it('should convert screen coordinates to canvas coordinates', () => {
+      it('divides by scale then subtracts the offset', () => {
         const { screenToCanvas } = transformState
 
         const screenPoint = { x: 220, y: 140 }
@@ -111,7 +111,7 @@ describe('useTransformState', () => {
   })
 
   describe('edge cases', () => {
-    it('should handle zero scale in screenToCanvas', () => {
+    it('treats a zero canvas scale as 1 in screenToCanvas', () => {
       const { syncWithCanvas, screenToCanvas } = transformState
       const mockCanvas = createMockCanvasContext()
 

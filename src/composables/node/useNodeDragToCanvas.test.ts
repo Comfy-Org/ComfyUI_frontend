@@ -593,7 +593,7 @@ describe('useNodeDragToCanvas', () => {
       )
     }
 
-    it('should prefer tracked drag position over dragend coordinates', () => {
+    it('should prefer tracked drag position over dragend coordinates, which Firefox reports wrong', () => {
       const { startDrag, handleNativeDrop } = useNodeDragToCanvas()
       startDrag(mockNodeDef, { mode: 'native' })
 

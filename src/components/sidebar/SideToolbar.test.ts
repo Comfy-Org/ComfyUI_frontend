@@ -139,7 +139,10 @@ describe('SideToolbar', () => {
   it('marks the toolbar as connected when forceConnected is true', () => {
     renderToolbar({ forceConnected: true })
 
-    expect(screen.getByTestId('side-toolbar')).toHaveClass('connected-sidebar')
+    expect(
+      screen.getByTestId('side-toolbar'),
+      'connected-sidebar is a behavioral hook: it selects the connected --sidebar-width'
+    ).toHaveClass('connected-sidebar')
   })
 
   it('shows the shortcuts and bottom panel toggles by default', () => {

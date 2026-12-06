@@ -464,7 +464,10 @@ describe('useSecretForm', () => {
         onSaved: vi.fn()
       })
 
-      expect(providerHelp.value).toBe('secrets.providerHint')
+      expect(
+        providerHelp.value,
+        'the generic hint key, which the mocked t() echoes'
+      ).toBe('secrets.providerHint')
     })
 
     it('uses provider-specific help when a BYOK provider is selected', () => {

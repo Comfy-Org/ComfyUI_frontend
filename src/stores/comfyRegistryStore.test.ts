@@ -140,7 +140,7 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual(mockListResult)
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       params,
-      expect.any(Object)
+      expect.any(AbortSignal)
     )
   })
 
@@ -196,7 +196,7 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual([mockNodePack, mockNodePack2, mockNodePack3])
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       { node_id: packIds },
-      expect.any(Object)
+      expect.any(AbortSignal)
     )
   })
 
@@ -210,7 +210,7 @@ describe('useComfyRegistryStore', () => {
       expect(result).toEqual(mockNodePack)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledWith(
         nodeName,
-        expect.any(Object)
+        expect.any(AbortSignal)
       )
     })
 

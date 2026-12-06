@@ -163,7 +163,10 @@ describe('useAssetDownloadStore', () => {
       expect(store.lastCompletedDownload?.timestamp).toBe(completionTimestamp)
 
       dispatch(createDownloadMessage({ status: 'running', progress: 0.25 }))
-      expect(store.downloadList).toHaveLength(0)
+      expect(
+        store.downloadList,
+        'late progress after a terminal frame must not reopen the dismissed toast'
+      ).toHaveLength(0)
     })
 
     it('does not resurrect a dismissed unconfirmed cancellation on late events', async () => {
@@ -776,7 +779,10 @@ describe('useAssetDownloadStore', () => {
       expect(store.finishedDownloads[0].status).toBe('cancelled')
 
       await vi.advanceTimersByTimeAsync(60_000)
-      expect(taskService.getTask).toHaveBeenCalledTimes(1)
+      expect(
+        taskService.getTask,
+        'a settled cancellation is not polled again'
+      ).toHaveBeenCalledTimes(1)
     })
 
     it('settles a running download after repeated task lookup 404s', async () => {
@@ -961,7 +967,10 @@ describe('useAssetDownloadStore', () => {
       await store.cancelDownload('task-123')
       await vi.advanceTimersByTimeAsync(50_000)
 
-      expect(store.downloadList[0].status).toBe('cancellation_pending')
+      expect(
+        store.downloadList[0].status,
+        'the backend gets a bounded number of reconciliation chances'
+      ).toBe('cancellation_pending')
       expect(store.finishedDownloads).toHaveLength(0)
 
       await vi.advanceTimersByTimeAsync(10_000)
@@ -970,7 +979,10 @@ describe('useAssetDownloadStore', () => {
       expect(store.hasPendingCancellation).toBe(false)
 
       await vi.advanceTimersByTimeAsync(10_000)
-      expect(taskService.getTask).toHaveBeenCalledTimes(6)
+      expect(
+        taskService.getTask,
+        'cancellation_unconfirmed stops polling'
+      ).toHaveBeenCalledTimes(6)
     })
 
     it('does not consume the cancellation bound on transient lookup failures', async () => {

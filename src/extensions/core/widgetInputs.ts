@@ -613,7 +613,7 @@ export const widgetInputsExtension: ComfyExtension = {
 
     nodeType.prototype.onConfigure = useChainCallback(
       nodeType.prototype.onConfigure,
-      function (this: LGraphNode) {
+      function restoreWidgetConfigGettersAfterPaste(this: LGraphNode) {
         if (!useApp().configuringGraph) {
           for (const input of this.inputs) {
             if (input.widget && !input.widget[GET_CONFIG]) {

@@ -539,7 +539,7 @@ describe('scanAllMediaCandidates', () => {
       1,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      2
+      LGraphEventMode.NEVER
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(0)
@@ -550,7 +550,7 @@ describe('scanAllMediaCandidates', () => {
       2,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      4
+      LGraphEventMode.BYPASS
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(0)
@@ -561,7 +561,7 @@ describe('scanAllMediaCandidates', () => {
       3,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      0
+      LGraphEventMode.ALWAYS
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(1)

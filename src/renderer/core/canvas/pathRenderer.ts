@@ -442,11 +442,16 @@ export class CanvasPathRenderer {
   ): void {
     if (!context.style.showArrows) return
 
-    const positions = [0.25, 0.75]
+    const arrowPositionsAlongPath = [0.25, 0.75]
+    const angleLookaheadAlongPath = 0.01
 
-    for (const t of positions) {
+    for (const t of arrowPositionsAlongPath) {
       const posA = this.computeConnectionPoint(link, t, context)
-      const posB = this.computeConnectionPoint(link, t + 0.01, context)
+      const posB = this.computeConnectionPoint(
+        link,
+        t + angleLookaheadAlongPath,
+        context
+      )
 
       const angle = Math.atan2(posB.y - posA.y, posB.x - posA.x)
 

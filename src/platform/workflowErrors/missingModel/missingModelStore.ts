@@ -174,7 +174,9 @@ export const useMissingModelStore = defineStore('missingModel', () => {
       missingModelCandidates.value = null
   }
 
-  function removeMissingModelsByPrefix(prefix: string) {
+  function removeMissingModelsByPrefix(
+    containerExecIdWithTrailingColon: string
+  ) {
     if (!missingModelCandidates.value) return
     const removedNames = new Set<string>()
     const remaining: MissingModelCandidate[] = []
@@ -183,7 +185,7 @@ export const useMissingModelStore = defineStore('missingModel', () => {
         remaining.push(m)
         continue
       }
-      if (String(m.nodeId).startsWith(prefix)) {
+      if (String(m.nodeId).startsWith(containerExecIdWithTrailingColon)) {
         removedNames.add(m.name)
       } else {
         remaining.push(m)

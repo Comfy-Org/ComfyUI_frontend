@@ -250,6 +250,10 @@ interface HandleFileOptions extends GraphActivationOptions {
   altHeld?: boolean
 }
 
+function stripFileExtension(fileName: string): string {
+  return fileName.replace(/\.\w+$/, '')
+}
+
 function droppedFileKind(file: File): DroppedFileKind {
   if (hasImageType(file)) return 'image'
   if (hasVideoType(file)) return 'video'
@@ -1897,7 +1901,7 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean
   ) {
-    const fileName = file.name.replace(/\.\w+$/, '')
+    const fileName = stripFileExtension(file.name)
     const { workflow, prompt, parameters, templates } = workflowData ?? {}
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))

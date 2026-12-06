@@ -67,10 +67,10 @@ describe('template input download graph sync', () => {
     { name: 'the view disposed', replace: false },
     { name: 'a replacement sync took over', replace: true }
   ])('abandons a queued rerun once $name', async ({ replace }) => {
-    const first = deferred<void>()
+    const failingFirstRebind = deferred<void>()
     const refreshGraphBindings = vi
       .fn<(names: string[]) => Promise<void>>()
-      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(failingFirstRebind.promise)
       .mockResolvedValue(undefined)
     const referenced = new Set(['a.png'])
     const sync = startTemplateInputDownloadGraphSync({
@@ -91,10 +91,13 @@ describe('template input download graph sync', () => {
         })
       : (sync.dispose(), null)
 
-    first.reject(new Error('reload failed'))
+    failingFirstRebind.reject(new Error('reload failed'))
     await inFlight
 
-    expect(refreshGraphBindings).toHaveBeenCalledOnce()
+    expect(
+      refreshGraphBindings,
+      'a disposed or replaced sync leaves the queued rerun no graph to refresh'
+    ).toHaveBeenCalledOnce()
     replacement?.dispose()
     sync.dispose()
   })
@@ -118,7 +121,10 @@ describe('template input download graph sync', () => {
 
     await sync.syncCurrentGraph()
     await sync.syncCurrentGraph()
-    expect(refreshGraphBindings).toHaveBeenCalledTimes(2)
+    expect(
+      refreshGraphBindings,
+      'the input stays pending only until a rebind succeeds'
+    ).toHaveBeenCalledTimes(2)
     sync.dispose()
   })
 })

@@ -396,8 +396,9 @@ describe('useFirstRunEntry', () => {
     expect(mocks.beginTour).not.toHaveBeenCalled()
 
     mocks.isDesktopWidth = true
-    mocks.isNewUser =
+    const checkIsNewUserOnNextLaunch =
       !useSettingStore().settingValues['Comfy.TutorialCompleted']
+    mocks.isNewUser = checkIsNewUserOnNextLaunch
     sharedComposable.reset()
     const laptop = useFirstRunEntry()
     await laptop.handleStartupOutcome('url-intent')

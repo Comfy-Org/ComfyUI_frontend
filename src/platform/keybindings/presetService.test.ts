@@ -620,7 +620,7 @@ describe('useKeybindingPresetService', () => {
       expect(store.currentPresetName).toBe('default')
     })
 
-    it('switches to default target after unsaved changes dialog', async () => {
+    it('switches to default target after discarding in the unsaved changes dialog', async () => {
       store.currentPresetName = 'my-preset'
       store.savedPresetData = {
         name: 'my-preset',

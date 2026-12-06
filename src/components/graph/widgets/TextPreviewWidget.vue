@@ -43,7 +43,7 @@ const isParentNodeExecuting = computed(() => {
 const formattedText = computed(() => {
   const src = modelValue.value
   const tokens: { label: string; url: string }[] = []
-  const holed = src.replace(
+  const withPlaceholdersLinkifyIgnores = src.replace(
     /\[\[([^|\]]+)\|([^\]]+)\]\]/g,
     (_m, label, url) => {
       tokens.push({ label: String(label), url: String(url) })
@@ -51,7 +51,7 @@ const formattedText = computed(() => {
     }
   )
 
-  let html = nl2br(linkifyHtml(escapeHtml(holed)))
+  let html = nl2br(linkifyHtml(escapeHtml(withPlaceholdersLinkifyIgnores)))
 
   html = html.replace(/__LNK(\d+)__/g, (_m, i) => {
     const { label, url } = tokens[+i]

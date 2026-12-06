@@ -116,13 +116,21 @@ describe('ColorCustomizationSelector', () => {
     const { user } = renderComponent({}, { 'onUpdate:modelValue': onUpdate })
 
     const buttons = getToggleButtons()
-    await user.click(buttons[0])
-    expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
+    const blueButton = buttons[0]
+    const customButton = buttons[buttons.length - 1]
+    await user.click(blueButton)
+    expect(
+      onUpdate,
+      'custom starts selected, so Blue is picked first to give custom a color to inherit'
+    ).toHaveBeenCalledWith('#0d6efd')
 
     onUpdate.mockClear()
-    await user.click(buttons[buttons.length - 1])
+    await user.click(customButton)
 
-    expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
+    expect(
+      onUpdate,
+      'switching to custom emits the color it inherits from Blue'
+    ).toHaveBeenCalledWith('#0d6efd')
   })
 
   it('inherits color from previous selection when switching to custom', async () => {
@@ -130,15 +138,20 @@ describe('ColorCustomizationSelector', () => {
     const { user } = renderComponent({}, { 'onUpdate:modelValue': onUpdate })
 
     const buttons = getToggleButtons()
+    const blueButton = buttons[0]
+    const customButton = buttons[buttons.length - 1]
 
-    await user.click(buttons[0])
+    await user.click(blueButton)
     expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
 
     onUpdate.mockClear()
 
-    await user.click(buttons[buttons.length - 1])
+    await user.click(customButton)
 
-    expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
+    expect(
+      onUpdate,
+      'the custom color watcher emits the value inherited from Blue'
+    ).toHaveBeenCalledWith('#0d6efd')
   })
 
   it('handles null modelValue correctly', async () => {

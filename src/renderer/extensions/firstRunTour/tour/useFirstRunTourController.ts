@@ -27,7 +27,7 @@ import type { RunState } from './firstRunTourDefinition'
 const RUN_BUTTON_SELECTOR =
   '[data-testid="queue-button"], [data-testid="subscribe-to-run-button"]'
 
-const INTRO_PREVIEW_MS = 500
+const UNDIMMED_WORKFLOW_PREVIEW_MS = 500
 
 const OFFLINE_GRACE_MS = 20_000
 
@@ -292,7 +292,7 @@ function useFirstRunTourControllerInternal() {
       () => firstRunTourSteps(templateId, runState),
       tourContextHolds
     )
-    await delay(INTRO_PREVIEW_MS)
+    await delay(UNDIMMED_WORKFLOW_PREVIEW_MS)
     const contextStillHolds = (): boolean => canvasContextHolds.value
     const started =
       ownsTourStart(ownership) &&

@@ -38,8 +38,10 @@ const PERSONAL_WALLET_SESSION_PREFIX =
   'Payment Required: This session is set to bill your personal account,'
 const PERSONAL_WALLET_API_KEY_PREFIX =
   'Payment Required: This API key bills your personal account,'
+const QUEUED_TEAM_JOB_PRE_GPU_CREDITS_FAILURE =
+  'Payment Required: Please add credits to your workspace to continue.'
 const WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES = new Set([
-  'Payment Required: Please add credits to your workspace to continue.',
+  QUEUED_TEAM_JOB_PRE_GPU_CREDITS_FAILURE,
   'Insufficient credits to queue workflows'
 ])
 const SUBSCRIPTION_REQUIRED_MESSAGES = new Set([

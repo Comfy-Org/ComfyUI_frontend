@@ -697,10 +697,13 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       if (isStaleIdentity(generation)) return
 
       if (targetId === activeWorkspaceId.value) {
-        const fallback = workspaces.value.find((w) => w.id !== targetId)
+        const personalOrNextTeamWorkspace = workspaces.value.find(
+          (w) => w.id !== targetId
+        )
         prepareWorkflowWorkspaceTransition()
         workspaceAuthStore.clearWorkspaceContext()
-        if (fallback) setLastWorkspaceId(fallback.id)
+        if (personalOrNextTeamWorkspace)
+          setLastWorkspaceId(personalOrNextTeamWorkspace.id)
         else clearLastWorkspaceId()
         window.location.reload()
       } else {

@@ -36,6 +36,10 @@ export function useTransformSettling(
   }
 }
 
+function startsCanvasPan(e: PointerEvent): boolean {
+  return e.button === 0 || isMiddleButtonEvent(e)
+}
+
 function usePointerDrag(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   onDrag: () => void,
@@ -47,7 +51,7 @@ function usePointerDrag(
     target,
     'pointerdown',
     (e: PointerEvent) => {
-      if (e.button === 0 || isMiddleButtonEvent(e)) pointerCount.value++
+      if (startsCanvasPan(e)) pointerCount.value++
     },
     eventOptions
   )

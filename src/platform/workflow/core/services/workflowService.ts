@@ -955,7 +955,8 @@ export const useWorkflowService = () => {
         hint: options.hint,
         denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
       })
-      if (confirmed === null) return false
+      const cancelled = confirmed === null
+      if (cancelled) return false
 
       if (confirmed) {
         const saved = await saveWorkflow(workflow)
@@ -1391,7 +1392,8 @@ export const useWorkflowService = () => {
     const state = JSON.parse(JSON.stringify(workflow.activeState))
     if (state) state.id = generateUUID()
     const suffix = workflow.isPersisted ? ' (Copy)' : ''
-    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
+    const withoutCounterSuffix = workflow.filename.replace(/\s*\(\d+\)$/, '')
+    const filename = withoutCounterSuffix + suffix
     const duplicate = workflowStore.createNewTemporary(
       appendJsonExt(filename),
       state

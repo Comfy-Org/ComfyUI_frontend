@@ -38,10 +38,14 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
 
         if (node.data instanceof ComfyNodeDefImpl) {
           const nodeDef = node.data
-          const pos: Point = [...basePos]
-          pos[1] += LiteGraph.NODE_TITLE_HEIGHT
+          const posWithTitleCornerAtCursor: Point = [
+            basePos[0],
+            basePos[1] + LiteGraph.NODE_TITLE_HEIGHT
+          ]
           withNodeAddSource('sidebar_drag', () =>
-            litegraphService.addNodeOnGraph(nodeDef, { pos })
+            litegraphService.addNodeOnGraph(nodeDef, {
+              pos: posWithTitleCornerAtCursor
+            })
           )
         } else if (node.data instanceof ComfyModelDef) {
           const model = node.data

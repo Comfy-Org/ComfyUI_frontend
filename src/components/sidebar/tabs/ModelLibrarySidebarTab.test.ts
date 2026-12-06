@@ -62,6 +62,10 @@ const {
 
 vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 
+function collapseFolderThroughSharedExpandedKeys(key: string) {
+  delete getExpandedKeys()[key]
+}
+
 const mockModel = fromPartial<ComfyModelDef>({
   key: 'checkpoints/model.safetensors',
   file_name: 'model.safetensors',
@@ -556,9 +560,12 @@ describe('ModelLibrarySidebarTab', () => {
       await user.type(screen.getByRole('combobox'), 'model')
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
-      expect(getExpandedKeys()['root/checkpoints']).toBe(true)
+      expect(
+        getExpandedKeys()['root/checkpoints'],
+        "the query's initial result folders auto-expand"
+      ).toBe(true)
 
-      delete getExpandedKeys()['root/checkpoints']
+      collapseFolderThroughSharedExpandedKeys('root/checkpoints')
 
       Object.assign(useModelStore(), {
         models: [
@@ -588,7 +595,10 @@ describe('ModelLibrarySidebarTab', () => {
       await user.type(screen.getByRole('combobox'), 'zzz')
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
-      expect(getExpandedKeys()['root/checkpoints']).toBeUndefined()
+      expect(
+        getExpandedKeys()['root/checkpoints'],
+        'no folder auto-expands while the query matches nothing'
+      ).toBeUndefined()
 
       Object.assign(useModelStore(), {
         models: [

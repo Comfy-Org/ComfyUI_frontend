@@ -388,7 +388,10 @@ describe('useJobMenu', () => {
     await expect(cancelJob()).rejects.toThrow('Failed to cancel job')
 
     expect(api.cancelJob).toHaveBeenCalledWith('job-1')
-    expect(queueStoreMock.update).not.toHaveBeenCalled()
+    expect(
+      queueStoreMock.update,
+      'the queue is not refreshed when the cancel request itself fails'
+    ).not.toHaveBeenCalled()
   })
 
   it('copies error message from failed job entry', async () => {

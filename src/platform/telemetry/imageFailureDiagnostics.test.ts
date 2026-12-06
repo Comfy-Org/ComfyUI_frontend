@@ -87,7 +87,10 @@ describe('describeImageLoadFailure', () => {
 
     expect(fetch).toHaveBeenCalledTimes(20)
     expect(results.at(-1)?.probe_outcome).toBe('probe_capped')
-    expect(results.at(-1)?.source).toBe('node_image_preview')
+    expect(
+      results.at(-1)?.source,
+      'a capped probe must not silence the report'
+    ).toBe('node_image_preview')
   })
 
   it('does not probe cross-origin urls, which would report our own opacity', async () => {
@@ -154,7 +157,8 @@ describe('describeImageLoadFailure', () => {
   })
 
   it('emits the report rather than holding it for a probe while the page unloads', async () => {
-    vi.mocked(fetch).mockReturnValue(new Promise(() => {}))
+    const probeThatNeverSettles = new Promise<Response>(() => {})
+    vi.mocked(fetch).mockReturnValue(probeThatNeverSettles)
 
     const pending = describeImageLoadFailure(
       `${ORIGIN}/api/view?filename=a.png`
@@ -181,7 +185,10 @@ describe('describeImageLoadFailure', () => {
     addSpy.mockRestore()
 
     expect(signals).toHaveLength(3)
-    expect(signals.every((signal) => signal?.aborted)).toBe(true)
+    expect(
+      signals.every((signal) => signal?.aborted),
+      'every listener is torn down, so repeated failures cannot accumulate them'
+    ).toBe(true)
   })
 
   it('carries page age, the field that distinguishes auth expiry from a 404', async () => {

@@ -21,6 +21,17 @@ const CANVAS_BYTES = CANVAS_SIZE * CANVAS_SIZE * 4
 
 const canvasPixels = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>()
 
+function drawBinaryAlphaSourceOver(
+  sourcePixels: Uint8ClampedArray,
+  pixels: Uint8ClampedArray
+) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (sourcePixels[i + 3] === 255) {
+      pixels.set(sourcePixels.subarray(i, i + 4), i)
+    }
+  }
+}
+
 function createMockCtx(
   canvas: HTMLCanvasElement,
   pixels: Uint8ClampedArray
@@ -29,12 +40,7 @@ function createMockCtx(
     canvas,
     drawImage: vi.fn((source: CanvasImageSource) => {
       const sourcePixels = canvasPixels.get(source as HTMLCanvasElement)
-      if (!sourcePixels) return
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (sourcePixels[i + 3] === 255) {
-          pixels.set(sourcePixels.subarray(i, i + 4), i)
-        }
-      }
+      if (sourcePixels) drawBinaryAlphaSourceOver(sourcePixels, pixels)
     }),
     getImageData: vi.fn(() => ({
       data: new Uint8ClampedArray(pixels),

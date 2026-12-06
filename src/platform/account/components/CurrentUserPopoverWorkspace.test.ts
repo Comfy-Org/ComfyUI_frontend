@@ -859,7 +859,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows local Plan and Credits with subscription management permission', () => {
+  it('shows local Plan and Credits once its only gating permission is granted', () => {
     state.isCloud = false
     state.canManageSubscription = true
 
@@ -868,7 +868,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.getByTestId('plans-credits-menu-item')).toBeInTheDocument()
   })
 
-  it('hides local Plan and Credits on Cloud', () => {
+  it('hides local Plan and Credits on Cloud even with the gating permission', () => {
     state.canManageSubscription = true
 
     renderComponent()

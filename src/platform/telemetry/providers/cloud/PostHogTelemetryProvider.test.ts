@@ -309,7 +309,10 @@ describe('PostHogTelemetryProvider', () => {
         .calls[0][0]
       onResolved({ id: 'user-123' })
 
-      expect(tierPropertySets()).toHaveLength(0)
+      expect(
+        tierPropertySets(),
+        'an unresolved (null) tier sets no property'
+      ).toHaveLength(0)
 
       hoisted.refs.tier.value = 'PRO'
       await nextTick()
@@ -1105,7 +1108,10 @@ describe('PostHogTelemetryProvider', () => {
       hoisted.agentPanelOpen = false
       provider.trackWorkflowExecution()
 
-      expect(hoisted.mockCapture).toHaveBeenLastCalledWith(
+      expect(
+        hoisted.mockCapture,
+        'a second execution samples the panel again instead of reusing the first answer'
+      ).toHaveBeenLastCalledWith(
         TelemetryEvents.EXECUTION_START,
         expect.objectContaining({ agent_panel_open: false })
       )
@@ -2416,7 +2422,10 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.properties).not.toHaveProperty('$email')
       expect(result.properties).toHaveProperty('method', 'google')
 
-      expect(result.$set).not.toHaveProperty('email')
+      expect(
+        result.$set,
+        'posthog.identify(id, { email }) lands in $set, not in properties'
+      ).not.toHaveProperty('email')
       expect(result.$set).not.toHaveProperty('user_email')
       expect(result.$set).not.toHaveProperty('$email')
       expect(result.$set).toHaveProperty('name', 'keep me')
