@@ -382,6 +382,12 @@ function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   }
 }
 
+function copyHeaders(headers: HeadersInit | undefined): HeadersInit {
+  if (Array.isArray(headers)) return [...headers]
+  if (headers instanceof Headers) return new Headers(headers)
+  return { ...headers }
+}
+
 /** EventTarget typing has no generic capability. */
 export interface ComfyApi extends EventTarget {
   addEventListener<TEvent extends keyof ApiEvents>(
@@ -465,6 +471,7 @@ export interface ComfyApiPorts {
     featureName: string & { readonly valueType?: T }
   ) => T | undefined
   readonly onFreeMemory: (result: FreeMemoryResult) => void
+  readonly projectId?: () => string | undefined
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -749,7 +756,8 @@ export class ComfyApi extends EventTarget {
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
-    const headers: HeadersInit = requestOptions.headers ?? {}
+    const headers = copyHeaders(requestOptions.headers)
+    const projectId = this.ports.isCloud ? this.ports.projectId?.() : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -777,6 +785,7 @@ export class ComfyApi extends EventTarget {
     }
 
     addHeaderEntry(headers, 'Comfy-User', this.user)
+    if (projectId) addHeaderEntry(headers, 'X-Comfy-Project-ID', projectId)
 
     const timeout =
       timeoutMs === null
