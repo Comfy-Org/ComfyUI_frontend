@@ -55,7 +55,8 @@ const agentAriaLabels = {
   agentWorking: enMessages.g.agentWorking,
   agentWorkingAndWorkflowRunning: enMessages.g.agentWorkingAndWorkflowRunning,
   agentFinishedUnseen: enMessages.g.agentFinishedUnseen,
-  agentNeedsApproval: enMessages.g.agentNeedsApproval
+  agentNeedsApproval: enMessages.g.agentNeedsApproval,
+  agentEditNotSent: enMessages.g.agentEditNotSent
 }
 
 const popoverStatusLabels = enMessages.sideToolbar.workflowTab.status
@@ -489,6 +490,30 @@ describe('WorkflowTab - unified left status slot', () => {
     expect(
       screen.getByRole('img', { name: statusAriaLabels.failed })
     ).toHaveAttribute('data-status', 'failed')
+  })
+
+  it('marks a tab whose hand edit has not reached the agent, below an approval ask and ahead of busy', async () => {
+    renderTab()
+    const activity = useWorkflowTabActivityStore()
+    activity.setAgentTurnTabs([{ path, awaitingApproval: false }])
+    activity.setWaitingEditPaths([path])
+    await nextTick()
+
+    expect(screen.getAllByTestId('workflow-tab-status')).toHaveLength(1)
+    expect(
+      screen.getByRole('img', { name: agentAriaLabels.agentEditNotSent })
+    ).toHaveAttribute('data-status', 'waiting')
+
+    activity.setAgentTurnTabs([{ path, awaitingApproval: true }])
+    await nextTick()
+    expect(
+      screen.getByRole('img', { name: agentAriaLabels.agentNeedsApproval })
+    ).toBeInTheDocument()
+
+    activity.setAgentTurnTabs([])
+    activity.setWaitingEditPaths([])
+    await nextTick()
+    expect(screen.queryByTestId('workflow-tab-status')).toBeNull()
   })
 
   it('shows unseen blue dot ahead of completed green check, and clears when seen', async () => {

@@ -376,6 +376,22 @@ describe('DatadogRumTelemetryProvider', () => {
     )
   })
 
+  it('records reply media load failures as a custom action', () => {
+    const metadata = {
+      media_kind: 'video',
+      url_type: 'api_view',
+      resource_kind: 'temp',
+      environment: 'cloud',
+      status: 404
+    } as const
+    new DatadogRumTelemetryProvider().trackAgentReplyMediaLoadFailed(metadata)
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
+    )
+  })
+
   it('records image load failures by source', () => {
     new DatadogRumTelemetryProvider().trackImageLoadFailed({
       source: 'node_image_preview'
