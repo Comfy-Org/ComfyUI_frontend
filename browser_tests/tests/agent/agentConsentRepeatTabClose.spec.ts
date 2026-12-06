@@ -5,7 +5,7 @@ import {
   repeatTabCloseTest as test,
   shownTriggers,
   startTeamOfferAfterPersonalClose
-} from '@e2e/fixtures/helpers/AgentConsentRepeatTabClose'
+} from '@e2e/fixtures/agentConsentRepeatTabCloseFixture'
 
 test.describe(
   'Startup card after repeated closes in another tab',

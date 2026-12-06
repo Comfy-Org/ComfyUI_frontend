@@ -24,7 +24,16 @@ test.describe(
         })
         accountSwitch.holdWorkspaceList()
         await accountSwitch.signInInAnotherTab('A')
-        await expect.poll(() => accountSwitch.sessionReads).toContain('A')
+        await comfyPage.currentUserPopover.open()
+        await expect(
+          comfyPage.currentUserPopover.root.getByText(
+            'account-a@test.comfy.org',
+            {
+              exact: true
+            }
+          )
+        ).toBeVisible()
+        await comfyPage.currentUserPopover.close()
         await expect
           .poll(() => accountSwitch.heldWorkspaceListReads)
           .toContain('A')
@@ -36,7 +45,16 @@ test.describe(
 
       await test.step('Another tab signs in account B, replacing account A', async () => {
         await accountSwitch.signInInAnotherTab('B')
-        await expect.poll(() => accountSwitch.sessionReads).toContain('B')
+        await comfyPage.currentUserPopover.open()
+        await expect(
+          comfyPage.currentUserPopover.root.getByText(
+            'account-b@test.comfy.org',
+            {
+              exact: true
+            }
+          )
+        ).toBeVisible()
+        await comfyPage.currentUserPopover.close()
         await comfyPage.featureFlags.setServerFlags({
           agent: { state: 'ready' }
         })
