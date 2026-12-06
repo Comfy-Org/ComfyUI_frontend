@@ -247,6 +247,13 @@ function dynamicComboWidget(
     node.widgets.splice(insertionPoint, 0, ...addedWidgets)
     syncNodeWidgetOrder(node)
     placeAddedInputs(startingInputLength, addedWidgets.length > 0)
+    if (useApp().configuringGraph) {
+      growAutogrowGroupsToCover(
+        node,
+        removedInputs.filter((input) => inputLinks.has(input)),
+        inputLinks
+      )
+    }
     carryLinks(node, removedInputs, inputLinks)
 
     const result = commitMutatedInputs(node, previous, inputLinks)
@@ -521,17 +528,15 @@ function autogrowOrdinalToName(
   return { name: `${groupName}.${baseName}`, display_name: baseName }
 }
 
-function addAutogrowGroup(
+function insertAutogrowGroup(
   ordinal: number,
   groupName: string,
-  node: AutogrowNode
-) {
+  node: AutogrowNode,
+  inputLinks: Map<INodeInputSlot, LLink>
+): boolean {
   const { addNodeInput } = useLitegraphServiceAccess()
   const { max, min, inputSpecs } = node.comfyDynamic.autogrow[groupName]
-  if (ordinal >= max || isAutogrowGroupConnected(node, groupName)) return
-
-  const previous = captureInputLayout(node)
-  const inputLinks = new Map(previous.links)
+  if (ordinal >= max || isAutogrowGroupConnected(node, groupName)) return false
   const namedSpecs = inputSpecs.map((input) => ({
     ...input,
     isOptional: ordinal >= min || input.isOptional,
@@ -573,9 +578,59 @@ function addAutogrowGroup(
         ? existingIndex
         : node.inputs.length
   node.inputs.splice(insertionIndex, 0, ...newInputs)
+  return true
+}
+
+function addAutogrowGroup(
+  ordinal: number,
+  groupName: string,
+  node: AutogrowNode
+) {
+  const previous = captureInputLayout(node)
+  const inputLinks = new Map(previous.links)
+  if (!insertAutogrowGroup(ordinal, groupName, node, inputLinks)) return
   const result = commitMutatedInputs(node, previous, inputLinks)
   if (!result.ok) return
   node.graph?.setDirtyCanvas(true, true)
+}
+
+function growAutogrowGroupsToCover(
+  node: LGraphNode,
+  inputs: readonly INodeInputSlot[],
+  inputLinks: Map<INodeInputSlot, LLink>
+) {
+  if (!hasAutogrowGroups(node)) return
+  const liveGroups = new Set(
+    Object.keys(node.comfyDynamic.autogrow).filter(
+      (groupName) => highestAutogrowOrdinal(node, groupName) !== -1
+    )
+  )
+  for (const { name } of inputs) {
+    const groupName = liveAutogrowGroupOf(node, name)
+    if (groupName === undefined || !liveGroups.has(groupName)) continue
+    const ordinal = resolveAutogrowOrdinal(name, groupName, node)
+    if (ordinal === undefined) continue
+    const lastOrdinal = Math.min(
+      ordinal,
+      node.comfyDynamic.autogrow[groupName].max - 1
+    )
+    for (
+      let next = highestAutogrowOrdinal(node, groupName) + 1;
+      next <= lastOrdinal;
+      next++
+    )
+      insertAutogrowGroup(next, groupName, node, inputLinks)
+  }
+}
+
+function highestAutogrowOrdinal(node: AutogrowNode, groupName: string): number {
+  let highest = -1
+  for (const input of node.inputs) {
+    if (!input.name.startsWith(`${groupName}.`)) continue
+    const ordinal = resolveAutogrowOrdinal(input.name, groupName, node)
+    if (ordinal !== undefined && ordinal > highest) highest = ordinal
+  }
+  return highest
 }
 
 const ORDINAL_REGEX = /\d+$/
