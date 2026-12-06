@@ -35,7 +35,6 @@ type Account = 'boot' | SwitchedAccount
 
 interface AccountSwitch {
   readonly heldWorkspaceListReads: Account[]
-  readonly sessionReads: Account[]
   holdWorkspaceList: () => void
   releaseWorkspaceList: () => void
   signInInAnotherTab: (next: SwitchedAccount) => Promise<void>
@@ -61,10 +60,8 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         }
         await route.fallback()
       })
-      const sessionReads: Account[] = []
       await page.route('**/api/auth/session', async (route) => {
         if (route.request().method() !== 'GET') return route.fallback()
-        sessionReads.push(account)
         if (account === 'boot') return route.fallback()
         await route.fulfill(
           jsonRoute({
@@ -153,7 +150,6 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
       })
       await use({
         heldWorkspaceListReads,
-        sessionReads,
         holdWorkspaceList: () => {
           holding = true
         },
