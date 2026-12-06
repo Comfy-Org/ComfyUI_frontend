@@ -71,6 +71,12 @@ export interface SlotTypeDefaultNodeOpts {
 type SlotTypeDefaultNode = string | SlotTypeDefaultNodeOpts
 type SlotTypeDefault = SlotTypeDefaultNode | SlotTypeDefaultNode[]
 
+const LINE_COMMENTS = /\/\/.*$/gm
+const WHITESPACE = /\s+/g
+const BLOCK_COMMENTS = /\/\*[^*/]*\*\//g
+const UP_TO_PARAMETER_LIST = /^[^(]*\(/
+const DEFAULT_VALUES = /=[^,]+/g
+
 export class LiteGraphGlobal {
   SlotShape = SlotShape
   SlotDirection = SlotDirection
@@ -652,12 +658,12 @@ export class LiteGraphGlobal {
 
   getParameterNames(func: (...args: unknown[]) => unknown): string[] {
     return String(func)
-      .replaceAll(/\/\/.*$/gm, '')
-      .replaceAll(/\s+/g, '')
-      .replaceAll(/\/\*[^*/]*\*\//g, '')
+      .replaceAll(LINE_COMMENTS, '')
+      .replaceAll(WHITESPACE, '')
+      .replaceAll(BLOCK_COMMENTS, '')
       .split('){', 1)[0]
-      .replace(/^[^(]*\(/, '')
-      .replaceAll(/=[^,]+/g, '')
+      .replace(UP_TO_PARAMETER_LIST, '')
+      .replaceAll(DEFAULT_VALUES, '')
       .split(',')
       .filter(Boolean)
   }

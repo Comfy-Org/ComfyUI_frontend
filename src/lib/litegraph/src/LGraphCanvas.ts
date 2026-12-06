@@ -400,6 +400,8 @@ function reportKeyboardCallbackFailure(
   })
 }
 
+const LINK_TOOLTIP_MAX_CHARS = 30
+
 const temp = new Rectangle()
 const temp_vec2: Point = [0, 0]
 const tmp_area = new Rectangle()
@@ -804,10 +806,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     const baseFontSize = LiteGraph.NODE_TEXT_SIZE
-    const dprAdjustment = Math.sqrt(this.dpr)
+    const sublinearDprReadabilityGain = Math.sqrt(this.dpr)
 
     this._lowQualityZoomThreshold =
-      this._min_font_size_for_lod / (baseFontSize * dprAdjustment)
+      this._min_font_size_for_lod / (baseFontSize * sublinearDprReadabilityGain)
 
     this._isLowQuality = this.ds.scale < this._lowQualityZoomThreshold
   }
@@ -1250,7 +1252,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     // @deprecated
     this.linkConnector.events.addEventListener('reset', () => {
       setIoInputDragType(undefined)
-      if (this.state.ghostNodeId == null) {
+      const ghostPlacementOwnsAutoPan = this.state.ghostNodeId != null
+      if (!ghostPlacementOwnsAutoPan) {
         this._autoPan?.stop()
         this._autoPan = null
       }
@@ -5373,7 +5376,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     else if (data.toToolTip) text = data.toToolTip()
     else text = `[${data.constructor.name}]`
 
-    text = text.substring(0, 30)
+    text = text.substring(0, LINK_TOOLTIP_MAX_CHARS)
 
     ctx.font = '14px Courier New'
     const w = cachedMeasureText(ctx, text) + 20

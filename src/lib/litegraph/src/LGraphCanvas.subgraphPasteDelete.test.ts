@@ -70,7 +70,7 @@ interface Fixture {
   copy: SubgraphNode
   upstream: LGraphNode
   downstream: LGraphNode
-  reroute: Reroute
+  sharedInboundReroute: Reroute
   originalDefId: string
   copyDefId: string
   originalInLinkId: LinkId
@@ -130,7 +130,7 @@ function buildFixture(): Fixture {
     copy,
     upstream,
     downstream,
-    reroute,
+    sharedInboundReroute: reroute,
     originalDefId: subgraph.id,
     copyDefId: copy.type,
     originalInLinkId: inbound.id,
@@ -188,17 +188,17 @@ describe('subgraph copy/paste then delete in both orders', () => {
     expect(promotedSeed(f.copy)).toBe(ORIGINAL_SEED)
     expect(f.copy.inputs[1].widgetId).not.toBe(f.original.inputs[1].widgetId)
 
-    expect([...f.reroute.linkIds]).toStrictEqual([
+    expect([...f.sharedInboundReroute.linkIds]).toStrictEqual([
       f.originalInLinkId,
       f.copyInLinkId
     ])
     expect(
       LLink.getReroutes(f.rootGraph, f.rootGraph.getLink(f.copyInLinkId)!)
-    ).toStrictEqual([f.reroute])
+    ).toStrictEqual([f.sharedInboundReroute])
 
     expect(f.copy.outputs[0].links ?? []).toHaveLength(0)
 
-    expect([...f.reroute.floatingLinkIds]).toStrictEqual([])
+    expect([...f.sharedInboundReroute.floatingLinkIds]).toStrictEqual([])
     expect(f.rootGraph.floatingLinks.size).toBe(0)
   })
 
@@ -218,15 +218,15 @@ describe('subgraph copy/paste then delete in both orders', () => {
 
     expect(promotedSeed(f.copy)).toBe(COPY_SEED)
 
-    expect([...f.reroute.linkIds]).toStrictEqual([f.copyInLinkId])
+    expect([...f.sharedInboundReroute.linkIds]).toStrictEqual([f.copyInLinkId])
     const copyInLink = f.rootGraph.getLink(f.copyInLinkId)
     expect(copyInLink).toMatchObject({
       origin_id: f.upstream.id,
       target_id: f.copy.id,
-      parentId: f.reroute.id
+      parentId: f.sharedInboundReroute.id
     })
     expect(LLink.getReroutes(f.rootGraph, copyInLink!)).toStrictEqual([
-      f.reroute
+      f.sharedInboundReroute
     ])
     expect(f.upstream.outputs[0].links).toStrictEqual([f.copyInLinkId])
 
@@ -253,15 +253,17 @@ describe('subgraph copy/paste then delete in both orders', () => {
 
     expect(promotedSeed(f.original)).toBe(ORIGINAL_SEED)
 
-    expect([...f.reroute.linkIds]).toStrictEqual([f.originalInLinkId])
+    expect([...f.sharedInboundReroute.linkIds]).toStrictEqual([
+      f.originalInLinkId
+    ])
     const originalInLink = f.rootGraph.getLink(f.originalInLinkId)
     expect(originalInLink).toMatchObject({
       origin_id: f.upstream.id,
       target_id: f.original.id,
-      parentId: f.reroute.id
+      parentId: f.sharedInboundReroute.id
     })
     expect(LLink.getReroutes(f.rootGraph, originalInLink!)).toStrictEqual([
-      f.reroute
+      f.sharedInboundReroute
     ])
     expect(f.upstream.outputs[0].links).toStrictEqual([f.originalInLinkId])
 

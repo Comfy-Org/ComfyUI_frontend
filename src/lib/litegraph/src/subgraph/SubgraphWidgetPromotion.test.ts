@@ -1869,7 +1869,10 @@ describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
 
     textNode.disconnectInput(0, true)
 
-    expect(hostNode.widgets).toHaveLength(4)
+    expect(
+      hostNode.widgets,
+      'a rewire removes the old link before the new one lands, as dragging a new source onto the socket does; no promoted widget may disappear in between'
+    ).toHaveLength(4)
 
     slots[0].connect(replacementTextNode.inputs[0], replacementTextNode)
     await Promise.resolve()

@@ -189,13 +189,14 @@ describe('LGraphGroup', () => {
     })
 
     test('leaves the title text unchanged for a moderately dark, non-black background', () => {
+      const purplePresetGroupColor = '#a1309b'
       const group = new LGraphGroup('Group')
-      group.color = '#a1309b'
+      group.color = purplePresetGroupColor
       const ctx = createMockContext()
 
       group.draw(graphCanvas, ctx)
 
-      expect(ctx.fillStyle).toBe('#a1309b')
+      expect(ctx.fillStyle).toBe(purplePresetGroupColor)
     })
 
     test('does not recompute the title text color when the background is unchanged', () => {

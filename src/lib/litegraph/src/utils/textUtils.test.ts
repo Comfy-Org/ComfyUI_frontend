@@ -59,8 +59,14 @@ describe('truncateText', () => {
     expect(result).toBe(`${'A'.repeat(17)}...`)
 
     const callCount = (ctx.measureText as Mock).mock.calls.length
-    expect(callCount).toBeLessThan(20)
-    expect(callCount).toBeGreaterThan(5)
+    expect(
+      callCount,
+      'binary search measures about log2(100) prefixes plus the full text and the ellipsis'
+    ).toBeLessThan(20)
+    expect(
+      callCount,
+      'binary search still measures the full text, the ellipsis and several prefixes'
+    ).toBeGreaterThan(5)
   })
 
   it('should handle unicode characters correctly', () => {

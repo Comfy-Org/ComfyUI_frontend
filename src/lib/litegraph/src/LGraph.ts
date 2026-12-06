@@ -2383,11 +2383,9 @@ export class LGraph
         continue
       }
       transferLinkPresentation(scope, newLink, created.id)
-      const linkIds = linkIdMap.get(newLink.id) ?? []
-      linkIds.push(created.id)
-      if (!linkIdMap.has(newLink.id)) {
-        linkIdMap.set(newLink.id, linkIds)
-      }
+      const linkIds = linkIdMap.get(newLink.id)
+      if (linkIds) linkIds.push(created.id)
+      else linkIdMap.set(newLink.id, [created.id])
       newLink.id = created.id
     }
     const rerouteIdMap = new Map<RerouteId, RerouteId>()

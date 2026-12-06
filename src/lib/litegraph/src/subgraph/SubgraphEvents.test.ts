@@ -132,7 +132,7 @@ describe('SubgraphEvents - Event Payload Verification', () => {
   )
 
   subgraphTest(
-    'dispatches renaming-output with correct payload',
+    'dispatches renaming-output with correct payload while the output still has its old name',
     ({ eventCapture }) => {
       const { subgraph, capture } = eventCapture
 

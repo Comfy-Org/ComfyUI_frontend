@@ -137,7 +137,10 @@ describe('LGraph.configure remint link remap', () => {
     graph.configure(mergePayload(), true)
 
     const newcomer = getNodeByTitle(graph, 'newcomer')
-    expect(newcomer.id).not.toBe(toNodeId(1))
+    expect(
+      newcomer.id,
+      'the payload node 1 collides with the existing node 1 and is reminted'
+    ).not.toBe(toNodeId(1))
 
     const origin = graph.links.get(toLinkId(200))
     expect(origin?.origin_id).toBe(newcomer.id)

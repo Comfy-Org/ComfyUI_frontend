@@ -221,7 +221,10 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     expect(new Set(allIds).size).toBe(allIds.length)
 
     const rootIds = graph.nodes.map((node) => Number(node.id))
-    expect(rootIds).toEqual(expect.arrayContaining(COLLIDING_NODE_IDS))
+    expect(
+      rootIds,
+      'root keeps the ids it declared; only the definitions are reminted'
+    ).toEqual(expect.arrayContaining(COLLIDING_NODE_IDS))
 
     for (const definitionId of [DEF_A, DEF_B, DEF_C]) {
       const definitionIds = graph.subgraphs
@@ -291,7 +294,10 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       const [linkId] = [...scope.links.keys()]
       const [rerouteId] = [...scope.reroutes.keys()]
       const reroute = scope.reroutes.get(rerouteId)!
-      expect([...reroute.linkIds]).toEqual([linkId])
+      expect(
+        [...reroute.linkIds],
+        "reroute stays attached to its own scope's link instead of being dropped as broken"
+      ).toEqual([linkId])
     }
   })
 

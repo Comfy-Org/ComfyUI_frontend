@@ -75,7 +75,7 @@ describe('legacy slot link compatibility', () => {
     expect(source.isOutputConnected(0)).toBe(false)
   })
 
-  it('disconnects everything when the view is truncated by length', () => {
+  it('disconnects everything when the view is truncated by a length write, which bypasses the array-method traps', () => {
     const { source, targets } = fanOut(2)
     const view = source.outputs[0].links!
 

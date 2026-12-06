@@ -4,15 +4,25 @@ import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { test } from './__fixtures__/testExtensions'
 
+const TITLE_HEIGHT = 20
+const NODE_LEFT = 100
+const NODE_Y = 100
+const NODE_WIDTH = 200
+const NODE_HEIGHT = 150
+const NODE_RIGHT = NODE_LEFT + NODE_WIDTH
+const TITLE_BAR_TOP = NODE_Y - TITLE_HEIGHT
+const NODE_BOTTOM = NODE_Y + NODE_HEIGHT
+const CORNER = LGraphNode.resizeHandleSize
+
 describe('LGraphNode resize functionality', () => {
   let node: LGraphNode
 
   beforeEach(() => {
-    LiteGraph.NODE_TITLE_HEIGHT = 20
+    LiteGraph.NODE_TITLE_HEIGHT = TITLE_HEIGHT
 
     node = new LGraphNode('Test Node')
-    node.pos = [100, 100]
-    node.size = [200, 150]
+    node.pos = [NODE_LEFT, NODE_Y]
+    node.size = [NODE_WIDTH, NODE_HEIGHT]
 
     const mockCtx = {} as CanvasRenderingContext2D
 
@@ -22,21 +32,40 @@ describe('LGraphNode resize functionality', () => {
   describe('findResizeDirection', () => {
     describe('corners', () => {
       test('should detect NW (top-left) corner', () => {
-        expect(node.findResizeDirection(100, 80)).toBe('NW')
-        expect(node.findResizeDirection(110, 90)).toBe('NW')
-        expect(node.findResizeDirection(114, 94)).toBe('NW')
+        expect(node.findResizeDirection(NODE_LEFT, TITLE_BAR_TOP)).toBe('NW')
+        expect(
+          node.findResizeDirection(NODE_LEFT + 10, TITLE_BAR_TOP + 10)
+        ).toBe('NW')
+        expect(
+          node.findResizeDirection(
+            NODE_LEFT + CORNER - 1,
+            TITLE_BAR_TOP + CORNER - 1
+          )
+        ).toBe('NW')
       })
 
       test('should detect NE (top-right) corner', () => {
-        expect(node.findResizeDirection(285, 80)).toBe('NE')
-        expect(node.findResizeDirection(290, 90)).toBe('NE')
-        expect(node.findResizeDirection(299, 94)).toBe('NE')
+        expect(
+          node.findResizeDirection(NODE_RIGHT - CORNER, TITLE_BAR_TOP)
+        ).toBe('NE')
+        expect(
+          node.findResizeDirection(NODE_RIGHT - 10, TITLE_BAR_TOP + 10)
+        ).toBe('NE')
+        expect(
+          node.findResizeDirection(NODE_RIGHT - 1, TITLE_BAR_TOP + CORNER - 1)
+        ).toBe('NE')
       })
 
       test('should detect SW (bottom-left) corner', () => {
-        expect(node.findResizeDirection(100, 235)).toBe('SW')
-        expect(node.findResizeDirection(110, 240)).toBe('SW')
-        expect(node.findResizeDirection(114, 249)).toBe('SW')
+        expect(node.findResizeDirection(NODE_LEFT, NODE_BOTTOM - CORNER)).toBe(
+          'SW'
+        )
+        expect(node.findResizeDirection(NODE_LEFT + 10, NODE_BOTTOM - 10)).toBe(
+          'SW'
+        )
+        expect(
+          node.findResizeDirection(NODE_LEFT + CORNER - 1, NODE_BOTTOM - 1)
+        ).toBe('SW')
       })
 
       test('should detect SE (bottom-right) corner', () => {
@@ -62,7 +91,13 @@ describe('LGraphNode resize functionality', () => {
       })
 
       test('should return undefined when inside node but not on resize areas', () => {
-        expect(node.findResizeDirection(200, 165)).toBeUndefined()
+        expect(
+          node.findResizeDirection(
+            (NODE_LEFT + NODE_RIGHT) / 2,
+            (TITLE_BAR_TOP + NODE_BOTTOM) / 2
+          ),
+          'centre of the node including its title bar'
+        ).toBeUndefined()
         expect(node.findResizeDirection(106, 150)).toBeUndefined()
         expect(node.findResizeDirection(294, 150)).toBeUndefined()
         expect(node.findResizeDirection(150, 86)).toBeUndefined()
