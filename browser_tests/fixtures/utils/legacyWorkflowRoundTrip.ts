@@ -85,6 +85,12 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
     nodes: workflow.nodes.map((node) => ({
       id: node.id,
       type: node.type,
+      title: node.title,
+      color: node.color,
+      bgcolor: node.bgcolor,
+      boxcolor: node.boxcolor,
+      shape: node.shape,
+      showAdvanced: node.showAdvanced,
       pos: node.pos,
       size: node.size,
       order: node.order,
