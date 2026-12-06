@@ -8,11 +8,13 @@ import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
+  AgentChatOpenFailureReason,
   AgentErrorClass,
   AgentErrorMetadata,
   AgentRunApprovalRecoveryOutcome,
@@ -268,6 +270,8 @@ const MAX_HYDRATION_MAILBOXES = 32
 const TURN_RECOVERY_DEADLINE_MS = 60_000
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
+const LOCAL_SEND_RECONNECT_DEADLINE_MS = 60_000
+
 type RecoveryCause = 'reconnect' | 'hydrate'
 
 type PendingAsk = NonNullable<AgentMessages[number]['pending_ask']>
@@ -437,12 +441,16 @@ export function trackAgentError(
      */
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
+    chatOpenFailureReason?: AgentChatOpenFailureReason
   } = {}
 ): void {
   useTelemetry()?.trackAgentError({
     ...overrides.diagnostics,
     ...(overrides.syncErrorCode !== undefined && {
       sync_error_code: overrides.syncErrorCode
+    }),
+    ...(overrides.chatOpenFailureReason !== undefined && {
+      chat_open_failure_reason: overrides.chatOpenFailureReason
     }),
     error_class: errorClass,
     failure_stage: stage,
@@ -794,6 +802,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let stopDeferredApprovalWatch: (() => void) | null = null
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
+  const reconnectWaiters = new Set<(back: boolean) => void>()
+  const restartSendControllers = new Set<AbortController>()
   let receivedStatusSnapshot = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
@@ -1891,6 +1901,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function stop(): void {
     stopped = true
+    settleReconnectWaiters(false)
+    for (const controller of restartSendControllers) controller.abort()
     if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
@@ -1915,20 +1927,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
       advanceLoadGeneration()
       turnStartedAt.clear()
       skillTurnUsage.clear()
-      conversationStore.abortActiveTurn()
-      conversationStore.dropBackgroundTurns()
+      conversationStore.abortActiveTurn('panel-teardown')
+      conversationStore.dropBackgroundTurns('panel-teardown')
     })
   }
 
-  async function prepareWorkflow(clientMessageId?: string): Promise<boolean> {
-    if (!workflow?.prepare) return false
+  async function prepareWorkflow(
+    clientMessageId?: string
+  ): Promise<'settled' | 'timed-out'> {
+    if (!workflow?.prepare) return 'settled'
     return await Promise.race([
-      workflow
-        .prepare(clientMessageId)
-        .then((complete) => complete === true)
-        .catch(() => false),
-      new Promise<false>((resolve) =>
-        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      workflow.prepare(clientMessageId).then(
+        () => 'settled' as const,
+        () => 'settled' as const
+      ),
+      new Promise<'timed-out'>((resolve) =>
+        setTimeout(() => resolve('timed-out'), PREPARE_TIMEOUT_MS)
       )
     ])
   }
@@ -3097,7 +3111,27 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return currentWorkspaceId() !== workspaceIdAtSend
   }
 
-  async function postTurnWithModelFallback(params: {
+  function settleReconnectWaiters(back: boolean): void {
+    for (const settle of reconnectWaiters) settle(back)
+  }
+
+  function waitForLocalAgentReturn(signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted) return Promise.resolve(false)
+    return new Promise((resolve) => {
+      const cancel = () => settle(false)
+      const settle = (back: boolean) => {
+        reconnectWaiters.delete(settle)
+        signal.removeEventListener('abort', cancel)
+        clearTimeout(timer)
+        resolve(back)
+      }
+      const timer = setTimeout(cancel, LOCAL_SEND_RECONNECT_DEADLINE_MS)
+      signal.addEventListener('abort', cancel, { once: true })
+      reconnectWaiters.add(settle)
+    })
+  }
+
+  type PreparedSend = {
     sendId: string
     origin: PendingSendOrigin
     threadAtSend: string
@@ -3105,7 +3139,75 @@ export function useAgentSession(deps: AgentSessionDeps) {
     postedWorkflowId: string | undefined
     workspaceIdAtSend: string | null
     modelSelectionAtSend: AgentModelSelection | undefined
-  }): Promise<{ ack: AgentTurnReceipt; postedInput: PostMessageInput } | null> {
+  }
+  type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
+
+  function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
+    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+      ? postLocalTurnAfterReconnect(params)
+      : dispatchPreparedTurn(params)
+  }
+
+  function dispatchPreparedTurn(
+    params: PreparedSend
+  ): Promise<PostedTurn | null> {
+    conversationStore.capturePendingSendCanvasBaseline(params.sendId)
+    onTurnDispatched?.(
+      params.input.clientMessageId,
+      params.postedWorkflowId ?? null
+    )
+    return postTurnWithModelFallback(params)
+  }
+
+  async function postLocalTurnAfterReconnect(
+    params: PreparedSend
+  ): Promise<PostedTurn | null> {
+    const { sendId, origin, workspaceIdAtSend } = params
+    const controller = new AbortController()
+    const cancelled = () =>
+      stopped ||
+      conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
+      isDeletedThreadOrigin(origin) ||
+      currentWorkspaceId() !== workspaceIdAtSend
+    const stopWatching = watch(
+      cancelled,
+      (ended) => {
+        if (ended) controller.abort()
+      },
+      { flush: 'sync', immediate: true }
+    )
+    restartSendControllers.add(controller)
+    const deadlineAt = Date.now() + LOCAL_SEND_RECONNECT_DEADLINE_MS
+    try {
+      const reconnected = await waitForLocalAgentReturn(controller.signal)
+      if (controller.signal.aborted || cancelled()) {
+        conversationStore.takePendingSend(sendId)
+        return null
+      }
+      if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
+        reportError(new Error('Local Agent did not reconnect before sending'), {
+          surface: 'agent',
+          errorType: 'failure_sending_agent_turn_reconnect_timeout'
+        })
+        recordFailedPendingSend(sendId, origin, {
+          kind: 'network',
+          message: i18n.global.t('agent.sendFailedNetwork'),
+          retryable: true
+        })
+        return null
+      }
+      const inFlight = inFlightSends.get(sendId)
+      if (inFlight) inFlight.missedCause = null
+      return dispatchPreparedTurn(params)
+    } finally {
+      stopWatching()
+      restartSendControllers.delete(controller)
+    }
+  }
+
+  async function postTurnWithModelFallback(
+    params: PreparedSend
+  ): Promise<PostedTurn | null> {
     try {
       const ack = await postTurn(
         params.threadAtSend,
@@ -3191,7 +3293,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      await prepareWorkflow(clientMessageId)
+      const preparation = await prepareWorkflow(clientMessageId)
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext
@@ -3211,6 +3313,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       )
         return false
+      if (
+        isCloud &&
+        preparation === 'timed-out' &&
+        wfContext?.canMint === false &&
+        wfContext.id === undefined
+      ) {
+        trackSendRefused('target_unavailable', clientMessageId, origin)
+        recordFailedPendingSend(sendId, origin, {
+          kind: 'request',
+          message: i18n.global.t('agent.savedWorkflowNotReadyForSend')
+        })
+        return false
+      }
       sentContext = wfContext
       const input = buildPostInput(
         threadAtSend,
@@ -3227,15 +3342,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend,
         modelSelectionAtSend
       )
-      conversationStore.capturePendingSendCanvasBaseline(sendId)
-      const postedWorkflowId = wfContext?.id
-      onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
-      const posted = await postTurnWithModelFallback({
+      const posted = await postPreparedTurn({
         sendId,
         origin,
         threadAtSend,
         input,
-        postedWorkflowId,
+        postedWorkflowId: wfContext?.id,
         workspaceIdAtSend,
         modelSelectionAtSend
       })
@@ -4856,6 +4968,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.markActiveTurnMissedFrames()
       invalidateAllChats()
       reconcileLiveTurns('reconnect')
+      settleReconnectWaiters(true)
     } else if (firstLive) {
       reconcileLiveTurns('hydrate')
     }

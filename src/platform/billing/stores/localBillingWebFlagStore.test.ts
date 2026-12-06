@@ -325,19 +325,44 @@ describe('useLocalBillingWebFlagStore', () => {
     },
     {
       failure: 'a non-2xx status',
-      respond: () => Response.json({ local_billing_web: true }, { status: 500 })
-    }
+      respond: () =>
+        Response.json({ local_billing_web: false }, { status: 500 })
+    },
+    { failure: 'a malformed body', respond: () => new Response('not json') }
   ])(
-    'turns off when a ten-minute re-read ends in $failure',
+    'keeps the last answer when a ten-minute re-read ends in $failure',
     async ({ respond }) => {
-      serveFlags({ local_billing_web: true })
+      serveFlags({
+        local_billing_web: true,
+        billing_new_ux_enabled: true,
+        billing_auto_top_up_at_checkout_enabled: true
+      })
       const { store } = await signInAndRead()
-      expect(store.enabled).toBe(true)
       respondToFetch(FEATURES, respond)
 
       await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
 
+      expect(fetchRequests(FEATURES)).toHaveLength(2)
+      expect(store.enabled).toBe(true)
+      expect(showsCloudBillingNewUxOnLocal()).toBe(true)
+      expect(offersAutoTopUpAtLocalCheckout()).toBe(true)
+    }
+  )
+
+  it.for([
+    { served: 'false', document: { local_billing_web: false } },
+    { served: 'without the key', document: { unified_billing_settings: true } }
+  ])(
+    'turns off when a ten-minute re-read is served $served',
+    async ({ document }) => {
+      serveFlags({ local_billing_web: true, billing_new_ux_enabled: true })
+      const { store } = await signInAndRead()
+      serveFlags(document)
+
+      await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
+
       expect(store.enabled).toBe(false)
+      expect(showsCloudBillingNewUxOnLocal()).toBe(false)
     }
   )
 

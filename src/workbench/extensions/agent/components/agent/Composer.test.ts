@@ -877,6 +877,40 @@ describe('Composer', () => {
     expect(emitted().stop).toBeUndefined()
   })
 
+  it('keeps the same Stop control as a draft is typed during a turn', async () => {
+    const { emitted } = mount({ streaming: true })
+    const stop = screen.getByRole('button', { name: 'Stop' })
+    await userEvent.type(screen.getByRole('textbox'), 'stop')
+
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBe(stop)
+    await userEvent.click(stop)
+
+    expect(emitted().stop).toEqual([['button']])
+    expect(emitted().send).toBeUndefined()
+    expect(screen.getByRole('textbox')).toHaveTextContent('stop')
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('still queues a typed draft on Enter while running, even when it reads "stop"', async () => {
+    const { emitted } = mount({ streaming: true })
+    await userEvent.type(screen.getByRole('textbox'), 'stop{Enter}')
+
+    expect(emitted().send).toEqual([['stop', []]])
+    expect(emitted().stop).toBeUndefined()
+  })
+
+  it('shows a single Stop while running with an empty draft and no Stop when idle', async () => {
+    const { rerender } = mount({ streaming: true })
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+
+    await rerender({ streaming: false })
+    await userEvent.type(screen.getByRole('textbox'), 'next')
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+  })
+
   it('keeps Stop available while a workflow reference is saving', async () => {
     const { emitted } = mount({ streaming: true, workflowSelecting: true })
     const stop = screen.getByRole('button', { name: 'Stop' })
@@ -946,19 +980,19 @@ describe('Composer', () => {
     expect(event.defaultPrevented).toBe(false)
   })
 
-  it('stops the run on Escape after submitting by clicking Send with the mouse', async () => {
-    // A plain click moves focus onto the Send button (Chrome's behavior), so
-    // the event never reaches the editor-scoped keydown handler. This is
-    // exactly the case the registered Escape override exists for, so it's
-    // consulted directly rather than dispatched through the DOM - the same
-    // way `keybindHandler` consults it in the real app.
+  it('keeps focus in the composer after clicking Send and stops on Escape', async () => {
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toHaveLength(1)
 
+    useAgentComposerStore().setText('')
     await rerender({ streaming: true })
+    expect(
+      screen.queryByRole('button', { name: 'Send' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveFocus()
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
       cancelable: true
