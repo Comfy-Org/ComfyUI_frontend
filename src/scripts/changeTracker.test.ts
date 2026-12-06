@@ -2424,7 +2424,7 @@ describe('ChangeTracker', () => {
       }
     )
 
-    it('treats a state without a nodes array as not equal instead of throwing', () => {
+    it('reports once and returns false when a state has no nodes array', () => {
       const state = createState(1)
       // Truncated JSON can arrive without a nodes array at runtime.
       const withoutNodes = Object.assign(structuredClone(state), {
@@ -2433,6 +2433,16 @@ describe('ChangeTracker', () => {
 
       expect(ChangeTracker.graphEqual(state, withoutNodes)).toBe(false)
       expect(ChangeTracker.graphEqual(withoutNodes, state)).toBe(false)
+      expect(mockAssert).toHaveBeenCalledTimes(1)
+      expect(mockAssert).toHaveBeenCalledWith(
+        false,
+        'ChangeTracker.graphEqual() called with a state missing its nodes',
+        {
+          method: 'ChangeTracker.graphEqual:nodes',
+          firstHasNodes: true,
+          secondHasNodes: false
+        }
+      )
     })
 
     it('does not report when both states are present', () => {
