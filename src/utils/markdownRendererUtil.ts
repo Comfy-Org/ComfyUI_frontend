@@ -1,6 +1,6 @@
 import { default as DOMPurify } from 'dompurify'
 import { Renderer, marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { Tokenizer, Tokens } from 'marked'
 
 const ALLOWED_TAGS = ['video', 'source']
 const ALLOWED_ATTRS = [
@@ -14,6 +14,19 @@ const ALLOWED_ATTRS = [
 
 type RuntimeLinkToken = Omit<Tokens.Link, 'tokens'> & {
   tokens?: Tokens.Link['tokens']
+}
+
+// Escapes a value for safe interpolation into an HTML attribute or text
+// node, preventing it from breaking out of a quoted attribute (e.g. a
+// markdown image/link whose href or alt text contains a `"` followed by a
+// new attribute such as `style="..."`).
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 }
 
 // Matches relative src attributes in img, source, and video HTML tags
@@ -43,39 +56,48 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
-// Create a marked Renderer that prefixes relative URLs with base
-function createMarkdownRenderer(baseUrl?: string): Renderer {
+interface MarkdownOverrides {
+  table?: Renderer['table']
+  tokenizer?: Tokenizer
+}
+
+function createMarkdownRenderer(
+  baseUrl?: string,
+  renderTable?: Renderer['table']
+): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
   renderer.image = ({ href, title, text }) => {
     const src = resolveMarkdownUrl(href, normalizedBase)
-    const titleAttr = title ? ` title="${title}"` : ''
-    return `<img src="${src}" alt="${text}"${titleAttr} />`
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+    return `<img src="${escapeHtml(src)}" alt="${escapeHtml(text)}"${titleAttr} />`
   }
   renderer.link = ({ href, title, tokens, text }: RuntimeLinkToken) => {
-    // For autolinks (bare URLs), tokens may be undefined, so fall back to text
     const target = resolveMarkdownUrl(href, normalizedBase)
     const linkText =
       text === href
-        ? target
+        ? escapeHtml(target)
         : tokens
           ? renderer.parser.parseInline(tokens)
-          : text
-    const titleAttr = title ? ` title="${title}"` : ''
-    return `<a href="${target}" ${titleAttr} target="_blank" rel="noopener noreferrer">${linkText}</a>`
+          : escapeHtml(text)
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+    return `<a href="${escapeHtml(target)}" ${titleAttr} target="_blank" rel="noopener noreferrer">${linkText}</a>`
   }
+  if (renderTable) renderer.table = renderTable
   return renderer
 }
 
 export function renderMarkdownToHtml(
   markdown: string,
-  baseUrl?: string
+  baseUrl?: string,
+  { table, tokenizer }: MarkdownOverrides = {}
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl),
-    gfm: true // Enable GitHub Flavored Markdown (including autolinks)
+    renderer: createMarkdownRenderer(baseUrl, table),
+    ...(tokenizer && { tokenizer }),
+    gfm: true
   }) as string
 
   if (baseUrl) {

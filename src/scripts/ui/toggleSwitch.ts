@@ -1,4 +1,6 @@
-import { $el } from '../ui'
+import { findLastIndex } from '@/utils/arrayUtil'
+
+import { $el } from './utils'
 
 interface ToggleSwitchItem {
   text: string
@@ -31,7 +33,7 @@ export function toggleSwitch(
       : { ...item, value: item.value ?? item.text }
   )
   const initialIndex = Math.max(
-    switchItems.findLastIndex((item) => item.selected),
+    findLastIndex(switchItems, (item) => item.selected),
     0
   )
 

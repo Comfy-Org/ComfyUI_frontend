@@ -1,15 +1,9 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
-
-import type { ComfyApp } from '../app'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { toggleSwitch } from './toggleSwitch'
 
-vi.mock(import('../app'), () => ({
-  ComfyApp: fromAny(class {}),
-  app: fromPartial<ComfyApp>({})
-}))
-vi.mock(import('../api'))
+vi.mock(import('@/scripts/app'))
+vi.mock(import('@/scripts/api'))
 
 function readState(container: HTMLElement) {
   const labels = [...container.querySelectorAll('label')]
@@ -73,6 +67,34 @@ describe('toggleSwitch', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       item: { text: 'change', value: 'change' },
       prev: { text: 'instant', value: 'instant' }
+    })
+  })
+
+  describe('on a browser without Array.prototype.findLastIndex', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      Array.prototype,
+      'findLastIndex'
+    )
+
+    afterEach(() => {
+      if (descriptor) {
+        Object.defineProperty(Array.prototype, 'findLastIndex', descriptor)
+      }
+    })
+
+    it('still honours the last selected item', () => {
+      Reflect.deleteProperty(Array.prototype, 'findLastIndex')
+
+      const container = toggleSwitch('mode', [
+        { text: 'a', selected: true },
+        { text: 'b', value: 'B', selected: true },
+        { text: 'c' }
+      ])
+
+      expect(readState(container)).toEqual({
+        selected: [false, true, false],
+        checked: [false, true, false]
+      })
     })
   })
 

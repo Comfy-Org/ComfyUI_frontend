@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 // One turn in which the agent adds three nodes to a seeded graph, so the chat
 // ends bound to a workflow document that holds nodes.
@@ -35,7 +35,7 @@ const MARKER_ADD: RecordedGraphOperation = {
 
 test.describe(
   'Agent new chat on a cleared saved workflow',
-  { tag: '@cloud' },
+  { tag: ['@cloud', '@vue-nodes'] },
   () => {
     test.use({ conversationCase: CONVERSATION_CASE, humanOpsHost: 'apply' })
 
@@ -59,6 +59,8 @@ test.describe(
 
       const canvasNodeIds =
         await test.step('agent builds nodes on the canvas', async () => {
+          await agentConversation.persistSavedWorkflow()
+          await agentConversation.topbar.saveWorkflowAs('Unsaved Workflow')
           await agentConversation.runTurns()
           const posted = newChat.postedTurns()
           expect(posted).toHaveLength(1)

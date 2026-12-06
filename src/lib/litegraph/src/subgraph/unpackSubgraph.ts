@@ -1,14 +1,15 @@
+import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
 import type { UUID } from '@/utils/uuid'
 import { createUuidv4 } from '@/utils/uuid'
-import type { NodeId } from '@/types/nodeId'
-import { toNodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import { mintNodeId } from '../idAllocation'
-import type { INodeInputSlot, Point } from '../interfaces'
-import type { LGraph } from '../LGraph'
-import { LGraphNode } from '../LGraphNode'
-import { LiteGraph } from '../litegraph'
-import type { ISerialisedNode } from '../types/serialisation'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
 export type UnpackedTargetInput =
   | {
@@ -88,51 +89,66 @@ function inputSlotMarkers(
   return markers
 }
 
+function markInputSlots(
+  inputs: ISerialisedNode['inputs'],
+  markerProperty: string
+): void {
+  for (const [index, input] of (inputs ?? []).entries()) {
+    Object.defineProperty(input, markerProperty, {
+      value: index,
+      enumerable: true
+    })
+  }
+}
+
+function cloneNodeForUnpack(
+  node: LGraphNode,
+  markerProperty: string
+): ISerialisedNode {
+  const nodeInfo = structuredClone(node.serialize())
+  markInputSlots(nodeInfo.inputs, markerProperty)
+
+  const clonedNode = LiteGraph.createNode(node.type, undefined, {
+    targetGraph: node.graph ?? undefined
+  })
+  if (!clonedNode) {
+    console.warn('Failed to create node', node.type)
+    return nodeInfo
+  }
+
+  clonedNode.configure(nodeInfo)
+  const serializedNode = clonedNode.serialize()
+  const markers = inputSlotMarkers(
+    clonedNode.inputs,
+    nodeInfo.inputs ?? [],
+    markerProperty
+  )
+  for (const [index, marker] of markers) {
+    const input = serializedNode.inputs?.[index]
+    if (!input) continue
+    Object.defineProperty(input, markerProperty, {
+      value: marker,
+      enumerable: true
+    })
+  }
+  return serializedNode
+}
+
 function cloneNodesForUnpack(
   nodes: Iterable<LGraphNode>,
   markerProperty: string
 ): ISerialisedNode[] {
   const clonedNodes: ISerialisedNode[] = []
-
   for (const node of nodes) {
-    const nodeInfo = structuredClone(node.serialize())
-    for (const [index, input] of (nodeInfo.inputs ?? []).entries()) {
-      Object.defineProperty(input, markerProperty, {
-        value: index,
-        enumerable: true
-      })
-    }
-
-    const clonedNode = LiteGraph.createNode(node.type)
-    if (!clonedNode) {
-      console.warn('Failed to create node', node.type)
-      clonedNodes.push(nodeInfo)
-      continue
-    }
-
-    clonedNode.configure(nodeInfo)
-    const serializedNode = clonedNode.serialize()
-    const markers = inputSlotMarkers(
-      clonedNode.inputs,
-      nodeInfo.inputs ?? [],
-      markerProperty
-    )
-    for (const [index, marker] of markers) {
-      const input = serializedNode.inputs?.[index]
-      if (!input) continue
-      Object.defineProperty(input, markerProperty, {
-        value: marker,
-        enumerable: true
-      })
-    }
-    clonedNodes.push(serializedNode)
+    clonedNodes.push(cloneNodeForUnpack(node, markerProperty))
   }
-
   return clonedNodes
 }
 
-function createNodeForUnpack(nodeInfo: ISerialisedNode) {
-  const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title)
+function createNodeForUnpack(nodeInfo: ISerialisedNode, graph: LGraph) {
+  const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
+    targetGraph: graph
+  })
   if (node) return node
   console.warn(
     `Cannot unpack node of type "${nodeInfo.type}" - node creation failed. Creating placeholder node.`
@@ -199,17 +215,29 @@ export function materializeSubgraphNodes({
   const materializedNodes: LGraphNode[] = []
 
   for (const nodeInfo of nodeInfos) {
-    const node = createNodeForUnpack(nodeInfo)
-    const newNodeId = mintNodeId(graph.state)
-    nodeIdMap.set(toNodeId(nodeInfo.id), newNodeId)
-    node.id = newNodeId
-    nodeInfo.id = newNodeId
+    const node = createNodeForUnpack(nodeInfo, graph)
+    const oldNodeId = toNodeId(nodeInfo.id)
 
     // Strip links before configure so callbacks cannot resolve subgraph link
     // IDs against unrelated links in the parent graph.
     stripSerializedLinks(nodeInfo)
 
+    // `node.id` starts UNASSIGNED (as freshly constructed), so this `add`
+    // takes `LGraph.add`'s own unassigned-id path — the same graph-aware
+    // disjoint-mode selection a directly-added node gets — instead of this
+    // call preassigning a plain sequential id itself and only observing it
+    // into `graph.add`. Preassigning would both bypass that selection (so
+    // unpacking into a doc-bound root could mint inside the agent's
+    // reserved range) and, for a disjoint mint, spuriously advance
+    // `graph.state.lastNodeId` to the minted value through the
+    // already-assigned-id `observe` path `graph.add` falls back to —
+    // something a fresh disjoint mint must never do (see `LGraph.test.ts`'s
+    // "never advancing lastNodeId" case).
     graph.add(node, true)
+    const newNodeId = node.id
+    nodeIdMap.set(oldNodeId, newNodeId)
+    nodeInfo.id = newNodeId
+
     node.configure(nodeInfo)
 
     inputSlots.set(
