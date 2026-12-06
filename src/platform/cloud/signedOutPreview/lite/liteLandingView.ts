@@ -25,6 +25,8 @@ type Picture = HTMLImageElement | HTMLVideoElement
 const EXAMPLE_ASPECT = '--lite-example-aspect'
 const SPLASH_ID = 'splash-loader'
 const REVEAL_CAP_MS = 2_500
+const REVEAL_FADE_MS = 200
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
 function templateKind(input: LiteInput): string {
   if (input.kind === 'media') return input.video ? 'video' : 'image'
@@ -191,7 +193,15 @@ function delay(ms: number): Promise<void> {
 
 function reveal(doc: Document, page: HTMLElement) {
   page.hidden = false
-  doc.getElementById(SPLASH_ID)?.remove()
+  const splash = doc.getElementById(SPLASH_ID)
+  if (!splash) return
+  if (doc.defaultView?.matchMedia(REDUCED_MOTION).matches) {
+    splash.remove()
+    return
+  }
+  page.classList.add('lite-reveal')
+  splash.classList.add('splash-leaving')
+  setTimeout(() => splash.remove(), REVEAL_FADE_MS)
 }
 
 async function revealWhenSettled(

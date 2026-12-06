@@ -52,7 +52,15 @@
           transform: translateX(-880px);
         }
       }
+      #splash-loader.splash-leaving {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 200ms ease-out;
+      }
       @media (prefers-reduced-motion: reduce) {
+        #splash-loader.splash-leaving {
+          transition: none;
+        }
         #splash-loader .wave-group,
         #splash-loader .wave-path {
           animation: none;

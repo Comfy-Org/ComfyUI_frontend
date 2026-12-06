@@ -152,6 +152,18 @@ function litePage() {
   return document.querySelector<HTMLElement>('.lite-page')!
 }
 
+function splash() {
+  return document.getElementById('splash-loader')
+}
+
+function deferred<T>() {
+  let settle: (value: T) => void = () => {}
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve
+  })
+  return { promise, settle }
+}
+
 function exampleBox() {
   return document.querySelector<HTMLElement>('[data-testid="lite-example"]')!
 }
@@ -182,6 +194,7 @@ beforeEach(() => {
   replace = vi.fn<(url: string) => void>()
   assign = vi.fn<(url: string) => void>()
   vi.stubGlobal('location', { replace, assign })
+  vi.spyOn(performance, 'now').mockReturnValue(0)
 })
 
 describe('openLite', () => {
@@ -205,6 +218,7 @@ describe('openLite', () => {
 
       expect(replace).toHaveBeenCalledWith('/?share=share1&utm_source=tiktok')
       expect(litePage().hidden).toBe(true)
+      expect(splash()).not.toBeNull()
     }
   )
 
@@ -219,13 +233,14 @@ describe('openLite', () => {
     expect(litePage().hidden).toBe(true)
   })
 
-  it('draws the title, the picture and the prompt before the catalog answers', async () => {
+  it('fills in the title, the picture and the prompt behind the loading logo while the catalog has not answered', async () => {
     const fetchImpl = server({ catalog: () => new Promise(() => {}) })
 
     await openLite(document, '?share=share1', fetchImpl)
 
     expect(replace).not.toHaveBeenCalled()
-    expect(litePage().hidden).toBe(false)
+    expect(litePage().hidden).toBe(true)
+    expect(splash()).not.toBeNull()
     expect(document.querySelector('h1')?.textContent).toBe('Mouse to video')
     expect(document.title).toBe('Mouse to video')
     expect(description().hidden).toBe(true)
@@ -409,7 +424,6 @@ describe('openLite', () => {
       expect(exampleBox().children).toHaveLength(0)
       expect(exampleBox().dataset.shape).toBeUndefined()
       expect(exampleAspect()).toBe('')
-      expect(litePage().hidden).toBe(false)
       expect(document.querySelector('textarea')?.value).toBe('a mouse')
     }
   )
@@ -455,6 +469,145 @@ describe('openLite', () => {
   })
 })
 
+describe('openLite showing the page in one step', () => {
+  function shown() {
+    return !litePage().hidden
+  }
+
+  function holdPictures() {
+    const pictures = deferred<undefined>()
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(
+      pictures.promise
+    )
+    return pictures
+  }
+
+  it('shows the catalog title, description and example together once the catalog answers', async () => {
+    const answer = deferred<Response>()
+    const record = catalogRecord()
+    await openLite(
+      document,
+      '?share=share1',
+      server({
+        catalog: (url) =>
+          url === LOOKUP_URL ? answer.promise : catalogWith(record)(url)
+      })
+    )
+    await vi.advanceTimersByTimeAsync(100)
+    expect(shown()).toBe(false)
+
+    answer.settle(
+      json({
+        slug: 'mouse-to-video-share1',
+        type: 'workflow',
+        path: '/hub/workflows/mouse-to-video-share1/'
+      })
+    )
+
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    expect(document.querySelector('h1')?.textContent).toBe(
+      'MiniMax H3: Image to Video'
+    )
+    expect(description().hidden).toBe(false)
+    expect(media(EXAMPLE_STILL)?.tagName).toBe('IMG')
+  })
+
+  it('waits for the pictures to be ready to draw before it shows the page', async () => {
+    const pictures = holdPictures()
+    await openLite(document, '?share=share1', server())
+    await vi.advanceTimersByTimeAsync(100)
+    expect(shown()).toBe(false)
+
+    pictures.settle(undefined)
+
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  it('shows the page when a picture fails to load', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(
+      new DOMException('broken picture', 'EncodingError')
+    )
+
+    await openLite(document, '?share=share1', server())
+
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  it('waits for the first frame of a video example with no still', async () => {
+    await openLite(
+      document,
+      '?share=share1',
+      server({
+        catalog: catalogWith(
+          catalogRecord({ exampleType: 'video/mp4', stills: [] })
+        )
+      })
+    )
+    await vi.waitFor(() => expect(media(EXAMPLE)).not.toBeNull())
+    await vi.advanceTimersByTimeAsync(100)
+    expect(shown()).toBe(false)
+
+    media(EXAMPLE)?.dispatchEvent(new Event('loadeddata'))
+
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  it('shows whatever is drawn 2.5 s after navigation when the page has not settled', async () => {
+    holdPictures()
+    await openLite(
+      document,
+      '?share=share1',
+      server({ catalog: () => new Promise(() => {}) })
+    )
+
+    await vi.advanceTimersByTimeAsync(2_400)
+    expect(shown()).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(shown()).toBe(true)
+    expect(document.querySelector('h1')?.textContent).toBe('Mouse to video')
+  })
+
+  it('counts the 2.5 s from navigation, not from when the page code ran', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(2_000)
+    holdPictures()
+    await openLite(document, '?share=share1', server())
+
+    await vi.advanceTimersByTimeAsync(400)
+    expect(shown()).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(shown()).toBe(true)
+  })
+})
+
+describe('openLite fading from the loading logo to the page', () => {
+  it('fades the logo out while the whole page fades in, then removes the logo', async () => {
+    await openLite(document, '?share=share1', server())
+
+    await vi.waitFor(() => expect(litePage().hidden).toBe(false))
+    expect(litePage().classList.contains('lite-reveal')).toBe(true)
+    expect(splash()?.classList.contains('splash-leaving')).toBe(true)
+    expect(document.querySelectorAll('.lite-reveal')).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(splash()).toBeNull()
+  })
+
+  it('removes the logo at once with no fade when the visitor asks for less motion', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true
+    } as MediaQueryList)
+
+    await openLite(document, '?share=share1', server())
+
+    await vi.waitFor(() => expect(litePage().hidden).toBe(false))
+    expect(splash()).toBeNull()
+    expect(litePage().classList.contains('lite-reveal')).toBe(false)
+  })
+})
+
 describe('openLite background download of the app', () => {
   let idle: Mock<typeof requestIdleCallback>
 
@@ -481,7 +634,6 @@ describe('openLite background download of the app', () => {
   it('adds the app files once the page is drawn and the browser is idle', async () => {
     await openLite(document, '?share=share1', server())
 
-    expect(litePage().hidden).toBe(false)
     expect(idle).toHaveBeenCalledOnce()
     expect(appLinks()).toEqual([])
 
@@ -499,7 +651,6 @@ describe('openLite background download of the app', () => {
     await openLite(document, '?share=share1', server())
     vi.runAllTimers()
 
-    expect(litePage().hidden).toBe(false)
     expect(idle).not.toHaveBeenCalled()
     expect(appLinks()).toEqual([])
   })
