@@ -8,7 +8,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/composables/auth/useCurrentUser'))
 
-describe('the agentPanel store id', () => {
+describe('the agentPanel store id is registered once, even when the dock mount instantiates first', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.stubGlobal('__DISTRIBUTION__', 'cloud')
@@ -22,7 +22,10 @@ describe('the agentPanel store id', () => {
 
     store.toggleMaximize()
 
-    expect(store.width).toBeGreaterThan(widthBefore)
+    expect(
+      store.width,
+      'a gate-only store under the same Pinia id had no width, so Fit View computed NaN'
+    ).toBeGreaterThan(widthBefore)
     expect(store.isMaximized).toBe(true)
   })
 

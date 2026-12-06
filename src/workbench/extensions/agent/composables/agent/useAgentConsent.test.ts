@@ -429,8 +429,14 @@ describe('useAgentConsent', () => {
     ;(dialog.dialogComponentProps.onClose as () => void)()
     await request
 
-    expect(telemetry.trackAgentConsentShown).not.toHaveBeenCalled()
-    expect(telemetry.trackAgentConsentResolved).not.toHaveBeenCalled()
+    expect(
+      telemetry.trackAgentConsentShown,
+      'the async card chunk never mounted, so there is no impression'
+    ).not.toHaveBeenCalled()
+    expect(
+      telemetry.trackAgentConsentResolved,
+      'without an impression there is no outcome to resolve'
+    ).not.toHaveBeenCalled()
     expect(telemetry.trackAgentConsentOfferExited.mock.calls).toEqual([
       [
         {

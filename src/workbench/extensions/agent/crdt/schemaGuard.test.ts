@@ -6,7 +6,7 @@ import { setAssertReporter } from '@/base/assert'
 
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
-function docAtVersion(version: unknown): Y.Doc {
+function docWrittenByHostAtVersion(version: unknown): Y.Doc {
   const doc = new Y.Doc()
   doc.getMap('meta').set('schema_version', version)
   return doc
@@ -19,7 +19,7 @@ describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
   })
 
   it('throws a typed error carrying the newer version it found', () => {
-    const doc = docAtVersion(SCHEMA_VERSION + 1)
+    const doc = docWrittenByHostAtVersion(SCHEMA_VERSION + 1)
     let thrown: unknown
     try {
       assertReadableSchema(doc)
@@ -39,12 +39,12 @@ describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
   })
 
   it('fails closed on a version of the wrong type (strict equality)', () => {
-    const doc = docAtVersion(String(SCHEMA_VERSION))
+    const doc = docWrittenByHostAtVersion(String(SCHEMA_VERSION))
     expect(() => assertReadableSchema(doc)).toThrow(FollowerSchemaError)
   })
 
   it('routes the refusal through the central invariant channel', () => {
-    expect(() => assertReadableSchema(docAtVersion(99))).toThrow(
+    expect(() => assertReadableSchema(docWrittenByHostAtVersion(99))).toThrow(
       FollowerSchemaError
     )
     expect(console.error).toHaveBeenCalledWith(
@@ -60,7 +60,7 @@ describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
     const reporter = vi.fn()
     setAssertReporter(reporter)
 
-    expect(() => assertReadableSchema(docAtVersion(99))).toThrow(
+    expect(() => assertReadableSchema(docWrittenByHostAtVersion(99))).toThrow(
       FollowerSchemaError
     )
     expect(reporter).toHaveBeenCalledWith(
@@ -71,7 +71,7 @@ describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
   })
 
   it('never writes the doc it refuses (KA-6: the follower is read-only)', () => {
-    const doc = docAtVersion(99)
+    const doc = docWrittenByHostAtVersion(99)
     const before = Y.encodeStateVector(doc)
     expect(() => assertReadableSchema(doc)).toThrow(FollowerSchemaError)
     expect(Y.encodeStateVector(doc)).toEqual(before)

@@ -1086,7 +1086,10 @@ describe('AgentPanelRoot onboarding', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
     ).toBeInTheDocument()
-    expect(useTelemetry()!.trackAgentOnboardingShown).toHaveBeenCalledTimes(1)
+    expect(
+      useTelemetry()!.trackAgentOnboardingShown,
+      'the mounted coach takes the transition; clearing storage would show the card without the shown event'
+    ).toHaveBeenCalledTimes(1)
   })
 
   it('P7-03: tour steps through intro, per-tab workflow, and chat history cards alongside the composer and history button', async () => {
@@ -1139,7 +1142,10 @@ describe('AgentPanelRoot onboarding', () => {
     ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
-    expect(localStorage.getItem(SCOPED_KEY)).not.toBe('true')
+    expect(
+      localStorage.getItem(SCOPED_KEY),
+      'no coach is mounted to take the transition, so the request persists'
+    ).not.toBe('true')
 
     canvasStore.linearMode = false
     expect(
@@ -5752,8 +5758,9 @@ describe('AgentPanelRoot canvas draft on send', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     answerListing()
 
+    const outlastsThePreSendWaitSoARestartedWalkSendsNoId = 4000
     await vi.waitFor(() => expect(messageBodies).toHaveLength(1), {
-      timeout: 4000
+      timeout: outlastsThePreSendWaitSoARestartedWalkSendsNoId
     })
     expect(messageBodies[0]).toMatchObject({ workflow_id: 'wf-portrait' })
   })
@@ -6089,7 +6096,10 @@ describe('AgentPanelRoot history', () => {
 
     expect(useAgentChatHistoryStore().sessions).toHaveLength(0)
     expect(
-      screen.queryByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.queryByRole('button', {
+        name: i18n.global.t('agent.chatOptions')
+      }),
+      'the fresh chat has no thread yet, so its menu disappears'
     ).toBeNull()
 
     useAgentChatHistoryStore().replaceAll([
@@ -7471,9 +7481,10 @@ describe('AgentPanelRoot history', () => {
           data,
           pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
         })
+      const nextPageRereadingPreviousLastRow = [first, ...laterPage]
       respondToFetch(/\/api\/workflows\?limit=100$/, () => page([first], true))
       respondToFetch(/\/api\/workflows\?limit=100&offset=0$/, () =>
-        page([first, ...laterPage], false)
+        page(nextPageRereadingPreviousLastRow, false)
       )
     }
 
@@ -13428,7 +13439,10 @@ describe('AgentPanelRoot lifecycle', () => {
 
     panel.unmount()
 
-    expect(setCanvasSyncGate).toHaveBeenCalledOnce()
+    expect(
+      setCanvasSyncGate,
+      'only the teardown reset, not the gate registered while mounted'
+    ).toHaveBeenCalledOnce()
     const [gate] = setCanvasSyncGate.mock.lastCall ?? []
     expect(gate?.()).toBe('none')
     expect(reportError).toHaveBeenCalledWith(
@@ -13470,10 +13484,15 @@ describe('AgentPanelRoot lifecycle', () => {
     vi.mocked(useBillingContext).mockImplementationOnce(() => {
       throw new Error('setup failed')
     })
-    const app = createApp(AgentPanelRoot).use(i18n)
-    expect(() => app.mount(document.createElement('div'))).toThrow(
-      'setup failed'
-    )
+    const appWithoutTestingLibraryErrorHandler =
+      createApp(AgentPanelRoot).use(i18n)
+    expect(
+      () =>
+        appWithoutTestingLibraryErrorHandler.mount(
+          document.createElement('div')
+        ),
+      'Vue aborts the mount when no error handler lets a failed setup finish'
+    ).toThrow('setup failed')
 
     renderWithSelectedTarget().unmount()
 
@@ -13585,7 +13604,10 @@ describe('AgentPanelRoot a11y id guard', () => {
 
     expect(await screen.findByText(i18n.global.t('agent.title'))).toBeVisible()
     /* oxlint-disable testing-library/no-node-access */
-    expect(document.querySelectorAll('#agent-panel-title')).toHaveLength(1)
+    expect(
+      document.querySelectorAll('#agent-panel-title'),
+      'counted document-wide so a second copy of the id fails here, not only in Playwright'
+    ).toHaveLength(1)
     /* oxlint-enable testing-library/no-node-access */
   })
 })
@@ -14566,7 +14588,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await screen.findByRole('button', { name: 'Stop' })
 
     expect(
-      vi.mocked(useTelemetry())!.trackAgentStarterPromptClicked.mock.calls
+      vi.mocked(useTelemetry())!.trackAgentStarterPromptClicked.mock.calls,
+      'the click is reported when it happens, so it holds the first minted id and the send the second'
     ).toEqual([
       [
         {
@@ -16352,7 +16375,8 @@ describe('AgentPanelRoot workflow binding', () => {
     )
     expect(useAgentChatHistoryStore().activeId).toBeNull()
     expect(
-      JSON.stringify(vi.mocked(telemetry.trackAgentError).mock.calls)
+      JSON.stringify(vi.mocked(telemetry.trackAgentError).mock.calls),
+      'the stored thread id does not ride along into the reported route'
     ).not.toContain('th-history')
   })
 
@@ -18480,11 +18504,13 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(
-      workflowStore.getWorkflowByPath('workflows/Slow tab.json')
+      workflowStore.getWorkflowByPath('workflows/Slow tab.json'),
+      'the superseded activation closes its own minted tab'
     ).toBeNull()
-    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-slow')).toBe(
-      undefined
-    )
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-slow'),
+      'the superseded activation binds nothing'
+    ).toBe(undefined)
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fast')).toBe(
       'workflows/Fast tab.json'
     )
@@ -18977,9 +19003,10 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(
       workflowStore.getWorkflowByPath('workflows/duck (2).json')
     ).toBeNull()
-    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-cloud-duck')).toBe(
-      duck.path
-    )
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-cloud-duck'),
+      'resolving by cloud name leaves the binding, or the transcript link renders nothing for the tab'
+    ).toBe(duck.path)
     expect(
       await screen.findByRole('button', { name: 'Open duck' })
     ).toBeInTheDocument()

@@ -123,7 +123,10 @@ describe('FE-SUBSCRIBE-1 — a subscribe raced against socket startup recovers',
     expect(bridge.hasPendingSubscribe).toBe(true)
 
     transport.deliver('doc_update', docUpdateFrame(hostDocUpdate()))
-    expect(projected).toHaveLength(0)
+    expect(
+      projected,
+      'an update before the subscription landed is not followed'
+    ).toHaveLength(0)
 
     transport.open = true
     bridge.reconcile()
@@ -154,7 +157,10 @@ describe('FE-SUBSCRIBE-1 — a subscribe raced against socket startup recovers',
 
     transport.open = false
     bridge.subscribe('wf-b')
-    expect(bridge.subscribedWorkflowId).toBeNull()
+    expect(
+      bridge.subscribedWorkflowId,
+      'the server dropped the old subscription with the socket'
+    ).toBeNull()
     expect(bridge.hasPendingSubscribe).toBe(true)
 
     transport.open = true
@@ -293,7 +299,10 @@ describe('FE-TEARDOWN-1 — teardown completes with a dead socket', () => {
 
     transport.open = true
     transport.deliver('doc_update', docUpdateFrame(hostDocUpdate()))
-    expect(projected).toHaveLength(0)
+    expect(
+      projected,
+      'a surviving bridge would double-apply every update against the live canvas'
+    ).toHaveLength(0)
     expect(bridge.follower.updatesApplied).toBe(0)
   })
 
@@ -427,7 +436,10 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       lineage_seq: 43
     })
 
-    expect(bridge.follower.updatesApplied).toBe(0)
+    expect(
+      bridge.follower.updatesApplied,
+      'the lineage break is honoured even though the resubscribe cannot leave'
+    ).toBe(0)
     expect(bridge.subscribedWorkflowId).toBeNull()
     expect(bridge.hasPendingSubscribe).toBe(true)
 
@@ -586,7 +598,10 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       seq: 4
     })
 
-    expect(bridge.lastSequence).toBe(5)
+    expect(
+      bridge.lastSequence,
+      'the ack never rewinds an applied baseline'
+    ).toBe(5)
     transport.deliver(
       'doc_update',
       docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 5)
@@ -637,10 +652,16 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     expect(nodesMap(bridge.follower.doc).get('3')?.toJSON()).toEqual({
       type: 'PreviewImage'
     })
-    expect(bridge.lastSequence).toBe(5)
+    expect(
+      bridge.lastSequence,
+      'the catch-up never rewinds the applied baseline'
+    ).toBe(5)
 
     transport.deliver('doc_update', docUpdateFrame(catchUp, WORKFLOW_ID, 4))
-    expect(bridge.follower.updatesApplied).toBe(2)
+    expect(
+      bridge.follower.updatesApplied,
+      'the catch-up window is one frame, so a second seq-4 replay is stale'
+    ).toBe(2)
 
     transport.deliver(
       'doc_update',
@@ -1360,9 +1381,10 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     transport.deliver('doc_update', docUpdateFrame(newerSchema))
 
     expect(projected).toHaveLength(0)
-    expect(schemaErrors).toEqual([
-      { workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 }
-    ])
+    expect(
+      schemaErrors,
+      'the failure is distinguishable, not a silent disconnect'
+    ).toEqual([{ workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 }])
     expect(bridge.lastSchemaError).toBeInstanceOf(FollowerSchemaError)
     expect(console.error).toHaveBeenCalled()
   })
@@ -1372,11 +1394,12 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     transport.open = true
     bridge.subscribe(WORKFLOW_ID)
 
+    const tooNewForThisReader = SCHEMA_VERSION + 1
     const host = mint({ nodes: [], links: [] }, { types: {} })
     const incompatibleNode = new Y.Map<unknown>()
     incompatibleNode.set('type', 'SchemaV3Node')
     nodesMap(host).set('incompatible', incompatibleNode)
-    host.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
+    host.getMap('meta').set('schema_version', tooNewForThisReader)
     const incompatibleUpdate = Y.encodeStateAsUpdate(host)
     const incompatibleState = Y.encodeStateVector(host)
     const follower = bridge.follower
@@ -1408,7 +1431,7 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     expect(bridge.lastSequence).toBe(2)
     expect(projected).toEqual([expect.objectContaining({ seq: 2 })])
     expect(schemaErrors).toEqual([
-      { workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 }
+      { workflowId: WORKFLOW_ID, found: tooNewForThisReader }
     ])
     expect(bridge.lastSchemaError).toBeNull()
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
@@ -1454,7 +1477,10 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     const laterUpdate = Y.encodeStateAsUpdate(host, unreadableState)
     transport.deliver('doc_update', docUpdateFrame(laterUpdate, WORKFLOW_ID, 2))
 
-    expect(projected).toEqual([expect.objectContaining({ seq: 2 })])
+    expect(
+      projected,
+      'a later schema-valid frame on the same lineage merges and un-latches the gate'
+    ).toEqual([expect.objectContaining({ seq: 2 })])
     expect(nodesMap(bridge.follower.doc).has('added-after-latch')).toBe(true)
     expect(nodesMap(bridge.follower.doc).has('unreadable-seed')).toBe(true)
     expect(schemaErrors).toEqual([
@@ -1575,7 +1601,10 @@ describe('FEB-5 — switching workflows is a lineage break, never a fold', () =>
     bridge.subscribe('wf-2')
 
     expect(bridge.follower.updatesApplied).toBe(0)
-    expect(replaced).toEqual([{ workflowId: 'wf-2' }])
+    expect(
+      replaced,
+      'the lineage break is honoured while the subscribe cannot leave, so consumers rebind'
+    ).toEqual([{ workflowId: 'wf-2' }])
     expect(bridge.subscribedWorkflowId).toBeNull()
     expect(bridge.hasPendingSubscribe).toBe(true)
 

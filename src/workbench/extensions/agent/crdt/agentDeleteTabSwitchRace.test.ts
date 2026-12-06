@@ -128,7 +128,10 @@ function setupRaceUntilReturn() {
   expect(sent).toHaveLength(1)
 
   sender.enqueue([deleteNodeOp(1)])
-  expect(sent).toHaveLength(1)
+  expect(
+    sent,
+    "the human's delete queues behind the unrelated edit already in flight"
+  ).toHaveLength(1)
 
   const node = graph.getNodeById(toNodeId(1))!
   graph.remove(node)

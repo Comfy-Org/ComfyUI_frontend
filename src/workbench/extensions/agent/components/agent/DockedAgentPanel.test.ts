@@ -257,7 +257,8 @@ describe('DockedAgentPanel', () => {
     onTestFinished(() => {
       window.innerWidth = realInnerWidth
     })
-    window.innerWidth = 1920
+    const wideEnoughThatPanelMaxIsTheUpperBound = 1920
+    window.innerWidth = wideEnoughThatPanelMaxIsTheUpperBound
     const store = openPanel()
     const user = userEvent.setup()
     renderPanel()

@@ -37,12 +37,12 @@ function nodeDef(
 }
 
 function nodeWith(type: string, build: (node: LGraphNode) => void): LGraphNode {
-  const node = detachedNodeWith(type, build)
+  const node = detachedNodeKeepingDuplicateWidgetNames(type, build)
   new LGraph().add(node)
   return node
 }
 
-function detachedNodeWith(
+function detachedNodeKeepingDuplicateWidgetNames(
   type: string,
   build: (node: LGraphNode) => void
 ): LGraphNode {
@@ -274,7 +274,7 @@ describe('the Agent wire value filter', () => {
   })
 
   it('keeps a value widget when a same-named button appears first', () => {
-    const node = detachedNodeWith('ButtonTwin', (n) => {
+    const node = detachedNodeKeepingDuplicateWidgetNames('ButtonTwin', (n) => {
       n.addWidget('button', 'shared', 'refresh', () => {})
       n.addWidget('text', 'shared', 'value', () => {})
     })
@@ -374,7 +374,7 @@ describe('the legitimate shapes a producer cannot describe', () => {
   })
 
   it('reports two value widgets sharing a name', () => {
-    const node = detachedNodeWith('Duplicated', (n) => {
+    const node = detachedNodeKeepingDuplicateWidgetNames('Duplicated', (n) => {
       n.addWidget('text', 'prompt', 'a', () => {})
       n.addWidget('text', 'prompt', 'b', () => {})
     })
@@ -451,8 +451,8 @@ describe('invariant 4 — the undeclared-form production signal', () => {
       n.addWidget('text', 'prompt', 'b', () => {})
     }
     const values = { prompt: 'b' }
-    const first = detachedNodeWith('Duplicated', build)
-    const repeat = detachedNodeWith('Duplicated', build)
+    const first = detachedNodeKeepingDuplicateWidgetNames('Duplicated', build)
+    const repeat = detachedNodeKeepingDuplicateWidgetNames('Duplicated', build)
 
     provenWidgetValuesForm(first, values, serializedOf(first))
     provenWidgetValuesForm(repeat, values, serializedOf(repeat))
@@ -489,10 +489,13 @@ describe('invariant 4 — the undeclared-form production signal', () => {
 
   it('does not spend the report budget on classes with nothing to declare', () => {
     recordNoValueClasses(100)
-    const node = detachedNodeWith('DuplicatedAfterButtons', (n) => {
-      n.addWidget('text', 'prompt', 'a', () => {})
-      n.addWidget('text', 'prompt', 'b', () => {})
-    })
+    const node = detachedNodeKeepingDuplicateWidgetNames(
+      'DuplicatedAfterButtons',
+      (n) => {
+        n.addWidget('text', 'prompt', 'a', () => {})
+        n.addWidget('text', 'prompt', 'b', () => {})
+      }
+    )
 
     provenWidgetValuesForm(node, { prompt: 'b' }, serializedOf(node))
 
@@ -509,10 +512,13 @@ describe('invariant 4 — the undeclared-form production signal', () => {
   })
 
   it('keeps a per-class tally a bulk pass can read without telemetry', () => {
-    const duplicated = detachedNodeWith('Duplicated', (n) => {
-      n.addWidget('text', 'prompt', 'a', () => {})
-      n.addWidget('text', 'prompt', 'b', () => {})
-    })
+    const duplicated = detachedNodeKeepingDuplicateWidgetNames(
+      'Duplicated',
+      (n) => {
+        n.addWidget('text', 'prompt', 'a', () => {})
+        n.addWidget('text', 'prompt', 'b', () => {})
+      }
+    )
 
     provenWidgetValuesForm(
       duplicated,

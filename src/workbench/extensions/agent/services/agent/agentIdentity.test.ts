@@ -281,8 +281,14 @@ describe('resolveAgentIdentity', () => {
     }
 
     expect(getIdentity).toHaveBeenCalledTimes(32)
-    expect(identity.onFailure).toHaveBeenCalledTimes(9)
-    expect(identity.onFailure).toHaveBeenLastCalledWith(
+    expect(
+      identity.onFailure,
+      'eight reports for the first window, then one marker so the stop reads as suppression'
+    ).toHaveBeenCalledTimes(9)
+    expect(
+      identity.onFailure,
+      'the marker counts failures cumulatively across reopens'
+    ).toHaveBeenLastCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('after 9 attempts')
       })
@@ -304,7 +310,10 @@ describe('resolveAgentIdentity', () => {
     identity.connect()
     await vi.advanceTimersByTimeAsync(10 * 60_000)
 
-    expect(identity.onFailure).toHaveBeenCalledWith(terminal)
+    expect(
+      identity.onFailure,
+      'a 401/403 or missing route is actionable and must not be swallowed by the spent transient budget'
+    ).toHaveBeenCalledWith(terminal)
     expect(identity.state.value).toEqual({ status: 'rejected' })
   })
 

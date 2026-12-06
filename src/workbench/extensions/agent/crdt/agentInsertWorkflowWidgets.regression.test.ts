@@ -113,7 +113,10 @@ describe('insert_workflow materializes a node whose widgets actually render', ()
     expect(node).toBeDefined()
     if (!node) return
 
-    expect(String(node.id)).toContain(':')
+    expect(
+      String(node.id),
+      'the remapped live id carries colons that are not a subgraph scope prefix'
+    ).toContain(':')
     expect(String(node.id)).not.toMatch(/^\d+$/)
 
     const names = renderedWidgetNames(graph.rootGraph.id, String(node.id))

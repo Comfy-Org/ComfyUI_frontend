@@ -349,7 +349,8 @@ describe('createOpSender', () => {
       sender.pendingOps().map(({ workflowId, ops }) => ({
         workflowId,
         versions: ops.map((op) => op.base_version)
-      }))
+      })),
+      'wf-1 is bound again before its re-subscribe is acknowledged'
     ).toEqual([
       { workflowId: 'wf-2', versions: [41] },
       { workflowId: WORKFLOW, versions: [43] }
@@ -508,7 +509,7 @@ describe('createOpSender', () => {
 
     vi.advanceTimersByTime(10_000)
 
-    expect(sent).toHaveLength(1)
+    expect(sent, 'no resend was burned reaching this outcome').toHaveLength(1)
     expect(settled).toEqual([{ state: 'unconfirmed', ops: expect.any(Array) }])
   })
 
@@ -2294,7 +2295,10 @@ describe('createOpSender', () => {
   it('reports again when the silence resend throws, a second delivery', () => {
     transportThrows = true
     sender.enqueue([addNode(1)])
-    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(
+      reportError,
+      'the first delivery must throw and report, or the resend reports from an unarmed flag'
+    ).toHaveBeenCalledTimes(1)
 
     transportThrows = false
     vi.advanceTimersByTime(500)
@@ -2336,10 +2340,10 @@ describe('createOpSender', () => {
     sender.enqueue([addNode(3)])
     anonymousFailure()
 
-    expect(settled.map((outcome) => outcome.state)).toEqual([
-      'acknowledged',
-      'acknowledged'
-    ])
+    expect(
+      settled.map((outcome) => outcome.state),
+      'each batch settles on its first answer and still owes the second, so a late answer never settles the next batch'
+    ).toEqual(['acknowledged', 'acknowledged'])
     expect(sender.pending()).toBe(1)
   })
 
