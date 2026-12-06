@@ -27,7 +27,7 @@ const { t } = useI18n()
     </p>
     <p
       v-else
-      class="rounded-lg border border-border bg-secondary p-4 leading-7 whitespace-pre-wrap break-words"
+      class="rounded-lg border border-border bg-secondary p-4 leading-7 wrap-break-word whitespace-pre-wrap"
     >
       {{ preview.text || t('promptComposition.emptyPrompt') }}
     </p>
