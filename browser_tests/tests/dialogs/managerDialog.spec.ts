@@ -437,9 +437,10 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         name: 'Latest stable (2.0.0)',
         exact: true
       })
+      // A flagged version now carries a conflict, so the warning icon's label
+      // joins the option's accessible name ahead of the version label.
       const flagged = versions.getByRole('option', {
-        name: 'Latest (2.1.0)',
-        exact: true
+        name: /Latest \(2\.1\.0\)/
       })
       await expect(latest).toHaveAttribute('aria-selected', 'true')
       await expect(latest.getByText('Flagged')).toHaveCount(0)
