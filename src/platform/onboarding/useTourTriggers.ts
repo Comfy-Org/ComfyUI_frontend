@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
+import { cameThroughSharedApp } from '@/platform/cloud/signedOutPreview/landingSplash'
 import { useAppModeStore } from '@/stores/appModeStore'
 
 import type { EntryPath } from './onboardingTours'
@@ -23,7 +24,12 @@ export function useTourTriggers(): [EntryPath, TourTrigger][] {
       'appMode',
       {
         holds: inAppMode,
-        autoOpen: computed(() => inAppMode.value && appModeStore.hasOutputs)
+        autoOpen: computed(
+          () =>
+            inAppMode.value &&
+            appModeStore.hasOutputs &&
+            !cameThroughSharedApp()
+        )
       }
     ]
   ]

@@ -12,6 +12,7 @@ import type {
   OnboardingTourStepMetadata
 } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { cameThroughSharedApp } from '@/platform/cloud/signedOutPreview/landingSplash'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -27,6 +28,8 @@ import type { CoachId, CoachStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
 vi.mock(import('@comfyorg/telemetry'))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/landingSplash'))
 
 const dispatcher = useTelemetry()
 assert.exists(dispatcher)
@@ -163,6 +166,22 @@ describe('onboardingTourStore', () => {
     mountStore()
     await nextTick()
     expect(startedCount()).toBe(0)
+  })
+
+  it('does not auto-open for a visitor who came in through a shared app link', async () => {
+    vi.mocked(cameThroughSharedApp).mockReturnValue(true)
+    enterApp('app', true)
+    mountStore()
+    await nextTick()
+    expect(startedCount()).toBe(0)
+  })
+
+  it('still replays for a visitor who came in through a shared app link', async () => {
+    vi.mocked(cameThroughSharedApp).mockReturnValue(true)
+    const store = mountStore()
+    store.replayTour('appMode')
+    await nextTick()
+    expect(startedCount()).toBe(1)
   })
 
   it('does not auto-open a populated app once the tour has been dismissed', async () => {

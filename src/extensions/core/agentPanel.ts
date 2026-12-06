@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -123,12 +124,19 @@ export function registerAgentPanelExtension(): void {
         { immediate: true, flush: 'sync' }
       )
 
-      const screenBusyReason = (): 'tour_active' | 'dialog_open' | null =>
+      const sharedAppLanding = useSharedAppLanding()
+      const screenBusyReason = ():
+        | 'tour_active'
+        | 'dialog_open'
+        | 'shared_app_landing'
+        | null =>
         onboardingTourStore.activeTour !== null
           ? 'tour_active'
           : dialogStore.dialogStack.length > 0
             ? 'dialog_open'
-            : null
+            : sharedAppLanding.value
+              ? 'shared_app_landing'
+              : null
       const screenHolder = (): AgentConsentNotOfferedReason | null =>
         firstRunHoldsScreen.value ? 'first_run_screen' : screenBusyReason()
       const screenIsClear = computed(() => screenHolder() === null)
