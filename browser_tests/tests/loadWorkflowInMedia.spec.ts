@@ -8,16 +8,18 @@ import {
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
+const workflowMediaUrl =
+  'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png?filename=url-drop-workflow.png'
+const workflowHostUrl = 'https://workflow-drop.example.com/'
+
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.beforeEach(async ({ page }) => {
   await routeObjectInfoFromSetupApi(page, (objectInfo) => {
     setComboInputOptions(objectInfo, 'LoadImage', 'image', ['example.png'])
   })
-  await page.route(
-    'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png',
-    (route) =>
-      route.fulfill({ path: assetPath('workflowInMedia/workflow_itxt.png') })
+  await page.route(workflowMediaUrl, (route) =>
+    route.fulfill({ path: assetPath('workflowInMedia/workflow_itxt.png') })
   )
 })
 
@@ -79,24 +81,56 @@ test.describe(
       })
     })
 
-    const urls = [
-      'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png'
-    ]
-    urls.forEach(async (url) => {
-      test(`Load workflow from URL ${url} (drop from different browser tabs)`, async ({
-        comfyPage
-      }) => {
-        await comfyPage.nodeOps.clearGraph()
-        const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
-        expect(initialNodeCount).toBe(0)
+    test('names a URL-dropped workflow from the filename parameter', async ({
+      comfyPage
+    }) => {
+      await comfyPage.nodeOps.clearGraph()
+      await comfyPage.dragDrop.dragAndDropURL(workflowMediaUrl)
 
-        await comfyPage.dragDrop.dragAndDropURL(url)
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)url-drop-workflow\.json$/)
+      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+    })
 
-        await comfyPage.expectNodeCountMinimum(initialNodeCount + 1, {
-          timeout: 15000
+    test('keeps same-name URL imports in separate workflows', async ({
+      comfyPage
+    }) => {
+      await comfyPage.page.route(workflowHostUrl, (route) =>
+        route.fulfill({
+          json: {
+            id: '2019a65c-908a-42ea-9d38-09799ee35f5a',
+            version: 0.4,
+            last_node_id: 0,
+            last_link_id: 0,
+            nodes: [],
+            links: []
+          }
         })
-        expect(await comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
-      })
+      )
+      await comfyPage.dragDrop.dragAndDropURL(workflowHostUrl)
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)workflow-drop\.example\.com\.json$/)
+      const firstGraphId = await comfyPage.page.evaluate(
+        () => window.app!.rootGraph.id
+      )
+      await comfyPage.nodeOps.addNode('Note')
+
+      await comfyPage.dragDrop.dragAndDropURL(workflowHostUrl)
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)workflow-drop\.example\.com \(2\)\.json$/)
+      expect(await comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
+      const secondGraphId = await comfyPage.page.evaluate(
+        () => window.app!.rootGraph.id
+      )
+      expect(secondGraphId).not.toBe(firstGraphId)
+      await comfyPage.command.executeCommand('Workspace.PreviousOpenedWorkflow')
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)workflow-drop\.example\.com\.json$/)
+      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
     })
 
     test.describe('Image without workflow', () => {

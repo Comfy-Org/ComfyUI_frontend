@@ -24,7 +24,7 @@ import {
 } from '@/core/graph/withGraphConfiguring'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
-import { normalizeI18nKey } from '@/utils/formatUtil'
+import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -1983,11 +1983,14 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean
   ) {
-    const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
+    const uriOnlyDrop = openSource === 'file_drop' && isUriOnlyDrop(file)
+    const extension = uriOnlyDrop
+      ? /\.(?:json|png|avif|webp|mp3|ogg|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
+      : /\.\w+$/
+    const fileName = file.name.replace(extension, '')
     const { workflow, prompt, parameters, templates } = workflowData ?? {}
     const activationOptions = forwardActivationOptions(options)
-    if (openSource === 'file_drop' && isUriOnlyDrop(file))
-      activationOptions.newWorkflow = true
+    if (uriOnlyDrop) activationOptions.newWorkflow = true
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false
@@ -2048,8 +2051,11 @@ export class ComfyApp implements IComfyApp {
           !Array.isArray(workflowObj)
         ) {
           const graphData = workflowObj as ComfyWorkflowJSON
+          const importedGraphData = uriOnlyDrop
+            ? { ...graphData, id: generateUUID() }
+            : graphData
           const outcome = await this.loadGraphData(
-            graphData,
+            importedGraphData,
             true,
             true,
             fileName,

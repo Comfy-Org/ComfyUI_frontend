@@ -23,7 +23,6 @@ function decodedBasename(pathname: string): string {
   }
 }
 
-/** Derives a single file name from a dropped URI. */
 export function fileNameFromUri(uri: string): string {
   try {
     const url = new URL(uri, 'http://localhost')
