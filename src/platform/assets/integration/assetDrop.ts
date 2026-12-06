@@ -56,6 +56,12 @@ export function getDroppedAsset(
   }
 }
 
+const uriOnlyFiles = new WeakSet<File>()
+
+export function isUriOnlyDrop(file: File): boolean {
+  return uriOnlyFiles.has(file)
+}
+
 export async function extractFilesFromDragEvent(
   event: DragEvent
 ): Promise<File[]> {
@@ -67,6 +73,8 @@ export async function extractFilesFromDragEvent(
   const asset = getDroppedAsset(event.dataTransfer)
   if (!asset) return []
 
-  const file = await fetchDroppedFile(asset)
+  const uriOnly = !parseAssetInfo(event.dataTransfer)
+  const file = await fetchDroppedFile(asset, { inferJsonType: uriOnly })
+  if (file && uriOnly) uriOnlyFiles.add(file)
   return file ? [file] : []
 }

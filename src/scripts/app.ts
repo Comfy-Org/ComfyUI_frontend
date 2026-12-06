@@ -67,7 +67,10 @@ import type {
   WorkflowOpenSource
 } from '@comfyorg/telemetry/types'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
+import {
+  extractFilesFromDragEvent,
+  isUriOnlyDrop
+} from '@/platform/assets/integration/assetDrop'
 import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -242,6 +245,7 @@ const dropActivationCollector = Symbol('dropActivationCollector')
 
 interface GraphActivationOptions {
   initiator?: 'user'
+  newWorkflow?: boolean
   [dropActivationCollector]?: (workflow: ComfyWorkflow) => void
 }
 
@@ -290,6 +294,7 @@ function forwardActivationOptions(options?: GraphActivationOptions) {
   const collect = options?.[dropActivationCollector]
   return {
     ...(options?.initiator && { initiator: options.initiator }),
+    ...(options?.newWorkflow && { newWorkflow: true }),
     ...(collect && { [dropActivationCollector]: collect })
   }
 }
@@ -1789,7 +1794,8 @@ export class ComfyApp implements IComfyApp {
             workflow,
             configuredGraphData,
             graph,
-            effectiveShareId
+            effectiveShareId,
+            options.newWorkflow
           )
         } catch (error) {
           if (this.rootGraph === graph) throw error
@@ -1979,6 +1985,9 @@ export class ComfyApp implements IComfyApp {
   ) {
     const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
     const { workflow, prompt, parameters, templates } = workflowData ?? {}
+    const activationOptions = forwardActivationOptions(options)
+    if (openSource === 'file_drop' && isUriOnlyDrop(file))
+      activationOptions.newWorkflow = true
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false
@@ -2053,7 +2062,7 @@ export class ComfyApp implements IComfyApp {
                 }
               }),
               deferWarnings: options?.deferWarnings,
-              ...forwardActivationOptions(options)
+              ...activationOptions
             }
           )
           return outcome === false ? false : undefined
@@ -2078,7 +2087,7 @@ export class ComfyApp implements IComfyApp {
           try {
             const outcome = await this.loadApiJson(promptObj, fileName, {
               deferWarnings: options?.deferWarnings,
-              ...forwardActivationOptions(options)
+              ...activationOptions
             })
             return outcome === false ? false : undefined
           } catch (err) {
@@ -2153,7 +2162,9 @@ export class ComfyApp implements IComfyApp {
           await useWorkflowService().afterLoadNewGraph(
             fileName,
             graph.serialize() as unknown as ComfyWorkflowJSON,
-            graph
+            graph,
+            undefined,
+            activationOptions.newWorkflow
           )
           const activatedWorkflow = useWorkflowStore().activeWorkflow
           this.scheduleImportFit(graph)
@@ -2522,7 +2533,9 @@ export class ComfyApp implements IComfyApp {
       await useWorkflowService().afterLoadNewGraph(
         fileName ?? null,
         graph.serialize() as unknown as ComfyWorkflowJSON,
-        graph
+        graph,
+        undefined,
+        options.newWorkflow
       )
       const activatedWorkflow = useWorkflowStore().activeWorkflow
       this.scheduleImportFit(graph)

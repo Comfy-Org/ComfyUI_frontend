@@ -23,23 +23,17 @@ function decodedBasename(pathname: string): string {
   }
 }
 
-/**
- * A short file name for a dropped URI: its `filename` query parameter (the
- * ComfyUI /api/view form), else its decoded last path segment, else its host.
- * Never the URI itself: a workflow named after a full URL saves to a nested
- * `workflows/https://...` path that the server rejects.
- */
+/** Derives a single file name from a dropped URI. */
 export function fileNameFromUri(uri: string): string {
   try {
     const url = new URL(uri, 'http://localhost')
-    return (
+    const name =
       url.searchParams.get('filename') ||
       decodedBasename(url.pathname) ||
-      url.hostname ||
-      uri
-    )
+      url.hostname
+    return name.replace(/[/\\]/g, '_') || 'download'
   } catch {
-    return uri
+    return 'download'
   }
 }
 
@@ -61,11 +55,16 @@ function sourceFileName(
 interface FetchDroppedFileOptions {
   signal?: AbortSignal
   nameFromSource?: boolean
+  inferJsonType?: boolean
 }
 
 export async function fetchDroppedFile(
   asset: DroppedFile,
-  { signal, nameFromSource = false }: FetchDroppedFileOptions = {}
+  {
+    signal,
+    nameFromSource = false,
+    inferJsonType = false
+  }: FetchDroppedFileOptions = {}
 ): Promise<File | undefined> {
   const { name, uri } = asset
   if (!uri) return undefined
@@ -76,7 +75,17 @@ export async function fetchDroppedFile(
     const fileName = nameFromSource
       ? sourceFileName(asset, uri, response.url)
       : name
-    return new File([blob], fileName, { type: blob.type })
+    let type = blob.type
+    if (inferJsonType && (!type || type === 'application/octet-stream')) {
+      const source = new URL(response.url || uri, 'http://localhost')
+      if (
+        source.searchParams.get('source')?.endsWith('.json') ||
+        uri.endsWith('.json')
+      ) {
+        type = 'application/json'
+      }
+    }
+    return new File([blob], fileName, { type })
   } catch {
     return undefined
   }
