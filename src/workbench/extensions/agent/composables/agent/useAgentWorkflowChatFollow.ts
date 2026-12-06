@@ -76,7 +76,6 @@ type FollowDeps = {
   isThreadMissing?: (threadId: string) => boolean
   showBlankChat: () => void
   trackThreadStarted: () => void
-  /** Called once each time a follow lands on the failed screen. */
   trackChatOpenFailed?: (reason: AgentChatOpenFailureReason) => void
   restoreThreadWorkflow: (
     workflowId: string | undefined,

@@ -1601,14 +1601,7 @@ export type AgentErrorClass =
   | 'workflow_sync_failed'
   | 'chat_open_failed'
 
-/**
- * Why following a workflow tab ended on the "Couldn't open the chat" screen.
- * `workflow_lookup_failed`: the tab's Cloud workflow id could not be resolved.
- * `chat_load_failed`: a chat bound to the workflow failed to load.
- * `history_incomplete`: the chat list for the workflow could not be fully read.
- * `chat_unconfirmed`: the list was read but a listed chat could not be opened
- * or ruled out.
- */
+/** Why following a workflow tab ended on the "Couldn't open the chat" screen. */
 export type AgentChatOpenFailureReason =
   | 'workflow_lookup_failed'
   | 'chat_load_failed'
