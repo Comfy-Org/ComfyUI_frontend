@@ -20,8 +20,11 @@ import {
 } from '@/platform/cloud/signedOutPreview/lite/liteLanding'
 
 type Edits = Map<string, string>
+type Picture = HTMLImageElement | HTMLVideoElement
 
 const EXAMPLE_ASPECT = '--lite-example-aspect'
+const SPLASH_ID = 'splash-loader'
+const REVEAL_CAP_MS = 2_500
 
 function templateKind(input: LiteInput): string {
   if (input.kind === 'media') return input.video ? 'video' : 'image'
@@ -160,17 +163,68 @@ function fillFromCatalog(doc: Document, catalog: CatalogShare) {
   if (catalog.example) showExample(doc, catalog.example)
 }
 
+function pictureReady(picture: Picture): Promise<void> {
+  const ready =
+    picture instanceof HTMLVideoElement
+      ? picture.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+      : picture.complete
+  if (ready) return Promise.resolve()
+  return new Promise((resolve) => {
+    picture.addEventListener(
+      picture instanceof HTMLVideoElement ? 'loadeddata' : 'load',
+      () => resolve(),
+      { once: true }
+    )
+    picture.addEventListener('error', () => resolve(), { once: true })
+  })
+}
+
+function pagePictures(doc: Document): Picture[] {
+  const inputs = Array.from(
+    doc.querySelectorAll<Picture>('.lite-fields img, .lite-fields video')
+  )
+  const example = doc.querySelector('.lite-example')?.firstElementChild
+  return example instanceof HTMLImageElement ||
+    example instanceof HTMLVideoElement
+    ? [...inputs, example]
+    : inputs
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function reveal(doc: Document, page: HTMLElement) {
+  page.hidden = false
+  doc.getElementById(SPLASH_ID)?.remove()
+}
+
+async function revealWhenSettled(
+  doc: Document,
+  page: HTMLElement,
+  catalogFilled: Promise<unknown>
+) {
+  const settled = catalogFilled.then(() =>
+    Promise.all(pagePictures(doc).map(pictureReady))
+  )
+  await Promise.race([
+    settled,
+    delay(Math.max(0, REVEAL_CAP_MS - performance.now()))
+  ])
+  reveal(doc, page)
+}
+
 function renderLite(
   doc: Document,
   share: LiteShare,
   inputs: readonly LiteInput[],
   onRun: (edits: ReadonlyMap<string, string>) => void
-): boolean {
+): HTMLElement | null {
   const page = doc.querySelector<HTMLElement>('.lite-page')
   const title = doc.querySelector('.lite-title')
   const fields = doc.querySelector('.lite-fields')
   const run = doc.querySelector<HTMLButtonElement>('.lite-run')
-  if (!page || !title || !fields || !run) return false
+  if (!page || !title || !fields || !run) return null
   const edits: Edits = new Map()
   title.textContent = share.title
   if (share.title) doc.title = share.title
@@ -184,8 +238,7 @@ function renderLite(
   doc.defaultView?.addEventListener('pageshow', (event) => {
     if (event.persisted) run.disabled = false
   })
-  page.hidden = false
-  return true
+  return page
 }
 
 export async function openLite(
@@ -208,14 +261,15 @@ export async function openLite(
     return
   }
   const inputs = liteInputs(share)
-  const drawn = renderLite(doc, share, inputs, (edits) => {
+  const page = renderLite(doc, share, inputs, (edits) => {
     window.location.assign(
       handOffToSignUp(shareId, share, inputs, edits, campaign)
     )
   })
-  if (!drawn) return
-  void fetchCatalogShare(shareId, fetchImpl).then(
+  if (!page) return
+  const catalogFilled = fetchCatalogShare(shareId, fetchImpl).then(
     (catalog) => catalog && fillFromCatalog(doc, catalog)
   )
+  void revealWhenSettled(doc, page, catalogFilled)
   prefetchApp(doc)
 }
