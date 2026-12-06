@@ -306,17 +306,18 @@ describe('Overlap Rule 4: Completion fan-out + dedup/rank & Single-winner keymap
       reader
     )
 
-    // Pro pack (priority 50) ranks ahead of basic pack (priority 10),
-    // and duplicate "detail_tweaker" keeps the higher-priority pro item.
+    // Pro pack (priority 50) ranks ahead of basic pack (priority 10), preserving
+    // provider return order for equal-priority items, and duplicate
+    // "detail_tweaker" keeps the higher-priority pro item.
     expect(results).toEqual([
-      {
-        label: 'anime_lineart',
-        insertText: '<lora:anime_lineart:0.7>',
-        detail: 'from pro'
-      },
       {
         label: 'detail_tweaker',
         insertText: '<lora:detail_tweaker:1.0>',
+        detail: 'from pro'
+      },
+      {
+        label: 'anime_lineart',
+        insertText: '<lora:anime_lineart:0.7>',
         detail: 'from pro'
       },
       {

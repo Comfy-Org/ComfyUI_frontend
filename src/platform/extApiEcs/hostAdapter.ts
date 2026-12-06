@@ -16,6 +16,7 @@ import {
 import type {
   AssetsResource,
   ComponentToken,
+  DefsResource,
   DialogSpec,
   EntityId,
   GroupBoundsValue,
@@ -99,6 +100,17 @@ export interface EcsHostNodeLike {
   color?: string | null
   bgcolor?: string | null
   selected?: boolean
+  pinned?: boolean
+  collapsed?: boolean
+  flags?: { pinned?: boolean; collapsed?: boolean }
+  isOutputNode?: boolean
+  nodeData?: {
+    readonly name?: string
+    readonly display_name?: string
+    readonly category?: string
+    readonly description?: string
+    readonly output_node?: boolean
+  }
   imgs?: readonly unknown[] | null
   widgets?: EcsHostWidgetLike[]
   inputs?: EcsHostInputSlotLike[]
@@ -110,6 +122,14 @@ export interface EcsHostNodeLike {
     extraInfo?: Record<string, unknown>
   ): unknown
   removeInput?(slot: number): void
+  addOutput?(
+    name: string,
+    type: string,
+    extraInfo?: Record<string, unknown>
+  ): unknown
+  removeOutput?(slot: number): void
+  pin?(v?: boolean): void
+  collapse?(force?: boolean): void
   connect?(
     slot: number | string,
     targetNode: EcsHostNodeLike,
@@ -196,6 +216,8 @@ export interface EcsHostServices {
   queuePrompt?(opts?: {
     readonly targetNodeIds?: readonly NodeId[]
   }): void | Promise<void>
+  centerOnNode?(nodeId: NodeId): void
+  selectNodes?(nodeIds: readonly NodeId[]): void
   setWidgetValue?(
     node: EcsHostNodeLike,
     widgetName: string,
@@ -208,6 +230,7 @@ export interface EcsHostServices {
   readonly assets?: AssetsResource
   readonly storage?: StorageResource
   readonly remoteConfig?: RemoteConfigResource
+  readonly defs?: DefsResource
   getThemeTokens?(): ThemeTokens
   onThemeChange?(listener: (theme: ThemeTokens) => void): Unsubscribe
 }
@@ -767,6 +790,21 @@ function syncNodeWidgetsToWorld(
   )
 }
 
+function readNodeMetaFlags(node: EcsHostNodeLike): {
+  readonly pinned?: true
+  readonly collapsed?: true
+  readonly hasImagePreview?: true
+} {
+  const pinned = Boolean(node.flags?.pinned ?? node.pinned)
+  const collapsed = Boolean(node.flags?.collapsed ?? node.collapsed)
+  const hasImagePreview = Boolean(node.imgs && node.imgs.length > 0)
+  return {
+    ...(pinned ? { pinned: true } : {}),
+    ...(collapsed ? { collapsed: true } : {}),
+    ...(hasImagePreview ? { hasImagePreview: true } : {})
+  }
+}
+
 function buildNodeMeta(
   node: EcsHostNodeLike,
   nodeId: NodeId,
@@ -779,7 +817,7 @@ function buildNodeMeta(
     ...(node.color ? { color: node.color } : {}),
     ...(node.bgcolor ? { bgcolor: node.bgcolor } : {}),
     selected: isSelected,
-    ...(node.imgs && node.imgs.length > 0 ? { hasImagePreview: true } : {})
+    ...readNodeMetaFlags(node)
   }
 }
 
@@ -1251,6 +1289,7 @@ interface NodeStateSnapshot {
   readonly mode?: number | NodeExecutionMode
   readonly color?: string | null
   readonly bgcolor?: string | null
+  readonly flags?: { pinned?: boolean; collapsed?: boolean }
   readonly widgets?: {
     readonly widget: EcsHostWidgetLike
     readonly value: unknown
@@ -1290,6 +1329,7 @@ function captureNodeStateSnapshot(node: EcsHostNodeLike): NodeStateSnapshot {
     mode: node.mode,
     color: node.color,
     bgcolor: node.bgcolor,
+    flags: node.flags ? { ...node.flags } : undefined,
     widgets: node.widgets?.map((w) => ({
       widget: w,
       value: cloneJsonSafe(w.value)
@@ -1374,6 +1414,7 @@ function restoreNodeStateSnapshot(
   node.mode = state.mode
   node.color = state.color
   node.bgcolor = state.bgcolor
+  if (state.flags !== undefined) node.flags = { ...state.flags }
   if (state.widgets) {
     node.widgets = state.widgets.map(({ widget, value }) => {
       widget.value = value
@@ -1484,7 +1525,9 @@ function isUiOnlyOp(op: DeferredCommandOp): boolean {
   return (
     op.type === 'notify' ||
     op.type === 'openDialog' ||
-    op.type === 'queuePrompt'
+    op.type === 'queuePrompt' ||
+    op.type === 'centerOn' ||
+    op.type === 'selectNodes'
   )
 }
 
@@ -1803,6 +1846,46 @@ function applyRemoveInputOp(
   return true
 }
 
+function applyAddOutputOp(
+  ctx: GraphOpContext,
+  op: Extract<DeferredCommandOp, { type: 'addOutput' }>
+): boolean {
+  const node = findHostNode(ctx.graph, ctx.resolveNode(op.nodeId))
+  if (!node) return false
+  if (typeof node.addOutput === 'function') {
+    node.addOutput(
+      op.slot.name,
+      op.slot.type,
+      op.slot.label ? { label: op.slot.label } : undefined
+    )
+    return true
+  }
+  if (!node.outputs) node.outputs = []
+  node.outputs.push({
+    name: op.slot.name,
+    type: op.slot.type,
+    ...(op.slot.label ? { label: op.slot.label } : {}),
+    links: []
+  })
+  return true
+}
+
+function applyRemoveOutputOp(
+  ctx: GraphOpContext,
+  op: Extract<DeferredCommandOp, { type: 'removeOutput' }>
+): boolean {
+  const node = findHostNode(ctx.graph, ctx.resolveNode(op.nodeId))
+  if (!node?.outputs) return false
+  const idx = node.outputs.findIndex((slot) => slot.name === op.slotName)
+  if (idx === -1) return false
+  if (typeof node.removeOutput === 'function') {
+    node.removeOutput(idx)
+  } else {
+    node.outputs.splice(idx, 1)
+  }
+  return true
+}
+
 function applyConnectOp(
   ctx: GraphOpContext,
   op: Extract<DeferredCommandOp, { type: 'connect' }>
@@ -1895,6 +1978,47 @@ function applySetNodeColorsOp(
   }
   if (op.colors.bgcolor !== undefined) {
     node.bgcolor = op.colors.bgcolor ?? ''
+  }
+  return true
+}
+
+function applyNodePinnedFlag(node: EcsHostNodeLike, pinned: boolean): void {
+  if (typeof node.pin === 'function') {
+    node.pin(pinned)
+    return
+  }
+  if (!node.flags) node.flags = {}
+  node.flags.pinned = pinned ? true : undefined
+}
+
+function applyNodeCollapsedFlag(
+  node: EcsHostNodeLike,
+  collapsed: boolean
+): void {
+  const currentlyCollapsed = Boolean(node.flags?.collapsed ?? node.collapsed)
+  if (currentlyCollapsed === collapsed) return
+  if (typeof node.collapse === 'function') {
+    node.collapse(true)
+    return
+  }
+  if (!node.flags) node.flags = {}
+  node.flags.collapsed = collapsed ? true : undefined
+}
+
+function applySetNodeMetaOp(
+  ctx: GraphOpContext,
+  op: Extract<DeferredCommandOp, { type: 'setNodeMeta' }>
+): boolean {
+  const node = findHostNode(ctx.graph, ctx.resolveNode(op.nodeId))
+  if (!node) return false
+  if (op.patch.title !== undefined) node.title = op.patch.title
+  if (op.patch.color !== undefined) node.color = op.patch.color ?? ''
+  if (op.patch.bgcolor !== undefined) node.bgcolor = op.patch.bgcolor ?? ''
+  if (op.patch.pinned !== undefined) {
+    applyNodePinnedFlag(node, op.patch.pinned)
+  }
+  if (op.patch.collapsed !== undefined) {
+    applyNodeCollapsedFlag(node, op.patch.collapsed)
   }
   return true
 }
@@ -2085,6 +2209,8 @@ const GRAPH_OP_HANDLERS: GraphOpHandlerMap = {
   setWidgets: applySetWidgetsOp,
   addInput: applyAddInputOp,
   removeInput: applyRemoveInputOp,
+  addOutput: applyAddOutputOp,
+  removeOutput: applyRemoveOutputOp,
   connect: applyConnectOp,
   disconnect: applyDisconnectOp,
   setMode: applySetModeOp,
@@ -2092,11 +2218,14 @@ const GRAPH_OP_HANDLERS: GraphOpHandlerMap = {
   setNodePosition: applySetNodePositionOp,
   setNodeSize: applySetNodeSizeOp,
   setNodeColors: applySetNodeColorsOp,
+  setNodeMeta: applySetNodeMetaOp,
   setComponent: applyComponentOp,
   deleteLegacyProperty: applyDeleteLegacyPropertyOp,
   spawnGroup: applySpawnGroupOp,
   fitGroup: applyFitGroupOp,
   setGroupNodes: applySetGroupNodesOp,
+  centerOn: applyNoopUiOp,
+  selectNodes: applyNoopUiOp,
   notify: applyNoopUiOp,
   openDialog: applyNoopUiOp,
   queuePrompt: applyNoopUiOp
@@ -2244,24 +2373,80 @@ function executeGraphOpsAtomically(
   }
 }
 
+function applySelectNodesUiOp(
+  graph: EcsHostGraphLike,
+  resolvedIds: readonly NodeId[],
+  services?: EcsHostServices
+): void {
+  if (services?.selectNodes) {
+    services.selectNodes(resolvedIds)
+    return
+  }
+  const selectedSet = new Set<NodeId>(resolvedIds)
+  for (const node of graph.nodes) {
+    node.selected = selectedSet.has(getHostNodeId(node))
+  }
+}
+
+function forwardQueuePromptUiOp(
+  targetNodeIds: readonly NodeId[] | undefined,
+  resolvedNodes: ReadonlyMap<string, NodeId>,
+  services?: EcsHostServices
+): void {
+  const resolvedTargets = targetNodeIds?.map(
+    (id) => resolvedNodes.get(id) ?? id
+  )
+  void services?.queuePrompt?.(
+    resolvedTargets ? { targetNodeIds: resolvedTargets } : undefined
+  )
+}
+
+function forwardViewportUiOp(
+  op: DeferredCommandOp,
+  graph: EcsHostGraphLike,
+  resolvedNodes: ReadonlyMap<string, NodeId>,
+  services?: EcsHostServices
+): void {
+  if (op.type === 'centerOn') {
+    const targetId = resolvedNodes.get(op.nodeId) ?? (op.nodeId as NodeId)
+    services?.centerOnNode?.(targetId)
+  } else if (op.type === 'selectNodes') {
+    const resolvedIds = op.nodeIds.map(
+      (id) => resolvedNodes.get(id) ?? (id as NodeId)
+    )
+    applySelectNodesUiOp(graph, resolvedIds, services)
+  }
+}
+
+function forwardSingleUiOp(
+  op: DeferredCommandOp,
+  graph: EcsHostGraphLike,
+  resolvedNodes: ReadonlyMap<string, NodeId>,
+  services?: EcsHostServices
+): void {
+  if (op.type === 'notify') {
+    services?.notify?.(op.message)
+    return
+  }
+  if (op.type === 'openDialog') {
+    services?.openDialog?.(op.spec)
+    return
+  }
+  if (op.type === 'queuePrompt') {
+    forwardQueuePromptUiOp(op.targetNodeIds, resolvedNodes, services)
+    return
+  }
+  forwardViewportUiOp(op, graph, resolvedNodes, services)
+}
+
 function forwardUiOpsToServices(
   uiOps: readonly DeferredCommandOp[],
+  graph: EcsHostGraphLike,
   resolvedNodes: ReadonlyMap<string, NodeId>,
   services?: EcsHostServices
 ): void {
   for (const op of uiOps) {
-    if (op.type === 'notify') {
-      services?.notify?.(op.message)
-    } else if (op.type === 'openDialog') {
-      services?.openDialog?.(op.spec)
-    } else if (op.type === 'queuePrompt') {
-      const resolvedTargets = op.targetNodeIds?.map(
-        (id) => resolvedNodes.get(id) ?? id
-      )
-      void services?.queuePrompt?.(
-        resolvedTargets ? { targetNodeIds: resolvedTargets } : undefined
-      )
-    }
+    forwardSingleUiOp(op, graph, resolvedNodes, services)
   }
 }
 
@@ -2343,7 +2528,7 @@ export function applyCommandBufferToGraph(
   if (visualChanged) {
     graph.setDirtyCanvas?.(true, true)
   }
-  forwardUiOpsToServices(uiOps, resolvedNodes, services)
+  forwardUiOpsToServices(uiOps, graph, resolvedNodes, services)
 
   return {
     ok: true,

@@ -6,10 +6,13 @@ import type {
   ActionToken,
   AppChromePatch,
   AssetsResource,
+  BackendMessageFilter,
+  BackendMessagePayload,
   CommandRunCtx,
   CommandToken,
   ComponentTarget,
   ComponentToken,
+  DefsResource,
   DialogResource,
   EcsExtensionDefinition,
   ExecCtx,
@@ -27,6 +30,7 @@ import type {
   NodeMetaValue,
   NodePresentationSpec,
   NodePreviewValue,
+  NodeProgressValue,
   NodeSpec,
   ObserverEntry,
   QueueStatusResource,
@@ -149,7 +153,7 @@ export function defineResource<T>(
 
 export interface DefineSettingOptions<T> {
   readonly schema: Schema<T>
-  readonly defaultValue: T
+  readonly defaultValue: NoInfer<T>
   readonly name: string
   readonly category?: readonly string[]
   readonly description?: string
@@ -172,7 +176,7 @@ export function defineSetting<T>(
 
 export interface DefineStorageOptions<T> {
   readonly schema: Schema<T>
-  readonly defaultValue: T
+  readonly defaultValue: NoInfer<T>
 }
 
 /** Declares a schema-backed pack-scoped persistent storage token. */
@@ -230,10 +234,84 @@ export function defineExtension(
   return Object.freeze(definition)
 }
 
-/** Creates a typed observer entry for execution events, actions, or commands. */
+function createActionObserver(
+  tokenOrHandler: unknown,
+  maybeHandler?: unknown
+): ObserverEntry {
+  if (typeof maybeHandler === 'function') {
+    return Object.freeze({
+      event: 'action' as const,
+      token: tokenOrHandler as ActionToken<unknown>,
+      handler: maybeHandler as (
+        ctx: ActionRunCtx<unknown>
+      ) => void | Promise<void>
+    })
+  }
+  return Object.freeze({
+    event: 'action' as const,
+    handler: tokenOrHandler as (
+      ctx: ActionRunCtx<unknown>
+    ) => void | Promise<void>
+  })
+}
+
+function createCommandObserver(
+  tokenOrHandler: unknown,
+  maybeHandler?: unknown
+): ObserverEntry {
+  if (typeof maybeHandler === 'function') {
+    return Object.freeze({
+      event: 'command' as const,
+      token: tokenOrHandler as CommandToken,
+      handler: maybeHandler as (ctx: CommandRunCtx) => void | Promise<void>
+    })
+  }
+  return Object.freeze({
+    event: 'command' as const,
+    handler: tokenOrHandler as (ctx: CommandRunCtx) => void | Promise<void>
+  })
+}
+
+function createBackendMessageObserver(
+  filterOrHandler: unknown,
+  maybeHandler?: unknown
+): ObserverEntry {
+  if (typeof maybeHandler === 'function') {
+    const filter: BackendMessageFilter =
+      typeof filterOrHandler === 'string'
+        ? { event: filterOrHandler }
+        : (filterOrHandler as BackendMessageFilter)
+    return Object.freeze({
+      event: 'backend:message' as const,
+      filter: Object.freeze({ ...filter }),
+      handler: maybeHandler as (
+        payload: BackendMessagePayload,
+        ctx: ExecCtx
+      ) => void
+    })
+  }
+  return Object.freeze({
+    event: 'backend:message' as const,
+    handler: filterOrHandler as (
+      payload: BackendMessagePayload,
+      ctx: ExecCtx
+    ) => void
+  })
+}
+
+/** Creates a typed observer entry for execution events, backend messages, actions, or commands. */
 export function observe<K extends keyof ExecutionEventMap>(
   event: K,
   handler: (payload: ExecutionEventMap[K], ctx: ExecCtx) => void
+): ObserverEntry
+export function observe(
+  event: 'backend:message',
+  handler: (payload: BackendMessagePayload, ctx: ExecCtx) => void
+): ObserverEntry
+export function observe(
+  event: 'backend:message',
+  filter: string | BackendMessageFilter,
+  handler: (payload: BackendMessagePayload, ctx: ExecCtx) => void
 ): ObserverEntry
 export function observe<Payload>(
   event: 'action',
@@ -254,46 +332,18 @@ export function observe(
   handler: (ctx: CommandRunCtx) => void | Promise<void>
 ): ObserverEntry
 export function observe(
-  event: keyof ExecutionEventMap | 'action' | 'command',
+  event: keyof ExecutionEventMap | 'backend:message' | 'action' | 'command',
   tokenOrHandler: unknown,
   maybeHandler?: unknown
 ): ObserverEntry {
   if (event === 'action') {
-    if (typeof maybeHandler === 'function') {
-      const token = tokenOrHandler as ActionToken<unknown>
-      const typedHandler = maybeHandler as (
-        ctx: ActionRunCtx<unknown>
-      ) => void | Promise<void>
-      return Object.freeze({
-        event: 'action' as const,
-        token,
-        handler: typedHandler
-      })
-    }
-    return Object.freeze({
-      event: 'action' as const,
-      handler: tokenOrHandler as (
-        ctx: ActionRunCtx<unknown>
-      ) => void | Promise<void>
-    })
+    return createActionObserver(tokenOrHandler, maybeHandler)
   }
-
   if (event === 'command') {
-    if (typeof maybeHandler === 'function') {
-      const token = tokenOrHandler as CommandToken
-      const typedHandler = maybeHandler as (
-        ctx: CommandRunCtx
-      ) => void | Promise<void>
-      return Object.freeze({
-        event: 'command' as const,
-        token,
-        handler: typedHandler
-      })
-    }
-    return Object.freeze({
-      event: 'command' as const,
-      handler: tokenOrHandler as (ctx: CommandRunCtx) => void | Promise<void>
-    })
+    return createCommandObserver(tokenOrHandler, maybeHandler)
+  }
+  if (event === 'backend:message') {
+    return createBackendMessageObserver(tokenOrHandler, maybeHandler)
   }
 
   const execEvent: keyof ExecutionEventMap = event
@@ -504,6 +554,13 @@ export const ExecState: ComponentToken<ExecStateValue, false, 'node'> =
     defaultValue: () => ({ status: 'idle' })
   })
 
+/** Ephemeral per-node execution progress indicator (`value`, `max`, optional `label`). */
+export const NodeProgress: ComponentToken<NodeProgressValue, false, 'node'> =
+  defineComponent<NodeProgressValue, false>('comfy:nodeProgress', {
+    target: 'node',
+    persist: false
+  })
+
 // ---------------------------------------------------------------------------
 // Canonical Built-in Resource Tokens
 // ---------------------------------------------------------------------------
@@ -539,3 +596,7 @@ export const Storage: ResourceToken<StorageResource> =
 /** Host environment, distribution, and remote feature-flag resource. */
 export const RemoteConfig: ResourceToken<RemoteConfigResource> =
   defineResource<RemoteConfigResource>('comfy:remoteConfig')
+
+/** Host read-only node definition metadata resource (`type`, `isOutputNode`, `displayName`, etc.). */
+export const Defs: ResourceToken<DefsResource> =
+  defineResource<DefsResource>('comfy:defs')

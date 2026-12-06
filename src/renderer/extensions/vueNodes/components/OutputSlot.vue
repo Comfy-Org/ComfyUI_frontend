@@ -21,6 +21,7 @@
     </span>
     <span v-if="!effectiveDotOnly" class="truncate" data-part="slot-label">
       {{
+        props.decoration?.label ||
         slotData.label ||
         slotData.localized_name ||
         (slotData.name ?? `Output ${index}`)
@@ -69,6 +70,7 @@ const props = defineProps<OutputSlotProps>()
 
 const hasNoLabel = computed(
   () =>
+    !props.decoration?.label &&
     !props.slotData.label &&
     !props.slotData.localized_name &&
     props.slotData.name === ''

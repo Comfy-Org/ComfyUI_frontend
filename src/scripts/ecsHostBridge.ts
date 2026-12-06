@@ -3,6 +3,7 @@ import type { NodeId as GraphNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { isGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { registerConnectionValidator } from '@/lib/litegraph/src/connectivitySystem'
 import {
@@ -19,6 +20,7 @@ import type {
 } from '@/platform/extApiEcs/hostAdapter'
 import {
   dispatchEcsNodeDrop,
+  notifyEcsBackendMessage,
   notifyEcsExecutionEvent,
   notifyEcsGraphChanged,
   tryEcsImportWorkflow,
@@ -37,8 +39,10 @@ import {
   toggleEcsSimulacrum
 } from '@/platform/extApiEcs/simulacra/catalog'
 import type {
+  DefsResource,
   DocumentUid,
   GroupId,
+  NodeDefSummary,
   NodeId as EcsNodeId,
   ThemeTokens,
   ToastMessage,
@@ -46,6 +50,8 @@ import type {
 } from '@/platform/extApiEcs/types'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { QueuePromptOptions } from '@/types/comfy'
 
 export interface EcsHostAppLike {
@@ -178,7 +184,73 @@ function readSelectedGroupIds(app: EcsHostAppLike): readonly GroupId[] {
   return ids
 }
 
+function findBridgeNode(graph: LGraph, nodeId: EcsNodeId): LGraphNode | null {
+  return graph.getNodeById(nodeId)
+}
+
+function summarizeNodeDefImpl(def: ComfyNodeDefImpl): NodeDefSummary {
+  return {
+    type: def.name,
+    isOutputNode: def.output_node,
+    displayName: def.display_name,
+    category: def.category,
+    description: def.description
+  }
+}
+
+interface RegisteredNodeDataLike {
+  readonly name?: string
+  readonly output_node?: boolean
+  readonly display_name?: string
+  readonly category?: string
+  readonly description?: string
+}
+
+function lookupRegisteredNodeDef(type: string): NodeDefSummary | undefined {
+  if (
+    !Object.prototype.hasOwnProperty.call(LiteGraph.registered_node_types, type)
+  ) {
+    return undefined
+  }
+  const registered = LiteGraph.registered_node_types[type] as {
+    readonly nodeData?: RegisteredNodeDataLike
+  }
+  const nodeData = registered.nodeData
+  if (!nodeData) return undefined
+  return {
+    type: nodeData.name ?? type,
+    isOutputNode: Boolean(nodeData.output_node),
+    displayName: nodeData.display_name,
+    category: nodeData.category,
+    description: nodeData.description
+  }
+}
+
+function createHostDefsResource(): DefsResource {
+  return {
+    get(type: string): NodeDefSummary | undefined {
+      try {
+        const def = useNodeDefStore().getNodeDefByName(type)
+        if (def) return summarizeNodeDefImpl(def)
+      } catch {
+        // Pinia may not be initialized in headless tests.
+      }
+      return lookupRegisteredNodeDef(type)
+    },
+    list(): readonly NodeDefSummary[] {
+      try {
+        return Object.values(useNodeDefStore().nodeDefsByName).map(
+          summarizeNodeDefImpl
+        )
+      } catch {
+        return []
+      }
+    }
+  }
+}
+
 function createEcsHostServices(app: EcsHostAppLike): EcsHostServices {
+  const defs = createHostDefsResource()
   return {
     createNode: createHostNode,
     createGroup: createHostGroup,
@@ -190,8 +262,24 @@ function createEcsHostServices(app: EcsHostAppLike): EcsHostServices {
       )
       await app.queuePrompt(0, 1, queueNodeIds ? { queueNodeIds } : {})
     },
+    centerOnNode: (nodeId) => {
+      const graph = app.rootGraphOrUndefined
+      const node = graph ? findBridgeNode(graph, nodeId) : null
+      if (node) app.canvas?.centerOnNode(node)
+    },
+    selectNodes: (nodeIds) => {
+      const graph = app.rootGraphOrUndefined
+      if (!graph || !app.canvas) return
+      const nodes: LGraphNode[] = []
+      for (const id of nodeIds) {
+        const node = findBridgeNode(graph, id)
+        if (node) nodes.push(node)
+      }
+      app.canvas.selectItems(nodes)
+    },
     getSelectedNodeIds: () => readSelectedNodeIds(app),
     getSelectedGroupIds: () => readSelectedGroupIds(app),
+    defs,
     getThemeTokens: readEcsThemeTokens
   }
 }
@@ -248,6 +336,79 @@ export function notifyEcsGraphLoaded(graph: LGraph, app: EcsHostAppLike): void {
 
 let uninstallConnectionValidator: (() => void) | undefined
 let canvasAfterChangeListenerInstalled = false
+let backendMessageBridgeInstalled = false
+const wiredBackendListeners = new Map<
+  string,
+  (event: CustomEvent<unknown>) => void
+>()
+
+const DEFAULT_BACKEND_WS_EVENTS: readonly string[] = ['progress']
+
+function addBackendApiListener(
+  eventName: string,
+  listener: (event: CustomEvent<unknown>) => void
+): void {
+  if (typeof api.addCustomEventListener === 'function') {
+    api.addCustomEventListener(eventName, listener)
+  } else {
+    EventTarget.prototype.addEventListener.call(
+      api,
+      eventName,
+      listener as EventListener
+    )
+  }
+}
+
+function removeBackendApiListener(
+  eventName: string,
+  listener: (event: CustomEvent<unknown>) => void
+): void {
+  if (typeof api.removeCustomEventListener === 'function') {
+    api.removeCustomEventListener(eventName, listener)
+  } else {
+    EventTarget.prototype.removeEventListener.call(
+      api,
+      eventName,
+      listener as EventListener
+    )
+  }
+}
+
+function syncBackendMessageListeners(): void {
+  const runtime = getEcsExtensionRuntime()
+  const desired = new Set<string>([
+    ...DEFAULT_BACKEND_WS_EVENTS,
+    ...runtime.registries.listObservedBackendMessageEvents()
+  ])
+
+  for (const [eventName, listener] of wiredBackendListeners) {
+    if (!desired.has(eventName)) {
+      removeBackendApiListener(eventName, listener)
+      wiredBackendListeners.delete(eventName)
+    }
+  }
+
+  for (const eventName of desired) {
+    if (wiredBackendListeners.has(eventName)) continue
+    const listener = (event: CustomEvent<unknown>) => {
+      notifyEcsBackendMessage(eventName, event.detail)
+    }
+    addBackendApiListener(eventName, listener)
+    wiredBackendListeners.set(eventName, listener)
+  }
+}
+
+function installBackendMessageBridge(): void {
+  if (backendMessageBridgeInstalled) {
+    syncBackendMessageListeners()
+    return
+  }
+  backendMessageBridgeInstalled = true
+  syncBackendMessageListeners()
+  getEcsExtensionRuntime().onWorldChange(() => {
+    syncBackendMessageListeners()
+  })
+}
 
 export function installEcsConnectionValidator(): () => void {
   uninstallConnectionValidator?.()
@@ -300,6 +461,7 @@ export function initializeEcsHostBridge(
   installEcsSimulacraDevGlobal()
   installEcsConnectionValidator()
   attachEcsRuntimeToGraph(graph, app)
+  installBackendMessageBridge()
 
   if (!canvasAfterChangeListenerInstalled && typeof document !== 'undefined') {
     canvasAfterChangeListenerInstalled = true

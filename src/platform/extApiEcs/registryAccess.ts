@@ -10,9 +10,18 @@ import type {
   ResolvedEcsMenuAction
 } from './registries'
 import { getEcsExtensionRuntime } from './runtime'
-import { ExecState, NodeMeta, NodePreview, WidgetMeta, Widgets } from './tokens'
+import {
+  ExecState,
+  NodeMeta,
+  NodePreview,
+  NodeProgress,
+  WidgetMeta,
+  Widgets
+} from './tokens'
 import type {
   ActionToken,
+  AssetMetadata,
+  AssetRef,
   AttachedWidgetBinding,
   CompletionRequest,
   ComponentToken,
@@ -26,7 +35,9 @@ import type {
   NodeId,
   NodePresentationSpec,
   NodePreviewValue,
+  NodeProgressValue,
   PromptTransformInput,
+  SidebarTabContext,
   SlotDecorationSpec,
   TextCommandEdit,
   TextCommandInput,
@@ -180,6 +191,21 @@ export function getEcsNodeExecState(
   return runtime.world.get(toNodeId(nodeId), ExecState)
 }
 
+/** Returns ephemeral execution/presentation progress for `nodeId`, if any. */
+export function getEcsNodeProgress(
+  nodeId: NodeId | RawEntityId | null | undefined
+): NodeProgressValue | undefined {
+  const runtime = getEcsExtensionRuntime()
+  void runtime.revision.value
+  if (nodeId === null || nodeId === undefined) return undefined
+  return runtime.world.get(toNodeId(nodeId), NodeProgress)
+}
+
+/** Creates an interactive `SidebarTabContext` for mounting `SidebarTabSpec` views. */
+export function createEcsSidebarTabContext(): SidebarTabContext {
+  return getEcsExtensionRuntime().createSidebarTabContext()
+}
+
 // ---------------------------------------------------------------------------
 // Widget Renderer & Attached Widget Lookups
 // ---------------------------------------------------------------------------
@@ -273,6 +299,19 @@ export function collectEcsMenuActions(
       children: wrappedChildren
     }
   })
+}
+
+/** Queries all matching ECS asset metadata providers and merges metadata deterministically. */
+export async function queryEcsAssetMetadata(
+  asset: AssetRef,
+  opts?: { readonly signal?: AbortSignal }
+): Promise<AssetMetadata | undefined> {
+  const runtime = getEcsExtensionRuntime()
+  return runtime.registries.queryAssetMetadata(
+    asset,
+    runtime.world.createWorldReader(),
+    opts
+  )
 }
 
 /** Queries all matching ECS completion providers, deduped and ranked by priority. */
@@ -419,6 +458,11 @@ export function notifyEcsExecutionEvent<K extends keyof ExecutionEventMap>(
   payload: ExecutionEventMap[K]
 ): void {
   getEcsExtensionRuntime().dispatchExecutionEvent(kind, payload)
+}
+
+/** Forwards a generic backend WebSocket message into ECS `backend:message` observers. */
+export function notifyEcsBackendMessage(event: string, data: unknown): void {
+  getEcsExtensionRuntime().dispatchBackendMessage(event, data)
 }
 
 /** Notifies the ECS runtime that the host graph mutated (`local`, `remote`, or `load`). */

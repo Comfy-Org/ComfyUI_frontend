@@ -28,6 +28,7 @@ import type {
 } from './registries'
 import {
   Assets,
+  Defs,
   Dialog,
   ExecState,
   Models,
@@ -35,6 +36,7 @@ import {
   NodeMeta,
   NodeMode,
   NodePreview,
+  NodeProgress,
   QueueStatus,
   RemoteConfig,
   Selection,
@@ -47,8 +49,10 @@ import {
 import type {
   ActionToken,
   AssetsResource,
+  BackendMessagePayload,
   CommandToken,
   DeferredCommandBuffer,
+  DefsResource,
   DialogResource,
   DocumentUid,
   EcsExtensionDefinition,
@@ -60,17 +64,20 @@ import type {
   LinkRecord,
   ModelsResource,
   NodeBoundsValue,
+  NodeDefSummary,
   NodeExecutionMode,
   NodeId,
   NodeMetaValue,
   NodePresentationSpec,
   NodePreviewValue,
+  NodeProgressValue,
   PromptTransformInput,
   QueueStatusResource,
   RemoteConfigResource,
   SelectionValue,
   SettingToken,
   SettingsResource,
+  SidebarTabContext,
   StorageResource,
   StorageToken,
   ThemeTokens,
@@ -132,6 +139,7 @@ export interface EcsWorldNodeSnapshot {
   readonly widgetPresentation: Readonly<Record<string, WidgetPresentationSpec>>
   readonly execState?: ExecStateValue
   readonly preview?: NodePreviewValue
+  readonly progress?: NodeProgressValue
 }
 
 export interface EcsWorldSnapshot {
@@ -169,6 +177,7 @@ export interface EcsDevGlobal {
     kind: K,
     payload: ExecutionEventMap[K]
   ): void
+  dispatchBackendMessage(event: string, data: unknown): void
   getDiagnostics(): EcsRuntimeDiagnostics
   getWorldSnapshot(): EcsWorldSnapshot
 }
@@ -230,6 +239,60 @@ function createDefaultRemoteConfigResource(): RemoteConfigResource {
     flags,
     getFlag(key: string) {
       return flags[key]
+    }
+  }
+}
+
+function summarizeHostNodeDef(
+  node: EcsHostGraphLike['nodes'][number]
+): NodeDefSummary | undefined {
+  if (node.nodeData) {
+    return {
+      type: node.nodeData.name ?? node.type,
+      isOutputNode: Boolean(node.nodeData.output_node ?? node.isOutputNode),
+      displayName: node.nodeData.display_name,
+      category: node.nodeData.category,
+      description: node.nodeData.description
+    }
+  }
+  if (node.isOutputNode !== undefined) {
+    return {
+      type: node.type,
+      isOutputNode: node.isOutputNode,
+      displayName: node.title
+    }
+  }
+  return undefined
+}
+
+function createGraphFallbackDefsResource(
+  getGraph: () => EcsHostGraphLike | undefined
+): DefsResource {
+  return {
+    get(type: string): NodeDefSummary | undefined {
+      const graph = getGraph()
+      if (!graph) return undefined
+      for (const node of graph.nodes) {
+        if (node.type !== type) continue
+        const summary = summarizeHostNodeDef(node)
+        if (summary) return summary
+      }
+      return undefined
+    },
+    list(): readonly NodeDefSummary[] {
+      const graph = getGraph()
+      if (!graph) return []
+      const seen = new Set<string>()
+      const out: NodeDefSummary[] = []
+      for (const node of graph.nodes) {
+        if (seen.has(node.type)) continue
+        const summary = summarizeHostNodeDef(node)
+        if (summary) {
+          seen.add(node.type)
+          out.push(summary)
+        }
+      }
+      return out
     }
   }
 }
@@ -372,6 +435,10 @@ export class EcsExtensionRuntime {
       RemoteConfig,
       this.services?.remoteConfig ?? createDefaultRemoteConfigResource()
     )
+    this.world.setResource(
+      Defs,
+      this.services?.defs ?? createGraphFallbackDefsResource(() => this.graph)
+    )
 
     this.hydratePackResourcesAndSettings()
   }
@@ -414,6 +481,35 @@ export class EcsExtensionRuntime {
 
   getAttachedGraph(): EcsHostGraphLike | undefined {
     return this.graph
+  }
+
+  /** Creates a live interactive context for mounting `SidebarTabSpec` panels. */
+  createSidebarTabContext(): SidebarTabContext {
+    const getDocUid = () => this.world.docUid
+    const getTheme = () => this.getThemeTokens()
+    return {
+      get docUid() {
+        return getDocUid()
+      },
+      get theme(): ThemeTokens {
+        return getTheme()
+      },
+      getWorld: () => this.world.createWorldReader(),
+      onWorldChange: (listener) => this.onWorldChange(listener),
+      onThemeChange: (listener) => this.onThemeChange(listener),
+      dispatchAction: (action, payload, opts) =>
+        this.dispatchAction(action, payload, opts),
+      runCommand: (fn, opts) => {
+        const cmdBuffer = new EcsCommandBuffer()
+        fn(cmdBuffer.asEditCommandSurface())
+        if (cmdBuffer.length > 0) {
+          this.applyBufferedCommands(cmdBuffer, {
+            label: opts?.label ?? 'ECS Sidebar Command',
+            coalesceKey: opts?.coalesceKey
+          })
+        }
+      }
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -819,13 +915,39 @@ export class EcsExtensionRuntime {
   // Command, Action & Buffered Mutation Dispatch
   // -------------------------------------------------------------------------
 
+  private applyHeadlessSelectNodes(nodeIds: readonly NodeId[]): void {
+    this.services?.selectNodes?.(nodeIds)
+    const prev = this.world.get(WORKSPACE, Selection)
+    this.world.set(
+      WORKSPACE,
+      Selection,
+      { nodeIds: [...nodeIds], groupIds: prev?.groupIds ?? [] },
+      { allowPersisted: false, validateSchema: false }
+    )
+  }
+
   private applySingleHeadlessOp(op: DeferredCommandOp): void {
+    const svc = this.services
     if (op.type === 'notify') {
-      this.services?.notify?.(op.message)
-    } else if (op.type === 'openDialog') {
-      this.services?.openDialog?.(op.spec)
-    } else if (op.type === 'queuePrompt') {
-      void this.services?.queuePrompt?.({ targetNodeIds: op.targetNodeIds })
+      svc?.notify?.(op.message)
+      return
+    }
+    if (op.type === 'openDialog') {
+      svc?.openDialog?.(op.spec)
+      return
+    }
+    if (op.type === 'queuePrompt') {
+      void svc?.queuePrompt?.({ targetNodeIds: op.targetNodeIds })
+      return
+    }
+    this.applyHeadlessStateOrNavOp(op)
+  }
+
+  private applyHeadlessStateOrNavOp(op: DeferredCommandOp): void {
+    if (op.type === 'centerOn') {
+      this.services?.centerOnNode?.(op.nodeId as NodeId)
+    } else if (op.type === 'selectNodes') {
+      this.applyHeadlessSelectNodes(op.nodeIds as readonly NodeId[])
     } else if (op.type === 'setComponent') {
       this.world.set(op.entity as never, op.token, op.value, {
         allowPersisted: true
@@ -893,6 +1015,9 @@ export class EcsExtensionRuntime {
     if (ops.some(isGraphMutatingOp)) {
       this.syncAndTick('local')
     } else {
+      if (ops.some((op) => op.type === 'selectNodes')) {
+        this.syncGraphNow()
+      }
       this.runPresentPass(true)
       this.bumpRevision()
     }
@@ -1178,6 +1303,37 @@ export class EcsExtensionRuntime {
   ): void {
     this.applyExecutionStateUpdate(kind, payload)
     this.runExecSystemsAndObservers(kind, payload)
+    this.runPresentPass(false)
+    this.bumpRevision()
+  }
+
+  /**
+   * Dispatches a generic ComfyUI backend WebSocket message (e.g. `lora_code_update`,
+   * `trigger_word_update`, `easyuse-toast`, `progress`) to `observe('backend:message', ...)`
+   * observers with an ephemeral `ExecCtx`, then refreshes presentation/AppChrome.
+   */
+  dispatchBackendMessage(event: string, data: unknown): void {
+    const payload: BackendMessagePayload = {
+      event,
+      data,
+      docUid: this.world.docUid
+    }
+    const notifyFn = (msg: ToastMessage) => {
+      this.services?.notify?.(msg)
+    }
+    for (const obs of this.registries.listBackendMessageObservers(event)) {
+      const execCtx = this.world.createExecCtx(obs.packId, notifyFn)
+      try {
+        obs.entry.handler(payload, execCtx)
+      } catch (error) {
+        this.registries.reportError(
+          obs.packId,
+          `observers.backend:message:${event}`,
+          error
+        )
+      }
+    }
+    this.runPresentPass(false)
     this.bumpRevision()
   }
 
@@ -1236,7 +1392,8 @@ export class EcsExtensionRuntime {
         presentation: this.world.getMergedNodePresentation(nodeId),
         widgetPresentation: this.world.getMergedWidgetPresentation(nodeId),
         execState: this.world.get(nodeId, ExecState),
-        preview: this.world.get(nodeId, NodePreview)
+        preview: this.world.get(nodeId, NodePreview),
+        progress: this.world.get(nodeId, NodeProgress)
       })
     }
 
@@ -1297,6 +1454,8 @@ export function installEcsDevGlobal(
       runtime.dispatchAction(actionTokenOrId, payload, opts),
     dispatchExecutionEvent: (kind, payload) =>
       runtime.dispatchExecutionEvent(kind, payload),
+    dispatchBackendMessage: (event, data) =>
+      runtime.dispatchBackendMessage(event, data),
     getDiagnostics: () => runtime.getDiagnostics(),
     getWorldSnapshot: () => runtime.getWorldSnapshot()
   }

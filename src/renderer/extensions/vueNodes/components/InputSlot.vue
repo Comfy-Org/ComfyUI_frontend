@@ -108,6 +108,7 @@ const slotLabelClass = computed(() =>
 
 const hasNoLabel = computed(
   () =>
+    !props.decoration?.label &&
     !props.slotData.label &&
     !props.slotData.localized_name &&
     props.slotData.name === ''
@@ -115,12 +116,14 @@ const hasNoLabel = computed(
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 const label = computed(
   () =>
+    props.decoration?.label ||
     props.slotData.label ||
     props.slotData.localized_name ||
     (props.slotData.name ?? `Input ${props.index}`)
 )
 const accessibleName = computed(
   () =>
+    props.decoration?.label ||
     props.slotData.label ||
     props.slotData.localized_name ||
     props.slotData.name ||

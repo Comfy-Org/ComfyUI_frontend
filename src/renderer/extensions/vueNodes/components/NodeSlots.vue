@@ -159,6 +159,7 @@ function mergeSlotDecorations(
     (acc, item) => ({
       direction: item.direction,
       name: item.name,
+      label: item.label ?? acc.label,
       color: item.color ?? acc.color,
       badge: item.badge ?? acc.badge,
       tooltip: item.tooltip ?? acc.tooltip,
