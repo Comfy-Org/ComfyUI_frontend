@@ -173,7 +173,13 @@ function onHistoryKey(event: KeyboardEvent) {
             variant="secondary"
             :disabled="readOnly"
             @click="insert(reference)"
-            >{{ t('promptComposition.insertReference', { reference }) }}</Button
+            >{{
+              t(
+                'promptComposition.insertReference',
+                { reference },
+                { escapeParameter: false }
+              )
+            }}</Button
           >
           <p class="text-sm text-muted-foreground">
             {{ t('promptComposition.syntaxHelp') }}
@@ -205,13 +211,21 @@ function onHistoryKey(event: KeyboardEvent) {
           />
           <p class="text-xs text-muted-foreground">
             {{
-              t('promptComposition.identity', { token: `[[${variable.id}]]` })
+              t(
+                'promptComposition.identity',
+                { token: `[[${variable.id}]]` },
+                { escapeParameter: false }
+              )
             }}
           </p>
           <Textarea
             :model-value="variable.values.join('\n')"
             :aria-label="
-              t('promptComposition.values', { name: variable.label })
+              t(
+                'promptComposition.values',
+                { name: variable.label },
+                { escapeParameter: false }
+              )
             "
             :readonly="readOnly || variable.source === 'graph'"
             class="min-h-24"
@@ -223,7 +237,11 @@ function onHistoryKey(event: KeyboardEvent) {
               :disabled="readOnly"
               :aria-pressed="variable.mode === 'cycle'"
               :aria-label="
-                t('promptComposition.cycleFor', { name: variable.label })
+                t(
+                  'promptComposition.cycleFor',
+                  { name: variable.label },
+                  { escapeParameter: false }
+                )
               "
               @click="
                 variable.mode = variable.mode === 'hold' ? 'cycle' : 'hold'

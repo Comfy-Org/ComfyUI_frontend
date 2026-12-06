@@ -32,9 +32,13 @@ const { t } = useI18n()
     >
       <p class="font-medium">
         {{
-          t('promptComposition.unresolved', {
-            names: preview.variables.join(', ')
-          })
+          t(
+            'promptComposition.unresolved',
+            {
+              names: preview.variables.join(', ')
+            },
+            { escapeParameter: false }
+          )
         }}
       </p>
       <p class="mt-2 text-muted-foreground">

@@ -49,13 +49,35 @@ describe('prompt composition prototype', () => {
     expect(editor).toHaveValue('[[subject]] in [[light]]')
     const label = screen.getByDisplayValue('Product')
     await user.clear(label)
-    await user.type(label, 'Item')
-    expect(screen.getByRole('button', { name: 'Item' })).toBeVisible()
+    await user.type(label, "Item's & style")
+    expect(
+      screen.getByRole('textbox', { name: "Item's & style values" })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: "Cycle values for Item's & style" })
+    ).toBeVisible()
     expect(
       within(screen.getByRole('region', { name: 'Sample output' }))
         .getAllByRole('listitem')
         .map((item) => item.textContent.trim())
     ).toEqual(['cup in day', 'vase in night', 'tote in night'])
+  })
+
+  it('shows reference syntax literally and inserts it as text', async () => {
+    renderPrototype()
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('combobox', { name: 'Reference syntax example' })
+    )
+    await user.click(
+      screen.getByRole('option', { name: 'Picture tags · example' })
+    )
+    await user.click(screen.getByRole('textbox', { name: 'Template' }))
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(screen.getByRole('button', { name: 'Insert <Picture 1>' }))
+    expect(screen.getByRole('textbox', { name: 'Template' })).toHaveValue(
+      '<Picture 1>'
+    )
   })
 
   it('edits multiline values, cycles shorter lists, and recovers missing input with undo', async () => {
