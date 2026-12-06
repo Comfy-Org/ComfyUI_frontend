@@ -200,7 +200,12 @@ describe('API Feature Flags', () => {
     it.for(['agent_message_delta', 'agent_tool_call', 'agent_ask'])(
       'does not log mirrored %s frames as unknown types',
       (type) => {
-        void api.init()
+        const socketApi = new ComfyApi({
+          isCloud: false,
+          featureFlagOverride: () => undefined,
+          onFreeMemory: () => {}
+        })
+        void socketApi.init()
         wsEventHandlers['message']({
           data: JSON.stringify({ type, data: {} })
         })
