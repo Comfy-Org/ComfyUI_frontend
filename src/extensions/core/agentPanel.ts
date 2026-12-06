@@ -1,4 +1,4 @@
-import { useEventListener, whenever } from '@vueuse/core'
+import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -22,6 +22,12 @@ import {
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import {
+  automaticActivationVisitsComplete,
+  claimAutomaticActivationVisit,
+  isAutomaticPanelOpensEndedEvent,
+  onAutomaticPanelOpensEnded
+} from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import {
   agentConsentErrorTags,
   useAgentConsentStore
 } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
@@ -40,36 +46,6 @@ import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/
 import { useDialogStore } from '@/stores/dialogStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
-const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
-const AUTOMATIC_ACTIVATION_VISITS = 2
-
-function claimAutomaticActivationVisit(): boolean {
-  if (safeLocalStorage.backend !== 'localStorage') return false
-  const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
-  if (!stored.ok) return false
-  const storedVisits = Number(stored.value ?? 0)
-  const priorVisits =
-    Number.isSafeInteger(storedVisits) && storedVisits >= 0 ? storedVisits : 0
-  if (priorVisits >= AUTOMATIC_ACTIVATION_VISITS) return false
-
-  return (
-    safeLocalStorage.setItem(
-      ACTIVATION_VISITS_STORAGE_KEY,
-      String(priorVisits + 1)
-    ) === 'ok'
-  )
-}
-
-function automaticActivationVisitsComplete(): boolean {
-  if (safeLocalStorage.backend !== 'localStorage') return true
-  const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
-  if (!stored.ok) return true
-  const storedVisits = Number(stored.value ?? 0)
-  return Number.isSafeInteger(storedVisits)
-    ? storedVisits >= AUTOMATIC_ACTIVATION_VISITS
-    : false
-}
-
 let registered = false
 
 export function registerAgentPanelExtension(): void {
@@ -84,12 +60,11 @@ export function registerAgentPanelExtension(): void {
       const composer = useAgentComposerStore()
       if (composer.nodeScope !== useWorkflowStore().activeWorkflow?.instanceId)
         return
+      const rootGraph = app.rootGraphOrUndefined
+      if (!rootGraph) return
       composer.setNodes(
         composer.nodes.flatMap((reference) => {
-          const node = getNodeByLocatorId(
-            app.rootGraph,
-            selectedNodeKey(reference)
-          )
+          const node = getNodeByLocatorId(rootGraph, selectedNodeKey(reference))
           return node ? [{ ...reference, title: node.title }] : []
         })
       )
@@ -213,6 +188,48 @@ export function registerAgentPanelExtension(): void {
 
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
+      const scopesEndedThisPage = new Set<string>()
+      let pendingDismissal: { accountId: string | undefined } | null = null
+      const dismissalAccountId = (): string | undefined =>
+        isAuthInitialized.value ? resolvedUserInfo.value?.id : undefined
+      const resolvedScope = (): string | null =>
+        isAuthInitialized.value ? introductionStore.scope : null
+      const endStartupOfferForThisScope = (): void => {
+        const scope = resolvedScope()
+        if (scope !== null) scopesEndedThisPage.add(scope)
+        else pendingDismissal = { accountId: dismissalAccountId() }
+      }
+      tryOnScopeDispose(onAutomaticPanelOpensEnded(endStartupOfferForThisScope))
+      useEventListener(window, 'storage', (event) => {
+        if (isAutomaticPanelOpensEndedEvent(event))
+          endStartupOfferForThisScope()
+      })
+      watch(
+        [resolvedScope, dismissalAccountId],
+        ([scope, accountId]) => {
+          if (!pendingDismissal) return
+          if (
+            pendingDismissal.accountId !== undefined &&
+            pendingDismissal.accountId !== accountId
+          ) {
+            pendingDismissal = null
+            return
+          }
+          if (scope === null) {
+            pendingDismissal.accountId = accountId
+            return
+          }
+          pendingDismissal = null
+          scopesEndedThisPage.add(scope)
+        },
+        { flush: 'sync' }
+      )
+      const startupOfferAnswered = (): boolean => {
+        const scope = resolvedScope()
+        return scope === null
+          ? pendingDismissal !== null
+          : scopesEndedThisPage.has(scope)
+      }
       whenever(
         () => dialogStore.isDialogOpen(CONSENT_DIALOG_KEY),
         () => {
@@ -287,6 +304,7 @@ export function registerAgentPanelExtension(): void {
         dropHold()
         agentPanelStore.suppressRestoredOpen()
         let shownOverClosedPanel = false
+        let cardShown = false
         void withConsent(
           'first_load',
           () => {
@@ -297,11 +315,20 @@ export function registerAgentPanelExtension(): void {
           },
           {
             canShow: () => {
+              // The panel can be closed while this offer waits on consent.
+              // Later passes are retries of a card the user already saw.
+              if (!cardShown && startupOfferAnswered()) {
+                reportOfferExit('activation_window_complete', 'offer')
+                return false
+              }
               const held = screenHolder()
               if (held) holdOffer(held)
               const showing =
                 held === null && agentPanelStore.enabled && !sessionEnded()
-              if (showing) shownOverClosedPanel = !agentPanelStore.isOpen
+              if (showing) {
+                cardShown = true
+                shownOverClosedPanel = !agentPanelStore.isOpen
+              }
               return showing
             }
           }
@@ -313,7 +340,7 @@ export function registerAgentPanelExtension(): void {
           dropHold()
           return false
         }
-        if (!launchInActivationWindow) {
+        if (!launchInActivationWindow || startupOfferAnswered()) {
           reportOfferExit('activation_window_complete', 'startup')
           dropHold()
           return false

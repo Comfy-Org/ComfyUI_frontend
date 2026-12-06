@@ -186,7 +186,7 @@ function catalogMatchWithMessageFallback(
 
 function isGpuOutOfMemoryError(message: string): boolean {
   return pendingServerFact(
-    'BE-27004',
+    'BE-28180',
     GPU_OOM_SIGNATURES.some((signature) => message.includes(signature))
   )
 }
@@ -196,7 +196,7 @@ function isHostOutOfMemoryError(
   message: string
 ): boolean {
   return pendingServerFact(
-    'BE-27004',
+    'BE-28180',
     info.exceptionType === CLOUD_HOST_OOM_EXCEPTION_TYPE ||
       message === CLOUD_HOST_OOM_CONTAINER_MESSAGE ||
       message.includes(CLOUD_HOST_OOM_SIDECAR_PREFIX)

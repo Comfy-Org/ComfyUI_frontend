@@ -191,6 +191,11 @@
         "pay": "Pay with WeChat Pay or Alipay",
         "note": "You'll finish paying on Stripe's checkout page."
       },
+      "carriedBalance": {
+        "title": "Finish your top-up in Stripe Checkout",
+        "description": "An earlier invoice balance was added to this payment. This attempt did not charge you. You can still buy the same amount of credits in Stripe Checkout.",
+        "continue": "Continue to Stripe Checkout"
+      },
       "confirmUpgrade": "Confirm upgrade",
       "confirmChange": "Confirm change",
       "planName": "{tier} Plan",

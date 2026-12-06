@@ -21,6 +21,7 @@ import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { AgentInputMethod } from '@comfyorg/telemetry/types'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { NodeAskInputMethod } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
@@ -41,6 +42,7 @@ import {
   insertComposerReference
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
+import { findLast } from '@/utils/arrayUtil'
 import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
@@ -125,6 +127,7 @@ export interface GateHoldSnapshot {
   targetInstanceId: string | null
   promptOrigin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
+  external?: boolean
 }
 
 interface GateHold {
@@ -326,12 +329,31 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const nodeScope = ref<string | null>(null)
   let skillScope: string | null = null
   const promptEpoch = ref(0)
+  const errorChipId = computed(
+    () => prompt.value.references.find((item) => item.kind === 'error')?.id
+  )
   const errorContext = computed<AgentErrorContext | null>(() => {
     const reference = prompt.value.references.find(
       (item) => item.kind === 'error'
     )
     return reference?.kind === 'error' ? reference.context : null
   })
+  const chipsMissingReport = shallowReactive(new Set<string>())
+  const errorReportMissing = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      chipsMissingReport.has(errorChipId.value)
+  )
+  function markErrorReportMissing(chipId: string): void {
+    chipsMissingReport.add(chipId)
+  }
+  const errorReportAttached = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      attachments.value.some(
+        (attachment) => attachment.errorReportChipId === errorChipId.value
+      )
+  )
   // Set by the affordance that supplied the text; read once at submission and
   // reset there, so it describes the message being sent rather than the panel.
   const promptOrigin = ref<AgentInputMethod>('typed')
@@ -488,7 +510,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (
       !next.text.trim() &&
       references.length === 0 &&
-      promptOrigin.value === 'suggestion'
+      (promptOrigin.value === 'suggestion' ||
+        promptOrigin.value === 'selection_toolbox' ||
+        promptOrigin.value === 'selection_toolbox_suggestion')
     ) {
       promptOrigin.value = 'typed'
       starterPrompt.value = null
@@ -526,7 +550,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = source ?? null
   }
 
-  function setErrorContext(context: AgentErrorContext, ask?: string): void {
+  function setErrorContext(context: AgentErrorContext, ask?: string): string {
     const owned = prefill.value
     const current: ComposerPrompt =
       owned.status === 'prefilled' && isUntouchedPrefill(owned, prompt.value)
@@ -561,6 +585,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     resetPromptHistory()
     pendingCaret.value = end
     updateDraft(next)
+    return chip.id
   }
 
   function clearPendingCaret(): void {
@@ -942,6 +967,22 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         assetsById.delete(id)
         retiredAssets.add(id)
       }
+  }
+
+  function markNodeAskPrompt(origin: NodeAskInputMethod): void {
+    promptOrigin.value = origin
+    starterPrompt.value = null
+  }
+
+  function startExternalGateHold(
+    clientMessageId: string,
+    snapshot: GateHoldSnapshot,
+    backup: PendingSendBackupInput = {}
+  ): number {
+    holdPendingSendDraft(clientMessageId, backup)
+    const id = ++nextGateHoldId
+    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
+    return id
   }
 
   function startGateHold(
@@ -1570,7 +1611,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (restoredDraftChats.has(chatKey)) return
     restoredDraftChats.add(chatKey)
     if (hasDraft.value) return
-    const saved = readSavedDrafts().findLast((entry) =>
+    const saved = findLast(readSavedDrafts(), (entry) =>
       isSavedDraftFor(entry, owner)
     )
     if (saved === undefined) return
@@ -1617,7 +1658,11 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     promptEpoch,
     promptOrigin,
     starterPrompt,
+    errorChipId,
     errorContext,
+    errorReportMissing,
+    errorReportAttached,
+    markErrorReportMissing,
     insertionPoint,
     gateHold,
     draftRevision: computed(() => revision.value),
@@ -1635,6 +1680,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     applyEditorPrompt,
     resolveSkillMetadata,
     markSuggestedPrompt,
+    markNodeAskPrompt,
     replacePrompt,
     restorePrompt,
     replaceDraft,
@@ -1657,6 +1703,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     onAssetPreviewUpdated: assetPreviewUpdated.on,
     releaseUnusedAssets,
     startGateHold,
+    startExternalGateHold,
     releaseGateHold,
     cancelGateHold,
     restoreSubmissionMeta,

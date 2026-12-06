@@ -55,10 +55,11 @@ const presentation = computed(() => ({
 const liveNodes = computed(() => {
   const state = visibleState.value
   const graph = displayedGraph.value
-  if (!state || !graph) return []
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!state || !graph || !rootGraph) return []
   return state.nodeIds.flatMap((nodeId) => {
     const locator = createNodeLocatorId(null, nodeId)
-    const node = getNodeByLocatorId(useApp().rootGraph, locator)
+    const node = getNodeByLocatorId(rootGraph, locator)
     return locator && node?.graph === graph ? [node] : []
   })
 })

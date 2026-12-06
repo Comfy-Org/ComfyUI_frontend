@@ -27,8 +27,8 @@ export { computeProcessedWidgets }
 export type { ProcessedWidget }
 
 function getHostNode(nodeData: NodeState): LGraphNode | null {
-  if (!useApp().isGraphReady) return null
-  return getNodeByState(useApp().rootGraph, nodeData)
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph ? getNodeByState(rootGraph, nodeData) : null
 }
 
 export function useProcessedWidgets(
@@ -73,16 +73,13 @@ export function useProcessedWidgets(
       graphId: canvasStore.rootGraphId,
       showAdvanced: showAdvanced.value,
       isGraphReady: useApp().isGraphReady,
-      rootGraph: useApp().isGraphReady ? useApp().rootGraph : null,
+      rootGraph: useApp().rootGraphOrUndefined ?? null,
       ui
     })
   )
 
   const inputRows = computed(() =>
-    computeInputRows(
-      nodeDataGetter(),
-      useApp().isGraphReady ? useApp().rootGraph : null
-    )
+    computeInputRows(nodeDataGetter(), useApp().rootGraphOrUndefined ?? null)
   )
 
   const gridRows = computed(() =>
