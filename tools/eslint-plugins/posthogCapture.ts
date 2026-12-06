@@ -80,6 +80,10 @@ const noRawCapture: Rule.RuleModule = {
         if (memberName(node) === 'capture' && namesPostHog(node.object))
           context.report({ node, messageId: 'raw' })
       },
+      AssignmentExpression(node) {
+        if (namesPostHog(node.right) && destructuresCapture(node.left))
+          context.report({ node, messageId: 'raw' })
+      },
       VariableDeclarator(node) {
         if (namesPostHog(node.init) && destructuresCapture(node.id))
           context.report({ node, messageId: 'raw' })

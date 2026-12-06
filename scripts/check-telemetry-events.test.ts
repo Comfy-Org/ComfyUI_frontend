@@ -1,19 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import type { CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE } from '@comfyorg/account-core/billing'
-import type {
-  BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
-  SESSION_TELEMETRY_EVENT
-} from '@comfyorg/account-core/telemetry'
-import type {
-  TelemetryEventName,
-  TelemetryEvents
-} from '@comfyorg/telemetry/types'
+import type { TelemetryEventName } from '@comfyorg/telemetry/types'
 
-import type {
-  BILLING_WEB_TEMPLATE_EVENTS,
-  Baseline
-} from './check-telemetry-events'
+import type { Baseline ,
+  loadRegistrySources} from './check-telemetry-events'
 import {
   checkEventName,
   checkRegistry,
@@ -37,6 +27,8 @@ function baseline(overrides: Partial<Baseline> = {}): Baseline {
 describe('checkEventName', () => {
   it.for([
     'app:workflow_saved',
+    'app:workflow_overwritten',
+    'app:panel_split',
     'billing:checkout_started',
     'app:node_search_result_selected',
     'app:dialog_shown',
@@ -259,12 +251,10 @@ describe('expiredExceptions', () => {
 describe('the checked-in baseline', () => {
   it('reads every constant a TelemetryEventName can come from', () => {
     type Values<T> = T[keyof T]
-    type Registered =
-      | Values<typeof TelemetryEvents>
-      | Values<typeof CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE>
-      | Values<typeof SESSION_TELEMETRY_EVENT>
-      | Values<typeof BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT>
-      | Values<typeof BILLING_WEB_TEMPLATE_EVENTS>
+    type Sources = Awaited<ReturnType<typeof loadRegistrySources>>
+    type Registered = Values<{
+      [Source in keyof Sources]: Values<Sources[Source]>
+    }>
     expectTypeOf<TelemetryEventName>().toExtend<Registered>()
   })
 

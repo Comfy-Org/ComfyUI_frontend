@@ -33,6 +33,7 @@ const PAST_PARTICIPLES_WITHOUT_ED = new Set([
   'left',
   'lost',
   'made',
+  'overwritten',
   'paid',
   'put',
   'read',
@@ -43,6 +44,7 @@ const PAST_PARTICIPLES_WITHOUT_ED = new Set([
   'set',
   'shown',
   'sold',
+  'split',
   'spent',
   'taken',
   'thrown',
@@ -105,14 +107,13 @@ export const BILLING_WEB_TEMPLATE_EVENTS = {
   webSessionFailed: 'billing.web_session.failed'
 } as const satisfies Record<string, TelemetryEventName>
 
-/** Every event name the app can send, keyed `Source.KEY`. */
-export async function loadRegistry(): Promise<Registry> {
+export async function loadRegistrySources() {
   const [{ TelemetryEvents }, billing, session] = await Promise.all([
     import('@comfyorg/telemetry/types'),
     import('@comfyorg/account-core/billing'),
     import('@comfyorg/account-core/telemetry')
   ])
-  const sources: Record<string, Record<string, string>> = {
+  return {
     TelemetryEvents,
     CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE:
       billing.CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE,
@@ -121,6 +122,11 @@ export async function loadRegistry(): Promise<Registry> {
       session.BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
     BILLING_WEB_TEMPLATE_EVENTS
   }
+}
+
+/** Every event name the app can send, keyed `Source.KEY`. */
+export async function loadRegistry(): Promise<Registry> {
+  const sources = await loadRegistrySources()
   return Object.fromEntries(
     Object.entries(sources).flatMap(([source, names]) =>
       Object.entries(names).map(([key, name]) => [`${source}.${key}`, name])
