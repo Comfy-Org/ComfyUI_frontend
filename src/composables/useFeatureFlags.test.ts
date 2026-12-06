@@ -626,23 +626,33 @@ describe('useFeatureFlags', () => {
   })
 
   describe('assetsEnabled', () => {
-    it.for([
-      ['stable cohort without the flag', undefined, false],
-      ['beta cohort with the flag', true, true],
-      ['beta cohort after the kill switch', false, false]
-    ] as const)(
-      'maps the %s response to the expected state',
-      ([, servedValue, expected]) => {
-        vi.mocked(api.getServerFeature).mockImplementation(
-          (path, defaultValue) =>
-            path === 'assets' && servedValue !== undefined
-              ? servedValue
-              : defaultValue
-        )
+    it('defaults to disabled when Core omits the socket flag', () => {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (_path, defaultValue) => defaultValue
+      )
 
-        expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
-      }
-    )
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
+    })
+
+    it.for([
+      { served: true, enabled: true },
+      { served: false, enabled: false }
+    ])('reads the Core socket flag $served', ({ served, enabled }) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(served)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
+
+    it.for([
+      { served: undefined, enabled: true },
+      { served: false, enabled: false }
+    ])('reads the Cloud response flag $served', ({ served, enabled }) => {
+      vi.mocked(distributionTypes).isCloud = true
+      vi.mocked(api.getServerFeature).mockReturnValue(false)
+      useRemoteConfigStore().acceptConfig({ assets: served }, false)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
   })
 
   describe('partnerNodeGovernanceEnabled', () => {
