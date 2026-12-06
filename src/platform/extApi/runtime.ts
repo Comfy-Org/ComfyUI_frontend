@@ -25,7 +25,9 @@ import type {
   DocumentReader,
   DocumentUid,
   EditBuilder,
+  EphemeralPresentWriter,
   ExtensionActivate,
+  NodeOverlayService,
   PackId,
   PromptTransformContext
 } from './types'
@@ -43,6 +45,10 @@ export interface ExtensionRuntime {
   readonly promptPipeline: PromptPipelineRegistry
   readonly auditedEdits: readonly AuditedEditRequest[]
   getActiveDocumentReader(): DocumentReader | undefined
+  getEphemeralWriter(
+    packId: PackId,
+    docUid: DocumentUid
+  ): EphemeralPresentWriter | undefined
   createPromptTransformContext(
     packId: PackId,
     docUid: DocumentUid,
@@ -77,6 +83,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
   )
   const auditedEdits: AuditedEditRequest[] = []
   const activeControllers = new Map<PackId, AbortController>()
+  const packOverlaysMap = new Map<PackId, NodeOverlayService>()
   const hostReaderController = new AbortController()
   const hostDocuments = createDocumentsService(
     host,
@@ -98,11 +105,53 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     })
   }
 
+  function makeEphemeralWriter(
+    packId: PackId,
+    docUid: DocumentUid,
+    packOverlays: NodeOverlayService
+  ): EphemeralPresentWriter {
+    return presentation.createEphemeralWriter(packId, docUid, {
+      setStatus: (nodeId, status) =>
+        packOverlays.setStatus(docUid, nodeId, status),
+      setProgress: (nodeId, fraction) =>
+        packOverlays.setProgress(docUid, nodeId, fraction),
+      setEphemeralComponent: (nodeId, token, value) => {
+        const backend = host.documents.get(docUid)
+        if (!backend) return false
+        const validation = components.validateWrite(token.key, value)
+        if (!validation.ok || validation.persist) return false
+        return components.writeComponent(
+          backend,
+          token.key,
+          nodeId,
+          validation.parsed,
+          false,
+          validation.target
+        )
+      },
+      onAuditedEdit: handleAuditedEdit
+    })
+  }
+
+  function getEphemeralWriter(
+    packId: PackId,
+    docUid: DocumentUid
+  ): EphemeralPresentWriter | undefined {
+    const controller = activeControllers.get(packId)
+    const packOverlays = packOverlaysMap.get(packId)
+    if (!controller || controller.signal.aborted || !packOverlays) {
+      return undefined
+    }
+    if (!host.documents.get(docUid)) return undefined
+    return makeEphemeralWriter(packId, docUid, packOverlays)
+  }
+
   function deactivatePack(packId: string): boolean {
     const branded = packId as PackId
     const controller = activeControllers.get(branded)
     if (!controller) return false
     activeControllers.delete(branded)
+    packOverlaysMap.delete(branded)
     controller.abort()
     return true
   }
@@ -134,6 +183,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
 
     const { signal } = controller
     const overlays = registries.createOverlayService(branded, signal)
+    packOverlaysMap.set(branded, overlays)
     const ctx: ComfyExtensionContext = {
       apiVersion: API_VERSION,
       pack: { id: branded, version: options?.version },
@@ -147,7 +197,9 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
       ),
       defs: createDefinitionsService(host, registries, branded, signal),
       components: components.createPackService(branded, signal),
-      present: presentation.createPresentService(branded, signal),
+      present: presentation.createPresentService(branded, signal, (docUid) =>
+        getEphemeralWriter(branded, docUid)
+      ),
       widgets: registries.createWidgetsService(branded, signal),
       editors: registries.createEditorsService(branded, signal),
       assets: registries.createAssetsService(branded, signal, host.assets),
@@ -199,27 +251,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     signal: AbortSignal
   ): PromptTransformContext {
     const packOverlays = registries.createOverlayService(packId, signal)
-    const present = presentation.createEphemeralWriter(packId, docUid, {
-      setStatus: (nodeId, status) =>
-        packOverlays.setStatus(docUid, nodeId, status),
-      setProgress: (nodeId, fraction) =>
-        packOverlays.setProgress(docUid, nodeId, fraction),
-      setEphemeralComponent: (nodeId, token, value) => {
-        const backend = host.documents.get(docUid)
-        if (!backend) return false
-        const validation = components.validateWrite(token.key, value)
-        if (!validation.ok || validation.persist) return false
-        return components.writeComponent(
-          backend,
-          token.key,
-          nodeId,
-          validation.parsed,
-          false,
-          validation.target
-        )
-      },
-      onAuditedEdit: handleAuditedEdit
-    })
+    const present = makeEphemeralWriter(packId, docUid, packOverlays)
     return {
       assets: host.assets ?? {
         upload: async () => undefined
@@ -238,6 +270,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     promptPipeline,
     auditedEdits,
     getActiveDocumentReader: () => hostDocuments.active(),
+    getEphemeralWriter,
     createPromptTransformContext,
     activatePack,
     deactivatePack,

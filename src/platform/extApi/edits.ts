@@ -122,6 +122,14 @@ export function createEdit(
           })
           return draft
         },
+        deleteLegacyProperty(key) {
+          if (!key.trim()) {
+            refuse('Legacy property key is required')
+            return draft
+          }
+          append({ op: 'deleteLegacyProperty', nodeId, key })
+          return draft
+        },
         remove: () => append({ op: 'removeNode', nodeId })
       }
       return draft

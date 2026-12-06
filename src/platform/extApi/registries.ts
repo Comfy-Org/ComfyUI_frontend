@@ -11,6 +11,7 @@ import type {
   DocumentReader,
   DocumentUid,
   EditorsService,
+  EphemeralPresentWriter,
   InteractionRulesService,
   JsonValue,
   MenuActionDefinition,
@@ -213,7 +214,11 @@ export interface ExtensionRegistries {
   ): Promise<AssetMetadata | undefined>
   collectMenuActions(
     target: MenuTarget,
-    ctx: MenuContext
+    ctx: MenuContext,
+    getEphemeralWriter?: (
+      packId: PackId,
+      docUid: DocumentUid
+    ) => EphemeralPresentWriter | undefined
   ): readonly ResolvedMenuAction[]
   evaluateConnectionRules(candidate: ConnectionCandidate): boolean
   evaluateWidgetPresentation(
@@ -694,6 +699,15 @@ export function createExtensionRegistries(
     }
   }
 
+  function resolveMenuLabel(
+    value: MenuActionDefinition,
+    resolvedId: string,
+    ctx: MenuContext
+  ): string {
+    const source = value.label ?? value.command?.label ?? resolvedId
+    return typeof source === 'function' ? source(ctx) : source
+  }
+
   function resolveMenuAction(
     entry: OwnedEntry<MenuActionDefinition>,
     ctx: MenuContext
@@ -702,15 +716,12 @@ export function createExtensionRegistries(
     const resolvedId = value.id ?? value.command?.id ?? ''
     try {
       if (value.when && !value.when(ctx)) return undefined
-      const labelSource = value.label ?? value.command?.label ?? resolvedId
-      const label =
-        typeof labelSource === 'function' ? labelSource(ctx) : labelSource
       return {
         packId,
         id: resolvedId,
         group: value.group,
         order: value.order ?? 0,
-        label,
+        label: resolveMenuLabel(value, resolvedId, ctx),
         run: wrapMenuActionRun(packId, resolvedId, value.run, ctx),
         children: value.children?.(ctx)
       }
@@ -722,12 +733,23 @@ export function createExtensionRegistries(
 
   function collectMenuActions(
     target: MenuTarget,
-    ctx: MenuContext
+    ctx: MenuContext,
+    getEphemeralWriter?: (
+      packId: PackId,
+      docUid: DocumentUid
+    ) => EphemeralPresentWriter | undefined
   ): readonly ResolvedMenuAction[] {
     const resolved: ResolvedMenuAction[] = []
     for (const entry of menuActions) {
       if (entry.value.target !== target) continue
-      const action = resolveMenuAction(entry, ctx)
+      const actionCtx: MenuContext =
+        getEphemeralWriter && !ctx.ephemeral
+          ? {
+              ...ctx,
+              ephemeral: getEphemeralWriter(entry.packId, ctx.doc.info.uid)
+            }
+          : ctx
+      const action = resolveMenuAction(entry, actionCtx)
       if (action) resolved.push(action)
     }
     return [...resolved].sort((a, b) => {

@@ -5,6 +5,7 @@ import type {
   DocumentInfo,
   DocumentLifecyclePhase,
   DocumentUid,
+  ExecutionStartEvent,
   GraphOp,
   GraphScopeId,
   GroupRecord,
@@ -109,6 +110,9 @@ export interface ExtApiHost {
     ): Unsubscribe
     onRejected(listener: (docUid: DocumentUid) => void): Unsubscribe
     onPendingChanged(listener: (pending: number) => void): Unsubscribe
+    onExecutionStart?(
+      listener: (event: ExecutionStartEvent) => void
+    ): Unsubscribe
     onNodeExecuting?(listener: (event: NodeExecutingEvent) => void): Unsubscribe
     onNodeExecuted(listener: (event: NodeExecutedEvent) => void): Unsubscribe
     onNodePreview(

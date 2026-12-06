@@ -192,7 +192,7 @@ export interface DocumentReader {
   ): Bounds | undefined
   getSelection(): readonly NodeId[]
   getWidgetValue(nodeId: NodeId, widgetName: string): JsonValue | undefined
-  getComponent<T extends JsonValue>(
+  getComponent<T = JsonValue>(
     ref: ComponentRef<T>,
     targetId: NodeId | WidgetId | DocumentUid
   ): T | undefined
@@ -229,10 +229,9 @@ export interface NodeDraft {
   removeInput(slot: SlotRef | string): NodeDraft
   addOutput(slot: { readonly name: string; readonly type: string }): NodeDraft
   removeOutput(slot: SlotRef | string): NodeDraft
-  set<T extends JsonValue>(
-    ref: ComponentRef<T>,
-    value: T | undefined
-  ): NodeDraft
+  set<T = JsonValue>(ref: ComponentRef<T>, value: T | undefined): NodeDraft
+  /** Removes a migrated legacy key from `node.properties` / top-level legacy fields. */
+  deleteLegacyProperty(key: string): NodeDraft
   remove(): void
 }
 
@@ -364,7 +363,12 @@ export type GraphOp =
       readonly op: 'setComponent'
       readonly componentKey: string
       readonly targetId: NodeId | PendingNodeId | WidgetId | DocumentUid
-      readonly value: JsonValue | undefined
+      readonly value: unknown
+    }
+  | {
+      readonly op: 'deleteLegacyProperty'
+      readonly nodeId: NodeId | PendingNodeId
+      readonly key: string
     }
 
 export type DispatchFailureReason =
@@ -420,14 +424,14 @@ export interface LocalCommitEvent extends CommitEvent {
 
 export type ComponentTarget = 'node' | 'widget' | 'document'
 
-export interface ComponentRef<T extends JsonValue> {
+export interface ComponentRef<T = JsonValue> {
   readonly key: string
   readonly target: ComponentTarget
   readonly __type?: T
 }
 
 export interface ComponentsService {
-  define<T extends JsonValue>(def: {
+  define<T = JsonValue>(def: {
     readonly key: string
     readonly target: ComponentTarget
     readonly parse: (raw: unknown) => T | undefined
@@ -438,11 +442,7 @@ export interface ComponentsService {
     readonly persist?: boolean
   }): ComponentRef<T>
   /** Proposal H typed token registration (single schema -> TS type + runtime parse). */
-  register<
-    T extends JsonValue,
-    Target extends ComponentTarget,
-    Persist extends boolean
-  >(
+  register<T, Target extends ComponentTarget, Persist extends boolean>(
     token: ComponentToken<T, Target, Persist>
   ): ComponentToken<T, Target, Persist>
 }
@@ -532,9 +532,14 @@ export interface WidgetBinding {
   readonly name: string
   readonly options: Readonly<Record<string, JsonValue>>
   readonly theme: ThemeTokens
+  /** Pack-scoped ephemeral presentation writer for updating badges/previews without caching. */
+  readonly ephemeral?: EphemeralPresentWriter
   getValue(): JsonValue | undefined
   getSiblingValue?(widgetName: string): JsonValue | undefined
-  setValue(value: JsonValue): boolean
+  setValue(
+    value: JsonValue,
+    options?: { readonly coalesceKey?: string }
+  ): boolean
   onChange(listener: (next: JsonValue | undefined) => void): Unsubscribe
   onThemeChange(listener: (theme: ThemeTokens) => void): Unsubscribe
 }
@@ -661,6 +666,8 @@ export interface MenuContext {
   readonly nodeId?: NodeId
   readonly selectedNodeIds: readonly NodeId[]
   readonly groupId?: string
+  /** Pack-scoped ephemeral presentation writer for updating badges/previews from menu actions. */
+  readonly ephemeral?: EphemeralPresentWriter
 }
 
 export interface ConnectionCandidate {
@@ -752,6 +759,11 @@ export interface NodeOverlayService {
   ): void
 }
 
+export interface ExecutionStartEvent {
+  readonly docUid: DocumentUid
+  readonly promptId?: string
+}
+
 export interface NodeExecutingEvent {
   readonly docUid: DocumentUid
   readonly nodeId: NodeId
@@ -782,6 +794,13 @@ export interface QueueService {
   ): Unsubscribe
   onRejected(listener: (docUid: DocumentUid) => void): Unsubscribe
   onPendingChanged(listener: (pending: number) => void): Unsubscribe
+  /** Fires when a queued prompt begins executing, providing an ephemeral writer for run-start resets. */
+  onExecutionStart(
+    listener: (
+      event: ExecutionStartEvent,
+      present: EphemeralPresentWriter
+    ) => void
+  ): Unsubscribe
   onNodeExecuting(
     listener: (
       event: NodeExecutingEvent,
@@ -919,9 +938,9 @@ export interface SettingsService {
 }
 
 export interface StorageService {
-  get<T extends JsonValue>(token: StorageToken<T>): Promise<T>
+  get<T>(token: StorageToken<T>): Promise<T>
   get(relativePath: string): Promise<string | undefined>
-  set<T extends JsonValue>(token: StorageToken<T>, value: T): Promise<boolean>
+  set<T>(token: StorageToken<T>, value: T): Promise<boolean>
   set(relativePath: string, text: string): Promise<boolean>
   remove(relativePath: string): Promise<boolean>
   list(folder?: string): Promise<readonly string[] | undefined>
@@ -971,7 +990,7 @@ export interface SettingSchemaMeta {
  * One schema drives both TypeScript inference (`InferSchema<S>`) and runtime
  * validation, while enforcing strict savable-JSON safety (Q17).
  */
-export interface ExtSchema<T extends JsonValue = JsonValue> {
+export interface ExtSchema<T = unknown> {
   readonly kind:
     | 'string'
     | 'number'
@@ -991,7 +1010,7 @@ export interface ExtSchema<T extends JsonValue = JsonValue> {
 export type InferSchema<S> = S extends ExtSchema<infer T> ? T : never
 
 /** Duck-typed Standard Schema v1 (`~standard.validate`) or Zod-style `{ safeParse }`. */
-export type ExternalSchema<T extends JsonValue> =
+export type ExternalSchema<T = unknown> =
   | ExtSchema<T>
   | {
       readonly safeParse: (
@@ -1013,7 +1032,7 @@ export type ExternalSchema<T extends JsonValue> =
  * Compatible with `ComponentRef<T>` while carrying its schema and legacy migrator.
  */
 export interface ComponentToken<
-  T extends JsonValue,
+  T = JsonValue,
   Target extends ComponentTarget = ComponentTarget,
   Persist extends boolean = boolean
 > extends ComponentRef<T> {
@@ -1045,7 +1064,7 @@ export interface SettingToken<T extends string | number | boolean> {
 }
 
 /** Typed pack-scoped storage token returned by `defineStorage()`. */
-export interface StorageToken<T extends JsonValue> {
+export interface StorageToken<T = unknown> {
   readonly __tokenKind: 'StorageToken'
   readonly path: string
   readonly defaultValue: T
@@ -1145,10 +1164,25 @@ export interface AppChromePresentation {
   }[]
 }
 
-export interface EphemeralPreviewItem {
+export interface EphemeralMediaPreviewItem {
   readonly url: string
   readonly kind: 'image' | 'video' | 'audio'
 }
+
+export interface EphemeralTextPreviewItem {
+  readonly kind: 'text'
+  readonly lines: readonly string[]
+}
+
+export type EphemeralPreviewItem =
+  | EphemeralMediaPreviewItem
+  | EphemeralTextPreviewItem
+
+export type EphemeralPreviewInput =
+  | readonly EphemeralPreviewItem[]
+  | EphemeralTextPreviewItem
+  | { readonly text: string | readonly string[] }
+  | null
 
 export interface AuditedEditRequest {
   readonly packId: PackId
@@ -1169,13 +1203,10 @@ export interface EphemeralPresentWriter {
   ): void
   setStatus(nodeId: NodeId, status: NodeStatusOverlay | null): void
   setProgress(nodeId: NodeId, fraction: number | null): void
-  setPreview(
-    nodeId: NodeId,
-    items: readonly EphemeralPreviewItem[] | null
-  ): void
+  setPreview(nodeId: NodeId, preview: EphemeralPreviewInput): void
   setNodeData(nodeId: NodeId, key: string, value: JsonValue | null): void
   /** Restricted at compile time AND runtime to `persist: false` ephemeral components. */
-  setComponent<T extends JsonValue>(
+  setComponent<T = JsonValue>(
     nodeId: NodeId,
     token: ComponentToken<T, 'node', false>,
     value: T | undefined
@@ -1216,6 +1247,8 @@ export interface PresentService {
   appChrome(
     rule: (env: AppChromeEnv) => AppChromePresentation | undefined
   ): Unsubscribe
+  /** Obtains a pack-scoped ephemeral writer for a live document (e.g. from settings.onChange). */
+  getEphemeralWriter(docUid: DocumentUid): EphemeralPresentWriter | undefined
 }
 
 export interface MergedNodePresentation {
@@ -1278,6 +1311,11 @@ export interface PromptTransformContext {
 export interface PromptTransformDefinition {
   readonly id: string
   readonly stage: PromptTransformStage
+  /**
+   * Optional list of target node types. Within a stage, node-targeted transforms
+   * always execute before wildcard transforms (empty/omitted `nodeTypes`).
+   */
+  readonly nodeTypes?: readonly string[]
   transform(
     input: PromptTransformInput,
     runtime: PromptTransformContext

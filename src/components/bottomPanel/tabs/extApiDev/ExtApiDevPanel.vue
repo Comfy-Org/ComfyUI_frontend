@@ -280,17 +280,36 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-3 overflow-auto p-3 text-xs">
+  <div
+    data-testid="ext-api-dev-panel"
+    class="flex h-full flex-col gap-3 overflow-auto p-3 text-xs"
+  >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-foreground">{{ S.heading }}</h3>
         <p class="text-muted-foreground">{{ S.subheading }}</p>
       </div>
       <div class="flex items-center gap-2">
-        <Button size="sm" variant="primary" @click="enableAll">
+        <span
+          data-testid="ext-api-active-count"
+          class="rounded-sm bg-muted px-2 py-0.5 font-mono text-2xs text-foreground"
+        >
+          {{ activePackIds.size }}
+        </span>
+        <Button
+          data-testid="ext-api-enable-all"
+          size="sm"
+          variant="primary"
+          @click="enableAll"
+        >
           {{ S.enableAll }}
         </Button>
-        <Button size="sm" variant="secondary" @click="disableAll">
+        <Button
+          data-testid="ext-api-disable-all"
+          size="sm"
+          variant="secondary"
+          @click="disableAll"
+        >
           {{ S.disableAll }}
         </Button>
       </div>
@@ -313,6 +332,7 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
         <div
           v-for="pack in filteredPacks"
           :key="pack.id"
+          :data-testid="`ext-api-pack-${pack.id}`"
           class="flex flex-col gap-1.5 rounded-md border border-border bg-secondary/20 p-2.5"
         >
           <div class="flex items-center justify-between gap-2">

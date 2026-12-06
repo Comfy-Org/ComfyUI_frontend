@@ -14,6 +14,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { registerConnectionValidator } from '@/lib/litegraph/src/connectivitySystem'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
+  deleteLegacyExtensionEntry,
   getLegacyExtensionSnapshot,
   getNamespacedExtensionEntry,
   setNamespacedExtensionEntry
@@ -54,9 +55,11 @@ import {
   evaluateExtConnectionRules,
   extRegistryVersion,
   listExtCustomTypeColors,
+  onExtExecutionStart,
   onExtQueueAfterRun,
   onExtQueueRejected
 } from './registryAccess'
+import { toSafeJsonValue } from './schema'
 import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
 import type {
   Bounds,
@@ -80,6 +83,10 @@ import type {
 } from './types'
 
 const documentUidMap = new WeakMap<object, DocumentUid>()
+const trackerCoalesceState = new WeakMap<
+  object,
+  { key: string; undoLength: number }
+>()
 let nextDocumentSeq = 1
 
 function getOrCreateDocumentUid(graph: LGraph): DocumentUid {
@@ -103,19 +110,7 @@ function fromNodeMode(mode: NodeMode): LGraphEventMode {
 }
 
 function toSafeJson(value: unknown): JsonValue {
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'boolean'
-  ) {
-    return value
-  }
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
-  try {
-    return JSON.parse(JSON.stringify(value)) as JsonValue
-  } catch {
-    return null
-  }
+  return toSafeJsonValue(value) ?? null
 }
 
 function toNodeDefInfo(def: ComfyNodeDefImpl): NodeDefInfo {
@@ -429,7 +424,15 @@ const HOST_OP_APPLIERS: OpApplierMap = {
     if (op.color !== undefined) found.group.color = op.color ?? ''
     return {}
   },
-  setComponent: () => ({})
+  setComponent: () => ({}),
+  deleteLegacyProperty(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (!found) return
+    if (op.key in found.node.properties) {
+      delete found.node.properties[op.key]
+    }
+    deleteLegacyExtensionEntry(found.node, op.key)
+  }
 }
 
 function applyHostGraphOp(
@@ -441,6 +444,40 @@ function applyHostGraphOp(
     operation: Exclude<GraphOp, { op: 'addNode' }>
   ) => void
   return applier(ctx, op)
+}
+
+function resolveCoalesceUndoLength(
+  tracker: { readonly undoQueue: unknown[] },
+  coalesceKey: string | undefined
+): number | undefined {
+  if (!coalesceKey) return undefined
+  const prev = trackerCoalesceState.get(tracker)
+  if (!prev || prev.key !== coalesceKey) return undefined
+  if (tracker.undoQueue.length === 0) return undefined
+  return tracker.undoQueue.length === prev.undoLength
+    ? prev.undoLength
+    : undefined
+}
+
+function finalizeCoalesceUndo(
+  tracker: { readonly undoQueue: unknown[] },
+  coalesceKey: string | undefined,
+  coalesceUndoLength: number | undefined
+): void {
+  if (
+    coalesceUndoLength !== undefined &&
+    tracker.undoQueue.length > coalesceUndoLength
+  ) {
+    tracker.undoQueue.pop()
+  }
+  if (coalesceKey) {
+    trackerCoalesceState.set(tracker, {
+      key: coalesceKey,
+      undoLength: tracker.undoQueue.length
+    })
+  } else {
+    trackerCoalesceState.delete(tracker)
+  }
 }
 
 function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
@@ -652,14 +689,20 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
       return legacy
     },
 
-    runUndoStep<T>(fn: () => T): T {
+    runUndoStep<T>(
+      fn: () => T,
+      options?: { readonly coalesceKey?: string }
+    ): T {
       const tracker = workflowStore.activeWorkflow?.changeTracker
       if (!tracker) return fn()
+      const coalesceKey = options?.coalesceKey
+      const coalesceUndoLength = resolveCoalesceUndoLength(tracker, coalesceKey)
       tracker.beforeChange()
       try {
         return fn()
       } finally {
         tracker.afterChange()
+        finalizeCoalesceUndo(tracker, coalesceKey, coalesceUndoLength)
       }
     },
 
@@ -997,6 +1040,9 @@ export function createComfyExtApiHost(): ExtApiHost {
         }
         api.addEventListener('status', handler)
         return () => api.removeEventListener('status', handler)
+      },
+      onExecutionStart(listener) {
+        return onExtExecutionStart(listener)
       },
       onNodeExecuting(listener) {
         const handler: Parameters<

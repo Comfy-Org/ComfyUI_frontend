@@ -60,17 +60,35 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
+/** Converts arbitrary runtime values into a plain savable `JsonValue` (or `undefined`). */
+export function toSafeJsonValue(value: unknown): JsonValue | undefined {
+  if (value === undefined) return undefined
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean'
+  ) {
+    return value
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  try {
+    return JSON.parse(JSON.stringify(value)) as JsonValue
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Clones and deep-freezes a savable JSON value across the host/pack boundary so
  * packs cannot mutate live host objects or leak shared mutable state (Ben Q17).
  */
-export function toFrozenSavable<T extends JsonValue>(value: T): T | undefined {
+export function toFrozenSavable<T>(value: T): T | undefined {
   if (!isSavableJsonValue(value)) return undefined
   return deepFreeze(structuredClone(value))
 }
 
 /** Adapts an `ExtSchema`, Zod-style schema, or Standard Schema v1 into a strict parser. */
-export function parseWithSchema<T extends JsonValue>(
+export function parseWithSchema<T>(
   schema: ExternalSchema<T>,
   raw: unknown
 ): T | undefined {
@@ -107,19 +125,40 @@ interface EnumSchemaOptions<V extends string> extends SettingSchemaMeta {
   readonly default?: V
 }
 
+function isWithinNumberBounds(
+  raw: number,
+  options?: NumberSchemaOptions
+): boolean {
+  if (options?.min !== undefined && raw < options.min) return false
+  if (options?.max !== undefined && raw > options.max) return false
+  return true
+}
+
 function isValidNumberValue(
   raw: unknown,
   options?: NumberSchemaOptions
 ): raw is number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return false
   if (options?.int && !Number.isInteger(raw)) return false
-  if (options?.min !== undefined && raw < options.min) return false
-  if (options?.max !== undefined && raw > options.max) return false
-  return true
+  return isWithinNumberBounds(raw, options)
 }
 
+type OptionalKeys<Shape extends Record<string, ExtSchema>> = {
+  [K in keyof Shape]: undefined extends InferSchema<Shape[K]> ? K : never
+}[keyof Shape]
+
+type RequiredKeys<Shape extends Record<string, ExtSchema>> = Exclude<
+  keyof Shape,
+  OptionalKeys<Shape>
+>
+
 type ShapeOutput<Shape extends Record<string, ExtSchema>> = {
-  readonly [K in keyof Shape]: InferSchema<Shape[K]>
+  readonly [K in RequiredKeys<Shape>]: InferSchema<Shape[K]>
+} & {
+  readonly [K in OptionalKeys<Shape>]?: Exclude<
+    InferSchema<Shape[K]>,
+    undefined
+  >
 }
 
 /** Zero-dependency progressive schema builder (`t.*`) for Proposal H. */
@@ -193,7 +232,7 @@ export const t = {
     }
   },
 
-  array<Item extends JsonValue>(
+  array<Item>(
     itemSchema: ExtSchema<Item>,
     options?: { readonly default?: readonly Item[] }
   ): ExtSchema<readonly Item[]> {
@@ -224,13 +263,14 @@ export const t = {
           return undefined
         }
         const record = raw as Record<string, unknown>
-        const out: Record<string, JsonValue> = {}
+        const out: Record<string, unknown> = {}
         for (const [key, fieldSchema] of entries) {
-          const parsed = fieldSchema.parse(record[key])
-          if (parsed === undefined) {
-            if (fieldSchema.kind === 'optional') continue
-            return undefined
+          const fieldVal = record[key]
+          if (fieldVal === undefined && fieldSchema.kind === 'optional') {
+            continue
           }
+          const parsed = fieldSchema.parse(fieldVal)
+          if (parsed === undefined) return undefined
           out[key] = parsed
         }
         return out as ShapeOutput<Shape>
@@ -238,7 +278,18 @@ export const t = {
     }
   },
 
-  nullable<T extends JsonValue>(inner: ExtSchema<T>): ExtSchema<T | null> {
+  optional<T>(inner: ExtSchema<T>): ExtSchema<T | undefined> {
+    return {
+      kind: 'optional',
+      defaultValue: undefined,
+      parse(raw) {
+        if (raw === undefined) return undefined
+        return inner.parse(raw)
+      }
+    }
+  },
+
+  nullable<T>(inner: ExtSchema<T>): ExtSchema<T | null> {
     return {
       kind: 'nullable',
       defaultValue: null,
@@ -249,9 +300,7 @@ export const t = {
     }
   },
 
-  custom<T extends JsonValue>(
-    parse: (raw: unknown) => T | undefined
-  ): ExtSchema<T> {
+  custom<T>(parse: (raw: unknown) => T | undefined): ExtSchema<T> {
     return {
       kind: 'custom',
       parse(raw) {

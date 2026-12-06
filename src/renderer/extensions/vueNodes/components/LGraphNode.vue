@@ -184,10 +184,19 @@
             >
               <template
                 v-for="(item, idx) in extEphemeralPreviews"
-                :key="`${item.kind}:${item.url}:${idx}`"
+                :key="
+                  item.kind === 'text'
+                    ? `text:${idx}`
+                    : `${item.kind}:${item.url}:${idx}`
+                "
               >
+                <pre
+                  v-if="item.kind === 'text'"
+                  data-testid="ext-ephemeral-text-preview"
+                  class="max-h-48 w-full overflow-auto rounded-sm border border-border bg-secondary/40 p-1.5 font-mono text-2xs whitespace-pre-wrap text-foreground"
+                  >{{ item.lines.join('\n') }}</pre>
                 <video
-                  v-if="item.kind === 'video'"
+                  v-else-if="item.kind === 'video'"
                   :src="item.url"
                   controls
                   muted

@@ -3,7 +3,11 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
-import { documentUidForGraphId } from '@/platform/extApi/registryAccess'
+import {
+  documentUidForGraphId,
+  getExtEphemeralWriter
+} from '@/platform/extApi/registryAccess'
+import { toSafeJsonValue } from '@/platform/extApi/schema'
 import type {
   AttachedWidgetDefinition,
   JsonValue,
@@ -24,23 +28,6 @@ const containerRef = ref<HTMLElement>()
 const themeStore = useThemeStore()
 let mountController: AbortController | null = null
 let localValue: JsonValue | undefined
-
-function toSafeJson(value: unknown): JsonValue | undefined {
-  if (value === undefined) return undefined
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'boolean'
-  ) {
-    return value
-  }
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
-  try {
-    return JSON.parse(JSON.stringify(value)) as JsonValue
-  } catch {
-    return undefined
-  }
-}
 
 function pickToken(
   tokens: Record<string, string | undefined>,
@@ -110,12 +97,15 @@ function mountAttachedWidget(): void {
     get theme() {
       return readThemeTokens()
     },
+    get ephemeral() {
+      return getExtEphemeralWriter(packId, docUid)
+    },
     getValue: () => localValue,
     getSiblingValue: (siblingName) => {
       const sibling = node.widgets?.find((w) => w.name === siblingName)
-      return sibling ? toSafeJson(sibling.value) : undefined
+      return sibling ? toSafeJsonValue(sibling.value) : undefined
     },
-    setValue: (next) => {
+    setValue: (next, _options) => {
       localValue = next
       for (const listener of changeListeners) listener(next)
       return true

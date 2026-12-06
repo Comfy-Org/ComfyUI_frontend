@@ -8,11 +8,15 @@ import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
 import {
   documentUidForGraphId,
   extRegistryVersion,
-  getExtWidgetType
+  getExtEphemeralWriter,
+  getExtWidgetType,
+  setExtWidgetValue
 } from '@/platform/extApi/registryAccess'
+import { toSafeJsonValue } from '@/platform/extApi/schema'
 import type {
   JsonValue,
   NodeId as ExtNodeId,
+  PackId,
   ThemeTokens,
   WidgetBinding,
   WidgetId as ExtWidgetId
@@ -37,23 +41,6 @@ const canvasStore = useCanvasStore()
 const themeStore = useThemeStore()
 
 let mountController: AbortController | null = null
-
-function toSafeJson(value: unknown): JsonValue | undefined {
-  if (value === undefined) return undefined
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'boolean'
-  ) {
-    return value
-  }
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
-  try {
-    return JSON.parse(JSON.stringify(value)) as JsonValue
-  } catch {
-    return undefined
-  }
-}
 
 function pickToken(
   tokens: Record<string, string | undefined>,
@@ -95,17 +82,20 @@ function readSiblingWidgetValue(
   siblingName: string
 ): JsonValue | undefined {
   const sibling = lgNode?.widgets?.find((w) => w.name === siblingName)
-  return sibling ? toSafeJson(sibling.value) : undefined
+  return sibling ? toSafeJsonValue(sibling.value) : undefined
 }
 
-function createWidgetBinding(controller: AbortController): WidgetBinding {
+function createWidgetBinding(
+  controller: AbortController,
+  packId: PackId
+): WidgetBinding {
   const changeListeners = new Set<(next: JsonValue | undefined) => void>()
   const themeListeners = new Set<(theme: ThemeTokens) => void>()
 
   const stopValueWatch = watch(
     () => modelValue.value,
     (next) => {
-      const safe = toSafeJson(next)
+      const safe = toSafeJsonValue(next)
       for (const listener of changeListeners) listener(safe)
     }
   )
@@ -129,7 +119,7 @@ function createWidgetBinding(controller: AbortController): WidgetBinding {
     { once: true }
   )
 
-  const rawOptions = toSafeJson(widgetOptions(widgetId))
+  const rawOptions = toSafeJsonValue(widgetOptions(widgetId))
   const optionsRecord: Readonly<Record<string, JsonValue>> = isJsonRecord(
     rawOptions
   )
@@ -144,18 +134,31 @@ function createWidgetBinding(controller: AbortController): WidgetBinding {
     ? getExtensionNodeId(lgNode.graph, lgNode)
     : (String(nodeId ?? '') as ExtNodeId)
 
+  const docUid = documentUidForGraphId(canvasStore.rootGraphId ?? '')
+  const name = widgetName(widgetId) ?? ''
+
   return {
-    documentUid: documentUidForGraphId(canvasStore.rootGraphId ?? ''),
+    documentUid: docUid,
     nodeId: extNodeId,
     widgetId: String(widgetId) as ExtWidgetId,
-    name: widgetName(widgetId) ?? '',
+    name,
     options: optionsRecord,
     theme: readThemeTokens(),
-    getValue: () => toSafeJson(modelValue.value),
+    get ephemeral() {
+      return getExtEphemeralWriter(packId, docUid)
+    },
+    getValue: () => toSafeJsonValue(modelValue.value),
     getSiblingValue: (siblingName) =>
       readSiblingWidgetValue(lgNode, siblingName),
-    setValue: (value) => {
+    setValue: (value, options) => {
       if (controller.signal.aborted) return false
+      if (
+        options?.coalesceKey &&
+        name &&
+        setExtWidgetValue(docUid, extNodeId, name, value, options)
+      ) {
+        return true
+      }
       modelValue.value = value as WidgetValue
       return true
     },
@@ -187,7 +190,7 @@ function mountRenderer(): void {
   captureWheel.value = registered.definition.interaction?.captureWheel === true
   const controller = new AbortController()
   mountController = controller
-  const binding = createWidgetBinding(controller)
+  const binding = createWidgetBinding(controller, registered.packId)
 
   const defaultVal = registered.definition.defaultValue
   if (modelValue.value === undefined && defaultVal !== undefined) {

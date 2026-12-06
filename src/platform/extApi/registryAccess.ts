@@ -16,7 +16,9 @@ import type {
   CompletionQuery,
   ConnectionCandidate,
   DocumentUid,
+  EphemeralPresentWriter,
   EphemeralPreviewItem,
+  ExecutionStartEvent,
   JsonValue,
   MenuContext,
   MenuTarget,
@@ -369,9 +371,11 @@ type QueueAfterRunListener = (event: {
   readonly promptIds: readonly string[]
 }) => void
 type QueueRejectedListener = (docUid: DocumentUid) => void
+type ExecutionStartListener = (event: ExecutionStartEvent) => void
 
 const queueAfterRunListeners = new Set<QueueAfterRunListener>()
 const queueRejectedListeners = new Set<QueueRejectedListener>()
+const executionStartListeners = new Set<ExecutionStartListener>()
 
 export function onExtQueueAfterRun(
   listener: QueueAfterRunListener
@@ -385,6 +389,13 @@ export function onExtQueueRejected(
 ): Unsubscribe {
   queueRejectedListeners.add(listener)
   return () => queueRejectedListeners.delete(listener)
+}
+
+export function onExtExecutionStart(
+  listener: ExecutionStartListener
+): Unsubscribe {
+  executionStartListeners.add(listener)
+  return () => executionStartListeners.delete(listener)
 }
 
 export function notifyExtQueueAfterRun(
@@ -406,6 +417,39 @@ export function notifyExtQueueRejected(graphId: string): void {
   }
 }
 
+export function notifyExtExecutionStart(
+  graphId: string,
+  promptId?: string
+): void {
+  if (executionStartListeners.size === 0) return
+  const docUid = documentUidForGraphId(graphId)
+  for (const listener of executionStartListeners) {
+    listener({ docUid, promptId })
+  }
+}
+
+export function getExtEphemeralWriter(
+  packId: PackId,
+  docUid: DocumentUid
+): EphemeralPresentWriter | undefined {
+  return activeRuntime?.getEphemeralWriter(packId, docUid)
+}
+
+export function setExtWidgetValue(
+  docUid: DocumentUid,
+  nodeId: NodeId,
+  widgetName: string,
+  value: JsonValue,
+  options?: { readonly coalesceKey?: string }
+): boolean {
+  const doc = activeRuntime?.getActiveDocumentReader()
+  if (!doc || doc.info.uid !== docUid || !doc.getNode(nodeId)) return false
+  const result = doc.edit((tx) => {
+    tx.node(nodeId).widgets({ [widgetName]: value })
+  }, options)
+  return result.ok
+}
+
 export function collectExtMenuActionsForActiveDoc(
   target: MenuTarget,
   params: {
@@ -424,5 +468,9 @@ export function collectExtMenuActionsForActiveDoc(
     selectedNodeIds: params.selectedNodeIds as readonly NodeId[],
     groupId: params.groupId
   }
-  return activeRuntime.registries.collectMenuActions(target, ctx)
+  return activeRuntime.registries.collectMenuActions(
+    target,
+    ctx,
+    (packId, docUid) => activeRuntime?.getEphemeralWriter(packId, docUid)
+  )
 }

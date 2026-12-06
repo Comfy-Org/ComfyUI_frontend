@@ -57,6 +57,7 @@ import {
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import {
   handleExtNodeDrop,
+  notifyExtExecutionStart,
   tryExtImportWorkflow
 } from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -874,7 +875,10 @@ export class ComfyApp implements IComfyApp {
       )
       const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
       const graph = workflow ? workflow.graph : isActive ? this.rootGraph : null
-      if (graph) triggerCallbackOnAllNodes(graph, 'onExecutionStart')
+      if (graph) {
+        triggerCallbackOnAllNodes(graph, 'onExecutionStart')
+        notifyExtExecutionStart(graph.id, detail.prompt_id)
+      }
     })
 
     api.addEventListener('execution_error', ({ detail }) => {
@@ -1155,6 +1159,11 @@ export class ComfyApp implements IComfyApp {
     await bootstrapTracer.settle('bootstrap/extensions-setup', () =>
       useExtensionService().invokeExtensionsAsync('setup')
     )
+    if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
+      const { installExtApiDevGlobal } =
+        await import('@/platform/extApi/loader')
+      installExtApiDevGlobal()
+    }
     warnAboutSlowHasSelectors()
 
     await defaultWorkflowReady

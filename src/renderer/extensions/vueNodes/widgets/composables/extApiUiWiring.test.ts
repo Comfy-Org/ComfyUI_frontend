@@ -18,6 +18,7 @@ import {
   extPresentationVersion,
   extRegistryVersion,
   getExtCustomTypeColor,
+  getExtEphemeralWriter,
   getExtNodeBadgesForNode,
   getExtNodeOverlayForNode,
   getExtNodePreviewsForNode,
@@ -28,13 +29,16 @@ import {
   listExtAttachedWidgets,
   listExtCustomTypeColors,
   normalizeExtWidgetValue,
+  notifyExtExecutionStart,
   notifyExtQueueAfterRun,
   notifyExtQueueRejected,
+  onExtExecutionStart,
   onExtQueueAfterRun,
   onExtQueueRejected,
   queryExtCompletions,
   resolveExtAssetMetadata,
   setActiveExtensionRuntime,
+  setExtWidgetValue,
   tryExtImportWorkflow
 } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
@@ -704,16 +708,37 @@ describe('extApi UI consumer wiring', () => {
 
     const afterRuns: (readonly string[])[] = []
     const rejected: string[] = []
+    const startedPrompts: (string | undefined)[] = []
     const offAfter = onExtQueueAfterRun((e) => afterRuns.push(e.promptIds))
     const offRej = onExtQueueRejected((uid) => rejected.push(uid))
+    const offStart = onExtExecutionStart((e) => startedPrompts.push(e.promptId))
     try {
       notifyExtQueueAfterRun(graph.id, ['p-1'])
       notifyExtQueueRejected(graph.id)
+      notifyExtExecutionStart(graph.id, 'p-start-1')
     } finally {
       offAfter()
       offRej()
+      offStart()
     }
     expect(afterRuns).toEqual([['p-1']])
     expect(rejected).toEqual([documentUidForGraphId(graph.id)])
+    expect(startedPrompts).toEqual(['p-start-1'])
+
+    // Verify pack-scoped ephemeral writer & text preview & widget coalesced edit bridge
+    const packWriter = getExtEphemeralWriter(
+      'wiring-pack' as PackId,
+      documentUidForGraphId(graph.id)
+    )
+    expect(packWriter).toBeDefined()
+    packWriter?.setPreview(extIdA, { text: 'hello\nworld' })
+    expect(getExtNodePreviewsForNode(graph, nodeA)).toEqual([
+      { kind: 'text', lines: ['hello', 'world'] }
+    ])
+    expect(
+      setExtWidgetValue(documentUidForGraphId(graph.id), extIdA, 'width', 512, {
+        coalesceKey: 'drag-1'
+      })
+    ).toBe(true)
   })
 })

@@ -13,7 +13,7 @@ import type {
 } from './types'
 
 export interface DefineComponentOptions<
-  T extends JsonValue,
+  T,
   Target extends ComponentTarget,
   Persist extends boolean
 > {
@@ -27,7 +27,7 @@ export interface DefineComponentOptions<
 
 /** Declares a strongly typed component token backed by a single schema. */
 export function defineComponent<
-  T extends JsonValue,
+  T = JsonValue,
   Target extends ComponentTarget = 'node',
   Persist extends boolean = true
 >(
@@ -129,7 +129,7 @@ export function defineSetting<T extends string | number | boolean>(
   })
 }
 
-export function defineStorage<T extends JsonValue>(
+export function defineStorage<T>(
   path: string,
   schema: ExternalSchema<T>,
   options: { readonly default: T }
