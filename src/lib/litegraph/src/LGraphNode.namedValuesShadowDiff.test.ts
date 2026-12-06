@@ -45,6 +45,15 @@ describe('LGraphNode configure named values shadow diff', () => {
     expect(node.widgets!.map((w) => w.value)).toStrictEqual([30, 12345])
   })
 
+  it('applies named values with a per-call opt-in while the flag stays off', () => {
+    LiteGraph.namedValuesRestore = false
+
+    node.configure(mismatchInfo(), { restoreNamed: true })
+
+    expect(node.widgets!.map((w) => w.value)).toStrictEqual([15, 12345])
+    expect(LiteGraph.namedValuesRestore).toBe(false)
+  })
+
   it('applies named values without crashing when the flag is on', () => {
     LiteGraph.namedValuesRestore = true
 
