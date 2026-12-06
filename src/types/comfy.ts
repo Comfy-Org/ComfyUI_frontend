@@ -26,6 +26,7 @@ import type {
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import type {
+  DroppedFileKind,
   WorkflowOpenSource,
   WorkflowQueueIntent
 } from '@comfyorg/telemetry/types'
@@ -102,6 +103,8 @@ export interface LoadGraphDataOptions {
   /** Graph to load, produced at the front of the queue; undefined skips the load. */
   resolveGraphData?: () => ComfyWorkflowJSON | undefined
   initiator?: 'user'
+  /** Telemetry detail for a workflow opened from a dropped file. */
+  fileDrop?: { fileKind: DroppedFileKind; altHeld: boolean }
 }
 
 /**

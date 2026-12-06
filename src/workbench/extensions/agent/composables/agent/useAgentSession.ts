@@ -8,6 +8,7 @@ import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -189,11 +190,18 @@ export interface AgentSessionDeps {
     // TurnOrigin for why "no origin tab" is a value rather than an omission.
     current(origin?: TurnOrigin): WorkflowTurnContext | undefined
     ambiguousTarget?(origin?: TurnOrigin): boolean
+    /**
+     * The server accepted a turn on workflowId. turnId is the accepted turn
+     * when it is still running, so a result workflow the originating tab does
+     * not show (an attached workflow imported as its own draft) can open as
+     * that turn's tab. Omitted for a turn stopped on acceptance.
+     */
     adopted(
       workflowId: string,
       sent: WorkflowTurnContext | undefined,
       previousWorkflowId: string | null,
-      threadId?: string
+      threadId?: string,
+      turnId?: TurnId
     ): void
     /** Where the send's originating tab lives now, if it is still open. */
     liveTabPath?(sent: WorkflowTurnContext): string | undefined
@@ -1908,20 +1916,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
       advanceLoadGeneration()
       turnStartedAt.clear()
       skillTurnUsage.clear()
-      conversationStore.abortActiveTurn()
-      conversationStore.dropBackgroundTurns()
+      conversationStore.abortActiveTurn('panel-teardown')
+      conversationStore.dropBackgroundTurns('panel-teardown')
     })
   }
 
-  async function prepareWorkflow(clientMessageId?: string): Promise<boolean> {
-    if (!workflow?.prepare) return false
+  async function prepareWorkflow(
+    clientMessageId?: string
+  ): Promise<'settled' | 'timed-out'> {
+    if (!workflow?.prepare) return 'settled'
     return await Promise.race([
-      workflow
-        .prepare(clientMessageId)
-        .then((complete) => complete === true)
-        .catch(() => false),
-      new Promise<false>((resolve) =>
-        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      workflow.prepare(clientMessageId).then(
+        () => 'settled' as const,
+        () => 'settled' as const
+      ),
+      new Promise<'timed-out'>((resolve) =>
+        setTimeout(() => resolve('timed-out'), PREPARE_TIMEOUT_MS)
       )
     ])
   }
@@ -2316,7 +2326,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       bindWorkflow(workflowId)
       if (shouldAdoptWorkflow(workflowId, wfContext, boundAtAck))
         adoptWorkflow = () =>
-          workflow?.adopted(workflowId, wfContext, boundAtAck)
+          workflow?.adopted(
+            workflowId,
+            wfContext,
+            boundAtAck,
+            undefined,
+            stopped === undefined ? toTurnId(ack.message_id) : undefined
+          )
     }
     const turnId = toTurnId(ack.message_id)
     const userAttachments = toUserAttachments(attachments)
@@ -2401,14 +2417,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workflowId: string | undefined,
     wfContext: WorkflowTurnContext | undefined,
     boundAtSend: string | null,
-    threadId: string
+    threadId: string,
+    turnId: TurnId | undefined
   ): void {
     if (
       workflowId !== undefined &&
       shouldAdoptWorkflow(workflowId, wfContext, boundAtSend)
     )
       runAcceptedTurnSideEffect(
-        () => workflow?.adopted(workflowId, wfContext, boundAtSend, threadId),
+        () =>
+          workflow?.adopted(
+            workflowId,
+            wfContext,
+            boundAtSend,
+            threadId,
+            turnId
+          ),
         'agent_workflow_adoption_callback_failed'
       )
   }
@@ -2465,7 +2489,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     transcripts.touch(ack.thread_id)
     const turnId = toTurnId(ack.message_id)
     const workflowId = ack.workflow_id
-    adoptBackgroundWorkflow(workflowId, wfContext, boundAtSend, ack.thread_id)
+    adoptBackgroundWorkflow(
+      workflowId,
+      wfContext,
+      boundAtSend,
+      ack.thread_id,
+      stopped === undefined ? turnId : undefined
+    )
     const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
     notifyBlankSendAccepted(origin, ack.thread_id)
     const userAttachments = toUserAttachments(attachments)
@@ -3164,7 +3194,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       missedCause: initialSendMissedCause()
     })
     try {
-      await prepareWorkflow(clientMessageId)
+      const preparation = await prepareWorkflow(clientMessageId)
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext
@@ -3184,6 +3214,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       )
         return false
+      if (
+        isCloud &&
+        preparation === 'timed-out' &&
+        wfContext?.canMint === false &&
+        wfContext.id === undefined
+      ) {
+        trackSendRefused('target_unavailable', clientMessageId, origin)
+        recordFailedPendingSend(sendId, origin, {
+          kind: 'request',
+          message: i18n.global.t('agent.savedWorkflowNotReadyForSend')
+        })
+        return false
+      }
       sentContext = wfContext
       const input = buildPostInput(
         threadAtSend,

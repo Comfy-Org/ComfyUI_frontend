@@ -179,7 +179,10 @@ const { workflowReferences } = composer
 
 function withErrorContext(text: string): string {
   const context = composer.errorContext.value
-  return context ? formatAgentErrorContext(context, text) : text
+  if (!context) return text
+  return formatAgentErrorContext(context, text, {
+    reportAttached: composer.errorReportAttached.value
+  })
 }
 
 const placeholderLabel = computed(() =>

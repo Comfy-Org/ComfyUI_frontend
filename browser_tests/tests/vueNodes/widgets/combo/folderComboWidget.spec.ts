@@ -25,6 +25,8 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       )
       await modelCombo.searchInput.press('Tab')
       await modelCombo.folderBack.press('Tab')
+      await expect(modelCombo.folderCrumb('studio')).toBeFocused()
+      await modelCombo.folderCrumb('studio').press('Tab')
       await expect(modelCombo.folderLock).toBeFocused()
       await modelCombo.folderLock.press('Enter')
       await expect(modelCombo.folderLock).toHaveAttribute(
@@ -33,18 +35,22 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       )
       await expect(modelCombo.searchInput).toBeFocused()
       await expect(modelCombo.options).toHaveText([
-        'portrait.safetensors',
-        'landscape.safetensors'
+        'sdxl',
+        'landscape.safetensors',
+        'portrait.safetensors'
       ])
       await expect
         .poll(() => widget.getValue())
         .toBe('v1-5-pruned-emaonly-fp16.safetensors')
       await modelCombo.searchInput.fill('portrait')
       await expect(modelCombo.options).toHaveText([
-        'studio/models/portrait.safetensors'
+        'studio/models/portrait.safetensors',
+        'studio/models/sdxl/portrait.safetensors'
       ])
       await modelCombo.searchInput.press('Home')
-      await expect(modelCombo.options).toHaveAttribute('data-highlighted')
+      await expect(modelCombo.options.first()).toHaveAttribute(
+        'data-highlighted'
+      )
       await modelCombo.searchInput.press('Enter')
       await expect(modelCombo.trigger).toBeFocused()
     })
@@ -65,23 +71,27 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
         'true'
       )
       await expect(modelCombo.options).toHaveText([
-        'portrait.safetensors',
-        'landscape.safetensors'
+        'sdxl',
+        'landscape.safetensors',
+        'portrait.safetensors'
       ])
       await modelCombo.searchInput.press('Escape')
     })
 
-    await test.step('only within the boundary after closing', async () => {
-      await expect(modelCombo.previous).toBeDisabled()
+    await test.step('only within the boundary and show the path inside it', async () => {
+      await expect(modelCombo.trigger).toHaveText('portrait')
       await modelCombo.next.click()
       await expect
         .poll(() => widget.getValue())
-        .toBe('studio/models/landscape.safetensors')
+        .toBe('studio/models/sdxl/portrait.safetensors')
+      await expect(modelCombo.trigger).toHaveText('sdxl/portrait')
       await expect(modelCombo.next).toBeDisabled()
+      await modelCombo.previous.click()
       await modelCombo.previous.click()
       await expect
         .poll(() => widget.getValue())
-        .toBe('studio/models/portrait.safetensors')
+        .toBe('studio/models/landscape.safetensors')
+      await expect(modelCombo.previous).toBeDisabled()
     })
 
     await test.step('unlock from empty results using the keyboard', async () => {
@@ -104,6 +114,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       ])
       await modelCombo.searchInput.press('Escape')
       await expect(modelCombo.trigger).toBeFocused()
+      await expect(modelCombo.trigger).toHaveText('landscape')
     })
   })
 
@@ -173,8 +184,9 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
     await test.step('search includes sibling folders and clearing returns to the directory', async () => {
       await modelCombo.searchInput.fill('PORTRAIT')
       await expect(modelCombo.options).toHaveText([
+        'archive/portrait.safetensors',
         'studio/models/portrait.safetensors',
-        'archive/portrait.safetensors'
+        'studio/models/sdxl/portrait.safetensors'
       ])
       await modelCombo.searchInput.clear()
       await expect(modelCombo.folderBack).toHaveAccessibleName(
@@ -186,6 +198,12 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
           exact: true
         })
       ).toBeVisible()
+    })
+
+    await test.step('a breadcrumb segment returns to its folder', async () => {
+      await modelCombo.folderCrumb('studio').click()
+      await expect(modelCombo.folderBack).toHaveAccessibleName('Back: studio')
+      await expect(modelCombo.options).toHaveText(['models'])
     })
 
     await test.step('select a search result with the pointer', async () => {
@@ -218,6 +236,10 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await modelCombo.trigger.press('Enter')
       await expect(modelCombo.searchInput).toBeFocused()
       await modelCombo.searchInput.press('Home')
+      await expect(
+        modelCombo.menu.getByRole('option', { name: 'Folder: archive' })
+      ).toHaveAttribute('data-highlighted')
+      await modelCombo.searchInput.press('ArrowDown')
       await expect(
         modelCombo.menu.getByRole('option', { name: 'Folder: studio' })
       ).toHaveAttribute('data-highlighted')

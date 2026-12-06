@@ -13,6 +13,7 @@ describe('readFrameMessage', () => {
     { type: 'content-height', height: null },
     { type: 'limit-shown', shown: true },
     { type: 'limit-shown', shown: false },
+    { type: 'dismiss' },
     {
       type: 'build-started',
       kind: 'update',

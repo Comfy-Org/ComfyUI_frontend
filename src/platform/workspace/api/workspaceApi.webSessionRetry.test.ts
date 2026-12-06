@@ -88,7 +88,10 @@ describe('workspaceApi on the web session', () => {
     const send = provideSessionSending(unavailable())
 
     await expect(
-      workspaceApi.listDeployments('ws-1', [])
+      workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: [],
+        refusedDeploymentIds: []
+      })
     ).rejects.toMatchObject({
       status: 503
     })
@@ -108,7 +111,10 @@ describe('workspaceApi on the web session', () => {
         new Response('{"items":[],"builds_visible":true}', { status: 200 })
       )
 
-      await workspaceApi.listDeployments('ws-1', started)
+      await workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: started,
+        refusedDeploymentIds: []
+      })
 
       expect(send.mock.calls.map(([sentUrl]) => sentUrl)).toEqual([url])
     }
