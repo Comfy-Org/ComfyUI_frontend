@@ -539,6 +539,43 @@ describe('useExecutionStore - workflowStatus', () => {
     store.bindExecutionEvents()
   })
 
+  it('tracks execution_error with the resolved catalog id', () => {
+    callStoreJob('job-1', workflowA)
+    apiEvents.dispatchEvent(
+      new CustomEvent('execution_error', {
+        detail: {
+          prompt_id: 'job-1',
+          node_id: '3',
+          node_type: 'KSampler',
+          exception_message: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+          exception_type: 'torch.OutOfMemoryError',
+          traceback: []
+        }
+      })
+    )
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith({
+      jobId: 'job-1',
+      nodeId: '3',
+      nodeType: 'KSampler',
+      error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+      exceptionType: 'torch.OutOfMemoryError',
+      catalogId: 'out_of_memory'
+    })
+  })
+
+  it('tracks unmatched execution_error as execution_failed', () => {
+    callStoreJob('job-1', workflowA)
+    fireExecutionError('job-1')
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exceptionType: 'Error',
+        catalogId: 'execution_failed'
+      })
+    )
+  })
+
   it('sets running on execution_start when storeJob already ran', () => {
     callStoreJob('job-1', workflowA)
     fireExecutionStart('job-1')
@@ -1046,6 +1083,37 @@ describe('useExecutionStore - background workflow error routing', () => {
     fireExecutionError('job-a')
 
     expect(errorStore.lastExecutionError?.prompt_id).toBe('job-a')
+  })
+
+  it('records structured cloud validation node errors instead of an execution failure', () => {
+    callStoreJob('job-a', workflowA)
+    fireExecutionError('job-a', {
+      node_id: '72',
+      node_type: 'CheckpointLoaderSimple',
+      exception_message:
+        "Prompt outputs failed validation. node 72 (CheckpointLoaderSimple): ckpt_name — value_not_in_list: Value not in list (ckpt_name: 'missing.safetensors' is not a valid value).",
+      exception_type: 'ValidationError',
+      node_errors: {
+        '72': {
+          class_type: 'CheckpointLoaderSimple',
+          dependent_outputs: ['75'],
+          errors: [
+            {
+              type: 'value_not_in_list',
+              message: 'Value not in list',
+              details: "ckpt_name: 'missing.safetensors' is not a valid value",
+              extra_info: {
+                input_name: 'ckpt_name',
+                received_value: 'missing.safetensors'
+              }
+            }
+          ]
+        }
+      }
+    })
+
+    expect(errorStore.lastExecutionError).toBeNull()
+    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['72'])
   })
 
   it('routes background validation node errors to their own workflow', () => {
@@ -1885,6 +1953,21 @@ describe('useExecutionStore - RAF batching', () => {
         expect.objectContaining({ value: 7 })
       )
     })
+
+    it('updates progress without a frame while the page is hidden', () => {
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('hidden')
+      try {
+        fireProgress(4, 10)
+
+        expect(store._executingNodeProgress).toEqual(
+          expect.objectContaining({ value: 4, max: 10 })
+        )
+      } finally {
+        visibility.mockRestore()
+      }
+    })
   })
 
   describe('handleProgressState', () => {
@@ -2164,6 +2247,167 @@ describe('useExecutionStore - RAF batching', () => {
         expect.objectContaining({ value: 7, state: 'running' })
       )
     })
+  })
+})
+
+describe('useExecutionStore - primary running node', () => {
+  let store: ReturnType<typeof useExecutionStore>
+
+  function runningNode(
+    nodeId: string,
+    value: number,
+    max: number,
+    state: NodeProgressState['state'] = 'running'
+  ): NodeProgressState {
+    return {
+      value,
+      max,
+      state,
+      node_id: nodeId,
+      prompt_id: 'job-1',
+      display_node_id: nodeId
+    }
+  }
+
+  function fireProgressState(nodes: Record<string, NodeProgressState>) {
+    api.dispatchCustomEvent('progress_state', { prompt_id: 'job-1', nodes })
+    vi.advanceTimersToNextFrame()
+  }
+
+  beforeEach(() => {
+    store = useExecutionStore()
+    store.bindExecutionEvents()
+    const workflow = createQueuedWorkflow()
+    useWorkflowStore().activeWorkflow = workflow
+    store.storeJob({
+      nodes: ['5', '12'],
+      id: 'job-1',
+      promptOutput: {
+        '5': createPromptNode('If/else', 'ComfySwitchNode'),
+        '12': createPromptNode('KSampler', 'KSampler')
+      },
+      workflow,
+      mode: 'graph'
+    })
+    store.activeJobId = 'job-1'
+  })
+
+  it('names the node that started last while a lazy switch waits on it', () => {
+    // The switch (lower id) starts, asks for its lazy input and stays running
+    // on backends that do not move it back to pending.
+    fireProgressState({ '5': runningNode('5', 0, 1) })
+    fireProgressState({
+      '5': runningNode('5', 0, 1),
+      '12': runningNode('12', 3, 20)
+    })
+
+    expect(store.executingNodeId).toBe('12')
+    expect(store.executingNodeForJob('job-1')).toEqual({
+      title: 'KSampler',
+      type: 'KSampler'
+    })
+    expect(store._executingNodeProgress).toEqual(
+      expect.objectContaining({ value: 3, max: 20, node: '12' })
+    )
+  })
+
+  it('keeps the start order when both snapshots land in the same frame', () => {
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: { '12': runningNode('12', 0, 1) }
+    })
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: {
+        '5': runningNode('5', 2, 20),
+        '12': runningNode('12', 0, 1)
+      }
+    })
+    vi.advanceTimersToNextFrame()
+
+    expect(store.executingNodeId).toBe('5')
+    expect(store._executingNodeProgress).toEqual(
+      expect.objectContaining({ value: 2, max: 20 })
+    )
+  })
+
+  it('goes back to the switch once the sampler finishes', () => {
+    fireProgressState({ '5': runningNode('5', 0, 1) })
+    fireProgressState({
+      '5': runningNode('5', 0, 1),
+      '12': runningNode('12', 3, 20)
+    })
+    fireProgressState({
+      '5': runningNode('5', 0, 1),
+      '12': runningNode('12', 20, 20, 'finished')
+    })
+
+    expect(store.executingNodeId).toBe('5')
+    expect(store.executingNodeForJob('job-1')).toEqual({
+      title: 'If/else',
+      type: 'ComfySwitchNode'
+    })
+  })
+
+  it('keeps a pending job start order when another job triggers eviction', () => {
+    for (let i = 0; i < MAX_PROGRESS_JOBS; i++) {
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: `filler-${i}`,
+        nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: `filler-${i}` } }
+      })
+      vi.advanceTimersToNextFrame()
+    }
+
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'filler-new',
+      nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: 'filler-new' } }
+    })
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: { '12': runningNode('12', 0, 1) }
+    })
+    vi.advanceTimersToNextFrame()
+
+    fireProgressState({
+      '5': runningNode('5', 2, 20),
+      '12': runningNode('12', 0, 1)
+    })
+
+    expect(store.executingNodeId).toBe('5')
+  })
+
+  it('keeps the start order of a running job evicted from the progress cache', () => {
+    fireProgressState({ '12': runningNode('12', 0, 1) })
+    for (let i = 0; i < MAX_PROGRESS_JOBS; i++) {
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: `filler-${i}`,
+        nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: `filler-${i}` } }
+      })
+      vi.advanceTimersToNextFrame()
+    }
+
+    fireProgressState({ '12': runningNode('12', 0, 1) })
+    fireProgressState({
+      '5': runningNode('5', 2, 20),
+      '12': runningNode('12', 0, 1)
+    })
+
+    expect(store.executingNodeId).toBe('5')
+  })
+
+  it('forgets the start order when the job finishes', () => {
+    fireProgressState({ '5': runningNode('5', 0, 1) })
+    fireProgressState({
+      '5': runningNode('5', 0, 1),
+      '12': runningNode('12', 3, 20)
+    })
+
+    api.dispatchCustomEvent('execution_success', {
+      prompt_id: 'job-1',
+      timestamp: 0
+    })
+
+    expect(store.executingNodeForJob('job-1')).toBeNull()
   })
 })
 

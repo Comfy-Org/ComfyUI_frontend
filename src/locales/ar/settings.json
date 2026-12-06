@@ -78,6 +78,9 @@
   "Comfy_Canvas_SmartGuides_SnapToWires": {
     "name": "الالتقاط بحيث تصبح الأسلاك مستقيمة"
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "اسأل قبل إرسال أسماء العُقد والنماذج للتحقق من توافق Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "طلب التأكيد عند مسح سير العمل"
   },
@@ -456,6 +459,10 @@
   "Comfy_VueNodes_Enabled": {
     "name": "تصميم العقد الحديث (عقد Vue)",
     "tooltip": "الحديث: عرض قائم على DOM مع تفاعلية محسّنة وميزات متصفح أصلية وتصميم مرئي محدث. الكلاسيكي: عرض لوحة تقليدي."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "إخفاء امتدادي .safetensors و.sft",
+    "tooltip": "لعُقد 2.0 فقط. إخفاء هذه الامتدادات في عناصر واجهة النماذج المغلقة. تظل الامتدادات الأخرى مرئية؛ وتحتفظ خيارات القائمة المنسدلة والقيم المحفوظة بأسماء الملفات الكاملة."
   },
   "Comfy_WidgetControlMode": {
     "name": "وضع التحكم في الودجت",

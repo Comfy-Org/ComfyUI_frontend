@@ -1,15 +1,77 @@
-import { copyFile } from 'node:fs/promises'
+import { copyFile, readFile } from 'node:fs/promises'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
+import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { framedImageAspect } from '@e2e/fixtures/utils/framedImageAspect'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
+const FRAMED_IMAGES = [
+  { name: 'picker-panorama-1600x400.webp', width: 1600, height: 400 },
+  { name: 'picker-ultrawide-4096x512.webp', width: 4096, height: 512 },
+  { name: 'picker-tower-300x1200.webp', width: 300, height: 1200 },
+  { name: 'picker-portrait-768x1024.webp', width: 768, height: 1024 },
+  { name: 'picker-widescreen-1280x720.webp', width: 1280, height: 720 },
+  { name: 'picker-whiteboard-1200x800.webp', width: 1200, height: 800 },
+  { name: 'picker-transparent-512x512.png', width: 512, height: 512 },
+  { name: 'picker-tiny-24x24.png', width: 24, height: 24 }
+]
+
+async function uploadInputImage(
+  comfyPage: ComfyPage,
+  comfyFiles: {
+    deleteAfterTest(file: { filename: string; type?: string }): void
+  },
+  name: string,
+  asset: string
+) {
+  const response = await comfyPage.page.request.post(
+    `${comfyPage.url}/api/upload/image`,
+    {
+      multipart: {
+        image: {
+          name,
+          mimeType: name.endsWith('.png') ? 'image/png' : 'image/webp',
+          buffer: await readFile(assetPath(asset))
+        },
+        overwrite: 'true',
+        type: 'input'
+      }
+    }
+  )
+  expect(response.ok()).toBe(true)
+  comfyFiles.deleteAfterTest({ filename: name, type: 'input' })
+}
+
+async function framedAspects(dropdown: WidgetSelectDropdownFixture) {
+  const search = dropdown.menu.getByRole('textbox')
+  const aspects = []
+  for (const { name } of FRAMED_IMAGES) {
+    await search.fill(name)
+    const thumbnail = dropdown.menu.getByRole('img', { name, exact: true })
+    await expect(thumbnail).toBeVisible()
+    await expect
+      .poll(() =>
+        thumbnail.evaluate(
+          (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+        )
+      )
+      .toBe(true)
+    aspects.push({
+      name,
+      aspectLog2: Math.log2(await framedImageAspect(thumbnail))
+    })
+  }
+  return aspects
+}
 
 test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
   test.describe('media selection', { tag: '@widget' }, () => {
@@ -60,48 +122,162 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
       await expect(menu).toBeHidden()
     })
 
-    test('renders each thumbnail size and remembers it across view changes', async ({
+    test('zooms thumbnails continuously and remembers the size across view changes', async ({
       comfyPage
     }) => {
-      const { thumbnailSize, thumbnailSizes } = enMessages.widgets.uploadSelect
+      const { thumbnailSize } = enMessages.widgets.uploadSelect
       const { gridView, listView } = enMessages.assetBrowser
+      const { page } = comfyPage
       const trigger = comfyPage.vueNodes
         .getNodeByTitle('Load Image')
         .getByRole('button', { name: 'image', exact: true })
       await WidgetSelectDropdownFixture.fromTrigger(trigger).open()
 
-      const menu = comfyPage.page.getByTestId(TestIds.widgets.formDropdownMenu)
+      const menu = page.getByTestId(TestIds.widgets.formDropdownMenu)
       const image = menu.getByRole('img', { name: 'example.png', exact: true })
       const sizeButton = menu.getByRole('button', { name: thumbnailSize })
-      const preset = (name: string) =>
-        comfyPage.page.getByRole('button', { name, exact: true })
+      const slider = page.getByRole('slider', { name: thumbnailSize })
       const width = async () => (await image.boundingBox())?.width ?? 0
 
+      await menu.getByRole('textbox').fill('example.png')
       await expect(image).toBeVisible()
-      const standardWidth = await width()
-      await sizeButton.click()
-      await expect(preset(thumbnailSizes.standard)).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
-      await preset(thumbnailSizes.large).click()
-      await expect.poll(width).toBeGreaterThanOrEqual(standardWidth * 4)
+      const defaultWidth = await width()
 
-      await sizeButton.click()
-      await preset(thumbnailSizes.compact).click()
-      await expect(image).toBeVisible()
-      await expect.poll(width).toBeLessThan(standardWidth)
-      const compactWidth = await width()
+      await test.step('Ctrl + wheel over the grid zooms in', async () => {
+        await image.hover()
+        await page.keyboard.down('Control')
+        await page.mouse.wheel(0, -400)
+        await page.keyboard.up('Control')
+        await expect.poll(width).toBeGreaterThan(defaultWidth * 1.2)
+      })
 
-      await menu.getByRole('button', { name: listView }).click()
-      await expect(sizeButton).toBeHidden()
-      await menu.getByRole('button', { name: gridView }).click()
-      await expect.poll(width).toBeCloseTo(compactWidth, 0)
-      await sizeButton.click()
-      await expect(preset(thumbnailSizes.compact)).toHaveAttribute(
-        'aria-pressed',
-        'true'
+      await test.step('the slider sets the smallest size', async () => {
+        await sizeButton.click()
+        await slider.focus()
+        await page.keyboard.press('Home')
+        await expect(slider).toHaveAttribute('aria-valuenow', '64')
+        await page.keyboard.press('Escape')
+        await expect.poll(width).toBeLessThan(defaultWidth)
+      })
+
+      const smallestWidth = await width()
+
+      await test.step('the size survives switching views', async () => {
+        await menu.getByRole('button', { name: listView }).click()
+        await expect(sizeButton).toBeHidden()
+        await menu.getByRole('button', { name: gridView }).click()
+        await expect.poll(width).toBeCloseTo(smallestWidth, 0)
+      })
+
+      await test.step('reset restores the default size', async () => {
+        await sizeButton.click()
+        await page
+          .getByRole('button', { name: enMessages.g.reset, exact: true })
+          .click()
+        await expect.poll(width).toBeCloseTo(defaultWidth, 0)
+      })
+    })
+
+    test('shows every image whole, whatever its size or aspect ratio', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const { page } = comfyPage
+      await Promise.all(
+        FRAMED_IMAGES.map(({ name }) =>
+          uploadInputImage(comfyPage, comfyFiles, name, `images/${name}`)
+        )
       )
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
+
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+        comfyPage.vueNodes
+          .getNodeByTitle('Load Image')
+          .getByRole('button', { name: 'image', exact: true })
+      )
+      await dropdown.open()
+      const { thumbnailSize } = enMessages.widgets.uploadSelect
+      await dropdown.menu.getByRole('button', { name: thumbnailSize }).click()
+      await page.getByRole('slider', { name: thumbnailSize }).press('End')
+      await page.keyboard.press('Escape')
+
+      expect(await framedAspects(dropdown)).toEqual(
+        FRAMED_IMAGES.map(({ name, width, height }) => ({
+          name,
+          aspectLog2: expect.closeTo(Math.log2(width / height), 1)
+        }))
+      )
+    })
+
+    test('clamps a long name to two lines and shows it whole on hover or long press', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const { page } = comfyPage
+      const longName =
+        'a-generated-image-name-long-enough-to-need-more-than-two-lines-in-a-tile.webp'
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        longName,
+        'images/picker-portrait-768x1024.webp'
+      )
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
+      const trigger = comfyPage.vueNodes
+        .getNodeByTitle('Load Image')
+        .getByRole('button', { name: 'image', exact: true })
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(trigger)
+      await dropdown.open()
+      await dropdown.menu.getByRole('textbox').fill(longName)
+      const label = dropdown.menu.getByText(longName, { exact: true })
+      const tooltip = new Tooltip(page).named(longName)
+
+      await test.step('the name takes at most two lines', async () => {
+        const lineHeight = await label.evaluate((el) =>
+          parseFloat(getComputedStyle(el).lineHeight)
+        )
+        await expect
+          .poll(async () => (await label.boundingBox())?.height ?? 0)
+          .toBeLessThanOrEqual(lineHeight * 2 + 1)
+      })
+
+      await test.step('hovering the name shows it whole', async () => {
+        await label.hover()
+        await expect(tooltip).toBeVisible()
+        await page.mouse.move(0, 0)
+        await expect(tooltip).toBeHidden()
+      })
+
+      await test.step('a name that fits has no tooltip', async () => {
+        await page.clock.install()
+        await dropdown.menu.getByRole('textbox').fill('')
+        await dropdown.menu.getByText('example.png', { exact: true }).hover()
+        await page.clock.runFor(2000)
+        await expect(new Tooltip(page).open).toHaveCount(0)
+        await label.hover()
+        await page.clock.runFor(2000)
+        await expect(tooltip).toBeVisible()
+        await page.mouse.move(0, 0)
+        await dropdown.menu.getByRole('textbox').fill(longName)
+      })
+
+      await test.step('a long press shows it whole without selecting the image', async () => {
+        const box = (await label.boundingBox())!
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+        const client = await page.context().newCDPSession(page)
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [point]
+        })
+        await expect(tooltip).toBeVisible()
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: []
+        })
+        await expect(tooltip).toBeHidden()
+        await expect(trigger).toContainText('example.png')
+        await expect(dropdown.menu).toBeVisible()
+      })
     })
 
     test.describe('in a viewport shorter than the image picker', () => {
@@ -119,6 +295,136 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
 
         await expect(dropdown.menu).toBeInViewport({ ratio: 1 })
         await expect.poll(() => dropdown.popoverScrolls()).toBe(false)
+      })
+    })
+
+    test.describe('with room to grow the image picker', () => {
+      test.use({ viewport: { width: 1280, height: 1000 } })
+
+      test('resizes the image picker from its free corner', async ({
+        comfyPage
+      }) => {
+        const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+          comfyPage.vueNodes
+            .getNodeByTitle('Load Image')
+            .getByRole('button', { name: 'image', exact: true })
+        )
+        await dropdown.open()
+        await expect(dropdown.menu).toBeVisible()
+        await expect(
+          dropdown.popover,
+          'Picker opens below the trigger, so dragging down grows it'
+        ).toHaveAttribute('data-side', 'bottom')
+        const box = async () => (await dropdown.popover.boundingBox())!
+        const before = await box()
+
+        await test.step('dragging the left corner past the viewport edge grows only down', async () => {
+          await dropdown.dragResizeCorner(dropdown.leftResizeCorner, {
+            x: -120,
+            y: 80
+          })
+          await expect
+            .poll(async () => (await box()).height)
+            .toBeCloseTo(before.height + 80, 0)
+          expect((await box()).width).toBeCloseTo(before.width, 0)
+          await expect(dropdown.popover).toBeInViewport({ ratio: 1 })
+          await expect(dropdown.menu).toBeVisible()
+        })
+
+        await test.step('dragging the right corner grows the panel right', async () => {
+          const dragged = await box()
+          await dropdown.dragResizeCorner(dropdown.rightResizeCorner, {
+            x: 60,
+            y: 0
+          })
+          await expect
+            .poll(async () => (await box()).width)
+            .toBeCloseTo(dragged.width + 60, 0)
+          expect((await box()).x).toBeCloseTo(dragged.x, 0)
+        })
+
+        await test.step('arrow keys resize from a corner', async () => {
+          const resized = await box()
+          await dropdown.leftResizeCorner.focus()
+          await comfyPage.page.keyboard.press('ArrowRight')
+          await expect
+            .poll(async () => (await box()).width)
+            .toBeCloseTo(resized.width - 16, 0)
+        })
+
+        await test.step('dragging past the viewport stops at its edge', async () => {
+          await dropdown.dragResizeCorner(dropdown.rightResizeCorner, {
+            x: 2000,
+            y: 2000
+          })
+          await expect(dropdown.popover).toBeInViewport({ ratio: 1 })
+          await expect(dropdown.popover).toHaveAttribute('data-side', 'bottom')
+        })
+
+        await test.step('the other corner then shrinks the panel in place', async () => {
+          const stretched = await box()
+          await dropdown.dragResizeCorner(dropdown.leftResizeCorner, {
+            x: 100,
+            y: 0
+          })
+          await expect
+            .poll(async () => (await box()).width)
+            .toBeCloseTo(stretched.width - 100, 0)
+          const shrunk = await box()
+          expect(shrunk.x + shrunk.width).toBeCloseTo(
+            stretched.x + stretched.width,
+            0
+          )
+        })
+
+        await test.step('double-clicking a corner restores the default size', async () => {
+          await dropdown.rightResizeCorner.dblclick()
+          await expect
+            .poll(async () => (await box()).width)
+            .toBeCloseTo(before.width, 0)
+          await expect
+            .poll(async () => (await box()).height)
+            .toBeCloseTo(before.height, 0)
+        })
+      })
+
+      test('keeps the image picker above its trigger while it shrinks, then flips it when panned', async ({
+        comfyPage
+      }) => {
+        await comfyPage.canvasOps.pan({ x: 300, y: 450 }, { x: 700, y: 300 })
+        const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+          comfyPage.vueNodes
+            .getNodeByTitle('Load Image')
+            .getByRole('button', { name: 'image', exact: true })
+        )
+        await dropdown.open()
+        await expect(
+          dropdown.popover,
+          'Picker near the bottom of the viewport opens above the trigger'
+        ).toHaveAttribute('data-side', 'top')
+        const opened = (await dropdown.popover.boundingBox())!
+        const shrunkHeight = 340
+
+        await dropdown.dragResizeCorner(dropdown.leftResizeCorner, {
+          x: 0,
+          y: opened.height - shrunkHeight
+        })
+
+        await expect
+          .poll(async () => (await dropdown.popover.boundingBox())!.height)
+          .toBeCloseTo(shrunkHeight, 0)
+        await expect(dropdown.popover).toHaveAttribute('data-side', 'top')
+        const shrunk = (await dropdown.popover.boundingBox())!
+        expect(shrunk.y + shrunk.height).toBeCloseTo(
+          opened.y + opened.height,
+          0
+        )
+
+        await test.step('panning the trigger up flips the picker below it', async () => {
+          await comfyPage.canvasOps.pan({ x: 0, y: -400 }, { x: 900, y: 700 })
+          await expect(dropdown.popover).toHaveAttribute('data-side', 'bottom')
+          await expect(dropdown.popover).toBeInViewport({ ratio: 1 })
+        })
       })
     })
 

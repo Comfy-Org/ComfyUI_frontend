@@ -13,6 +13,7 @@ See @docs/guidance/\*.md for file-type-specific conventions (auto-loaded by glob
 - `docs/guidance/storybook.md` — Storybook story patterns
 - `docs/guidance/design-standards.md` — Figma design-standards references
 - `docs/guidance/performance-incident-runbook.md` — staged evidence-gathering procedure for frame drops, input latency, long tasks, and unexpected redraws
+- `docs/guidance/product-links.md` — UTM parameters on every comfy.org link in a product: wrap it in `productLink(url, campaign)` from `src/platform/links/productLink.ts`; the `product-links/require-utm` lint rule enforces it. The one copy of this convention for all Comfy product repositories
 
 ## Project Structure & Module Organization
 
@@ -93,7 +94,7 @@ Guardrails: agents must use `comfyPage` fixture (not bare `page`), never add `wa
 - `pnpm lint` / `pnpm lint:fix`: Lint (ESLint)
 - `pnpm format` / `pnpm format:check`: oxfmt
 - `pnpm typecheck`: Vue TSC type checking
-- `pnpm deps:audit`: Reject production `src/` import cycles, including type-only imports
+- `pnpm deps:audit`: Reject import cycles in every source, test, and script file, including type-only imports
 - `pnpm audit:inherited-classes [--write]`: Report text color, size, weight and family classes that repeat a value every render context already inherits, following slots and component usages (manual, not a gate)
 - `pnpm storybook`: Start Storybook development server
 

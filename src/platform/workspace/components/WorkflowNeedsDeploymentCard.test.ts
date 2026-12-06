@@ -21,25 +21,42 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
-import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown,
+  trackDeploymentLinkClicked
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
 
 import WorkflowNeedsDeploymentCard from './WorkflowNeedsDeploymentCard.vue'
 
-const marks = vi.hoisted(
-  () => new Map<string, DeploymentCompatibilityMark | null>()
-)
+const marks = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive(new Map<string, DeploymentCompatibilityMark | null>())
+})
+const failedCheck = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive<{ nodeTypes: string[] | null; retryPending: boolean }>({
+    nodeTypes: null,
+    retryPending: false
+  })
+})
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
-  () => ({
-    workflowNodeTypes: vi.fn(() => []),
-    useDeploymentCompatibility: () =>
-      fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
-        markFor: (id: string | null) => marks.get(id ?? '') ?? null
-      })
-  })
+  async () => {
+    const { computed } = await import('vue')
+    return {
+      workflowNodeTypes: vi.fn(() => []),
+      useDeploymentCompatibility: () =>
+        fromPartial<ReturnType<typeof useDeploymentCompatibility>>({
+          markFor: (id: string | null) => marks.get(id ?? '') ?? null,
+          failedCheckNodeTypes: computed(() => failedCheck.nodeTypes),
+          retryPending: computed(() => failedCheck.retryPending)
+        })
+    }
+  }
 )
 
 vi.mock(import('@/platform/workspace/openWorkflowForCheck'), () => ({
@@ -108,6 +125,8 @@ function renderCard({
   models?: MissingModelCandidate[]
 } = {}) {
   const pinia = getActivePinia()!
+  failedCheck.nodeTypes = null
+  failedCheck.retryPending = false
   marks.clear()
   for (const [id, mark] of Object.entries(checked)) marks.set(id, mark)
   if (marks.size > 0) {
@@ -139,16 +158,26 @@ describe('WorkflowNeedsDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Install your missing custom nodes'
+        name: 'Create a Custom Build to run this workflow'
       })
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/^Create a Custom Build to add the custom nodes/)
-    ).toBeVisible()
+      screen.getByText(
+        'A Custom Build adds what Comfy Cloud is missing, so this workflow just runs.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('listitem').map((point) => point.textContent.trim())
+    ).toEqual([
+      "Use custom nodes and models that aren't on Comfy Cloud",
+      'Work in ComfyUI on the GPU you choose',
+      'Pay only while the GPU is running, plus storage'
+    ])
     expect(screen.getByTestId('custom-deployment-missing')).toHaveTextContent(
       [
         '4 missing node packs',
-        'comfyui-birefnet, comfyui-rmbg, comfyui-impact-pack, and 1 more',
+        'comfyui-birefnet',
+        '+3 more',
         '1 missing node',
         'QwenImage21Cache',
         '1 missing model',
@@ -197,23 +226,61 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(trackDeploymentLinkClicked).toHaveBeenCalledExactlyOnceWith(
       'build_on_platform'
     )
+    expect(trackBuildOfferClicked).toHaveBeenCalledExactlyOnceWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'no_builds'
+    })
+    expect(trackBuildOfferShown).toHaveBeenCalledExactlyOnceWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'no_builds'
+    })
   })
 
-  it('shows names as written in a row that lists more than three', () => {
+  it('shows the first name as written and counts the rest in a row that lists several', () => {
     renderCard({
       nodeTypes: [
         { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false }
       ],
       models: [
+        checkpoint("SDXL/Tom's=a&b.safetensors"),
         checkpoint('SDXL/base.safetensors'),
-        checkpoint("SDXL/Tom's=refiner.safetensors"),
         checkpoint('SDXL/a&b.safetensors'),
         checkpoint('SDXL/turbo.safetensors')
       ]
     })
 
     expect(screen.getByTestId('custom-deployment-missing')).toHaveTextContent(
-      "SDXL/base.safetensors, SDXL/Tom's=refiner.safetensors, SDXL/a&b.safetensors, and 1 more"
+      "4 missing modelsSDXL/Tom's=a&b.safetensors+3 more"
+    )
+    expect(screen.getByRole('button', { name: '+3 more' })).toHaveAttribute(
+      'title',
+      'SDXL/base.safetensors, SDXL/a&b.safetensors, SDXL/turbo.safetensors'
+    )
+  })
+
+  it('lists every missing name in the row when "+N more" is opened, and hides them again', async () => {
+    const user = renderCard({
+      models: [
+        checkpoint('SDXL/first.safetensors'),
+        checkpoint('SDXL/second.safetensors'),
+        checkpoint('SDXL/third.safetensors')
+      ]
+    })
+
+    await user.click(screen.getByRole('button', { name: '+2 more' }))
+
+    expect(screen.getByTestId('missing-items-names')).toHaveTextContent(
+      'SDXL/first.safetensors, SDXL/second.safetensors, SDXL/third.safetensors'
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Show less' }))
+
+    expect(screen.queryByTestId('missing-items-names')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+2 more' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
     )
   })
 
@@ -239,7 +306,276 @@ describe('WorkflowNeedsDeploymentCard', () => {
     ).toHaveTextContent('Missing 1 node')
   })
 
-  it('says no deployment runs it when the check finds each one lacks nodes', () => {
+  it('turns Create into Switch when a later re-check finds a deployment that runs it', async () => {
+    renderCard({
+      checked: {
+        production: { kind: 'unknown' },
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] }
+      }
+    })
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+
+    marks.set('production', { kind: 'runs' })
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Create a Custom Build/ })
+    ).not.toBeInTheDocument()
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ surface: 'dialog', offer: 'create', basis: 'check' }],
+      [{ surface: 'dialog', offer: 'switch', basis: 'check' }]
+    ])
+  })
+
+  it('counts the Create offer as shown only once the check answers', async () => {
+    renderCard({ checked: { production: null } })
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ surface: 'dialog', offer: 'create', basis: 'check' }]
+    ])
+  })
+
+  it('counts no Create offer as shown when a later listing is refused', async () => {
+    renderCard({
+      checked: { production: { kind: 'missing', nodeTypes: ['RMBG'] } }
+    })
+    vi.mocked(trackBuildOfferShown).mockClear()
+
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = reduceDeploymentPick(pickStore.state, {
+      type: 'loadRefused'
+    })
+    await nextTick()
+
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+  })
+
+  it('keeps offering Switch while a new check of the workflow has not answered yet', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps offering Switch when a new check of the workflow fails or hangs', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.set('', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps the checked Create offer when a new check of the workflow fails', async () => {
+    renderCard({
+      checked: { production: { kind: 'missing', nodeTypes: ['RMBG'] } },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.set('', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+    expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'check'
+    })
+    vi.mocked(trackBuildOfferShown).mockClear()
+
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
+  })
+
+  it('offers to create a Custom Build from the editor’s missing list once every retry of the check has failed', async () => {
+    renderCard({
+      checked: { production: null },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+    expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'editor_missing_list'
+    })
+  })
+
+  it('stops offering Switch when the deployment it offered stops', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('stops offering Switch when the deployment it offered stops while a new check has not answered yet', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps its offer when another workflow opens behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('offers Switch again when the offered deployment restarts while another workflow is open behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [deployment('experiments'), deployment('production')]
+      })
+    )
+    await nextTick()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('does not offer Switch when the offered deployment restarts on another Release while another workflow is open behind the dialog', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
+
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+    marks.set('production', { kind: 'missing', nodeTypes: ['RMBG'] })
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), release_id: 'rel-production-2' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('asks for a Custom Build under the same title when the check finds each deployment lacks nodes', () => {
     renderCard({
       checked: {
         production: { kind: 'missing', nodeTypes: ['BiRefNet'] },
@@ -249,12 +585,12 @@ describe('WorkflowNeedsDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Create a Custom Build to run this workflow on Comfy Cloud'
+        name: 'Create a Custom Build to run this workflow'
       })
     ).toBeInTheDocument()
-    expect(screen.getByTestId('custom-deployment-note')).toHaveTextContent(
-      'No deployment in this workspace has all of these nodes.'
-    )
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
   })
 
   it.for([
@@ -292,7 +628,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Create a Custom Build to run this workflow on Comfy Cloud'
+        name: 'Create a Custom Build to run this workflow'
       })
     ).toBeInTheDocument()
     expect(

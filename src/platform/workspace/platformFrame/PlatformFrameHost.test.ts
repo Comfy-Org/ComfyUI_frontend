@@ -13,6 +13,7 @@ import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import enMessages from '@/locales/en/main.json'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import { useAuthStore } from '@/stores/authStore'
 
 import PlatformFrameHost from './PlatformFrameHost.vue'
@@ -33,6 +34,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), { spy: true })
 
 const i18n = createI18n({
   legacy: false,
@@ -142,6 +144,68 @@ describe('PlatformFrameHost', () => {
   )
 
   it.for([
+    {
+      label: 'a new Custom Build',
+      request: { step: 'new' as const, handsOverWorkflow: true },
+      handsOver: true
+    },
+    {
+      label: 'an existing Custom Build',
+      request: {
+        step: 'update' as const,
+        deploymentId: 'dep-1',
+        handsOverWorkflow: true
+      },
+      handsOver: false
+    },
+    {
+      label: 'a Custom Build being pre-installed',
+      request: {
+        step: 'preinstall' as const,
+        deploymentId: 'dep-1',
+        handsOverWorkflow: true
+      },
+      handsOver: false
+    }
+  ])(
+    'hands the workflow to a new build from Open on Platform only for $label',
+    async ({ request, handsOver }) => {
+      vi.mocked(handOverWorkflowOnClick).mockClear()
+      const user = renderHost()
+      usePlatformFrameStore().open(request, 'errors_panel')
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_UNANSWERED_MS)
+      await nextTick()
+
+      const stayOnPage = (event: Event) => event.preventDefault()
+      window.addEventListener('click', stayOnPage)
+      await user.click(screen.getByRole('link', { name: 'Open on Platform' }))
+      window.removeEventListener('click', stayOnPage)
+
+      expect(vi.mocked(handOverWorkflowOnClick).mock.calls.length).toBe(
+        handsOver ? 1 : 0
+      )
+    }
+  )
+
+  it("keeps Open on Platform on the Custom Build's page for an existing Custom Build", async () => {
+    renderHost()
+    usePlatformFrameStore().open(
+      { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
+      'errors_panel'
+    )
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_UNANSWERED_MS)
+    await nextTick()
+
+    const link = screen.getByRole('link', { name: 'Open on Platform' })
+    expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
+      '/profile/deployments/dep-1'
+    )
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it.for([
     { way: 'the close button', close: 'button' },
     { way: 'Escape', close: 'escape' }
   ])('closes on $way', async ({ close }) => {
@@ -168,12 +232,194 @@ describe('PlatformFrameHost', () => {
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
       /^https:\/\/platform\.comfy\.org\/embed\/custom-deployment\?step=preinstall&.*deployment=dep-1/
     )
+  })
+
+  it('grows the pre-install frame to the wizard once Platform shows the models step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    await nextTick()
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Install models to run this workflow'
+      })
+    ).toBeInTheDocument()
+
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'step-shown', step: 'models' },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.getByRole('dialog', { name: 'Custom Build' })
+    ).toBeInTheDocument()
+  })
+
+  it('fits the pre-install frame to the height Platform asks for', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
+  })
+
+  it('opens the pre-install frame at its smallest until Platform asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
+
+    store.contentHeight = null
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+  })
+
+  it('lets a build limit screen during pre-install keep the full frame until it asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    store.isLimitShown = true
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('gives the pre-install frame its full size while Platform asks the person to sign in', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'ready', signedIn: false },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('fits the full frame to the height Platform asks for, within the viewport', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.contentHeight = 786
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
+  })
+
+  it('fits the frame to the progress Platform shows once a build starts from the update step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: 'build-started',
+          kind: 'update',
+          buildId: 'b-1',
+          releaseId: 'r-2',
+          version: 2,
+          deploymentId: 'dep-1',
+          deploymentName: 'portrait-upscale'
+        },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    const host = screen.getByTestId('platform-frame-host')
+    expect(host.style.height).toBe('12rem')
+    expect(host.className).toContain('max-w-180')
+    expect(host.className).toContain('max-h-[min(64rem,calc(100dvh-3rem))]')
+
+    store.contentHeight = 540
+    await nextTick()
+
+    expect(host.style.height).toBe('540px')
+  })
+
+  it('keeps the full frame for steps that do not fit their content', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('fits the frame to the build limit screen while Platform shows it', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    store.isLimitShown = true
+    store.contentHeight = 546
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('546px')
+
+    store.isLimitShown = false
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame once pre-install moves to the models step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'step-shown', step: 'models' },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame when Platform asks for no height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
   })
 
   it('follows a build kept from before the editor reloaded, with the frame hidden', async () => {
@@ -246,7 +492,10 @@ describe('PlatformFrameHost', () => {
     const runOn = screen.getByRole('button', { name: 'Run on' })
     runOn.focus()
 
-    usePlatformFrameStore().open({ step: 'new' }, 'extensions')
+    usePlatformFrameStore().open(
+      { step: 'update', deploymentId: KEPT.deploymentId },
+      'pencil'
+    )
     await vi.waitFor(() => expect(frame).toHaveFocus())
     await user.keyboard('{Escape}')
 
@@ -271,7 +520,10 @@ describe('PlatformFrameHost', () => {
         setup: () => ({
           cardOpen,
           create: () => {
-            usePlatformFrameStore().open({ step: 'new' }, 'extensions')
+            usePlatformFrameStore().open(
+              { step: 'update', deploymentId: KEPT.deploymentId },
+              'pencil'
+            )
             cardOpen.value = false
           }
         }),

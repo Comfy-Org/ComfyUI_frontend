@@ -285,6 +285,20 @@ describe('HostTelemetrySink', () => {
       properties: { stage: 'root_resolved_not_mounted' }
     },
     {
+      name: TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentReplyMediaLoadFailed({
+          media_kind: 'image',
+          url_type: 'external',
+          environment: 'desktop'
+        }),
+      properties: {
+        media_kind: 'image',
+        url_type: 'external',
+        environment: 'desktop'
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentEntryButtonClicked({ resulting_state: 'opened' }),
@@ -402,6 +416,47 @@ describe('HostTelemetrySink', () => {
       properties: {
         variant: 'control',
         '$feature/agent-credit-usage-summary': 'control'
+      }
+    },
+    {
+      name: TelemetryEvents.PROMPT_EDITOR_EXPOSURE,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackPromptEditorExposure({
+          variant: 'control',
+          '$feature/prompt-editor-surface': 'control'
+        }),
+      properties: {
+        variant: 'control',
+        '$feature/prompt-editor-surface': 'control'
+      }
+    },
+    {
+      name: TelemetryEvents.PROMPT_EDITOR_OPENED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackPromptEditorOpened({
+          surface: 'dialog',
+          trigger: 'expand_button'
+        }),
+      properties: { surface: 'dialog', trigger: 'expand_button' }
+    },
+    {
+      name: TelemetryEvents.PROMPT_EDITOR_CLOSED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackPromptEditorClosed({
+          surface: 'dialog',
+          trigger: 'expand_button',
+          end_reason: 'close',
+          duration_ms: 900,
+          input_count: 3,
+          node_switch_count: 0
+        }),
+      properties: {
+        surface: 'dialog',
+        trigger: 'expand_button',
+        end_reason: 'close',
+        duration_ms: 900,
+        input_count: 3,
+        node_switch_count: 0
       }
     },
     {
@@ -701,6 +756,42 @@ describe('HostTelemetrySink', () => {
         droppedLinkId: 7,
         survivorLinkId: 3,
         target: '12:0'
+      }
+    )
+  })
+
+  it('forwards version update surface impressions to the host bridge', () => {
+    new HostTelemetrySink().trackVersionUpdateSurfaceShown({
+      surface: 'release_toast',
+      release_version: '1.2.0',
+      current_version: '1.1.0',
+      attention: 'medium'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN,
+      {
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        current_version: '1.1.0',
+        attention: 'medium'
+      }
+    )
+  })
+
+  it('forwards version update surface resolutions to the host bridge', () => {
+    new HostTelemetrySink().trackVersionUpdateSurfaceResolved({
+      surface: 'release_toast',
+      release_version: '1.2.0',
+      action: 'skipped'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED,
+      {
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        action: 'skipped'
       }
     )
   })

@@ -42,7 +42,11 @@
       "
     >
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ pitch.title }}
         </DialogTitle>
         <MissingItemsTable
@@ -50,18 +54,7 @@
           data-testid="custom-deployment-missing"
           :rows="pitch.missing"
         />
-        <p
-          v-if="pitch.note"
-          data-testid="custom-deployment-note"
-          class="my-0 flex items-start gap-2 text-sm/5 text-foreground/75"
-        >
-          <i
-            class="mt-0.75 icon-[lucide--info] size-3.5 text-muted-foreground"
-            aria-hidden="true"
-          />
-          {{ pitch.note }}
-        </p>
-        <p class="my-0 text-sm/5 text-muted-foreground">
+        <p v-if="pitch.body" class="my-0 text-sm/5 text-muted-foreground">
           {{ pitch.body }}
         </p>
         <ul class="my-0 flex list-none flex-col gap-2 p-0">
