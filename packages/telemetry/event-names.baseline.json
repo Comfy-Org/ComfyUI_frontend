@@ -355,11 +355,6 @@
       "reason": "Early core app event; product dashboards select it",
       "sunset": "2027-06-05"
     },
-    "app:user_logged_in": {
-      "owner": "@robinjhuang",
-      "reason": "Early core app event; product dashboards select it",
-      "sunset": "2027-06-05"
-    },
     "auth.unified.refresh.failed": {
       "owner": "@dante01yoon",
       "reason": "Account and session reliability names; Datadog and PostHog insights select them",

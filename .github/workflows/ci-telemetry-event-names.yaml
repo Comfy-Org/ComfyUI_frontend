@@ -35,6 +35,13 @@ jobs:
 
       - name: Compare event names with the base branch
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           POSTHOG_EVENT_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'posthog-event-change') }}
-        run: node scripts/check-telemetry-events.ts --base "$BASE_SHA"
+          SCRIPT: scripts/check-telemetry-events.ts
+        run: |
+          base=$(git rev-parse HEAD^1)
+          checker="$SCRIPT"
+          if git cat-file -e "$base:$SCRIPT" 2>/dev/null; then
+            checker="$RUNNER_TEMP/check-telemetry-events.ts"
+            git show "$base:$SCRIPT" > "$checker"
+          fi
+          node "$checker" --base "$base"

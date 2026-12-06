@@ -11,7 +11,7 @@ Accepted
 Comfy's event taxonomy (the Notion page "Event Metrics Taxonomy") names
 PostHog events `domain:object_verb`: snake_case, a domain prefix, and a
 past-tense verb (`app:workflow_saved`). Nothing enforced it. When the check
-landed, 111 of the 221 names the app can send broke it:
+landed, 110 of the 221 names the app can send broke it:
 
 - the dotted `billing.<object>.<verb>` family that `@comfyorg/account-core`
   shares with billing-web and the cloud billing pipeline;
@@ -61,7 +61,9 @@ https://github.com/Comfy-Org/platform/pull/2052; this one follows it.
 `pnpm telemetry-events:check` checks the live constants against the baseline;
 it runs in the repository checks job and as a unit test. The
 "CI: Telemetry Event Names" workflow compares the baseline with the base
-branch and enforces the label. Names starting with `$` and PostHog's survey
+branch and enforces the label, running the base branch's copy of the checker
+so a pull request cannot weaken the gate it is judged by. A verb followed by
+a particle (`app:user_logged_in`) counts as past tense. Names starting with `$` and PostHog's survey
 events (`survey shown`, `survey sent`, `survey dismissed`) belong to PostHog
 and are exempt from the rules, though still frozen.
 

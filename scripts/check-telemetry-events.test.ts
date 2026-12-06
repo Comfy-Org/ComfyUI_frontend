@@ -40,7 +40,9 @@ describe('checkEventName', () => {
     'billing:checkout_started',
     'app:node_search_result_selected',
     'app:dialog_shown',
-    'agent:workflow_bound'
+    'agent:workflow_bound',
+    'app:user_logged_in',
+    'app:user_opted_out'
   ])('accepts %s', (name) => {
     expect(checkEventName(name, rules)).toEqual([])
   })
@@ -50,7 +52,10 @@ describe('checkEventName', () => {
     ['workflow_saved', 'domain:object_verb'],
     ['app:Workflow_saved', 'domain:object_verb'],
     ['app:saved', 'domain:object_verb'],
-    ['app:run_button_click', 'past tense']
+    ['app:run_button_click', 'past tense'],
+    ['app:checkout_succeed', 'past tense'],
+    ['app:image_embed', 'past tense'],
+    ['app:sign_in', 'past tense']
   ])('rejects %s', ([name, problem]) => {
     expect(checkEventName(name, rules).join()).toContain(problem)
   })
@@ -201,6 +206,39 @@ describe('compareBaselines', () => {
       'new exception app:workflow_stored',
       'changed naming rules'
     ])
+  })
+})
+
+describe('compareBaselines on exceptions and rules', () => {
+  const exception = { owner: '@a', reason: 'x', sunset: '2027-06-05' }
+  const withException = baseline({
+    exceptions: { 'app:workflow_saved': exception }
+  })
+
+  it.for([
+    ['sunset', { ...exception, sunset: '2099-01-01' }],
+    ['owner', { ...exception, owner: '@b' }],
+    ['reason', { ...exception, reason: '' }]
+  ] as const)('needs the label when an exception %s changes', ([, edited]) => {
+    expect(
+      compareBaselines(
+        withException,
+        baseline({ exceptions: { 'app:workflow_saved': edited } })
+      )
+    ).toEqual(['changed exception app:workflow_saved'])
+  })
+
+  it('ignores reordered rule keys and domains', () => {
+    expect(
+      compareBaselines(
+        baseline({
+          rules: { requirePastTense: true, domains: ['app', 'agent'] }
+        }),
+        baseline({
+          rules: { domains: ['agent', 'app'], requirePastTense: true }
+        })
+      )
+    ).toEqual([])
   })
 })
 

@@ -52,6 +52,29 @@ const PAST_PARTICIPLES_WITHOUT_ED = new Set([
   'won',
   'written'
 ])
+const PRESENT_TENSE_ENDING_IN_ED = new Set([
+  'bleed',
+  'breed',
+  'embed',
+  'exceed',
+  'feed',
+  'need',
+  'proceed',
+  'seed',
+  'shred',
+  'speed',
+  'succeed'
+])
+const PARTICLES = new Set([
+  'away',
+  'back',
+  'down',
+  'in',
+  'off',
+  'on',
+  'out',
+  'up'
+])
 
 type NamingRules = {
   requirePastTense: boolean
@@ -118,14 +141,20 @@ export function checkEventName(name: string, rules: NamingRules): string[] {
     problems.push(
       `${name}: domain "${domain}" is not one of ${rules.domains.join(', ')}`
     )
-  const verb = name.slice(name.lastIndexOf('_') + 1)
-  if (
-    rules.requirePastTense &&
-    !verb.endsWith('ed') &&
-    !PAST_PARTICIPLES_WITHOUT_ED.has(verb)
-  )
+  if (rules.requirePastTense && !isPastTense(finalVerb(name)))
     problems.push(`${name}: verb must be past tense`)
   return problems
+}
+
+function finalVerb(name: string): string {
+  const words = name.slice(name.indexOf(':') + 1).split('_')
+  const last = words.at(-1) ?? ''
+  return PARTICLES.has(last) && words.length > 2 ? (words.at(-2) ?? '') : last
+}
+
+function isPastTense(verb: string): boolean {
+  if (PAST_PARTICIPLES_WITHOUT_ED.has(verb)) return true
+  return verb.endsWith('ed') && !PRESENT_TENSE_ENDING_IN_ED.has(verb)
 }
 
 function isCalendarDate(value: string): boolean {
@@ -191,11 +220,22 @@ export function compareBaselines(base: Baseline, head: Baseline): string[] {
     const next = head.events[key]
     return next === name ? [] : [`renamed ${key} from ${name} to ${next}`]
   })
-  for (const name of Object.keys(head.exceptions))
+  for (const [name, exception] of Object.entries(head.exceptions))
     if (!own(base.exceptions, name)) changes.push(`new exception ${name}`)
-  if (JSON.stringify(base.rules) !== JSON.stringify(head.rules))
-    changes.push('changed naming rules')
+    else if (!sameException(base.exceptions[name], exception))
+      changes.push(`changed exception ${name}`)
+  if (!sameRules(base.rules, head.rules)) changes.push('changed naming rules')
   return changes
+}
+
+function sameException(a: Exception, b: Exception): boolean {
+  return a.owner === b.owner && a.reason === b.reason && a.sunset === b.sunset
+}
+
+function sameRules(a: NamingRules, b: NamingRules): boolean {
+  const domains = (rules: NamingRules) =>
+    rules.domains ? [...rules.domains].sort().join() : null
+  return a.requirePastTense === b.requirePastTense && domains(a) === domains(b)
 }
 
 function git(args: string[]): { status: number; stdout: string } {
@@ -216,8 +256,9 @@ function readBaselineAt(ref: string): Baseline | null {
   if (!ref) throw new Error('--base needs a git ref')
   if (git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).status)
     throw new Error(`--base ${ref} is not a commit in this clone`)
-  if (!git(['ls-tree', '--name-only', ref, '--', BASELINE]).stdout.trim())
-    return null
+  const listed = git(['ls-tree', '--name-only', ref, '--', BASELINE])
+  if (listed.status) throw new Error(`Could not list ${BASELINE} at ${ref}`)
+  if (!listed.stdout.trim()) return null
   const shown = git(['show', `${ref}:${BASELINE}`])
   if (shown.status) throw new Error(`Could not read ${BASELINE} at ${ref}`)
   return JSON.parse(shown.stdout) as Baseline

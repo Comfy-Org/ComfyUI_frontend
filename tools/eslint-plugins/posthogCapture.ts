@@ -1,28 +1,65 @@
 import type { Rule } from 'eslint'
 
-type Node = Extract<Rule.Node, { type: 'CallExpression' }>['callee']
+type Shape = { readonly [key: string]: unknown }
 
 const POSTHOG = /posthog/i
 const ADR = 'docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md'
+const WRAPPERS = new Set([
+  'ChainExpression',
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion'
+])
 
-function propertyName(node: Node): string | undefined {
-  if (node.type !== 'MemberExpression') return undefined
-  if (!node.computed && node.property.type === 'Identifier')
-    return node.property.name
+function isShape(value: unknown): value is Shape {
+  return typeof value === 'object' && value !== null
+}
+
+function keyName(node: unknown, computed: unknown): string | undefined {
+  if (!isShape(node)) return undefined
   if (
-    node.property.type === 'Literal' &&
-    typeof node.property.value === 'string'
+    !computed &&
+    (node.type === 'Identifier' || node.type === 'PrivateIdentifier') &&
+    typeof node.name === 'string'
   )
-    return node.property.value
+    return node.name
+  if (node.type === 'Literal' && typeof node.value === 'string')
+    return node.value
   return undefined
 }
 
-function namesPostHog(node: Node): boolean {
-  if (node.type === 'ChainExpression') return namesPostHog(node.expression)
-  if (node.type === 'Identifier') return POSTHOG.test(node.name)
-  if (node.type === 'MemberExpression')
-    return POSTHOG.test(propertyName(node) ?? '') || namesPostHog(node.object)
-  return false
+function memberName(node: unknown): string | undefined {
+  return isShape(node) ? keyName(node.property, node.computed) : undefined
+}
+
+function namesPostHog(node: unknown): boolean {
+  if (!isShape(node) || typeof node.type !== 'string') return false
+  if (WRAPPERS.has(node.type)) return namesPostHog(node.expression)
+  switch (node.type) {
+    case 'Identifier':
+      return typeof node.name === 'string' && POSTHOG.test(node.name)
+    case 'MemberExpression':
+      return POSTHOG.test(memberName(node) ?? '') || namesPostHog(node.object)
+    case 'CallExpression':
+      return namesPostHog(node.callee)
+    default:
+      return false
+  }
+}
+
+function destructuresCapture(pattern: unknown): boolean {
+  return (
+    isShape(pattern) &&
+    pattern.type === 'ObjectPattern' &&
+    Array.isArray(pattern.properties) &&
+    pattern.properties.some(
+      (property: unknown) =>
+        isShape(property) &&
+        property.type === 'Property' &&
+        keyName(property.key, property.computed) === 'capture'
+    )
+  )
 }
 
 const noRawCapture: Rule.RuleModule = {
@@ -39,30 +76,12 @@ const noRawCapture: Rule.RuleModule = {
   },
   create(context) {
     return {
-      CallExpression(node) {
-        const callee =
-          node.callee.type === 'ChainExpression'
-            ? node.callee.expression
-            : node.callee
-        if (
-          callee.type === 'MemberExpression' &&
-          propertyName(callee) === 'capture' &&
-          namesPostHog(callee.object)
-        )
+      MemberExpression(node) {
+        if (memberName(node) === 'capture' && namesPostHog(node.object))
           context.report({ node, messageId: 'raw' })
       },
       VariableDeclarator(node) {
-        if (
-          node.id.type === 'ObjectPattern' &&
-          node.init &&
-          namesPostHog(node.init) &&
-          node.id.properties.some(
-            (property) =>
-              property.type === 'Property' &&
-              property.key.type === 'Identifier' &&
-              property.key.name === 'capture'
-          )
-        )
+        if (namesPostHog(node.init) && destructuresCapture(node.id))
           context.report({ node, messageId: 'raw' })
       }
     }
