@@ -14,6 +14,7 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
+  AgentChatOpenFailureReason,
   AgentErrorClass,
   AgentErrorMetadata,
   AgentRunApprovalRecoveryOutcome,
@@ -438,12 +439,16 @@ export function trackAgentError(
      */
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
+    chatOpenFailureReason?: AgentChatOpenFailureReason
   } = {}
 ): void {
   useTelemetry()?.trackAgentError({
     ...overrides.diagnostics,
     ...(overrides.syncErrorCode !== undefined && {
       sync_error_code: overrides.syncErrorCode
+    }),
+    ...(overrides.chatOpenFailureReason !== undefined && {
+      chat_open_failure_reason: overrides.chatOpenFailureReason
     }),
     error_class: errorClass,
     failure_stage: stage,
