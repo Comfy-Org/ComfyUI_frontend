@@ -14,10 +14,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     for (const renderer of [
       { name: 'legacy', tags: [] },
       { name: 'Vue', tags: ['@vue-nodes'] }

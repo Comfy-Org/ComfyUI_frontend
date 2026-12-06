@@ -14,10 +14,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     for (const vueNodesEnabled of [false, true])
       test(
         `EasyUse seed controls and owned link survive a full reload (${vueNodesEnabled ? 'Vue' : 'legacy'} renderer)`,

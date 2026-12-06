@@ -13,10 +13,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     test(
       'PromptChain visible reorder and saved connections survive reload (Vue renderer)',
       { tag: ['@vue-nodes'] },

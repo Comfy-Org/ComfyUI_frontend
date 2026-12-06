@@ -7,7 +7,7 @@ import type {
   OpenPathsPointer
 } from '@/platform/workflow/persistence/base/draftTypes'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { loadManifest } from '@e2e/fixtures/customNode/manifest'
 
 export function hasInstalledPack(
@@ -152,7 +152,7 @@ export function onPromptIdResponse(
   return {
     detach: () => page.off('response', listener),
     settled: async () => {
-      await Promise.allSettled([...parsing])
+      await Promise.allSettled(parsing)
     }
   }
 }

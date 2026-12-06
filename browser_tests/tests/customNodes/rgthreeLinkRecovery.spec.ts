@@ -45,10 +45,6 @@ test.describe(
   () => {
     if (!hasInstalledPack('rgthree-comfy')) return
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     for (const vueNodesEnabled of [false, true]) {
       const renderer = vueNodesEnabled ? 'Vue' : 'legacy'
 

@@ -1,8 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly appMode: {
+    readonly linearWidgets: Locator
+    readonly runButton: Locator
+  }
+}
 
 /**
  * Helper for interacting with widgets rendered in app mode (linear view).
@@ -12,7 +20,7 @@ import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSele
  * `graphId:nodeId:widgetName` WidgetEntityId.
  */
 export class AppModeWidgetHelper {
-  constructor(private readonly comfyPage: ComfyPage) {}
+  constructor(private readonly comfyPage: ComfyPageHost) {}
 
   private get page(): Page {
     return this.comfyPage.page
@@ -44,6 +52,25 @@ export class AppModeWidgetHelper {
     await widget.locator('textarea').fill(value)
   }
 
+  /** Drag a textarea widget's native resize grip vertically. */
+  async resizeTextareaBy(key: string, deltaY: number) {
+    const box = await this.getWidgetItem(key).locator('textarea').boundingBox()
+    if (!box) throw new Error(`Textarea for ${key} has no layout`)
+
+    const bottomRightCorner = {
+      x: box.x + box.width - 3,
+      y: box.y + box.height - 3
+    }
+    await this.page.mouse.move(bottomRightCorner.x, bottomRightCorner.y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(
+      bottomRightCorner.x,
+      bottomRightCorner.y + deltaY,
+      { steps: 10 }
+    )
+    await this.page.mouse.up()
+  }
+
   /**
    * Set a number input widget value (INT or FLOAT).
    * Targets the last input inside the widget — this works for both
@@ -65,11 +92,9 @@ export class AppModeWidgetHelper {
 
   /** Select an option from a combo/select widget. */
   async selectOption(key: string, optionName: string) {
-    const widget = this.getWidgetItem(key)
-    await widget.getByRole('combobox').click()
-    await this.page
-      .getByRole('option', { name: optionName, exact: true })
-      .click()
+    await new WidgetSelectDefaultFixture(this.getWidgetItem(key)).selectOption(
+      optionName
+    )
   }
 
   /**

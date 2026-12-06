@@ -9,10 +9,6 @@ test.describe(
   () => {
     if (!hasInstalledPack('rgthree-comfy')) return
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     test('rgthree comparer pointer selection survives save and full reload in Nodes 2.0', async ({
       comfyPage,
       savedWorkflows

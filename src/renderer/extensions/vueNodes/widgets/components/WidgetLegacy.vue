@@ -4,29 +4,45 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  getWidgetSizing,
+  minRowHeight
+} from '@/lib/litegraph/src/utils/widgetLayout'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'
 import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
-import { useColorPaletteStore } from '@/stores/workspace/colorPaletteStore'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
+import {
+  readLegacyWidgetGeometry,
+  rememberGeometryBeforeVueNodes,
+  writeLegacyWidgetGeometry
+} from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const props = defineProps<{
-  widget: SimplifiedWidget<undefined>
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId: NodeId
 }>()
 
 const canvasEl = ref()
 const containerHeight = ref(20)
+let drawnHeight = 20
 
 const canvasStore = useCanvasStore()
+const owner = useWidgetHostNode(() => nodeId)
 const canvas: LGraphCanvas = canvasStore.canvas as LGraphCanvas
 let node: LGraphNode | undefined
 let widgetInstance: IBaseWidget | undefined
 let pointer: CanvasPointer | undefined
+let rowGeometry: { y: number; width: number; canvasHeight: number } | undefined
 const scaleFactor = 2
 
 function findLegacyWidget():
@@ -35,32 +51,7 @@ function findLegacyWidget():
       widget: IBaseWidget
     }
   | undefined {
-  const hostNode = canvas.graph?.getNodeById(props.nodeId) ?? undefined
-  return resolveWidgetFromHostNode(hostNode, props.widget.name)
-}
-
-function getLegacyWidgetHeight(width: number) {
-  if (!widgetInstance || !node) return 20
-  if (widgetInstance.computedHeight) return widgetInstance.computedHeight
-  if (widgetInstance.computeLayoutSize)
-    return widgetInstance.computeLayoutSize(node).minHeight
-  return widgetInstance.computeSize?.(width)[1] ?? 20
-}
-
-function getLegacyWidgetPaintHeight(height: number) {
-  if (!widgetInstance || !node) return height
-  const widgetY = widgetInstance.y ?? widgetInstance.last_y
-  if (widgetInstance.computedHeight === undefined || widgetY === undefined)
-    return height
-
-  const layoutWidgets = node.getLayoutWidgets()
-  const widgetIndex = layoutWidgets.indexOf(widgetInstance)
-  const nextWidgetY = layoutWidgets
-    .slice(widgetIndex + 1)
-    .map((widget) => widget.y ?? widget.last_y)
-    .find((y) => y !== undefined && y > widgetY)
-  const paintBoundary = nextWidgetY ?? node.size[1]
-  return Math.max(height, paintBoundary - widgetY)
+  return resolveWidgetFromHostNode(owner.value, widgetName(widgetId))
 }
 
 function bindWidget() {
@@ -89,8 +80,8 @@ onMounted(() => {
   canvasEl.value.width *= scaleFactor
   bindWidget()
   if (!widgetInstance) return
-  useResizeObserver(canvasEl, draw)
-  watch(() => useColorPaletteStore().activePaletteId, draw)
+  useResizeObserver(canvasEl.value.parentElement, draw)
+  watch(() => useThemeStore().activePresetId, draw)
   pointer = new CanvasPointer(canvasEl.value)
 })
 onBeforeUnmount(() => {
@@ -98,79 +89,147 @@ onBeforeUnmount(() => {
 })
 
 whenever(() => !canvasStore.linearMode, bindWidget)
-watch(() => canvasStore.currentGraph, bindWidget)
+watch(owner, bindWidget, { flush: 'post' })
 
-function draw() {
-  if (!widgetInstance || !node || !canvasEl.value) return
-  const width =
-    canvasEl.value.getBoundingClientRect().width ||
-    canvasEl.value.parentElement.clientWidth
-  const height = getLegacyWidgetPaintHeight(getLegacyWidgetHeight(width))
-  containerHeight.value = height
-  // Set node.canvasHeight for legacy widgets that use it (e.g., Impact Pack)
-  // @ts-expect-error canvasHeight is a custom property used by some extensions
-  node.canvasHeight = height
-  const originalY = widgetInstance.y
-  widgetInstance.y = 0
-  widgetInstance.width = width
-  canvasEl.value.height = (height + 2) * scaleFactor
-  canvasEl.value.width = width * scaleFactor
-  const ctx = canvasEl.value?.getContext('2d')
-  if (!ctx) {
-    widgetInstance.y = originalY
-    return
+function getRowHeights(
+  widget: IBaseWidget,
+  node: LGraphNode,
+  row: HTMLElement
+): { minHeight: number; height: number; grows: boolean } {
+  const sizing = getWidgetSizing(widget, node, row.clientWidth)
+  if (sizing?.kind === 'growable') {
+    const minHeight = Math.max(0, sizing.minHeight)
+    const height = Math.max(minHeight, row.clientHeight)
+    return { minHeight, height, grows: true }
   }
-  ctx.scale(scaleFactor, scaleFactor)
+  const minHeight = Math.max(
+    0,
+    widget.computedHeight ?? (sizing ? minRowHeight(sizing) : 20)
+  )
+  const height = Math.max(minHeight, row.clientHeight)
+  return { minHeight, height, grows: false }
+}
+
+function classicDrawY(
+  node: LGraphNode,
+  { minHeight, height, grows }: ReturnType<typeof getRowHeights>
+) {
+  return !grows && height > minHeight ? node.size[1] - height : 1
+}
+
+function withRowGeometry(run: () => void) {
+  if (!widgetInstance || !node || !rowGeometry) return run()
+  const widget = widgetInstance
+  const host = node
+  const canvasGeometry = readLegacyWidgetGeometry(widget, host)
+  if (LiteGraph.vueNodesMode)
+    rememberGeometryBeforeVueNodes(widget, host, canvasGeometry)
+  writeLegacyWidgetGeometry(widget, host, {
+    y: rowGeometry.y,
+    last_y: rowGeometry.y,
+    width: rowGeometry.width,
+    canvasHeight: rowGeometry.canvasHeight
+  })
   try {
-    widgetInstance.draw?.(ctx, node, width, 1, height)
+    run()
   } finally {
-    widgetInstance.y = originalY
+    if (!LiteGraph.vueNodesMode)
+      writeLegacyWidgetGeometry(widget, host, canvasGeometry)
   }
 }
-//See LGraphCanvas.processWidgetClick
-function handleDown(e: PointerEvent) {
-  if (!node || !widgetInstance || !pointer) return
+
+function draw() {
+  if (!widgetInstance || !node) return
+  const widget = widgetInstance
+  const host = node
+  const row = canvasEl.value.parentElement
+  const width = row.clientWidth
+  const heights = getRowHeights(widget, host, row)
+  const { minHeight, height, grows } = heights
+  containerHeight.value = minHeight
+  drawnHeight = grows ? height : minHeight
+  const drawY = classicDrawY(host, heights)
+  rowGeometry = { y: drawY - 1, width, canvasHeight: height }
+  if (grows) widget.computedHeight = height
+  canvasEl.value.height = height === 0 ? 0 : (height + 2) * scaleFactor
+  canvasEl.value.width = width * scaleFactor
+  withRowGeometry(() => {
+    const ctx = canvasEl.value.getContext('2d')
+    if (!ctx) return
+    ctx.scale(scaleFactor, scaleFactor)
+    ctx.translate(0, 1 - drawY)
+    widget.draw?.(ctx, host, width, drawY, drawnHeight)
+  })
+}
+function augmentToWidgetPointerEvent(
+  e: PointerEvent,
+  node: LGraphNode
+): asserts e is CanvasPointerEvent {
   augmentToCanvasPointerEvent(e, node, canvas)
-  pointer.down(e)
-  if (widgetInstance.mouse)
-    pointer.onDrag = (e) =>
-      widgetInstance!.mouse?.(e, [e.offsetX, e.offsetY], node!)
-  //NOTE: a mouseUp event is already registed under pointer.finally
-  canvas.processWidgetClick(e, node, widgetInstance, pointer)
+  canvas.graph_mouse[1] += widgetInstance?.y ?? 0
+  Object.assign(e, {
+    canvasX: canvas.graph_mouse[0],
+    canvasY: canvas.graph_mouse[1]
+  })
+}
+function isInWidgetBand(e: PointerEvent) {
+  return e.offsetY <= drawnHeight + 2
+}
+function handleDown(e: PointerEvent) {
+  if (!isInWidgetBand(e)) return
+  e.stopPropagation()
+  if (!node || !widgetInstance || !pointer || e.button !== 0) return
+  const host = node
+  const widget = widgetInstance
+  const activePointer = pointer
+  withRowGeometry(() => {
+    augmentToWidgetPointerEvent(e, host)
+    activePointer.down(e)
+    if (widget.mouse)
+      activePointer.onDrag = (e) =>
+        widget.mouse?.(e, [e.offsetX, e.offsetY + (widget.y ?? 0)], host)
+    canvas.processWidgetClick(e, host, widget, activePointer)
+  })
+  canvas.setDirty(true)
 }
 function handleUp(e: PointerEvent) {
   if (!pointer || !node) return
-  augmentToCanvasPointerEvent(e, node, canvas)
-  e.click_time = e.timeStamp - (pointer.eDown?.timeStamp ?? 0)
-  pointer.up(e)
+  if (!pointer.eDown && !isInWidgetBand(e)) return
+  e.stopPropagation()
+  const host = node
+  const activePointer = pointer
+  withRowGeometry(() => {
+    augmentToWidgetPointerEvent(e, host)
+    e.click_time = e.timeStamp - (activePointer.eDown?.timeStamp ?? 0)
+    activePointer.up(e)
+  })
+  canvas.setDirty(true)
 }
 function handleMove(e: PointerEvent) {
-  if (!pointer) return
-  const currentNode = findLegacyWidget()?.node
-  if (!currentNode) return
-  node = currentNode
-  augmentToCanvasPointerEvent(e, currentNode, canvas)
-  currentNode.onMouseMove?.(
-    e,
-    [e.canvasX - currentNode.pos[0], e.canvasY - currentNode.pos[1]],
-    canvas
-  )
-  pointer.move(e)
-  draw()
+  if (!pointer || !node) return
+  if (!pointer.eDown && !isInWidgetBand(e)) return
+  e.stopPropagation()
+  const host = node
+  const activePointer = pointer
+  withRowGeometry(() => {
+    augmentToWidgetPointerEvent(e, host)
+    activePointer.move(e)
+  })
+  if (e.buttons) canvas.setDirty(true)
 }
 </script>
 <template>
   <div
-    class="relative -mx-3 w-full min-w-0"
+    class="relative -mx-3 min-w-0"
     :style="{ minHeight: `${containerHeight}px` }"
   >
     <canvas
       ref="canvasEl"
       data-testid="legacy-widget-canvas"
       class="absolute w-full cursor-crosshair"
-      @pointerdown.stop="handleDown"
-      @pointerup.stop="handleUp"
-      @pointermove.stop="handleMove"
+      @pointerdown="handleDown"
+      @pointerup="handleUp"
+      @pointermove="handleMove"
     />
   </div>
 </template>

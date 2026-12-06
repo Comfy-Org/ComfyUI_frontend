@@ -60,7 +60,8 @@ test.describe(
           })
           await comfyPage.nextFrame()
 
-          if (vueNodesEnabled) await comfyPage.vueNodes.waitForNodes(4)
+          if (vueNodesEnabled)
+            await expect(comfyPage.vueNodes.nodes).toHaveCount(4)
           const first = await comfyPage.nodeOps.getNodeRefById(ids.first)
           const second = await comfyPage.nodeOps.getNodeRefById(ids.second)
           const list = await comfyPage.nodeOps.getNodeRefById(ids.list)

@@ -18,10 +18,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     test(
       'VHS format-dependent widgets survive graph.configure()',
       { tag: ['@vue-nodes'] },

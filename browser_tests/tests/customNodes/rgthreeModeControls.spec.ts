@@ -15,10 +15,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     for (const modeControl of [
       {
         type: 'Fast Muter (rgthree)',

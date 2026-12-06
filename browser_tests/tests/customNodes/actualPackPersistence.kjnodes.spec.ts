@@ -12,10 +12,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     for (const vueNodesEnabled of [false, true])
       test(
         `ImageTransformKJ swaps and restores dependent controls (${vueNodesEnabled ? 'Vue' : 'legacy'} renderer)`,

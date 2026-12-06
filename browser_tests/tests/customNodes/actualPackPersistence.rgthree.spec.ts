@@ -3,7 +3,7 @@ import { packPersistenceTest as test } from '@e2e/fixtures/customNode/packPersis
 import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
 import { hasInstalledPack } from '@e2e/fixtures/utils/customNodeSuite'
 
-import { zComfyWorkflow } from '@/platform/workflow/validation/schemas/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
 test.describe(
   'actual custom-pack persistence @custom-nodes',
@@ -13,10 +13,6 @@ test.describe(
 
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.nodeOps.clearGraph()
-    })
-
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
     })
 
     for (const renderer of [
