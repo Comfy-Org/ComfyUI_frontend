@@ -1,10 +1,12 @@
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import { groupBy } from 'es-toolkit'
 
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
 
 import { addName, canHoldOutputName, connectGetter } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
@@ -14,7 +16,7 @@ interface Promotion {
   name: string
   type: string
   inner: { getter: LGraphNode; target: SlotRef }[]
-  instances: { node: SubgraphNode; pair: SetGetPair }[]
+  instances: { graph: LGraph; node: SubgraphNode; pair: SetGetPair }[]
 }
 
 interface SetGetPair {
@@ -115,6 +117,13 @@ function canFeed(source: SlotRef, target: SlotRef): boolean {
   )
 }
 
+function typesConnect(source: SlotRef, target: SlotRef): boolean {
+  return LiteGraph.isValidConnection(
+    source.node.outputs[source.slot]?.type,
+    target.node.inputs[target.slot]?.type
+  )
+}
+
 function connectPlain(source: SlotRef, target: SlotRef): void {
   source.node.connectSlots(
     source.node.outputs[source.slot],
@@ -156,11 +165,11 @@ function planPromotions(
         graph.nodes.flatMap((node) => {
           if (!node.isSubgraphNode() || node.subgraph !== subgraph) return []
           const pair = pairs.get(graph)?.find((p) => p.name === name)
-          return [{ node, pair }]
+          return [{ graph, node, pair }]
         })
       )
-      const fed = instances.flatMap(({ node, pair }) =>
-        pair ? [{ node, pair }] : []
+      const fed = instances.flatMap(({ graph, node, pair }) =>
+        pair ? [{ graph, node, pair }] : []
       )
       const inner = getters.flatMap((getter) =>
         consumers(subgraph, getter).map((target) => ({ getter, target }))
@@ -174,7 +183,7 @@ function planPromotions(
           ({ pair }) =>
             pair.source.node.outputs[pair.source.slot]?.type === type
         ) &&
-        inner.every(({ target }) => canFeed(fed[0].pair.source, target))
+        inner.every(({ target }) => typesConnect(fed[0].pair.source, target))
       if (promotable)
         promotions.push({
           subgraph,
@@ -189,17 +198,30 @@ function planPromotions(
   return { promotions, blocked }
 }
 
+function instanceSlot(node: SubgraphNode, input: SubgraphInput): SlotRef {
+  return {
+    node,
+    slot: node.inputs.findIndex((slot) => slot._subgraphSlot === input)
+  }
+}
+
 function promote(promotion: Promotion): boolean {
   const { subgraph, name, type, inner, instances } = promotion
   const input = subgraph.addInput(name, type)
   for (const { target } of inner)
     input.connect(target.node.inputs[target.slot], target.node)
-  const fedInside = inner.every(
-    ({ target }) =>
-      inputLink(subgraph, target.node.id, target.slot)?.origin_id ===
-      subgraph.inputNode.id
-  )
-  if (!fedInside) {
+  for (const { graph, node, pair } of instances)
+    connectGetter(graph, pair.source, instanceSlot(node, input), name)
+  const connected =
+    inner.every(
+      ({ target }) =>
+        inputLink(subgraph, target.node.id, target.slot)?.origin_id ===
+        subgraph.inputNode.id
+    ) &&
+    instances.every(({ graph, node, pair }) =>
+      isFedBy(graph, pair.source, instanceSlot(node, input))
+    )
+  if (!connected) {
     for (const { getter, target } of inner)
       connectPlain({ node: getter, slot: 0 }, target)
     subgraph.removeInput(input)
@@ -207,11 +229,6 @@ function promote(promotion: Promotion): boolean {
   }
   for (const getter of new Set(inner.map(({ getter }) => getter)))
     subgraph.remove(getter)
-  for (const { node, pair } of instances)
-    pair.getters.push({
-      node,
-      slot: node.inputs.findIndex((slot) => slot._subgraphSlot === input)
-    })
   return true
 }
 
@@ -237,6 +254,7 @@ export function convertSetGetNodesToNamedLinks(
   mutateLink(host, () => {
     const refused = new Set(
       promotions
+        .filter(({ name }) => !blocked.has(name))
         .filter((promotion) => !promote(promotion))
         .map(({ name }) => name)
     )
