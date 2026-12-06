@@ -8,15 +8,6 @@ export type WorkflowProjection = ReturnType<typeof projectWorkflow>
 type ProjectedWorkflowInput =
   WorkflowProjection['nodes'][number]['inputs'][string]
 
-/**
- * The widget inputs that saving promotes onto each node, keyed by input name.
- *
- * Deliberately keyed rather than ordered: the frontend places promoted widget
- * inputs in node-definition order, interleaved with the link inputs, and that
- * placement is a storage convention rather than a round-trip guarantee. What
- * the round trip must preserve is that each input exists with the right type
- * and widget binding — see `projectWorkflow`.
- */
 const canonicalWidgetInputsByNodeId: Readonly<
   Record<string, Readonly<Record<string, ProjectedWorkflowInput>>>
 > = {
