@@ -6,6 +6,8 @@ Date: 2026-09-27
 
 Accepted
 
+Amended 2026-12-05: rule 3 no longer redirects a planless `/v1/checkout` for a tab already signed in whose customer has the full-page checkout flag. The current rule is in docs/architecture/domains/notes/billing.md.
+
 ## Context
 
 `apps/billing-web` grew two things for choosing a plan: a plan grid on
@@ -90,5 +92,5 @@ implementation serves every host.
   rule 4 is amended to allow design-system token classes.
 - [ADR-AUTH-BILLING-0032](AUTH-BILLING-0032-billing-stays-outside-the-account-package-in-v1.md):
   rule 4 (no site-local billing surfaces) is the same principle applied to
-  `apps/website`; billing-web's checkout follows it through the shared
+  apps/website; billing-web's checkout follows it through the shared
   package.
