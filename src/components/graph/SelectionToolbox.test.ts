@@ -26,6 +26,7 @@ import {
 } from '@/platform/keybindings/escapeOverride'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/extensions/services/extensionService'), () => {
