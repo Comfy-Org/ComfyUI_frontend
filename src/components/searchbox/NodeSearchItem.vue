@@ -41,9 +41,9 @@
         data-testid="superseded-badge"
         severity="warning"
         :title="supersededLabel.title"
-        :aria-label="supersededLabel.ariaLabel"
       >
         {{ supersededLabel.text }}
+        <span class="sr-only">{{ supersededLabel.title }}</span>
       </Badge>
       <Badge v-if="nodeDef.experimental" severity="primary">
         {{ $t('g.experimental') }}

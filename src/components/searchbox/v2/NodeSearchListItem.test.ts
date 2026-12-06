@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
 import NodeSearchListItem from '@/components/searchbox/v2/NodeSearchListItem.vue'
@@ -230,6 +230,10 @@ describe('NodeSearchListItem', () => {
   })
 
   describe('superseded badge', () => {
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2026-12-01T00:00:00Z'))
+    })
+
     it('shows the sunset date and names the replacement', () => {
       useNodeDefStore().updateNodeDefs([
         {
@@ -249,23 +253,30 @@ describe('NodeSearchListItem', () => {
       })
       const badge = screen.getByTestId('superseded-badge')
       expect(badge).toHaveTextContent('Sunsets Feb 10, 2027')
+      expect(badge).toHaveTextContent('Use New Node instead')
       expect(badge).toHaveAttribute('title', 'Use New Node instead')
-      expect(badge).toHaveAttribute(
-        'aria-label',
-        'Sunsets Feb 10, 2027. Use New Node instead'
-      )
     })
 
     it('uses past tense once the sunset date has passed', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           superseded_by: 'NewNode',
-          sunset_date: '2020-02-10'
+          sunset_date: '2026-11-10'
         })
       })
       expect(screen.getByTestId('superseded-badge')).toHaveTextContent(
-        'Sunset Feb 10, 2020'
+        'Sunset Nov 10, 2026'
       )
+    })
+
+    it('treats a non-ISO sunset date as unknown', () => {
+      renderItem({
+        nodeDef: createMockNodeDef({
+          superseded_by: 'NewNode',
+          sunset_date: 'February 10, 2027'
+        })
+      })
+      expect(screen.getByTestId('superseded-badge')).toHaveTextContent('Legacy')
     })
 
     it('shows a legacy label without a sunset date', () => {

@@ -6,7 +6,8 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 function parseSunsetDate(value: string): number | undefined {
-  const timestamp = Date.parse(value.slice(0, 10))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
+  const timestamp = Date.parse(value)
   return Number.isNaN(timestamp) ? undefined : timestamp
 }
 
@@ -42,6 +43,6 @@ export function useNodeSupersededLabel(
           : t('nodeSearch.superseded.sunsetOn', { date })
     }
 
-    return { text, title, ariaLabel: `${text}. ${title}` }
+    return { text, title }
   })
 }
