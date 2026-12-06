@@ -3879,7 +3879,7 @@ describe('LiveGraphApplier', () => {
       return { ...followed, liveInput, expectInteriorLinkKept }
     }
 
-    it('keeps an unseen document link when its target is deleted locally', async () => {
+    it('removes only the deleted node links from a shared document holding an unseen one', async () => {
       const { graph, doc, applyEdit, expectInteriorLinkKept } =
         setupOccupiedLinkOne()
       const host = new Y.Doc()
@@ -3919,6 +3919,7 @@ describe('LiveGraphApplier', () => {
         { op: 'delete_node', node_id: '2', removed_links: [] }
       ])
       expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(['applied'])
+      expect(linksMap(host).has('1')).toBe(false)
       expect(linksMap(host).get('2')).toEqual([2, 3, 0, 4, 0, 'IMAGE'])
       expectInteriorLinkKept()
     })
