@@ -27,6 +27,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
           .first()
           .click()
         await expect(searchBoxV2.dialog).toBeHidden()
+        await comfyPage.page.mouse.click(260, 120)
         const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
         await node.centerOnNode()
         await expect(temperature).toHaveValue('0.700000')
@@ -52,6 +53,50 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
         await node.centerOnNode()
         await expect(temperature).toHaveValue('0.7')
         await expect(topP).toHaveValue('0.95')
+      })
+    })
+  })
+
+  test.describe('Generate Text step sizes', () => {
+    test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test('pads each Generate Text input to the decimals of its step', async ({
+      comfyPage
+    }) => {
+      const controlsFor = (label: string) =>
+        comfyPage.vueNodes.getInputNumberControls(
+          comfyPage.vueNodes.getWidgetRowByLabel('Generate Text', label)
+        )
+      const temperature = controlsFor('temperature')
+      const topP = controlsFor('top_p')
+      const repetitionPenalty = controlsFor('repetition_penalty')
+
+      await test.step('Add a Generate Text node', async () => {
+        await comfyPage.nodeOps.clearGraph()
+        const node = await comfyPage.nodeOps.addNode(
+          'TextGenerate',
+          {},
+          { x: 0, y: 0 }
+        )
+        await node.centerOnNode()
+        await expect(temperature.input).toHaveValue('0.700000')
+        await expect(topP.input).toHaveValue('0.95')
+      })
+
+      await test.step('temperature by 0.000001 and top_p by 0.01', async () => {
+        await temperature.incrementButton.click()
+        await expect(temperature.input).toHaveValue('0.700001')
+        await topP.incrementButton.click()
+        await expect(topP.input).toHaveValue('0.96')
+      })
+
+      await test.step('Type 1.2 into temperature and repetition_penalty', async () => {
+        await temperature.input.fill('1.2')
+        await temperature.input.press('Enter')
+        await expect(temperature.input).toHaveValue('1.200000')
+        await repetitionPenalty.input.fill('1.2')
+        await repetitionPenalty.input.press('Enter')
+        await expect(repetitionPenalty.input).toHaveValue('1.20')
       })
     })
   })
