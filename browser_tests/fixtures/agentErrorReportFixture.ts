@@ -11,6 +11,10 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
+import type { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+
+type AgentComposerStore = ReturnType<typeof useAgentComposerStore>
+
 export const SUMMARY_LINE =
   /^1\. \[Execution failure\][^\n]*: Synthetic sampler failure[^\n]*$/m
 export const INLINE_DETAILS =
@@ -46,14 +50,16 @@ export function readPendingErrorReport(page: Page) {
   return page.evaluate(() => {
     const composer = document
       .getElementById('vue-app')
-      ?.__vue_app__?.config.globalProperties.$pinia._s.get('agentComposer')
+      ?.__vue_app__?.config.globalProperties.$pinia._s.get('agentComposer') as
+      | AgentComposerStore
+      | undefined
     if (!composer) throw new Error('Agent composer store is not mounted')
     const pending = composer.attachments.find(
-      (attachment: { uploading?: boolean }) => attachment.uploading
+      (attachment) => attachment.uploading
     )
     const chipId = composer.errorChipId
     if (!pending || !chipId) throw new Error('Expected a pending error report')
-    return { attachmentId: pending.id as string, chipId: chipId as string }
+    return { attachmentId: pending.id, chipId }
   })
 }
 
@@ -65,13 +71,15 @@ export function readCompletedErrorReport(
     ({ attachmentId, chipId }) => {
       const composer = document
         .getElementById('vue-app')
-        ?.__vue_app__?.config.globalProperties.$pinia._s.get('agentComposer')
+        ?.__vue_app__?.config.globalProperties.$pinia._s.get(
+          'agentComposer'
+        ) as AgentComposerStore | undefined
       if (!composer) throw new Error('Agent composer store is not mounted')
       const attachment = composer
         .attachmentsOwning(attachmentId)
-        ?.find((attachment: { id: string }) => attachment.id === attachmentId)
+        ?.find((attachment) => attachment.id === attachmentId)
       return !attachment?.uploading && attachment?.errorReportChipId === chipId
-        ? (attachment.ref as string)
+        ? attachment.ref
         : null
     },
     { attachmentId, chipId }
