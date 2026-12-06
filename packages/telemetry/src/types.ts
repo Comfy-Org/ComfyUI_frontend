@@ -1385,7 +1385,17 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_id: AgentStarterPromptId | null
   /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
+  /** Canvas stale cause at dispatch. Null means no stale cause was reported. */
+  canvas_stale_cause: AgentSendCanvasStaleCause | null
 }
+/** Stale causes reported by the Agent follower. */
+export type AgentSendCanvasStaleCause =
+  | 'doc_reset'
+  | 'schema_error'
+  | 'doc_gap'
+  | 'socket_closed'
+  | 'tab_inactive'
+  | 'projection_failed'
 /** Where a node reference was added from: the `@` picker or the + menu's Nodes picking mode. */
 export type AgentNodeTagSource = 'mention_picker' | 'plus_menu'
 export interface AgentNodeTaggedMetadata extends Record<string, unknown> {

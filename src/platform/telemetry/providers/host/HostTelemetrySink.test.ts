@@ -321,7 +321,8 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 2,
@@ -332,7 +333,8 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null
       }
     },
     {
@@ -347,7 +349,8 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-2',
           input_method: 'typed',
           starter_prompt_id: null,
-          starter_prompt_click_id: null
+          starter_prompt_click_id: null,
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 0,
@@ -358,7 +361,8 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-2',
         input_method: 'typed',
         starter_prompt_id: null,
-        starter_prompt_click_id: null
+        starter_prompt_click_id: null,
+        canvas_stale_cause: null
       }
     },
     {
