@@ -3837,14 +3837,11 @@ watch(
 
 async function attachErrorReportFile(
   file: File,
-  chipId: string,
-  isCurrent: () => boolean
+  chipId: string
 ): Promise<boolean> {
   const attachmentId = await attachment.addFile(file)
   if (!attachmentId) return false
-  if (isCurrent()) {
-    composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
-  }
+  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
   return true
 }
 
@@ -3884,9 +3881,7 @@ watch(
         markUnavailable()
         return
       }
-      if (
-        !(await attachErrorReportFile(file, pending.chipId, pending.isCurrent))
-      )
+      if (!(await attachErrorReportFile(file, pending.chipId)))
         markUnavailable()
     } catch (error) {
       reportError(error, {

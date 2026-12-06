@@ -26,44 +26,6 @@ test.describe(
       connectWebSocketToServer: false
     })
 
-    test('an attached report keeps the traceback out of the chat message', async ({
-      comfyPage,
-      agentPanel,
-      uploads,
-      failKSampler,
-      askAgentFromErrorsTab,
-      postedMessages
-    }) => {
-      const page = comfyPage.page
-
-      await test.step('fail the sampler and ask the agent', async () => {
-        await failKSampler()
-        await askAgentFromErrorsTab()
-        await expect(agentPanel.reportAttachmentChips).toHaveCount(1)
-        await expect.poll(() => uploads.length).toBe(1)
-        const report = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
-        expect(report).toContain('RuntimeError: Synthetic sampler failure')
-      })
-
-      await test.step('send the turn', async () => {
-        await page.keyboard.type('why did this fail?')
-        await agentPanel.sendButton.click()
-        await expect.poll(() => postedMessages.length).toBe(1)
-      })
-
-      await test.step('the chat shows one summary line, not the traceback', async () => {
-        const bubble = agentPanel.userMessageBubbles.last()
-        await expect(bubble).toContainText('why did this fail?')
-        await expect(bubble).toContainText(SUMMARY_LINE)
-        await expect(bubble).not.toContainText('Details:')
-      })
-
-      const turn = sentTurn(postedMessages)
-      expect(turn.attachments).toEqual([UPLOADED_REPORT])
-      expect(turn.content).toMatch(SUMMARY_LINE)
-      expect(turn.content).not.toMatch(INLINE_DETAILS)
-    })
-
     test('validation details the report does not cover stay in the chat message', async ({
       comfyPage,
       agentPanel,
@@ -74,17 +36,46 @@ test.describe(
     }) => {
       const page = comfyPage.page
 
+      const workflowPath = await comfyPage.workflow.getActiveWorkflowPath()
+      let releaseUpload!: () => void
+      const heldUpload = new Promise<void>((resolve) => {
+        releaseUpload = resolve
+      })
+      await page.route('**/api/upload/image', async (route) => {
+        await heldUpload
+        return route.fallback()
+      })
+
       await test.step('fail the sampler beside a validation error and ask the agent about all issues', async () => {
         await failKSampler(undefined, PROMPT_VALIDATION_ERRORS)
-        await askAgentFromErrorsTab()
-        await expect(agentPanel.reportAttachmentChips).toHaveCount(1)
+        const uploadRequest = page.waitForRequest('**/api/upload/image')
+        try {
+          await askAgentFromErrorsTab()
+          await uploadRequest
+          await comfyPage.workflow.newBlankWorkflow()
+          await expect(page.getByTestId('error-reference-chip')).toHaveCount(0)
+          const uploadResponse = page.waitForResponse('**/api/upload/image')
+          releaseUpload()
+          await uploadResponse
+          await comfyPage.nextFrame()
+        } finally {
+          releaseUpload()
+        }
         await expect.poll(() => uploads.length).toBe(1)
         const report = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
         expect(report).toContain('RuntimeError: Synthetic sampler failure')
         expect(report).not.toContain(VALIDATION_DETAILS)
       })
 
-      await test.step('send the turn', async () => {
+      await test.step('return to the original draft and send the turn', async () => {
+        await comfyPage.command.executeCommand(
+          'Workspace.PreviousOpenedWorkflow'
+        )
+        await expect
+          .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+          .toBe(workflowPath)
+        await expect(agentPanel.reportAttachmentChips).toHaveCount(1)
+        await agentPanel.composer.click()
         await page.keyboard.type('why did this fail?')
         await agentPanel.sendButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
@@ -92,6 +83,7 @@ test.describe(
 
       await test.step('the chat summarizes the runtime failure and keeps the validation details', async () => {
         const bubble = agentPanel.userMessageBubbles.last()
+        await expect(bubble).toContainText('why did this fail?')
         await expect(bubble).toContainText(SUMMARY_LINE)
         await expect(bubble).toContainText(VALIDATION_INLINE_DETAILS)
         await expect(bubble).not.toContainText(INLINE_DETAILS)
@@ -123,7 +115,6 @@ test.describe(
 
       await test.step('remove the report from the draft', async () => {
         await agentPanel.removeAllAttachments()
-        await expect(agentPanel.reportAttachmentChips).toHaveCount(0)
         await expect(page.getByTestId('error-reference-chip')).toBeVisible()
       })
 

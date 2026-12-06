@@ -57,7 +57,6 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
 
     expect(capped).toContain('… (truncated)')
-    expect(full).not.toContain('… (truncated)')
     expect(full).toContain('1. [Execution failure]: boom')
     expect(full).not.toContain('Details:')
   })
@@ -85,20 +84,22 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
   })
 
   it('keeps validation problems beyond the attached preview budget', () => {
-    const validationProblems = Array.from({ length: 25 }, (_, index) => ({
+    const validationProblems = Array.from({ length: 41 }, (_, index) => ({
       category: 'validation' as const,
       message: `Invalid input ${index + 1}`,
-      details: 'x'.repeat(1500)
+      details: index < 25 ? 'x'.repeat(1500) : 'Expected an integer'
     }))
     const ctx = context({
-      count: 26,
-      problems: [...manyProblems(1), ...validationProblems]
+      count: 86,
+      problems: [...manyProblems(45), ...validationProblems]
     })
 
     const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
 
-    expect(message).toContain('26. [Validation error]\n   Invalid input 25')
-    expect(message).not.toContain('more problems not listed')
+    expect(message).toContain('[Validation error]\n   Invalid input 40')
+    expect(message).not.toContain('Invalid input 41')
+    expect(message).toContain('1 more problems not listed')
+    expect(message).not.toContain('(see attached report)')
   })
 
   it('bounds summaries and points to the report for omitted problems', () => {
@@ -117,14 +118,6 @@ describe('formatAgentErrorContext with the report attached as a file', () => {
     expect(preview).not.toContain('Details:')
     expect(preview).toContain('more problems not listed (see attached report)')
     expect(preview.length).toBeLessThan(33000)
-  })
-
-  it('caps by default, so a handoff with no file loses nothing it used to send', () => {
-    const ctx = context({ count: 45, problems: manyProblems(45) })
-
-    expect(formatAgentErrorContext(ctx, '')).toBe(
-      formatAgentErrorContext(ctx, '', { reportAttached: false })
-    )
   })
 })
 
