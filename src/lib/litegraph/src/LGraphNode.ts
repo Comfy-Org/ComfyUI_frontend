@@ -1356,9 +1356,16 @@ export class LGraphNode
 
     realignGroupWidgetChildLinks(this, info)
 
+    const legacyGroupWidgetNames: unknown =
+      info.properties?.legacyGroupWidgetNames
     const restoration = createWidgetRestorationState(
       info,
-      nodeDefinition(this)?.fallbackWidgetsValuesNames
+      Array.isArray(legacyGroupWidgetNames) &&
+        legacyGroupWidgetNames.every(
+          (name): name is string => typeof name === 'string'
+        )
+        ? legacyGroupWidgetNames
+        : nodeDefinition(this)?.fallbackWidgetsValuesNames
     )
     const namedValues = restoration.named
     const graphId = this.graph?.rootGraph.id ?? zeroUuid

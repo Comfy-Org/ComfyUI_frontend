@@ -19,6 +19,8 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
@@ -138,6 +140,24 @@ export function insertItems(
 
   const { graph } = canvas
   if (!graph) throw new NullGraphError()
+  if (
+    [clipboardItems, ...(clipboardItems.subgraphs ?? [])].some(({ nodes }) =>
+      nodes?.some(
+        ({ type }) =>
+          type.startsWith('workflow>') || type.startsWith('workflow/')
+      )
+    )
+  ) {
+    reportError(
+      new Error('Legacy group definitions are required before pasting'),
+      {
+        surface: 'graph',
+        errorType: 'failure_pasting_legacy_group'
+      }
+    )
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
+    return
+  }
   const previousSelection = [...canvas.selectedItems]
   graph.beforeChange()
   canvas.emitBeforeChange()
