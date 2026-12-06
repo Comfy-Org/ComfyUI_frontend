@@ -29,6 +29,8 @@ ruleTester.run(
   <div v-html="html" />
   <!-- @vue-expect-error -->
   <Child :value="1" />
+  <!-- @vue-generic {string} -->
+  <Generic :items="[]" />
   <!-- prettier-ignore -->
   <pre> x </pre>
   <!-- fallow-ignore-next-line css-token-drift -->
