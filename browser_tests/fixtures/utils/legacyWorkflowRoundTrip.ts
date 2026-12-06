@@ -71,20 +71,6 @@ function normaliseLink(link: WorkflowLink) {
   }
 }
 
-/**
- * Projects a workflow onto the state a round trip must preserve, deliberately
- * free of two storage conventions that the graph API rewrite changed and that
- * the persisted format never promised:
- *
- * - Link emission order follows link-store insertion, not link id, so links
- *   are compared as a set ordered by id.
- * - Promoted widget inputs are placed in node-definition order, interleaved
- *   with link inputs, which renumbers every link's `target_slot`. So inputs
- *   are keyed by name and each link's target is resolved to the *name* of the
- *   input it lands on rather than its index.
- *
- * Every value is still asserted exactly; only the indexing is normalised.
- */
 export function projectWorkflow(workflow: ComfyWorkflowJSON) {
   const inputNameAt = (nodeId: unknown, slot: number): string => {
     const node = workflow.nodes.find((n) => String(n.id) === String(nodeId))
